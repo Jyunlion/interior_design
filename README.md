@@ -1,8 +1,36 @@
-# 專案名稱
+# 室內設計案件工具
 
-> 本專案由 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本建立，已設定好 Claude Code / Codex / Gemini CLI 共用的 AI 工作流程。
+給室內設計師自己用的手機優先網頁工具，把案件、報價、變更單、請款和施工日誌集中管理。與業主、師傅的溝通仍在 LINE 一對一私訊，工具負責產生確認連結與訊息，設計師直接貼到私訊即可。
 
-## 開始
+## 為什麼做
 
-1. 請 AI 補完專案設定：「請依照專案內容補完 AGENTS.md 的 Project 區塊，並執行 .agents/doctor.sh 確認設定」
-2. 把這份 README 改成你的專案說明
+- 報價原本手寫，追加減與請款容易對不上
+- 業主、師傅分散在各自的 LINE 私訊，沒有群組，確認紀錄不好找
+- 第一版不開 LINE 官方帳號（官方帳號讀不到私訊，還得請業主和師傅加好友）
+
+## 功能規劃
+
+| 階段 | 功能 | 說明 |
+|------|------|------|
+| 第一版 | 案件 | 業主、地址、坪數、工期、狀態 |
+| 第一版 | 手機報價與項目庫 | 常用工項與單價存成項目庫，現場用手機快速出報價，業主用連結確認 |
+| 第一版 | 變更單 | 追加減項目與金額，業主用連結簽認，確認後不可修改 |
+| 第一版 | 請款 | 依合約分期請款、記錄收款 |
+| 第一版 | 施工日誌 | 每日照片與進度，可產生給業主看的進度連結 |
+| 第二階段 | 驗收、保固提醒、工班排程、LINE 官方帳號 | 視第一版使用狀況再決定 |
+
+研究背景（台灣與國外設計師流程、法規、常見糾紛、LINE 能力、競品）：[設計師流程研究文件](https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5)
+
+## 技術架構
+
+| 部分 | 技術 | 目錄 |
+|------|------|------|
+| 後端 | Go，HTTP/JSON API | `backend/` |
+| 前端 | React + TypeScript + Vite | `frontend/` |
+| 實作計畫 | Markdown | `docs/plans/` |
+
+安裝、執行、測試等指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。
+
+## AI 協作
+
+本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本，Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。執行 `.agents/doctor.sh` 可檢查設定是否完整。

@@ -7,12 +7,9 @@ only point here. Keep it short: every line costs context in every session.
 <!-- ai-workflow:project:start -->
 ## Project
 
-<!-- Fill these in. Agents: if a section is still a placeholder, infer it from the repo
-     (package.json, Makefile, pyproject.toml, go.mod, CI config) and propose an update. -->
-
-- **What it is:** TODO one sentence.
-- **Stack:** TODO (language, framework, runtime versions).
-- **Layout:** TODO (key directories and what lives there).
+- **What it is:** A mobile-first web app for one Taiwanese interior designer (the owner, personal use only) to run renovation cases: case info, quotes, change orders, billing and site logs, shared with clients and crews through links sent in private LINE chats.
+- **Stack:** Go backend (HTTP/JSON API) + React, TypeScript and Vite frontend. Exact versions are pinned in `backend/go.mod` and `frontend/package.json`.
+- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/plans/` implementation plans; `.agents/` workflow skills and `doctor.sh`.
 
 ### Commands
 
@@ -27,7 +24,13 @@ only point here. Keep it short: every line costs context in every session.
 
 ### Project rules
 
-- TODO project-specific conventions, gotchas, things that must never be changed.
+- Single user: the designer is the only account. Clients and crews never sign up; they open unguessable share links (confirm a quote, sign a change order, view progress).
+- All outside communication is 1:1 private LINE chats. v1 integrates by producing links and text the designer pastes into LINE. Do not build a LINE Official Account, bot or group features in v1.
+- Phone first: every designer screen must work one-handed on a phone on site. Quotes replace handwritten ones, so entry must be fast (item library, copy from past cases).
+- Feature order: cases → mobile quote + item library → change orders with client sign-off → billing/payment tracking → daily site log. Punch list, warranty reminders, crew scheduling and LINE OA are phase 2.
+- Money is integer NT$ (no floats). Quotes and signed change orders are immutable once confirmed; edits create a new version.
+- UI text is zh-TW; identifiers and code stay English.
+- Background research and decisions: https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5
 <!-- ai-workflow:project:end -->
 
 <!-- ai-workflow:core:start -->
