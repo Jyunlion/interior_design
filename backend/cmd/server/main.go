@@ -11,9 +11,13 @@ import (
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/httpapi"
+	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-const defaultAddr = ":8080"
+const (
+	defaultAddr    = ":8080"
+	defaultDataDir = "./data"
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -23,14 +27,30 @@ func main() {
 }
 
 func run() error {
-	server := &http.Server{
-		Addr:              listenAddr(),
-		Handler:           httpapi.NewRouter(),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	dataStore, err := store.Open(ctx, envOr("DATA_DIR", defaultDataDir))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = dataStore.Close() }()
+
+	password := os.Getenv("DESIGNER_PASSWORD")
+	if password == "" {
+		slog.Warn("DESIGNER_PASSWORD is not set; designer login is disabled")
+	}
+
+	server := &http.Server{
+		Addr: envOr("ADDR", defaultAddr),
+		Handler: httpapi.NewRouter(httpapi.Config{
+			Store:         dataStore,
+			Password:      password,
+			SecureCookies: os.Getenv("COOKIE_SECURE") == "true",
+			StaticDir:     os.Getenv("STATIC_DIR"),
+		}),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 
 	serveErr := make(chan error, 1)
 	go func() {
@@ -52,9 +72,9 @@ func run() error {
 	return server.Shutdown(shutdownCtx)
 }
 
-func listenAddr() string {
-	if addr := os.Getenv("ADDR"); addr != "" {
-		return addr
+func envOr(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
 	}
-	return defaultAddr
+	return fallback
 }

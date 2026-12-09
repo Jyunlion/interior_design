@@ -1,0 +1,201 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type shareCase struct {
+	Name       string `json:"name"`
+	Address    string `json:"address"`
+	ClientName string `json:"clientName"`
+}
+
+type shareProgress struct {
+	SiteLogs     []store.SiteLog          `json:"siteLogs"`
+	ChangeOrders []store.ChangeOrder      `json:"changeOrders"`
+	Payments     []store.PaymentMilestone `json:"payments"`
+	Summary      store.CaseSummary        `json:"summary"`
+}
+
+type shareView struct {
+	Kind        store.ShareKind         `json:"kind"`
+	Case        shareCase               `json:"case"`
+	Quote       *store.Quote            `json:"quote,omitempty"`
+	ChangeOrder *store.ChangeOrder      `json:"changeOrder,omitempty"`
+	Payment     *store.PaymentMilestone `json:"payment,omitempty"`
+	Progress    *shareProgress          `json:"progress,omitempty"`
+}
+
+type confirmRequest struct {
+	Name string `json:"name"`
+}
+
+type rejectRequest struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+func (a *api) registerShare(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/share/{token}", a.getShare)
+	mux.HandleFunc("POST /api/share/{token}/confirm", a.confirmShare)
+	mux.HandleFunc("POST /api/share/{token}/reject", a.rejectShare)
+	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
+}
+
+func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, bool) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	link, err := a.store.ResolveShareLink(r.Context(), r.PathValue("token"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "link_not_found", "連結已失效，請向設計師索取新連結")
+		return store.ShareLink{}, false
+	}
+	return link, true
+}
+
+func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareView, error) {
+	c, err := a.store.GetCase(ctx, link.CaseID)
+	if err != nil {
+		return shareView{}, err
+	}
+	view := shareView{Kind: link.Kind, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName}}
+	switch link.Kind {
+	case store.ShareQuote:
+		quote, err := a.store.GetQuote(ctx, link.TargetID)
+		view.Quote = &quote
+		return view, err
+	case store.ShareChangeOrder:
+		order, err := a.store.GetChangeOrder(ctx, link.TargetID)
+		view.ChangeOrder = &order
+		return view, err
+	case store.SharePayment:
+		payment, err := a.store.GetPayment(ctx, link.TargetID)
+		view.Payment = &payment
+		return view, err
+	case store.ShareProgress:
+		progress, err := a.buildProgress(ctx, link.CaseID)
+		view.Progress = &progress
+		return view, err
+	default:
+		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
+	}
+}
+
+func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, error) {
+	logs, err := a.store.ListSiteLogs(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	orders, err := a.store.ListChangeOrders(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	visible := []store.ChangeOrder{}
+	for _, order := range orders {
+		if order.Status != store.ChangeOrderDraft {
+			visible = append(visible, order)
+		}
+	}
+	payments, err := a.store.ListPayments(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	summary, err := a.store.CaseSummary(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary}, nil
+}
+
+func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return
+	}
+	var request confirmRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	by := requester(r, request.Name)
+	var err error
+	switch link.Kind {
+	case store.ShareQuote:
+		_, err = a.store.ConfirmQuote(r.Context(), link.TargetID, by)
+	case store.ShareChangeOrder:
+		_, err = a.store.DecideChangeOrder(r.Context(), link.TargetID, true, "", by)
+	default:
+		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
+		return
+	}
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) rejectShare(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return
+	}
+	var request rejectRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	if link.Kind != store.ShareChangeOrder {
+		writeError(w, http.StatusBadRequest, "not_rejectable", "這個連結不能退回")
+		return
+	}
+	if _, err := a.store.DecideChangeOrder(r.Context(), link.TargetID, false, request.Reason, requester(r, request.Name)); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	photo, err := a.store.GetPhoto(r.Context(), id)
+	if err != nil || !photoVisible(link, photo) {
+		writeError(w, http.StatusNotFound, "not_found", "找不到照片")
+		return
+	}
+	a.servePhoto(w, photo)
+}
+
+func photoVisible(link store.ShareLink, photo store.Photo) bool {
+	if photo.CaseID != link.CaseID {
+		return false
+	}
+	switch link.Kind {
+	case store.ShareChangeOrder:
+		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
+	case store.ShareProgress:
+		return photo.SiteLogID != nil
+	default:
+		return false
+	}
+}
