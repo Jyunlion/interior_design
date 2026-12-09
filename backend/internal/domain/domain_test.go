@@ -1,0 +1,101 @@
+package domain
+
+import (
+	"testing"
+	"time"
+)
+
+func TestLineItemAmountRoundsHalfUp(t *testing.T) {
+	cases := []struct {
+		name string
+		item LineItem
+		want int64
+	}{
+		{"whole quantity", LineItem{QuantityMilli: 3000, UnitPrice: 1200}, 3600},
+		{"fractional ping", LineItem{QuantityMilli: 2500, UnitPrice: 3333}, 8333},
+		{"rounds half up", LineItem{QuantityMilli: 1500, UnitPrice: 3}, 5},
+		{"negative quantity for deduction", LineItem{QuantityMilli: -1500, UnitPrice: 3}, -5},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.item.Amount(); got != tc.want {
+				t.Fatalf("Amount() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestTotalSumsItems(t *testing.T) {
+	items := []LineItem{
+		{QuantityMilli: 1000, UnitPrice: 500},
+		{QuantityMilli: 2000, UnitPrice: 250},
+		{QuantityMilli: -1000, UnitPrice: 100},
+	}
+	if got := Total(items); got != 900 {
+		t.Fatalf("Total() = %d, want 900", got)
+	}
+}
+
+func TestExceedsChangeOrderWarning(t *testing.T) {
+	cases := []struct {
+		name      string
+		changeNet int64
+		base      int64
+		want      bool
+	}{
+		{"at threshold", 200, 1000, false},
+		{"above threshold", 201, 1000, true},
+		{"large deduction", -300, 1000, true},
+		{"no base with change", 100, 0, true},
+		{"no base no change", 0, 0, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ExceedsChangeOrderWarning(tc.changeNet, tc.base); got != tc.want {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSplitByTemplateKeepsTotal(t *testing.T) {
+	parts := SplitByTemplate(1000003, DefaultMilestones)
+	var sum int64
+	for _, part := range parts {
+		sum += part.Amount
+	}
+	if sum != 1000003 {
+		t.Fatalf("sum = %d, want 1000003", sum)
+	}
+	if parts[0].Amount != 200001 {
+		t.Fatalf("first = %d, want 200001", parts[0].Amount)
+	}
+	if len(parts) != len(DefaultMilestones) {
+		t.Fatalf("len = %d", len(parts))
+	}
+}
+
+func TestStatusOfPayment(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	recent := now.Add(-48 * time.Hour)
+	old := now.Add(-8 * 24 * time.Hour)
+	paid := now.Add(-time.Hour)
+	cases := []struct {
+		name      string
+		requested *time.Time
+		paid      *time.Time
+		want      PaymentStatus
+	}{
+		{"not requested", nil, nil, PaymentPending},
+		{"requested recently", &recent, nil, PaymentRequested},
+		{"requested over seven days", &old, nil, PaymentOverdue},
+		{"paid", &old, &paid, PaymentPaid},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := StatusOfPayment(tc.requested, tc.paid, now); got != tc.want {
+				t.Fatalf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}

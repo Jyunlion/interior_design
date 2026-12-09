@@ -1,0 +1,280 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type QuoteStatus string
+
+const (
+	QuoteDraft     QuoteStatus = "draft"
+	QuoteSent      QuoteStatus = "sent"
+	QuoteConfirmed QuoteStatus = "confirmed"
+)
+
+type Quote struct {
+	ID          int64          `json:"id"`
+	CaseID      int64          `json:"caseId"`
+	Version     int64          `json:"version"`
+	Status      QuoteStatus    `json:"status"`
+	Total       int64          `json:"total"`
+	Items       []LineItemView `json:"items"`
+	ConfirmedAt *time.Time     `json:"confirmedAt"`
+	ConfirmedBy string         `json:"confirmedBy"`
+	ShareToken  string         `json:"shareToken"`
+	CreatedAt   time.Time      `json:"createdAt"`
+}
+
+const quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at`
+
+func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
+	var quote Quote
+	var confirmedAt sql.NullString
+	var createdAt string
+	err := s.db.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, id).
+		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt)
+	if err != nil {
+		return Quote{}, notFoundIfNoRows(err)
+	}
+	quote.ConfirmedAt = parseTime(confirmedAt)
+	quote.CreatedAt = mustParseTime(createdAt)
+	items, err := loadItems(ctx, s.db, ownerQuote, id)
+	if err != nil {
+		return Quote{}, err
+	}
+	quote.Items = viewItems(items)
+	if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
+		quote.ShareToken = activeShareToken(ctx, s.db, ShareQuote, id)
+	}
+	return quote, nil
+}
+
+func (s *Store) GetQuote(ctx context.Context, id int64) (Quote, error) {
+	return s.loadQuote(ctx, id)
+}
+
+func (s *Store) ListQuotes(ctx context.Context, caseID int64) ([]Quote, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM quotes WHERE case_id = ? ORDER BY version DESC`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("list quotes: %w", err)
+	}
+	ids, err := collectIDs(rows)
+	if err != nil {
+		return nil, err
+	}
+	quotes := make([]Quote, 0, len(ids))
+	for _, id := range ids {
+		quote, err := s.loadQuote(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		quotes = append(quotes, quote)
+	}
+	return quotes, nil
+}
+
+func (s *Store) CreateQuote(ctx context.Context, caseID int64) (Quote, error) {
+	var id int64
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+			return err
+		}
+		var open int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM quotes WHERE case_id = ? AND status IN (?, ?)`, caseID, QuoteDraft, QuoteSent).Scan(&open); err != nil {
+			return fmt.Errorf("count open quotes: %w", err)
+		}
+		if open > 0 {
+			return fmt.Errorf("%w: finish or withdraw the open quote first", ErrWrongState)
+		}
+		var latestID sql.NullInt64
+		var latestVersion int64
+		err := tx.QueryRowContext(ctx,
+			`SELECT id, version FROM quotes WHERE case_id = ? ORDER BY version DESC LIMIT 1`, caseID).Scan(&latestID, &latestVersion)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("latest quote: %w", err)
+		}
+		now := s.timestamp()
+		items := []domain.LineItem{}
+		if latestID.Valid {
+			items, err = loadItems(ctx, tx, ownerQuote, latestID.Int64)
+			if err != nil {
+				return err
+			}
+		}
+		result, err := tx.ExecContext(ctx,
+			`INSERT INTO quotes (case_id, version, status, total, created_at) VALUES (?, ?, ?, ?, ?)`,
+			caseID, latestVersion+1, QuoteDraft, domain.Total(items), now)
+		if err != nil {
+			return fmt.Errorf("insert quote: %w", err)
+		}
+		id, err = result.LastInsertId()
+		if err != nil {
+			return fmt.Errorf("quote id: %w", err)
+		}
+		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return Quote{}, err
+	}
+	return s.loadQuote(ctx, id)
+}
+
+func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, items []domain.LineItem) (Quote, error) {
+	items, err := normalizeItems(items, false)
+	if err != nil {
+		return Quote{}, err
+	}
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		caseID, status, err := quoteState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != QuoteDraft {
+			return fmt.Errorf("%w: only a draft quote can be edited", ErrWrongState)
+		}
+		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET total = ? WHERE id = ?`, domain.Total(items), id); err != nil {
+			return fmt.Errorf("update quote total: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	if err != nil {
+		return Quote{}, err
+	}
+	return s.loadQuote(ctx, id)
+}
+
+func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		caseID, status, err := quoteState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status == QuoteConfirmed {
+			return fmt.Errorf("%w: quote is already confirmed", ErrWrongState)
+		}
+		items, err := loadItems(ctx, tx, ownerQuote, id)
+		if err != nil {
+			return err
+		}
+		if len(items) == 0 {
+			return fmt.Errorf("%w: quote has no items", ErrInvalid)
+		}
+		now := s.timestamp()
+		if status == QuoteDraft {
+			if err := learnCatalog(ctx, tx, items, now); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ? WHERE id = ?`, QuoteSent, id); err != nil {
+			return fmt.Errorf("mark quote sent: %w", err)
+		}
+		if _, err := ensureShareLink(ctx, tx, caseID, ShareQuote, id, now); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return Quote{}, err
+	}
+	return s.loadQuote(ctx, id)
+}
+
+func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		caseID, status, err := quoteState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != QuoteSent {
+			return fmt.Errorf("%w: only a sent quote can be withdrawn", ErrWrongState)
+		}
+		now := s.timestamp()
+		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ? WHERE id = ?`, QuoteDraft, id); err != nil {
+			return fmt.Errorf("withdraw quote: %w", err)
+		}
+		if err := revokeShareLinks(ctx, tx, ShareQuote, id, now); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return Quote{}, err
+	}
+	return s.loadQuote(ctx, id)
+}
+
+func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote, error) {
+	name := strings.TrimSpace(by.Name)
+	if name == "" {
+		return Quote{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	}
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		caseID, status, err := quoteState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != QuoteSent {
+			return fmt.Errorf("%w: quote is not awaiting confirmation", ErrWrongState)
+		}
+		now := s.timestamp()
+		_, err = tx.ExecContext(ctx,
+			`UPDATE quotes SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,
+			QuoteConfirmed, now, name, by.IP, by.UserAgent, id)
+		if err != nil {
+			return fmt.Errorf("confirm quote: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return Quote{}, err
+	}
+	return s.loadQuote(ctx, id)
+}
+
+func quoteState(ctx context.Context, tx *sql.Tx, id int64) (int64, QuoteStatus, error) {
+	var caseID int64
+	var status QuoteStatus
+	err := tx.QueryRowContext(ctx, `SELECT case_id, status FROM quotes WHERE id = ?`, id).Scan(&caseID, &status)
+	if err != nil {
+		return 0, "", notFoundIfNoRows(err)
+	}
+	return caseID, status, nil
+}
+
+func ensureCaseExists(ctx context.Context, tx *sql.Tx, caseID int64) error {
+	var id int64
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ?`, caseID).Scan(&id); err != nil {
+		return notFoundIfNoRows(err)
+	}
+	return nil
+}
+
+func collectIDs(rows *sql.Rows) ([]int64, error) {
+	defer func() { _ = rows.Close() }()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}

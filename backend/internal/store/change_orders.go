@@ -1,0 +1,300 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type ChangeOrderStatus string
+
+const (
+	ChangeOrderDraft    ChangeOrderStatus = "draft"
+	ChangeOrderSent     ChangeOrderStatus = "sent"
+	ChangeOrderApproved ChangeOrderStatus = "approved"
+	ChangeOrderRejected ChangeOrderStatus = "rejected"
+)
+
+type ChangeOrderInput struct {
+	Title    string            `json:"title"`
+	Reason   string            `json:"reason"`
+	Items    []domain.LineItem `json:"items"`
+	PhotoIDs []int64           `json:"photoIds"`
+}
+
+type ChangeOrder struct {
+	ID           int64             `json:"id"`
+	CaseID       int64             `json:"caseId"`
+	Number       int64             `json:"number"`
+	Title        string            `json:"title"`
+	Reason       string            `json:"reason"`
+	Status       ChangeOrderStatus `json:"status"`
+	Total        int64             `json:"total"`
+	Items        []LineItemView    `json:"items"`
+	PhotoIDs     []int64           `json:"photoIds"`
+	DecidedAt    *time.Time        `json:"decidedAt"`
+	DecidedBy    string            `json:"decidedBy"`
+	RejectReason string            `json:"rejectReason"`
+	ShareToken   string            `json:"shareToken"`
+	CreatedAt    time.Time         `json:"createdAt"`
+}
+
+func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
+	input.Title = strings.TrimSpace(input.Title)
+	input.Reason = strings.TrimSpace(input.Reason)
+	if input.Title == "" {
+		return input, fmt.Errorf("%w: title is required", ErrInvalid)
+	}
+	items, err := normalizeItems(input.Items, true)
+	if err != nil {
+		return input, err
+	}
+	input.Items = items
+	return input, nil
+}
+
+func (s *Store) loadChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
+	var order ChangeOrder
+	var decidedAt sql.NullString
+	var createdAt string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at
+		 FROM change_orders WHERE id = ?`, id).
+		Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
+			&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt)
+	if err != nil {
+		return ChangeOrder{}, notFoundIfNoRows(err)
+	}
+	order.DecidedAt = parseTime(decidedAt)
+	order.CreatedAt = mustParseTime(createdAt)
+	items, err := loadItems(ctx, s.db, ownerChangeOrder, id)
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	order.Items = viewItems(items)
+	order.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerChangeOrder, id)
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	if order.Status != ChangeOrderDraft {
+		order.ShareToken = activeShareToken(ctx, s.db, ShareChangeOrder, id)
+	}
+	return order, nil
+}
+
+func (s *Store) GetChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
+	return s.loadChangeOrder(ctx, id)
+}
+
+func (s *Store) ListChangeOrders(ctx context.Context, caseID int64) ([]ChangeOrder, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM change_orders WHERE case_id = ? ORDER BY number DESC`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("list change orders: %w", err)
+	}
+	ids, err := collectIDs(rows)
+	if err != nil {
+		return nil, err
+	}
+	orders := make([]ChangeOrder, 0, len(ids))
+	for _, id := range ids {
+		order, err := s.loadChangeOrder(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		orders = append(orders, order)
+	}
+	return orders, nil
+}
+
+func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input ChangeOrderInput) (ChangeOrder, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	var id int64
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+			return err
+		}
+		var number int64
+		if err := tx.QueryRowContext(ctx,
+			`SELECT COALESCE(MAX(number), 0) + 1 FROM change_orders WHERE case_id = ?`, caseID).Scan(&number); err != nil {
+			return fmt.Errorf("next change order number: %w", err)
+		}
+		now := s.timestamp()
+		result, err := tx.ExecContext(ctx,
+			`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now)
+		if err != nil {
+			return fmt.Errorf("insert change order: %w", err)
+		}
+		id, err = result.LastInsertId()
+		if err != nil {
+			return fmt.Errorf("change order id: %w", err)
+		}
+		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	return s.loadChangeOrder(ctx, id)
+}
+
+func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrderInput) (ChangeOrder, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		caseID, status, err := changeOrderState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != ChangeOrderDraft {
+			return fmt.Errorf("%w: only a draft change order can be edited", ErrWrongState)
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ?, total = ? WHERE id = ?`,
+			input.Title, input.Reason, domain.Total(input.Items), id)
+		if err != nil {
+			return fmt.Errorf("update change order: %w", err)
+		}
+		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	return s.loadChangeOrder(ctx, id)
+}
+
+func writeChangeOrderDetails(ctx context.Context, tx *sql.Tx, caseID, id int64, input ChangeOrderInput) error {
+	if err := replaceItems(ctx, tx, ownerChangeOrder, id, input.Items); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE photos SET change_order_id = NULL WHERE change_order_id = ?`, id); err != nil {
+		return fmt.Errorf("detach photos: %w", err)
+	}
+	return attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerChangeOrder, id)
+}
+
+func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		caseID, status, err := changeOrderState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != ChangeOrderDraft && status != ChangeOrderSent {
+			return fmt.Errorf("%w: change order is already decided", ErrWrongState)
+		}
+		items, err := loadItems(ctx, tx, ownerChangeOrder, id)
+		if err != nil {
+			return err
+		}
+		if len(items) == 0 {
+			return fmt.Errorf("%w: change order has no items", ErrInvalid)
+		}
+		now := s.timestamp()
+		if status == ChangeOrderDraft {
+			if err := learnCatalog(ctx, tx, items, now); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET status = ? WHERE id = ?`, ChangeOrderSent, id); err != nil {
+			return fmt.Errorf("mark change order sent: %w", err)
+		}
+		if _, err := ensureShareLink(ctx, tx, caseID, ShareChangeOrder, id, now); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	return s.loadChangeOrder(ctx, id)
+}
+
+func (s *Store) WithdrawChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		caseID, status, err := changeOrderState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != ChangeOrderSent {
+			return fmt.Errorf("%w: only a sent change order can be withdrawn", ErrWrongState)
+		}
+		now := s.timestamp()
+		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET status = ? WHERE id = ?`, ChangeOrderDraft, id); err != nil {
+			return fmt.Errorf("withdraw change order: %w", err)
+		}
+		if err := revokeShareLinks(ctx, tx, ShareChangeOrder, id, now); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	return s.loadChangeOrder(ctx, id)
+}
+
+func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, rejectReason string, by Requester) (ChangeOrder, error) {
+	name := strings.TrimSpace(by.Name)
+	if name == "" {
+		return ChangeOrder{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	}
+	next := ChangeOrderApproved
+	if !approve {
+		next = ChangeOrderRejected
+	}
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		caseID, status, err := changeOrderState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != ChangeOrderSent {
+			return fmt.Errorf("%w: change order is not awaiting a decision", ErrWrongState)
+		}
+		now := s.timestamp()
+		_, err = tx.ExecContext(ctx,
+			`UPDATE change_orders SET status = ?, decided_at = ?, decided_by = ?, decided_ip = ?, decided_user_agent = ?, reject_reason = ?
+			 WHERE id = ?`,
+			next, now, name, by.IP, by.UserAgent, strings.TrimSpace(rejectReason), id)
+		if err != nil {
+			return fmt.Errorf("decide change order: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	return s.loadChangeOrder(ctx, id)
+}
+
+func changeOrderState(ctx context.Context, tx *sql.Tx, id int64) (int64, ChangeOrderStatus, error) {
+	var caseID int64
+	var status ChangeOrderStatus
+	err := tx.QueryRowContext(ctx, `SELECT case_id, status FROM change_orders WHERE id = ?`, id).Scan(&caseID, &status)
+	if err != nil {
+		return 0, "", notFoundIfNoRows(err)
+	}
+	return caseID, status, nil
+}
+
+func nonNilIDs(ids []int64) []int64 {
+	if ids == nil {
+		return []int64{}
+	}
+	return ids
+}
