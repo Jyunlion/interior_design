@@ -1,7 +1,7 @@
 # 設計師案件管理 MVP
 
 - 日期：2026-12-09
-- 狀態：已核准（擁有者授權本專案開發直接執行，設計判斷依研究結論決定）
+- 狀態：完成（擁有者授權本專案開發直接執行，設計判斷依研究結論決定）
 
 ## 目標
 
@@ -96,13 +96,13 @@
 
 ## 步驟
 
-1. [ ] 後端：store 與 migration、domain 計算、登入 — `backend/internal/store`、`backend/internal/domain`、`backend/internal/httpapi/auth.go`
-2. [ ] 後端：案件、項目庫、報價 API 與測試
-3. [ ] 後端：變更單、請款、施工日誌、照片、分享連結 API 與測試
-4. [ ] 前端：API client、路由、登入、案件列表與詳情
-5. [ ] 前端：報價編輯與項目庫、變更單、請款、日誌畫面
-6. [ ] 前端：業主分享頁
-7. [ ] README 與 AGENTS.md Commands 補上環境變數
+1. [x] 後端：store 與 migration、domain 計算、登入 — `backend/internal/store`、`backend/internal/domain`、`backend/internal/httpapi/auth.go`
+2. [x] 後端：案件、項目庫、報價 API 與測試
+3. [x] 後端：變更單、請款、施工日誌、照片、分享連結 API 與測試
+4. [x] 前端：API client、路由、登入、案件列表與詳情
+5. [x] 前端：報價編輯與項目庫、變更單、請款、日誌畫面
+6. [x] 前端：業主分享頁
+7. [x] README 與 AGENTS.md Commands 補上環境變數
 
 ## 驗證方式
 
@@ -114,3 +114,13 @@
 - 分享連結外流即可被他人確認：以亂數 token + 可撤銷 + 記錄 IP/UA 緩解，v1 不做簡訊驗證。
 - SQLite 單檔備份需自行處理，README 註明備份方式。
 - 定型化契約草案尚未公告，預設比例之後可能要調整。
+
+## 實作結果與偏離計畫之處
+
+- 額外新增 `POST /quotes/{id}/withdraw`、`POST /change-orders/{id}/withdraw`：已送出但業主未確認時可撤回修改，舊連結同時失效。
+- 「傳到 LINE」使用 LINE 官方文件的 URL scheme `https://line.me/R/share?text=`，手機上會開啟 LINE 選擇聊天對象，不需要官方帳號。
+- 後端可用 `STATIC_DIR` 直接提供前端 build，部署只需一個執行檔。
+- `modernc.org/sqlite` 固定在 v1.40.1：較新版本要求 Go 1.26，會讓 golangci-lint（以 Go 1.25 建置）無法執行。
+- 項目庫在報價或變更單「送出」時自動學習（同工種、名稱、單位、規格視為同一項，單價更新為最新、使用次數 +1）。
+- 進度連結只開放施工日誌照片；變更單照片只在該變更單的連結可看。
+- 已知限制：付款節點一旦開始請款就不能整批修改；之後核准的變更單金額不會自動加到既有節點，需在最後一期另行請款或於第二階段補「追加款節點」。
