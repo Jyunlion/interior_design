@@ -16,14 +16,14 @@ only point here. Keep it short: every line costs context in every session.
 
 ### Commands
 
-| Purpose   | Command        |
-|-----------|----------------|
-| Install   | `TODO`         |
-| Dev/run   | `TODO`         |
-| Test      | `TODO`         |
-| Lint      | `TODO`         |
-| Typecheck | `TODO`         |
-| Build     | `TODO`         |
+| Purpose   | Command |
+|-----------|---------|
+| Install   | `cd backend && go mod download` · `cd frontend && npm ci` |
+| Dev/run   | `cd backend && go run ./cmd/server` (port 8080, `ADDR` env overrides) · `cd frontend && npm run dev` (proxies `/api` to 8080) |
+| Test      | `cd backend && go test ./...` · `cd frontend && npm test` |
+| Lint      | `cd backend && golangci-lint run ./...` · `cd frontend && npm run lint` |
+| Typecheck | `cd backend && go vet ./...` · `cd frontend && npm run typecheck` |
+| Build     | `cd backend && go build -o bin/server ./cmd/server` · `cd frontend && npm run build` |
 
 ### Project rules
 
