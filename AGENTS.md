@@ -1,0 +1,97 @@
+# AGENTS.md
+
+Instructions for AI coding agents (Claude Code, Codex, Gemini CLI, Cursor, Copilot, ...).
+This file is the single source of truth. Tool-specific files (`CLAUDE.md`, `.gemini/settings.json`)
+only point here. Keep it short: every line costs context in every session.
+
+<!-- ai-workflow:project:start -->
+## Project
+
+<!-- Fill these in. Agents: if a section is still a placeholder, infer it from the repo
+     (package.json, Makefile, pyproject.toml, go.mod, CI config) and propose an update. -->
+
+- **What it is:** TODO one sentence.
+- **Stack:** TODO (language, framework, runtime versions).
+- **Layout:** TODO (key directories and what lives there).
+
+### Commands
+
+| Purpose   | Command        |
+|-----------|----------------|
+| Install   | `TODO`         |
+| Dev/run   | `TODO`         |
+| Test      | `TODO`         |
+| Lint      | `TODO`         |
+| Typecheck | `TODO`         |
+| Build     | `TODO`         |
+
+### Project rules
+
+- TODO project-specific conventions, gotchas, things that must never be changed.
+<!-- ai-workflow:project:end -->
+
+<!-- ai-workflow:core:start -->
+## Language policy
+
+The owner is a Taiwanese engineer. Follow this split strictly:
+
+| Audience | Language | Examples |
+|----------|----------|----------|
+| Human-facing | Traditional Chinese, Taiwan usage (zh-TW) | chat replies, plans in `docs/plans/`, README, commit message bodies/subjects, PR titles/descriptions, review summaries |
+| AI-facing / machine | English | `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, prompts, config, code, identifiers, log messages, error strings |
+
+- zh-TW means Taiwan terminology: 資料 (not 数据), 記憶體 (not 内存), 專案 (not 项目), 程式碼 (not 代码), 執行, 封裝, 物件, 函式, 預設, 設定. Never use Simplified Chinese.
+- Keep technical terms, commands, file paths and identifiers in their original form inside zh-TW text.
+- Conventional Commit types stay in English: `feat: 新增登入 API`.
+
+## Workflow
+
+Default loop for any non-trivial change: **Explore → Tidy docs → Plan → Implement → Verify → Review → Sync docs → Explain → Ship**.
+Scale it to the task: a typo fix skips straight to Implement + Verify (+ Sync docs if it changes documented behavior).
+
+1. **Explore** — Read the relevant code, tests and docs before changing anything. Do not guess at APIs; open the file.
+2. **Tidy docs** — Use the `wf-docs` skill (mode A): verify and condense the docs this task relies on before planning, so the plan is built on accurate context.
+3. **Plan** — For changes touching more than ~3 files, a new feature, a schema/API change, or anything ambiguous: use the `wf-plan` skill. Write the plan to `docs/plans/` and **stop for owner approval** before implementing.
+4. **Implement** — Small, focused steps. Follow existing patterns in the codebase over personal preference. No unrelated refactors, no drive-by reformatting.
+5. **Verify** — Use the `wf-verify` skill: run tests, lint, typecheck and build from the Commands table. Never claim something works without running it. If a check cannot run, say so explicitly.
+6. **Review** — Use the `wf-review` skill on your own diff before handing off.
+7. **Sync docs** — Use the `wf-docs` skill (mode B): update docs affected by the change, close out the plan, condense what you touched.
+8. **Explain** — Use the `wf-explain` skill: give the owner a complete zh-TW briefing of the flow and business logic, then **stop for owner approval** before shipping.
+9. **Ship** — Use the `wf-ship` skill to commit (and open a PR only when asked).
+
+Skills live in `.agents/skills/<name>/SKILL.md`. If your tool does not auto-load skills, read the
+matching `SKILL.md` and follow it when its step comes up. Run each step's skill on your own initiative;
+the owner does not need to name it.
+
+## Tech stack
+
+Applies to new projects and new components. In an existing project, follow the stack it already uses and never rewrite code into another language unless the owner asks.
+
+- **Languages: Rust or Go only** for all code: services, APIs, CLIs, workers, libraries, helper tools and scripts. Do not introduce Python, Node.js, Java or other languages. Default to Go; choose Rust for performance-critical, low-level, embedded or WASM work. If the choice is not obvious, state the pick and a one-line reason in the plan.
+- **Web apps: separate frontend and backend.**
+  - Frontend: React with TypeScript, built with Vite, in `frontend/`. This is the only place a non-Rust/Go language is allowed.
+  - Backend: Rust or Go, in `backend/`, exposing an HTTP/JSON API the frontend calls. No server-side rendering in the backend.
+  - Define the API contract (routes, request/response shapes) in the plan before implementing either side.
+- **Dependencies:** installing packages and tools is allowed whenever they help (crates, Go modules, npm packages for the frontend, CLI tools). No approval needed; prefer well-maintained, widely used packages, use the ecosystem's package manager (`cargo add`, `go get`, `npm install`), commit lockfiles, and list what you added and why in your summary.
+
+## Engineering rules
+
+- No code comments. Make code self-explanatory through clear naming, small functions and types. Only exceptions: comments a tool requires to work (shebangs, lint/type-checker directives, license headers, doc comments a public API generator needs). Do not add explanatory or TODO comments; put explanations in the plan, commit message or PR instead. Leave existing comments alone unless the code they describe changes.
+- Tests: add or update tests for every behavior change. Bug fix = failing test first, then the fix.
+- Keep diffs minimal and reviewable. One logical change per commit.
+- Never commit secrets, `.env` files, credentials, or large generated artifacts.
+- Never use destructive git (`push --force`, `reset --hard`, history rewrites) or delete data without explicit approval.
+- When unsure about intent, ask one concise question instead of guessing. When unsure about code, read it.
+- Report results honestly: failed checks, skipped steps and known gaps go in the summary.
+
+## Git
+
+- Branch: `<type>/<short-kebab-description>` (e.g. `feat/user-login`, `fix/null-avatar`). Never commit directly to `main` unless the owner says so.
+- Commits: Conventional Commits, subject in zh-TW, ≤ 72 chars: `fix(auth): 修正 token 過期未重新整理`.
+- PR description (zh-TW): 摘要 / 變更內容 / 測試方式 / 風險與注意事項.
+
+## Keeping this file useful
+
+- When the owner corrects a mistake that could recur, propose a one-line rule for the "Project rules" section.
+- Do not edit content between `ai-workflow:core` markers in a project; it is managed by the ai-workflow kit and overwritten on update.
+<!-- ai-workflow:core:end -->

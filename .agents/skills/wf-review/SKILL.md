@@ -1,0 +1,31 @@
+---
+name: wf-review
+description: Self-review the current diff for bugs, security issues, missing tests and scope creep before handing off or committing. Use after verify, or when the owner asks for a code review of a branch or PR.
+---
+
+# Review
+
+Goal: catch what the author (you) missed. Review the diff as a skeptical senior engineer, not as its author.
+
+## Steps
+
+1. **Get the diff** — `git diff` (unstaged), `git diff --staged`, or `git diff <base>...HEAD` for a branch/PR.
+2. **Check, in priority order:**
+   1. **Correctness** — logic errors, off-by-one, null/undefined, error handling, race conditions, edge cases (empty, large, unicode, timezone).
+   2. **Security** — injection, authz/authn gaps, secrets in code or logs, unsafe deserialization, path traversal, SSRF.
+   3. **Data safety** — migrations are reversible, no accidental data loss, backward compatibility of APIs and stored data.
+   4. **Tests** — behavior changes are covered; tests assert behavior, not implementation.
+   5. **Scope** — no unrelated changes, debug leftovers, commented-out code, newly added code comments (see the no-comments rule in `AGENTS.md`), or stray files.
+   6. **Consistency** — follows existing patterns and the rules in `AGENTS.md`.
+   7. **Simplicity** — anything that could be deleted or simplified without losing behavior.
+3. **Fix** clear issues in your own diff directly, then re-run `wf-verify` for the affected area.
+4. **Report** remaining findings in zh-TW, most severe first:
+
+```markdown
+### 審查結果
+- 🔴 必須修正：`path:line` — 問題與影響
+- 🟡 建議：`path:line` — 說明
+- ✅ 已修正：簡述
+```
+
+If nothing remains, say so in one line. Do not invent findings to look thorough.
