@@ -1,34 +1,34 @@
-import { useEffect, useState } from 'react'
-import { fetchHealth } from './api/health.ts'
-
-type ApiState = 'checking' | 'online' | 'offline'
-
-const apiStateLabels: Record<ApiState, string> = {
-  checking: '連線中…',
-  online: '後端已連線',
-  offline: '後端未連線',
-}
+import { BrowserRouter, Route, Routes } from 'react-router'
+import RequireLogin from './components/RequireLogin.tsx'
+import CaseDetailPage from './pages/CaseDetailPage.tsx'
+import CaseFormPage from './pages/CaseFormPage.tsx'
+import CaseListPage from './pages/CaseListPage.tsx'
+import CatalogPage from './pages/CatalogPage.tsx'
+import ChangeOrderPage from './pages/ChangeOrderPage.tsx'
+import LoginPage from './pages/LoginPage.tsx'
+import QuotePage from './pages/QuotePage.tsx'
+import SharePage from './pages/SharePage.tsx'
+import SiteLogFormPage from './pages/SiteLogFormPage.tsx'
 
 function App() {
-  const [apiState, setApiState] = useState<ApiState>('checking')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchHealth(controller.signal)
-      .then((health) => setApiState(health.status === 'ok' ? 'online' : 'offline'))
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setApiState('offline')
-        }
-      })
-    return () => controller.abort()
-  }, [])
-
   return (
-    <main className="app">
-      <h1>室內設計工具</h1>
-      <p className={`api-status api-status--${apiState}`}>{apiStateLabels[apiState]}</p>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/s/:token" element={<SharePage />} />
+        <Route element={<RequireLogin />}>
+          <Route path="/" element={<CaseListPage />} />
+          <Route path="/cases/new" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId/change-orders/new" element={<ChangeOrderPage />} />
+          <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+          <Route path="/quotes/:quoteId" element={<QuotePage />} />
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          <Route path="/catalog" element={<CatalogPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   )
 }
 

@@ -2,24 +2,32 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 
-function mockFetch(response: Response) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
 describe('App', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    window.history.pushState({}, '', '/')
   })
 
-  it('shows online when the backend health check succeeds', async () => {
-    mockFetch(new Response(JSON.stringify({ status: 'ok' }), { status: 200 }))
+  it('sends a signed-out designer to the login page', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ authenticated: false })))
     render(<App />)
-    expect(await screen.findByText('後端已連線')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '登入' })).toBeInTheDocument()
   })
 
-  it('shows offline when the backend health check fails', async () => {
-    mockFetch(new Response('', { status: 500 }))
+  it('shows the case list once signed in', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(jsonResponse({ authenticated: true }))
+      }
+      return Promise.resolve(jsonResponse([]))
+    })
+    vi.stubGlobal('fetch', fetchMock)
     render(<App />)
-    expect(await screen.findByText('後端未連線')).toBeInTheDocument()
+    expect(await screen.findByText('還沒有案件，先新增一個吧。')).toBeInTheDocument()
   })
 })

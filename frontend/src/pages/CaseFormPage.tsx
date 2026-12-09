@@ -1,0 +1,118 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { CaseInput } from '../api/types.ts'
+import ErrorText from '../components/ErrorText.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+
+const emptyCase: CaseInput = {
+  name: '',
+  clientName: '',
+  clientPhone: '',
+  address: '',
+  areaPing: 0,
+  needsPermit: false,
+  notes: '',
+}
+
+function CaseFormPage() {
+  const { caseId } = useParams()
+  const id = caseId ? Number(caseId) : null
+  const [form, setForm] = useState<CaseInput>(emptyCase)
+  const [area, setArea] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (id === null) {
+      return
+    }
+    api
+      .getCase(id)
+      .then((c) => {
+        setForm({
+          name: c.name,
+          clientName: c.clientName,
+          clientPhone: c.clientPhone,
+          address: c.address,
+          areaPing: c.areaPing,
+          needsPermit: c.needsPermit,
+          notes: c.notes,
+        })
+        setArea(c.areaPing ? String(c.areaPing) : '')
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [id])
+
+  function set<K extends keyof CaseInput>(key: K, value: CaseInput[K]) {
+    setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    const areaPing = area.trim() === '' ? 0 : Number(area)
+    if (Number.isNaN(areaPing) || areaPing < 0) {
+      setError('坪數請填數字')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const input = { ...form, areaPing }
+      const saved = id === null ? await api.createCase(input) : await api.updateCase(id, input)
+      navigate(`/cases/${saved.id}`, { replace: true })
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="page">
+      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id === null ? '/' : `/cases/${id}`} />
+      <form className="stack" onSubmit={handleSubmit}>
+        <label className="field">
+          <span>案件名稱</span>
+          <input className="input" value={form.name} placeholder="例：王先生 信義區住宅" onChange={(e) => set('name', e.target.value)} />
+        </label>
+        <div className="grid-2">
+          <label className="field">
+            <span>業主姓名</span>
+            <input className="input" value={form.clientName} onChange={(e) => set('clientName', e.target.value)} />
+          </label>
+          <label className="field">
+            <span>業主電話</span>
+            <input className="input" type="tel" value={form.clientPhone} onChange={(e) => set('clientPhone', e.target.value)} />
+          </label>
+        </div>
+        <label className="field">
+          <span>地址</span>
+          <input className="input" value={form.address} onChange={(e) => set('address', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>坪數</span>
+          <input className="input" inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} />
+        </label>
+        <label className="checkbox">
+          <input type="checkbox" checked={form.needsPermit} onChange={(e) => set('needsPermit', e.target.checked)} />
+          需要申請室內裝修許可
+        </label>
+        <p className="hint">
+          動到固著天花板、內部牆面、1.2 公尺以上固定隔屏或分間牆，且屬供公眾使用建築物或經認定的建築物時需申請（建築物室內裝修管理辦法第 2、3 條）。
+        </p>
+        <label className="field">
+          <span>備註</span>
+          <textarea className="input" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
+        </label>
+        <ErrorText message={error} />
+        <button className="button button--primary" type="submit" disabled={busy}>
+          儲存
+        </button>
+      </form>
+    </main>
+  )
+}
+
+export default CaseFormPage

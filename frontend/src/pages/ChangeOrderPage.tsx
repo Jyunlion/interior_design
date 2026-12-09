@@ -1,0 +1,190 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { api, errorMessage, photoUrl } from '../api/client.ts'
+import type { Case, ChangeOrder, ChangeOrderInput } from '../api/types.ts'
+import ErrorText from '../components/ErrorText.tsx'
+import ItemsTable from '../components/ItemsTable.tsx'
+import LineItemsEditor from '../components/LineItemsEditor.tsx'
+import Money from '../components/Money.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import PhotoUploader from '../components/PhotoUploader.tsx'
+import ShareActions from '../components/ShareActions.tsx'
+import StatusBadge from '../components/StatusBadge.tsx'
+import { formatDateTime, formatMoney } from '../lib/format.ts'
+import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+
+function ChangeOrderPage() {
+  const params = useParams()
+  const navigate = useNavigate()
+  const [orderId, setOrderId] = useState<number | null>(params.orderId ? Number(params.orderId) : null)
+  const [order, setOrder] = useState<ChangeOrder | null>(null)
+  const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
+  const [caseData, setCaseData] = useState<Case | null>(null)
+  const [title, setTitle] = useState('')
+  const [reason, setReason] = useState('')
+  const [drafts, setDrafts] = useState<DraftItem[]>([blankItem()])
+  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    if (orderId === null) {
+      return
+    }
+    api
+      .getChangeOrder(orderId)
+      .then((loaded) => {
+        setOrder(loaded)
+        setCaseId(loaded.caseId)
+        setTitle(loaded.title)
+        setReason(loaded.reason)
+        setDrafts(toDraftItems(loaded.items))
+        setPhotoIds(loaded.photoIds)
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [orderId])
+
+  useEffect(() => {
+    if (caseId) {
+      api.getCase(caseId).then(setCaseData).catch(() => undefined)
+    }
+  }, [caseId])
+
+  function buildInput(): ChangeOrderInput | null {
+    const { items, error: conversionError } = toLineItems(drafts)
+    if (conversionError) {
+      setError(conversionError)
+      return null
+    }
+    if (!title.trim()) {
+      setError('請填寫變更單標題')
+      return null
+    }
+    return { title: title.trim(), reason: reason.trim(), items, photoIds }
+  }
+
+  async function save(): Promise<ChangeOrder | null> {
+    const input = buildInput()
+    if (!input) {
+      return null
+    }
+    try {
+      const saved = orderId === null ? await api.createChangeOrder(caseId, input) : await api.updateChangeOrder(orderId, input)
+      setOrder(saved)
+      setError('')
+      setNotice('已儲存')
+      if (orderId === null) {
+        setOrderId(saved.id)
+        navigate(`/change-orders/${saved.id}`, { replace: true })
+      }
+      return saved
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return null
+    }
+  }
+
+  async function send() {
+    const saved = await save()
+    if (!saved) {
+      return
+    }
+    try {
+      setOrder(await api.sendChangeOrder(saved.id))
+      setNotice('已產生簽認連結，傳給業主同意後再請師傅施作')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function withdraw() {
+    if (!order) {
+      return
+    }
+    try {
+      setOrder(await api.withdrawChangeOrder(order.id))
+      setNotice('已撤回，舊連結已失效')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  const editable = !order || order.status === 'draft'
+  const total = editable ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : (order?.total ?? 0)
+  const backTo = `/cases/${caseId}?tab=changes`
+  const message = order
+    ? `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」變更單 #${order.number}「${order.title}」金額 ${formatMoney(order.total)}，請點連結確認是否同意：`
+    : ''
+
+  return (
+    <main className="page page--with-footer">
+      <PageHeader title={order ? `變更單 #${order.number}` : '新增變更單'} backTo={backTo} />
+      {order && (
+        <p>
+          <StatusBadge status={order.status} />
+          {order.decidedBy && (
+            <span className="muted">
+              {' '}
+              {order.decidedBy} 於 {formatDateTime(order.decidedAt)}
+              {order.status === 'approved' ? '同意' : '退回'}
+            </span>
+          )}
+        </p>
+      )}
+      {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
+      <ErrorText message={error} />
+      {notice && <p className="notice">{notice}</p>}
+      {editable ? (
+        <div className="stack">
+          <label className="field">
+            <span>標題</span>
+            <input className="input" value={title} placeholder="例：拆除後發現給水管老舊" onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>原因說明</span>
+            <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction />
+          <h2>現場照片</h2>
+          {caseId > 0 && <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} />}
+        </div>
+      ) : (
+        order && (
+          <div className="stack">
+            <h2>{order.title}</h2>
+            {order.reason && <p className="pre-wrap">{order.reason}</p>}
+            <ItemsTable items={order.items} total={order.total} />
+            <div className="photo-grid">
+              {order.photoIds.map((id) => (
+                <img key={id} src={photoUrl(id)} alt="變更單照片" loading="lazy" />
+              ))}
+            </div>
+          </div>
+        )
+      )}
+      {order?.status === 'sent' && order.shareToken && <ShareActions token={order.shareToken} message={message} />}
+      <footer className="sticky-footer">
+        <span>
+          淨額 <Money amount={total} />
+        </span>
+        {editable && (
+          <>
+            <button type="button" className="button button--secondary" onClick={save}>
+              儲存
+            </button>
+            <button type="button" className="button button--primary" onClick={send}>
+              送出給業主
+            </button>
+          </>
+        )}
+        {order?.status === 'sent' && (
+          <button type="button" className="button button--secondary" onClick={withdraw}>
+            撤回修改
+          </button>
+        )}
+      </footer>
+    </main>
+  )
+}
+
+export default ChangeOrderPage

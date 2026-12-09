@@ -1,0 +1,74 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Quote, ShareView } from '../api/types.ts'
+import SharePage from './SharePage.tsx'
+
+const quote: Quote = {
+  id: 1,
+  caseId: 1,
+  version: 1,
+  status: 'sent',
+  total: 162500,
+  items: [
+    { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 32500, unitPrice: 3800, brandModel: '', note: '', amount: 123500 },
+    { trade: '油漆', name: '全室乳膠漆', unit: '坪', quantityMilli: 32500, unitPrice: 1200, brandModel: '', note: '', amount: 39000 },
+  ],
+  confirmedAt: null,
+  confirmedBy: '',
+  shareToken: 'abc',
+  createdAt: '2026-12-01T00:00:00Z',
+}
+
+const sentView: ShareView = { kind: 'quote', case: { name: '王先生 信義區住宅', address: '', clientName: '王先生' }, quote }
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function renderShare() {
+  render(
+    <MemoryRouter initialEntries={['/s/abc']}>
+      <Routes>
+        <Route path="/s/:token" element={<SharePage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('SharePage', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lets the client confirm a quote with their name', async () => {
+    const confirmed: ShareView = {
+      ...sentView,
+      quote: { ...quote, status: 'confirmed', confirmedBy: '王大明', confirmedAt: '2026-12-02T03:00:00Z' },
+    }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/confirm')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明' })
+        return Promise.resolve(jsonResponse(confirmed))
+      }
+      return Promise.resolve(jsonResponse(sentView))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderShare()
+
+    expect(await screen.findByText('NT$ 162,500')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
+    expect(await screen.findByText('請輸入您的姓名')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
+    fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
+    expect(await screen.findByText(/王大明 已於/)).toBeInTheDocument()
+  })
+
+  it('explains an expired link', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ error: 'link_not_found', message: '連結已失效，請向設計師索取新連結' }, 404)),
+    )
+    renderShare()
+    expect(await screen.findByText('連結已失效，請向設計師索取新連結')).toBeInTheDocument()
+  })
+})
