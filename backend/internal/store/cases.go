@@ -214,7 +214,7 @@ const caseSummaryColumns = `
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
 	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?),
-	(SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = ?),
+	(SELECT COUNT(DISTINCT (s.location, s.item)) FROM material_selections s WHERE s.case_id = cases.id AND s.status = ?),
 	COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = cases.id), 0)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {

@@ -9,10 +9,11 @@ type ConfirmProps = {
   hint: string
   onConfirm: (name: string) => Promise<ShareView>
   onUpdated: (view: ShareView) => void
+  blocker?: string
 }
 
 
-function ConfirmForm({ label, hint, onConfirm, onUpdated }: ConfirmProps) {
+function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '' }: ConfirmProps) {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -41,7 +42,8 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated }: ConfirmProps) {
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       </label>
       <ErrorText message={error} />
-      <button type="submit" className="button button--primary" disabled={busy}>
+      {blocker && <p className="text-warning">{blocker}</p>}
+      <button type="submit" className="button button--primary" disabled={busy || Boolean(blocker)}>
         {label}
       </button>
     </form>

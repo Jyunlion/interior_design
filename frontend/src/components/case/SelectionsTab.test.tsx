@@ -57,4 +57,18 @@ describe('SelectionsTab', () => {
     expect(within(added).getByText('待確認')).toBeTruthy()
     expect(screen.getByText(/目前有 1 項待業主確認/)).toBeTruthy()
   })
+
+  it('labels options and starts another option for the same item', async () => {
+    const draft = (id: number, spec: string): Selection => ({ ...confirmed, id, item: '地板', spec, status: 'draft', confirmedAt: null, confirmedBy: '' })
+    const declined: Selection = { ...confirmed, id: 9, item: '窗簾', spec: '米色', status: 'declined', confirmedAt: null, confirmedBy: '' }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([draft(2, '白橡木'), draft(3, '胡桃木'), declined]))))
+    render(<SelectionsTab caseData={caseData} />)
+
+    expect(await screen.findByText('（選項 B）')).toBeTruthy()
+    expect(screen.getByText('目前有 1 項待業主確認。', { exact: false })).toBeTruthy()
+    expect(screen.getByText('業主沒選')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: '＋ 加一個選項' })[0])
+    expect((screen.getByLabelText('位置') as HTMLInputElement).value).toBe('主臥')
+    expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('地板')
+  })
 })

@@ -13,6 +13,7 @@ type SelectionStatus string
 const (
 	SelectionDraft     SelectionStatus = "draft"
 	SelectionConfirmed SelectionStatus = "confirmed"
+	SelectionDeclined  SelectionStatus = "declined"
 )
 
 type SelectionInput struct {
@@ -178,7 +179,7 @@ func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 	})
 }
 
-func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requester) error {
+func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requester, choices []int64) error {
 	name := strings.TrimSpace(by.Name)
 	if name == "" {
 		return fmt.Errorf("%w: name is required", ErrInvalid)
@@ -187,19 +188,107 @@ func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requeste
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		now := s.timestamp()
-		result, err := tx.ExecContext(ctx,
-			`UPDATE material_selections SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?
-			 WHERE case_id = ? AND status = ?`,
-			SelectionConfirmed, now, name, by.IP, by.UserAgent, caseID, SelectionDraft)
+		drafts, err := draftSelectionOptions(ctx, tx, caseID)
 		if err != nil {
-			return fmt.Errorf("confirm selections: %w", err)
+			return err
 		}
-		if affected, _ := result.RowsAffected(); affected == 0 {
+		if len(drafts) == 0 {
 			return fmt.Errorf("%w: no selections are waiting for confirmation", ErrWrongState)
+		}
+		chosen, declined, err := pickSelectionOptions(drafts, choices)
+		if err != nil {
+			return err
+		}
+		now := s.timestamp()
+		for _, id := range chosen {
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE material_selections SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,
+				SelectionConfirmed, now, name, by.IP, by.UserAgent, id); err != nil {
+				return fmt.Errorf("confirm selection: %w", err)
+			}
+		}
+		for _, id := range declined {
+			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ? WHERE id = ?`, SelectionDeclined, id); err != nil {
+				return fmt.Errorf("decline selection: %w", err)
+			}
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
+}
+
+type selectionOption struct {
+	id    int64
+	group string
+}
+
+func draftSelectionOptions(ctx context.Context, tx *Tx, caseID int64) ([]selectionOption, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT id, location, item FROM material_selections WHERE case_id = ? AND status = ? ORDER BY id FOR UPDATE`, caseID, SelectionDraft)
+	if err != nil {
+		return nil, fmt.Errorf("list draft selections: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	options := []selectionOption{}
+	for rows.Next() {
+		var option selectionOption
+		var location, item string
+		if err := rows.Scan(&option.id, &location, &item); err != nil {
+			return nil, fmt.Errorf("scan draft selection: %w", err)
+		}
+		option.group = location + "\x00" + item
+		options = append(options, option)
+	}
+	return options, rows.Err()
+}
+
+func pickSelectionOptions(drafts []selectionOption, choices []int64) (chosen, declined []int64, err error) {
+	picked := map[int64]bool{}
+	for _, id := range choices {
+		picked[id] = true
+	}
+	groups := map[string][]int64{}
+	order := []string{}
+	for _, draft := range drafts {
+		if _, seen := groups[draft.group]; !seen {
+			order = append(order, draft.group)
+		}
+		groups[draft.group] = append(groups[draft.group], draft.id)
+	}
+	used := 0
+	for _, group := range order {
+		ids := groups[group]
+		if len(ids) == 1 {
+			chosen = append(chosen, ids[0])
+			if picked[ids[0]] {
+				used++
+			}
+			continue
+		}
+		var pick int64
+		for _, id := range ids {
+			if picked[id] {
+				if pick != 0 {
+					return nil, nil, fmt.Errorf("%w: choose exactly one option for each item", ErrInvalid)
+				}
+				pick = id
+			}
+		}
+		if pick == 0 {
+			return nil, nil, fmt.Errorf("%w: choose exactly one option for each item", ErrInvalid)
+		}
+		used++
+		for _, id := range ids {
+			if id == pick {
+				chosen = append(chosen, id)
+			} else {
+				declined = append(declined, id)
+			}
+		}
+	}
+	if used != len(picked) {
+		return nil, nil, fmt.Errorf("%w: choose exactly one option for each item", ErrInvalid)
+	}
+	return chosen, declined, nil
 }
 
 func draftSelectionCase(ctx context.Context, tx *Tx, id int64) (int64, error) {
