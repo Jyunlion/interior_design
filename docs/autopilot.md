@@ -61,6 +61,7 @@
 | 51 | 最佳化 | 身為設計師與業主，我想要變更單很多時列表一樣快，以便打開案件與進度連結不用等 | 中 | 低 | 完成 |
 | 52 | 體驗 | 身為設計師，我想要在工班排程上一鍵記這位師傅的工資，以便不用重打名字和工種 | 中 | 低 | 完成 |
 | 53 | 體驗 | 身為設計師，我想要排工班時打師傅名字就帶出工種和電話，以便不用每案重打 | 中 | 低 | 完成 |
+| 54 | 功能 | 身為設計師，我想要把某個月的收款與支出匯出成 CSV，以便報營業稅或交給記帳士 | 高 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -181,6 +182,7 @@
 | 2026-12-10 | #51 變更單列表批次載入 | [#72](https://github.com/Jyunlion/interior_design/pull/72) | 已合併；每張變更單 4 次查詢 → 整個案件 4 次 |
 | 2026-12-10 | #52 從工班排程記工資 | [#73](https://github.com/Jyunlion/interior_design/pull/73) | 已合併 |
 | 2026-12-10 | #53 師傅通訊錄自動帶入 | [#74](https://github.com/Jyunlion/interior_design/pull/74) | 已合併 |
+| 2026-12-10 | #54 每月收支匯出 CSV | [#75](https://github.com/Jyunlion/interior_design/pull/75) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

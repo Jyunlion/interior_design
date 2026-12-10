@@ -39,6 +39,7 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"month must be YYYY-MM":                                   "月份格式錯誤",
 	"case name is required":                                   "請填寫案件名稱",
 	"area must not be negative":                               "坪數不可為負數",
 	"unknown permit stage":                                    "裝修許可進度不正確",
