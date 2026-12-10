@@ -18,6 +18,8 @@ import TapeMeasure from '../components/TapeMeasure.tsx'
 import { caseStage } from '../lib/attention.ts'
 import { type CaseTabKey, caseTabParam, caseTabs, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { permitNotice } from '../lib/permit.ts'
+import { lineShareUrl } from '../lib/share.ts'
+import { warrantyVisitMessage } from '../lib/warranty.ts'
 
 
 function mapUrl(address: string): string {
@@ -48,16 +50,21 @@ function tabDot(caseData: Case, key: CaseTabKey): string | null {
   return null
 }
 
-function WarrantyLine({ warranty }: { warranty: Warranty }) {
+function WarrantyLine({ caseData, warranty }: { caseData: Case; warranty: Warranty }) {
   const period = `保固 ${warranty.startsOn.replaceAll('-', '/')} 起至 ${warranty.endsOn.replaceAll('-', '/')}`
   if (warranty.status === 'expired') {
     return <p className="muted">{period}，已到期</p>
   }
   if (warranty.status === 'expiring') {
     return (
-      <p className="notice notice--warning">
-        {period}，剩 {warranty.daysLeft} 天。建議到期前回訪一次，確認有沒有要保固維修的地方。
-      </p>
+      <div className="notice notice--warning stack">
+        <p>
+          {period}，剩 {warranty.daysLeft} 天。建議到期前回訪一次，確認有沒有要保固維修的地方。
+        </p>
+        <a className="button button--line button--small" href={lineShareUrl(warrantyVisitMessage(caseData, warranty))} target="_blank" rel="noreferrer">
+          傳 LINE 約回訪
+        </a>
+      </div>
     )
   }
   return <p className="muted">{period}</p>
@@ -148,7 +155,7 @@ function CaseDetailPage() {
         {summary.changeOrderWarning && (
           <p className="notice notice--warning">追加減已超過原報價 20%，依定型化契約草案需業主另行同意，建議與業主確認預算。</p>
         )}
-        {caseData.warranty && <WarrantyLine warranty={caseData.warranty} />}
+        {caseData.warranty && <WarrantyLine caseData={caseData} warranty={caseData.warranty} />}
         {caseData.needsPermit && <PermitLine caseData={caseData} />}
       </section>
       {!caseData.archivedAt && <CaseTodos caseId={caseData.id} />}
