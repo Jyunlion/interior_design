@@ -1,0 +1,92 @@
+import { sharePhotoUrl } from '../../api/client.ts'
+import type { ShareView } from '../../api/types.ts'
+import Money from '../Money.tsx'
+import StatusBadge from '../StatusBadge.tsx'
+import TapeMeasure from '../TapeMeasure.tsx'
+import { runningTotals } from '../../lib/format.ts'
+import { formatDayRange } from '../../lib/schedule.ts'
+
+function ProgressView({ token, progress }: { token: string; progress: NonNullable<ShareView['progress']> }) {
+  const shownStatus = (status: string) => (status === 'overdue' ? 'requested' : status)
+  return (
+    <section className="stack">
+      {progress.upcoming.length > 0 && (
+        <>
+          <h2>接下來兩週進場</h2>
+          <ul className="group">
+            {progress.upcoming.map((item, index) => (
+              <li key={`${item.trade}-${item.startsOn}-${index}`} className="group__item">
+                <div className="row">
+                  <span className="group__title">{item.trade}</span>
+                  <span className="muted">{formatDayRange(item.startsOn, item.endsOn)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h2>付款進度</h2>
+      <TapeMeasure
+        total={progress.summary.contractTotal}
+        filled={progress.summary.paidTotal}
+        label="已付"
+        marks={runningTotals(progress.payments.slice(0, -1).map((payment) => payment.amount))}
+      />
+      <ol className="group timeline">
+        {progress.payments.map((payment) => (
+          <li key={payment.id} className={`timeline__step timeline__step--${payment.status === 'paid' ? 'paid' : 'pending'}`}>
+            <div className="group__item">
+              <div className="row">
+                <span>
+                  {payment.name} <StatusBadge status={shownStatus(payment.status)} />
+                </span>
+                <Money amount={payment.amount} />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {progress.changeOrders.length > 0 && (
+        <>
+          <h2>變更紀錄</h2>
+          <ul className="group">
+            {progress.changeOrders.map((order) => (
+              <li key={order.id} className="group__item">
+                <div className="row">
+                  <span className="group__title">
+                    #{order.number} {order.title}
+                  </span>
+                  <Money amount={order.total} />
+                </div>
+                <span>
+                  <StatusBadge status={order.status} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h2>施工日誌</h2>
+      {progress.siteLogs.length === 0 && <p className="empty">尚無日誌。</p>}
+      {progress.siteLogs.length > 0 && (
+        <ul className="group">
+          {progress.siteLogs.map((log) => (
+            <li key={log.id} className="group__item">
+              <strong>{log.logDate}</strong>
+              <p className="pre-wrap">{log.summary}</p>
+              {log.photoIds.length > 0 && (
+                <div className="photo-grid">
+                  {log.photoIds.map((id) => (
+                    <img key={id} src={sharePhotoUrl(token, id)} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+export default ProgressView
