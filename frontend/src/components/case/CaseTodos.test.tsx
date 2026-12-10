@@ -58,4 +58,30 @@ describe('CaseTodos', () => {
     fireEvent.click(within(section).getByRole('button', { name: '顯示已完成（2）' }))
     expect(within(section).getByText('送圖面')).toBeTruthy()
   })
+
+  it('adds a standard checklist without duplicating existing todos', async () => {
+    const created: string[] = []
+    let todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          const body = JSON.parse(String(init.body))
+          created.push(body.title)
+          const todo = { ...todos[0], ...body, id: todos.length + 1 }
+          todos = [...todos, todo]
+          return Promise.resolve(jsonResponse(todo, 201))
+        }
+        return Promise.resolve(jsonResponse(todos))
+      }),
+    )
+    render(<CaseTodos caseId={3} />)
+    const section = await screen.findByRole('region', { name: '待辦' })
+    await within(section).findByText('約業主驗收')
+    fireEvent.click(within(section).getByRole('button', { name: '＋ 新增待辦' }))
+    fireEvent.click(within(section).getByRole('button', { name: '＋ 完工前（5 項）' }))
+    await vi.waitFor(() => expect(created).toHaveLength(4))
+    expect(created).not.toContain('約業主驗收')
+    expect(await within(section).findByText('申請退還管委會裝修保證金')).toBeTruthy()
+  })
 })
