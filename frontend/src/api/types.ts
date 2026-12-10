@@ -284,6 +284,13 @@ export type CrewAssignmentInput = {
   note: string
 }
 
+export type Crew = {
+  name: string
+  trade: string
+  phone: string
+  lastSeen: string
+}
+
 export type CrewAssignment = CrewAssignmentInput & {
   id: number
   caseId: number

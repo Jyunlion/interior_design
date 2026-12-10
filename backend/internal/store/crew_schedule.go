@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -156,4 +157,36 @@ func (s *Store) DeleteCrewAssignment(ctx context.Context, id int64) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+type Crew struct {
+	Name     string `json:"name"`
+	Trade    string `json:"trade"`
+	Phone    string `json:"phone"`
+	LastSeen string `json:"lastSeen"`
+}
+
+func (s *Store) ListCrews(ctx context.Context) ([]Crew, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT DISTINCT ON (crew_name, trade) crew_name, trade, crew_phone, starts_on
+		 FROM crew_assignments
+		 WHERE crew_name <> ''
+		 ORDER BY crew_name, trade, starts_on DESC, id DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("list crews: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	crews := []Crew{}
+	for rows.Next() {
+		var crew Crew
+		if err := rows.Scan(&crew.Name, &crew.Trade, &crew.Phone, &crew.LastSeen); err != nil {
+			return nil, fmt.Errorf("scan crew: %w", err)
+		}
+		crews = append(crews, crew)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate crews: %w", err)
+	}
+	sort.SliceStable(crews, func(i, j int) bool { return crews[i].LastSeen > crews[j].LastSeen })
+	return crews, nil
 }

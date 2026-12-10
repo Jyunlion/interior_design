@@ -9,6 +9,7 @@ import (
 func (a *api) registerSchedule(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/schedule":             a.listSchedule,
+		"GET /api/crews":                a.listCrews,
 		"GET /api/cases/{id}/schedule":  a.listCaseSchedule,
 		"POST /api/cases/{id}/schedule": a.createCrewAssignment,
 		"PUT /api/schedule/{id}":        a.updateCrewAssignment,
@@ -70,4 +71,9 @@ func (a *api) deleteCrewAssignment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) listCrews(w http.ResponseWriter, r *http.Request) {
+	crews, err := a.store.ListCrews(r.Context())
+	respond(w, http.StatusOK, crews, err)
 }
