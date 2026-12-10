@@ -4,6 +4,8 @@ import type {
   CatalogItem,
   ChangeOrder,
   ChangeOrderInput,
+  CrewAssignment,
+  CrewAssignmentInput,
   LineDay,
   LineDigest,
   LineImportResult,
@@ -124,6 +126,13 @@ export const api = {
     request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
   deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
   acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
+  listSchedule: (from: string, to: string) =>
+    request<CrewAssignment[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  listCaseSchedule: (caseId: number) => request<CrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
+  createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
+    request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, input),
+  updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, input),
+  deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 

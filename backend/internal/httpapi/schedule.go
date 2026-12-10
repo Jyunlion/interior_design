@@ -1,0 +1,73 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+func (a *api) registerSchedule(mux *http.ServeMux) {
+	routes := map[string]http.HandlerFunc{
+		"GET /api/schedule":             a.listSchedule,
+		"GET /api/cases/{id}/schedule":  a.listCaseSchedule,
+		"POST /api/cases/{id}/schedule": a.createCrewAssignment,
+		"PUT /api/schedule/{id}":        a.updateCrewAssignment,
+		"DELETE /api/schedule/{id}":     a.deleteCrewAssignment,
+	}
+	for pattern, handler := range routes {
+		mux.HandleFunc(pattern, a.requireDesigner(handler))
+	}
+}
+
+func (a *api) listSchedule(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	assignments, err := a.store.ListScheduleBetween(r.Context(), query.Get("from"), query.Get("to"))
+	respond(w, http.StatusOK, assignments, err)
+}
+
+func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	assignments, err := a.store.ListCaseSchedule(r.Context(), id)
+	respond(w, http.StatusOK, assignments, err)
+}
+
+func (a *api) createCrewAssignment(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewAssignmentInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	assignment, err := a.store.CreateCrewAssignment(r.Context(), id, input)
+	respond(w, http.StatusCreated, assignment, err)
+}
+
+func (a *api) updateCrewAssignment(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewAssignmentInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	assignment, err := a.store.UpdateCrewAssignment(r.Context(), id, input)
+	respond(w, http.StatusOK, assignment, err)
+}
+
+func (a *api) deleteCrewAssignment(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteCrewAssignment(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

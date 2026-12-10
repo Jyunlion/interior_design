@@ -6,6 +6,7 @@ import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
+import UpcomingCrews from '../components/UpcomingCrews.tsx'
 import { caseFlags, matchesQuery, needsAttention } from '../lib/attention.ts'
 
 function CaseCard({ c }: { c: Case }) {
@@ -75,6 +76,7 @@ function CaseListPage() {
       {cases && cases.length > 3 && (
         <input className="input" type="search" aria-label="搜尋案件" placeholder="搜尋案名、業主、地址" value={query} onChange={(e) => setQuery(e.target.value)} />
       )}
+      {!archived && !query && <UpcomingCrews />}
       {cases && cases.length > 0 && visible.length === 0 && <p className="empty">找不到符合「{query}」的案件。</p>}
       {urgent.length > 0 && (
         <>

@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { api } from '../api/client.ts'
+import type { CrewAssignment } from '../api/types.ts'
+import { todayInTaipei } from '../lib/format.ts'
+import { addDays } from '../lib/schedule.ts'
+
+function UpcomingCrews() {
+  const [assignments, setAssignments] = useState<CrewAssignment[]>([])
+  const today = todayInTaipei()
+  const tomorrow = addDays(today, 1)
+
+  useEffect(() => {
+    api
+      .listSchedule(today, tomorrow)
+      .then(setAssignments)
+      .catch(() => setAssignments([]))
+  }, [today, tomorrow])
+
+  if (assignments.length === 0) {
+    return null
+  }
+  const onSite = (day: string) => assignments.filter((a) => a.startsOn <= day && a.endsOn >= day)
+  const days = [
+    { label: '今天', list: onSite(today) },
+    { label: '明天', list: onSite(tomorrow) },
+  ].filter((day) => day.list.length > 0)
+
+  return (
+    <section className="stack" aria-label="近兩天進場的工班">
+      {days.map((day) => (
+        <div key={day.label} className="stack">
+          <h2 className="section-title">
+            {day.label}進場 <span className="muted">{day.list.length} 組</span>
+          </h2>
+          <ul className="group">
+            {day.list.map((assignment) => (
+              <li key={assignment.id}>
+                <Link className="group__link" to={`/cases/${assignment.caseId}?tab=schedule`}>
+                  <span className="group__main">
+                    <span className="group__title">
+                      {assignment.trade}
+                      {assignment.crewName && `・${assignment.crewName}`}
+                    </span>
+                    <span className="muted">{assignment.caseName}</span>
+                  </span>
+                  <span className="chevron" aria-hidden="true">
+                    ›
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+export default UpcomingCrews

@@ -1,0 +1,33 @@
+import type { CrewAssignment } from '../api/types.ts'
+
+const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+
+export function formatDay(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const weekday = weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]
+  return `${month}/${day}（${weekday}）`
+}
+
+export function formatDayRange(startsOn: string, endsOn: string): string {
+  return startsOn === endsOn ? formatDay(startsOn) : `${formatDay(startsOn)}～${formatDay(endsOn)}`
+}
+
+export function addDays(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+export function crewMessage(assignment: CrewAssignment): string {
+  const greeting = assignment.crewName ? `${assignment.crewName}您好` : '師傅您好'
+  const lines = [
+    `${greeting}，「${assignment.caseName}」${assignment.trade}工程，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
+  ]
+  if (assignment.caseAddress) {
+    lines.push(`地址：${assignment.caseAddress}`)
+  }
+  if (assignment.note) {
+    lines.push(`備註：${assignment.note}`)
+  }
+  lines.push('有問題再跟我說，謝謝！')
+  return lines.join('\n')
+}
