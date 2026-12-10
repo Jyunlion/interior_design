@@ -82,6 +82,7 @@
 | 72 | 功能 | 身為設計師，我想要在收支頁選案件就直接記一筆支出，以便付完錢當下不用先找到案件再切分頁 | 中 | 低 | 完成 |
 | 73 | 功能 | 身為設計師，我想要保固快到期時一鍵傳 LINE 約業主回訪，以便不用每次自己打字 | 中 | 低 | 完成 |
 | 74 | 功能 | 身為設計師，我想要施工日誌打到一半就自動暫存在手機，以便工地訊號斷了、誤按返回也不會不見 | 高 | 低 | 完成 |
+| 75 | 功能 | 身為設計師，我想要報價改到一半還沒按儲存時自動暫存在手機，以便切去 LINE 回訊息後回來不會整頁重打 | 高 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -224,6 +225,7 @@
 | 2026-12-10 | #72 收支頁快速記支出 | [#93](https://github.com/Jyunlion/interior_design/pull/93) | 已合併 |
 | 2026-12-10 | #73 保固回訪 LINE 訊息 | [#94](https://github.com/Jyunlion/interior_design/pull/94) | 已合併 |
 | 2026-12-10 | #74 施工日誌本機暫存 | [#95](https://github.com/Jyunlion/interior_design/pull/95) | 已合併 |
+| 2026-12-10 | #75 報價未儲存修改本機暫存 | [#96](https://github.com/Jyunlion/interior_design/pull/96) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
