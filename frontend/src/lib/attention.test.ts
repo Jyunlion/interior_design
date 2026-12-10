@@ -66,6 +66,12 @@ describe('caseFlags', () => {
     expect(needsAttention(c)).toBe(true)
   })
 
+  it('flags open client repair reports as needing attention', () => {
+    const c: Case = { ...base, summary: { ...base.summary, openRepairs: 1 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['業主報修 1 項'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
   it('asks for a follow-up when a quote waits three days or more', () => {
     const waiting = (days: number): Case => ({ ...base, summary: { ...base.summary, quoteWaitingDays: days } })
     expect(caseFlags(waiting(2))).toEqual([])

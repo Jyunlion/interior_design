@@ -99,6 +99,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
 	a.registerPunch(mux)
+	a.registerRepairs(mux)
 	a.registerTodos(mux)
 	a.registerSelections(mux)
 	a.registerExpenses(mux)

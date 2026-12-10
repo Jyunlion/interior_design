@@ -48,6 +48,7 @@ export type CaseSummary = {
   pendingSelections: number
   expenseTotal?: number
   overdueTodos?: number
+  openRepairs?: number
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
 }
@@ -176,6 +177,27 @@ export type Photo = { id: number; caseId: number; contentType: string }
 
 export type PunchStatus = 'open' | 'fixed'
 
+export type RepairStatus = 'open' | 'handled'
+
+export type RepairInput = {
+  location: string
+  description: string
+  name: string
+  photoIds: number[]
+}
+
+export type RepairRequest = {
+  id: number
+  caseId: number
+  location: string
+  description: string
+  reporter: string
+  status: RepairStatus
+  createdAt: string
+  handledAt: string | null
+  photoIds: number[]
+}
+
 export type PunchItemInput = {
   location: string
   description: string
@@ -207,6 +229,8 @@ export type ShareView = {
     upcoming: { trade: string; startsOn: string; endsOn: string }[]
     selections: Selection[]
     finishChanges: FinishChange[]
+    canRepair: boolean
+    repairs: RepairRequest[]
   }
   acceptance?: {
     items: PunchItem[]
@@ -306,7 +330,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   caseAddress: string
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported'
 
 export type Activity = {
   kind: ActivityKind

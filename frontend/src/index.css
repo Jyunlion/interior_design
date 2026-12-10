@@ -670,6 +670,7 @@ textarea.input {
 
 .badge--confirmed,
 .badge--approved,
+.badge--handled,
 .badge--paid {
   background: var(--ok-soft);
   color: var(--ok);
@@ -682,6 +683,7 @@ textarea.input {
 }
 
 .badge--warning,
+.badge--open,
 .badge--attention {
   background: var(--tape);
   color: var(--ink);

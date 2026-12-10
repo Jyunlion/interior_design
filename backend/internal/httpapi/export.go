@@ -23,6 +23,7 @@ type caseExport struct {
 	Todos         []store.Todo             `json:"todos"`
 	FinishChanges []store.FinishChange     `json:"finishChanges"`
 	Signatures    []store.Signature        `json:"signatures"`
+	Repairs       []store.RepairRequest    `json:"repairs"`
 }
 
 type fullExport struct {
@@ -126,7 +127,10 @@ func (a *api) buildCaseExport(ctx context.Context, id int64) (caseExport, error)
 	if export.FinishChanges, err = a.store.ListFinishChanges(ctx, id); err != nil {
 		return export, err
 	}
-	export.Signatures, err = a.store.ListCaseSignatures(ctx, id)
+	if export.Signatures, err = a.store.ListCaseSignatures(ctx, id); err != nil {
+		return export, err
+	}
+	export.Repairs, err = a.store.ListRepairs(ctx, id)
 	return export, err
 }
 

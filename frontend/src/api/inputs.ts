@@ -1,4 +1,4 @@
-import type { CatalogInput, CrewAssignmentInput, ExpenseInput, PunchItemInput, SelectionInput, TodoInput } from './types.ts'
+import type { CatalogInput, CrewAssignmentInput, ExpenseInput, PunchItemInput, RepairInput, SelectionInput, TodoInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
@@ -12,3 +12,4 @@ export const selectionInput = only<SelectionInput>({ location: true, item: true,
 export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, photoIds: true })
 export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true })
 export const todoInput = only<TodoInput>({ title: true, dueOn: true })
+export const repairInput = only<RepairInput>({ location: true, description: true, name: true, photoIds: true })
