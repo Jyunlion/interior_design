@@ -52,7 +52,11 @@ func (s *Store) OpenPhotoThumb(ctx context.Context, photo Photo) (io.ReadCloser,
 }
 
 func makeThumbnail(source io.Reader) ([]byte, error) {
-	img, _, err := image.Decode(io.LimitReader(source, MaxPhotoBytes))
+	data, err := io.ReadAll(io.LimitReader(source, MaxPhotoBytes))
+	if err != nil {
+		return nil, fmt.Errorf("read photo: %w", err)
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNoThumbnail, err)
 	}
@@ -64,7 +68,7 @@ func makeThumbnail(source io.Reader) ([]byte, error) {
 	thumb := image.NewRGBA(image.Rect(0, 0, width, height))
 	draw.CatmullRom.Scale(thumb, thumb.Bounds(), img, bounds, draw.Src, nil)
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, thumb, &jpeg.Options{Quality: thumbQuality}); err != nil {
+	if err := jpeg.Encode(&out, applyOrientation(thumb, jpegOrientation(data)), &jpeg.Options{Quality: thumbQuality}); err != nil {
 		return nil, fmt.Errorf("encode thumbnail: %w", err)
 	}
 	return out.Bytes(), nil
