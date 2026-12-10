@@ -1,0 +1,51 @@
+import { useState, type FormEvent } from 'react'
+import { errorMessage } from '../../api/client.ts'
+import type { ShareView } from '../../api/types.ts'
+import ErrorText from '../ErrorText.tsx'
+
+
+type ConfirmProps = {
+  label: string
+  hint: string
+  onConfirm: (name: string) => Promise<ShareView>
+  onUpdated: (view: ShareView) => void
+}
+
+
+function ConfirmForm({ label, hint, onConfirm, onUpdated }: ConfirmProps) {
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!name.trim()) {
+      setError('請輸入您的姓名')
+      return
+    }
+    setBusy(true)
+    try {
+      onUpdated(await onConfirm(name.trim()))
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack card no-print" onSubmit={handleSubmit}>
+      <p className="hint">{hint}</p>
+      <label className="field">
+        <span>您的姓名</span>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+      </label>
+      <ErrorText message={error} />
+      <button type="submit" className="button button--primary" disabled={busy}>
+        {label}
+      </button>
+    </form>
+  )
+}
+
+export default ConfirmForm

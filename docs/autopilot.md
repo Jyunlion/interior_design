@@ -127,6 +127,7 @@
 | 2026-12-10 | #25 變更單顯示對合約金額的影響 | [#45](https://github.com/Jyunlion/interior_design/pull/45) | 已合併 |
 | 2026-12-10 | #26 報價未確認提醒 | [#46](https://github.com/Jyunlion/interior_design/pull/46) | 已合併 |
 | 2026-12-10 | #27 變更單待簽天數 | [#47](https://github.com/Jyunlion/interior_design/pull/47) | 已合併 |
+| 2026-12-10 | 維護：業主連結頁拆成各單據元件（406 行 → 68 行＋6 個元件） | [#48](https://github.com/Jyunlion/interior_design/pull/48) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
