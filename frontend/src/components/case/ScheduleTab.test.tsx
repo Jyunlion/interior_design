@@ -43,4 +43,30 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0]).toMatchObject({ trade: '水電', crewName: '阿明', crewPhone: '0912-345-678' })
   })
+
+  it('warns when the crew is already booked elsewhere on those days', async () => {
+    const elsewhere = { id: 9, caseId: 2, caseName: '林辦公室', caseAddress: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-11', endsOn: '2026-12-13', note: '' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/schedule?from=')) {
+          return Promise.resolve(jsonResponse([elsewhere]))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/crews') ? crews : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await screen.findByText(/還沒有排程/)
+    fireEvent.change(screen.getByLabelText('進場日'), { target: { value: '2026-12-12' } })
+    expect(screen.queryByRole('status')).toBeNull()
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    expect((await screen.findByRole('status')).textContent).toContain('阿明這段時間也排在：林辦公室')
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿華' } })
+    await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+  })
 })
