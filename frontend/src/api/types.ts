@@ -288,6 +288,7 @@ export type ShareView = {
     payments: PaymentMilestone[]
     summary: CaseSummary
     upcoming: { trade: string; startsOn: string; endsOn: string }[]
+    schedule: { trade: string; startsOn: string; endsOn: string }[]
     selections: Selection[]
     finishChanges: FinishChange[]
     canRepair: boolean

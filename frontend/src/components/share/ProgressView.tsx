@@ -4,10 +4,11 @@ import FinishChangeList from '../FinishChangeList.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
-import { runningTotals } from '../../lib/format.ts'
+import { runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import DocumentList from './DocumentList.tsx'
 import RepairSection from './RepairSection.tsx'
+import ScheduleChart from './ScheduleChart.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type ProgressViewProps = UpdateProps & { progress: NonNullable<ShareView['progress']> }
@@ -32,6 +33,7 @@ function ProgressView({ token, progress, onUpdated }: ProgressViewProps) {
           </ul>
         </>
       )}
+      <ScheduleChart items={progress.schedule} today={todayInTaipei()} />
       <DocumentList token={token} documents={progress.documents} />
       {progress.finishChanges.length > 0 && (
         <>
