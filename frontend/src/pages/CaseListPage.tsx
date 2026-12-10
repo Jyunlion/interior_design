@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -10,13 +10,15 @@ function CaseListPage() {
   const [cases, setCases] = useState<Case[] | null>(null)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const archived = searchParams.get('archived') === 'true'
 
   useEffect(() => {
     api
-      .listCases()
+      .listCases(archived)
       .then(setCases)
       .catch((failure) => setError(errorMessage(failure)))
-  }, [])
+  }, [archived])
 
   async function handleLogout() {
     await api.logout().catch(() => undefined)
@@ -26,7 +28,8 @@ function CaseListPage() {
   return (
     <main className="page">
       <PageHeader
-        title="案件"
+        title={archived ? '已封存案件' : '案件'}
+        backTo={archived ? '/' : undefined}
         actions={
           <>
             <Link className="button button--secondary button--small" to="/catalog">
@@ -39,10 +42,12 @@ function CaseListPage() {
         }
       />
       <ErrorText message={error} />
-      <Link className="button button--primary button--block" to="/cases/new">
-        新增案件
-      </Link>
-      {cases?.length === 0 && <p className="muted">還沒有案件，先新增一個吧。</p>}
+      {!archived && (
+        <Link className="button button--primary button--block" to="/cases/new">
+          新增案件
+        </Link>
+      )}
+      {cases?.length === 0 && <p className="muted">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>}
       <ul className="list">
         {cases?.map((c) => (
           <li key={c.id}>
@@ -61,6 +66,11 @@ function CaseListPage() {
           </li>
         ))}
       </ul>
+      {!archived && (
+        <button type="button" className="button button--secondary button--block" onClick={() => setSearchParams({ archived: 'true' })}>
+          查看已封存案件
+        </button>
+      )}
     </main>
   )
 }
