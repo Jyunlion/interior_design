@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, PunchItem, PunchItemInput } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { openItemsByTrade, punchMessage } from '../../lib/punch.ts'
@@ -209,7 +209,7 @@ function PunchRow({ caseId, item, run }: RowProps) {
         <div className="photo-grid">
           {item.photoIds.map((id) => (
             <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={photoUrl(id)} alt={`${item.location} 缺失照片`} loading="lazy" />
+              <img src={thumbUrl(photoUrl(id))} alt={`${item.location} 缺失照片`} loading="lazy" />
             </a>
           ))}
         </div>

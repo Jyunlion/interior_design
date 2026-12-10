@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, SiteLog } from '../../api/types.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -76,7 +76,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
                 <div className="photo-grid">
                   {log.photoIds.map((id) => (
                     <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-                      <img src={photoUrl(id)} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                      <img src={thumbUrl(photoUrl(id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
                     </a>
                   ))}
                 </div>

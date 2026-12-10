@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -459,13 +460,28 @@ func (a *api) getPhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) servePhoto(w http.ResponseWriter, r *http.Request, photo store.Photo) {
+	if r.URL.Query().Get("size") == "thumb" {
+		reader, size, err := a.store.OpenPhotoThumb(r.Context(), photo)
+		if err == nil {
+			writePhoto(w, reader, size, store.ThumbContentType)
+			return
+		}
+		if !errors.Is(err, store.ErrNoThumbnail) {
+			writeStoreError(w, err)
+			return
+		}
+	}
 	reader, size, err := a.store.OpenPhoto(r.Context(), photo)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
+	writePhoto(w, reader, size, photo.ContentType)
+}
+
+func writePhoto(w http.ResponseWriter, reader io.ReadCloser, size int64, contentType string) {
 	defer func() { _ = reader.Close() }()
-	w.Header().Set("Content-Type", photo.ContentType)
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if size > 0 {

@@ -1,4 +1,4 @@
-import { api, sharePhotoUrl } from '../../api/client.ts'
+import { api, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ConfirmForm from './ConfirmForm.tsx'
@@ -27,7 +27,9 @@ function AcceptanceView({ token, acceptance, onUpdated }: UpdateProps & { accept
             {item.photoIds.length > 0 && (
               <div className="photo-grid">
                 {item.photoIds.map((id) => (
-                  <img key={id} src={sharePhotoUrl(token, id)} alt="缺失照片" loading="lazy" />
+                  <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+                    <img src={thumbUrl(sharePhotoUrl(token, id))} alt="缺失照片" loading="lazy" />
+                  </a>
                 ))}
               </div>
             )}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ShareView } from '../../api/types.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemsTable from '../ItemsTable.tsx'
@@ -74,7 +74,9 @@ function ChangeOrderView({ token, order, contract, onUpdated }: UpdateProps & { 
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
       <div className="photo-grid">
         {order.photoIds.map((id) => (
-          <img key={id} src={sharePhotoUrl(token, id)} alt="現場照片" loading="lazy" />
+          <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+            <img src={thumbUrl(sharePhotoUrl(token, id))} alt="現場照片" loading="lazy" />
+          </a>
         ))}
       </div>
       {order.status === 'sent' && (
