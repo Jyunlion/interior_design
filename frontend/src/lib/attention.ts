@@ -18,9 +18,12 @@ export function caseFlags(c: Case): CaseFlag[] {
   if (summary.openPunchItems > 0) {
     flags.push({ label: `驗收缺失 ${summary.openPunchItems} 項`, tone: 'attention' })
   }
+<<<<<<< HEAD
   if (c.warranty?.status === 'expiring') {
     flags.push({ label: c.warranty.daysLeft === 0 ? '保固今天到期' : `保固 ${c.warranty.daysLeft} 天後到期`, tone: 'attention' })
   }
+=======
+>>>>>>> origin/develop
   if (c.needsPermit) {
     flags.push({ label: '需室內裝修許可', tone: 'info' })
   }
