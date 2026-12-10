@@ -24,8 +24,8 @@ func TestStudioProfileShowsOnShareLinks(t *testing.T) {
 
 	var empty store.Studio
 	tc.do(http.MethodGet, "/api/studio", nil, http.StatusOK, &empty)
-	if !empty.IsEmpty() {
-		t.Fatalf("studio = %+v, want empty", empty)
+	if !empty.IsEmpty() || empty.TargetMarginPercent != store.DefaultTargetMarginPercent {
+		t.Fatalf("studio = %+v, want empty with the default target margin", empty)
 	}
 
 	var saved store.Studio
@@ -33,7 +33,12 @@ func TestStudioProfileShowsOnShareLinks(t *testing.T) {
 	if saved.Name != "木與光設計" {
 		t.Errorf("name = %q, want trimmed", saved.Name)
 	}
-	tc.do(http.MethodPut, "/api/studio", store.Studio{Name: "木與光設計", Phone: "0912-345-678", Address: "台北市大安區"}, http.StatusOK, &saved)
+	tc.do(http.MethodPut, "/api/studio", store.Studio{Name: "木與光設計", Phone: "0912-345-678", Address: "台北市大安區", TargetMarginPercent: 25}, http.StatusOK, &saved)
+	var reloaded store.Studio
+	tc.do(http.MethodGet, "/api/studio", nil, http.StatusOK, &reloaded)
+	if reloaded.TargetMarginPercent != 25 {
+		t.Errorf("target margin = %d, want 25", reloaded.TargetMarginPercent)
+	}
 
 	tc.anonymous().do(http.MethodGet, "/api/share/"+link.Token, nil, http.StatusOK, &view)
 	want := store.Studio{Name: "木與光設計", Phone: "0912-345-678", Address: "台北市大安區"}
@@ -48,6 +53,8 @@ func TestStudioProfileValidation(t *testing.T) {
 	tc.login()
 	tc.do(http.MethodPut, "/api/studio", store.Studio{TaxID: "1234567A"}, http.StatusBadRequest, nil)
 	tc.do(http.MethodPut, "/api/studio", store.Studio{TaxID: "1234567"}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPut, "/api/studio", store.Studio{TargetMarginPercent: 81}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPut, "/api/studio", store.Studio{TargetMarginPercent: -1}, http.StatusBadRequest, nil)
 	long := make([]rune, 61)
 	for i := range long {
 		long[i] = '設'

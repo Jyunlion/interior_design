@@ -176,4 +176,3 @@ export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
   return { revenue, cost, percent, missingCost }
 }
 
-export const targetMarginPercent = 20

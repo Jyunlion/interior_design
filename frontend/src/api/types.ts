@@ -335,6 +335,7 @@ export type Studio = {
   bankName: string
   bankAccount: string
   accountName: string
+  targetMarginPercent: number
 }
 
 export type ChangeCandidate = { title: string; reason: string }
