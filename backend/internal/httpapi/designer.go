@@ -46,6 +46,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/receivables":                  a.receivablesOverview,
 		"GET /api/studio":                       a.getStudio,
 		"GET /api/export":                       a.exportAll,
+		"GET /api/backup-status":                a.backupStatus,
 		"GET /api/ledger.csv":                   a.exportLedger,
 		"POST /api/auth/logout-all":             a.logoutAll,
 		"PUT /api/studio":                       a.saveStudio,

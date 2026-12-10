@@ -5,6 +5,7 @@ import type { Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { formatShortDateTime } from '../lib/format.ts'
 
 const emptyStudio: Studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '' }
 
@@ -14,6 +15,7 @@ function StudioPage() {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmingLogout, setConfirmingLogout] = useState(false)
+  const [lastBackup, setLastBackup] = useState<string | null>(null)
   const navigate = useNavigate()
 
   async function logoutEverywhere() {
@@ -30,6 +32,10 @@ function StudioPage() {
       .getStudio()
       .then(setStudio)
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .backupStatus()
+      .then((status) => setLastBackup(status.lastExportAt))
+      .catch(() => setLastBackup(null))
   }, [])
 
   function update(patch: Partial<Studio>) {
@@ -101,10 +107,11 @@ function StudioPage() {
         {notice && <p className="notice">{notice}</p>}
         <section className="stack">
           <h2 className="section-title">備份</h2>
-          <a className="button button--secondary button--block" href={fullExportUrl} download>
+          <a className="button button--secondary button--block" href={fullExportUrl} download onClick={() => setLastBackup(new Date().toISOString())}>
             下載全部資料（JSON）
           </a>
-          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫與工作室資料。照片不含在內。建議每月存一份到自己的雲端硬碟。</p>
+          <p className="muted">{lastBackup ? `上次下載：${formatShortDateTime(lastBackup)}` : '還沒下載過備份'}</p>
+          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫與工作室資料。照片不含在內。建議每月存一份到自己的雲端硬碟；超過 30 天沒備份且有新資料時，首頁會提醒。</p>
         </section>
         <section className="stack">
           <h2 className="section-title">登入的裝置</h2>

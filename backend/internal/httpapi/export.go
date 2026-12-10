@@ -36,6 +36,10 @@ func (a *api) exportAll(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	if err := a.store.RecordBackup(r.Context()); err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	fileName := "interior-design-backup-" + export.ExportedAt.In(taipei).Format("20060102") + ".json"
 	w.Header().Set("Content-Disposition", `attachment; filename="`+fileName+`"`)
 	w.Header().Set("Cache-Control", "no-store")
@@ -116,4 +120,13 @@ func (a *api) buildCaseExport(ctx context.Context, id int64) (caseExport, error)
 	}
 	export.Todos, err = a.store.ListTodos(ctx, id)
 	return export, err
+}
+
+func (a *api) backupStatus(w http.ResponseWriter, r *http.Request) {
+	status, err := a.store.BackupStatus(r.Context())
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
 }

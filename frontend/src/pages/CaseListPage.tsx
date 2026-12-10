@@ -5,6 +5,7 @@ import type { Case } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import BackupReminder from '../components/BackupReminder.tsx'
 import DueTodos from '../components/DueTodos.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
@@ -96,6 +97,7 @@ function CaseListPage() {
           )}
         </>
       )}
+      {!archived && !query && stage === 'all' && <BackupReminder />}
       {!archived && !query && stage === 'all' && <DueTodos />}
       {!archived && !query && stage === 'all' && <UpcomingCrews />}
       {cases && cases.length > 0 && visible.length === 0 && (
