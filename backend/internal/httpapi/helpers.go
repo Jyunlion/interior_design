@@ -39,6 +39,15 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"meeting date must be YYYY-MM-DD":                         "請選擇會議日期",
+	"meeting title and decisions are required":                "請填寫會議主題與決議事項",
+	"meeting note is too long":                                "會議紀錄太長，主題最多 200 字、內容最多 5000 字",
+	"a confirmed meeting note cannot be edited":               "業主已確認的會議紀錄不能修改",
+	"a confirmed meeting note cannot be deleted":              "業主已確認的會議紀錄不能刪除",
+	"meeting note is already confirmed":                       "業主已確認這份會議紀錄",
+	"meeting note is not awaiting confirmation":               "這份會議紀錄目前不需要確認",
+	"extra days must be between 0 and 365":                    "工期增加天數請填 0 到 365 天",
+	"reply days must be between 0 and 30":                     "回覆期限最多 30 天",
 	"todo title is required":                                  "請填寫待辦事項",
 	"todo title is too long":                                  "待辦事項最多 200 字",
 	"todo due date must be YYYY-MM-DD":                        "到期日格式錯誤",

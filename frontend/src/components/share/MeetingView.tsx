@@ -1,0 +1,40 @@
+import { api } from '../../api/client.ts'
+import type { MeetingNote } from '../../api/types.ts'
+import { formatDateTime } from '../../lib/format.ts'
+import { formatPlanDay } from '../../lib/plannedDates.ts'
+import StatusBadge from '../StatusBadge.tsx'
+import ConfirmForm from './ConfirmForm.tsx'
+import type { UpdateProps } from './updateProps.ts'
+
+function MeetingView({ token, meeting, onUpdated }: UpdateProps & { meeting: MeetingNote }) {
+  return (
+    <section className="stack">
+      <h2>{meeting.title}</h2>
+      <p className="row">
+        <span className="muted">
+          {formatPlanDay(meeting.heldOn)}
+          {meeting.attendees && `・${meeting.attendees}`}
+        </span>
+        <StatusBadge status={meeting.status} />
+      </p>
+      <div className="card">
+        <p className="pre-wrap">{meeting.body}</p>
+      </div>
+      {meeting.status === 'sent' && (
+        <ConfirmForm
+          label="我確認以上內容"
+          hint="確認後這份紀錄就不能再修改；內容有誤請直接 LINE 告訴設計師。"
+          onConfirm={(name) => api.confirmShare(token, name)}
+          onUpdated={onUpdated}
+        />
+      )}
+      {meeting.status === 'confirmed' && (
+        <p className="notice">
+          {meeting.confirmedBy} 已於 {formatDateTime(meeting.confirmedAt)} 確認
+        </p>
+      )}
+    </section>
+  )
+}
+
+export default MeetingView

@@ -11,6 +11,7 @@ const verbs: Record<ActivityKind, string> = {
   case_accepted: '簽認了',
   selections_confirmed: '確認了',
   repair_reported: '回報了',
+  meeting_confirmed: '確認了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -20,6 +21,7 @@ const tabs: Record<ActivityKind, string> = {
   case_accepted: 'punch',
   selections_confirmed: 'selections',
   repair_reported: 'punch',
+  meeting_confirmed: 'meetings',
 }
 
 const shownCount = 5

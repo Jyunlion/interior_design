@@ -1,0 +1,76 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+func (a *api) registerMeetings(mux *http.ServeMux) {
+	routes := map[string]http.HandlerFunc{
+		"GET /api/cases/{id}/meetings":  a.listMeetings,
+		"POST /api/cases/{id}/meetings": a.createMeeting,
+		"PUT /api/meetings/{id}":        a.updateMeeting,
+		"DELETE /api/meetings/{id}":     a.deleteMeeting,
+		"POST /api/meetings/{id}/send":  a.sendMeeting,
+	}
+	for pattern, handler := range routes {
+		mux.HandleFunc(pattern, a.requireDesigner(handler))
+	}
+}
+
+func (a *api) listMeetings(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	notes, err := a.store.ListMeetings(r.Context(), id)
+	respond(w, http.StatusOK, notes, err)
+}
+
+func (a *api) createMeeting(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.MeetingInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	note, err := a.store.CreateMeeting(r.Context(), id, input)
+	respond(w, http.StatusCreated, note, err)
+}
+
+func (a *api) updateMeeting(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.MeetingInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	note, err := a.store.UpdateMeeting(r.Context(), id, input)
+	respond(w, http.StatusOK, note, err)
+}
+
+func (a *api) deleteMeeting(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteMeeting(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) sendMeeting(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	note, err := a.store.SendMeeting(r.Context(), id)
+	respond(w, http.StatusOK, note, err)
+}

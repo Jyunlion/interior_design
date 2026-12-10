@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { api, errorMessage } from '../../api/client.ts'
+import type { Case, MeetingInput, MeetingNote } from '../../api/types.ts'
+import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { meetingMessage } from '../../lib/meetings.ts'
+import { formatPlanDay } from '../../lib/plannedDates.ts'
+import ErrorText from '../ErrorText.tsx'
+import ShareActions from '../ShareActions.tsx'
+import StatusBadge from '../StatusBadge.tsx'
+
+function MeetingsTab({ caseData }: { caseData: Case }) {
+  const [notes, setNotes] = useState<MeetingNote[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    api
+      .listMeetings(caseData.id)
+      .then((result) => {
+        setNotes(result)
+        setLoaded(true)
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseData.id])
+
+  useEffect(load, [load])
+
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await action()
+      setError('')
+      load()
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  return (
+    <section className="stack">
+      <ErrorText message={error} />
+      {adding ? (
+        <MeetingForm
+          initial={{ heldOn: todayInTaipei(), title: '', attendees: caseData.clientName, body: '' }}
+          submitLabel="儲存"
+          onCancel={() => setAdding(false)}
+          onSubmit={async (input) => {
+            if (await run(() => api.createMeeting(caseData.id, input))) {
+              setAdding(false)
+            }
+          }}
+        />
+      ) : (
+        <button type="button" className="button button--primary button--block" onClick={() => setAdding(true)}>
+          新增會議紀錄
+        </button>
+      )}
+      {loaded && notes.length === 0 && !adding && (
+        <p className="empty">現場或電話討論後，把決定的事寫下來傳給業主確認，之後有爭議時就有書面依據。</p>
+      )}
+      {notes.length > 0 && (
+        <ul className="group">
+          {notes.map((note) => (
+            <MeetingRow key={note.id} caseData={caseData} note={note} run={run} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+type RowProps = {
+  caseData: Case
+  note: MeetingNote
+  run: (action: () => Promise<unknown>) => Promise<boolean>
+}
+
+function MeetingRow({ caseData, note, run }: RowProps) {
+  const [editing, setEditing] = useState(false)
+  const confirmed = note.status === 'confirmed'
+
+  if (editing) {
+    return (
+      <li className="group__item">
+        <MeetingForm
+          initial={note}
+          submitLabel={note.status === 'sent' ? '儲存（需重新傳給業主）' : '儲存'}
+          onCancel={() => setEditing(false)}
+          onSubmit={async (input) => {
+            if (await run(() => api.updateMeeting(note.id, input))) {
+              setEditing(false)
+            }
+          }}
+        />
+      </li>
+    )
+  }
+
+  return (
+    <li className="group__item">
+      <div className="row">
+        <span className="group__title">{note.title}</span>
+        <StatusBadge status={note.status} />
+      </div>
+      <span className="muted">
+        {formatPlanDay(note.heldOn)}
+        {note.attendees && `・${note.attendees}`}
+      </span>
+      <p className="pre-wrap">{note.body}</p>
+      {confirmed && (
+        <p className="notice">
+          {note.confirmedBy} 已於 {formatDateTime(note.confirmedAt)} 確認
+        </p>
+      )}
+      {note.status === 'sent' && note.shareToken && <ShareActions token={note.shareToken} message={meetingMessage(caseData, note)} />}
+      {!confirmed && (
+        <div className="button-row">
+          {note.status === 'draft' && (
+            <button type="button" className="button button--primary button--small" onClick={() => run(() => api.sendMeeting(note.id))}>
+              傳給業主確認
+            </button>
+          )}
+          <button type="button" className="button button--secondary button--small" onClick={() => setEditing(true)}>
+            修改
+          </button>
+          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteMeeting(note.id))}>
+            刪除
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+type FormProps = {
+  initial: MeetingInput
+  submitLabel: string
+  onCancel: () => void
+  onSubmit: (input: MeetingInput) => Promise<void>
+}
+
+function MeetingForm({ initial, submitLabel, onCancel, onSubmit }: FormProps) {
+  const [input, setInput] = useState<MeetingInput>({ heldOn: initial.heldOn, title: initial.title, attendees: initial.attendees, body: initial.body })
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    await onSubmit(input)
+    setBusy(false)
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit}>
+      <div className="grid-2">
+        <label className="field">
+          <span>日期</span>
+          <input className="input" type="date" value={input.heldOn} onChange={(e) => setInput({ ...input, heldOn: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>參與者</span>
+          <input className="input" placeholder="例：王先生、水電師傅" value={input.attendees} onChange={(e) => setInput({ ...input, attendees: e.target.value })} />
+        </label>
+      </div>
+      <label className="field">
+        <span>主題</span>
+        <input className="input" placeholder="例：廚房現場討論" value={input.title} onChange={(e) => setInput({ ...input, title: e.target.value })} />
+      </label>
+      <label className="field">
+        <span>決議事項</span>
+        <textarea
+          className="input"
+          rows={5}
+          placeholder={'1. 廚房改 L 型，水槽靠窗\n2. 冰箱位置移到右側'}
+          value={input.body}
+          onChange={(e) => setInput({ ...input, body: e.target.value })}
+        />
+      </label>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onCancel}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy || !input.title.trim() || !input.body.trim() || !input.heldOn}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export default MeetingsTab

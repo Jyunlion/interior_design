@@ -229,6 +229,26 @@ export type LinkOpen = {
   openCount: number
 }
 
+export type MeetingStatus = 'draft' | 'sent' | 'confirmed'
+
+export type MeetingInput = {
+  heldOn: string
+  title: string
+  attendees: string
+  body: string
+}
+
+export type MeetingNote = MeetingInput & {
+  id: number
+  caseId: number
+  status: MeetingStatus
+  createdAt: string
+  sentAt: string | null
+  confirmedAt: string | null
+  confirmedBy: string
+  shareToken: string
+}
+
 export type DocumentCategory = 'drawing' | 'contract' | 'other'
 
 export type CaseDocument = {
@@ -254,7 +274,7 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting'
 
 export type ShareView = {
   kind: ShareKind
@@ -282,6 +302,7 @@ export type ShareView = {
   }
   selections?: Selection[]
   document?: CaseDocument
+  meeting?: MeetingNote
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
 }
@@ -373,7 +394,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   caseAddress: string
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed'
 
 export type Activity = {
   kind: ActivityKind
