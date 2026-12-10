@@ -1,4 +1,6 @@
-import type { ChangeOrder, Expense, Quote } from '../api/types.ts'
+import type { ChangeOrder, Expense, Payable, Quote } from '../api/types.ts'
+import { formatMoney } from './format.ts'
+import { formatDay } from './schedule.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
 
@@ -50,4 +52,22 @@ export function budgetByTrade(quotes: Quote[], changeOrders: ChangeOrder[], expe
       return { trade, budget, spent: used, remaining: budget - used }
     })
     .sort((a, b) => b.budget - a.budget || b.spent - a.spent || a.trade.localeCompare(b.trade))
+}
+
+export type PayeeDues = { payee: string; total: number; items: Payable[] }
+
+export function payablesByPayee(payables: Payable[]): PayeeDues[] {
+  const groups = new Map<string, PayeeDues>()
+  for (const payable of payables) {
+    const group = groups.get(payable.payee) ?? { payee: payable.payee, total: 0, items: [] }
+    group.total += payable.amount
+    group.items.push(payable)
+    groups.set(payable.payee, group)
+  }
+  return [...groups.values()].sort((a, b) => b.total - a.total || a.payee.localeCompare(b.payee))
+}
+
+export function payableMessage(dues: PayeeDues): string {
+  const lines = dues.items.map((item) => `・${[item.caseName, item.trade].filter(Boolean).join(' ')} ${formatDay(item.spentOn)} ${formatMoney(item.amount)}`)
+  return [`${dues.payee}您好，目前還沒付給您的款項整理如下：`, ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n')
 }

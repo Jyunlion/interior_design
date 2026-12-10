@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ChangeOrder, Expense, LineItemView, Quote } from '../api/types.ts'
-import { budgetByTrade, grossMargin, totalsByPayee } from './expenses.ts'
+import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/types.ts'
+import { budgetByTrade, grossMargin, payableMessage, payablesByPayee, totalsByPayee } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, photoIds: [], createdAt: '' }
@@ -48,5 +48,25 @@ describe('grossMargin', () => {
       { trade: '油漆', budget: 0, spent: 30000, remaining: -30000 },
     ])
     expect(budgetByTrade([], changeOrders, expenses)).toEqual([])
+  })
+
+  it('groups unpaid expenses per payee with a statement to send', () => {
+    const payable = (expenseId: number, payee: string, caseName: string, amount: number): Payable => ({
+      expenseId,
+      caseId: 1,
+      caseName,
+      payee,
+      trade: '水電',
+      amount,
+      spentOn: '2026-12-03',
+    })
+    const groups = payablesByPayee([payable(1, '阿明', '王宅', 30000), payable(2, '建材行', '王宅', 10000), payable(3, '阿明', '林宅', 20000)])
+    expect(groups.map((g) => [g.payee, g.total, g.items.length])).toEqual([
+      ['阿明', 50000, 2],
+      ['建材行', 10000, 1],
+    ])
+    expect(payableMessage(groups[0])).toBe(
+      '阿明您好，目前還沒付給您的款項整理如下：\n・王宅 水電 12/3（四） NT$ 30,000\n・林宅 水電 12/3（四） NT$ 20,000\n合計 NT$ 50,000，確認沒問題我再安排匯款，謝謝！',
+    )
   })
 })
