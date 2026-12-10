@@ -155,6 +155,11 @@ a {
   gap: 8px;
 }
 
+.grid-2 > *,
+.grid-2 .input {
+  min-width: 0;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -665,7 +670,7 @@ textarea.input {
   margin: 0 -16px;
   padding: 8px 16px;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 4px;
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
@@ -678,7 +683,10 @@ textarea.input {
   background: transparent;
   color: var(--muted);
   font: inherit;
+  font-size: 0.875rem;
   font-weight: 700;
+  white-space: nowrap;
+  padding: 0 2px;
   border-radius: var(--radius-control);
   cursor: pointer;
 }
@@ -1076,4 +1084,8 @@ details > summary {
 .fieldset legend {
   padding: 0;
   font-weight: 700;
+}
+
+.schedule-item--past {
+  opacity: 0.6;
 }

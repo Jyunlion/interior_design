@@ -77,6 +77,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
 	a.registerPunch(mux)
+	a.registerSchedule(mux)
 }
 
 func respond[T any](w http.ResponseWriter, status int, value T, err error) {

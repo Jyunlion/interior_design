@@ -6,6 +6,7 @@ import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
+import ScheduleTab from '../components/case/ScheduleTab.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -16,6 +17,7 @@ const tabs = [
   { key: 'quotes', label: '報價' },
   { key: 'changes', label: '變更單' },
   { key: 'payments', label: '請款' },
+  { key: 'schedule', label: '排程' },
   { key: 'logs', label: '日誌' },
   { key: 'punch', label: '驗收' },
 ] as const
@@ -147,6 +149,7 @@ function CaseDetailPage() {
       {tab === 'quotes' && <QuotesTab caseData={caseData} />}
       {tab === 'changes' && <ChangeOrdersTab caseData={caseData} />}
       {tab === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
+      {tab === 'schedule' && <ScheduleTab caseData={caseData} />}
       {tab === 'logs' && <SiteLogsTab caseData={caseData} />}
       {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}
     </main>

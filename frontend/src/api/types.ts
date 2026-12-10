@@ -243,3 +243,19 @@ export type QuoteSource = {
   itemCount: number
   createdAt: string
 }
+
+export type CrewAssignmentInput = {
+  trade: string
+  crewName: string
+  crewPhone: string
+  startsOn: string
+  endsOn: string
+  note: string
+}
+
+export type CrewAssignment = CrewAssignmentInput & {
+  id: number
+  caseId: number
+  caseName: string
+  caseAddress: string
+}

@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { api, errorMessage } from '../../api/client.ts'
+import type { Case, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { crewMessage, formatDayRange } from '../../lib/schedule.ts'
+import { lineShareUrl } from '../../lib/share.ts'
+import ErrorText from '../ErrorText.tsx'
+
+function emptyInput(): CrewAssignmentInput {
+  return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '' }
+}
+
+function ScheduleTab({ caseData }: { caseData: Case }) {
+  const [assignments, setAssignments] = useState<CrewAssignment[] | null>(null)
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    api
+      .listCaseSchedule(caseData.id)
+      .then(setAssignments)
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseData.id])
+
+  useEffect(load, [load])
+
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await action()
+      setError('')
+      load()
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  const today = todayInTaipei()
+
+  return (
+    <section className="stack">
+      <ErrorText message={error} />
+      <AssignmentForm submitLabel="加入排程" onSubmit={(input) => run(() => api.createCrewAssignment(caseData.id, input))} />
+      {assignments?.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
+      {assignments && assignments.length > 0 && (
+        <ul className="group">
+          {assignments.map((assignment) => (
+            <AssignmentRow key={assignment.id} assignment={assignment} past={assignment.endsOn < today} run={run} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+type FormProps = {
+  initial?: CrewAssignmentInput
+  submitLabel: string
+  onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
+  onCancel?: () => void
+}
+
+function AssignmentForm({ initial, submitLabel, onSubmit, onCancel }: FormProps) {
+  const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<CrewAssignmentInput>) => setInput((current) => ({ ...current, ...patch }))
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    const saved = await onSubmit(input)
+    setBusy(false)
+    if (saved && !onCancel) {
+      setInput({ ...emptyInput(), startsOn: input.startsOn })
+    }
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit}>
+      <div className="grid-2">
+        <label className="field">
+          <span>工種</span>
+          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => set({ trade: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>師傅</span>
+          <input className="input" placeholder="例：阿明" value={input.crewName} onChange={(e) => set({ crewName: e.target.value })} />
+        </label>
+      </div>
+      <div className="grid-2">
+        <label className="field">
+          <span>進場日</span>
+          <input className="input" type="date" value={input.startsOn} onChange={(e) => set({ startsOn: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>完成日（選填）</span>
+          <input className="input" type="date" min={input.startsOn} value={input.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />
+        </label>
+      </div>
+      <label className="field">
+        <span>師傅電話（選填）</span>
+        <input className="input" type="tel" value={input.crewPhone} onChange={(e) => set({ crewPhone: e.target.value })} />
+      </label>
+      <label className="field">
+        <span>備註（會一起傳給師傅）</span>
+        <input className="input" placeholder="例：先拆舊磁磚、停車在後巷" value={input.note} onChange={(e) => set({ note: e.target.value })} />
+      </label>
+      <div className="button-row button-row--split">
+        {onCancel && (
+          <button type="button" className="button button--secondary" onClick={onCancel}>
+            取消
+          </button>
+        )}
+        <button type="submit" className="button button--primary" disabled={busy || !input.trade.trim() || !input.startsOn}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+type RowProps = {
+  assignment: CrewAssignment
+  past: boolean
+  run: (action: () => Promise<unknown>) => Promise<boolean>
+}
+
+function AssignmentRow({ assignment, past, run }: RowProps) {
+  const [editing, setEditing] = useState(false)
+
+  if (editing) {
+    return (
+      <li className="group__item">
+        <AssignmentForm
+          initial={assignment}
+          submitLabel="儲存"
+          onCancel={() => setEditing(false)}
+          onSubmit={async (input) => {
+            const saved = await run(() => api.updateCrewAssignment(assignment.id, input))
+            if (saved) {
+              setEditing(false)
+            }
+            return saved
+          }}
+        />
+      </li>
+    )
+  }
+
+  return (
+    <li className={`group__item${past ? ' schedule-item--past' : ''}`}>
+      <div className="row">
+        <span className="group__title">
+          {assignment.trade}
+          {assignment.crewName && <span className="muted">・{assignment.crewName}</span>}
+        </span>
+        <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
+      </div>
+      {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
+      <div className="button-row">
+        {!past && (
+          <a className="button button--line button--small" href={lineShareUrl(crewMessage(assignment))} target="_blank" rel="noreferrer">
+            傳給師傅
+          </a>
+        )}
+        {assignment.crewPhone && (
+          <a className="button button--secondary button--small" href={`tel:${assignment.crewPhone.replace(/[^\d+]/g, '')}`}>
+            撥打
+          </a>
+        )}
+        <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
+          編輯
+        </button>
+        <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteCrewAssignment(assignment.id))}>
+          刪除
+        </button>
+      </div>
+    </li>
+  )
+}
+
+export default ScheduleTab
