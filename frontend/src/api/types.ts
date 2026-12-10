@@ -381,3 +381,16 @@ export type Expense = ExpenseInput & {
   caseId: number
   createdAt: string
 }
+
+export type TodoInput = {
+  title: string
+  dueOn: string
+}
+
+export type Todo = TodoInput & {
+  id: number
+  caseId: number
+  caseName: string
+  doneAt: string | null
+  createdAt: string
+}

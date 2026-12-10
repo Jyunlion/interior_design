@@ -28,11 +28,13 @@ import type {
   ShareView,
   Selection,
   SelectionInput,
+  Todo,
+  TodoInput,
   SiteLog,
   SiteLogInput,
   Studio,
 } from './types.ts'
-import { catalogInput, crewAssignmentInput, expenseInput, punchItemInput, selectionInput } from './inputs.ts'
+import { catalogInput, crewAssignmentInput, expenseInput, punchItemInput, selectionInput, todoInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -163,6 +165,12 @@ export const api = {
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
   updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
+  listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
+  listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),
+  createTodo: (caseId: number, input: TodoInput) => request<Todo>('POST', `/cases/${caseId}/todos`, todoInput(input)),
+  updateTodo: (id: number, input: TodoInput) => request<Todo>('PUT', `/todos/${id}`, todoInput(input)),
+  setTodoDone: (id: number, done: boolean) => request<Todo>('POST', `/todos/${id}/${done ? 'done' : 'reopen'}`),
+  deleteTodo: (id: number) => request<void>('DELETE', `/todos/${id}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
