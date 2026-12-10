@@ -665,7 +665,7 @@ textarea.input {
   margin: 0 -16px;
   padding: 8px 16px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
@@ -1059,4 +1059,9 @@ details > summary {
   :root {
     background: #fff;
   }
+}
+
+.punch-item--fixed .punch-item__text {
+  color: var(--muted);
+  text-decoration: line-through;
 }

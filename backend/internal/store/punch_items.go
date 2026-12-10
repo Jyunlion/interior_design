@@ -15,8 +15,6 @@ const (
 	PunchFixed PunchStatus = "fixed"
 )
 
-const ShareAcceptance ShareKind = "acceptance"
-
 type PunchItemInput struct {
 	Location    string  `json:"location"`
 	Description string  `json:"description"`

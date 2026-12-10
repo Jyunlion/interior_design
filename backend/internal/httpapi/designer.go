@@ -71,6 +71,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
+	a.registerPunch(mux)
 }
 
 func respond[T any](w http.ResponseWriter, status int, value T, err error) {

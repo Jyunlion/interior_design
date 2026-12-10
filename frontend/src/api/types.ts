@@ -30,6 +30,7 @@ export type CaseSummary = {
   paidTotal: number
   overduePaymentsCount: number
   signedDocumentsCount: number
+  openPunchItems: number
 }
 
 export type Case = CaseInput & {
@@ -37,6 +38,8 @@ export type Case = CaseInput & {
   createdAt: string
   updatedAt: string
   archivedAt: string | null
+  acceptedAt: string | null
+  acceptedBy: string
   summary: CaseSummary
 }
 
@@ -140,7 +143,24 @@ export type SiteLogInput = {
 
 export type Photo = { id: number; caseId: number; contentType: string }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress'
+export type PunchStatus = 'open' | 'fixed'
+
+export type PunchItemInput = {
+  location: string
+  description: string
+  trade: string
+  photoIds: number[]
+}
+
+export type PunchItem = PunchItemInput & {
+  id: number
+  caseId: number
+  status: PunchStatus
+  createdAt: string
+  fixedAt: string | null
+}
+
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance'
 
 export type ShareView = {
   kind: ShareKind
@@ -153,6 +173,11 @@ export type ShareView = {
     changeOrders: ChangeOrder[]
     payments: PaymentMilestone[]
     summary: CaseSummary
+  }
+  acceptance?: {
+    items: PunchItem[]
+    acceptedAt: string | null
+    acceptedBy: string
   }
 }
 

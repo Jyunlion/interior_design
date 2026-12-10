@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -28,6 +29,13 @@ type shareView struct {
 	ChangeOrder *store.ChangeOrder      `json:"changeOrder,omitempty"`
 	Payment     *store.PaymentMilestone `json:"payment,omitempty"`
 	Progress    *shareProgress          `json:"progress,omitempty"`
+	Acceptance  *shareAcceptance        `json:"acceptance,omitempty"`
+}
+
+type shareAcceptance struct {
+	Items      []store.PunchItem `json:"items"`
+	AcceptedAt *time.Time        `json:"acceptedAt"`
+	AcceptedBy string            `json:"acceptedBy"`
 }
 
 type confirmRequest struct {
@@ -89,6 +97,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		progress, err := a.buildProgress(ctx, link.CaseID)
 		view.Progress = &progress
 		return view, err
+	case store.ShareAcceptance:
+		items, err := a.store.ListPunchItems(ctx, link.CaseID)
+		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}
+		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
@@ -136,6 +148,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		_, err = a.store.ConfirmQuote(r.Context(), link.TargetID, by)
 	case store.ShareChangeOrder:
 		_, err = a.store.DecideChangeOrder(r.Context(), link.TargetID, true, "", by)
+	case store.ShareAcceptance:
+		err = a.store.AcceptCase(r.Context(), link.CaseID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return
@@ -195,6 +209,8 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
 	case store.ShareProgress:
 		return photo.SiteLogID != nil
+	case store.ShareAcceptance:
+		return photo.PunchItemID != nil
 	default:
 		return false
 	}

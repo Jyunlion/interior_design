@@ -14,6 +14,8 @@ const base: Case = {
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-01T00:00:00Z',
   archivedAt: null,
+  acceptedAt: null,
+  acceptedBy: '',
   summary: {
     confirmedQuoteTotal: 0,
     approvedChangeTotal: 0,
@@ -24,6 +26,7 @@ const base: Case = {
     paidTotal: 0,
     overduePaymentsCount: 0,
     signedDocumentsCount: 0,
+    openPunchItems: 0,
   },
 }
 
@@ -31,6 +34,12 @@ describe('caseFlags', () => {
   it('lists overdue payments and pending change orders before informational flags', () => {
     const c: Case = { ...base, needsPermit: true, summary: { ...base.summary, overduePaymentsCount: 2, pendingChangeTotal: 7200 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['逾期未付 2 筆', '變更單待簽 NT$ 7,200', '需室內裝修許可'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
+  it('flags open punch items as needing attention', () => {
+    const c: Case = { ...base, summary: { ...base.summary, openPunchItems: 3 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['驗收缺失 3 項'])
     expect(needsAttention(c)).toBe(true)
   })
 

@@ -15,6 +15,8 @@ const baseCase: Case = {
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-01T00:00:00Z',
   archivedAt: null,
+  acceptedAt: null,
+  acceptedBy: '',
   summary: {
     confirmedQuoteTotal: 0,
     approvedChangeTotal: 0,
@@ -25,6 +27,7 @@ const baseCase: Case = {
     paidTotal: 0,
     overduePaymentsCount: 0,
     signedDocumentsCount: 0,
+    openPunchItems: 0,
   },
 }
 

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Quote, ShareView } from '../api/types.ts'
+import type { PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
 
 const quote: Quote = {
@@ -70,5 +70,37 @@ describe('SharePage', () => {
     )
     renderShare()
     expect(await screen.findByText('連結已失效，請向設計師索取新連結')).toBeInTheDocument()
+  })
+
+  it('only offers acceptance sign-off once every punch item is fixed', async () => {
+    const item: PunchItem = {
+      id: 1,
+      caseId: 1,
+      location: '主臥',
+      trade: '油漆',
+      description: '天花板裂縫',
+      photoIds: [],
+      status: 'open',
+      createdAt: '2026-12-01T00:00:00Z',
+      fixedAt: null,
+    }
+    const openView: ShareView = {
+      kind: 'acceptance',
+      case: sentView.case,
+      acceptance: { items: [item], acceptedAt: null, acceptedBy: '' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(openView))))
+    renderShare()
+
+    expect(await screen.findByText('還有 1 項待改善，全部完成後可以在這裡簽認驗收。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我確認驗收完成' })).not.toBeInTheDocument()
+  })
+
+  it('shows the acceptance form when nothing is left to fix', async () => {
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items: [], acceptedAt: null, acceptedBy: '' } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
   })
 })

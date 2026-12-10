@@ -1,0 +1,216 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { api, errorMessage, photoUrl } from '../../api/client.ts'
+import type { Case, PunchItem, PunchItemInput } from '../../api/types.ts'
+import { formatDate, formatDateTime } from '../../lib/format.ts'
+import ErrorText from '../ErrorText.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
+import ShareActions from '../ShareActions.tsx'
+
+type Props = { caseData: Case; onChanged: () => void }
+
+const emptyInput: PunchItemInput = { location: '', description: '', trade: '', photoIds: [] }
+
+function PunchTab({ caseData, onChanged }: Props) {
+  const [items, setItems] = useState<PunchItem[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [linkToken, setLinkToken] = useState('')
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    api
+      .listPunchItems(caseData.id)
+      .then((result) => {
+        setItems(result)
+        setLoaded(true)
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseData.id])
+
+  useEffect(load, [load])
+
+  const refresh = () => {
+    load()
+    onChanged()
+  }
+
+  async function run(action: () => Promise<unknown>) {
+    try {
+      await action()
+      setError('')
+      refresh()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function handleLink() {
+    try {
+      setLinkToken((await api.acceptanceLink(caseData.id)).token)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  const openCount = items.filter((item) => item.status === 'open').length
+
+  return (
+    <section className="stack">
+      <ErrorText message={error} />
+      {caseData.acceptedAt ? (
+        <p className="notice">
+          {caseData.acceptedBy} 已於 {formatDateTime(caseData.acceptedAt)} 簽認驗收完成
+        </p>
+      ) : (
+        loaded && (
+          <p className="hint">
+            {openCount > 0 ? `還有 ${openCount} 項待改善。` : '目前沒有待改善的缺失。'}
+            把驗收連結傳給業主，業主可以看到每一項的改善狀況，全部改好後在連結上簽認驗收。
+          </p>
+        )
+      )}
+      {!caseData.acceptedAt && !linkToken && (
+        <button type="button" className="button button--secondary button--small" onClick={handleLink}>
+          驗收連結給業主
+        </button>
+      )}
+      {linkToken && (
+        <ShareActions
+          token={linkToken}
+          title="驗收連結"
+          message={`${caseData.clientName || '您好'}，「${caseData.name}」驗收缺失與改善進度都在這裡，全部改好後可以直接在連結上簽認驗收：`}
+        />
+      )}
+      <PunchForm
+        caseId={caseData.id}
+        submitLabel="新增缺失"
+        onSubmit={(input) => run(() => api.createPunchItem(caseData.id, input))}
+      />
+      {loaded && items.length === 0 && <p className="empty">還沒有缺失。點交時逐項記下位置、問題和照片，改好再打勾。</p>}
+      {items.length > 0 && (
+        <ul className="group">
+          {items.map((item) => (
+            <PunchRow key={item.id} caseId={caseData.id} item={item} run={run} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+type FormProps = {
+  caseId: number
+  initial?: PunchItemInput
+  submitLabel: string
+  onSubmit: (input: PunchItemInput) => Promise<void>
+  onCancel?: () => void
+}
+
+function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCancel }: FormProps) {
+  const [input, setInput] = useState<PunchItemInput>(initial)
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    await onSubmit({ ...input, description: input.description.trim() })
+    setBusy(false)
+    if (!onCancel) {
+      setInput(emptyInput)
+    }
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit}>
+      <div className="grid-2">
+        <label className="field">
+          <span>位置</span>
+          <input className="input" placeholder="例：主臥" value={input.location} onChange={(e) => setInput({ ...input, location: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>工種</span>
+          <input className="input" placeholder="例：油漆" value={input.trade} onChange={(e) => setInput({ ...input, trade: e.target.value })} />
+        </label>
+      </div>
+      <label className="field">
+        <span>缺失說明</span>
+        <textarea className="input" rows={2} value={input.description} onChange={(e) => setInput({ ...input, description: e.target.value })} />
+      </label>
+      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => setInput({ ...input, photoIds })} />
+      <div className="button-row button-row--split">
+        {onCancel && (
+          <button type="button" className="button button--secondary" onClick={onCancel}>
+            取消
+          </button>
+        )}
+        <button type="submit" className="button button--primary" disabled={busy || !input.description.trim()}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+type RowProps = {
+  caseId: number
+  item: PunchItem
+  run: (action: () => Promise<unknown>) => Promise<void>
+}
+
+function PunchRow({ caseId, item, run }: RowProps) {
+  const [editing, setEditing] = useState(false)
+  const fixed = item.status === 'fixed'
+
+  if (editing) {
+    return (
+      <li className="group__item">
+        <PunchForm
+          caseId={caseId}
+          initial={item}
+          submitLabel="儲存"
+          onCancel={() => setEditing(false)}
+          onSubmit={async (input) => {
+            await run(() => api.updatePunchItem(item.id, input))
+            setEditing(false)
+          }}
+        />
+      </li>
+    )
+  }
+
+  return (
+    <li className={`group__item punch-item${fixed ? ' punch-item--fixed' : ''}`}>
+      <div className="row">
+        <span className="group__title">{[item.location, item.trade].filter(Boolean).join('・') || '未填位置'}</span>
+        <span className={`badge ${fixed ? 'badge--paid' : 'badge--warning'}`}>{fixed ? '已改善' : '待改善'}</span>
+      </div>
+      <p className="pre-wrap punch-item__text">{item.description}</p>
+      {item.photoIds.length > 0 && (
+        <div className="photo-grid">
+          {item.photoIds.map((id) => (
+            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+              <img src={photoUrl(id)} alt={`${item.location} 缺失照片`} loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
+      {fixed && item.fixedAt && <p className="hint">{formatDate(item.fixedAt)} 改善完成</p>}
+      <div className="button-row">
+        <button
+          type="button"
+          className={`button button--small ${fixed ? 'button--secondary' : 'button--primary'}`}
+          onClick={() => run(() => api.setPunchItemFixed(item.id, !fixed))}
+        >
+          {fixed ? '重新列為待改善' : '已改善'}
+        </button>
+        <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
+          編輯
+        </button>
+        <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deletePunchItem(item.id))}>
+          刪除
+        </button>
+      </div>
+    </li>
+  )
+}
+
+export default PunchTab

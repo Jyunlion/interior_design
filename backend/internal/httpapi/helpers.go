@@ -71,6 +71,9 @@ var messages = map[string]string{
 	"date must be YYYY-MM-DD":                                 "日期格式錯誤",
 	"no LINE messages on this date":                           "這一天沒有 LINE 訊息",
 	"digest is already saved as a site log":                   "這天的整理已經存成施工日誌",
+	"punch item description is required":                      "請填寫缺失說明",
+	"case is already accepted":                                "業主已經簽認驗收",
+	"punch items are still open":                              "還有缺失尚未改善，全部完成後才能簽認驗收",
 }
 
 func translate(err error, fallback string) string {
