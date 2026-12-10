@@ -1,5 +1,8 @@
 # 免費雲端部署：Cloud Run + Neon PostgreSQL + Cloud Storage
 
+- 日期：2026-12-10
+- 狀態：完成（PR #5）
+
 ## 背景
 
 原本規劃部署到 Fly.io（每月約 US$2.5）。俊廷希望用免費方案，並指定資料庫改用 PostgreSQL。
