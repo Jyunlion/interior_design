@@ -1,0 +1,87 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import ChangeOrderPage from './ChangeOrderPage.tsx'
+
+const saved = {
+  id: 9,
+  caseId: 7,
+  number: 1,
+  title: '更換給水管',
+  reason: '',
+  status: 'draft',
+  total: 0,
+  items: [],
+  photoIds: [],
+  shareToken: '',
+  decidedBy: '',
+  decidedAt: null,
+  rejectReason: '',
+  createdAt: '2026-12-10T02:00:00Z',
+}
+
+function respond(body: unknown, status = 200) {
+  return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+}
+
+function renderNew() {
+  return render(
+    <MemoryRouter initialEntries={['/cases/7/change-orders/new']}>
+      <Routes>
+        <Route path="/cases/:caseId/change-orders/new" element={<ChangeOrderPage />} />
+        <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('ChangeOrderPage new order draft', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('restores an unsaved new change order after leaving the page', () => {
+    vi.stubGlobal('fetch', vi.fn(() => respond({ id: 7, name: '王宅', clientName: '' })))
+    const first = renderNew()
+    fireEvent.change(screen.getByLabelText('標題'), { target: { value: '更換給水管' } })
+    first.unmount()
+
+    renderNew()
+    expect(screen.getByDisplayValue('更換給水管')).toBeTruthy()
+    expect(screen.getByText(/還沒儲存的變更單/)).toBeTruthy()
+  })
+
+  it('clears the draft once the change order is created', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          return respond(saved, 201)
+        }
+        return respond(String(input).includes('/change-orders/') ? saved : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '12000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem(
+      'changeOrderDraft:7',
+      JSON.stringify({ title: '更換給水管', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }),
+    )
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText('已儲存')
+    expect(localStorage.getItem('changeOrderDraft:7')).toBeNull()
+  })
+
+  it('starts over when the restored draft is discarded', () => {
+    vi.stubGlobal('fetch', vi.fn(() => respond({ id: 7, name: '王宅', clientName: '' })))
+    localStorage.setItem(
+      'changeOrderDraft:7',
+      JSON.stringify({ title: '舊標題', reason: '', drafts: [], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }),
+    )
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '清空重寫' }))
+    expect(screen.queryByDisplayValue('舊標題')).toBeNull()
+    expect(localStorage.getItem('changeOrderDraft:7')).toBeNull()
+  })
+})
