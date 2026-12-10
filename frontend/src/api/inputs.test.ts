@@ -13,8 +13,8 @@ describe('edit requests send only input fields', () => {
   const cases: [string, (fetchMock: ReturnType<typeof vi.fn>) => Promise<unknown>, string[]][] = [
     [
       'expense',
-      () => api.updateExpense(1, { id: 1, caseId: 2, createdAt: 'x', spentOn: '2026-12-01', payee: '阿明', trade: '', amount: 1, note: '', paid: true } as Expense),
-      ['amount', 'note', 'paid', 'payee', 'spentOn', 'trade'],
+      () => api.updateExpense(1, { id: 1, caseId: 2, createdAt: 'x', spentOn: '2026-12-01', payee: '阿明', trade: '', amount: 1, note: '', paid: true, photoIds: [] } as Expense),
+      ['amount', 'note', 'paid', 'payee', 'photoIds', 'spentOn', 'trade'],
     ],
     [
       'schedule',

@@ -27,6 +27,7 @@ type Photo struct {
 	ChangeOrderID *int64 `json:"changeOrderId"`
 	PunchItemID   *int64 `json:"punchItemId"`
 	SelectionID   *int64 `json:"selectionId"`
+	ExpenseID     *int64 `json:"expenseId"`
 	fileName      string
 }
 
@@ -37,6 +38,7 @@ const (
 	photoOwnerChangeOrder
 	photoOwnerPunchItem
 	photoOwnerSelection
+	photoOwnerExpense
 )
 
 var photoOwnerColumns = map[photoOwner]string{
@@ -44,6 +46,7 @@ var photoOwnerColumns = map[photoOwner]string{
 	photoOwnerChangeOrder: "change_order_id",
 	photoOwnerPunchItem:   "punch_item_id",
 	photoOwnerSelection:   "selection_id",
+	photoOwnerExpense:     "expense_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -95,10 +98,10 @@ func readPhoto(data io.Reader) ([]byte, error) {
 
 func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	var photo Photo
-	var siteLogID, changeOrderID, punchItemID, selectionID sql.NullInt64
+	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id FROM photos WHERE id = ?`, id).
-		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID)
+		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id, expense_id FROM photos WHERE id = ?`, id).
+		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}
@@ -113,6 +116,9 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	}
 	if selectionID.Valid {
 		photo.SelectionID = &selectionID.Int64
+	}
+	if expenseID.Valid {
+		photo.ExpenseID = &expenseID.Int64
 	}
 	return photo, nil
 }

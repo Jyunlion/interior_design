@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Expense, ExpenseInput } from '../../api/types.ts'
 import { grossMargin, totalsByPayee } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: Pick<ExpenseInput, 'payee' | 'trade'> }
 
@@ -87,6 +88,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
       </dl>
       {adding ? (
         <ExpenseForm
+          caseId={caseData.id}
           initial={prefill && { ...emptyInput(), ...prefill }}
           payees={payees.map((p) => p.payee)}
           submitLabel="記下支出"
@@ -124,7 +126,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
       {expenses.length > 0 && (
         <ul className="group" aria-label="支出明細">
           {expenses.map((expense) => (
-            <ExpenseRow key={expense.id} expense={expense} payees={payees.map((p) => p.payee)} run={run} />
+            <ExpenseRow key={expense.id} caseId={caseData.id} expense={expense} payees={payees.map((p) => p.payee)} run={run} />
           ))}
         </ul>
       )}
@@ -132,9 +134,10 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   )
 }
 
-const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true })
+const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, photoIds: [] })
 
 type FormProps = {
+  caseId: number
   initial?: ExpenseInput
   payees: string[]
   submitLabel: string
@@ -142,7 +145,7 @@ type FormProps = {
   onCancel: () => void
 }
 
-function ExpenseForm({ initial, payees, submitLabel, onSubmit, onCancel }: FormProps) {
+function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState<ExpenseInput>(initial ?? emptyInput())
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '')
   const [busy, setBusy] = useState(false)
@@ -191,6 +194,10 @@ function ExpenseForm({ initial, payees, submitLabel, onSubmit, onCancel }: FormP
         <span>備註（選填）</span>
         <input className="input" placeholder="例：配管工資、第二批磁磚" value={input.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
+      <div className="field">
+        <span>收據／發票（選填）</span>
+        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} addLabel="拍收據或發票" alt="收據照片" />
+      </div>
       <label className="checkbox">
         <input type="checkbox" checked={!input.paid} onChange={(e) => set({ paid: !e.target.checked })} />
         還沒付（師傅請款了但還沒匯，記成應付）
@@ -208,13 +215,14 @@ function ExpenseForm({ initial, payees, submitLabel, onSubmit, onCancel }: FormP
   )
 }
 
-function ExpenseRow({ expense, payees, run }: { expense: Expense; payees: string[]; run: Run }) {
+function ExpenseRow({ caseId, expense, payees, run }: { caseId: number; expense: Expense; payees: string[]; run: Run }) {
   const [editing, setEditing] = useState(false)
 
   if (editing) {
     return (
       <li className="group__item">
         <ExpenseForm
+          caseId={caseId}
           initial={expense}
           payees={payees}
           submitLabel="儲存"
@@ -247,6 +255,15 @@ function ExpenseRow({ expense, payees, run }: { expense: Expense; payees: string
         {formatDate(expense.spentOn)}
         {expense.note && `，${expense.note}`}
       </span>
+      {expense.photoIds.length > 0 && (
+        <div className="photo-grid">
+          {expense.photoIds.map((id, index) => (
+            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+              <img src={thumbUrl(photoUrl(id))} alt={`${expense.payee} 收據 ${index + 1}`} loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
       <div className="button-row">
         {!expense.paid && (
           <button type="button" className="button button--primary button--small" onClick={() => run(() => api.updateExpense(expense.id, { ...expense, paid: true }))}>
