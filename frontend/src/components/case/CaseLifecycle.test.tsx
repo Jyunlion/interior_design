@@ -32,6 +32,7 @@ const baseCase: Case = {
     signedDocumentsCount: 0,
     openPunchItems: 0,
     quoteWaitingDays: null,
+    changeWaitingDays: null,
   },
 }
 

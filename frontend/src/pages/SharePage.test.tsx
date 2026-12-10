@@ -122,6 +122,7 @@ describe('SharePage', () => {
       signedDocumentsCount: 0,
       openPunchItems: 0,
     quoteWaitingDays: null,
+    changeWaitingDays: null,
     }
     const view: ShareView = {
       kind: 'progress',

@@ -31,6 +31,7 @@ const base: Case = {
     signedDocumentsCount: 0,
     openPunchItems: 0,
     quoteWaitingDays: null,
+    changeWaitingDays: null,
   },
 }
 
@@ -52,6 +53,11 @@ describe('caseFlags', () => {
     expect(caseFlags(waiting(2))).toEqual([])
     expect(caseFlags(waiting(3)).map((flag) => flag.label)).toEqual(['報價送出 3 天未確認'])
     expect(needsAttention(waiting(3))).toBe(true)
+  })
+
+  it('says how long a change order has waited for the client', () => {
+    const c: Case = { ...base, summary: { ...base.summary, pendingChangeTotal: 7200, changeWaitingDays: 5 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['變更單待簽 NT$ 7,200，已 5 天'])
   })
 
   it('reminds the designer when the warranty is about to end', () => {

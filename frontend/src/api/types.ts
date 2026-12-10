@@ -41,6 +41,7 @@ export type CaseSummary = {
   signedDocumentsCount: number
   openPunchItems: number
   quoteWaitingDays: number | null
+  changeWaitingDays: number | null
 }
 
 export type Case = CaseInput & {

@@ -45,6 +45,7 @@ type CaseSummary struct {
 	SignedDocumentsCount int     `json:"signedDocumentsCount"`
 	OpenPunchItems       int     `json:"openPunchItems"`
 	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
+	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 }
 
 type CaseWithSummary struct {
@@ -192,13 +193,14 @@ const caseSummaryColumns = `
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status IN (?, ?)) +
 	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END,
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
-	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?)`
+	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
+	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
 	overdueBefore := formatTime(now.Add(-domain.PaymentDueDays * 24 * time.Hour))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
-		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent}
+		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -208,16 +210,14 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 	result := []CaseWithSummary{}
 	for rows.Next() {
 		var summary CaseSummary
-		var quoteSentAt sql.NullString
+		var quoteSentAt, changeSentAt sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
-			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt)
+			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
-		if sentAt := parseTime(quoteSentAt); sentAt != nil {
-			days := int(now.Sub(*sentAt).Hours() / 24)
-			summary.QuoteWaitingDays = &days
-		}
+		summary.QuoteWaitingDays = daysSince(quoteSentAt, now)
+		summary.ChangeWaitingDays = daysSince(changeSentAt, now)
 		c.Warranty = warrantyOf(c, now)
 		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary)})
 	}
@@ -225,6 +225,15 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 		return nil, fmt.Errorf("iterate cases: %w", err)
 	}
 	return result, nil
+}
+
+func daysSince(value sql.NullString, now time.Time) *int {
+	since := parseTime(value)
+	if since == nil {
+		return nil
+	}
+	days := int(now.Sub(*since).Hours() / 24)
+	return &days
 }
 
 func completeSummary(summary CaseSummary) CaseSummary {
