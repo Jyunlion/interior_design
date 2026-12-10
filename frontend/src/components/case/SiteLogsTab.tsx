@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, SiteLog } from '../../api/types.ts'
+import type { Case, CrewAssignment, SiteLog } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { lineShareUrl } from '../../lib/share.ts'
+import { weeklyReport } from '../../lib/weeklyReport.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 
 function SiteLogsTab({ caseData }: { caseData: Case }) {
   const [logs, setLogs] = useState<SiteLog[]>([])
+  const [assignments, setAssignments] = useState<CrewAssignment[]>([])
   const [pendingDigests, setPendingDigests] = useState(0)
   const [progressToken, setProgressToken] = useState('')
   const [error, setError] = useState('')
@@ -17,6 +21,10 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
       .listSiteLogs(caseData.id)
       .then(setLogs)
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .listCaseSchedule(caseData.id)
+      .then(setAssignments)
+      .catch(() => undefined)
     api
       .listLineDays(caseData.id)
       .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
@@ -61,6 +69,16 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
           message={`${caseData.clientName || '您好'}，「${caseData.name}」施工進度與付款紀錄都在這裡：`}
           onRevoke={handleRevoke}
         />
+      )}
+      {logs.length > 0 && (
+        <a
+          className="button button--line button--block"
+          href={lineShareUrl(weeklyReport(caseData, logs, assignments, todayInTaipei()))}
+          target="_blank"
+          rel="noreferrer"
+        >
+          本週進度傳 LINE 給業主
+        </a>
       )}
       {logs.length === 0 && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}
       {logs.length > 0 && (
