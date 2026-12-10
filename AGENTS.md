@@ -9,7 +9,7 @@ only point here. Keep it short: every line costs context in every session.
 
 - **What it is:** A mobile-first web app for a single Taiwanese interior designer to run renovation cases: case info, quotes, change orders, billing and site logs, shared with clients and crews through links sent in private LINE chats.
 - **Stack:** Go backend (HTTP/JSON API) + React, TypeScript and Vite frontend. Exact versions are pinned in `backend/go.mod` and `frontend/package.json`.
-- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/plans/` implementation plans; `.agents/` workflow skills and `doctor.sh`.
+- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/plans/` implementation plans; `.agents/` workflow skills and `doctor.sh`; `Dockerfile` + `fly.toml` + `.github/workflows/` for CI and Fly.io deploy (see README).
 
 ### Commands
 

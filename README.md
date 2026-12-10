@@ -43,9 +43,26 @@
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
 | `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面 |
 
-部署範例：`cd frontend && npm ci && npm run build`，再 `cd backend && go build -o bin/server ./cmd/server`，最後 `DESIGNER_PASSWORD=... STATIC_DIR=../frontend/dist ./bin/server`。分享連結要讓業主在手機打開，伺服器必須有公開網址並走 HTTPS。
+本機自己跑：`cd frontend && npm ci && npm run build`，再 `cd backend && go build -o bin/server ./cmd/server`，最後 `DESIGNER_PASSWORD=... STATIC_DIR=../frontend/dist ./bin/server`。也可以用根目錄的 `Dockerfile`：`docker build -t interior-design .`，執行時把 `/data` 掛成持久化磁碟。
 
-備份：定期複製整個 `DATA_DIR` 資料夾即可（建議先停止服務，或用 `sqlite3 app.db ".backup backup.db"`）。
+### 正式上線（Fly.io）
+
+線上環境放在 [Fly.io](https://fly.io) 東京機房（`nrt`），設定在 `fly.toml`：一台 `shared-cpu-1x` 256MB 機器加 1GB 持久化磁碟（掛在 `/data`），自動 HTTPS，網址是 `https://jyunlion-interior-design.fly.dev`。沒人用時機器會自動停機、有人連線再自動開機（第一次開啟約慢 1～2 秒），每月費用約 US$3 以內。
+
+部署由 GitHub Actions 自動完成：`main` 有新 commit 且 CI 通過後，`.github/workflows/deploy.yml` 會自動部署；第一次部署時會自動建立 app 與磁碟。也可以在 GitHub 的 Actions → Deploy → Run workflow 手動觸發。
+
+第一次上線需要的設定（只做一次）：
+
+1. 到 [fly.io](https://fly.io/app/sign-up) 註冊帳號，並在 Billing 綁定信用卡。
+2. 在 Fly.io 後台左上角選組織（personal）→ Tokens → 建立一個 Org token，複製下來。
+3. 到 GitHub repo 的 Settings → Secrets and variables → Actions → New repository secret，新增兩個：
+   - `FLY_API_TOKEN`：上一步的 token
+   - `DESIGNER_PASSWORD`：設計師登入密碼（建議 12 字以上）
+4. 到 Actions → Deploy → Run workflow 執行一次，完成後打開上面的網址登入。
+
+要改密碼：更新 GitHub 的 `DESIGNER_PASSWORD` secret，再手動執行一次 Deploy。若 app 名稱被別人用走，改 `fly.toml` 的 `app` 與本節網址即可。
+
+備份：Fly.io 每天自動替磁碟做快照，保留 14 天（`fly volumes snapshots list` 可查）。要下載一份到自己電腦，安裝 [flyctl](https://fly.io/docs/flyctl/install/) 後執行 `fly ssh sftp get /data/app.db ./app.db`。
 
 ## AI 協作
 
