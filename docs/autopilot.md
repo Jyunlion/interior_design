@@ -50,7 +50,7 @@
 | 日期 | 需求 | PR | 結果 |
 |------|------|----|------|
 | 2026-12-10 | #1 登入頻率限制 | [#20](https://github.com/Jyunlion/interior_design/pull/20) | 已合併 |
-| 2026-12-10 | #2 變更單併入請款 | （本 PR） | 已合併 |
+| 2026-12-10 | #2 變更單併入請款 | [#21](https://github.com/Jyunlion/interior_design/pull/21) | 已合併 |
 
 ## 需要你處理
 - `develop` 分支在發布 PR #19 合併後被 GitHub「Automatically delete head branches」自動刪除，已從 `main` 重建。建議在 protect-develop 規則確認「Restrict deletions」有作用，或把 `develop` 排除在自動刪除外（GitHub 目前無法個別排除，可改為合併發布 PR 時留意）。
