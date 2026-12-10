@@ -30,16 +30,17 @@ type Quote struct {
 	ConfirmedBy string         `json:"confirmedBy"`
 	ShareToken  string         `json:"shareToken"`
 	CreatedAt   time.Time      `json:"createdAt"`
+	Terms       string         `json:"terms"`
 }
 
-const quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at`
+const quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms`
 
 func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 	var quote Quote
 	var confirmedAt sql.NullString
 	var createdAt string
 	err := s.db.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, id).
-		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt)
+		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms)
 	if err != nil {
 		return Quote{}, notFoundIfNoRows(err)
 	}
@@ -109,9 +110,13 @@ func (s *Store) CreateQuote(ctx context.Context, caseID, copyFromQuoteID int64) 
 		if err != nil {
 			return err
 		}
+		terms, err := startingTerms(ctx, tx, latestID, copyFromQuoteID)
+		if err != nil {
+			return err
+		}
 		err = tx.QueryRowContext(ctx,
-			`INSERT INTO quotes (case_id, version, status, total, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-			caseID, latestVersion+1, QuoteDraft, domain.Total(items), now).Scan(&id)
+			`INSERT INTO quotes (case_id, version, status, total, created_at, terms) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, latestVersion+1, QuoteDraft, domain.Total(items), now, terms).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert quote: %w", err)
 		}
@@ -126,10 +131,17 @@ func (s *Store) CreateQuote(ctx context.Context, caseID, copyFromQuoteID int64) 
 	return s.loadQuote(ctx, id)
 }
 
-func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, items []domain.LineItem) (Quote, error) {
+func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, items []domain.LineItem, terms *string) (Quote, error) {
 	items, err := normalizeItems(items, false)
 	if err != nil {
 		return Quote{}, err
+	}
+	if terms != nil {
+		trimmed := strings.TrimSpace(*terms)
+		if len([]rune(trimmed)) > domain.MaxQuoteTermsLength {
+			return Quote{}, fmt.Errorf("%w: terms are too long", ErrInvalid)
+		}
+		terms = &trimmed
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
@@ -144,6 +156,11 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, items []domain.L
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET total = ? WHERE id = ?`, domain.Total(items), id); err != nil {
 			return fmt.Errorf("update quote total: %w", err)
+		}
+		if terms != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET terms = ? WHERE id = ?`, *terms, id); err != nil {
+				return fmt.Errorf("update quote terms: %w", err)
+			}
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
@@ -290,6 +307,26 @@ func startingItems(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFrom
 		return nil, fmt.Errorf("%w: source quote not found", ErrInvalid)
 	}
 	return loadItems(ctx, tx, ownerQuote, copyFromQuoteID)
+}
+
+func startingTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {
+	var terms string
+	var err error
+	switch {
+	case copyFromQuoteID != 0:
+		err = tx.QueryRowContext(ctx, `SELECT terms FROM quotes WHERE id = ?`, copyFromQuoteID).Scan(&terms)
+	case latestID.Valid:
+		err = tx.QueryRowContext(ctx, `SELECT terms FROM quotes WHERE id = ?`, latestID.Int64).Scan(&terms)
+	default:
+		err = tx.QueryRowContext(ctx, `SELECT terms FROM quotes WHERE terms <> '' ORDER BY created_at DESC, id DESC LIMIT 1`).Scan(&terms)
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.DefaultQuoteTerms, nil
+		}
+	}
+	if err != nil {
+		return "", fmt.Errorf("load starting terms: %w", err)
+	}
+	return terms, nil
 }
 
 type QuoteSource struct {

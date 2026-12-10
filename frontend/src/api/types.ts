@@ -76,6 +76,7 @@ export type Quote = {
   confirmedBy: string
   shareToken: string
   createdAt: string
+  terms: string
 }
 
 export type ChangeOrderStatus = 'draft' | 'sent' | 'approved' | 'rejected'

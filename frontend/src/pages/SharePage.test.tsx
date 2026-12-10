@@ -18,6 +18,7 @@ const quote: Quote = {
   confirmedBy: '',
   shareToken: 'abc',
   createdAt: '2026-12-01T00:00:00Z',
+  terms: '本報價未含 5% 營業稅',
 }
 
 const sentView: ShareView = { kind: 'quote', case: { name: '王先生 信義區住宅', address: '', clientName: '王先生' }, quote }
@@ -55,6 +56,7 @@ describe('SharePage', () => {
     renderShare()
 
     expect(await screen.findByText('NT$ 162,500')).toBeInTheDocument()
+    expect(screen.getByText('本報價未含 5% 營業稅')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
     expect(await screen.findByText('請輸入您的姓名')).toBeInTheDocument()
 

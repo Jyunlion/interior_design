@@ -8,6 +8,7 @@ import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import QuoteTerms from '../components/QuoteTerms.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { formatDateTime, formatMoney } from '../lib/format.ts'
@@ -18,6 +19,7 @@ function QuotePage() {
   const [quote, setQuote] = useState<Quote | null>(null)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<DraftItem[]>([])
+  const [terms, setTerms] = useState('')
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -29,6 +31,7 @@ function QuotePage() {
         setQuote(loaded)
         const startBlank = loaded.status === 'draft' && loaded.items.length === 0
         setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
+        setTerms(loaded.terms)
         setDirty(startBlank)
         setCaseData(await api.getCase(loaded.caseId))
       })
@@ -38,6 +41,7 @@ function QuotePage() {
   function apply(updated: Quote) {
     setQuote(updated)
     setDrafts(toDraftItems(updated.items))
+    setTerms(updated.terms)
     setDirty(false)
     setError('')
   }
@@ -49,7 +53,7 @@ function QuotePage() {
       return false
     }
     try {
-      apply(await api.updateQuote(quoteId, items))
+      apply(await api.updateQuote(quoteId, items, terms))
       setNotice('已儲存')
       return true
     } catch (failure) {
@@ -117,6 +121,24 @@ function QuotePage() {
         />
       ) : (
         <ItemsTable items={quote.items} total={quote.total} />
+      )}
+      {quote.status === 'draft' ? (
+        <label className="field">
+          <span>備註與條款（業主會看到）</span>
+          <textarea
+            className="input"
+            rows={5}
+            value={terms}
+            onChange={(event) => {
+              setTerms(event.target.value)
+              setDirty(true)
+              setNotice('')
+            }}
+          />
+          <span className="hint">下一份新報價會沿用這次的內容。</span>
+        </label>
+      ) : (
+        quote.terms && <QuoteTerms terms={quote.terms} />
       )}
       {quote.status === 'sent' && quote.shareToken && <ShareActions token={quote.shareToken} message={message} />}
       <ActionBar>

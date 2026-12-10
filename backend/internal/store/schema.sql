@@ -203,3 +203,5 @@ CREATE TABLE IF NOT EXISTS crew_assignments (
 
 CREATE INDEX IF NOT EXISTS crew_assignments_case ON crew_assignments (case_id, starts_on);
 CREATE INDEX IF NOT EXISTS crew_assignments_dates ON crew_assignments (starts_on, ends_on);
+
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS terms TEXT NOT NULL DEFAULT '';
