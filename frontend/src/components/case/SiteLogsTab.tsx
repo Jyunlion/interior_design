@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CrewAssignment, SiteLog } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { lineShareUrl } from '../../lib/share.ts'
@@ -111,6 +111,11 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
             </li>
           ))}
         </ul>
+      )}
+      {logs.some((log) => log.photoIds.length > 0) && (
+        <a className="button button--quiet button--small" href={casePhotosUrl(caseData.id)} download>
+          下載全部照片（zip）
+        </a>
       )}
       <ActionBar>
         <Link className="button button--primary" to={`/cases/${caseData.id}/site-logs/new`}>

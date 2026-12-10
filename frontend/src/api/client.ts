@@ -191,6 +191,10 @@ export function caseExportUrl(caseId: number): string {
   return `/api/cases/${caseId}/export`
 }
 
+export function casePhotosUrl(caseId: number): string {
+  return `/api/cases/${caseId}/photos.zip`
+}
+
 export function photoUrl(id: number): string {
   return `/api/photos/${id}`
 }
