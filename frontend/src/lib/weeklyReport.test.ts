@@ -55,4 +55,11 @@ describe('weeklyReport', () => {
       ['您好，「王宅」本週（12/4（五）～12/10（四））施工進度：', '・本週沒有施工', '', '有問題隨時跟我說，謝謝！'].join('\n'),
     )
   })
+
+  it('mentions the planned finish date until it passes or the client accepts', () => {
+    const report = (c: { finishOn: string; acceptedAt?: string | null }) => weeklyReport({ name: '王宅', clientName: '', ...c }, [], [], today)
+    expect(report({ finishOn: '2027-02-28' })).toContain('\n\n預計 2027/2/28 完工。\n\n有問題隨時跟我說')
+    expect(report({ finishOn: '2026-12-01' })).not.toContain('完工')
+    expect(report({ finishOn: '2027-02-28', acceptedAt: '2026-12-09T02:00:00Z' })).not.toContain('完工')
+  })
 })
