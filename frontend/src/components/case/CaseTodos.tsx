@@ -3,6 +3,7 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
+import { missingTitles, todoTemplates, type TodoTemplate } from '../../lib/todoTemplates.ts'
 import { dueLabel, dueState, type DueState } from '../../lib/todos.ts'
 import ErrorText from '../ErrorText.tsx'
 
@@ -39,6 +40,16 @@ function CaseTodos({ caseId }: { caseId: number }) {
       setError(errorMessage(failure))
       return false
     }
+  }
+
+  async function addTemplate(template: TodoTemplate) {
+    const titles = missingTitles(template, todos.map((todo) => todo.title))
+    await run(async () => {
+      for (const title of titles) {
+        await api.createTodo(caseId, { title, dueOn: '' })
+      }
+    })
+    setAdding(false)
   }
 
   const open = todos.filter((todo) => !todo.doneAt)
@@ -82,6 +93,7 @@ function CaseTodos({ caseId }: { caseId: number }) {
       {adding && (
         <TodoForm
           today={today}
+          onTemplate={addTemplate}
           onCancel={() => setAdding(false)}
           onSubmit={async (title, dueOn) => {
             const saved = await run(() => api.createTodo(caseId, { title, dueOn }))
@@ -102,11 +114,12 @@ function CaseTodos({ caseId }: { caseId: number }) {
 
 type FormProps = {
   today: string
+  onTemplate: (template: TodoTemplate) => Promise<void>
   onSubmit: (title: string, dueOn: string) => Promise<void>
   onCancel: () => void
 }
 
-function TodoForm({ today, onSubmit, onCancel }: FormProps) {
+function TodoForm({ today, onTemplate, onSubmit, onCancel }: FormProps) {
   const [title, setTitle] = useState('')
   const [dueOn, setDueOn] = useState('')
   const [busy, setBusy] = useState(false)
@@ -148,6 +161,14 @@ function TodoForm({ today, onSubmit, onCancel }: FormProps) {
           </button>
         ))}
         <input className="input todo-add__date" type="date" aria-label="到期日（選填）" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+      </div>
+      <div className="todo-add__row">
+        <span className="muted">常用清單</span>
+        {todoTemplates.map((template) => (
+          <button key={template.key} type="button" className="chip-link" disabled={busy} onClick={() => onTemplate(template)}>
+            ＋ {template.label}（{template.titles.length} 項）
+          </button>
+        ))}
       </div>
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
