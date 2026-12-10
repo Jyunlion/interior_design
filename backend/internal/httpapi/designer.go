@@ -39,6 +39,7 @@ type shareLinkResponse struct {
 func (a *api) registerDesigner(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/cases":                        a.listCases,
+		"GET /api/activity":                     a.listActivity,
 		"POST /api/cases":                       a.createCase,
 		"GET /api/cases/{id}":                   a.getCase,
 		"PUT /api/cases/{id}":                   a.updateCase,
@@ -486,4 +487,9 @@ func (a *api) revokeShareLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) listActivity(w http.ResponseWriter, r *http.Request) {
+	activities, err := a.store.ListRecentActivity(r.Context())
+	respond(w, http.StatusOK, activities, err)
 }

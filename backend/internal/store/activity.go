@@ -1,0 +1,75 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"time"
+)
+
+type ActivityKind string
+
+const (
+	ActivityQuoteConfirmed      ActivityKind = "quote_confirmed"
+	ActivityChangeOrderApproved ActivityKind = "change_order_approved"
+	ActivityChangeOrderRejected ActivityKind = "change_order_rejected"
+	ActivityCaseAccepted        ActivityKind = "case_accepted"
+)
+
+type Activity struct {
+	Kind     ActivityKind `json:"kind"`
+	CaseID   int64        `json:"caseId"`
+	CaseName string       `json:"caseName"`
+	Title    string       `json:"title"`
+	By       string       `json:"by"`
+	At       time.Time    `json:"at"`
+	Detail   string       `json:"detail"`
+}
+
+const (
+	activityWindow = 14 * 24 * time.Hour
+	maxActivities  = 20
+)
+
+func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
+	since := formatTime(s.Now().Add(-activityWindow))
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT kind, case_id, case_name, title, actor, happened_at, detail FROM (
+		   SELECT CAST(? AS TEXT) AS kind, c.id AS case_id, c.name AS case_name, '第 ' || q.version || ' 版報價' AS title,
+		          q.confirmed_by AS actor, q.confirmed_at AS happened_at, '' AS detail
+		   FROM quotes q JOIN cases c ON c.id = q.case_id
+		   WHERE q.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CASE WHEN o.status = ? THEN CAST(? AS TEXT) ELSE CAST(? AS TEXT) END, c.id, c.name, '#' || o.number || ' ' || o.title,
+		          o.decided_by, o.decided_at, o.reject_reason
+		   FROM change_orders o JOIN cases c ON c.id = o.case_id
+		   WHERE o.decided_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '驗收', c.accepted_by, c.accepted_at, ''
+		   FROM cases c
+		   WHERE c.accepted_at > ? AND c.archived_at IS NULL
+		 ) activity
+		 ORDER BY happened_at DESC
+		 LIMIT ?`,
+		ActivityQuoteConfirmed, since,
+		ChangeOrderApproved, ActivityChangeOrderApproved, ActivityChangeOrderRejected, since,
+		ActivityCaseAccepted, since,
+		maxActivities)
+	if err != nil {
+		return nil, fmt.Errorf("list activity: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	activities := []Activity{}
+	for rows.Next() {
+		var activity Activity
+		var at string
+		if err := rows.Scan(&activity.Kind, &activity.CaseID, &activity.CaseName, &activity.Title, &activity.By, &at, &activity.Detail); err != nil {
+			return nil, fmt.Errorf("scan activity: %w", err)
+		}
+		activity.At = mustParseTime(at)
+		activities = append(activities, activity)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate activity: %w", err)
+	}
+	return activities, nil
+}

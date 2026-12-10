@@ -260,3 +260,15 @@ export type CrewAssignment = CrewAssignmentInput & {
   caseName: string
   caseAddress: string
 }
+
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted'
+
+export type Activity = {
+  kind: ActivityKind
+  caseId: number
+  caseName: string
+  title: string
+  by: string
+  at: string
+  detail: string
+}

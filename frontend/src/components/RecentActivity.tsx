@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { api } from '../api/client.ts'
+import type { Activity, ActivityKind } from '../api/types.ts'
+import { formatDateTime } from '../lib/format.ts'
+
+const verbs: Record<ActivityKind, string> = {
+  quote_confirmed: '確認了',
+  change_order_approved: '同意了變更單',
+  change_order_rejected: '退回了變更單',
+  case_accepted: '簽認了',
+}
+
+const tabs: Record<ActivityKind, string> = {
+  quote_confirmed: 'quotes',
+  change_order_approved: 'changes',
+  change_order_rejected: 'changes',
+  case_accepted: 'punch',
+}
+
+const shownCount = 5
+
+function RecentActivity() {
+  const [activities, setActivities] = useState<Activity[]>([])
+
+  useEffect(() => {
+    api
+      .listActivity()
+      .then(setActivities)
+      .catch(() => setActivities([]))
+  }, [])
+
+  if (activities.length === 0) {
+    return null
+  }
+  return (
+    <section className="stack" aria-label="業主最近的回覆">
+      <h2 className="section-title">
+        業主最近的回覆 <span className="muted">14 天內</span>
+      </h2>
+      <ul className="group">
+        {activities.slice(0, shownCount).map((activity) => (
+          <li key={`${activity.kind}-${activity.caseId}-${activity.at}`}>
+            <Link className="group__link" to={`/cases/${activity.caseId}?tab=${tabs[activity.kind]}`}>
+              <span className="group__main">
+                <span className={activity.kind === 'change_order_rejected' ? 'group__title text-danger' : 'group__title'}>
+                  {activity.by} {verbs[activity.kind]} {activity.title}
+                </span>
+                {activity.detail && <span className="muted">原因：{activity.detail}</span>}
+                <span className="muted">
+                  {activity.caseName}・{formatDateTime(activity.at)}
+                </span>
+              </span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export default RecentActivity

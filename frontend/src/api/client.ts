@@ -1,4 +1,5 @@
 import type {
+  Activity,
   Case,
   CaseInput,
   CatalogItem,
@@ -68,6 +69,7 @@ export const api = {
   login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }),
   logout: () => request<{ authenticated: boolean }>('POST', '/auth/logout'),
 
+  listActivity: () => request<Activity[]>('GET', '/activity'),
   listCases: (archived = false) => request<Case[]>('GET', archived ? '/cases?archived=true' : '/cases'),
   getCase: (id: number) => request<Case>('GET', `/cases/${id}`),
   createCase: (input: CaseInput) => request<Case>('POST', '/cases', input),
