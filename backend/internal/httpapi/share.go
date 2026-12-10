@@ -183,7 +183,7 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到照片")
 		return
 	}
-	a.servePhoto(w, photo)
+	a.servePhoto(w, r, photo)
 }
 
 func photoVisible(link store.ShareLink, photo store.Photo) bool {

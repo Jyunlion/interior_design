@@ -9,15 +9,15 @@ only point here. Keep it short: every line costs context in every session.
 
 - **What it is:** A mobile-first web app for a single Taiwanese interior designer to run renovation cases: case info, quotes, change orders, billing and site logs, shared with clients and crews through links sent in private LINE chats.
 - **Stack:** Go backend (HTTP/JSON API) + React, TypeScript and Vite frontend. Exact versions are pinned in `backend/go.mod` and `frontend/package.json`.
-- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/plans/` implementation plans; `.agents/` workflow skills and `doctor.sh`; `Dockerfile` + `fly.toml` + `.github/workflows/` for CI and Fly.io deploy (see README).
+- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/plans/` implementation plans; `.agents/` workflow skills and `doctor.sh`; `backend/internal/blob` photo storage (local dir or Google Cloud Storage); `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (see README).
 
 ### Commands
 
 | Purpose   | Command |
 |-----------|---------|
 | Install   | `cd backend && go mod download` · `cd frontend && npm ci` |
-| Dev/run   | `cd backend && DESIGNER_PASSWORD=dev go run ./cmd/server` (env: `ADDR` default `:8080`, `DATA_DIR` default `./data`, `DESIGNER_PASSWORD` required for login, `COOKIE_SECURE=true` behind HTTPS, `STATIC_DIR` serves the built frontend) · `cd frontend && npm run dev` (proxies `/api` to 8080) |
-| Test      | `cd backend && go test ./...` · `cd frontend && npm test` |
+| Dev/run   | `docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=dev postgres:17-alpine` · `cd backend && DATABASE_URL=postgres://postgres:dev@localhost:5432/postgres?sslmode=disable DESIGNER_PASSWORD=dev go run ./cmd/server` (env: `DATABASE_URL` required, `ADDR` or `PORT` default `:8080`, `PHOTO_BUCKET` stores photos in GCS else `DATA_DIR/uploads` (default `./data`), `DESIGNER_PASSWORD` required for login, `COOKIE_SECURE=true` behind HTTPS, `STATIC_DIR` serves the built frontend) · `cd frontend && npm run dev` (proxies `/api` to 8080) |
+| Test      | `cd backend && TEST_DATABASE_URL=<postgres url> go test ./...` (DB tests skip without it; CI sets it) · `cd frontend && npm test` |
 | Lint      | `cd backend && golangci-lint run ./...` · `cd frontend && npm run lint` |
 | Typecheck | `cd backend && go vet ./...` · `cd frontend && npm run typecheck` |
 | Build     | `cd backend && go build -o bin/server ./cmd/server` · `cd frontend && npm run build` |
@@ -28,7 +28,7 @@ only point here. Keep it short: every line costs context in every session.
 - All outside communication is 1:1 private LINE chats. v1 integrates by producing links and text the designer pastes into LINE. Do not build a LINE Official Account, bot or group features in v1.
 - Phone first: every designer screen must work one-handed on a phone on site. Quotes replace handwritten ones, so entry must be fast (item library, copy from past cases).
 - Feature order: cases → mobile quote + item library → change orders with client sign-off → billing/payment tracking → daily site log. Punch list, warranty reminders, crew scheduling and LINE OA are phase 2.
-- Data lives in SQLite (`modernc.org/sqlite`, pure Go) under `DATA_DIR`; photos in `DATA_DIR/uploads`. Keep `backend/go.mod` at the Go version the lint toolchain supports (currently 1.24); pick dependency versions that do not raise it.
+- Data lives in PostgreSQL (`pgx/v5` via `database/sql`; SQL uses `?` placeholders rebound to `$n`); photos go through `blob.Store` (GCS in production). Production: Cloud Run us-central1 + Neon free Postgres + GCS free tier, all in US regions to stay free. Keep `backend/go.mod` at the Go version the lint toolchain supports (currently 1.24); pick dependency versions that do not raise it.
 - Money is integer NT$ (no floats). Quotes and signed change orders are immutable once confirmed; edits create a new version.
 - UI text is zh-TW; identifiers and code stay English.
 - Background research and decisions: https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5

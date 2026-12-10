@@ -106,7 +106,7 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 			return nil, fmt.Errorf("%w: milestone %d needs a name and a non-negative amount", ErrInvalid, i+1)
 		}
 	}
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
@@ -138,7 +138,7 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 }
 
 func (s *Store) RequestPayment(ctx context.Context, id int64) (PaymentMilestone, error) {
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, requested, paid, err := paymentState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -171,7 +171,7 @@ func (s *Store) MarkPaid(ctx context.Context, id int64, paidAmount int64, paidOn
 	if paidAmount <= 0 {
 		return PaymentMilestone{}, fmt.Errorf("%w: paid amount must be positive", ErrInvalid)
 	}
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, requested, paid, err := paymentState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -198,7 +198,7 @@ func (s *Store) MarkPaid(ctx context.Context, id int64, paidAmount int64, paidOn
 	return s.GetPayment(ctx, id)
 }
 
-func paymentState(ctx context.Context, tx *sql.Tx, id int64) (int64, bool, bool, error) {
+func paymentState(ctx context.Context, tx *Tx, id int64) (int64, bool, bool, error) {
 	var caseID int64
 	var requestedAt, paidAt sql.NullString
 	err := tx.QueryRowContext(ctx,

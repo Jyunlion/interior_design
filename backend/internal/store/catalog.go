@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -43,7 +42,7 @@ func (s *Store) ListCatalog(ctx context.Context, query string) ([]CatalogItem, e
 	pattern := "%" + strings.TrimSpace(query) + "%"
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, trade, name, unit, unit_price, brand_model, use_count, updated_at FROM catalog_items
-		 WHERE trade LIKE ? OR name LIKE ? OR brand_model LIKE ?
+		 WHERE trade ILIKE ? OR name ILIKE ? OR brand_model ILIKE ?
 		 ORDER BY use_count DESC, updated_at DESC LIMIT 200`, pattern, pattern, pattern)
 	if err != nil {
 		return nil, fmt.Errorf("list catalog: %w", err)
@@ -67,15 +66,12 @@ func (s *Store) CreateCatalogItem(ctx context.Context, input CatalogInput) (Cata
 	if err != nil {
 		return CatalogItem{}, err
 	}
-	result, err := s.db.ExecContext(ctx,
-		`INSERT INTO catalog_items (trade, name, unit, unit_price, brand_model, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		input.Trade, input.Name, input.Unit, input.UnitPrice, input.BrandModel, s.timestamp())
+	var id int64
+	err = s.db.QueryRowContext(ctx,
+		`INSERT INTO catalog_items (trade, name, unit, unit_price, brand_model, updated_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		input.Trade, input.Name, input.Unit, input.UnitPrice, input.BrandModel, s.timestamp()).Scan(&id)
 	if err != nil {
 		return CatalogItem{}, fmt.Errorf("%w: catalog item already exists", ErrInvalid)
-	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		return CatalogItem{}, fmt.Errorf("catalog id: %w", err)
 	}
 	return s.getCatalogItem(ctx, id)
 }
@@ -121,7 +117,7 @@ func (s *Store) getCatalogItem(ctx context.Context, id int64) (CatalogItem, erro
 	return item, nil
 }
 
-func learnCatalog(ctx context.Context, tx *sql.Tx, items []domain.LineItem, now string) error {
+func learnCatalog(ctx context.Context, tx *Tx, items []domain.LineItem, now string) error {
 	for _, item := range items {
 		if item.QuantityMilli < 0 {
 			continue
@@ -130,7 +126,7 @@ func learnCatalog(ctx context.Context, tx *sql.Tx, items []domain.LineItem, now 
 			`INSERT INTO catalog_items (trade, name, unit, unit_price, brand_model, use_count, updated_at)
 			 VALUES (?, ?, ?, ?, ?, 1, ?)
 			 ON CONFLICT (trade, name, unit, brand_model)
-			 DO UPDATE SET unit_price = excluded.unit_price, use_count = use_count + 1, updated_at = excluded.updated_at`,
+			 DO UPDATE SET unit_price = excluded.unit_price, use_count = catalog_items.use_count + 1, updated_at = excluded.updated_at`,
 			item.Trade, item.Name, item.Unit, item.UnitPrice, item.BrandModel, now)
 		if err != nil {
 			return fmt.Errorf("learn catalog: %w", err)

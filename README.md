@@ -33,36 +33,68 @@
 
 ## 部署與設定
 
-後端是單一執行檔，資料存在 SQLite，照片存在本機資料夾。
+後端是單一執行檔，資料存在 PostgreSQL，照片存在 Google Cloud Storage（本機開發時存在資料夾）。
 
 | 環境變數 | 預設 | 說明 |
 |----------|------|------|
+| `DATABASE_URL` | （必填） | PostgreSQL 連線字串 |
 | `DESIGNER_PASSWORD` | （無） | 設計師登入密碼，沒設定就無法登入 |
-| `DATA_DIR` | `./data` | 資料庫 `app.db` 與照片 `uploads/` 的位置 |
-| `ADDR` | `:8080` | 監聽位址 |
+| `PHOTO_BUCKET` | （無） | Cloud Storage bucket 名稱；沒設定時照片存在 `DATA_DIR/uploads` |
+| `DATA_DIR` | `./data` | 本機照片資料夾的上層目錄 |
+| `ADDR` / `PORT` | `:8080` | 監聽位址（Cloud Run 會自動給 `PORT`） |
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
 | `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面 |
 
-本機自己跑：`cd frontend && npm ci && npm run build`，再 `cd backend && go build -o bin/server ./cmd/server`，最後 `DESIGNER_PASSWORD=... STATIC_DIR=../frontend/dist ./bin/server`。也可以用根目錄的 `Dockerfile`：`docker build -t interior-design .`，執行時把 `/data` 掛成持久化磁碟。
+本機開發指令見 [AGENTS.md](AGENTS.md)。也可以用根目錄的 `Dockerfile` 建置映像：`docker build -t interior-design .`。
 
-### 正式上線（Fly.io）
+### 正式上線（免費方案）
 
-線上環境放在 [Fly.io](https://fly.io) 東京機房（`nrt`），設定在 `fly.toml`：一台 `shared-cpu-1x` 256MB 機器加 1GB 持久化磁碟（掛在 `/data`），自動 HTTPS，網址是 `https://jyunlion-interior-design.fly.dev`。沒人用時機器會自動停機、有人連線再自動開機（第一次開啟約慢 1～2 秒），每月費用約 US$3 以內。
+| 部分 | 服務 | 免費額度 |
+|------|------|----------|
+| 網站與 API | Google Cloud Run（`us-central1`） | 每月 200 萬次請求、18 萬 vCPU 秒，閒置時不計費 |
+| 資料庫 | [Neon](https://neon.com) PostgreSQL（AWS US East 2） | 每個專案 1GB、每月 100 CU 小時，免綁卡 |
+| 照片 | Google Cloud Storage（`us-central1`） | 5GB |
+| 映像檔 | Artifact Registry（`us-central1`） | 0.5GB，只保留最新 3 版 |
 
-部署由 GitHub Actions 自動完成：`main` 有新 commit 且 CI 通過後，`.github/workflows/deploy.yml` 會自動部署；第一次部署時會自動建立 app 與磁碟。也可以在 GitHub 的 Actions → Deploy → Run workflow 手動觸發。
+全部放在美國機房是為了吃免費額度，從台灣連線每次操作大約多 0.2 秒。Google Cloud 一定要綁卡才能開通，正常用量不會產生費用，建議設定預算提醒。Cloud Run 閒置時會關機，隔一段時間第一次打開會慢 1～2 秒。
 
-第一次上線需要的設定（只做一次）：
+`main` 有新 commit 且 CI 通過後，`.github/workflows/deploy.yml` 會自動部署；也可以在 Actions → Deploy → Run workflow 手動執行。GitHub secrets 沒設齊時會自動跳過部署。
 
-1. 到 [fly.io](https://fly.io/app/sign-up) 註冊帳號，並在 Billing 綁定信用卡。
-2. 在 Fly.io 後台左上角選組織（personal）→ Tokens → 建立一個 Org token，複製下來。
-3. 到 GitHub repo 的 Settings → Secrets and variables → Actions → New repository secret，新增兩個：
-   - `FLY_API_TOKEN`：上一步的 token
+第一次上線的設定（只做一次）：
+
+1. **Neon**：到 [neon.com](https://console.neon.tech/signup) 註冊，建立專案（Region 選 AWS US East 2 (Ohio)，Postgres 版本用預設），在 Connect 視窗複製連線字串（`postgresql://...?sslmode=require`）。
+2. **Google Cloud**：到 [console.cloud.google.com](https://console.cloud.google.com) 建立新專案並綁定帳單帳戶（Billing），記下專案 ID。
+3. 在 Google Cloud 控制台右上角開啟 Cloud Shell，把第一行的專案 ID 換成自己的，整段貼上執行：
+
+   ```bash
+   export PROJECT_ID=你的專案ID
+   gcloud config set project "$PROJECT_ID"
+   gcloud services enable run.googleapis.com artifactregistry.googleapis.com iam.googleapis.com storage.googleapis.com
+   gcloud artifacts repositories create app --repository-format=docker --location=us-central1
+   printf '%s' '[{"name":"keep-recent","action":{"type":"Keep"},"mostRecentVersions":{"keepCount":3}},{"name":"delete-old","action":{"type":"Delete"},"condition":{"tagState":"any"}}]' > policy.json
+   gcloud artifacts repositories set-cleanup-policies app --location=us-central1 --policy=policy.json --no-dry-run
+   gcloud storage buckets create "gs://$PROJECT_ID-photos" --location=us-central1 --uniform-bucket-level-access --public-access-prevention
+   gcloud iam service-accounts create app-runtime --display-name="Interior design app"
+   gcloud iam service-accounts create github-deploy --display-name="GitHub deploy"
+   gcloud storage buckets add-iam-policy-binding "gs://$PROJECT_ID-photos" --member="serviceAccount:app-runtime@$PROJECT_ID.iam.gserviceaccount.com" --role=roles/storage.objectAdmin
+   for role in roles/run.admin roles/artifactregistry.writer; do
+     gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:github-deploy@$PROJECT_ID.iam.gserviceaccount.com" --role="$role" --condition=None
+   done
+   gcloud iam service-accounts add-iam-policy-binding "app-runtime@$PROJECT_ID.iam.gserviceaccount.com" --member="serviceAccount:github-deploy@$PROJECT_ID.iam.gserviceaccount.com" --role=roles/iam.serviceAccountUser
+   gcloud iam service-accounts keys create key.json --iam-account="github-deploy@$PROJECT_ID.iam.gserviceaccount.com"
+   cat key.json
+   ```
+
+4. 到 GitHub repo 的 Settings → Secrets and variables → Actions，新增四個 repository secret：
+   - `GCP_PROJECT_ID`：專案 ID
+   - `GCP_SA_KEY`：上一步 `cat key.json` 印出的整段 JSON（貼完後在 Cloud Shell 執行 `rm key.json`）
+   - `DATABASE_URL`：Neon 的連線字串
    - `DESIGNER_PASSWORD`：設計師登入密碼（建議 12 字以上）
-4. 到 Actions → Deploy → Run workflow 執行一次，完成後打開上面的網址登入。
+5. 到 Actions → Deploy → Run workflow，跑完後在該次執行的 Summary 會看到網址（`https://interior-design-....run.app`）。
 
-要改密碼：更新 GitHub 的 `DESIGNER_PASSWORD` secret，再手動執行一次 Deploy。若 app 名稱被別人用走，改 `fly.toml` 的 `app` 與本節網址即可。
+要改密碼：更新 `DESIGNER_PASSWORD` secret，再手動執行一次 Deploy。
 
-備份：Fly.io 每天自動替磁碟做快照，保留 14 天（`fly volumes snapshots list` 可查）。要下載一份到自己電腦，安裝 [flyctl](https://fly.io/docs/flyctl/install/) 後執行 `fly ssh sftp get /data/app.db ./app.db`。
+備份：Neon 免費方案可還原到 1 天內任一時間點；要自己留一份，可在電腦上執行 `pg_dump "<DATABASE_URL>" > backup.sql`。照片在 Cloud Storage，可用 `gcloud storage cp -r gs://<專案ID>-photos ./photos` 下載。
 
 ## AI 協作
 

@@ -119,7 +119,7 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 		return ChangeOrder{}, err
 	}
 	var id int64
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
@@ -129,15 +129,11 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 			return fmt.Errorf("next change order number: %w", err)
 		}
 		now := s.timestamp()
-		result, err := tx.ExecContext(ctx,
-			`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now)
+		err := tx.QueryRowContext(ctx,
+			`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert change order: %w", err)
-		}
-		id, err = result.LastInsertId()
-		if err != nil {
-			return fmt.Errorf("change order id: %w", err)
 		}
 		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
 			return err
@@ -155,7 +151,7 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 	if err != nil {
 		return ChangeOrder{}, err
 	}
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := changeOrderState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -179,7 +175,7 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 	return s.loadChangeOrder(ctx, id)
 }
 
-func writeChangeOrderDetails(ctx context.Context, tx *sql.Tx, caseID, id int64, input ChangeOrderInput) error {
+func writeChangeOrderDetails(ctx context.Context, tx *Tx, caseID, id int64, input ChangeOrderInput) error {
 	if err := replaceItems(ctx, tx, ownerChangeOrder, id, input.Items); err != nil {
 		return err
 	}
@@ -190,7 +186,7 @@ func writeChangeOrderDetails(ctx context.Context, tx *sql.Tx, caseID, id int64, 
 }
 
 func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := changeOrderState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -226,7 +222,7 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 }
 
 func (s *Store) WithdrawChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := changeOrderState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -258,7 +254,7 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 	if !approve {
 		next = ChangeOrderRejected
 	}
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := changeOrderState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -282,7 +278,7 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 	return s.loadChangeOrder(ctx, id)
 }
 
-func changeOrderState(ctx context.Context, tx *sql.Tx, id int64) (int64, ChangeOrderStatus, error) {
+func changeOrderState(ctx context.Context, tx *Tx, id int64) (int64, ChangeOrderStatus, error) {
 	var caseID int64
 	var status ChangeOrderStatus
 	err := tx.QueryRowContext(ctx, `SELECT case_id, status FROM change_orders WHERE id = ?`, id).Scan(&caseID, &status)

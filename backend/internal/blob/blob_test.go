@@ -1,0 +1,85 @@
+package blob
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+)
+
+func exercise(t *testing.T, store Store) {
+	t.Helper()
+	ctx := context.Background()
+	if err := store.Put(ctx, "a.jpg", "image/jpeg", []byte("photo-bytes")); err != nil {
+		t.Fatalf("put: %v", err)
+	}
+	reader, size, err := store.Open(ctx, "a.jpg")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	data, _ := io.ReadAll(reader)
+	_ = reader.Close()
+	if string(data) != "photo-bytes" || size != int64(len(data)) {
+		t.Fatalf("got %q size %d", data, size)
+	}
+	if err := store.Delete(ctx, "a.jpg"); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if _, _, err := store.Open(ctx, "a.jpg"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("open after delete: %v", err)
+	}
+}
+
+func TestDir(t *testing.T) {
+	dir, err := NewDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	exercise(t, dir)
+}
+
+type fakeGCS struct {
+	mu      sync.Mutex
+	objects map[string][]byte
+}
+
+func (f *fakeGCS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Authorization") != "Bearer test-token" {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch {
+	case r.Method == http.MethodPost && r.URL.Path == "/upload/storage/v1/b/bucket/o":
+		data, _ := io.ReadAll(r.Body)
+		f.objects[r.URL.Query().Get("name")] = data
+		w.WriteHeader(http.StatusOK)
+	case strings.HasPrefix(r.URL.Path, "/storage/v1/b/bucket/o/"):
+		name := strings.TrimPrefix(r.URL.Path, "/storage/v1/b/bucket/o/")
+		data, ok := f.objects[name]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if r.Method == http.MethodDelete {
+			delete(f.objects, name)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		_, _ = w.Write(data)
+	default:
+		w.WriteHeader(http.StatusBadRequest)
+	}
+}
+
+func TestGCS(t *testing.T) {
+	server := httptest.NewServer(&fakeGCS{objects: map[string][]byte{}})
+	t.Cleanup(server.Close)
+	token := func(context.Context) (string, error) { return "test-token", nil }
+	exercise(t, NewGCSWith("bucket", server.URL, server.Client(), token))
+}

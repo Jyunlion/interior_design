@@ -29,7 +29,7 @@ type Requester struct {
 	UserAgent string
 }
 
-func ensureShareLink(ctx context.Context, tx *sql.Tx, caseID int64, kind ShareKind, targetID int64, now string) (string, error) {
+func ensureShareLink(ctx context.Context, tx *Tx, caseID int64, kind ShareKind, targetID int64, now string) (string, error) {
 	var token string
 	err := tx.QueryRowContext(ctx,
 		`SELECT token FROM share_links WHERE kind = ? AND target_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
@@ -53,7 +53,7 @@ func ensureShareLink(ctx context.Context, tx *sql.Tx, caseID int64, kind ShareKi
 	return token, nil
 }
 
-func revokeShareLinks(ctx context.Context, tx *sql.Tx, kind ShareKind, targetID int64, now string) error {
+func revokeShareLinks(ctx context.Context, tx *Tx, kind ShareKind, targetID int64, now string) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE share_links SET revoked_at = ? WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`, now, kind, targetID)
 	if err != nil {
@@ -77,7 +77,7 @@ func activeShareToken(ctx context.Context, q interface {
 
 func (s *Store) EnsureShareLink(ctx context.Context, caseID int64, kind ShareKind, targetID int64) (string, error) {
 	var token string
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		var err error
 		token, err = ensureShareLink(ctx, tx, caseID, kind, targetID, s.timestamp())
 		return err

@@ -8,11 +8,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"github.com/Jyunlion/interior_design/backend/internal/blob"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 //go:embed schema.sql
@@ -25,28 +24,26 @@ var (
 )
 
 type Store struct {
-	db         *sql.DB
-	now        func() time.Time
-	uploadsDir string
+	db     *DB
+	now    func() time.Time
+	photos blob.Store
 }
 
-func Open(ctx context.Context, dataDir string) (*Store, error) {
-	uploadsDir := filepath.Join(dataDir, "uploads")
-	if err := os.MkdirAll(uploadsDir, 0o750); err != nil {
-		return nil, fmt.Errorf("create data dir: %w", err)
+func Open(ctx context.Context, databaseURL string, photos blob.Store) (*Store, error) {
+	if databaseURL == "" {
+		return nil, errors.New("database URL is required")
 	}
-	path := filepath.Join(dataDir, "app.db")
-	dsn := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)", path)
-	db, err := sql.Open("sqlite", dsn)
+	sqlDB, err := sql.Open("pgx", databaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("open sqlite: %w", err)
+		return nil, fmt.Errorf("open postgres: %w", err)
 	}
-	db.SetMaxOpenConns(1)
-	if _, err := db.ExecContext(ctx, schema); err != nil {
-		_ = db.Close()
+	sqlDB.SetMaxOpenConns(5)
+	sqlDB.SetConnMaxIdleTime(4 * time.Minute)
+	if _, err := sqlDB.ExecContext(ctx, schema); err != nil {
+		_ = sqlDB.Close()
 		return nil, fmt.Errorf("apply schema: %w", err)
 	}
-	return &Store{db: db, now: time.Now, uploadsDir: uploadsDir}, nil
+	return &Store{db: &DB{DB: sqlDB}, now: time.Now, photos: photos}, nil
 }
 
 func (s *Store) Close() error {
@@ -96,7 +93,7 @@ func randomToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
-func (s *Store) inTx(ctx context.Context, fn func(*sql.Tx) error) error {
+func (s *Store) inTx(ctx context.Context, fn func(*Tx) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)

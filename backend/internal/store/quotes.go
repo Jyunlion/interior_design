@@ -85,7 +85,7 @@ func (s *Store) ListQuotes(ctx context.Context, caseID int64) ([]Quote, error) {
 
 func (s *Store) CreateQuote(ctx context.Context, caseID int64) (Quote, error) {
 	var id int64
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
@@ -112,15 +112,11 @@ func (s *Store) CreateQuote(ctx context.Context, caseID int64) (Quote, error) {
 				return err
 			}
 		}
-		result, err := tx.ExecContext(ctx,
-			`INSERT INTO quotes (case_id, version, status, total, created_at) VALUES (?, ?, ?, ?, ?)`,
-			caseID, latestVersion+1, QuoteDraft, domain.Total(items), now)
+		err = tx.QueryRowContext(ctx,
+			`INSERT INTO quotes (case_id, version, status, total, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+			caseID, latestVersion+1, QuoteDraft, domain.Total(items), now).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert quote: %w", err)
-		}
-		id, err = result.LastInsertId()
-		if err != nil {
-			return fmt.Errorf("quote id: %w", err)
 		}
 		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
 			return err
@@ -138,7 +134,7 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, items []domain.L
 	if err != nil {
 		return Quote{}, err
 	}
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -161,7 +157,7 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, items []domain.L
 }
 
 func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -197,7 +193,7 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 }
 
 func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -225,7 +221,7 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 	if name == "" {
 		return Quote{}, fmt.Errorf("%w: name is required", ErrInvalid)
 	}
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
 			return err
@@ -248,7 +244,7 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 	return s.loadQuote(ctx, id)
 }
 
-func quoteState(ctx context.Context, tx *sql.Tx, id int64) (int64, QuoteStatus, error) {
+func quoteState(ctx context.Context, tx *Tx, id int64) (int64, QuoteStatus, error) {
 	var caseID int64
 	var status QuoteStatus
 	err := tx.QueryRowContext(ctx, `SELECT case_id, status FROM quotes WHERE id = ?`, id).Scan(&caseID, &status)
@@ -258,7 +254,7 @@ func quoteState(ctx context.Context, tx *sql.Tx, id int64) (int64, QuoteStatus, 
 	return caseID, status, nil
 }
 
-func ensureCaseExists(ctx context.Context, tx *sql.Tx, caseID int64) error {
+func ensureCaseExists(ctx context.Context, tx *Tx, caseID int64) error {
 	var id int64
 	if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ?`, caseID).Scan(&id); err != nil {
 		return notFoundIfNoRows(err)

@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/blob"
 	"github.com/Jyunlion/interior_design/backend/internal/httpapi"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -30,7 +32,11 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	dataStore, err := store.Open(ctx, envOr("DATA_DIR", defaultDataDir))
+	photos, err := photoStore()
+	if err != nil {
+		return err
+	}
+	dataStore, err := store.Open(ctx, os.Getenv("DATABASE_URL"), photos)
 	if err != nil {
 		return err
 	}
@@ -42,7 +48,7 @@ func run() error {
 	}
 
 	server := &http.Server{
-		Addr: envOr("ADDR", defaultAddr),
+		Addr: listenAddr(),
 		Handler: httpapi.NewRouter(httpapi.Config{
 			Store:         dataStore,
 			Password:      password,
@@ -70,6 +76,23 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return server.Shutdown(shutdownCtx)
+}
+
+func photoStore() (blob.Store, error) {
+	if bucket := os.Getenv("PHOTO_BUCKET"); bucket != "" {
+		return blob.NewGCS(bucket), nil
+	}
+	return blob.NewDir(filepath.Join(envOr("DATA_DIR", defaultDataDir), "uploads"))
+}
+
+func listenAddr() string {
+	if addr := os.Getenv("ADDR"); addr != "" {
+		return addr
+	}
+	if port := os.Getenv("PORT"); port != "" {
+		return ":" + port
+	}
+	return defaultAddr
 }
 
 func envOr(key, fallback string) string {
