@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -47,20 +46,16 @@ func (s *Store) CreateSiteLog(ctx context.Context, caseID int64, input SiteLogIn
 		return SiteLog{}, err
 	}
 	var id int64
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
 		now := s.timestamp()
-		result, err := tx.ExecContext(ctx,
-			`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, created_at) VALUES (?, ?, ?, ?, ?)`,
-			caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), now)
+		err := tx.QueryRowContext(ctx,
+			`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), now).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert site log: %w", err)
-		}
-		id, err = result.LastInsertId()
-		if err != nil {
-			return fmt.Errorf("site log id: %w", err)
 		}
 		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSiteLog, id); err != nil {
 			return err

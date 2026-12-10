@@ -16,11 +16,8 @@ RUN go build -tags timetzdata -trimpath -ldflags="-s -w" -o /out/server ./cmd/se
 FROM gcr.io/distroless/static-debian12
 COPY --from=backend /out/server /app/server
 COPY --from=frontend /src/frontend/dist /app/static
-ENV ADDR=:8080 \
-    DATA_DIR=/data \
-    STATIC_DIR=/app/static \
+ENV STATIC_DIR=/app/static \
     COOKIE_SECURE=true \
     TZ=Asia/Taipei
 EXPOSE 8080
-VOLUME ["/data"]
 CMD ["/app/server"]

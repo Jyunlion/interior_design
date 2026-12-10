@@ -390,23 +390,23 @@ func (a *api) getPhoto(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	a.servePhoto(w, photo)
+	a.servePhoto(w, r, photo)
 }
 
-func (a *api) servePhoto(w http.ResponseWriter, photo store.Photo) {
-	file, err := a.store.OpenPhotoFile(photo)
+func (a *api) servePhoto(w http.ResponseWriter, r *http.Request, photo store.Photo) {
+	reader, size, err := a.store.OpenPhoto(r.Context(), photo)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	defer func() { _ = file.Close() }()
+	defer func() { _ = reader.Close() }()
 	w.Header().Set("Content-Type", photo.ContentType)
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if info, err := file.Stat(); err == nil {
-		w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+	if size > 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	}
-	_, _ = io.Copy(w, file)
+	_, _ = io.Copy(w, reader)
 }
 
 func (a *api) progressLink(w http.ResponseWriter, r *http.Request) {

@@ -11,39 +11,66 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+env:
+  REGION: us-central1
+  SERVICE: interior-design
+  REPOSITORY: app
+
 jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     env:
-      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DESIGNER_PASSWORD: ${{ secrets.DESIGNER_PASSWORD }}
     steps:
-      - name: Check Fly.io token
-        id: token
+      - name: Check deploy secrets
+        id: secrets
         run: |
-          if [ -z "$FLY_API_TOKEN" ]; then
-            echo "::warning::FLY_API_TOKEN secret is not set; skipping deploy."
-            echo "present=false" >> "$GITHUB_OUTPUT"
+          missing=""
+          for name in GCP_PROJECT_ID GCP_SA_KEY DATABASE_URL DESIGNER_PASSWORD; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Missing secrets:$missing; skipping deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
           else
-            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v4
-        if: steps.token.outputs.present == 'true'
+        if: steps.secrets.outputs.ready == 'true'
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: superfly/flyctl-actions/setup-flyctl@master
-        if: steps.token.outputs.present == 'true'
-      - name: Create app on first deploy
-        if: steps.token.outputs.present == 'true'
+      - uses: google-github-actions/auth@v2
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+        if: steps.secrets.outputs.ready == 'true'
+      - name: Build and push image
+        if: steps.secrets.outputs.ready == 'true'
         run: |
-          app=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
-          if ! flyctl status --app "$app" >/dev/null 2>&1; then
-            flyctl apps create "$app" --org personal
-          fi
-      - name: Set designer password
-        if: steps.token.outputs.present == 'true' && env.DESIGNER_PASSWORD != ''
-        run: flyctl secrets set --stage DESIGNER_PASSWORD="$DESIGNER_PASSWORD"
-      - name: Deploy
-        if: steps.token.outputs.present == 'true'
-        run: flyctl deploy --remote-only --ha=false
+          image="$REGION-docker.pkg.dev/$GCP_PROJECT_ID/$REPOSITORY/server:${GITHUB_SHA::12}"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$image" .
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Deploy to Cloud Run
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$REGION" \
+            --image "$IMAGE" \
+            --service-account "app-runtime@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --cpu 1 \
+            --memory 256Mi \
+            --min-instances 0 \
+            --max-instances 2 \
+            --set-env-vars "^##^DATABASE_URL=$DATABASE_URL##DESIGNER_PASSWORD=$DESIGNER_PASSWORD##PHOTO_BUCKET=$GCP_PROJECT_ID-photos##COOKIE_SECURE=true" \
+            --quiet
+          url=$(gcloud run services describe "$SERVICE" --project "$GCP_PROJECT_ID" --region "$REGION" --format 'value(status.url)')
+          echo "Deployed to $url" >> "$GITHUB_STEP_SUMMARY"

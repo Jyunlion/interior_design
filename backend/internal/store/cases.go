@@ -77,16 +77,13 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 		return Case{}, err
 	}
 	now := s.timestamp()
-	result, err := s.db.ExecContext(ctx,
+	var id int64
+	err = s.db.QueryRowContext(ctx,
 		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes, now, now)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes, now, now).Scan(&id)
 	if err != nil {
 		return Case{}, fmt.Errorf("insert case: %w", err)
-	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		return Case{}, fmt.Errorf("case id: %w", err)
 	}
 	return s.GetCase(ctx, id)
 }
@@ -193,7 +190,7 @@ func (s *Store) CaseSummary(ctx context.Context, caseID int64) (CaseSummary, err
 	return summary, nil
 }
 
-func touchCase(ctx context.Context, tx *sql.Tx, caseID int64, now string) error {
+func touchCase(ctx context.Context, tx *Tx, caseID int64, now string) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE cases SET updated_at = ? WHERE id = ?`, now, caseID); err != nil {
 		return fmt.Errorf("touch case: %w", err)
 	}

@@ -52,7 +52,7 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 	return result, nil
 }
 
-func replaceItems(ctx context.Context, tx *sql.Tx, kind ownerKind, ownerID int64, items []domain.LineItem) error {
+func replaceItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, items []domain.LineItem) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM line_items WHERE owner_kind = ? AND owner_id = ?`, kind, ownerID); err != nil {
 		return fmt.Errorf("clear items: %w", err)
 	}

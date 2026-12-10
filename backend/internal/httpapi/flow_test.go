@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
+	"github.com/Jyunlion/interior_design/backend/internal/storetest"
 )
 
 const testPassword = "secret-pass"
@@ -29,11 +29,7 @@ type testClient struct {
 
 func newTestClient(t *testing.T) *testClient {
 	t.Helper()
-	dataStore, err := store.Open(context.Background(), t.TempDir())
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(func() { _ = dataStore.Close() })
+	dataStore := storetest.Open(t)
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	tc := &testClient{t: t, store: dataStore, clock: &now}
 	dataStore.SetClock(func() time.Time { return *tc.clock })
@@ -138,11 +134,7 @@ func TestDesignerEndpointsRequireLogin(t *testing.T) {
 }
 
 func TestLoginDisabledWithoutPassword(t *testing.T) {
-	dataStore, err := store.Open(context.Background(), t.TempDir())
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	defer func() { _ = dataStore.Close() }()
+	dataStore := storetest.Open(t)
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":""}`))
 	NewRouter(Config{Store: dataStore}).ServeHTTP(recorder, request)

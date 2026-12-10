@@ -3,10 +3,11 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
+
+	"github.com/Jyunlion/interior_design/backend/internal/blob"
 )
 
 const MaxPhotoBytes = 15 << 20
@@ -52,46 +53,33 @@ func (s *Store) SavePhoto(ctx context.Context, caseID int64, contentType string,
 		return Photo{}, err
 	}
 	fileName := token + extension
-	if err := s.writePhotoFile(fileName, data); err != nil {
+	content, err := readPhoto(data)
+	if err != nil {
 		return Photo{}, err
 	}
-	result, err := s.db.ExecContext(ctx,
-		`INSERT INTO photos (case_id, file_name, content_type, created_at) VALUES (?, ?, ?, ?)`,
-		caseID, fileName, contentType, s.timestamp())
-	if err != nil {
-		_ = os.Remove(filepath.Join(s.uploadsDir, fileName))
-		return Photo{}, fmt.Errorf("insert photo: %w", err)
+	if err := s.photos.Put(ctx, fileName, contentType, content); err != nil {
+		return Photo{}, fmt.Errorf("store photo: %w", err)
 	}
-	id, err := result.LastInsertId()
+	var id int64
+	err = s.db.QueryRowContext(ctx,
+		`INSERT INTO photos (case_id, file_name, content_type, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
+		caseID, fileName, contentType, s.timestamp()).Scan(&id)
 	if err != nil {
-		return Photo{}, fmt.Errorf("photo id: %w", err)
+		_ = s.photos.Delete(ctx, fileName)
+		return Photo{}, fmt.Errorf("insert photo: %w", err)
 	}
 	return s.GetPhoto(ctx, id)
 }
 
-func (s *Store) writePhotoFile(fileName string, data io.Reader) error {
-	root, err := os.OpenRoot(s.uploadsDir)
+func readPhoto(data io.Reader) ([]byte, error) {
+	content, err := io.ReadAll(io.LimitReader(data, MaxPhotoBytes+1))
 	if err != nil {
-		return fmt.Errorf("open uploads dir: %w", err)
+		return nil, fmt.Errorf("read photo: %w", err)
 	}
-	defer func() { _ = root.Close() }()
-	file, err := root.OpenFile(fileName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("create photo file: %w", err)
+	if len(content) > MaxPhotoBytes {
+		return nil, fmt.Errorf("%w: photo is larger than 15 MB", ErrInvalid)
 	}
-	written, copyErr := io.Copy(file, io.LimitReader(data, MaxPhotoBytes+1))
-	closeErr := file.Close()
-	if copyErr == nil && written > MaxPhotoBytes {
-		copyErr = fmt.Errorf("%w: photo is larger than 15 MB", ErrInvalid)
-	}
-	if copyErr != nil || closeErr != nil {
-		_ = root.Remove(fileName)
-		if copyErr != nil {
-			return copyErr
-		}
-		return fmt.Errorf("close photo file: %w", closeErr)
-	}
-	return nil
+	return content, nil
 }
 
 func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
@@ -112,20 +100,18 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	return photo, nil
 }
 
-func (s *Store) OpenPhotoFile(photo Photo) (*os.File, error) {
-	root, err := os.OpenRoot(s.uploadsDir)
-	if err != nil {
-		return nil, fmt.Errorf("open uploads dir: %w", err)
+func (s *Store) OpenPhoto(ctx context.Context, photo Photo) (io.ReadCloser, int64, error) {
+	reader, size, err := s.photos.Open(ctx, photo.fileName)
+	if errors.Is(err, blob.ErrNotFound) {
+		return nil, 0, ErrNotFound
 	}
-	defer func() { _ = root.Close() }()
-	file, err := root.Open(photo.fileName)
 	if err != nil {
-		return nil, fmt.Errorf("open photo file: %w", err)
+		return nil, 0, fmt.Errorf("open photo: %w", err)
 	}
-	return file, nil
+	return reader, size, nil
 }
 
-func attachPhotos(ctx context.Context, tx *sql.Tx, caseID int64, photoIDs []int64, owner photoOwner, ownerID int64) error {
+func attachPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, owner photoOwner, ownerID int64) error {
 	query := `UPDATE photos SET site_log_id = ? WHERE id = ? AND case_id = ?`
 	if owner == photoOwnerChangeOrder {
 		query = `UPDATE photos SET change_order_id = ? WHERE id = ? AND case_id = ?`
