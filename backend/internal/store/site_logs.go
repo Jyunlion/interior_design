@@ -117,3 +117,68 @@ func (s *Store) ListSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, erro
 	}
 	return logs, nil
 }
+
+func (s *Store) UpdateSiteLog(ctx context.Context, id int64, input SiteLogInput) (SiteLog, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return SiteLog{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		caseID, err := siteLogCase(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE site_logs SET log_date = ?, summary = ?, concealed_work = ? WHERE id = ?`,
+			input.LogDate, input.Summary, boolToInt(input.ConcealedWork), id); err != nil {
+			return fmt.Errorf("update site log: %w", err)
+		}
+		if err := detachSiteLogPhotos(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSiteLog, id); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	if err != nil {
+		return SiteLog{}, err
+	}
+	return s.loadSiteLog(ctx, id)
+}
+
+func (s *Store) DeleteSiteLog(ctx context.Context, id int64) error {
+	return s.inTx(ctx, func(tx *Tx) error {
+		caseID, err := siteLogCase(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := detachSiteLogPhotos(ctx, tx, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE line_digests SET status = ?, site_log_id = NULL, updated_at = ? WHERE site_log_id = ?`,
+			DigestDraft, s.timestamp(), id); err != nil {
+			return fmt.Errorf("reopen line digest: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM site_logs WHERE id = ?`, id); err != nil {
+			return fmt.Errorf("delete site log: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+}
+
+func siteLogCase(ctx context.Context, tx *Tx, id int64) (int64, error) {
+	var caseID int64
+	if err := tx.QueryRowContext(ctx, `SELECT case_id FROM site_logs WHERE id = ? FOR UPDATE`, id).Scan(&caseID); err != nil {
+		return 0, notFoundIfNoRows(err)
+	}
+	return caseID, nil
+}
+
+func detachSiteLogPhotos(ctx context.Context, tx *Tx, id int64) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE photos SET site_log_id = NULL WHERE site_log_id = ?`, id); err != nil {
+		return fmt.Errorf("detach site log photos: %w", err)
+	}
+	return nil
+}

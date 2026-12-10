@@ -114,6 +114,8 @@ export const api = {
 
   listSiteLogs: (caseId: number) => request<SiteLog[]>('GET', `/cases/${caseId}/site-logs`),
   createSiteLog: (caseId: number, input: SiteLogInput) => request<SiteLog>('POST', `/cases/${caseId}/site-logs`, input),
+  updateSiteLog: (id: number, input: SiteLogInput) => request<SiteLog>('PUT', `/site-logs/${id}`, input),
+  deleteSiteLog: (id: number) => request<void>('DELETE', `/site-logs/${id}`),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)
