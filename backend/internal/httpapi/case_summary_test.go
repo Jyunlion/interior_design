@@ -19,6 +19,7 @@ func TestCaseListSummaryMatchesDetail(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", milestones[0].ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[1].ID), markPaidRequest{PaidAmount: 52000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
 	var pending store.ChangeOrder
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), map[string]any{
 		"title": "取消吊櫃", "items": []map[string]any{item("木作", "吊櫃", "式", -1000, 8000)},
@@ -40,6 +41,7 @@ func TestCaseListSummaryMatchesDetail(t *testing.T) {
 		OverduePaymentsCount: 1,
 		SignedDocumentsCount: 2,
 		OpenPunchItems:       1,
+		PendingSelections:    1,
 		ChangeWaitingDays:    new(8),
 	}
 	if !reflect.DeepEqual(detail.Summary, want) {

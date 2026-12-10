@@ -45,6 +45,7 @@ type CaseSummary struct {
 	OverduePaymentsCount int     `json:"overduePaymentsCount"`
 	SignedDocumentsCount int     `json:"signedDocumentsCount"`
 	OpenPunchItems       int     `json:"openPunchItems"`
+	PendingSelections    int     `json:"pendingSelections"`
 	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
 	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 }
@@ -211,13 +212,14 @@ const caseSummaryColumns = `
 	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
-	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?)`
+	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?),
+	(SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = ?)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
 	overdueBefore := formatTime(now.Add(-domain.PaymentDueDays * 24 * time.Hour))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
-		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent}
+		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -229,7 +231,8 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 		var summary CaseSummary
 		var quoteSentAt, changeSentAt sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
-			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt)
+			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
+			&summary.PendingSelections)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}

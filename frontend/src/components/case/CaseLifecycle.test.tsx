@@ -32,6 +32,7 @@ const baseCase: Case = {
     overduePaymentsCount: 0,
     signedDocumentsCount: 0,
     openPunchItems: 0,
+    pendingSelections: 0,
     quoteWaitingDays: null,
     changeWaitingDays: null,
   },

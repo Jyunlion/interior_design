@@ -32,6 +32,9 @@ function tabDot(caseData: Case, key: CaseTabKey): string | null {
   if (key === 'punch' && caseData.summary.openPunchItems > 0) {
     return 'tabs__dot'
   }
+  if (key === 'site' && caseData.summary.pendingSelections > 0) {
+    return 'tabs__dot'
+  }
   return null
 }
 
@@ -171,6 +174,7 @@ function CaseDetailPage() {
                 onClick={() => setSearchParams({ tab: v.key }, { replace: true })}
               >
                 {v.label}
+                {v.key === 'selections' && caseData.summary.pendingSelections > 0 && <span className="tabs__dot" aria-label="有待業主確認的選材" />}
               </button>
             ))}
           </div>

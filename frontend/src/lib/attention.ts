@@ -24,6 +24,9 @@ export function caseFlags(c: Case): CaseFlag[] {
   if (summary.openPunchItems > 0) {
     flags.push({ label: `驗收缺失 ${summary.openPunchItems} 項`, tone: 'attention' })
   }
+  if (summary.pendingSelections > 0) {
+    flags.push({ label: `選材待確認 ${summary.pendingSelections} 項`, tone: 'info' })
+  }
   if (c.warranty?.status === 'expiring') {
     flags.push({ label: c.warranty.daysLeft === 0 ? '保固今天到期' : `保固 ${c.warranty.daysLeft} 天後到期`, tone: 'attention' })
   }

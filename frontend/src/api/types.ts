@@ -43,6 +43,7 @@ export type CaseSummary = {
   overduePaymentsCount: number
   signedDocumentsCount: number
   openPunchItems: number
+  pendingSelections: number
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
 }
