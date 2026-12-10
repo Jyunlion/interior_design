@@ -213,7 +213,32 @@ export type PunchItem = PunchItemInput & {
   fixedAt: string | null
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections'
+export type DocumentCategory = 'drawing' | 'contract' | 'other'
+
+export type CaseDocument = {
+  id: number
+  caseId: number
+  groupId: number
+  title: string
+  category: DocumentCategory
+  version: number
+  contentType: string
+  size: number
+  note: string
+  clientVisible: boolean
+  createdAt: string
+  latest: boolean
+}
+
+export type DocumentUpload = {
+  title: string
+  category: DocumentCategory
+  note: string
+  groupId?: number
+  clientVisible: boolean
+}
+
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document'
 
 export type ShareView = {
   kind: ShareKind
@@ -231,6 +256,7 @@ export type ShareView = {
     finishChanges: FinishChange[]
     canRepair: boolean
     repairs: RepairRequest[]
+    documents: CaseDocument[]
   }
   acceptance?: {
     items: PunchItem[]
@@ -239,6 +265,7 @@ export type ShareView = {
     signed: boolean
   }
   selections?: Selection[]
+  document?: CaseDocument
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
 }

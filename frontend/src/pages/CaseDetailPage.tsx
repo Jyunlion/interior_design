@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
+import DocumentsTab from '../components/case/DocumentsTab.tsx'
 import ExpensesTab from '../components/case/ExpensesTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import PunchTab from '../components/case/PunchTab.tsx'
@@ -224,6 +225,7 @@ function CaseDetailPage() {
           {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
           {siteView === 'schedule' && <ScheduleTab caseData={caseData} />}
           {siteView === 'selections' && <SelectionsTab caseData={caseData} />}
+          {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
         </>
       )}
       {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}

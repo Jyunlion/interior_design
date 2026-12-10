@@ -105,6 +105,7 @@ describe('SharePage', () => {
       selections: [],
       finishChanges: [],
       canRepair: true,
+      documents: [],
       repairs: [],
     }
     const view: ShareView = { kind: 'progress', case: sentView.case, progress }
@@ -217,6 +218,7 @@ describe('SharePage', () => {
         upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
         finishChanges: [{ id: 1, caseId: 1, fromOn: '2027-01-31', toOn: '2027-02-15', reason: '業主追加衛浴變更', changedAt: '2026-12-10T02:00:00Z' }],
         canRepair: false,
+        documents: [{ id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true }],
         repairs: [],
         selections: [
           {
@@ -245,6 +247,18 @@ describe('SharePage', () => {
     expect(screen.getByRole('heading', { name: '工期調整' })).toBeInTheDocument()
     expect(screen.getByText('2027/1/31 → 2027/2/15')).toBeInTheDocument()
     expect(screen.getByText('業主追加衛浴變更')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/7')
+  })
+
+  it('opens the latest version of a shared drawing', async () => {
+    const view: ShareView = { kind: 'document', case: sentView.case, document: { id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByRole('heading', { name: '水電配置圖' })).toBeInTheDocument()
+    expect(screen.getByText('第 2 版')).toBeInTheDocument()
+    expect(screen.getByText('廚房插座移到右側')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '開啟 PDF' })).toHaveAttribute('href', '/api/share/abc/document')
   })
 
   it('shows the studio name and contacts when the designer filled them in', async () => {

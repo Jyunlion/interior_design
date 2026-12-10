@@ -1448,3 +1448,10 @@ details > summary {
   background: var(--surface);
   border-bottom: 1px solid var(--rule);
 }
+
+.document-preview {
+  width: 100%;
+  border-radius: var(--radius-group);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}

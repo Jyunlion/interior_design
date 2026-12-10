@@ -16,6 +16,7 @@ const (
 	ShareProgress    ShareKind = "progress"
 	ShareAcceptance  ShareKind = "acceptance"
 	ShareSelections  ShareKind = "selections"
+	ShareDocument    ShareKind = "document"
 )
 
 type ShareLink struct {

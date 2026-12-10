@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { ShareView } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import AcceptanceView from '../components/share/AcceptanceView.tsx'
+import DocumentView from '../components/share/DocumentView.tsx'
 import ChangeOrderView from '../components/share/ChangeOrderView.tsx'
 import PaymentView from '../components/share/PaymentView.tsx'
 import ProgressView from '../components/share/ProgressView.tsx'
@@ -19,6 +20,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   progress: '施工進度與付款紀錄',
   acceptance: '驗收缺失與改善進度',
   selections: '選材確認單',
+  document: '圖面與文件',
 }
 
 function SharePage() {
@@ -63,6 +65,7 @@ function SharePage() {
       {view.kind === 'acceptance' && view.acceptance && (
         <AcceptanceView token={token} acceptance={view.acceptance} onUpdated={setView} />
       )}
+      {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
       {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} onUpdated={setView} />}
       {view.studio && <StudioFooter studio={view.studio} />}
       <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
