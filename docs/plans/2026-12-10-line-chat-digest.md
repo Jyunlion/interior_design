@@ -24,8 +24,10 @@
 
 ## AI
 
-- Claude API，模型預設 `claude-opus-5-5`（US$4 / US$20 每百萬 token），可用 `DIGEST_MODEL` 改成 `claude-haiku-5-5`（US$0.10 / US$0.50）。
-- 粗估一個案件一天的對話約 3 千 token 輸入、1 至 2 千 token 輸出：Opus 5.5 每案每天約 US$0.03 至 0.05；Haiku 5.5 約 US$0.001。
+- Claude API，因為俊廷要求盡量免費，模型預設 `claude-haiku-5-5`（US$0.10 / US$0.50 每百萬 token），可用 `DIGEST_MODEL` 改成 `claude-opus-5-5`（US$4 / US$20）。
+- 粗估一個案件一天約 4 千 token 輸入、2 千 token 輸出（含思考）：Haiku 5.5 每案每天約 US$0.0015，5 個案件每月約 US$0.2 至 0.3；Opus 5.5 每案每天約 US$0.056，每月約 US$8。
+- Claude 訂閱額度不涵蓋 API。俊廷選擇加上 Gemini API 免費層：設了 `GEMINI_API_KEY` 就優先用 Gemini（預設 `gemini-3.5-flash-lite`），完全免費，但條款允許 Google 用免費層內容改進產品，業主與工班對話隱私較差，README 有說明。
+- Gemini 用 REST 呼叫（官方 Go SDK `google.golang.org/genai` 需要 Go 1.25）；免費層每分鐘次數有限，所以每次呼叫間隔至少 5 秒，遇到 429 或 5xx 重試；若 API 不接受 `responseJsonSchema` 就改成只要求 JSON 再試一次。
 - 沒設 `ANTHROPIC_API_KEY` 時改用不呼叫 AI 的整理（依時間列出各聊天室訊息），功能照常可用、完全免費。
 - 對話內容只當資料，不當指令；與本案無關的內容（例如同一位工班的其他案子）請 AI 忽略。
 - Go SDK 用 `github.com/anthropics/anthropic-sdk-go` v1.84.0，因為 v2 需要 Go 1.25，會拉高 `go.mod`。
@@ -48,7 +50,7 @@
 
 ## 設定
 
-- 新環境變數：`ANTHROPIC_API_KEY`（選填）、`DIGEST_MODEL`（選填）、`JOB_TOKEN`（排程用，沒設則排程 API 關閉）。
+- 新環境變數：`GEMINI_API_KEY`（選填，優先）、`ANTHROPIC_API_KEY`（選填）、`DIGEST_MODEL`（選填）、`JOB_TOKEN`（排程用，沒設則排程 API 關閉）。
 - `deploy.yml` 會把 GitHub secrets `ANTHROPIC_API_KEY`、`JOB_TOKEN` 帶進 Cloud Run（有設才帶）。
 - Cloud Scheduler 每個帳單帳戶每月 3 個工作免費，本功能用 1 個；建立指令寫在 README。
 
@@ -56,4 +58,5 @@
 
 - LINE 匯出格式因版本、手機系統而不同；解析器支援 iOS / Android 的繁中與英文格式（日期行 + `時間<Tab>發話者<Tab>內容`），無法辨識時會回報錯誤。
 - 同一位工班同時做多個案子時，匯入整份對話會混到別案內容；靠 AI 忽略無關內容，設計師確認時再修。
-- Claude API 不是免費的，需要俊廷自行申請金鑰與儲值；不設定則維持免費的非 AI 整理。
+- Claude API 不是免費的；Gemini 免費層有隱私取捨。都不設定則維持免費的非 AI 整理。
+- 本次沒有實際呼叫 Gemini 或 Claude API 驗證（沒有金鑰），兩者都用假伺服器測試請求格式；Gemini 文件近期有改版，若欄位或模型名稱不符，可用 `DIGEST_MODEL` 調整模型。

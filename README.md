@@ -45,8 +45,9 @@
 | `ADDR` / `PORT` | `:8080` | 監聽位址（Cloud Run 會自動給 `PORT`） |
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
 | `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面 |
-| `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰；沒設定時 LINE 對話整理只依時間列出訊息，不用 AI |
-| `DIGEST_MODEL` | `claude-opus-5-5` | LINE 對話整理用的模型；想省錢可改 `claude-haiku-5-5` |
+| `GEMINI_API_KEY` | （無） | Google Gemini API 金鑰（免費層）；有設定時 LINE 對話整理優先用 Gemini |
+| `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰（付費）；沒設 Gemini 時才用。兩個都沒設時只依時間列出訊息，不用 AI |
+| `DIGEST_MODEL` | Gemini：`gemini-3.5-flash-lite`；Claude：`claude-haiku-5-5` | LINE 對話整理用的模型 |
 | `JOB_TOKEN` | （無） | 每日排程呼叫 `/api/jobs/daily-digest` 用的密語；沒設定時排程 API 關閉 |
 
 本機開發指令見 [AGENTS.md](AGENTS.md)。也可以用根目錄的 `Dockerfile` 建置映像：`docker build -t interior-design .`。
@@ -113,9 +114,12 @@ rm key.json
 
 LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯入：聊天室右上角選單 →「其他設定」→「傳送聊天記錄」存成 `.txt`，到案件「施工日誌」分頁 →「LINE 對話整理」匯入。整份重複匯入沒關係，舊訊息會自動略過。
 
-1. 申請 Claude API 金鑰（選用，沒設定也能用，只是不會有 AI 重點整理）：到 [Claude Console](https://platform.claude.com/) 註冊並儲值，建立 API key。費用依用量計算，預設模型每個案件每天約 US$0.03 至 0.05；到 GitHub repo 的 Settings → Secrets and variables → Actions → Variables 新增 `DIGEST_MODEL` = `claude-haiku-5-5` 可降到每天不到 US$0.01。
+1. 申請 AI 金鑰（選用，沒設定也能用，只是不會有 AI 重點整理）：
+   - 免費（預設建議）：到 [Google AI Studio](https://aistudio.google.com/apikey) 用 Google 帳號登入，按「Create API key」，不要綁帳單就會維持免費層。免費層每天的次數足夠每個案件每天整理一次。注意：免費層送出的內容可能被 Google 用來改進產品，業主與工班的對話會被看到；介意的話改用下面的 Claude，或之後在 AI Studio 綁帳單改成付費層。
+   - 付費：到 [Claude Console](https://platform.claude.com/) 儲值並建立 API key。預設的 Claude Haiku 5.5 每個案件每天約 US$0.002，5 個施工中案件每月約 US$0.3，內容不會被拿去訓練。Claude 訂閱（Pro/Max）的額度不能用在這裡，API 是另外計費。
+   - 模型名稱會隨 Google、Anthropic 更新而變動；整理失敗且錯誤是找不到模型時，到 GitHub repo 的 Settings → Secrets and variables → Actions → Variables 新增 `DIGEST_MODEL` 指定新的模型名稱（Gemini 可在 AI Studio 的模型清單查到）。
 2. 到 GitHub repo 的 Settings → Secrets and variables → Actions，新增 repository secret：
-   - `ANTHROPIC_API_KEY`：上一步的金鑰
+   - `GEMINI_API_KEY` 或 `ANTHROPIC_API_KEY`：上一步的金鑰（兩個都設時用 Gemini）
    - `JOB_TOKEN`：自己設一串 32 字以上的隨機英數字（可在 Cloud Shell 執行 `openssl rand -hex 24` 產生）
 3. 到 Actions → Deploy → Run workflow 重新部署。
 4. 在 Cloud Shell 建立每天早上 7 點（台灣時間）的排程（Cloud Scheduler 每個帳單帳戶每月 3 個工作免費）。把 `JOB_TOKEN` 換成第 2 步的值：

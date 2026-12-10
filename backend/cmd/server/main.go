@@ -89,12 +89,17 @@ func photoStore() (blob.Store, error) {
 }
 
 func summarizer() linechat.Summarizer {
-	apiKey := os.Getenv("ANTHROPIC_API_KEY")
-	if apiKey == "" {
-		slog.Info("ANTHROPIC_API_KEY is not set; LINE digests use the plain summarizer")
-		return linechat.PlainSummarizer{}
+	model := os.Getenv("DIGEST_MODEL")
+	if apiKey := os.Getenv("GEMINI_API_KEY"); apiKey != "" {
+		slog.Info("LINE digests use Gemini")
+		return linechat.NewGeminiSummarizer(apiKey, model)
 	}
-	return linechat.NewClaudeSummarizer(apiKey, os.Getenv("DIGEST_MODEL"))
+	if apiKey := os.Getenv("ANTHROPIC_API_KEY"); apiKey != "" {
+		slog.Info("LINE digests use Claude")
+		return linechat.NewClaudeSummarizer(apiKey, model)
+	}
+	slog.Info("no AI key is set; LINE digests use the plain summarizer")
+	return linechat.PlainSummarizer{}
 }
 
 func listenAddr() string {

@@ -42,13 +42,13 @@ func TestClaudeSummarizerRequestAndResponse(t *testing.T) {
 	var beta string
 	reply := `{"progress":["水電配管完成"],"issues":[" "],"decisions":[],"todos":["明天試水壓"],"changeCandidates":[{"title":"客廳加嵌燈","reason":"陳小姐提出"},{"title":"","reason":"x"}],"logText":" 水電配管完成 "}`
 	server := fakeClaude(t, "end_turn", reply, &body, &beta)
-	summarizer := NewClaudeSummarizer("test-key", "", option.WithBaseURL(server.URL), option.WithMaxRetries(0))
+	summarizer := NewClaudeSummarizer("test-key", "claude-opus-5-5", option.WithBaseURL(server.URL), option.WithMaxRetries(0))
 
 	digest, err := summarizer.Summarize(t.Context(), dayRequest())
 	if err != nil {
 		t.Fatalf("summarize: %v", err)
 	}
-	if body["model"] != DefaultModel || body["fallbacks"] != "default" || !strings.Contains(beta, "server-side-fallback") {
+	if body["model"] != "claude-opus-5-5" || body["fallbacks"] != "default" || !strings.Contains(beta, "server-side-fallback") {
 		t.Errorf("model/fallback not sent: model=%v fallbacks=%v beta=%q", body["model"], body["fallbacks"], beta)
 	}
 	outputConfig, _ := body["output_config"].(map[string]any)
@@ -65,11 +65,11 @@ func TestClaudeSummarizerRequestAndResponse(t *testing.T) {
 	}
 }
 
-func TestClaudeSummarizerCheaperModelSkipsFallback(t *testing.T) {
+func TestClaudeSummarizerDefaultsToHaikuWithoutFallback(t *testing.T) {
 	var body map[string]any
 	var beta string
 	server := fakeClaude(t, "end_turn", `{"progress":[],"issues":[],"decisions":[],"todos":[],"changeCandidates":[],"logText":"x"}`, &body, &beta)
-	summarizer := NewClaudeSummarizer("test-key", "claude-haiku-5-5", option.WithBaseURL(server.URL), option.WithMaxRetries(0))
+	summarizer := NewClaudeSummarizer("test-key", "", option.WithBaseURL(server.URL), option.WithMaxRetries(0))
 	if _, err := summarizer.Summarize(t.Context(), dayRequest()); err != nil {
 		t.Fatalf("summarize: %v", err)
 	}
