@@ -31,6 +31,7 @@ const base: Case = {
     overduePaymentsCount: 0,
     signedDocumentsCount: 0,
     openPunchItems: 0,
+    pendingSelections: 0,
     quoteWaitingDays: null,
     changeWaitingDays: null,
   },
@@ -65,6 +66,12 @@ describe('caseFlags', () => {
     const c: Case = { ...base, warranty: { startsOn: '2025-12-20', endsOn: '2026-12-20', daysLeft: 10, status: 'expiring' } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['保固 10 天後到期'])
     expect(needsAttention({ ...base, warranty: { ...c.warranty!, status: 'active', daysLeft: 200 } })).toBe(false)
+  })
+
+  it('mentions selections waiting for the client without marking the case urgent', () => {
+    const c: Case = { ...base, summary: { ...base.summary, pendingSelections: 2 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['選材待確認 2 項'])
+    expect(needsAttention(c)).toBe(false)
   })
 
   it('does not treat a permit reminder alone as needing attention', () => {
