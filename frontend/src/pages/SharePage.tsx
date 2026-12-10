@@ -6,6 +6,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import AdjustmentList from '../components/AdjustmentList.tsx'
 import Money from '../components/Money.tsx'
+import QuoteTerms from '../components/QuoteTerms.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { formatDate, formatDateTime, runningTotals } from '../lib/format.ts'
@@ -73,6 +74,7 @@ function QuoteView({ token, view, onUpdated }: UpdateProps & { view: ShareView }
         <StatusBadge status={quote.status} />
       </p>
       <ItemsTable items={quote.items} total={quote.total} />
+      {quote.terms && <QuoteTerms terms={quote.terms} />}
       {quote.status === 'sent' && (
         <ConfirmForm
           label="我確認這份報價"

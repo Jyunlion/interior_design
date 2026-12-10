@@ -12,6 +12,7 @@ import (
 
 type quoteItemsRequest struct {
 	Items []domain.LineItem `json:"items"`
+	Terms *string           `json:"terms"`
 }
 
 type paymentsRequest struct {
@@ -259,7 +260,7 @@ func (a *api) updateQuote(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	quote, err := a.store.UpdateQuoteItems(r.Context(), id, request.Items)
+	quote, err := a.store.UpdateQuoteItems(r.Context(), id, request.Items, request.Terms)
 	respond(w, http.StatusOK, quote, err)
 }
 
