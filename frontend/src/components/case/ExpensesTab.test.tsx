@@ -52,4 +52,28 @@ describe('ExpensesTab', () => {
     expect((screen.getByLabelText('工種（選填）') as HTMLInputElement).value).toBe('水電')
     expect((screen.getByLabelText('金額（NT$）') as HTMLInputElement).value).toBe('')
   })
+
+  it('shows quoted budget against spending per trade', async () => {
+    const quote = { id: 1, version: 1, status: 'confirmed', items: [{ trade: '水電', amount: 100000 }, { trade: '泥作', amount: 80000 }] }
+    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, photoIds: [], createdAt: '' }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/quotes')) {
+          return Promise.resolve(jsonResponse([quote]))
+        }
+        if (url.endsWith('/change-orders')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse(expenses))
+      }),
+    )
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+    const budgets = await screen.findByRole('region', { name: '各工種預算' })
+    const rows = within(budgets).getAllByRole('listitem')
+    expect(rows[0].textContent).toContain('水電')
+    expect(rows[0].textContent).toContain('超支 NT$ 20,000')
+    expect(rows[1].textContent).toContain('剩 NT$ 80,000')
+  })
 })

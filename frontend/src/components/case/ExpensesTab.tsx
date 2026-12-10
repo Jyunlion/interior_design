@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, Expense, ExpenseInput } from '../../api/types.ts'
-import { grossMargin, totalsByPayee } from '../../lib/expenses.ts'
+import type { Case, ChangeOrder, Expense, ExpenseInput, Quote } from '../../api/types.ts'
+import { budgetByTrade, grossMargin, totalsByPayee, type TradeBudget } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -15,7 +15,20 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(Boolean(prefill))
+  const [quotes, setQuotes] = useState<Quote[]>([])
+  const [changeOrders, setChangeOrders] = useState<ChangeOrder[]>([])
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    api
+      .listQuotes(caseData.id)
+      .then(setQuotes)
+      .catch(() => setQuotes([]))
+    api
+      .listChangeOrders(caseData.id)
+      .then(setChangeOrders)
+      .catch(() => setChangeOrders([]))
+  }, [caseData.id])
 
   const load = useCallback(() => {
     api
@@ -47,6 +60,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const unpaidTotal = expenses.filter((e) => !e.paid).reduce((sum, e) => sum + e.amount, 0)
   const margin = grossMargin(contractTotal, expenseTotal)
   const payees = totalsByPayee(expenses)
+  const trades = expenses.length > 0 ? budgetByTrade(quotes, changeOrders, expenses) : []
 
   return (
     <section className="stack">
@@ -104,6 +118,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
           ＋ 記一筆支出
         </button>
       )}
+      {trades.length > 0 && <TradeBudgets trades={trades} />}
       {payees.length > 1 && (
         <section className="stack" aria-label="依對象小計">
           <h2 className="section-title">依對象小計</h2>
@@ -130,6 +145,41 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
+  return (
+    <section className="stack" aria-label="各工種預算">
+      <h2 className="section-title">
+        各工種預算 <span className="muted">報價加已簽變更單，對照已記支出</span>
+      </h2>
+      <ul className="group">
+        {trades.map((t) => (
+          <li key={t.trade} className="group__link">
+            <span className="group__main">
+              <span className="group__title">{t.trade}</span>
+              <span className="muted">
+                報價 <Money amount={t.budget} />，已支出 <Money amount={t.spent} />
+              </span>
+            </span>
+            <span className="group__aside trade-budget__left">
+              {t.remaining < 0 ? (
+                <span className="badge badge--overdue">
+                  超支{' '}
+                  <Money amount={-t.remaining} />
+                </span>
+              ) : (
+                <>
+                  剩{' '}
+                  <Money amount={t.remaining} />
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

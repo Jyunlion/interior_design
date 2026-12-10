@@ -1,4 +1,4 @@
-import type { Expense } from '../api/types.ts'
+import type { ChangeOrder, Expense, Quote } from '../api/types.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
 
@@ -17,4 +17,37 @@ export function grossMargin(contractTotal: number, expenseTotal: number): Margin
   const amount = contractTotal - expenseTotal
   const percent = contractTotal > 0 ? Math.round((amount / contractTotal) * 1000) / 10 : null
   return { amount, percent }
+}
+
+export const untradedLabel = '未分工種'
+
+export type TradeBudget = { trade: string; budget: number; spent: number; remaining: number }
+
+function addTo(totals: Map<string, number>, trade: string, amount: number) {
+  const key = trade.trim() || untradedLabel
+  totals.set(key, (totals.get(key) ?? 0) + amount)
+}
+
+export function budgetByTrade(quotes: Quote[], changeOrders: ChangeOrder[], expenses: Expense[]): TradeBudget[] {
+  const confirmed = quotes.filter((quote) => quote.status === 'confirmed').sort((a, b) => b.version - a.version)[0]
+  if (!confirmed) {
+    return []
+  }
+  const budgets = new Map<string, number>()
+  const approved = changeOrders.filter((order) => order.status === 'approved')
+  for (const item of [...confirmed.items, ...approved.flatMap((order) => order.items)]) {
+    addTo(budgets, item.trade, item.amount)
+  }
+  const spent = new Map<string, number>()
+  for (const expense of expenses) {
+    addTo(spent, expense.trade, expense.amount)
+  }
+  const trades = new Set([...budgets.keys(), ...spent.keys()])
+  return [...trades]
+    .map((trade) => {
+      const budget = budgets.get(trade) ?? 0
+      const used = spent.get(trade) ?? 0
+      return { trade, budget, spent: used, remaining: budget - used }
+    })
+    .sort((a, b) => b.budget - a.budget || b.spent - a.spent || a.trade.localeCompare(b.trade))
 }
