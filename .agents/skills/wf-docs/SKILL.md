@@ -10,7 +10,7 @@ Goal: documentation that is correct, has one source of truth per fact, and is as
 ## Scope
 
 - `AGENTS.md` (Project section only; never edit between `ai-workflow:core` markers), `CLAUDE.md`, `GEMINI.md`
-- `README.md` and other human-facing docs (`docs/**`, `CONTRIBUTING.md`, API docs)
+- `README.md` and other human-facing docs (`docs/**` including `docs/design.md` and `docs/autopilot.md`, `CONTRIBUTING.md`, API docs)
 - `docs/plans/*.md`
 - Not code, not code comments, not generated files, not `CHANGELOG` history entries.
 
@@ -48,7 +48,7 @@ Run after `wf-review`, before `wf-ship`.
 - **One source of truth.** Each fact lives in one place; elsewhere, link to it. AI-facing rules belong in `AGENTS.md`; human-facing explanations in `README.md` / `docs/`.
 - **Short beats complete.** Delete what a reader can learn faster from the code, the CLI `--help`, or a linked page. Prefer tables and lists over prose. No filler, no marketing tone, no restating headings.
 - **`AGENTS.md` only holds what an agent cannot infer** from the repo. Keep it well under 200 lines.
-- **Accuracy first.** Never document behavior you did not verify. When unsure whether something is still true, do not delete it: in Involved mode ask; in Autonomous mode keep it, and list it under 待確認 in the plan and briefing.
-- **Respect the owner's words.** Do not delete owner-written rules, decisions or warnings without asking; condensing wording is fine if the meaning is unchanged.
+- **Accuracy first.** Never document behavior you did not verify. When unsure whether something is still true, do not delete it: in Involved mode ask; in Autonomous and Autopilot modes keep it, and list it under 待確認 in the plan and briefing (no need to stop).
+- **Respect the owner's words.** Never delete owner-written rules, decisions or warnings: in Involved mode ask first; in Autonomous and Autopilot modes keep them and list the suggestion under 待確認. Condensing wording is fine if the meaning is unchanged.
 - **Language policy still applies:** human-facing docs in zh-TW (Taiwan usage), AI-facing docs in English.
 - Keep doc diffs separate in intent from code diffs: no drive-by reformatting of files you are not otherwise improving.

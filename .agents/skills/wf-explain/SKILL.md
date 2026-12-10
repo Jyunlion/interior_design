@@ -20,6 +20,12 @@ Goal: the owner fully understands what will be shipped, how it flows and which b
 ```markdown
 ## 交付說明
 
+### 重大決策（已照建議處理）
+<僅全授權與自主開發模式：每項重大決策、考慮過的選項、選擇理由；沒有就寫「無」>
+
+### 需要你執行或核准
+<僅全授權與自主開發模式：AI 不能自行執行的動作（部署、正式環境 migration、付費服務、金鑰）與阻礙；沒有就寫「無」>
+
 ### 一、摘要
 <2–3 句：解決了什麼問題、結果是什麼、使用者感受到的差異>
 
@@ -45,6 +51,7 @@ Goal: the owner fully understands what will be shipped, how it flows and which b
 - 修改：`path` — 改了什麼
 - 刪除：`path` — 原因
 - 新增套件：`name` — 用途與理由
+- 分支（全授權與自主開發模式）：`branch` — 用途、PR 連結
 
 ### 五、驗證與審查
 <wf-verify 的結果表格，以及 wf-review 的剩餘發現；沒跑的項目與原因>
@@ -57,7 +64,7 @@ Goal: the owner fully understands what will be shipped, how it flows and which b
 
 ### 八、需要你確認
 1. <需要擁有者拍板的商業規則或取捨>
-2. （參與模式）確認無誤後，請回覆「可以交付」或直接說「commit」。（全授權模式）已自動開 PR，請審查後自行合併。
+2. （參與模式）確認無誤後，請回覆「可以交付」或直接說「commit」。（全授權模式）已自動開 PR，請先看「重大決策」與「需要你執行或核准」，審查後自行合併。
 ```
 
 ## Rules
