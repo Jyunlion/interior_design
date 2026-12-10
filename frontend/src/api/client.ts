@@ -58,7 +58,7 @@ export function errorMessage(error: unknown): string {
 }
 
 export const api = {
-  health: () => request<{ status: string }>('GET', '/health'),
+  health: () => request<{ status: string; siteLabel?: string }>('GET', '/health'),
   me: () => request<{ authenticated: boolean }>('GET', '/auth/me'),
   login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }),
   logout: () => request<{ authenticated: boolean }>('POST', '/auth/logout'),

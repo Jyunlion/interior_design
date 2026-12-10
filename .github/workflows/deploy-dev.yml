@@ -1,0 +1,102 @@
+name: Deploy dev
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: true
+
+env:
+  REGION: us-central1
+  SERVICE: interior-design-dev
+  REPOSITORY: app
+  IMAGE_NAME: server-dev
+  PHOTO_PREFIX: dev/
+  SITE_LABEL: 測試站
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    env:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+      DEV_DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+      PROD_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DESIGNER_PASSWORD: ${{ secrets.DEV_DESIGNER_PASSWORD || secrets.DESIGNER_PASSWORD }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      DIGEST_MODEL: ${{ vars.DIGEST_MODEL }}
+    steps:
+      - name: Check deploy secrets
+        id: secrets
+        run: |
+          missing=""
+          for name in GCP_PROJECT_ID GCP_SA_KEY DEV_DATABASE_URL DESIGNER_PASSWORD; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Missing secrets:$missing; skipping dev deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$DEV_DATABASE_URL" = "$PROD_DATABASE_URL" ]; then
+            echo "::error::DEV_DATABASE_URL must point to a separate database, not the production DATABASE_URL."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.ready == 'true'
+      - uses: google-github-actions/setup-gcloud@v3
+        if: steps.secrets.outputs.ready == 'true'
+      - name: Authenticate to Google Cloud
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          key_file="$RUNNER_TEMP/gcp-key.json"
+          trimmed=$(printf '%s' "$GCP_SA_KEY" | tr -d '[:space:]')
+          if [ "${trimmed:0:1}" = "{" ]; then
+            printf '%s' "$GCP_SA_KEY" > "$key_file"
+          else
+            printf '%s' "$trimmed" | base64 --decode > "$key_file" || true
+          fi
+          if ! jq -e '.type == "service_account" and (.private_key | length > 0)' "$key_file" >/dev/null 2>&1; then
+            echo "::error::GCP_SA_KEY is not a valid service account key. Store the single-line base64 output of key.json (see README)."
+            exit 1
+          fi
+          gcloud auth activate-service-account --key-file="$key_file" --quiet
+      - name: Build and push image
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          image="$REGION-docker.pkg.dev/$GCP_PROJECT_ID/$REPOSITORY/$IMAGE_NAME:${GITHUB_SHA::12}"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$image" .
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Deploy to Cloud Run
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          env_vars="DATABASE_URL=$DEV_DATABASE_URL##DESIGNER_PASSWORD=$DESIGNER_PASSWORD##PHOTO_BUCKET=$GCP_PROJECT_ID-photos##PHOTO_PREFIX=$PHOTO_PREFIX##SITE_LABEL=$SITE_LABEL##COOKIE_SECURE=true"
+          for name in GEMINI_API_KEY DIGEST_MODEL; do
+            if [ -n "${!name}" ]; then env_vars="$env_vars##$name=${!name}"; fi
+          done
+          gcloud run deploy "$SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$REGION" \
+            --image "$IMAGE" \
+            --service-account "app-runtime@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --cpu 1 \
+            --memory 256Mi \
+            --min-instances 0 \
+            --max-instances 1 \
+            --timeout 300 \
+            --set-env-vars "^##^$env_vars" \
+            --quiet
+          url=$(gcloud run services describe "$SERVICE" --project "$GCP_PROJECT_ID" --region "$REGION" --format 'value(status.url)')
+          echo "Dev site deployed to $url" >> "$GITHUB_STEP_SUMMARY"

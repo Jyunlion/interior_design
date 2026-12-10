@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, Quote } from '../api/types.ts'
+import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor from '../components/LineItemsEditor.tsx'
@@ -91,16 +92,17 @@ function QuotePage() {
   const message = `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}，請點連結看明細，確認無誤後按「我確認」：`
 
   return (
-    <main className="page page--with-footer">
+    <main className="page page--with-bar">
       <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
-      <p>
+      <p className="row">
         <StatusBadge status={quote.status} />
-        {quote.confirmedBy && (
-          <span className="muted">
-            {' '}
-            {quote.confirmedBy} 於 {formatDateTime(quote.confirmedAt)} 確認
-          </span>
-        )}
+        <span className="muted">
+          {quote.confirmedBy
+            ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
+            : quote.status === 'draft'
+              ? `${caseData?.name ?? ''}，點項目即可修改`
+              : '等業主在 LINE 點連結確認'}
+        </span>
       </p>
       <ErrorText message={error} />
       {notice && <p className="notice">{notice}</p>}
@@ -117,9 +119,10 @@ function QuotePage() {
         <ItemsTable items={quote.items} total={quote.total} />
       )}
       {quote.status === 'sent' && quote.shareToken && <ShareActions token={quote.shareToken} message={message} />}
-      <footer className="sticky-footer">
-        <span>
-          總計 <Money amount={quote.status === 'draft' && dirty ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : quote.total} />
+      <ActionBar>
+        <span className="action-bar__total">
+          總計
+          <Money amount={quote.status === 'draft' && dirty ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : quote.total} />
         </span>
         {quote.status === 'draft' && (
           <>
@@ -127,7 +130,7 @@ function QuotePage() {
               儲存
             </button>
             <button type="button" className="button button--primary" onClick={send}>
-              送出給業主
+              送給業主確認
             </button>
           </>
         )}
@@ -136,7 +139,7 @@ function QuotePage() {
             撤回修改
           </button>
         )}
-      </footer>
+      </ActionBar>
     </main>
   )
 }

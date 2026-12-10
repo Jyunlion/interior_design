@@ -1,0 +1,34 @@
+import type { Case } from '../api/types.ts'
+import { formatMoney } from './format.ts'
+
+export type CaseFlag = { label: string; tone: 'danger' | 'attention' | 'info' }
+
+export function caseFlags(c: Case): CaseFlag[] {
+  const flags: CaseFlag[] = []
+  const { summary } = c
+  if (summary.overduePaymentsCount > 0) {
+    flags.push({ label: `逾期未付 ${summary.overduePaymentsCount} 筆`, tone: 'danger' })
+  }
+  if (summary.pendingChangeTotal !== 0) {
+    flags.push({ label: `變更單待簽 ${formatMoney(summary.pendingChangeTotal)}`, tone: 'attention' })
+  }
+  if (summary.changeOrderWarning) {
+    flags.push({ label: '追加減超過 20%', tone: 'attention' })
+  }
+  if (c.needsPermit) {
+    flags.push({ label: '需室內裝修許可', tone: 'info' })
+  }
+  return flags
+}
+
+export function needsAttention(c: Case): boolean {
+  return caseFlags(c).some((flag) => flag.tone !== 'info')
+}
+
+export function matchesQuery(c: Case, query: string): boolean {
+  const needle = query.trim().toLowerCase()
+  if (!needle) {
+    return true
+  }
+  return [c.name, c.clientName, c.address, c.clientPhone].some((field) => field.toLowerCase().includes(needle))
+}

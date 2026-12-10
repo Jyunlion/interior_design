@@ -88,3 +88,7 @@ export function draftAmount(draft: DraftItem): number {
   return lineAmount(draft.deduction ? -quantity : quantity, unitPrice)
 }
 
+
+export function duplicateItem(item: DraftItem): DraftItem {
+  return { ...item, key: newKey() }
+}

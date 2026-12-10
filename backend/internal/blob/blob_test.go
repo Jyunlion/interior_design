@@ -83,3 +83,34 @@ func TestGCS(t *testing.T) {
 	token := func(context.Context) (string, error) { return "test-token", nil }
 	exercise(t, NewGCSWith("bucket", server.URL, server.Client(), token))
 }
+
+func TestWithPrefixKeepsObjectsApart(t *testing.T) {
+	ctx := context.Background()
+	server := httptest.NewServer(&fakeGCS{objects: map[string][]byte{}})
+	t.Cleanup(server.Close)
+	token := func(context.Context) (string, error) { return "test-token", nil }
+	shared := NewGCSWith("bucket", server.URL, server.Client(), token)
+	dev := WithPrefix(shared, "dev/")
+	exercise(t, dev)
+	if err := dev.Put(ctx, "b.jpg", "image/jpeg", []byte("dev-bytes")); err != nil {
+		t.Fatalf("put: %v", err)
+	}
+	if _, _, err := shared.Open(ctx, "b.jpg"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unprefixed open: %v", err)
+	}
+	reader, _, err := shared.Open(ctx, "dev/b.jpg")
+	if err != nil {
+		t.Fatalf("prefixed open: %v", err)
+	}
+	_ = reader.Close()
+}
+
+func TestWithEmptyPrefixReturnsStore(t *testing.T) {
+	dir, err := NewDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if WithPrefix(dir, "") != Store(dir) {
+		t.Fatal("empty prefix should return the store unchanged")
+	}
+}

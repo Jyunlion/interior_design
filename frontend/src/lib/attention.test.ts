@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import type { Case } from '../api/types.ts'
+import { caseFlags, matchesQuery, needsAttention } from './attention.ts'
+
+const base: Case = {
+  id: 1,
+  name: '王先生 信義區住宅',
+  clientName: '王大明',
+  clientPhone: '0912345678',
+  address: '台北市信義區松仁路',
+  areaPing: 30,
+  needsPermit: false,
+  notes: '',
+  createdAt: '2026-12-01T00:00:00Z',
+  updatedAt: '2026-12-01T00:00:00Z',
+  archivedAt: null,
+  summary: {
+    confirmedQuoteTotal: 0,
+    approvedChangeTotal: 0,
+    pendingChangeTotal: 0,
+    contractTotal: 0,
+    changeOrderPercent: 0,
+    changeOrderWarning: false,
+    paidTotal: 0,
+    overduePaymentsCount: 0,
+    signedDocumentsCount: 0,
+  },
+}
+
+describe('caseFlags', () => {
+  it('lists overdue payments and pending change orders before informational flags', () => {
+    const c: Case = { ...base, needsPermit: true, summary: { ...base.summary, overduePaymentsCount: 2, pendingChangeTotal: 7200 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['逾期未付 2 筆', '變更單待簽 NT$ 7,200', '需室內裝修許可'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
+  it('does not treat a permit reminder alone as needing attention', () => {
+    expect(needsAttention({ ...base, needsPermit: true })).toBe(false)
+  })
+})
+
+describe('matchesQuery', () => {
+  it('matches name, client, address and phone', () => {
+    expect(matchesQuery(base, '信義')).toBe(true)
+    expect(matchesQuery(base, '王大明')).toBe(true)
+    expect(matchesQuery(base, '0912')).toBe(true)
+    expect(matchesQuery(base, '板橋')).toBe(false)
+    expect(matchesQuery(base, '  ')).toBe(true)
+  })
+})

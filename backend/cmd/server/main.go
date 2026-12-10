@@ -57,6 +57,7 @@ func run() error {
 			StaticDir:     os.Getenv("STATIC_DIR"),
 			Summarizer:    summarizer(),
 			JobToken:      os.Getenv("JOB_TOKEN"),
+			SiteLabel:     os.Getenv("SITE_LABEL"),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -82,10 +83,15 @@ func run() error {
 }
 
 func photoStore() (blob.Store, error) {
+	prefix := os.Getenv("PHOTO_PREFIX")
 	if bucket := os.Getenv("PHOTO_BUCKET"); bucket != "" {
-		return blob.NewGCS(bucket), nil
+		return blob.WithPrefix(blob.NewGCS(bucket), prefix), nil
 	}
-	return blob.NewDir(filepath.Join(envOr("DATA_DIR", defaultDataDir), "uploads"))
+	dir, err := blob.NewDir(filepath.Join(envOr("DATA_DIR", defaultDataDir), "uploads"))
+	if err != nil {
+		return nil, err
+	}
+	return blob.WithPrefix(dir, prefix), nil
 }
 
 func summarizer() linechat.Summarizer {
