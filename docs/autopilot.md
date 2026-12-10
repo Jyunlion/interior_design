@@ -53,7 +53,7 @@
 | 2026-12-10 | #2 變更單併入請款 | [#21](https://github.com/Jyunlion/interior_design/pull/21) | 已合併 |
 
 ## 需要你處理
-- `develop` 分支在發布 PR #19 合併後被 GitHub「Automatically delete head branches」自動刪除，已從 `main` 重建。建議在 protect-develop 規則確認「Restrict deletions」有作用，或把 `develop` 排除在自動刪除外（GitHub 目前無法個別排除，可改為合併發布 PR 時留意）。
+- `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
 
 ## 提案（未實作）
 - LINE 官方帳號：會要求業主與師傅加好友，與目前一對一私訊的習慣衝突，等第一版實際使用後再評估。

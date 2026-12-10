@@ -49,7 +49,7 @@ Owner messages during a run are input, not stops: a new request becomes the top 
   1. Do not start a new item.
   2. Finish the current item through merge into `develop`. If the remainder is large, cut it to the smallest subset that works and passes checks, and put the rest back as a new item. If no working subset exists, commit the work on its branch, push it, leave it unmerged and note it.
   3. Final wrap-up: `wf-docs` (B) across what this run touched; update `docs/autopilot.md`; write a full `wf-explain` briefing covering every cycle of this run (重大決策（已照建議處理）, 需要你執行或核准, 提案（未實作）, then each feature's flow and business logic).
-  4. Sync and release: `git fetch`, merge the latest `origin/main` into `develop` if it has commits `develop` lacks, run `wf-verify` on `develop` and fix anything it breaks, push. Then open or update the release PR from `develop` into `main` with that briefing (`wf-ship` step 7).
+  4. Sync and release: `git fetch`, merge the latest `origin/main` into `develop` if it has commits `develop` lacks, run `wf-verify` on `develop` and fix anything it breaks, push. Then open or update the release PR (head: a `release/*` branch cut from `develop`) into `main` with that briefing (`wf-ship` step 7).
   5. Report in zh-TW and stop. Never merge into `main`.
 - **Immediate stop** — 「立刻停止」「馬上停」: commit work in progress on its branch (`wip:`), push it without merging, update `docs/autopilot.md`, report in 3 lines, stop.
 - **Stopping on your own** — only when completely blocked (the project cannot build or run and you cannot fix it) or no remaining idea is worth a cycle. Do the graceful wrap-up and say why.

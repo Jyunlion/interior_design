@@ -34,7 +34,7 @@ Goal: clean, traceable history, a `develop` branch that always works, and one re
 6. **Delete the branch** — after confirming the merge landed on `develop`, delete it locally (`git branch -D <branch>`) and on the remote (`git push origin --delete <branch>`) if `gh` did not already, then `git fetch --prune`. Only delete branches you created.
 7. **Release PR (`develop` → `main`)** — Autopilot does this at wrap-up only; other modes after every ship.
    1. Sync: `git fetch`; if `origin/main` has commits that `develop` lacks, merge `origin/main` into `develop` on a local `develop`, run `wf-verify`, and push. Resolve conflicts yourself; never force-push.
-   2. If no PR from `develop` into `main` is open, open one (`gh pr create --base main --head develop`) titled `發布：<主要變更摘要>`; otherwise update its title and description (`gh pr edit`).
+   2. The release PR's head is a temporary `release/<YYYY-MM-DD>` branch cut from `develop`, not `develop` itself, so GitHub's "Automatically delete head branches" deletes only that branch on merge. If a release PR into `main` is open, fast-forward its branch to `develop` (`git push origin develop:release/<date>`) and update its title and description (`gh pr edit`); otherwise push a new `release/<today>` from `develop` and open one (`gh pr create --base main --head release/<today>`) titled `發布：<主要變更摘要>`.
    3. Description (zh-TW), covering everything merged into `develop` since the last release:
 
       ```markdown
@@ -45,7 +45,7 @@ Goal: clean, traceable history, a `develop` branch that always works, and one re
       ## 測試方式
       ## 風險與注意事項
       ## 合併方式
-      請使用「Create a merge commit」合併，不要用 squash，讓 `develop` 與 `main` 的歷史保持一致。合併後請不要刪除 `develop` 分支。
+      請使用「Create a merge commit」合併，不要用 squash，讓 `develop` 與 `main` 的歷史保持一致。合併後 GitHub 會自動刪除這個暫時的 `release/*` 分支，`develop` 不受影響。
       ```
 
    4. Without PR tooling, post the description in chat and tell the owner `develop` is ready to be merged into `main`.
