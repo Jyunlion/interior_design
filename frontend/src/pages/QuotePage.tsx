@@ -63,13 +63,17 @@ function QuotePage() {
   }, [quoteId])
 
   useEffect(() => {
-    if (quote && edited) {
+    if (!quote) {
+      return
+    }
+    if (edited) {
       saveLocalQuote(quote, { drafts, terms, discount })
+    } else {
+      clearLocalQuote(quote.id)
     }
   }, [quote, edited, drafts, terms, discount])
 
   function apply(updated: Quote) {
-    clearLocalQuote(updated.id)
     setQuote(updated)
     setDrafts(toDraftItems(updated.items))
     setTerms(updated.terms)
