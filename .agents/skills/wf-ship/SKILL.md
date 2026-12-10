@@ -1,20 +1,20 @@
 ---
 name: wf-ship
-description: Commit verified changes with a Conventional Commit message in Traditional Chinese, push the feature branch, and open a pull request. Use when the owner asks to commit, push or open a PR, or at the end of a task in Autonomous mode. Never merges.
+description: Commit verified changes with a Conventional Commit message in Traditional Chinese, open a PR into develop, merge it once every check passes, delete the branch, and keep the develop-to-main release PR up to date. Use when the owner approves shipping in Involved mode, at the end of a task in Autonomous mode, and for each Autopilot cycle. Never merges into main.
 ---
 
 # Ship
 
-Goal: clean, traceable history. Only ship what has passed `wf-verify`.
+Goal: clean, traceable history, a `develop` branch that always works, and one release PR the owner can review and merge into `main`. Only ship what has passed `wf-verify`.
 
 ## Steps
 
 1. **Pre-flight**
    - `git status` — make sure only intended files are included; never stage `.env`, credentials, or build output.
-   - If on `main`/`master`, create a branch first: `<type>/<short-kebab-description>`, named after what it changes (see Git in `AGENTS.md`; no generic names like `feat/update`). In Autonomous mode you should already be on your own feature branch (see Git in `AGENTS.md`).
-   - If the work spans several of your branches, ship each one separately (one PR per branch) and note dependencies between PRs.
+   - You should already be on your own branch created from `develop` (see Git in `AGENTS.md`). If you are on `main` or `develop`, create one now, named after what it changes.
+   - If the work spans several of your branches, ship each one separately (one PR per branch), in dependency order.
    - If `wf-verify` has not run since the last change, run it now.
-   - If `wf-docs` (mode B, before shipping) has not run for this change, run it now so docs ship in the same commit.
+   - If `wf-docs` (mode B) has not run for this change, run it now so docs ship in the same commit.
    - If no `wf-explain` briefing exists for this change, run `wf-explain` now. In Involved mode, stop until the owner approves it.
 2. **Commit** — one logical change per commit. Message format (subject in zh-TW, type/scope in English):
 
@@ -26,15 +26,33 @@ Goal: clean, traceable history. Only ship what has passed `wf-verify`.
 
    Types: `feat` `fix` `refactor` `perf` `test` `docs` `build` `ci` `chore` `style` `revert`.
    Append any attribution trailer your tool or the owner requires.
-3. **Push** — `git push -u origin <branch>`. Never force-push without explicit approval.
-4. **Pull request** — Involved mode: only when the owner asks. Autopilot mode: target `develop` and merge it yourself once checks pass (see `wf-autopilot`); the wrap-up PR from `develop` is never merged by you. Autonomous mode: always open one; open it as a draft if anything is blocked. Put 「重大決策（已照建議處理）」 and 「需要你執行或核准」 at the top of the description. Never merge it yourself; merging is a hard stop. Use the repo's PR template if one exists; otherwise (zh-TW):
+3. **Push** — `git push -u origin <branch>`. Never force-push.
+4. **PR into `develop`** — `gh pr create --base develop`. Use the repo's PR template if one exists; otherwise (zh-TW): 摘要 / 變更內容 / 測試方式 / 風險與注意事項, and link the plan in `docs/plans/`. If anything is blocked, open it as a draft, do not merge it, and skip to step 7.
+5. **Merge into `develop`** — no approval needed in any mode. Wait for CI if the repo has it. Merge only when every check passes; otherwise fix on the branch and push again.
+   - With `gh`: `gh pr merge --squash --delete-branch`.
+   - Without PR tooling: `git switch develop && git pull`, `git merge --squash <branch>`, commit with the same message, `git push`.
+6. **Delete the branch** — after confirming the merge landed on `develop`, delete it locally (`git branch -D <branch>`) and on the remote (`git push origin --delete <branch>`) if `gh` did not already, then `git fetch --prune`. Only delete branches you created.
+7. **Release PR (`develop` → `main`)** — Autopilot does this at wrap-up only; other modes after every ship.
+   1. Sync: `git fetch`; if `origin/main` has commits that `develop` lacks, merge `origin/main` into `develop` on a local `develop`, run `wf-verify`, and push. Resolve conflicts yourself; never force-push.
+   2. If no PR from `develop` into `main` is open, open one (`gh pr create --base main --head develop`) titled `發布：<主要變更摘要>`; otherwise update its title and description (`gh pr edit`).
+   3. Description (zh-TW), covering everything merged into `develop` since the last release:
 
-   ```markdown
-   ## 摘要
-   ## 變更內容
-   ## 測試方式
-   ## 風險與注意事項
-   ```
+      ```markdown
+      ## 重大決策（已照建議處理）
+      ## 需要你執行或核准
+      ## 包含的變更
+      - <PR 連結> <一行說明>（計畫：`docs/plans/...`）
+      ## 測試方式
+      ## 風險與注意事項
+      ## 合併方式
+      請使用「Create a merge commit」合併，不要用 squash，讓 `develop` 與 `main` 的歷史保持一致。合併後請不要刪除 `develop` 分支。
+      ```
 
-   Link the plan in `docs/plans/` if there is one.
-5. **Report** the commit hash, branch, and PR link (if any) to the owner in zh-TW.
+   4. Without PR tooling, post the description in chat and tell the owner `develop` is ready to be merged into `main`.
+   5. Never merge it yourself; merging into `main` is a hard stop.
+8. **Report** to the owner in zh-TW: commit hash, the merged PR link, and the release PR link.
+
+## Rules
+
+- `develop` must build and pass every check after each merge. If it breaks, fixing or reverting that comes before anything else.
+- Never merge into `main`/release branches, never force-push.
