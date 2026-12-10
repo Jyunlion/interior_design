@@ -1,0 +1,74 @@
+package httpapi
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"reflect"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+var frontendInputTypes = map[string]any{
+	"CatalogInput":        store.CatalogInput{},
+	"PunchItemInput":      store.PunchItemInput{},
+	"SelectionInput":      store.SelectionInput{},
+	"ExpenseInput":        store.ExpenseInput{},
+	"CrewAssignmentInput": store.CrewAssignmentInput{},
+	"TodoInput":           store.TodoInput{},
+}
+
+var (
+	frontendInputLine = regexp.MustCompile(`only<(\w+)>\(\{([^}]*)\}\)`)
+	frontendInputKey  = regexp.MustCompile(`(\w+):\s*true`)
+)
+
+func jsonFieldNames(value any) []string {
+	names := []string{}
+	kind := reflect.TypeOf(value)
+	for i := range kind.NumField() {
+		field := kind.Field(i)
+		if field.Anonymous {
+			names = append(names, jsonFieldNames(reflect.Zero(field.Type).Interface())...)
+			continue
+		}
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name != "" && name != "-" {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+func TestFrontendInputFieldsMatchBackend(t *testing.T) {
+	source, err := os.ReadFile("../../../frontend/src/api/inputs.ts")
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("frontend sources are not checked out")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := frontendInputLine.FindAllStringSubmatch(string(source), -1)
+	if len(matches) != len(frontendInputTypes) {
+		t.Fatalf("inputs.ts declares %d inputs, test knows %d: update frontendInputTypes", len(matches), len(frontendInputTypes))
+	}
+	for _, match := range matches {
+		backend, ok := frontendInputTypes[match[1]]
+		if !ok {
+			t.Fatalf("no backend type mapped for %s", match[1])
+		}
+		sent := []string{}
+		for _, key := range frontendInputKey.FindAllStringSubmatch(match[2], -1) {
+			sent = append(sent, key[1])
+		}
+		sort.Strings(sent)
+		if want := jsonFieldNames(backend); !reflect.DeepEqual(sent, want) {
+			t.Errorf("%s: frontend sends %v, backend accepts %v", match[1], sent, want)
+		}
+	}
+}
