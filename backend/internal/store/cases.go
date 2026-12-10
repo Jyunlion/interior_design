@@ -207,7 +207,8 @@ const caseSummaryColumns = `
 	(SELECT COUNT(*) FROM payment_milestones m WHERE m.case_id = cases.id AND m.paid_at IS NULL AND m.requested_at < ?),
 	(SELECT COUNT(*) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?) +
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status IN (?, ?)) +
-	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END,
+	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END +
+	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
 	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?)`

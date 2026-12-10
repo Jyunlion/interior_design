@@ -39,6 +39,7 @@ type shareView struct {
 	Payment     *store.PaymentMilestone `json:"payment,omitempty"`
 	Progress    *shareProgress          `json:"progress,omitempty"`
 	Acceptance  *shareAcceptance        `json:"acceptance,omitempty"`
+	Selections  []store.Selection       `json:"selections,omitempty"`
 	Studio      *store.Studio           `json:"studio,omitempty"`
 	Contract    *shareContract          `json:"contract,omitempty"`
 }
@@ -131,6 +132,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
 		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}
 		return view, err
+	case store.ShareSelections:
+		view.Selections, err = a.store.ListSelections(ctx, link.CaseID)
+		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
@@ -216,6 +220,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		_, err = a.store.DecideChangeOrder(r.Context(), link.TargetID, true, "", by)
 	case store.ShareAcceptance:
 		err = a.store.AcceptCase(r.Context(), link.CaseID, by)
+	case store.ShareSelections:
+		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return
@@ -277,6 +283,8 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 		return photo.SiteLogID != nil
 	case store.ShareAcceptance:
 		return photo.PunchItemID != nil
+	case store.ShareSelections:
+		return photo.SelectionID != nil
 	default:
 		return false
 	}

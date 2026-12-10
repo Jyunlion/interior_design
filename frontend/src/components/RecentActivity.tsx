@@ -9,6 +9,7 @@ const verbs: Record<ActivityKind, string> = {
   change_order_approved: '同意了變更單',
   change_order_rejected: '退回了變更單',
   case_accepted: '簽認了',
+  selections_confirmed: '確認了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -16,6 +17,7 @@ const tabs: Record<ActivityKind, string> = {
   change_order_approved: 'changes',
   change_order_rejected: 'changes',
   case_accepted: 'punch',
+  selections_confirmed: 'selections',
 }
 
 const shownCount = 5

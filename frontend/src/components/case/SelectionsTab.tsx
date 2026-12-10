@@ -4,6 +4,7 @@ import type { Case, Selection, SelectionInput } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import ShareActions from '../ShareActions.tsx'
 
 const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', photoIds: [] }
 
@@ -14,6 +15,7 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
+  const [linkToken, setLinkToken] = useState('')
 
   const load = useCallback(() => {
     api
@@ -41,6 +43,14 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
 
   const drafts = selections.filter((s) => s.status === 'draft').length
 
+  async function handleLink() {
+    try {
+      setLinkToken((await api.selectionsLink(caseData.id)).token)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
   return (
     <section className="stack">
       <ErrorText message={error} />
@@ -48,6 +58,18 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
         磁磚、色號、木皮、五金這類跟業主一起決定的選材記在這裡，附上樣品或色卡照片，避免完工後才說「不是這個」。
         {drafts > 0 && `目前有 ${drafts} 項待業主確認。`}
       </p>
+      {drafts > 0 && !linkToken && (
+        <button type="button" className="button button--secondary button--small" onClick={handleLink}>
+          選材確認連結給業主
+        </button>
+      )}
+      {linkToken && (
+        <ShareActions
+          token={linkToken}
+          title="選材確認連結"
+          message={`${caseData.clientName || '您好'}，「${caseData.name}」這次討論的選材整理在這裡，麻煩對照樣品看過，沒問題的話直接在連結上確認：`}
+        />
+      )}
       {adding ? (
         <SelectionForm
           caseId={caseData.id}

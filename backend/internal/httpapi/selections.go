@@ -8,14 +8,28 @@ import (
 
 func (a *api) registerSelections(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases/{id}/selections":  a.listSelections,
-		"POST /api/cases/{id}/selections": a.createSelection,
-		"PUT /api/selections/{id}":        a.updateSelection,
-		"DELETE /api/selections/{id}":     a.deleteSelection,
+		"GET /api/cases/{id}/selections":       a.listSelections,
+		"POST /api/cases/{id}/selections":      a.createSelection,
+		"PUT /api/selections/{id}":             a.updateSelection,
+		"DELETE /api/selections/{id}":          a.deleteSelection,
+		"POST /api/cases/{id}/selections-link": a.selectionsLink,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
+}
+
+func (a *api) selectionsLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if _, err := a.store.GetCase(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	token, err := a.store.EnsureShareLink(r.Context(), id, store.ShareSelections, id)
+	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
 }
 
 func (a *api) listSelections(w http.ResponseWriter, r *http.Request) {

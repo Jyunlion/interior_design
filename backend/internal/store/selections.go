@@ -165,6 +165,30 @@ func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 	})
 }
 
+func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requester) error {
+	name := strings.TrimSpace(by.Name)
+	if name == "" {
+		return fmt.Errorf("%w: name is required", ErrInvalid)
+	}
+	return s.inTx(ctx, func(tx *Tx) error {
+		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+			return err
+		}
+		now := s.timestamp()
+		result, err := tx.ExecContext(ctx,
+			`UPDATE material_selections SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?
+			 WHERE case_id = ? AND status = ?`,
+			SelectionConfirmed, now, name, by.IP, by.UserAgent, caseID, SelectionDraft)
+		if err != nil {
+			return fmt.Errorf("confirm selections: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return fmt.Errorf("%w: no selections are waiting for confirmation", ErrWrongState)
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+}
+
 func draftSelectionCase(ctx context.Context, tx *Tx, id int64) (int64, error) {
 	var caseID int64
 	var status SelectionStatus

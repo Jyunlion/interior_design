@@ -8,6 +8,7 @@ import ChangeOrderView from '../components/share/ChangeOrderView.tsx'
 import PaymentView from '../components/share/PaymentView.tsx'
 import ProgressView from '../components/share/ProgressView.tsx'
 import QuoteView from '../components/share/QuoteView.tsx'
+import SelectionsView from '../components/share/SelectionsView.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 
 const kindLabels: Record<ShareView['kind'], string> = {
@@ -16,6 +17,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   payment: '請款通知',
   progress: '施工進度與付款紀錄',
   acceptance: '驗收缺失與改善進度',
+  selections: '選材確認單',
 }
 
 function SharePage() {
@@ -57,6 +59,7 @@ function SharePage() {
       {view.kind === 'acceptance' && view.acceptance && (
         <AcceptanceView token={token} acceptance={view.acceptance} onUpdated={setView} />
       )}
+      {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} onUpdated={setView} />}
       {view.studio && <StudioFooter studio={view.studio} />}
       <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
         列印／存成 PDF
