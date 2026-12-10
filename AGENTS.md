@@ -34,7 +34,7 @@ only point here. Keep it short: every line costs context in every session.
 - Background research and decisions: https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5
 - The frontend predates the shadcn/ui + Tailwind rule and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
 - Involvement default: autonomous
-- Branches: `develop` is the integration branch; `main` is production and every push to it deploys to Cloud Run. Branch features from `develop` and open PRs against `develop`. Once CI passes, merge a PR into `develop` yourself without asking (this overrides the core "never merge" rule for `develop` only). Merging into `main` (a `develop` → `main` PR) is a deploy and still needs the owner's approval.
+- Deploys: `main` → production Cloud Run `interior-design` (`deploy.yml`); `develop` → staging `interior-design-dev` (`deploy-dev.yml`, separate DB `DEV_DATABASE_URL`). Merging your own PR into `develop`, and the staging deploy it triggers, need no approval; merging the release PR into `main` is the owner's.
 <!-- ai-workflow:project:end -->
 
 <!-- ai-workflow:core:start -->
@@ -57,7 +57,7 @@ Before starting any non-trivial task, settle how much the owner wants to be invo
 
 > 這個任務你要怎麼參與？
 > 1. **參與**：計畫完成後與交付前，停下來讓你確認
-> 2. **全授權**：AI 照自己的建議處理所有決策，完成後推送分支並開 PR，你只需要審查並合併
+> 2. **全授權**：AI 照自己的建議處理所有決策，完成後合併進 `develop` 並更新 `develop` → `main` 的發布 PR，你只需要審查並合併
 
 Skip the question when the mode is already known: the owner stated it in the request (e.g. 「全授權」「不用問我」「我要看計畫」), a mode was chosen earlier in this session, or the Project section sets `Involvement default`. Trivial tasks (typo, copy text, config value) never need the question. If the owner gives no clear answer, use **Involved**.
 
@@ -68,9 +68,8 @@ Skip the question when the mode is already known: the owner stated it in the req
 | Requirements | From the owner | From the owner | You invent them |
 | Plan | Write it, **stop for approval** | Write it, continue without stopping | Per cycle, continue |
 | Questions and decisions | Ask | Never ask; follow your own recommendation, record it (see below), continue | Same as Autonomous |
-| Branches | Create a branch only when shipping, or when the owner asks | Create, switch and commit to your own feature branches freely from the start (see Git) | Same, branching from `develop` |
 | Explain | Brief, **stop for approval** | Brief (same completeness), continue | Short per cycle; full briefing at wrap-up |
-| Ship | Commit/push/PR only when asked | Commit, push the feature branch and open a PR on your own; **never merge** | Merge own PRs into `develop` when checks pass; at wrap-up open a PR from `develop`; **never merge into `main`** |
+| Ship | After the owner approves the briefing: PR into `develop`, merge it, update the release PR | Same, without waiting | Same, each cycle; release PR updated at wrap-up |
 
 **Major decisions:**
 
@@ -82,11 +81,11 @@ Skip the question when the mode is already known: the owner stated it in the req
 
 **Involved mode:** major decisions stop work. List all pending questions at once, each with your recommended answer, so the owner can reply 「照建議」; meanwhile continue any independent work.
 
-**Autonomous mode:** the owner's only job is to review and merge the PR, so do not stop for decisions. Everything you do stays inside your branch and PR, where the owner can reject it at review time. For each major decision, apply your recommended option within the branch and record it under 「重大決策（已照建議處理）」 at the top of the briefing and the PR description, with the alternatives and why you chose. Rule conflicts: prefer a compliant alternative; if none exists, proceed and flag it there.
+**Autonomous mode:** the owner's only job is to review and merge the release PR, so do not stop for decisions. Everything you do stays out of `main` until the owner merges the release PR. For each major decision, apply your recommended option within the branch and record it under 「重大決策（已照建議處理）」 at the top of the briefing and the release PR description, with the alternatives and why you chose. Rule conflicts: prefer a compliant alternative; if none exists, proceed and flag it there.
 
-**Hard stops, in every mode.** Effects outside the branch cannot be undone by rejecting the PR, so never do these without explicit approval: changing or deleting real data or external systems (non-local databases, third-party services, sending emails/messages), running migrations against non-local environments, deploying or publishing, force pushing or rewriting pushed/shared history, merging into `main`/release branches, spending money or signing up for paid services, creating or rotating real credentials. In Autonomous and Autopilot modes, implement up to that point (code, migration files, config, mocks), skip the action itself, and list it under 「需要你執行或核准」 in the briefing and PR.
+**Hard stops, in every mode.** Effects outside the repository branches cannot be undone by rejecting the release PR, so never do these without explicit approval: changing or deleting real data or external systems (non-local databases, third-party services, sending emails/messages), running migrations against non-local environments, deploying or publishing, force pushing or rewriting pushed/shared history, merging into `main`/release branches, spending money or signing up for paid services, creating or rotating real credentials. In Autonomous and Autopilot modes, implement up to that point (code, migration files, config, mocks), skip the action itself, and list it under 「需要你執行或核准」 in the briefing and release PR.
 
-**Blocked in Autonomous or Autopilot mode:** do not wait. Finish everything that does not depend on the blocker (use mocks or stubs where needed), open the PR as a draft, and list each blocker with what the owner needs to do. In Autopilot, leave the blocked item unmerged, record it in `docs/autopilot.md`, and move on to the next item.
+**Blocked in Autonomous or Autopilot mode:** do not wait. Finish everything that does not depend on the blocker (use mocks or stubs where needed), open its PR into `develop` as a draft and leave it unmerged, and list each blocker with what the owner needs to do in the release PR. In Autopilot, also record it in `docs/autopilot.md` and move on to the next item.
 
 ## Workflow
 
@@ -101,7 +100,7 @@ Scale it to the task: a typo fix skips straight to Implement + Verify (+ Sync do
 6. **Review** — Use the `wf-review` skill on your own diff before handing off.
 7. **Sync docs** — Use the `wf-docs` skill (mode B): update docs affected by the change, close out the plan, condense what you touched.
 8. **Explain** — Use the `wf-explain` skill: give the owner a complete zh-TW briefing of the flow and business logic; in Involved mode **stop for owner approval** before shipping.
-9. **Ship** — Use the `wf-ship` skill. Involved: only when asked. Autonomous: commit, push and open a PR yourself; never merge. Autopilot: see `wf-autopilot`.
+9. **Ship** — Use the `wf-ship` skill: PR into `develop`, merge it once checks pass, delete the branch, update the release PR. Involved: after the owner approves the briefing. Autonomous: on your own. Autopilot: see `wf-autopilot`.
 
 Skills live in `.agents/skills/<name>/SKILL.md`. If your tool does not auto-load skills, read the
 matching `SKILL.md` and follow it when its step comes up. Run each step's skill on your own initiative;
@@ -133,13 +132,18 @@ Applies to new projects and new components. In an existing project, follow the s
 
 ## Git
 
-- Branch: `<type>/<short-kebab-description>` (e.g. `feat/user-login`, `fix/null-avatar`). The description must say what the branch changes, in 2–5 lowercase English words a reviewer understands without opening it. Never use generic or opaque names (`feat/update`, `fix/bug`, `wip`, `task-1`, dates, ticket-less numbers, random or session suffixes, tool prefixes like `claude/`). When splitting work, name each branch after its own part. Never commit directly to `main` unless the owner says so.
-- **Autonomous mode branching.** Before implementing, create a feature branch from the latest default branch (`git fetch`, then branch from `origin/<default>`). You may create several branches to split independent work into separate PRs, switch between them, commit on them at any time, rebase your own unpushed branches, and merge or rebase the default branch into your own branches to stay current. Limits:
+- **Branch model, every mode:**
+  - `main` holds released code. Only the owner merges into it, through the release PR from `develop`.
+  - `develop` is the long-lived integration branch; never delete it. If it does not exist (e.g. deleted after a release merge), create it from the latest `main` and push it.
+  - Every change gets its own branch from the latest `origin/develop` before implementing, and a PR into `develop`. Never commit directly to `main` or `develop` unless the owner says so.
+  - Merging your own PR into `develop` needs no approval in any mode, but only once every check passes. Then delete the branch locally and on the remote.
+  - Keep one release PR open from `develop` into `main` and update it after each merge (see `wf-ship`).
+- **Branch names:** `<type>/<short-kebab-description>` (e.g. `feat/user-login`, `fix/null-avatar`). The description must say what the branch changes, in 2–5 lowercase English words a reviewer understands without opening it. Never use generic or opaque names (`feat/update`, `fix/bug`, `wip`, `task-1`, dates, ticket-less numbers, random or session suffixes, tool prefixes like `claude/`). When splitting work, name each branch after its own part.
+- **Working with branches.** You may create several branches to split independent work into separate PRs, switch between them, commit on them at any time, rebase your own unpushed branches, and merge `develop` into your own branches to stay current. Limits:
   - Never switch branches with uncommitted changes: commit them (a `wip:` commit is fine on your own branch) or stash them first; never discard work.
-  - Only rewrite or delete branches you created in this task. Never touch branches you did not create, and never force-push (hard stop).
+  - Only rewrite or delete branches you created. Never touch branches you did not create, and never force-push (hard stop).
   - Merging into `main`/release branches is a hard stop; the owner merges.
   - List every branch you created, with its purpose and PR link, in the briefing.
-- **Autopilot branching.** Same as Autonomous, but cycle branches start from and merge back into `develop` (create it from the default branch if missing). You may merge your own PRs into `develop` once every check passes; `develop` must always build and pass checks.
 - Commits: Conventional Commits, subject in zh-TW, ≤ 72 chars: `fix(auth): 修正 token 過期未重新整理`.
 - PR description (zh-TW): 摘要 / 變更內容 / 測試方式 / 風險與注意事項.
 

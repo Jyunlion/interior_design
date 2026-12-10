@@ -13,7 +13,7 @@ Autopilot follows every Autonomous-mode rule in `AGENTS.md` (never ask, follow y
 
 1. Read `AGENTS.md`, `README.md`, `docs/` (including `docs/design.md` and `docs/autopilot.md` if present) and skim the code. Build and run the app if it can run locally.
 2. If nothing in the repo or the start message says what the product is for, ask that one question and nothing else. Otherwise never ask.
-3. Integration branch: `git fetch`; if `develop` does not exist, create it from the latest default branch and push it; otherwise merge the latest default branch into it. All cycle branches start from and merge back into `develop`.
+3. Integration branch: `git fetch`; if `develop` does not exist, create it from the latest `main` and push it; otherwise merge the latest `main` into it (see Git in `AGENTS.md`).
 4. Create or update `docs/autopilot.md` from the template below. On 「繼續自主開發」 resume from its 「進行中」 item.
 5. Tell the owner in 2–3 zh-TW lines what you understood the product to be and the first items you will build, then start the first cycle without waiting.
 
@@ -37,7 +37,7 @@ Repeat without ending your turn between cycles:
 1. Take the top item and mark it 「進行中」.
 2. Create a branch from the latest `develop`, named after the item (see Git in `AGENTS.md`).
 3. Run the normal loop in Autonomous mode: `wf-docs` (A) → `wf-plan` (with `wf-design` for UI) → implement → `wf-verify` → `wf-review` → `wf-docs` (B). Keep each cycle to one reviewable PR; split big features into several items so `develop` works after each one.
-4. Commit, push and open a PR into `develop` with a short `wf-explain` briefing. Wait for CI if the repo has it. When every check passes, merge it into `develop` yourself (squash merge via the PR; without PR tooling, `git merge --squash` locally and push) and delete the cycle branch.
+4. Ship with `wf-ship` and a short `wf-explain` briefing: PR into `develop`, merge it once every check passes, delete the cycle branch locally and on the remote. Skip the release PR step until wrap-up.
 5. If `develop` is ever broken, fixing or reverting that is the next cycle before anything else.
 6. Update `docs/autopilot.md` (item done, cycle log with PR link, new ideas), post one zh-TW line on what was finished and what is next, and start the next cycle.
 
@@ -48,9 +48,10 @@ Owner messages during a run are input, not stops: a new request becomes the top 
 - **Graceful stop** — any message asking to end or stop (「結束」「收尾」「停止」「先到這裡」) that does not say immediately:
   1. Do not start a new item.
   2. Finish the current item through merge into `develop`. If the remainder is large, cut it to the smallest subset that works and passes checks, and put the rest back as a new item. If no working subset exists, commit the work on its branch, push it, leave it unmerged and note it.
-  3. Final wrap-up: `wf-docs` (B) across what this run touched; update `docs/autopilot.md`; write a full `wf-explain` briefing covering every cycle of this run (重大決策（已照建議處理）, 需要你執行或核准, 提案（未實作）, then each feature's flow and business logic); open or update a PR from `develop` into the default branch with that briefing.
-  4. Report in zh-TW and stop. Never merge into the default branch.
-- **Immediate stop** — 「立刻停止」「馬上停」: commit work in progress on its branch (`wip:`), push, update `docs/autopilot.md`, report in 3 lines, stop.
+  3. Final wrap-up: `wf-docs` (B) across what this run touched; update `docs/autopilot.md`; write a full `wf-explain` briefing covering every cycle of this run (重大決策（已照建議處理）, 需要你執行或核准, 提案（未實作）, then each feature's flow and business logic).
+  4. Sync and release: `git fetch`, merge the latest `origin/main` into `develop` if it has commits `develop` lacks, run `wf-verify` on `develop` and fix anything it breaks, push. Then open or update the release PR from `develop` into `main` with that briefing (`wf-ship` step 7).
+  5. Report in zh-TW and stop. Never merge into `main`.
+- **Immediate stop** — 「立刻停止」「馬上停」: commit work in progress on its branch (`wip:`), push it without merging, update `docs/autopilot.md`, report in 3 lines, stop.
 - **Stopping on your own** — only when completely blocked (the project cannot build or run and you cannot fix it) or no remaining idea is worth a cycle. Do the graceful wrap-up and say why.
 - If your tool stops the run (session or context limits), `docs/autopilot.md` must be enough for 「繼續自主開發」 to resume.
 
