@@ -43,6 +43,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}":                   a.getCase,
 		"PUT /api/cases/{id}":                   a.updateCase,
 		"DELETE /api/cases/{id}":                a.deleteCase,
+		"GET /api/cases/{id}/export":            a.exportCase,
 		"POST /api/cases/{id}/archive":          a.archiveCase,
 		"POST /api/cases/{id}/unarchive":        a.unarchiveCase,
 		"GET /api/catalog":                      a.listCatalog,

@@ -143,6 +143,10 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }
 
+export function caseExportUrl(caseId: number): string {
+  return `/api/cases/${caseId}/export`
+}
+
 export function photoUrl(id: number): string {
   return `/api/photos/${id}`
 }

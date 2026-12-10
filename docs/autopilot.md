@@ -15,7 +15,7 @@
 | 5 | 品質 | 身為維護者，我想要相依套件沒有已知漏洞（govulncheck、npm audit） | 高 | 中 | 完成 |
 | 6 | 功能 | 身為設計師，我想要新案件的報價可以從類似舊案複製，以便幾分鐘出第一版 | 高 | 低 | 完成 |
 | 7 | 功能 | 身為設計師，我想要排定各工種進場日期並一鍵產生給師傅的 LINE 通知，以便不用每次手打地址與時間 | 高 | 中 | 完成 |
-| 8 | 功能 | 身為設計師，我想要把整個案件匯出成一份檔案，以便自己留存或給會計 | 中 | 低 | 待辦 |
+| 8 | 功能 | 身為設計師，我想要把整個案件匯出成一份檔案，以便自己留存或給會計 | 中 | 低 | 完成 |
 | 9 | 功能 | 身為設計師，我想要把待改善的驗收缺失依工種一鍵傳給師傅 | 中 | 低 | 完成 |
 | 10 | 功能 | 身為業主，我想要在進度連結看到接下來兩週哪些工種會進場，以便安排在家或請管委會 | 中 | 低 | 待辦 |
 
@@ -67,7 +67,7 @@
 
 ### #8 案件匯出
 - 驗收條件：
-  - [ ] 案件編輯頁可下載 JSON（含報價、變更單、請款、日誌、缺失）
+  - [x] 案件編輯頁可下載 JSON（含報價、變更單、請款、日誌、缺失、排程）
 - 不包含：匯入、照片打包。
 
 ### #10 進度連結顯示近期排程
@@ -89,6 +89,8 @@
 | 2026-12-10 | #5 漏洞檢查與 Go 1.26 升級 | [#25](https://github.com/Jyunlion/interior_design/pull/25) | 已合併 |
 | 2026-12-10 | #6 從過去案件複製報價 | [#26](https://github.com/Jyunlion/interior_design/pull/26) | 已合併 |
 | 2026-12-10 | #7 工班排程 | [#27](https://github.com/Jyunlion/interior_design/pull/27) | 已合併 |
+| 2026-12-10 | #8 案件資料下載 | [#28](https://github.com/Jyunlion/interior_design/pull/28) | 已合併 |
+| 2026-12-10 | #9 驗收缺失傳給師傅 | [#29](https://github.com/Jyunlion/interior_design/pull/29) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
