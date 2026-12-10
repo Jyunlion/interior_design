@@ -72,3 +72,26 @@ func TestCaseSummaryCountsDaysAQuoteWaits(t *testing.T) {
 		t.Errorf("confirmed quote waiting days = %d, want nil", *c.Summary.QuoteWaitingDays)
 	}
 }
+
+func TestCaseSummaryCountsDaysAChangeOrderWaits(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(100000)
+	var order store.ChangeOrder
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), map[string]any{
+		"title": "加做書櫃", "items": []map[string]any{item("木作", "書櫃", "式", 1000, 12000)},
+	}, http.StatusCreated, &order)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	*tc.clock = tc.clock.Add(4 * 24 * time.Hour)
+	tc.login()
+	var c store.CaseWithSummary
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &c)
+	if c.Summary.ChangeWaitingDays == nil || *c.Summary.ChangeWaitingDays != 4 {
+		t.Fatalf("change waiting days = %v, want 4", c.Summary.ChangeWaitingDays)
+	}
+	tc.anonymous().do(http.MethodPost, "/api/share/"+order.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &c)
+	if c.Summary.ChangeWaitingDays != nil {
+		t.Errorf("approved change waiting days = %d, want nil", *c.Summary.ChangeWaitingDays)
+	}
+}

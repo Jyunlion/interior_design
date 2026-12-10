@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -39,13 +40,14 @@ func TestCaseListSummaryMatchesDetail(t *testing.T) {
 		OverduePaymentsCount: 1,
 		SignedDocumentsCount: 2,
 		OpenPunchItems:       1,
+		ChangeWaitingDays:    new(8),
 	}
-	if detail.Summary != want {
+	if !reflect.DeepEqual(detail.Summary, want) {
 		t.Fatalf("detail summary = %+v, want %+v", detail.Summary, want)
 	}
 	var list []store.CaseWithSummary
 	tc.do(http.MethodGet, "/api/cases", nil, http.StatusOK, &list)
-	if len(list) != 1 || list[0].Summary != want {
+	if len(list) != 1 || !reflect.DeepEqual(list[0].Summary, want) {
 		t.Fatalf("list summary = %+v", list)
 	}
 }
