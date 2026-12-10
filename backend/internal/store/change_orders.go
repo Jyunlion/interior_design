@@ -20,10 +20,11 @@ const (
 )
 
 type ChangeOrderInput struct {
-	Title    string            `json:"title"`
-	Reason   string            `json:"reason"`
-	Items    []domain.LineItem `json:"items"`
-	PhotoIDs []int64           `json:"photoIds"`
+	Title     string            `json:"title"`
+	Reason    string            `json:"reason"`
+	Items     []domain.LineItem `json:"items"`
+	PhotoIDs  []int64           `json:"photoIds"`
+	ExtraDays int               `json:"extraDays"`
 }
 
 type ChangeOrder struct {
@@ -43,6 +44,7 @@ type ChangeOrder struct {
 	ShareToken   string            `json:"shareToken"`
 	CreatedAt    time.Time         `json:"createdAt"`
 	Signed       bool              `json:"signed"`
+	ExtraDays    int               `json:"extraDays"`
 }
 
 func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
@@ -50,6 +52,9 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	input.Reason = strings.TrimSpace(input.Reason)
 	if input.Title == "" {
 		return input, fmt.Errorf("%w: title is required", ErrInvalid)
+	}
+	if input.ExtraDays < 0 || input.ExtraDays > maxChangeOrderExtraDays {
+		return input, fmt.Errorf("%w: extra days must be between 0 and %d", ErrInvalid, maxChangeOrderExtraDays)
 	}
 	items, err := normalizeItems(input.Items, true)
 	if err != nil {
@@ -59,14 +64,14 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders")
+var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days`
 
 func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
 	var decidedAt, sentAt sql.NullString
 	var createdAt string
 	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed)
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays)
 	if err != nil {
 		return ChangeOrder{}, err
 	}
@@ -157,8 +162,8 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now).Scan(&id)
+			`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at, extra_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now, input.ExtraDays).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert change order: %w", err)
 		}
@@ -186,8 +191,8 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		if status != ChangeOrderDraft {
 			return fmt.Errorf("%w: only a draft change order can be edited", ErrWrongState)
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ?, total = ? WHERE id = ?`,
-			input.Title, input.Reason, domain.Total(input.Items), id)
+		_, err = tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ?, total = ?, extra_days = ? WHERE id = ?`,
+			input.Title, input.Reason, domain.Total(input.Items), input.ExtraDays, id)
 		if err != nil {
 			return fmt.Errorf("update change order: %w", err)
 		}
@@ -308,6 +313,9 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 				return err
 			}
 			if err := saveSignature(ctx, tx, SignChangeOrder, id, caseID, by.Signature, now); err != nil {
+				return err
+			}
+			if err := s.extendFinishForChangeOrder(ctx, tx, caseID, id); err != nil {
 				return err
 			}
 		}

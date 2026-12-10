@@ -19,6 +19,7 @@ const saved = {
   rejectReason: '',
   createdAt: '2026-12-10T02:00:00Z',
   signed: false,
+  extraDays: 0,
 }
 
 function respond(body: unknown, status = 200) {
@@ -72,6 +73,34 @@ describe('ChangeOrderPage new order draft', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await screen.findByText('已儲存')
     await waitFor(() => expect(localStorage.getItem('changeOrderDraft:7')).toBeNull())
+  })
+
+  it('sends the extra days and keeps them in the local draft', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return respond({ ...saved, extraDays: 7 }, 201)
+        }
+        return respond(String(input).includes('/change-orders/') ? { ...saved, extraDays: 7 } : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    const item = { key: 'x', trade: '泥作', name: '壁磚', unit: '坪', quantity: '2', unitPrice: '4500', brandModel: '', note: '', deduction: false }
+    localStorage.setItem(
+      'changeOrderDraft:7',
+      JSON.stringify({ title: '追加壁磚', reason: '', drafts: [item], photoIds: [], extraDays: '7', savedAt: '2026-12-09T08:00:00Z' }),
+    )
+    renderNew()
+    expect(screen.getByLabelText('工期增加（天，選填）')).toHaveValue('7')
+    fireEvent.change(screen.getByLabelText('工期增加（天，選填）'), { target: { value: '400' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('工期增加天數請填 0 到 365 的整數')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('工期增加（天，選填）'), { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText('已儲存')
+    expect(bodies[0]).toMatchObject({ title: '追加壁磚', extraDays: 7 })
   })
 
   it('starts over when the restored draft is discarded', () => {

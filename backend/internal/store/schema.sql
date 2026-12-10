@@ -336,3 +336,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS case_documents_group ON case_documents (group_
 ALTER TABLE share_links ADD COLUMN IF NOT EXISTS first_opened_at TEXT;
 ALTER TABLE share_links ADD COLUMN IF NOT EXISTS last_opened_at TEXT;
 ALTER TABLE share_links ADD COLUMN IF NOT EXISTS open_count INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS extra_days INTEGER NOT NULL DEFAULT 0;
