@@ -26,7 +26,10 @@ function mapUrl(address: string): string {
 
 function expensePrefill(params: URLSearchParams): { payee: string; trade: string } | undefined {
   const payee = params.get('payee')
-  return payee ? { payee, trade: params.get('trade') ?? '' } : undefined
+  if (!payee && params.get('add') !== 'expense') {
+    return undefined
+  }
+  return { payee: payee ?? '', trade: params.get('trade') ?? '' }
 }
 
 function tabDot(caseData: Case, key: CaseTabKey): string | null {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { ReceivablesOverview } from '../api/types.ts'
+import type { Case, ReceivablesOverview } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -37,6 +37,32 @@ function LedgerExport({ currentMonth }: { currentMonth: string }) {
         </a>
       </div>
       <p className="hint">每一筆收款與支出（含還沒付的），Excel 可直接開啟，報營業稅或交給記帳士都方便。</p>
+    </section>
+  )
+}
+
+function QuickExpense({ cases }: { cases: Case[] }) {
+  const [caseId, setCaseId] = useState(String(cases[0].id))
+  const navigate = useNavigate()
+
+  return (
+    <section className="stack" aria-label="記一筆支出">
+      <h2 className="section-title">記一筆支出</h2>
+      <div className="grid-2">
+        <label className="field">
+          <span>案件</span>
+          <select className="input" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
+            {cases.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="button button--secondary field-action" onClick={() => navigate(`/cases/${caseId}?tab=expenses&add=expense`)}>
+          ＋ 記支出
+        </button>
+      </div>
     </section>
   )
 }
@@ -129,7 +155,15 @@ function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise
 
 function ReceivablesPage() {
   const [overview, setOverview] = useState<ReceivablesOverview | null>(null)
+  const [cases, setCases] = useState<Case[]>([])
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    api
+      .listCases(false)
+      .then(setCases)
+      .catch(() => setCases([]))
+  }, [])
 
   const load = useCallback(() => {
     api
@@ -157,6 +191,7 @@ function ReceivablesPage() {
       {overview && (
         <>
           <Figures overview={overview} />
+          {cases.length > 0 && <QuickExpense cases={cases} />}
           <section className="stack" aria-label="待收款">
             <h2 className="section-title">
               待收款 <span className="muted">請款越久越上面</span>
