@@ -9,6 +9,7 @@ import Money from '../components/Money.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { formatDate, formatDateTime, runningTotals } from '../lib/format.ts'
+import { formatDayRange } from '../lib/schedule.ts'
 
 const kindLabels: Record<ShareView['kind'], string> = {
   quote: '報價單',
@@ -184,6 +185,21 @@ function ProgressView({ token, progress }: { token: string; progress: NonNullabl
   const shownStatus = (status: string) => (status === 'overdue' ? 'requested' : status)
   return (
     <section className="stack">
+      {progress.upcoming.length > 0 && (
+        <>
+          <h2>接下來兩週進場</h2>
+          <ul className="group">
+            {progress.upcoming.map((item, index) => (
+              <li key={`${item.trade}-${item.startsOn}-${index}`} className="group__item">
+                <div className="row">
+                  <span className="group__title">{item.trade}</span>
+                  <span className="muted">{formatDayRange(item.startsOn, item.endsOn)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <h2>付款進度</h2>
       <TapeMeasure
         total={progress.summary.contractTotal}
