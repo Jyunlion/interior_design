@@ -49,6 +49,8 @@ export type CaseSummary = {
   expenseTotal?: number
   overdueTodos?: number
   openRepairs?: number
+  quoteOpened?: boolean
+  changeOpened?: boolean
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
 }
@@ -211,6 +213,14 @@ export type PunchItem = PunchItemInput & {
   status: PunchStatus
   createdAt: string
   fixedAt: string | null
+}
+
+export type LinkOpen = {
+  kind: ShareKind
+  targetId: number
+  firstOpenedAt: string
+  lastOpenedAt: string
+  openCount: number
 }
 
 export type DocumentCategory = 'drawing' | 'contract' | 'other'

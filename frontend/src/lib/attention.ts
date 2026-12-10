@@ -13,11 +13,16 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     flags.push({ label: `逾期未付 ${summary.overduePaymentsCount} 筆`, tone: 'danger' })
   }
   if (summary.pendingChangeTotal !== 0) {
-    const waiting = summary.changeWaitingDays !== null && summary.changeWaitingDays >= followUpDays ? `，已 ${summary.changeWaitingDays} 天` : ''
-    flags.push({ label: `變更單待簽 ${formatMoney(summary.pendingChangeTotal)}${waiting}`, tone: 'attention' })
+    const late = summary.changeWaitingDays !== null && summary.changeWaitingDays >= followUpDays
+    const waiting = late ? `，已 ${summary.changeWaitingDays} 天` : ''
+    const read = summary.changeOpened ? '，業主已讀' : late ? '，業主還沒開' : ''
+    flags.push({ label: `變更單待簽 ${formatMoney(summary.pendingChangeTotal)}${waiting}${read}`, tone: 'attention' })
   }
   if (summary.quoteWaitingDays !== null && summary.quoteWaitingDays >= followUpDays) {
-    flags.push({ label: `報價送出 ${summary.quoteWaitingDays} 天未確認`, tone: 'attention' })
+    const read = summary.quoteOpened ? '，業主已讀' : '，業主還沒開'
+    flags.push({ label: `報價送出 ${summary.quoteWaitingDays} 天未確認${read}`, tone: 'attention' })
+  } else if (summary.quoteOpened) {
+    flags.push({ label: '報價已讀未確認', tone: 'info' })
   }
   if (summary.changeOrderWarning) {
     flags.push({ label: '追加減超過 20%', tone: 'attention' })

@@ -22,6 +22,7 @@ import type {
   PaymentMilestone,
   Payments,
   CaseDocument,
+  LinkOpen,
   DocumentUpload,
   Photo,
   PunchItem,
@@ -159,6 +160,7 @@ export const api = {
     request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
   deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
   acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
+  listLinkOpens: (caseId: number) => request<LinkOpen[]>('GET', `/cases/${caseId}/link-opens`),
   listDocuments: (caseId: number) => request<CaseDocument[]>('GET', `/cases/${caseId}/documents`),
   uploadDocument: (caseId: number, file: File, input: DocumentUpload) => {
     const form = new FormData()

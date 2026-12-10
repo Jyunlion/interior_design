@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
+import type { Case, LinkOpen, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
+import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { paymentMessage } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -24,6 +25,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const [payments, setPayments] = useState<Payments | null>(null)
   const [drafts, setDrafts] = useState<DraftMilestone[]>([])
   const [error, setError] = useState('')
+  const findOpen = useLinkOpens(caseData.id)
 
   const load = useCallback(() => {
     api
@@ -148,7 +150,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {milestones.length > 0 && (
         <ol className="group timeline">
           {milestones.map((milestone) => (
-            <MilestoneRow key={milestone.id} caseData={caseData} milestone={milestone} onChanged={refresh} onError={setError} />
+            <MilestoneRow key={milestone.id} caseData={caseData} milestone={milestone} opened={findOpen('payment', milestone.id)} onChanged={refresh} onError={setError} />
           ))}
         </ol>
       )}
@@ -172,11 +174,12 @@ function PaymentsTab({ caseData, onChanged }: Props) {
 type RowProps = {
   caseData: Case
   milestone: PaymentMilestone
+  opened: LinkOpen | undefined
   onChanged: () => void
   onError: (message: string) => void
 }
 
-function MilestoneRow({ caseData, milestone, onChanged, onError }: RowProps) {
+function MilestoneRow({ caseData, milestone, opened, onChanged, onError }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
@@ -214,6 +217,7 @@ function MilestoneRow({ caseData, milestone, onChanged, onError }: RowProps) {
               : milestone.requestedAt && `${formatDate(milestone.requestedAt)} 請款`}
           </span>
         </div>
+        {awaiting && <span className="muted">{openedLabel(opened)}</span>}
         <AdjustmentList adjustments={milestone.adjustments} />
         {milestone.status !== 'paid' && !paying && (
           <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
