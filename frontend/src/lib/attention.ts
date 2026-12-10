@@ -1,6 +1,8 @@
 import type { Case } from '../api/types.ts'
 import { formatMoney } from './format.ts'
 
+export const quoteFollowUpDays = 3
+
 export type CaseFlag = { label: string; tone: 'danger' | 'attention' | 'info' }
 
 export function caseFlags(c: Case): CaseFlag[] {
@@ -11,6 +13,9 @@ export function caseFlags(c: Case): CaseFlag[] {
   }
   if (summary.pendingChangeTotal !== 0) {
     flags.push({ label: `變更單待簽 ${formatMoney(summary.pendingChangeTotal)}`, tone: 'attention' })
+  }
+  if (summary.quoteWaitingDays !== null && summary.quoteWaitingDays >= quoteFollowUpDays) {
+    flags.push({ label: `報價送出 ${summary.quoteWaitingDays} 天未確認`, tone: 'attention' })
   }
   if (summary.changeOrderWarning) {
     flags.push({ label: '追加減超過 20%', tone: 'attention' })

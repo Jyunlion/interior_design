@@ -30,6 +30,7 @@ const base: Case = {
     overduePaymentsCount: 0,
     signedDocumentsCount: 0,
     openPunchItems: 0,
+    quoteWaitingDays: null,
   },
 }
 
@@ -44,6 +45,13 @@ describe('caseFlags', () => {
     const c: Case = { ...base, summary: { ...base.summary, openPunchItems: 3 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['驗收缺失 3 項'])
     expect(needsAttention(c)).toBe(true)
+  })
+
+  it('asks for a follow-up when a quote waits three days or more', () => {
+    const waiting = (days: number): Case => ({ ...base, summary: { ...base.summary, quoteWaitingDays: days } })
+    expect(caseFlags(waiting(2))).toEqual([])
+    expect(caseFlags(waiting(3)).map((flag) => flag.label)).toEqual(['報價送出 3 天未確認'])
+    expect(needsAttention(waiting(3))).toBe(true)
   })
 
   it('reminds the designer when the warranty is about to end', () => {
