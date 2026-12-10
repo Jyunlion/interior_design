@@ -29,5 +29,21 @@ describe('SiteLogsTab', () => {
     const text = new URL(link.getAttribute('href') ?? '').searchParams.get('text') ?? ''
     expect(text).toContain('王先生您好，「王宅」本週')
     expect(text).toContain('泥作打底')
+    expect(screen.queryByRole('link', { name: '下載全部照片（zip）' })).toBeNull()
+  })
+
+  it('offers all photos as a zip once logs have photos', async () => {
+    const log = { id: 1, caseId: 7, logDate: todayInTaipei(), summary: '泥作打底', concealedWork: false, photoIds: [3], createdAt: '' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? [log] : []))),
+    )
+    render(
+      <MemoryRouter>
+        <SiteLogsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const link = await screen.findByRole('link', { name: '下載全部照片（zip）' })
+    expect(link).toHaveAttribute('href', `/api/cases/${caseData.id}/photos.zip`)
   })
 })

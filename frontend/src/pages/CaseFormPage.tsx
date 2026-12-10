@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, caseExportUrl, errorMessage } from '../api/client.ts'
+import { api, caseExportUrl, casePhotosUrl, errorMessage } from '../api/client.ts'
 import type { Case, CaseInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
@@ -165,6 +165,10 @@ function CaseFormPage() {
             下載案件資料（JSON）
           </a>
           <p className="hint">包含報價、變更單與簽認紀錄、請款、施工日誌、驗收缺失與排程，可自行留存備份（照片不含在內）。</p>
+          <a className="button button--secondary button--block" href={casePhotosUrl(existing.id)} download>
+            下載案件照片（zip）
+          </a>
+          <p className="hint">施工日誌、變更單、驗收缺失與選材的照片，依類別分資料夾、日誌照片以日期命名，完工可以整包交給業主。支出收據不會放進去。</p>
         </section>
       )}
       {existing && (
