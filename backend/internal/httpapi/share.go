@@ -21,6 +21,7 @@ type shareProgress struct {
 	Payments     []store.PaymentMilestone `json:"payments"`
 	Summary      store.CaseSummary        `json:"summary"`
 	Upcoming     []shareScheduleItem      `json:"upcoming"`
+	Selections   []store.Selection        `json:"selections"`
 }
 
 type shareScheduleItem struct {
@@ -174,6 +175,10 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	selections, err := a.confirmedSelections(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	summary, err := a.store.CaseSummary(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -182,7 +187,21 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming}, nil
+	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Selections: selections}, nil
+}
+
+func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {
+	selections, err := a.store.ListSelections(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	confirmed := []store.Selection{}
+	for _, selection := range selections {
+		if selection.Status == store.SelectionConfirmed {
+			confirmed = append(confirmed, selection)
+		}
+	}
+	return confirmed, nil
 }
 
 func (a *api) upcomingSchedule(ctx context.Context, caseID int64) ([]shareScheduleItem, error) {
@@ -280,7 +299,7 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	case store.ShareChangeOrder:
 		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
 	case store.ShareProgress:
-		return photo.SiteLogID != nil
+		return photo.SiteLogID != nil || photo.SelectionID != nil
 	case store.ShareAcceptance:
 		return photo.PunchItemID != nil
 	case store.ShareSelections:
