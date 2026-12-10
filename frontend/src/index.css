@@ -909,6 +909,19 @@ button.chip-link {
   text-align: right;
 }
 
+.items-table__group th,
+.items-table__group td {
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.items-table__group td {
+  text-align: right;
+}
+
 .items-table tfoot td {
   font-weight: 700;
   border-bottom: none;

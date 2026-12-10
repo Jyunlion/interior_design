@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankItem, draftAmount, duplicateItem, toDraftItems, toLineItems } from './items.ts'
+import { blankItem, draftAmount, duplicateItem, groupByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -29,5 +29,27 @@ describe('items', () => {
     const copy = duplicateItem(original)
     expect(copy).toEqual({ ...original, key: copy.key })
     expect(copy.key).not.toBe(original.key)
+  })
+})
+
+describe('groupByTrade', () => {
+  const line = (trade: string, amount: number) => ({ trade, amount })
+
+  it('keeps the first-seen trade order and sums each trade', () => {
+    const groups = groupByTrade([line('拆除', 100), line('木作', 300), line('拆除', 50), line(' ', 10)])
+    expect(groups.map((g) => [g.trade, g.subtotal, g.items.length])).toEqual([
+      ['拆除', 150, 2],
+      ['木作', 300, 1],
+      ['其他', 10, 1],
+    ])
+  })
+
+  it('numbers sections the way Taiwanese quotes do', () => {
+    expect([0, 1, 9, 10, 11, 19, 20].map((i) => sectionNumber(i))).toEqual(['一', '二', '十', '十一', '十二', '二十', '21'])
+  })
+
+  it('does not repeat 工程 in headings', () => {
+    expect(tradeHeading('木作')).toBe('木作工程')
+    expect(tradeHeading('拆除工程')).toBe('拆除工程')
   })
 })

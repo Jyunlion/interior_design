@@ -218,4 +218,13 @@ describe('SharePage', () => {
     expect(screen.getByText('NT$ 1,080,000')).toBeInTheDocument()
     expect(screen.getByText('之前已同意的追加減')).toBeInTheDocument()
   })
+
+  it('groups quote items by trade with subtotals', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sentView))))
+    renderShare()
+
+    expect(await screen.findByRole('rowheader', { name: '一、木作工程' })).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: '二、油漆工程' })).toBeInTheDocument()
+    expect(screen.getByText('NT$ 123,500', { selector: '.items-table__group .money' })).toBeInTheDocument()
+  })
 })
