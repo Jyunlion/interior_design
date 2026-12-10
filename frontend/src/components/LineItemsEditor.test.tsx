@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { blankItem, type DraftItem } from '../lib/items.ts'
 import LineItemsEditor from './LineItemsEditor.tsx'
 
@@ -10,6 +10,10 @@ function Harness({ initial = [blankItem('木作')] }: { initial?: DraftItem[] })
 }
 
 describe('LineItemsEditor', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('opens an unnamed item, updates the total while typing and supports deductions', () => {
     render(<Harness />)
     fireEvent.change(screen.getByLabelText('數量'), { target: { value: '2.5' } })
@@ -48,5 +52,26 @@ describe('LineItemsEditor', () => {
     const names = screen.getAllByRole('button', { expanded: false }).map((row) => row.textContent ?? '')
     expect(names.map((text) => text.includes('拆櫃子'))).toEqual([false, true, false])
     expect(screen.queryByRole('button', { name: '依工種排列（業主看到的順序）' })).not.toBeInTheDocument()
+  })
+
+  it('adds several catalog items before closing the picker', async () => {
+    const catalog = [
+      { id: 1, trade: '木作', name: '天花板', unit: '坪', unitPrice: 3800, brandModel: '', useCount: 3 },
+      { id: 2, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', useCount: 2 },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(catalog), { headers: { 'Content-Type': 'application/json' } }))),
+    )
+    render(<Harness initial={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: '從項目庫加入' }))
+    const sheet = within(screen.getByRole('dialog'))
+    fireEvent.click(await sheet.findByRole('button', { name: /天花板/ }))
+    fireEvent.click(sheet.getByRole('button', { name: /乳膠漆/ }))
+    fireEvent.click(sheet.getByRole('button', { name: /天花板/ }))
+    expect(sheet.getByText('已加入 ×2')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '完成（3）' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('合計').textContent).toContain('NT$ 8,800')
   })
 })

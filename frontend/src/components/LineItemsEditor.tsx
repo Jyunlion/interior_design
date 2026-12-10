@@ -57,7 +57,6 @@ function LineItemsEditor({ items, onChange, allowDeduction = false }: Props) {
 
   function addFromCatalog(item: CatalogItem) {
     append(fromCatalog(item))
-    setPicking(false)
   }
 
   return (
