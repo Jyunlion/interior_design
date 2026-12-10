@@ -1,5 +1,5 @@
 import type { ChangeOrder, Expense, Payable, Quote } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import { formatMoney, lineAmount } from './format.ts'
 import { formatDay } from './schedule.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
@@ -23,7 +23,7 @@ export function grossMargin(contractTotal: number, expenseTotal: number): Margin
 
 export const untradedLabel = '未分工種'
 
-export type TradeBudget = { trade: string; budget: number; spent: number; remaining: number }
+export type TradeBudget = { trade: string; budget: number; spent: number; remaining: number; estimatedCost: number; missingCost: number }
 
 function addTo(totals: Map<string, number>, trade: string, amount: number) {
   const key = trade.trim() || untradedLabel
@@ -36,9 +36,16 @@ export function budgetByTrade(quotes: Quote[], changeOrders: ChangeOrder[], expe
     return []
   }
   const budgets = new Map<string, number>()
+  const costs = new Map<string, number>()
+  const missing = new Map<string, number>()
   const approved = changeOrders.filter((order) => order.status === 'approved')
   for (const item of [...confirmed.items, ...approved.flatMap((order) => order.items)]) {
     addTo(budgets, item.trade, item.amount)
+    if (item.unitCost) {
+      addTo(costs, item.trade, lineAmount(item.quantityMilli, item.unitCost))
+    } else if (item.amount > 0) {
+      addTo(missing, item.trade, 1)
+    }
   }
   const spent = new Map<string, number>()
   for (const expense of expenses) {
@@ -49,7 +56,7 @@ export function budgetByTrade(quotes: Quote[], changeOrders: ChangeOrder[], expe
     .map((trade) => {
       const budget = budgets.get(trade) ?? 0
       const used = spent.get(trade) ?? 0
-      return { trade, budget, spent: used, remaining: budget - used }
+      return { trade, budget, spent: used, remaining: budget - used, estimatedCost: costs.get(trade) ?? 0, missingCost: missing.get(trade) ?? 0 }
     })
     .sort((a, b) => b.budget - a.budget || b.spent - a.spent || a.trade.localeCompare(b.trade))
 }

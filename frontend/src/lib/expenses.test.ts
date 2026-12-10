@@ -42,12 +42,23 @@ describe('grossMargin', () => {
       { ...expense(4, '雜支', 1000), trade: '' },
     ]
     expect(budgetByTrade(quotes, changeOrders, expenses)).toEqual([
-      { trade: '泥作', budget: 150000, spent: 0, remaining: 150000 },
-      { trade: '水電', budget: 120000, spent: 130000, remaining: -10000 },
-      { trade: '未分工種', budget: 5000, spent: 1000, remaining: 4000 },
-      { trade: '油漆', budget: 0, spent: 30000, remaining: -30000 },
+      { trade: '泥作', budget: 150000, spent: 0, remaining: 150000, estimatedCost: 0, missingCost: 1 },
+      { trade: '水電', budget: 120000, spent: 130000, remaining: -10000, estimatedCost: 0, missingCost: 2 },
+      { trade: '未分工種', budget: 5000, spent: 1000, remaining: 4000, estimatedCost: 0, missingCost: 1 },
+      { trade: '油漆', budget: 0, spent: 30000, remaining: -30000, estimatedCost: 0, missingCost: 0 },
     ])
     expect(budgetByTrade([], changeOrders, expenses)).toEqual([])
+  })
+
+  it('adds up the estimated cost per trade from quote and approved change order costs', () => {
+    const item = (trade: string, quantityMilli: number, unitPrice: number, unitCost: number) =>
+      ({ trade, quantityMilli, unitPrice, unitCost, amount: Math.round((quantityMilli * unitPrice) / 1000) }) as LineItemView
+    const quotes = [{ version: 1, status: 'confirmed', items: [item('泥作', 10000, 4500, 3500), item('泥作', 1000, 2000, 0)] }] as Quote[]
+    const changeOrders = [{ status: 'approved', items: [item('泥作', -2000, 4500, 3500)] }] as ChangeOrder[]
+    const expenses = [{ ...expense(1, '阿明', 30000), trade: '泥作' }]
+    expect(budgetByTrade(quotes, changeOrders, expenses)).toEqual([
+      { trade: '泥作', budget: 38000, spent: 30000, remaining: 8000, estimatedCost: 28000, missingCost: 1 },
+    ])
   })
 
   it('groups unpaid expenses per payee with a statement to send', () => {
