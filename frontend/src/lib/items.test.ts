@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
+import { blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -61,9 +61,31 @@ describe('groupByTrade', () => {
   })
 
   it('starts per-ping catalog items at the case area', () => {
-    const catalogItem = { id: 1, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', useCount: 1 }
+    const catalogItem = { id: 1, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', unitCost: 0, useCount: 1 }
     expect(fromCatalog(catalogItem, 32.5).quantity).toBe('32.5')
     expect(fromCatalog(catalogItem).quantity).toBe('1')
     expect(fromCatalog({ ...catalogItem, unit: '式' }, 32.5).quantity).toBe('1')
+  })
+})
+
+describe('draftMargin', () => {
+  const draft = (unitPrice: string, unitCost: string, quantity = '1') => ({ ...blankItem(), name: 'x', unitPrice, unitCost, quantity })
+
+  it('computes margin after the discount and counts items without cost', () => {
+    const margin = draftMargin([draft('10000', '7000'), draft('5000', ''), draft('3000', '2000', '2')], 1000)
+    expect(margin).toEqual({ revenue: 20000, cost: 11000, percent: 45, missingCost: 1 })
+  })
+
+  it('has no percent until some cost is filled', () => {
+    expect(draftMargin([draft('10000', '')]).percent).toBeNull()
+  })
+})
+
+describe('item cost conversion', () => {
+  it('sends a cost only when filled and rejects bad costs', () => {
+    const base = { ...blankItem(), name: '櫃子', unitPrice: '6500' }
+    expect(toLineItems([{ ...base, unitCost: '4800' }]).items[0].unitCost).toBe(4800)
+    expect('unitCost' in toLineItems([{ ...base, unitCost: '' }]).items[0]).toBe(false)
+    expect(toLineItems([{ ...base, unitCost: '-1' }]).error).toBe('第 1 項：成本單價要是整數元')
   })
 })
