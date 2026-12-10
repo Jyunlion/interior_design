@@ -7,7 +7,8 @@ import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import { readSiteLogDraft } from '../lib/drafts.ts'
-import { todayInTaipei } from '../lib/format.ts'
+import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
+import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/localDrafts.ts'
 import { addTradeLine, crewLabel, crewsOnDay } from '../lib/schedule.ts'
 
 function SiteLogFormPage() {
@@ -17,10 +18,12 @@ function SiteLogFormPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [draft] = useState(() => readSiteLogDraft(location.state))
-  const [logDate, setLogDate] = useState(draft?.logDate ?? todayInTaipei())
-  const [summary, setSummary] = useState(draft?.summary ?? '')
-  const [concealedWork, setConcealedWork] = useState(false)
-  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const keepsLocalDraft = logId === null && draft === null
+  const [restored, setRestored] = useState(() => (keepsLocalDraft ? loadLocalSiteLog(caseId) : null))
+  const [logDate, setLogDate] = useState(draft?.logDate ?? restored?.logDate ?? todayInTaipei())
+  const [summary, setSummary] = useState(draft?.summary ?? restored?.summary ?? '')
+  const [concealedWork, setConcealedWork] = useState(restored?.concealedWork ?? false)
+  const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [schedule, setSchedule] = useState<CrewAssignment[]>([])
@@ -56,6 +59,21 @@ function SiteLogFormPage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId, logId])
 
+  useEffect(() => {
+    if (keepsLocalDraft) {
+      saveLocalSiteLog(caseId, { logDate, summary, concealedWork, photoIds })
+    }
+  }, [keepsLocalDraft, caseId, logDate, summary, concealedWork, photoIds])
+
+  function discardRestored() {
+    clearLocalSiteLog(caseId)
+    setRestored(null)
+    setLogDate(todayInTaipei())
+    setSummary('')
+    setConcealedWork(false)
+    setPhotoIds([])
+  }
+
   const crews = crewsOnDay(schedule, logDate)
 
   async function handleSubmit(event: FormEvent) {
@@ -73,6 +91,7 @@ function SiteLogFormPage() {
         await api.saveDigestAsSiteLog(draft.digestId, input)
       } else {
         await api.createSiteLog(caseId, input)
+        clearLocalSiteLog(caseId)
       }
       navigate(backTo, { replace: true })
     } catch (failure) {
@@ -101,6 +120,14 @@ function SiteLogFormPage() {
       <PageHeader title={logId !== null ? '編輯施工日誌' : '寫施工日誌'} backTo={draft && logId === null ? `/cases/${caseId}/line` : backTo} />
       {logId !== null && loading && <ErrorText message={error} />}
       {draft && logId === null && <p className="notice">已帶入 LINE 對話整理的內容，可以修改或補上照片後儲存。</p>}
+      {restored && (
+        <div className="notice notice--action">
+          <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的內容。</span>
+          <button type="button" className="button button--secondary button--small" onClick={discardRestored}>
+            清空重寫
+          </button>
+        </div>
+      )}
       {!loading && (
         <form className="stack" onSubmit={handleSubmit}>
           <label className="field">
