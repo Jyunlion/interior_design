@@ -40,6 +40,7 @@ export type CaseSummary = {
   overduePaymentsCount: number
   signedDocumentsCount: number
   openPunchItems: number
+  quoteWaitingDays: number | null
 }
 
 export type Case = CaseInput & {

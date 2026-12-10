@@ -45,3 +45,30 @@ func TestSendRecordsDocumentDate(t *testing.T) {
 		t.Errorf("change order sentAt missing: %+v", order)
 	}
 }
+
+func TestCaseSummaryCountsDaysAQuoteWaits(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	var c store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "追蹤報價"}, http.StatusCreated, &c)
+	var quote store.Quote
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", c.ID), nil, http.StatusCreated, &quote)
+	path := fmt.Sprintf("/api/quotes/%d", quote.ID)
+	tc.do(http.MethodPut, path, map[string]any{"items": []map[string]any{item("木作", "天花板", "坪", 1000, 3800)}}, http.StatusOK, &quote)
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", c.ID), nil, http.StatusOK, &c)
+	if c.Summary.QuoteWaitingDays != nil {
+		t.Fatalf("draft quote waiting days = %d, want nil", *c.Summary.QuoteWaitingDays)
+	}
+	tc.do(http.MethodPost, path+"/send", nil, http.StatusOK, &quote)
+	*tc.clock = tc.clock.Add(3*24*time.Hour + time.Hour)
+	tc.login()
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", c.ID), nil, http.StatusOK, &c)
+	if c.Summary.QuoteWaitingDays == nil || *c.Summary.QuoteWaitingDays != 3 {
+		t.Fatalf("waiting days = %v, want 3", c.Summary.QuoteWaitingDays)
+	}
+	tc.anonymous().do(http.MethodPost, "/api/share/"+quote.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", c.ID), nil, http.StatusOK, &c)
+	if c.Summary.QuoteWaitingDays != nil {
+		t.Errorf("confirmed quote waiting days = %d, want nil", *c.Summary.QuoteWaitingDays)
+	}
+}

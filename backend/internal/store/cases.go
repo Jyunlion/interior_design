@@ -44,6 +44,7 @@ type CaseSummary struct {
 	OverduePaymentsCount int     `json:"overduePaymentsCount"`
 	SignedDocumentsCount int     `json:"signedDocumentsCount"`
 	OpenPunchItems       int     `json:"openPunchItems"`
+	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
 }
 
 type CaseWithSummary struct {
@@ -190,13 +191,14 @@ const caseSummaryColumns = `
 	(SELECT COUNT(*) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?) +
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status IN (?, ?)) +
 	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END,
-	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?)`
+	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
+	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
 	overdueBefore := formatTime(now.Add(-domain.PaymentDueDays * 24 * time.Hour))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
-		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen}
+		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -206,10 +208,15 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 	result := []CaseWithSummary{}
 	for rows.Next() {
 		var summary CaseSummary
+		var quoteSentAt sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
-			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems)
+			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
+		}
+		if sentAt := parseTime(quoteSentAt); sentAt != nil {
+			days := int(now.Sub(*sentAt).Hours() / 24)
+			summary.QuoteWaitingDays = &days
 		}
 		c.Warranty = warrantyOf(c, now)
 		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary)})

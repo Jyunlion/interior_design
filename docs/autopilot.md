@@ -33,6 +33,7 @@
 | 23 | 功能 | 身為業主，我想要報價單與變更單上有報價／開立日期，以便列印存檔、日後對照 | 中 | 低 | 完成 |
 | 24 | 功能 | 身為業主，我想要請款通知上直接看到匯款帳號並一鍵複製，以便不用再回 LINE 問帳號 | 高 | 低 | 完成 |
 | 25 | 功能 | 身為業主，我想要在變更單上看到原報價、之前的追加減與同意後的合約金額，以便知道這次決定對總預算的影響 | 高 | 低 | 完成 |
+| 26 | 功能 | 身為設計師，我想要報價送出 3 天還沒確認時首頁提醒我，以便及時跟進、不讓案子冷掉 | 中 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -123,6 +124,7 @@
 | 2026-12-10 | #23 單據日期 | [#43](https://github.com/Jyunlion/interior_design/pull/43) | 已合併 |
 | 2026-12-10 | #24 請款通知顯示匯款帳號 | [#44](https://github.com/Jyunlion/interior_design/pull/44) | 已合併 |
 | 2026-12-10 | #25 變更單顯示對合約金額的影響 | [#45](https://github.com/Jyunlion/interior_design/pull/45) | 已合併 |
+| 2026-12-10 | #26 報價未確認提醒 | [#46](https://github.com/Jyunlion/interior_design/pull/46) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
