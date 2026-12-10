@@ -330,6 +330,8 @@ describe('SharePage', () => {
       createdAt: '2026-12-05T02:00:00Z',
       signed: false,
       extraDays: 5,
+      replyDays: 3,
+      replyBy: '2026-12-08',
     }
     const view: ShareView = { kind: 'change_order', case: { ...sentView.case, finishOn: '2027-01-30' }, changeOrder: order, contract: { quoteTotal: 1000000, otherApprovedChange: 50000 } }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
@@ -339,6 +341,7 @@ describe('SharePage', () => {
     expect(screen.getByText('NT$ 1,080,000')).toBeInTheDocument()
     expect(screen.getByText('之前已同意的追加減')).toBeInTheDocument()
     expect(screen.getByText('工期增加 5 天，同意後預計完工日延到 2027/2/4')).toBeInTheDocument()
+    expect(screen.getByText('請於 12/8（二）前回覆，以免影響工期')).toBeInTheDocument()
   })
 
   it('groups quote items by trade with subtotals', async () => {

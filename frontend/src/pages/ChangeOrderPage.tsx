@@ -14,8 +14,11 @@ import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatMoney, formatShortDateTime } from '../lib/format.ts'
+import { formatDay } from '../lib/schedule.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
+
+const replyDayOptions = [0, 1, 3, 7, 14]
 
 function ChangeOrderPage() {
   const params = useParams()
@@ -33,6 +36,7 @@ function ChangeOrderPage() {
   const [drafts, setDrafts] = useState<DraftItem[]>(() => restored?.drafts ?? [blankItem()])
   const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
   const [extraDays, setExtraDays] = useState(restored?.extraDays ?? '')
+  const [replyDays, setReplyDays] = useState(restored?.replyDays ?? 0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -50,6 +54,7 @@ function ChangeOrderPage() {
         setDrafts(toDraftItems(loaded.items))
         setPhotoIds(loaded.photoIds)
         setExtraDays(loaded.extraDays > 0 ? String(loaded.extraDays) : '')
+        setReplyDays(loaded.replyDays)
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [orderId])
@@ -59,11 +64,11 @@ function ChangeOrderPage() {
       return
     }
     if (orderId === null) {
-      saveLocalChangeOrder(caseId, { title, reason, drafts, photoIds, extraDays })
+      saveLocalChangeOrder(caseId, { title, reason, drafts, photoIds, extraDays, replyDays })
     } else {
       clearLocalChangeOrder(caseId)
     }
-  }, [startsNew, caseId, orderId, title, reason, drafts, photoIds, extraDays])
+  }, [startsNew, caseId, orderId, title, reason, drafts, photoIds, extraDays, replyDays])
 
   function discardRestored() {
     setRestored(null)
@@ -72,6 +77,7 @@ function ChangeOrderPage() {
     setDrafts([blankItem()])
     setPhotoIds([])
     setExtraDays('')
+    setReplyDays(0)
   }
 
   useEffect(() => {
@@ -95,7 +101,7 @@ function ChangeOrderPage() {
       setError('請填寫變更單標題')
       return null
     }
-    return { title: title.trim(), reason: reason.trim(), items, photoIds, extraDays: days }
+    return { title: title.trim(), reason: reason.trim(), items, photoIds, extraDays: days, replyDays }
   }
 
   async function save(): Promise<ChangeOrder | null> {
@@ -148,7 +154,7 @@ function ChangeOrderPage() {
   const total = editable ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : (order?.total ?? 0)
   const backTo = `/cases/${caseId}?tab=changes`
   const message = order
-    ? `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」變更單 #${order.number}「${order.title}」金額 ${formatMoney(order.total)}，請點連結確認是否同意：`
+    ? `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」變更單 #${order.number}「${order.title}」金額 ${formatMoney(order.total)}，請${order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''}點連結確認是否同意：`
     : ''
 
   return (
@@ -192,6 +198,16 @@ function ChangeOrderPage() {
             <span>工期增加（天，選填）</span>
             <input className="input" inputMode="numeric" placeholder="0" value={extraDays} onChange={(e) => setExtraDays(e.target.value)} />
           </label>
+          <label className="field">
+            <span>請業主回覆期限</span>
+            <select className="input" value={replyDays} onChange={(e) => setReplyDays(Number(e.target.value))}>
+              {replyDayOptions.map((days) => (
+                <option key={days} value={days}>
+                  {days === 0 ? '不設期限' : `送出後 ${days} 天內`}
+                </option>
+              ))}
+            </select>
+          </label>
           {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延並記進工期調整紀錄。</p>}
           <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction />
           <h2>現場照片</h2>
@@ -204,6 +220,7 @@ function ChangeOrderPage() {
             <h2>{order.title}</h2>
             {order.reason && <p className="pre-wrap">{order.reason}</p>}
             {order.extraDays > 0 && <p>工期增加 {order.extraDays} 天</p>}
+            {order.status === 'sent' && order.replyBy && <p className="muted">請業主於 {formatDay(order.replyBy)}前回覆</p>}
             <ItemsTable items={order.items} total={order.total} />
             <div className="photo-grid">
               {order.photoIds.map((id) => (

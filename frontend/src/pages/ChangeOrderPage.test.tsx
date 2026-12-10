@@ -20,6 +20,8 @@ const saved = {
   createdAt: '2026-12-10T02:00:00Z',
   signed: false,
   extraDays: 0,
+  replyDays: 0,
+  replyBy: '',
 }
 
 function respond(body: unknown, status = 200) {
@@ -98,9 +100,10 @@ describe('ChangeOrderPage new order draft', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('工期增加天數請填 0 到 365 的整數')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('工期增加（天，選填）'), { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('請業主回覆期限'), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await screen.findByText('已儲存')
-    expect(bodies[0]).toMatchObject({ title: '追加壁磚', extraDays: 7 })
+    expect(bodies[0]).toMatchObject({ title: '追加壁磚', extraDays: 7, replyDays: 3 })
   })
 
   it('starts over when the restored draft is discarded', () => {

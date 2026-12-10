@@ -25,6 +25,7 @@ type ChangeOrderInput struct {
 	Items     []domain.LineItem `json:"items"`
 	PhotoIDs  []int64           `json:"photoIds"`
 	ExtraDays int               `json:"extraDays"`
+	ReplyDays int               `json:"replyDays"`
 }
 
 type ChangeOrder struct {
@@ -45,6 +46,8 @@ type ChangeOrder struct {
 	CreatedAt    time.Time         `json:"createdAt"`
 	Signed       bool              `json:"signed"`
 	ExtraDays    int               `json:"extraDays"`
+	ReplyDays    int               `json:"replyDays"`
+	ReplyBy      string            `json:"replyBy"`
 }
 
 func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
@@ -52,6 +55,9 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	input.Reason = strings.TrimSpace(input.Reason)
 	if input.Title == "" {
 		return input, fmt.Errorf("%w: title is required", ErrInvalid)
+	}
+	if input.ReplyDays < 0 || input.ReplyDays > maxChangeOrderReplyDays {
+		return input, fmt.Errorf("%w: reply days must be between 0 and %d", ErrInvalid, maxChangeOrderReplyDays)
 	}
 	if input.ExtraDays < 0 || input.ExtraDays > maxChangeOrderExtraDays {
 		return input, fmt.Errorf("%w: extra days must be between 0 and %d", ErrInvalid, maxChangeOrderExtraDays)
@@ -64,14 +70,14 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days`
+var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by`
 
 func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
 	var decidedAt, sentAt sql.NullString
 	var createdAt string
 	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays)
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy)
 	if err != nil {
 		return ChangeOrder{}, err
 	}
@@ -162,8 +168,8 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at, extra_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now, input.ExtraDays).Scan(&id)
+			`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at, extra_days, reply_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now, input.ExtraDays, input.ReplyDays).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert change order: %w", err)
 		}
@@ -191,8 +197,8 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		if status != ChangeOrderDraft {
 			return fmt.Errorf("%w: only a draft change order can be edited", ErrWrongState)
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ?, total = ?, extra_days = ? WHERE id = ?`,
-			input.Title, input.Reason, domain.Total(input.Items), input.ExtraDays, id)
+		_, err = tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ?, total = ?, extra_days = ?, reply_days = ? WHERE id = ?`,
+			input.Title, input.Reason, domain.Total(input.Items), input.ExtraDays, input.ReplyDays, id)
 		if err != nil {
 			return fmt.Errorf("update change order: %w", err)
 		}
@@ -238,7 +244,11 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 			if err := learnCatalog(ctx, tx, items, now); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET sent_at = ? WHERE id = ?`, now, id); err != nil {
+			replyBy, err := s.replyDeadline(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET sent_at = ?, reply_by = ? WHERE id = ?`, now, replyBy, id); err != nil {
 				return fmt.Errorf("record change order sent time: %w", err)
 			}
 		}
@@ -342,4 +352,17 @@ func nonNilIDs(ids []int64) []int64 {
 		return []int64{}
 	}
 	return ids
+}
+
+const maxChangeOrderReplyDays = 30
+
+func (s *Store) replyDeadline(ctx context.Context, tx *Tx, id int64) (string, error) {
+	var days int
+	if err := tx.QueryRowContext(ctx, `SELECT reply_days FROM change_orders WHERE id = ?`, id).Scan(&days); err != nil {
+		return "", fmt.Errorf("read reply days: %w", err)
+	}
+	if days == 0 {
+		return "", nil
+	}
+	return s.Now().In(domain.Taipei).AddDate(0, 0, days).Format(time.DateOnly), nil
 }

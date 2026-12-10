@@ -18,6 +18,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     const read = summary.changeOpened ? '，業主已讀' : late ? '，業主還沒開' : ''
     flags.push({ label: `變更單待簽 ${formatMoney(summary.pendingChangeTotal)}${waiting}${read}`, tone: 'attention' })
   }
+  if (summary.changeReplyOverdue) {
+    flags.push({ label: `變更單超過回覆期限 ${summary.changeReplyOverdue} 張`, tone: 'danger' })
+  }
   if (summary.quoteWaitingDays !== null && summary.quoteWaitingDays >= followUpDays) {
     const read = summary.quoteOpened ? '，業主已讀' : '，業主還沒開'
     flags.push({ label: `報價送出 ${summary.quoteWaitingDays} 天未確認${read}`, tone: 'attention' })
