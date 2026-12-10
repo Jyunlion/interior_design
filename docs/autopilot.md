@@ -12,7 +12,7 @@
 | 2 | 功能 | 身為設計師，我想要業主簽認的變更單自動反映在請款分期，以便追加款不會漏收 | 高 | 中 | 完成 |
 | 3 | 功能 | 身為設計師，我想要記錄驗收缺失並讓業主用連結看到改善進度，以便順利點交收尾款 | 高 | 中 | 完成 |
 | 4 | 功能 | 身為設計師，我想要完工後的保固到期提醒，以便主動回訪、減少糾紛 | 中 | 中 | 完成 |
-| 5 | 品質 | 身為維護者，我想要相依套件沒有已知漏洞（govulncheck、npm audit） | 中 | 低 | 進行中 |
+| 5 | 品質 | 身為維護者，我想要相依套件沒有已知漏洞（govulncheck、npm audit） | 高 | 中 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -46,6 +46,9 @@
   - [x] 到期前 30 天起在案件列表與案件頁顯示提醒
 - 不包含：自動發 LINE 訊息。
 
+## 重大決策（已照建議處理）
+- Go 1.24 → 1.26、golangci-lint v2.5.0 → v2.16.0：Go 1.24 已停止維護，正式站有 33 個會被呼叫到的已知漏洞，pgx 與 x/text 的修正版也要求較新的 Go。改寫了 AGENTS.md 原本「維持 Go 1.24」的規則。詳見 `docs/plans/2026-12-10-dependency-security.md`。
+
 ## 循環紀錄
 | 日期 | 需求 | PR | 結果 |
 |------|------|----|------|
@@ -54,6 +57,7 @@
 | 2026-12-10 | 流程：發布 PR 改用 release/* 分支 | [#22](https://github.com/Jyunlion/interior_design/pull/22) | 已合併 |
 | 2026-12-10 | #3 驗收缺失清單 | [#23](https://github.com/Jyunlion/interior_design/pull/23) | 已合併 |
 | 2026-12-10 | #4 保固提醒 | [#24](https://github.com/Jyunlion/interior_design/pull/24) | 已合併 |
+| 2026-12-10 | #5 漏洞檢查與 Go 1.26 升級 | [#25](https://github.com/Jyunlion/interior_design/pull/25) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

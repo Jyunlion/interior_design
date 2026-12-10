@@ -65,7 +65,7 @@ func (a *api) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // Secure follows COOKIE_SECURE so local http development can log in
 		Name:     sessionCookie,
 		Value:    token,
 		Path:     "/",
@@ -83,7 +83,8 @@ func (a *api) handleLogout(w http.ResponseWriter, r *http.Request) {
 			slog.Error("delete session", "error", err)
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.secureCookies, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, //nolint:gosec // Secure follows COOKIE_SECURE
+		HttpOnly: true, Secure: a.secureCookies, SameSite: http.SameSiteLaxMode})
 	writeJSON(w, http.StatusOK, meResponse{Authenticated: false})
 }
 
