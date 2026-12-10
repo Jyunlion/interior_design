@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"net/http"
+	"net/http/cookiejar"
 	"strings"
 	"testing"
 	"time"
@@ -66,4 +67,21 @@ func TestClientIPUsesLastForwardedEntry(t *testing.T) {
 	if got := clientIP(request); got != "2.2.2.2" {
 		t.Fatalf("clientIP = %q", got)
 	}
+}
+
+func TestLogoutAllEndsEverySession(t *testing.T) {
+	phone := newTestClient(t)
+	phone.login()
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	laptop := &testClient{t: t, server: phone.server, client: &http.Client{Jar: jar}, store: phone.store, clock: phone.clock}
+	laptop.login()
+	laptop.do(http.MethodGet, "/api/cases", nil, http.StatusOK, nil)
+
+	phone.do(http.MethodPost, "/api/auth/logout-all", nil, http.StatusOK, nil)
+	laptop.do(http.MethodGet, "/api/cases", nil, http.StatusUnauthorized, nil)
+	phone.do(http.MethodGet, "/api/cases", nil, http.StatusUnauthorized, nil)
+	phone.anonymous().do(http.MethodPost, "/api/auth/logout-all", nil, http.StatusUnauthorized, nil)
 }
