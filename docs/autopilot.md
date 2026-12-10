@@ -143,6 +143,7 @@
 | 2026-12-10 | #32 坪數項目帶入案件坪數 | [#54](https://github.com/Jyunlion/interior_design/pull/54) | 已合併 |
 | 2026-12-10 | #33 照片上傳前縮小（4032×3024、2.1 MB → 2400×1800、0.75 MB） | [#55](https://github.com/Jyunlion/interior_design/pull/55) | 已合併 |
 | 2026-12-10 | #34 照片縮圖（列表每張 746 KB → 80 KB） | [#56](https://github.com/Jyunlion/interior_design/pull/56) | 已合併 |
+| 2026-12-10 | 修正：舊照片縮圖依 EXIF 方向轉正 | [#57](https://github.com/Jyunlion/interior_design/pull/57) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
