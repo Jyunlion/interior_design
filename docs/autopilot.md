@@ -256,7 +256,7 @@
 | 2026-12-10 | #82 業主手寫簽名 | [#104](https://github.com/Jyunlion/interior_design/pull/104) | 已合併 |
 | 2026-12-10 | #83 業主從連結報修 | [#105](https://github.com/Jyunlion/interior_design/pull/105) | 已合併 |
 | 2026-12-10 | #84 圖面與合約檔案區 | [#106](https://github.com/Jyunlion/interior_design/pull/106) | 已合併 |
-| 2026-12-10 | #85 業主已讀紀錄 | #107 | 已合併 |
+| 2026-12-10 | #85 業主已讀紀錄 | [#107](https://github.com/Jyunlion/interior_design/pull/107) | 已合併 |
 
 ## 需要你處理
 - 發布到 `main` 後，正式站第一次打開首頁會出現「資料還沒備份過」的提醒，下載一次備份就會消失。
