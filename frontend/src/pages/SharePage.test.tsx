@@ -134,6 +134,21 @@ describe('SharePage', () => {
         payments: [],
         summary,
         upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
+        selections: [
+          {
+            id: 1,
+            caseId: 1,
+            location: '客浴',
+            item: '地磚',
+            spec: '冠軍 60x60 霧面灰',
+            note: '',
+            photoIds: [],
+            status: 'confirmed',
+            confirmedAt: '2026-12-09T02:00:00Z',
+            confirmedBy: '王先生',
+            createdAt: '2026-12-08T00:00:00Z',
+          },
+        ],
       },
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
@@ -141,6 +156,8 @@ describe('SharePage', () => {
 
     expect(await screen.findByRole('heading', { name: '接下來兩週進場' })).toBeInTheDocument()
     expect(screen.getByText('12/15（二）～12/16（三）')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '已確認的選材' })).toBeInTheDocument()
+    expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
   })
 
   it('shows the studio name and contacts when the designer filled them in', async () => {

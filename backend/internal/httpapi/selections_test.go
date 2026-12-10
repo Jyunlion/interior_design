@@ -92,6 +92,16 @@ func TestClientConfirmsMaterialSelections(t *testing.T) {
 	tc.do(http.MethodPost, listPath, store.SelectionInput{Item: "木皮", Spec: "白橡木"}, http.StatusCreated, nil)
 	client.do(http.MethodPost, confirmPath, map[string]string{"name": "林先生"}, http.StatusOK, nil)
 
+	var progressLink shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", c.ID), nil, http.StatusOK, &progressLink)
+	tc.do(http.MethodPost, listPath, store.SelectionInput{Item: "把手", Spec: "還在挑"}, http.StatusCreated, nil)
+	var progressView shareView
+	client.do(http.MethodGet, "/api/share/"+progressLink.Token, nil, http.StatusOK, &progressView)
+	if progressView.Progress == nil || len(progressView.Progress.Selections) != 3 {
+		t.Fatalf("progress selections = %+v", progressView.Progress)
+	}
+	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", progressLink.Token, sample.ID), nil, http.StatusOK, nil)
+
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", c.ID), nil, http.StatusOK, &c)
 	if c.Summary.SignedDocumentsCount != 2 {
 		t.Fatalf("signed documents = %d", c.Summary.SignedDocumentsCount)

@@ -66,6 +66,31 @@ function ProgressView({ token, progress }: { token: string; progress: NonNullabl
           </ul>
         </>
       )}
+      {progress.selections.length > 0 && (
+        <>
+          <h2>已確認的選材</h2>
+          <ul className="group">
+            {progress.selections.map((selection) => {
+              const title = [selection.location, selection.item].filter(Boolean).join('・')
+              return (
+                <li key={selection.id} className="group__item">
+                  <span className="group__title">{title}</span>
+                  <span>{selection.spec}</span>
+                  {selection.photoIds.length > 0 && (
+                    <div className="photo-grid">
+                      {selection.photoIds.map((id) => (
+                        <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+                          <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${title} 樣品照片`} loading="lazy" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
       <h2>施工日誌</h2>
       {progress.siteLogs.length === 0 && <p className="empty">尚無日誌。</p>}
       {progress.siteLogs.length > 0 && (
