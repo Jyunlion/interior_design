@@ -28,6 +28,7 @@ type Quote struct {
 	Discount    int64          `json:"discount"`
 	Total       int64          `json:"total"`
 	Items       []LineItemView `json:"items"`
+	SentAt      *time.Time     `json:"sentAt"`
 	ConfirmedAt *time.Time     `json:"confirmedAt"`
 	ConfirmedBy string         `json:"confirmedBy"`
 	ShareToken  string         `json:"shareToken"`
@@ -35,18 +36,19 @@ type Quote struct {
 	Terms       string         `json:"terms"`
 }
 
-const quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount`
+const quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at`
 
 func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 	var quote Quote
-	var confirmedAt sql.NullString
+	var confirmedAt, sentAt sql.NullString
 	var createdAt string
 	err := s.db.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, id).
-		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount)
+		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt)
 	if err != nil {
 		return Quote{}, notFoundIfNoRows(err)
 	}
 	quote.ConfirmedAt = parseTime(confirmedAt)
+	quote.SentAt = parseTime(sentAt)
 	quote.CreatedAt = mustParseTime(createdAt)
 	quote.Subtotal = quote.Total + quote.Discount
 	items, err := loadItems(ctx, s.db, ownerQuote, id)
@@ -209,6 +211,9 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 		if status == QuoteDraft {
 			if err := learnCatalog(ctx, tx, items, now); err != nil {
 				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ? WHERE id = ?`, now, id); err != nil {
+				return fmt.Errorf("record quote sent time: %w", err)
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ? WHERE id = ?`, QuoteSent, id); err != nil {

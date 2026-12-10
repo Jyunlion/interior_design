@@ -75,7 +75,9 @@ function QuoteView({ token, view, onUpdated }: UpdateProps & { view: ShareView }
   return (
     <section className="stack">
       <p className="row">
-        <span>第 {quote.version} 版</span>
+        <span>
+          第 {quote.version} 版・報價日期 {formatDate(quote.sentAt ?? quote.createdAt)}
+        </span>
         <StatusBadge status={quote.status} />
       </p>
       <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
@@ -117,7 +119,8 @@ function ChangeOrderView({ token, order, onUpdated }: UpdateProps & { order: Cha
       <h2>
         #{order.number} {order.title}
       </h2>
-      <p>
+      <p className="row">
+        <span className="muted">開立日期 {formatDate(order.sentAt ?? order.createdAt)}</span>
         <StatusBadge status={order.status} />
       </p>
       {order.reason && <p className="pre-wrap">{order.reason}</p>}

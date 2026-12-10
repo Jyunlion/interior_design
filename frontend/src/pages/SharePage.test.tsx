@@ -16,6 +16,7 @@ const quote: Quote = {
     { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 32500, unitPrice: 3800, brandModel: '', note: '', amount: 123500 },
     { trade: '油漆', name: '全室乳膠漆', unit: '坪', quantityMilli: 32500, unitPrice: 1200, brandModel: '', note: '', amount: 39000 },
   ],
+  sentAt: '2026-12-03T02:00:00Z',
   confirmedAt: null,
   confirmedBy: '',
   shareToken: 'abc',
@@ -157,6 +158,7 @@ describe('SharePage', () => {
     renderShare()
 
     expect(await screen.findByText('優惠折讓')).toBeInTheDocument()
+    expect(screen.getByText('第 1 版・報價日期 2026/12/3')).toBeInTheDocument()
     expect(screen.getByText('NT$ 162,500')).toBeInTheDocument()
     expect(screen.getByText('NT$ 160,000')).toBeInTheDocument()
   })
