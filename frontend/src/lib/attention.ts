@@ -1,11 +1,12 @@
 import type { Case } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import { formatMoney, todayInTaipei } from './format.ts'
+import { finishOverdueDays } from './plannedDates.ts'
 
 export const followUpDays = 3
 
 export type CaseFlag = { label: string; tone: 'danger' | 'attention' | 'info' }
 
-export function caseFlags(c: Case): CaseFlag[] {
+export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   const flags: CaseFlag[] = []
   const { summary } = c
   if (summary.overduePaymentsCount > 0) {
@@ -23,6 +24,10 @@ export function caseFlags(c: Case): CaseFlag[] {
   }
   if (summary.openPunchItems > 0) {
     flags.push({ label: `驗收缺失 ${summary.openPunchItems} 項`, tone: 'attention' })
+  }
+  const late = finishOverdueDays(c, today)
+  if (late > 0) {
+    flags.push({ label: `超過預計完工 ${late} 天`, tone: 'attention' })
   }
   if (summary.overdueTodos) {
     flags.push({ label: `待辦逾期 ${summary.overdueTodos} 項`, tone: 'attention' })

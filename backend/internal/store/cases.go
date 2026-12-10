@@ -21,6 +21,8 @@ type CaseInput struct {
 	Notes          string  `json:"notes"`
 	WarrantyStart  string  `json:"warrantyStart"`
 	WarrantyMonths int     `json:"warrantyMonths"`
+	StartOn        string  `json:"startOn"`
+	FinishOn       string  `json:"finishOn"`
 }
 
 type Case struct {
@@ -71,6 +73,19 @@ func (input CaseInput) normalized() (CaseInput, error) {
 			return input, fmt.Errorf("%w: warranty start must be YYYY-MM-DD", ErrInvalid)
 		}
 	}
+	input.StartOn = strings.TrimSpace(input.StartOn)
+	input.FinishOn = strings.TrimSpace(input.FinishOn)
+	for _, day := range []string{input.StartOn, input.FinishOn} {
+		if day == "" {
+			continue
+		}
+		if _, err := time.Parse(time.DateOnly, day); err != nil {
+			return input, fmt.Errorf("%w: planned dates must be YYYY-MM-DD", ErrInvalid)
+		}
+	}
+	if input.StartOn != "" && input.FinishOn != "" && input.FinishOn < input.StartOn {
+		return input, fmt.Errorf("%w: planned finish must not be before start", ErrInvalid)
+	}
 	if !input.NeedsPermit {
 		input.PermitStage = PermitNotSubmitted
 	}
@@ -95,7 +110,7 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months`
+const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on`
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
@@ -103,7 +118,7 @@ func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var createdAt, updatedAt string
 	var archivedAt, acceptedAt sql.NullString
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
-		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths}
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn}
 	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
 		return Case{}, err
@@ -124,10 +139,10 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 	now := s.timestamp()
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-		input.WarrantyStart, input.WarrantyMonths, now, now).Scan(&id)
+		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, now, now).Scan(&id)
 	if err != nil {
 		return Case{}, fmt.Errorf("insert case: %w", err)
 	}
@@ -141,10 +156,10 @@ func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput) (Case
 	}
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
-		 warranty_start = ?, warranty_months = ?, updated_at = ?
+		 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, updated_at = ?
 		 WHERE id = ?`,
 		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-		input.WarrantyStart, input.WarrantyMonths, s.timestamp(), id)
+		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, s.timestamp(), id)
 	if err != nil {
 		return Case{}, fmt.Errorf("update case: %w", err)
 	}

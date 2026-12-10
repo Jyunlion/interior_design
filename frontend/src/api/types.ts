@@ -23,6 +23,8 @@ export type CaseInput = {
   notes: string
   warrantyStart: string
   warrantyMonths: number
+  startOn: string
+  finishOn: string
 }
 
 export type Warranty = {
@@ -190,7 +192,7 @@ export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acc
 
 export type ShareView = {
   kind: ShareKind
-  case: { name: string; address: string; clientName: string }
+  case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string }
   quote?: Quote
   changeOrder?: ChangeOrder
   payment?: PaymentMilestone
