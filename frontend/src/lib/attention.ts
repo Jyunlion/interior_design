@@ -27,10 +27,30 @@ export function caseFlags(c: Case): CaseFlag[] {
   if (c.warranty?.status === 'expiring') {
     flags.push({ label: c.warranty.daysLeft === 0 ? '保固今天到期' : `保固 ${c.warranty.daysLeft} 天後到期`, tone: 'attention' })
   }
-  if (c.needsPermit) {
-    flags.push({ label: '需室內裝修許可', tone: 'info' })
+  const permit = permitFlag(c)
+  if (permit) {
+    flags.push(permit)
   }
   return flags
+}
+
+function permitFlag(c: Case): CaseFlag | null {
+  if (!c.needsPermit) {
+    return null
+  }
+  const stage = caseStage(c)
+  switch (c.permitStage) {
+    case '':
+    case 'reviewing':
+      if (stage === 'quoting') {
+        return { label: c.permitStage === '' ? '需室內裝修許可' : '裝修許可審查中', tone: 'info' }
+      }
+      return { label: '尚未取得裝修許可', tone: 'attention' }
+    case 'approved':
+      return stage === 'done' ? { label: '待申請竣工查驗', tone: 'attention' } : null
+    default:
+      return null
+  }
 }
 
 export function needsAttention(c: Case): boolean {

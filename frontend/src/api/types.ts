@@ -10,6 +10,8 @@ export type LineItem = {
 
 export type LineItemView = LineItem & { amount: number }
 
+export type PermitStage = '' | 'reviewing' | 'approved' | 'certified'
+
 export type CaseInput = {
   name: string
   clientName: string
@@ -17,6 +19,7 @@ export type CaseInput = {
   address: string
   areaPing: number
   needsPermit: boolean
+  permitStage: PermitStage
   notes: string
   warrantyStart: string
   warrantyMonths: number

@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, caseExportUrl, errorMessage } from '../api/client.ts'
-import type { Case, CaseInput } from '../api/types.ts'
+import type { Case, CaseInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { permitStages } from '../lib/permit.ts'
 
 const emptyCase: CaseInput = {
   name: '',
@@ -14,6 +15,7 @@ const emptyCase: CaseInput = {
   address: '',
   areaPing: 0,
   needsPermit: false,
+  permitStage: '',
   notes: '',
   warrantyStart: '',
   warrantyMonths: 12,
@@ -45,6 +47,7 @@ function CaseFormPage() {
           address: c.address,
           areaPing: c.areaPing,
           needsPermit: c.needsPermit,
+          permitStage: c.permitStage,
           notes: c.notes,
           warrantyStart: c.warrantyStart,
           warrantyMonths: c.warrantyMonths,
@@ -114,6 +117,18 @@ function CaseFormPage() {
           <input type="checkbox" checked={form.needsPermit} onChange={(e) => set('needsPermit', e.target.checked)} />
           需要申請室內裝修許可
         </label>
+        {form.needsPermit && (
+          <label className="field">
+            <span>許可進度</span>
+            <select className="input" value={form.permitStage} onChange={(e) => set('permitStage', e.target.value as PermitStage)}>
+              {permitStages.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <p className="hint">
           動到固著天花板、內部牆面、1.2 公尺以上固定隔屏或分間牆，且屬供公眾使用建築物或經認定的建築物時需申請（建築物室內裝修管理辦法第 2、3 條）。
         </p>

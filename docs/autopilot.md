@@ -49,6 +49,7 @@
 | 39 | 體驗 | 身為業主，我想要把報價、變更單與收據印出或存成 PDF 時版面乾淨，以便存檔或給家人看 | 中 | 低 | 已有（分享頁「列印／存成 PDF」與列印樣式，不另做） |
 | 40 | 功能 | 身為設計師，我想要修改或刪除打錯的施工日誌，以便業主進度連結上的紀錄正確 | 高 | 低 | 完成 |
 | 41 | 功能 | 身為剛開始用的設計師，我想要在項目庫先建好常用項目、行情變動時直接改單價，以便第一份報價就能從項目庫挑 | 高 | 低 | 完成 |
+| 42 | 功能 | 身為要辦室內裝修許可的設計師，我想要記錄許可進度，並在未取得施工許可就開工、完工還沒竣工查驗時被提醒，以便不違規施工 | 高 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -157,6 +158,7 @@
 | 2026-12-10 | #37 本週進度傳 LINE | [#60](https://github.com/Jyunlion/interior_design/pull/60) | 已合併 |
 | 2026-12-10 | #40 施工日誌可編輯與刪除 | [#61](https://github.com/Jyunlion/interior_design/pull/61) | 已合併 |
 | 2026-12-10 | #41 項目庫可新增與修改 | [#62](https://github.com/Jyunlion/interior_design/pull/62) | 已合併 |
+| 2026-12-10 | #42 室內裝修許可進度 | [#63](https://github.com/Jyunlion/interior_design/pull/63) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

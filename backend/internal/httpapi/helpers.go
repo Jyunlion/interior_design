@@ -41,6 +41,7 @@ func writeStoreError(w http.ResponseWriter, err error) {
 var messages = map[string]string{
 	"case name is required":                                   "請填寫案件名稱",
 	"area must not be negative":                               "坪數不可為負數",
+	"unknown permit stage":                                    "裝修許可進度不正確",
 	"name and unit are required":                              "請填寫項目名稱與單位",
 	"unit price must not be negative":                         "單價不可為負數",
 	"catalog item already exists":                             "項目庫已有相同項目",
