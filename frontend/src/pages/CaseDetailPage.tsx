@@ -12,23 +12,14 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
+import { type CaseTabKey, caseTabParam, caseTabs, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 
-const tabs = [
-  { key: 'quotes', label: '報價' },
-  { key: 'changes', label: '變更單' },
-  { key: 'payments', label: '請款' },
-  { key: 'schedule', label: '排程' },
-  { key: 'logs', label: '日誌' },
-  { key: 'punch', label: '驗收' },
-] as const
-
-type TabKey = (typeof tabs)[number]['key']
 
 function mapUrl(address: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
 }
 
-function tabDot(caseData: Case, key: TabKey): string | null {
+function tabDot(caseData: Case, key: CaseTabKey): string | null {
   if (key === 'changes' && caseData.summary.pendingChangeTotal !== 0) {
     return 'tabs__dot'
   }
@@ -59,7 +50,7 @@ function WarrantyLine({ warranty }: { warranty: Warranty }) {
 function CaseDetailPage() {
   const caseId = Number(useParams().caseId)
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = (tabs.find((t) => t.key === searchParams.get('tab'))?.key ?? 'quotes') as TabKey
+  const { tab, siteView } = resolveCaseTab(searchParams.get('tab'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
 
@@ -129,7 +120,7 @@ function CaseDetailPage() {
         {caseData.needsPermit && <p className="notice">此案需申請室內裝修許可，請確認已取得施工許可再開工。</p>}
       </section>
       <nav className="tabs" role="tablist">
-        {tabs.map((t) => {
+        {caseTabs.map((t) => {
           const dot = tabDot(caseData, t.key)
           return (
             <button
@@ -138,7 +129,7 @@ function CaseDetailPage() {
               role="tab"
               aria-selected={tab === t.key}
               className={`tabs__tab${tab === t.key ? ' tabs__tab--active' : ''}`}
-              onClick={() => setSearchParams({ tab: t.key }, { replace: true })}
+              onClick={() => setSearchParams({ tab: caseTabParam(t.key) }, { replace: true })}
             >
               {t.label}
               {dot && <span className={dot} aria-label="需要處理" />}
@@ -149,8 +140,24 @@ function CaseDetailPage() {
       {tab === 'quotes' && <QuotesTab caseData={caseData} />}
       {tab === 'changes' && <ChangeOrdersTab caseData={caseData} />}
       {tab === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
-      {tab === 'schedule' && <ScheduleTab caseData={caseData} />}
-      {tab === 'logs' && <SiteLogsTab caseData={caseData} />}
+      {tab === 'site' && (
+        <>
+          <div className="segmented" role="group" aria-label="工地">
+            {siteViews.map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                aria-pressed={siteView === v.key}
+                className={`segmented__option${siteView === v.key ? ' segmented__option--active' : ''}`}
+                onClick={() => setSearchParams({ tab: v.key }, { replace: true })}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+          {siteView === 'logs' ? <SiteLogsTab caseData={caseData} /> : <ScheduleTab caseData={caseData} />}
+        </>
+      )}
       {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}
     </main>
   )
