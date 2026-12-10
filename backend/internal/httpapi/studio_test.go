@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -52,4 +53,29 @@ func TestStudioProfileValidation(t *testing.T) {
 		long[i] = '設'
 	}
 	tc.do(http.MethodPut, "/api/studio", store.Studio{Name: string(long)}, http.StatusBadRequest, nil)
+}
+
+func TestBankAccountOnlyOnPaymentLinks(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(100000)
+	milestones := tc.setMilestones(caseID, 100000)
+	var requested store.PaymentMilestone
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", milestones[0].ID), nil, http.StatusOK, &requested)
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
+	bank := store.Studio{Name: "木與光設計", BankName: "台灣銀行 信義分行", BankAccount: "123-456-789012", AccountName: "木與光設計有限公司"}
+	tc.do(http.MethodPut, "/api/studio", bank, http.StatusOK, nil)
+
+	var paymentView shareView
+	tc.anonymous().do(http.MethodGet, "/api/share/"+requested.ShareToken, nil, http.StatusOK, &paymentView)
+	if paymentView.Studio == nil || *paymentView.Studio != bank {
+		t.Errorf("payment studio = %+v, want bank account included", paymentView.Studio)
+	}
+	var progressView shareView
+	tc.anonymous().do(http.MethodGet, "/api/share/"+progress.Token, nil, http.StatusOK, &progressView)
+	if progressView.Studio == nil || *progressView.Studio != (store.Studio{Name: "木與光設計"}) {
+		t.Errorf("progress studio = %+v, want no bank account", progressView.Studio)
+	}
+	tc.do(http.MethodPut, "/api/studio", store.Studio{BankAccount: strings.Repeat("1", 31)}, http.StatusBadRequest, nil)
 }

@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router'
 import { api, errorMessage, sharePhotoUrl } from '../api/client.ts'
-import type { ChangeOrder, PaymentMilestone, ShareView } from '../api/types.ts'
+import type { ChangeOrder, PaymentMilestone, ShareView, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import AdjustmentList from '../components/AdjustmentList.tsx'
+import BankAccount from '../components/BankAccount.tsx'
 import Money from '../components/Money.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -55,7 +56,7 @@ function SharePage() {
       {view.kind === 'change_order' && view.changeOrder && (
         <ChangeOrderView token={token} order={view.changeOrder} onUpdated={setView} />
       )}
-      {view.kind === 'payment' && view.payment && <PaymentView payment={view.payment} />}
+      {view.kind === 'payment' && view.payment && <PaymentView payment={view.payment} studio={view.studio} />}
       {view.kind === 'progress' && view.progress && <ProgressView token={token} progress={view.progress} />}
       {view.kind === 'acceptance' && view.acceptance && (
         <AcceptanceView token={token} acceptance={view.acceptance} onUpdated={setView} />
@@ -171,7 +172,7 @@ function ChangeOrderView({ token, order, onUpdated }: UpdateProps & { order: Cha
   )
 }
 
-function PaymentView({ payment }: { payment: PaymentMilestone }) {
+function PaymentView({ payment, studio }: { payment: PaymentMilestone; studio?: Studio }) {
   return (
     <section className="stack">
       <div className="card stack">
@@ -186,7 +187,7 @@ function PaymentView({ payment }: { payment: PaymentMilestone }) {
         {payment.requestedAt && <p className="muted">請款日 {formatDate(payment.requestedAt)}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
       </div>
-      <p className="hint">匯款資訊請以設計師在 LINE 提供的帳號為準。</p>
+      {payment.status !== 'paid' && <BankAccount studio={studio} />}
     </section>
   )
 }
