@@ -104,6 +104,14 @@ export type PaymentMilestone = {
   paidAmount: number
   status: PaymentStatus
   shareToken: string
+  adjustments: PaymentAdjustment[]
+}
+
+export type PaymentAdjustment = {
+  changeOrderId: number
+  changeOrderNumber: number
+  changeOrderTitle: string
+  amount: number
 }
 
 export type MilestoneInput = { name: string; amount: number }

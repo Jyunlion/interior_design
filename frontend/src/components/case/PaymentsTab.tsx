@@ -4,6 +4,7 @@ import type { Case, MilestoneInput, PaymentMilestone, Payments } from '../../api
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
+import AdjustmentList from '../AdjustmentList.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -39,6 +40,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const billingStarted = milestones.some((m) => m.requestedAt !== null)
   const draftTotal = drafts.reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
   const nextPending = milestones.find((m) => m.status === 'pending')
+  const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
+  const unbilled = caseData.summary.contractTotal - milestoneTotal
   const refresh = () => {
     load()
     onChanged()
@@ -122,6 +125,12 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           ))}
         </ol>
       )}
+      {milestones.length > 0 && <p className="hint">業主簽認的變更單會自動加到下一期尚未請款的款項；追減從最後幾期扣除。</p>}
+      {milestones.length > 0 && unbilled !== 0 && (
+        <p className="notice notice--warning" role="status">
+          付款節點合計 {formatMoney(milestoneTotal)}，與合約金額差 {formatMoney(unbilled)}，請與業主確認差額怎麼處理。
+        </p>
+      )}
       {nextPending && (
         <ActionBar>
           <button type="button" className="button button--primary" onClick={() => requestPayment(nextPending)}>
@@ -178,6 +187,7 @@ function MilestoneRow({ caseData, milestone, onChanged, onError }: RowProps) {
               : milestone.requestedAt && `${formatDate(milestone.requestedAt)} 請款`}
           </span>
         </div>
+        <AdjustmentList adjustments={milestone.adjustments} />
         {milestone.status !== 'paid' && !paying && (
           <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
             記錄收款
