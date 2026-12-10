@@ -397,3 +397,5 @@ export type Todo = TodoInput & {
   doneAt: string | null
   createdAt: string
 }
+
+export type BackupStatus = { lastExportAt: string | null; due: boolean }

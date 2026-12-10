@@ -1,4 +1,5 @@
 import type {
+  BackupStatus,
   Activity,
   Case,
   CaseInput,
@@ -83,6 +84,7 @@ export const api = {
 
   listActivity: () => request<Activity[]>('GET', '/activity'),
   receivables: () => request<ReceivablesOverview>('GET', '/receivables'),
+  backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
   getStudio: () => request<Studio>('GET', '/studio'),
   saveStudio: (studio: Studio) => request<Studio>('PUT', '/studio', studio),
   listCases: (archived = false) => request<Case[]>('GET', archived ? '/cases?archived=true' : '/cases'),

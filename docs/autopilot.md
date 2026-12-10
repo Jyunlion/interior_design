@@ -85,6 +85,7 @@
 | 75 | 功能 | 身為設計師，我想要報價改到一半還沒按儲存時自動暫存在手機，以便切去 LINE 回訊息後回來不會整頁重打 | 高 | 低 | 完成 |
 | 76 | 功能 | 身為設計師，我想要在工地開的新變更單還沒存之前也自動暫存，以便拍照、跟業主講話中斷後回來還在 | 中 | 低 | 完成 |
 | 77 | 功能 | 身為設計師，我想要記下合約的預計開工、完工日，超過還沒驗收時提醒我，業主在報價與進度連結也看得到，以便工期管理與溝通有依據 | 高 | 中 | 完成 |
+| 78 | 功能 | 身為設計師，我想要太久沒備份且有新資料時首頁提醒我下載備份，以便免費資料庫出狀況時不會失去所有案件紀錄 | 高 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -230,6 +231,7 @@
 | 2026-12-10 | #75 報價未儲存修改本機暫存 | [#96](https://github.com/Jyunlion/interior_design/pull/96) | 已合併 |
 | 2026-12-10 | #76 新變更單本機暫存 | [#97](https://github.com/Jyunlion/interior_design/pull/97) | 已合併 |
 | 2026-12-10 | #77 預計開工／完工日 | [#98](https://github.com/Jyunlion/interior_design/pull/98) | 已合併 |
+| 2026-12-10 | #78 備份提醒 | [#99](https://github.com/Jyunlion/interior_design/pull/99) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
