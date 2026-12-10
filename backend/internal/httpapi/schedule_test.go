@@ -60,3 +60,29 @@ func TestCrewScheduleAcrossCases(t *testing.T) {
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", office.ID), nil, http.StatusNoContent, nil)
 	tc.anonymous().do(http.MethodGet, "/api/schedule?from=2026-12-01&to=2026-12-31", nil, http.StatusUnauthorized, nil)
 }
+
+func TestProgressLinkShowsUpcomingTradesWithoutCrewDetails(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	var c store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "王宅"}, http.StatusCreated, &c)
+	for _, input := range []store.CrewAssignmentInput{
+		{Trade: "拆除", StartsOn: "2026-11-20", EndsOn: "2026-11-22"},
+		{Trade: "水電", CrewName: "阿明", CrewPhone: "0912345678", StartsOn: "2026-11-30", EndsOn: "2026-12-02"},
+		{Trade: "泥作", StartsOn: "2026-12-15"},
+		{Trade: "木作", StartsOn: "2026-12-16"},
+	} {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", c.ID), input, http.StatusCreated, nil)
+	}
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", c.ID), nil, http.StatusOK, &link)
+	var view shareView
+	tc.anonymous().do(http.MethodGet, "/api/share/"+link.Token, nil, http.StatusOK, &view)
+	got := []string{}
+	for _, item := range view.Progress.Upcoming {
+		got = append(got, item.Trade)
+	}
+	if fmt.Sprint(got) != "[水電 泥作]" {
+		t.Fatalf("upcoming = %+v", view.Progress.Upcoming)
+	}
+}

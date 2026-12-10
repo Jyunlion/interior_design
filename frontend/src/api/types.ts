@@ -183,6 +183,7 @@ export type ShareView = {
     changeOrders: ChangeOrder[]
     payments: PaymentMilestone[]
     summary: CaseSummary
+    upcoming: { trade: string; startsOn: string; endsOn: string }[]
   }
   acceptance?: {
     items: PunchItem[]

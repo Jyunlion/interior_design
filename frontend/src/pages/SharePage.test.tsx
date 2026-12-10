@@ -103,4 +103,35 @@ describe('SharePage', () => {
 
     expect(await screen.findByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
   })
+
+  it('shows trades coming on site in the next two weeks on the progress link', async () => {
+    const summary = {
+      confirmedQuoteTotal: 0,
+      approvedChangeTotal: 0,
+      pendingChangeTotal: 0,
+      contractTotal: 0,
+      changeOrderPercent: 0,
+      changeOrderWarning: false,
+      paidTotal: 0,
+      overduePaymentsCount: 0,
+      signedDocumentsCount: 0,
+      openPunchItems: 0,
+    }
+    const view: ShareView = {
+      kind: 'progress',
+      case: sentView.case,
+      progress: {
+        siteLogs: [],
+        changeOrders: [],
+        payments: [],
+        summary,
+        upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByRole('heading', { name: '接下來兩週進場' })).toBeInTheDocument()
+    expect(screen.getByText('12/15（二）～12/16（三）')).toBeInTheDocument()
+  })
 })

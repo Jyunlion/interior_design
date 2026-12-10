@@ -20,7 +20,16 @@ type shareProgress struct {
 	ChangeOrders []store.ChangeOrder      `json:"changeOrders"`
 	Payments     []store.PaymentMilestone `json:"payments"`
 	Summary      store.CaseSummary        `json:"summary"`
+	Upcoming     []shareScheduleItem      `json:"upcoming"`
 }
+
+type shareScheduleItem struct {
+	Trade    string `json:"trade"`
+	StartsOn string `json:"startsOn"`
+	EndsOn   string `json:"endsOn"`
+}
+
+const progressScheduleDays = 14
 
 type shareView struct {
 	Kind        store.ShareKind         `json:"kind"`
@@ -129,7 +138,28 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary}, nil
+	upcoming, err := a.upcomingSchedule(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming}, nil
+}
+
+func (a *api) upcomingSchedule(ctx context.Context, caseID int64) ([]shareScheduleItem, error) {
+	assignments, err := a.store.ListCaseSchedule(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	today := a.store.Now().In(taipei)
+	from := today.Format(time.DateOnly)
+	to := today.AddDate(0, 0, progressScheduleDays).Format(time.DateOnly)
+	items := []shareScheduleItem{}
+	for _, assignment := range assignments {
+		if assignment.EndsOn >= from && assignment.StartsOn <= to {
+			items = append(items, shareScheduleItem{Trade: assignment.Trade, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn})
+		}
+	}
+	return items, nil
 }
 
 func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
