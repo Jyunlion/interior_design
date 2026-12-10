@@ -12,6 +12,7 @@ func (a *api) registerExpenses(mux *http.ServeMux) {
 		"POST /api/cases/{id}/expenses": a.createExpense,
 		"PUT /api/expenses/{id}":        a.updateExpense,
 		"DELETE /api/expenses/{id}":     a.deleteExpense,
+		"POST /api/expenses/paid":       a.markExpensesPaid,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -63,4 +64,21 @@ func (a *api) deleteExpense(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type markExpensesPaidRequest struct {
+	IDs []int64 `json:"ids"`
+}
+
+type markExpensesPaidResponse struct {
+	Updated int64 `json:"updated"`
+}
+
+func (a *api) markExpensesPaid(w http.ResponseWriter, r *http.Request) {
+	var request markExpensesPaidRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	updated, err := a.store.MarkExpensesPaid(r.Context(), request.IDs)
+	respond(w, http.StatusOK, markExpensesPaidResponse{Updated: updated}, err)
 }

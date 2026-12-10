@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
 import type { ReceivablesOverview } from '../api/types.ts'
@@ -7,7 +7,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { grossMargin, payableMessage, payablesByPayee } from '../lib/expenses.ts'
+import { grossMargin, payableMessage, payablesByPayee, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { formatDate } from '../lib/format.ts'
 
@@ -84,16 +84,71 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
   )
 }
 
+function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise<void> }) {
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  if (confirming) {
+    return (
+      <div className="stack">
+        <p>
+          確定已付給{dues.payee}共 <Money amount={dues.total} />（{dues.items.length} 筆）？
+        </p>
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={() => setConfirming(false)}>
+            取消
+          </button>
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              await onPaid()
+              setBusy(false)
+              setConfirming(false)
+            }}
+          >
+            確定已付
+          </button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="button-row">
+      <a className="button button--line button--small" href={lineShareUrl(payableMessage(dues))} target="_blank" rel="noreferrer">
+        傳對帳明細給{dues.payee}
+      </a>
+      <button type="button" className="button button--secondary button--small" onClick={() => setConfirming(true)}>
+        全部標記已付
+      </button>
+    </div>
+  )
+}
+
 function ReceivablesPage() {
   const [overview, setOverview] = useState<ReceivablesOverview | null>(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api
       .receivables()
       .then(setOverview)
       .catch((failure) => setError(errorMessage(failure)))
   }, [])
+
+  useEffect(load, [load])
+
+  async function markPaid(ids: number[]) {
+    try {
+      await api.markExpensesPaid(ids)
+      setError('')
+      load()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
 
   return (
     <main className="page page--with-bar">
@@ -161,9 +216,7 @@ function ReceivablesPage() {
                       </li>
                     ))}
                   </ul>
-                  <a className="button button--line button--small" href={lineShareUrl(payableMessage(dues))} target="_blank" rel="noreferrer">
-                    傳對帳明細給{dues.payee}
-                  </a>
+                  <PayeeActions dues={dues} onPaid={() => markPaid(dues.items.map((item) => item.expenseId))} />
                 </div>
               ))}
             </section>

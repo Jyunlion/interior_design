@@ -43,6 +43,7 @@ var messages = map[string]string{
 	"todo title is too long":                                  "待辦事項最多 200 字",
 	"todo due date must be YYYY-MM-DD":                        "到期日格式錯誤",
 	"choose exactly one option for each item":                 "每個有多個選項的項目請選一個",
+	"choose between 1 and 500 expenses":                       "請選擇 1 到 500 筆支出",
 	"month must be YYYY-MM":                                   "月份格式錯誤",
 	"case name is required":                                   "請填寫案件名稱",
 	"area must not be negative":                               "坪數不可為負數",

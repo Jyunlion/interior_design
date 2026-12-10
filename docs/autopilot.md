@@ -77,6 +77,7 @@
 | 67 | 功能 | 身為設計師，我想要一頁看到所有案件接下來兩週每天哪些工班進場，以便安排巡場與發現撞期 | 中 | 低 | 完成 |
 | 68 | 品質 | 身為維護者，我想要 design.md 記下近期新增元件的慣例，以便之後的畫面一致 | 低 | 低 | 完成 |
 | 69 | 功能 | 身為設計師，我想要一鍵把開工前、完工前的常用清單（管委會申請、保護工程、退保證金…）加到案件待辦，以便每案不漏步驟 | 中 | 低 | 完成 |
+| 70 | 功能 | 身為設計師，我想要付完某位師傅的款後一次把他所有應付款標記已付，以便不用逐案點 | 中 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -214,6 +215,7 @@
 | 2026-12-10 | #67 兩週工班行程頁 | [#88](https://github.com/Jyunlion/interior_design/pull/88) | 已合併 |
 | 2026-12-10 | #68 design.md 補新元件慣例 | [#89](https://github.com/Jyunlion/interior_design/pull/89) | 已合併 |
 | 2026-12-10 | #69 待辦常用清單 | [#90](https://github.com/Jyunlion/interior_design/pull/90) | 已合併 |
+| 2026-12-10 | #70 依對象一次標記已付 | [#91](https://github.com/Jyunlion/interior_design/pull/91) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
