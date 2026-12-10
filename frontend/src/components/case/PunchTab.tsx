@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
+import SignatureImage from '../SignatureImage.tsx'
 import type { Case, PunchItem, PunchItemInput } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { openItemsByTrade, punchMessage } from '../../lib/punch.ts'
@@ -60,9 +61,12 @@ function PunchTab({ caseData, onChanged }: Props) {
     <section className="stack">
       <ErrorText message={error} />
       {caseData.acceptedAt ? (
-        <p className="notice">
-          {caseData.acceptedBy} 已於 {formatDateTime(caseData.acceptedAt)} 簽認驗收完成
-        </p>
+        <>
+          <p className="notice">
+            {caseData.acceptedBy} 已於 {formatDateTime(caseData.acceptedAt)} 簽認驗收完成
+          </p>
+          {caseData.acceptanceSigned && <SignatureImage src={signatureUrl('acceptance', caseData.id)} name={caseData.acceptedBy} />}
+        </>
       ) : (
         loaded && (
           <p className="hint">

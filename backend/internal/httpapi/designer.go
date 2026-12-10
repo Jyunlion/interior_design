@@ -91,6 +91,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/site-logs/{id}":            a.deleteSiteLog,
 		"POST /api/cases/{id}/photos":           a.uploadPhoto,
 		"GET /api/photos/{id}":                  a.getPhoto,
+		"GET /api/signatures/{kind}/{id}":       a.getSignature,
 		"POST /api/cases/{id}/progress-link":    a.progressLink,
 		"DELETE /api/share-links/{token}":       a.revokeShareLink,
 	}

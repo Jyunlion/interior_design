@@ -22,6 +22,7 @@ const quote: Quote = {
   shareToken: 'abc',
   createdAt: '2026-12-01T00:00:00Z',
   terms: '本報價未含 5% 營業稅',
+  signed: false,
 }
 
 const sentView: ShareView = { kind: 'quote', case: { name: '王先生 信義區住宅', address: '', clientName: '王先生' }, quote }
@@ -43,14 +44,17 @@ function renderShare() {
 describe('SharePage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lets the client confirm a quote with their name', async () => {
+  it('lets the client confirm a quote with their name and handwritten signature', async () => {
+    const context = { scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn() }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,c2ln')
     const confirmed: ShareView = {
       ...sentView,
-      quote: { ...quote, status: 'confirmed', confirmedBy: '王大明', confirmedAt: '2026-12-02T03:00:00Z' },
+      quote: { ...quote, status: 'confirmed', confirmedBy: '王大明', confirmedAt: '2026-12-02T03:00:00Z', signed: true },
     }
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/confirm')) {
-        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明' })
+        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明', signature: 'data:image/png;base64,c2ln' })
         return Promise.resolve(jsonResponse(confirmed))
       }
       return Promise.resolve(jsonResponse(sentView))
@@ -65,7 +69,16 @@ describe('SharePage', () => {
 
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
     fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('請在框內簽名')
+
+    const pad = screen.getByRole('img', { name: '簽名區' })
+    fireEvent.pointerDown(pad, { clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(pad, { clientX: 40, clientY: 20 })
+    fireEvent.pointerUp(pad)
+    fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
     expect(await screen.findByText(/王大明 已於/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '王大明 的簽名' })).toHaveAttribute('src', '/api/share/abc/signature')
+    vi.restoreAllMocks()
   })
 
   it('explains an expired link', async () => {
@@ -92,7 +105,7 @@ describe('SharePage', () => {
     const openView: ShareView = {
       kind: 'acceptance',
       case: sentView.case,
-      acceptance: { items: [item], acceptedAt: null, acceptedBy: '' },
+      acceptance: { items: [item], acceptedAt: null, acceptedBy: '', signed: false },
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(openView))))
     renderShare()
@@ -102,7 +115,7 @@ describe('SharePage', () => {
   })
 
   it('shows the acceptance form when nothing is left to fix', async () => {
-    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items: [], acceptedAt: null, acceptedBy: '' } }
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items: [], acceptedAt: null, acceptedBy: '', signed: false } }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
     renderShare()
 
@@ -231,6 +244,7 @@ describe('SharePage', () => {
       rejectReason: '',
       shareToken: 'abc',
       createdAt: '2026-12-05T02:00:00Z',
+      signed: false,
     }
     const view: ShareView = { kind: 'change_order', case: sentView.case, changeOrder: order, contract: { quoteTotal: 1000000, otherApprovedChange: 50000 } }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))

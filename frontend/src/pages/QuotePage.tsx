@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api, errorMessage, signatureUrl } from '../api/client.ts'
+import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -157,6 +158,7 @@ function QuotePage() {
               : '等業主在 LINE 點連結確認'}
         </span>
       </p>
+      {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
       <ErrorText message={error} />
       {notice && <p className="notice">{notice}</p>}
       {restoredAt && (

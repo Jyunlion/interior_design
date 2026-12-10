@@ -200,6 +200,9 @@ func (s *Store) AcceptCase(ctx context.Context, caseID int64, by Requester) erro
 	if name == "" {
 		return fmt.Errorf("%w: name is required", ErrInvalid)
 	}
+	if err := validateSignature(by.Signature); err != nil {
+		return err
+	}
 	return s.inTx(ctx, func(tx *Tx) error {
 		var accepted bool
 		err := tx.QueryRowContext(ctx, `SELECT accepted_at IS NOT NULL FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&accepted)
@@ -224,7 +227,7 @@ func (s *Store) AcceptCase(ctx context.Context, caseID int64, by Requester) erro
 		if err != nil {
 			return fmt.Errorf("accept case: %w", err)
 		}
-		return nil
+		return saveSignature(ctx, tx, SignAcceptance, caseID, caseID, by.Signature, now)
 	})
 }
 

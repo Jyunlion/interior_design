@@ -96,7 +96,7 @@ function SelectionsView({ token, selections, onUpdated }: UpdateProps & { select
           label={`確認這 ${groups.length} 項選材`}
           hint="確認後師傅會照這些品牌、型號、色號施作；之後要更換，設計師會另外新增一筆請您確認，可能需要追加費用。"
           blocker={unpicked > 0 ? `還有 ${unpicked} 項要從選項中選一個。` : ''}
-          onConfirm={(name) => api.confirmShare(token, name, choiceGroups.length > 0 ? Object.values(picks) : undefined)}
+          onConfirm={(name) => api.confirmShare(token, name, choiceGroups.length > 0 ? { choices: Object.values(picks) } : {})}
           onUpdated={onUpdated}
         />
       )}

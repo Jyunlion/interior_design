@@ -28,12 +28,13 @@ type CaseInput struct {
 type Case struct {
 	ID int64 `json:"id"`
 	CaseInput
-	CreatedAt  time.Time        `json:"createdAt"`
-	UpdatedAt  time.Time        `json:"updatedAt"`
-	ArchivedAt *time.Time       `json:"archivedAt"`
-	AcceptedAt *time.Time       `json:"acceptedAt"`
-	AcceptedBy string           `json:"acceptedBy"`
-	Warranty   *domain.Warranty `json:"warranty"`
+	CreatedAt        time.Time        `json:"createdAt"`
+	UpdatedAt        time.Time        `json:"updatedAt"`
+	ArchivedAt       *time.Time       `json:"archivedAt"`
+	AcceptedAt       *time.Time       `json:"acceptedAt"`
+	AcceptedBy       string           `json:"acceptedBy"`
+	AcceptanceSigned bool             `json:"acceptanceSigned"`
+	Warranty         *domain.Warranty `json:"warranty"`
 }
 
 type CaseSummary struct {
@@ -110,7 +111,7 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on`
+var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, ` + signedExpr(SignAcceptance, "cases")
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
@@ -118,7 +119,7 @@ func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var createdAt, updatedAt string
 	var archivedAt, acceptedAt sql.NullString
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
-		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn}
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.AcceptanceSigned}
 	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
 		return Case{}, err

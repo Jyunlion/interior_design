@@ -1,4 +1,5 @@
-import { api, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
+import SignatureImage from '../SignatureImage.tsx'
 import type { ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ConfirmForm from './ConfirmForm.tsx'
@@ -37,16 +38,20 @@ function AcceptanceView({ token, acceptance, onUpdated }: UpdateProps & { accept
         ))}
       </ul>
       {acceptance.acceptedAt ? (
-        <p className="notice">
-          {acceptance.acceptedBy} 已於 {formatDateTime(acceptance.acceptedAt)} 簽認驗收完成
-        </p>
+        <>
+          <p className="notice">
+            {acceptance.acceptedBy} 已於 {formatDateTime(acceptance.acceptedAt)} 簽認驗收完成
+          </p>
+          {acceptance.signed && <SignatureImage src={shareSignatureUrl(token)} name={acceptance.acceptedBy} />}
+        </>
       ) : open.length > 0 ? (
         <p className="hint">還有 {open.length} 項待改善，全部完成後可以在這裡簽認驗收。</p>
       ) : (
         <ConfirmForm
           label="我確認驗收完成"
           hint="確認後代表您已檢查完工狀況並同意點交，保固期從今天開始計算。"
-          onConfirm={(name) => api.confirmShare(token, name)}
+          requireSignature
+          onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
           onUpdated={onUpdated}
         />
       )}

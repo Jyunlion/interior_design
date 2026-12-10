@@ -59,6 +59,7 @@ export type Case = CaseInput & {
   archivedAt: string | null
   acceptedAt: string | null
   acceptedBy: string
+  acceptanceSigned: boolean
   warranty: Warranty | null
   summary: CaseSummary
 }
@@ -93,6 +94,7 @@ export type Quote = {
   shareToken: string
   createdAt: string
   terms: string
+  signed: boolean
 }
 
 export type ChangeOrderStatus = 'draft' | 'sent' | 'approved' | 'rejected'
@@ -113,6 +115,7 @@ export type ChangeOrder = {
   rejectReason: string
   shareToken: string
   createdAt: string
+  signed: boolean
 }
 
 export type ChangeOrderInput = {
@@ -209,6 +212,7 @@ export type ShareView = {
     items: PunchItem[]
     acceptedAt: string | null
     acceptedBy: string
+    signed: boolean
   }
   selections?: Selection[]
   studio?: Studio

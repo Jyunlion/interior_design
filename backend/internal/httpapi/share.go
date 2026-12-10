@@ -57,11 +57,13 @@ type shareAcceptance struct {
 	Items      []store.PunchItem `json:"items"`
 	AcceptedAt *time.Time        `json:"acceptedAt"`
 	AcceptedBy string            `json:"acceptedBy"`
+	Signed     bool              `json:"signed"`
 }
 
 type confirmRequest struct {
-	Name    string  `json:"name"`
-	Choices []int64 `json:"choices"`
+	Name      string  `json:"name"`
+	Choices   []int64 `json:"choices"`
+	Signature string  `json:"signature"`
 }
 
 type rejectRequest struct {
@@ -74,6 +76,7 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/confirm", a.confirmShare)
 	mux.HandleFunc("POST /api/share/{token}/reject", a.rejectShare)
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
+	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
 }
 
 func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, bool) {
@@ -135,7 +138,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareAcceptance:
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
-		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}
+		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned}
 		return view, err
 	case store.ShareSelections:
 		view.Selections, err = a.store.ListSelections(ctx, link.CaseID)
@@ -242,6 +245,7 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by := requester(r, request.Name)
+	by.Signature = request.Signature
 	var err error
 	switch link.Kind {
 	case store.ShareQuote:
