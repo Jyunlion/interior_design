@@ -106,6 +106,15 @@ describe('ChangeOrderPage new order draft', () => {
     expect(bodies[0]).toMatchObject({ title: '追加壁磚', extraDays: 7, replyDays: 3 })
   })
 
+  it('shows the estimated margin of the restored items', () => {
+    vi.stubGlobal('fetch', vi.fn(() => respond({ id: 7, name: '王宅', clientName: '' })))
+    const item = { key: 'x', trade: '泥作', name: '壁磚', unit: '坪', quantity: '2', unitPrice: '4500', unitCost: '3800', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '追加壁磚', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    expect(screen.getByText('預估毛利（15.6%）')).toBeInTheDocument()
+    expect(screen.getByText('預估毛利低於 20%，送出前再確認一次單價。')).toBeInTheDocument()
+  })
+
   it('starts over when the restored draft is discarded', () => {
     vi.stubGlobal('fetch', vi.fn(() => respond({ id: 7, name: '王宅', clientName: '' })))
     localStorage.setItem(
