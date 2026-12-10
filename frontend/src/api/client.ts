@@ -161,6 +161,10 @@ export function photoUrl(id: number): string {
   return `/api/photos/${id}`
 }
 
+export function thumbUrl(url: string): string {
+  return `${url}?size=thumb`
+}
+
 export function sharePhotoUrl(token: string, id: number): string {
   return `/api/share/${encodeURIComponent(token)}/photos/${id}`
 }

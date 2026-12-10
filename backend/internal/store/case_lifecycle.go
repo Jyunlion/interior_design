@@ -74,8 +74,10 @@ func (s *Store) DeleteCase(ctx context.Context, id int64) error {
 		return err
 	}
 	for _, name := range fileNames {
-		if err := s.photos.Delete(ctx, name); err != nil {
-			slog.Warn("delete photo file", "case", id, "file", name, "error", err)
+		for _, file := range []string{name, thumbName(name)} {
+			if err := s.photos.Delete(ctx, file); err != nil {
+				slog.Warn("delete photo file", "case", id, "file", file, "error", err)
+			}
 		}
 	}
 	return nil

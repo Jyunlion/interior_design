@@ -1,4 +1,4 @@
-import { sharePhotoUrl } from '../../api/client.ts'
+import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -77,7 +77,9 @@ function ProgressView({ token, progress }: { token: string; progress: NonNullabl
               {log.photoIds.length > 0 && (
                 <div className="photo-grid">
                   {log.photoIds.map((id) => (
-                    <img key={id} src={sharePhotoUrl(token, id)} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                    <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                    </a>
                   ))}
                 </div>
               )}

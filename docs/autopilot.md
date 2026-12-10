@@ -41,6 +41,7 @@
 | 31 | 體驗 | 身為在工地出報價的設計師，我想要從項目庫一次連續加入多項，以便不用每加一項就重開一次 | 高 | 低 | 完成 |
 | 32 | 體驗 | 身為設計師，我想要以「坪」計價的項目先帶入案件坪數，以便全室油漆、地板這類項目不用再打數量 | 中 | 低 | 完成 |
 | 33 | 最佳化 | 身為在工地用 4G 的設計師，我想要照片上傳前先縮小，以便上傳快、雲端免費空間撐得久 | 高 | 低 | 完成 |
+| 34 | 最佳化 | 身為用手機看進度連結的業主，我想要照片列表先載入縮圖，點開才看原圖，以便頁面打開快 | 高 | 中 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -141,6 +142,7 @@
 | 2026-12-10 | #31 項目庫連續加入多項 | [#53](https://github.com/Jyunlion/interior_design/pull/53) | 已合併 |
 | 2026-12-10 | #32 坪數項目帶入案件坪數 | [#54](https://github.com/Jyunlion/interior_design/pull/54) | 已合併 |
 | 2026-12-10 | #33 照片上傳前縮小（4032×3024、2.1 MB → 2400×1800、0.75 MB） | [#55](https://github.com/Jyunlion/interior_design/pull/55) | 已合併 |
+| 2026-12-10 | #34 照片縮圖（列表每張 746 KB → 80 KB） | [#56](https://github.com/Jyunlion/interior_design/pull/56) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

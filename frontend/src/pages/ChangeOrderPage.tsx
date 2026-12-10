@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { api, errorMessage, photoUrl } from '../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../api/client.ts'
 import type { Case, ChangeOrder, ChangeOrderInput } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -161,7 +161,9 @@ function ChangeOrderPage() {
             <ItemsTable items={order.items} total={order.total} />
             <div className="photo-grid">
               {order.photoIds.map((id) => (
-                <img key={id} src={photoUrl(id)} alt="變更單照片" loading="lazy" />
+                <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+                  <img src={thumbUrl(photoUrl(id))} alt="變更單照片" loading="lazy" />
+                </a>
               ))}
             </div>
           </div>

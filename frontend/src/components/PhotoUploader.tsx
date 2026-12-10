@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from 'react'
-import { api, errorMessage, photoUrl } from '../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../api/client.ts'
 import ErrorText from './ErrorText.tsx'
 import { shrinkPhoto } from '../lib/photoResize.ts'
 
@@ -41,7 +41,7 @@ function PhotoUploader({ caseId, photoIds, onChange, disabled = false }: Props) 
       <div className="photo-grid">
         {photoIds.map((id) => (
           <figure key={id} className="photo-grid__item">
-            <img src={photoUrl(id)} alt="已上傳照片" loading="lazy" />
+            <img src={thumbUrl(photoUrl(id))} alt="已上傳照片" loading="lazy" />
             {!disabled && (
               <button type="button" className="button button--small button--danger-text" onClick={() => onChange(photoIds.filter((p) => p !== id))}>
                 移除
