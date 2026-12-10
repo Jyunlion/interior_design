@@ -102,6 +102,7 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
 function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onChanged: () => void }) {
   const navigate = useNavigate()
   const [messages, setMessages] = useState<LineMessage[] | null>(null)
+  const [addedTodos, setAddedTodos] = useState<string[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const status = dayStatus(day)
@@ -141,6 +142,16 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
     navigate(`/cases/${caseId}/site-logs/new`, { state: draft })
   }
 
+  async function addTodo(line: string) {
+    try {
+      await api.createTodo(caseId, { title: line.slice(0, 200), dueOn: '' })
+      setAddedTodos((current) => [...current, line])
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
   function toChangeOrder(draft: ChangeOrderDraft) {
     navigate(`/cases/${caseId}/change-orders/new`, { state: draft })
   }
@@ -160,9 +171,24 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
               <div key={key}>
                 <span className="muted">{label}</span>
                 <ul>
-                  {digest.content[key].map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
+                  {digest.content[key].map((line) =>
+                    key === 'todos' ? (
+                      <li key={line}>
+                        <span className="row">
+                          <span>{line}</span>
+                          {addedTodos.includes(line) ? (
+                            <span className="muted">已加到待辦</span>
+                          ) : (
+                            <button type="button" className="button button--secondary button--small" aria-label={`加到案件待辦：${line}`} onClick={() => addTodo(line)}>
+                              加到待辦
+                            </button>
+                          )}
+                        </span>
+                      </li>
+                    ) : (
+                      <li key={line}>{line}</li>
+                    ),
+                  )}
                 </ul>
               </div>
             ) : null,
