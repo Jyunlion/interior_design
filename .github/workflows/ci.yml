@@ -37,7 +37,7 @@ jobs:
       - run: go test ./...
       - uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.5.0
+          version: v2.16.0
           working-directory: backend
       - run: go build -o bin/server ./cmd/server
 
@@ -58,6 +58,25 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+      - name: govulncheck
+        working-directory: backend
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: npm audit
+        working-directory: frontend
+        run: npm audit --audit-level=high
 
   docker:
     runs-on: ubuntu-latest

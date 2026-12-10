@@ -141,14 +141,22 @@ func requester(r *http.Request, name string) store.Requester {
 }
 
 func spaHandler(dir string) http.Handler {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		slog.Error("open static dir", "dir", dir, "error", err)
+		return http.NotFoundHandler()
+	}
 	files := http.FileServer(http.Dir(dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			http.NotFound(w, r)
 			return
 		}
-		path := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
-		if info, err := os.Stat(path); err != nil || info.IsDir() {
+		name := strings.TrimPrefix(filepath.Clean("/"+r.URL.Path), "/")
+		if name == "" {
+			name = "."
+		}
+		if info, err := root.Stat(name); err != nil || info.IsDir() {
 			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
 			return
 		}
