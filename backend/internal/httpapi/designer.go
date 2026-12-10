@@ -28,6 +28,10 @@ type markPaidRequest struct {
 	PaidOn     string `json:"paidOn"`
 }
 
+type createQuoteRequest struct {
+	CopyFromQuoteID int64 `json:"copyFromQuoteId"`
+}
+
 type shareLinkResponse struct {
 	Token string `json:"token"`
 }
@@ -47,6 +51,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/catalog/{id}":              a.deleteCatalogItem,
 		"GET /api/cases/{id}/quotes":            a.listQuotes,
 		"POST /api/cases/{id}/quotes":           a.createQuote,
+		"GET /api/cases/{id}/quote-sources":     a.listQuoteSources,
 		"GET /api/quotes/{id}":                  a.getQuote,
 		"PUT /api/quotes/{id}":                  a.updateQuote,
 		"POST /api/quotes/{id}/send":            a.sendQuote,
@@ -216,8 +221,21 @@ func (a *api) createQuote(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	quote, err := a.store.CreateQuote(r.Context(), id)
+	var request createQuoteRequest
+	if r.ContentLength != 0 && !decodeJSON(w, r, &request) {
+		return
+	}
+	quote, err := a.store.CreateQuote(r.Context(), id, request.CopyFromQuoteID)
 	respond(w, http.StatusCreated, quote, err)
+}
+
+func (a *api) listQuoteSources(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	sources, err := a.store.ListQuoteSources(r.Context(), id)
+	respond(w, http.StatusOK, sources, err)
 }
 
 func (a *api) getQuote(w http.ResponseWriter, r *http.Request) {

@@ -16,6 +16,7 @@ import type {
   PunchItem,
   PunchItemInput,
   Quote,
+  QuoteSource,
   ShareView,
   SiteLog,
   SiteLogInput,
@@ -77,7 +78,9 @@ export const api = {
   deleteCatalogItem: (id: number) => request<void>('DELETE', `/catalog/${id}`),
 
   listQuotes: (caseId: number) => request<Quote[]>('GET', `/cases/${caseId}/quotes`),
-  createQuote: (caseId: number) => request<Quote>('POST', `/cases/${caseId}/quotes`),
+  createQuote: (caseId: number, copyFromQuoteId?: number) =>
+    request<Quote>('POST', `/cases/${caseId}/quotes`, copyFromQuoteId ? { copyFromQuoteId } : undefined),
+  listQuoteSources: (caseId: number) => request<QuoteSource[]>('GET', `/cases/${caseId}/quote-sources`),
   getQuote: (id: number) => request<Quote>('GET', `/quotes/${id}`),
   updateQuote: (id: number, items: LineItem[]) => request<Quote>('PUT', `/quotes/${id}`, { items }),
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),

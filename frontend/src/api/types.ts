@@ -231,3 +231,15 @@ export type LineImportResult = {
   duplicates: number
   dates: string[]
 }
+
+export type QuoteSource = {
+  quoteId: number
+  caseId: number
+  caseName: string
+  areaPing: number
+  version: number
+  status: QuoteStatus
+  total: number
+  itemCount: number
+  createdAt: string
+}
