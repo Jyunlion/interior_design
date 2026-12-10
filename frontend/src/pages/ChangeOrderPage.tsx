@@ -9,6 +9,7 @@ import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -231,6 +232,9 @@ function ChangeOrderPage() {
             </div>
           </div>
         )
+      )}
+      {(editable || order) && (
+        <QuoteMargin drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
       )}
       {order?.status === 'sent' && order.shareToken && <ShareActions token={order.shareToken} message={message} />}
       <ActionBar>

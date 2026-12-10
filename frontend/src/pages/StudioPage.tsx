@@ -6,8 +6,9 @@ import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { formatShortDateTime } from '../lib/format.ts'
+import { defaultTargetMarginPercent, rememberTargetMargin } from '../lib/targetMargin.ts'
 
-const emptyStudio: Studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '' }
+const emptyStudio: Studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: defaultTargetMarginPercent }
 
 function StudioPage() {
   const [studio, setStudio] = useState<Studio>(emptyStudio)
@@ -49,9 +50,15 @@ function StudioPage() {
       setError('統一編號是 8 位數字')
       return
     }
+    if (!Number.isInteger(studio.targetMarginPercent) || studio.targetMarginPercent < 0 || studio.targetMarginPercent > 80) {
+      setError('目標毛利率請填 0 到 80 之間的整數')
+      return
+    }
     setBusy(true)
     try {
-      setStudio(await api.saveStudio(studio))
+      const saved = await api.saveStudio(studio)
+      setStudio(saved)
+      rememberTargetMargin(saved.targetMarginPercent)
       setError('')
       setNotice('已儲存，業主打開的連結與列印的單據會顯示這些資料。')
     } catch (failure) {
@@ -103,6 +110,19 @@ function StudioPage() {
             <input className="input" value={studio.accountName} maxLength={40} onChange={(e) => update({ accountName: e.target.value })} />
           </label>
         </fieldset>
+        <label className="field">
+          <span>報價目標毛利率（%，只有你看得到）</span>
+          <input
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={80}
+            value={Number.isNaN(studio.targetMarginPercent) ? '' : studio.targetMarginPercent}
+            onChange={(e) => update({ targetMarginPercent: e.target.value === '' ? Number.NaN : Number(e.target.value) })}
+          />
+        </label>
+        <p className="hint">報價和變更單的預估毛利低於這個比例時會提醒；填 0 就不提醒。</p>
         <ErrorText message={error} />
         {notice && <p className="notice">{notice}</p>}
         <section className="stack">

@@ -324,7 +324,7 @@ describe('SharePage', () => {
   it('shows the studio name and contacts when the designer filled them in', async () => {
     const view: ShareView = {
       ...sentView,
-      studio: { name: '木與光設計', phone: '0912-345-678', lineId: 'wood.light', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '' },
+      studio: { name: '木與光設計', phone: '0912-345-678', lineId: 'wood.light', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: 0 },
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
     renderShare()
@@ -361,7 +361,7 @@ describe('SharePage', () => {
         shareToken: 'abc',
         adjustments: [],
       },
-      studio: { name: '木與光設計', phone: '', lineId: '', taxId: '', address: '', bankName: '台灣銀行 信義分行', bankAccount: '123-456-789012', accountName: '木與光設計有限公司' },
+      studio: { name: '木與光設計', phone: '', lineId: '', taxId: '', address: '', bankName: '台灣銀行 信義分行', bankAccount: '123-456-789012', accountName: '木與光設計有限公司', targetMarginPercent: 0 },
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
     renderShare()
@@ -430,7 +430,7 @@ describe('SharePage', () => {
         shareToken: 'abc',
         adjustments: [],
       },
-      studio: { name: '木與光設計', phone: '', lineId: '', taxId: '12345678', address: '', bankName: '', bankAccount: '1', accountName: '' },
+      studio: { name: '木與光設計', phone: '', lineId: '', taxId: '12345678', address: '', bankName: '', bankAccount: '1', accountName: '', targetMarginPercent: 0 },
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
     renderShare()

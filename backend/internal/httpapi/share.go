@@ -134,6 +134,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	if err != nil {
 		return shareView{}, err
 	}
+	studio = studio.ForClients()
 	if link.Kind != store.SharePayment {
 		studio = studio.WithoutBankAccount()
 	}

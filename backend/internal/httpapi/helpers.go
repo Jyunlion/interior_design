@@ -39,6 +39,7 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"target margin must be between 0 and 80 percent":          "目標毛利率請填 0 到 80 之間的整數",
 	"design fee needs a name and a positive amount":           "請填寫設計費名稱與金額",
 	"too many design fees":                                    "設計費最多 10 筆",
 	"a requested design fee cannot be deleted":                "已請款的設計費不能刪除",
