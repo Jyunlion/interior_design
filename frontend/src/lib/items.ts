@@ -92,3 +92,37 @@ export function draftAmount(draft: DraftItem): number {
 export function duplicateItem(item: DraftItem): DraftItem {
   return { ...item, key: newKey() }
 }
+
+export type TradeGroup<T extends { trade: string; amount: number }> = { trade: string; items: T[]; subtotal: number }
+
+export function groupByTrade<T extends { trade: string; amount: number }>(items: T[]): TradeGroup<T>[] {
+  const groups: TradeGroup<T>[] = []
+  for (const item of items) {
+    const trade = item.trade.trim() || '其他'
+    let group = groups.find((g) => g.trade === trade)
+    if (!group) {
+      group = { trade, items: [], subtotal: 0 }
+      groups.push(group)
+    }
+    group.items.push(item)
+    group.subtotal += item.amount
+  }
+  return groups
+}
+
+const chineseNumerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+
+export function sectionNumber(index: number): string {
+  const n = index + 1
+  if (n <= 10) {
+    return chineseNumerals[n - 1]
+  }
+  if (n < 20) {
+    return `十${chineseNumerals[n - 11]}`
+  }
+  return n === 20 ? '二十' : String(n)
+}
+
+export function tradeHeading(trade: string): string {
+  return trade.endsWith('工程') ? trade : `${trade}工程`
+}
