@@ -21,6 +21,7 @@ only point here. Keep it short: every line costs context in every session.
 | Lint      | `cd backend && golangci-lint run ./...` · `cd frontend && npm run lint` |
 | Typecheck | `cd backend && go vet ./...` · `cd frontend && npm run typecheck` |
 | Build     | `cd backend && go build -o bin/server ./cmd/server` · `cd frontend && npm run build` |
+| Security  | `cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...` (needs vuln.go.dev; CI job `security` runs it with the latest Go 1.26 patch) · `cd frontend && npm audit --audit-level=high` |
 
 ### Project rules
 
@@ -28,7 +29,7 @@ only point here. Keep it short: every line costs context in every session.
 - All outside communication is 1:1 private LINE chats. v1 integrates by producing links and text the designer pastes into LINE, and by importing chats the designer exports from LINE (`backend/internal/linechat`). Do not build a LINE Official Account, bot or group features in v1.
 - Phone first: every designer screen must work one-handed on a phone on site. Quotes replace handwritten ones, so entry must be fast (item library, copy from past cases).
 - Feature order: cases → mobile quote + item library → change orders with client sign-off → billing/payment tracking → daily site log. Punch list, warranty reminders, crew scheduling and LINE OA are phase 2.
-- Data lives in PostgreSQL (`pgx/v5` via `database/sql`; SQL uses `?` placeholders rebound to `$n`); photos go through `blob.Store` (GCS in production). Production: Cloud Run us-central1 + Neon free Postgres + GCS free tier, all in US regions to stay free. Keep `backend/go.mod` at the Go version the lint toolchain supports (currently 1.24); pick dependency versions that do not raise it.
+- Data lives in PostgreSQL (`pgx/v5` via `database/sql`; SQL uses `?` placeholders rebound to `$n`); photos go through `blob.Store` (GCS in production). Production: Cloud Run us-central1 + Neon free Postgres + GCS free tier, all in US regions to stay free. Go is 1.26 (`go.mod` `toolchain` pins the patch; Dockerfile `golang:1.26-alpine`); golangci-lint is v2.16.0 (built with Go 1.26). When raising Go, raise golangci-lint in `ci.yml` to a release built with that Go, and keep Go on a supported release so `govulncheck` stays green.
 - Money is integer NT$ (no floats). Quotes and signed change orders are immutable once confirmed; edits create a new version.
 - UI text is zh-TW; identifiers and code stay English.
 - Background research and decisions: https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5

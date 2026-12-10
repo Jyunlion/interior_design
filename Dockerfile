@@ -5,7 +5,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM golang:1.24-alpine AS backend
+FROM golang:1.26-alpine AS backend
 ENV GOTOOLCHAIN=local CGO_ENABLED=0
 WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
