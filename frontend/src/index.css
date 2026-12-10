@@ -505,6 +505,14 @@ textarea.input {
   background: var(--danger-soft);
 }
 
+.adjustments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
 .text-warning {
   color: #8a5a00;
 }

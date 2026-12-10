@@ -4,6 +4,7 @@ import { api, errorMessage, sharePhotoUrl } from '../api/client.ts'
 import type { ChangeOrder, PaymentMilestone, ShareView } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
+import AdjustmentList from '../components/AdjustmentList.tsx'
 import Money from '../components/Money.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
@@ -166,6 +167,7 @@ function PaymentView({ payment }: { payment: PaymentMilestone }) {
         <p className="share-page__amount">
           <Money amount={payment.amount} />
         </p>
+        <AdjustmentList adjustments={payment.adjustments} />
         {payment.requestedAt && <p className="muted">請款日 {formatDate(payment.requestedAt)}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
       </div>

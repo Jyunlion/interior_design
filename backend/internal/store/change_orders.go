@@ -270,6 +270,11 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 		if err != nil {
 			return fmt.Errorf("decide change order: %w", err)
 		}
+		if approve {
+			if err := applyChangeOrderToPayments(ctx, tx, caseID, id, now); err != nil {
+				return err
+			}
+		}
 		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {

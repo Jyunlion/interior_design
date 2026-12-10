@@ -26,6 +26,7 @@ type PaymentMilestone struct {
 	PaidAmount  int64                `json:"paidAmount"`
 	Status      domain.PaymentStatus `json:"status"`
 	ShareToken  string               `json:"shareToken"`
+	Adjustments []PaymentAdjustment  `json:"adjustments"`
 }
 
 func (s *Store) ListPayments(ctx context.Context, caseID int64) ([]PaymentMilestone, error) {
@@ -49,8 +50,13 @@ func (s *Store) ListPayments(ctx context.Context, caseID int64) ([]PaymentMilest
 		return nil, fmt.Errorf("iterate payments: %w", err)
 	}
 	_ = rows.Close()
+	adjustments, err := listAdjustments(ctx, s.db, caseID)
+	if err != nil {
+		return nil, err
+	}
 	now := s.Now()
 	for i := range milestones {
+		milestones[i].Adjustments = nonNilAdjustments(adjustments[milestones[i].ID])
 		milestones[i].Status = domain.StatusOfPayment(milestones[i].RequestedAt, milestones[i].PaidAt, now)
 		if milestones[i].RequestedAt != nil {
 			milestones[i].ShareToken = activeShareToken(ctx, s.db, SharePayment, milestones[i].ID)
@@ -80,6 +86,11 @@ func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, err
 		return PaymentMilestone{}, err
 	}
 	milestone.Status = domain.StatusOfPayment(milestone.RequestedAt, milestone.PaidAt, s.Now())
+	adjustments, err := listAdjustments(ctx, s.db, milestone.CaseID)
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	milestone.Adjustments = nonNilAdjustments(adjustments[id])
 	if milestone.RequestedAt != nil {
 		milestone.ShareToken = activeShareToken(ctx, s.db, SharePayment, id)
 	}
@@ -207,4 +218,11 @@ func paymentState(ctx context.Context, tx *Tx, id int64) (int64, bool, bool, err
 		return 0, false, false, notFoundIfNoRows(err)
 	}
 	return caseID, requestedAt.Valid, paidAt.Valid, nil
+}
+
+func nonNilAdjustments(adjustments []PaymentAdjustment) []PaymentAdjustment {
+	if adjustments == nil {
+		return []PaymentAdjustment{}
+	}
+	return adjustments
 }
