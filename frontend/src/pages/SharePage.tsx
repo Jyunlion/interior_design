@@ -78,7 +78,7 @@ function QuoteView({ token, view, onUpdated }: UpdateProps & { view: ShareView }
         <span>第 {quote.version} 版</span>
         <StatusBadge status={quote.status} />
       </p>
-      <ItemsTable items={quote.items} total={quote.total} />
+      <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
       {quote.terms && <QuoteTerms terms={quote.terms} />}
       {quote.status === 'sent' && (
         <ConfirmForm

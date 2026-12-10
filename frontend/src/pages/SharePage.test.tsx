@@ -9,6 +9,8 @@ const quote: Quote = {
   caseId: 1,
   version: 1,
   status: 'sent',
+  subtotal: 162500,
+  discount: 0,
   total: 162500,
   items: [
     { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 32500, unitPrice: 3800, brandModel: '', note: '', amount: 123500 },
@@ -147,5 +149,15 @@ describe('SharePage', () => {
 
     expect(await screen.findByText('木與光設計・報價單')).toBeInTheDocument()
     expect(screen.getByText('電話 0912-345-678｜LINE ID wood.light')).toBeInTheDocument()
+  })
+
+  it('shows the subtotal and discount when the quote has one', async () => {
+    const view: ShareView = { ...sentView, quote: { ...quote, discount: 2500, total: 160000 } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('優惠折讓')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 162,500')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 160,000')).toBeInTheDocument()
   })
 })

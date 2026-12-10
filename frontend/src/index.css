@@ -915,6 +915,13 @@ button.chip-link {
   font-size: 1rem;
 }
 
+.items-table tfoot .items-table__sub td {
+  font-weight: 400;
+  font-size: 0.875rem;
+  color: var(--muted);
+  padding-bottom: 0;
+}
+
 .sheet-backdrop {
   position: fixed;
   inset: 0;

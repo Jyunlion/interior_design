@@ -27,6 +27,7 @@
 | 17 | 功能 | 身為設計師，我想要逾期的請款產生客氣但明確的提醒付款訊息（附請款日期），以便直接貼給業主 | 中 | 低 | 完成 |
 | 18 | 功能 | 身為設計師，我想要業主連結與列印的單據顯示我的工作室名稱、電話、LINE ID、統編，以便看起來專業、業主知道怎麼聯絡 | 高 | 低 | 完成 |
 | 19 | 安全 | 身為設計師，我想要網站回應帶安全標頭（CSP、禁止被嵌入、HSTS），以便降低 XSS 與點擊劫持風險 | 中 | 低 | 完成 |
+| 20 | 功能 | 身為設計師，我想要在報價單上給優惠折讓（抹零），業主看到小計、折讓與總計，以便照台灣常見的議價方式出價 | 高 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -110,6 +111,7 @@
 | 2026-12-10 | #17 逾期請款的提醒付款訊息 | [#37](https://github.com/Jyunlion/interior_design/pull/37) | 已合併 |
 | 2026-12-10 | #18 工作室資料 | [#38](https://github.com/Jyunlion/interior_design/pull/38) | 已合併 |
 | 2026-12-10 | #19 安全標頭 | [#39](https://github.com/Jyunlion/interior_design/pull/39) | 已合併 |
+| 2026-12-10 | #20 報價優惠折讓 | [#40](https://github.com/Jyunlion/interior_design/pull/40) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

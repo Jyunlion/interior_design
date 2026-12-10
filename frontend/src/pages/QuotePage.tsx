@@ -11,8 +11,17 @@ import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { formatDateTime, formatMoney } from '../lib/format.ts'
+import { formatDateTime, formatMoney, parseMoney } from '../lib/format.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+
+function discountText(amount: number): string {
+  return amount > 0 ? String(amount) : ''
+}
+
+function draftTotal(drafts: DraftItem[], discount: string): number {
+  const subtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
+  return subtotal - (parseMoney(discount) ?? 0)
+}
 
 function QuotePage() {
   const quoteId = Number(useParams().quoteId)
@@ -20,6 +29,7 @@ function QuotePage() {
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [terms, setTerms] = useState('')
+  const [discount, setDiscount] = useState('')
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -32,6 +42,7 @@ function QuotePage() {
         const startBlank = loaded.status === 'draft' && loaded.items.length === 0
         setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
         setTerms(loaded.terms)
+        setDiscount(discountText(loaded.discount))
         setDirty(startBlank)
         setCaseData(await api.getCase(loaded.caseId))
       })
@@ -42,6 +53,7 @@ function QuotePage() {
     setQuote(updated)
     setDrafts(toDraftItems(updated.items))
     setTerms(updated.terms)
+    setDiscount(discountText(updated.discount))
     setDirty(false)
     setError('')
   }
@@ -52,8 +64,13 @@ function QuotePage() {
       setError(conversionError)
       return false
     }
+    const discountAmount = discount.trim() ? parseMoney(discount) : 0
+    if (discountAmount === null || discountAmount < 0) {
+      setError('優惠折讓要是整數金額')
+      return false
+    }
     try {
-      apply(await api.updateQuote(quoteId, items, terms))
+      apply(await api.updateQuote(quoteId, items, terms, discountAmount))
       setNotice('已儲存')
       return true
     } catch (failure) {
@@ -120,7 +137,24 @@ function QuotePage() {
           }}
         />
       ) : (
-        <ItemsTable items={quote.items} total={quote.total} />
+        <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
+      )}
+      {quote.status === 'draft' && (
+        <label className="field">
+          <span>優惠折讓（選填）</span>
+          <input
+            className="input"
+            inputMode="numeric"
+            placeholder="例：抹零 3456"
+            value={discount}
+            onChange={(event) => {
+              setDiscount(event.target.value)
+              setDirty(true)
+              setNotice('')
+            }}
+          />
+          <span className="hint">從項目小計扣掉，業主看到的是折讓後的總計，合約金額也以總計為準。</span>
+        </label>
       )}
       {quote.status === 'draft' ? (
         <label className="field">
@@ -144,7 +178,7 @@ function QuotePage() {
       <ActionBar>
         <span className="action-bar__total">
           總計
-          <Money amount={quote.status === 'draft' && dirty ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : quote.total} />
+          <Money amount={quote.status === 'draft' && dirty ? draftTotal(drafts, discount) : quote.total} />
         </span>
         {quote.status === 'draft' && (
           <>

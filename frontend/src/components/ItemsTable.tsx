@@ -2,7 +2,7 @@ import type { LineItemView } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
 import Money from './Money.tsx'
 
-function ItemsTable({ items, total }: { items: LineItemView[]; total: number }) {
+function ItemsTable({ items, total, discount = 0 }: { items: LineItemView[]; total: number; discount?: number }) {
   return (
     <table className="items-table">
       <thead>
@@ -30,6 +30,22 @@ function ItemsTable({ items, total }: { items: LineItemView[]; total: number }) 
         ))}
       </tbody>
       <tfoot>
+        {discount > 0 && (
+          <>
+            <tr className="items-table__sub">
+              <td colSpan={2}>小計</td>
+              <td>
+                <Money amount={total + discount} />
+              </td>
+            </tr>
+            <tr className="items-table__sub">
+              <td colSpan={2}>優惠折讓</td>
+              <td>
+                <Money amount={-discount} />
+              </td>
+            </tr>
+          </>
+        )}
         <tr>
           <td colSpan={2}>合計</td>
           <td>
