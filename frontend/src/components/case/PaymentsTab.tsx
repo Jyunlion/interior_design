@@ -81,6 +81,18 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     setDrafts(drafts.map((d, i) => (i === index ? { ...d, ...patch } : d)))
   }
 
+  function removeDraft(index: number) {
+    setDrafts(drafts.filter((_, i) => i !== index))
+  }
+
+  function balanceLastDraft() {
+    const last = drafts.length - 1
+    const othersTotal = drafts.slice(0, last).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
+    updateDraft(last, { amount: String(caseData.summary.contractTotal - othersTotal) })
+  }
+
+  const balanceTarget = caseData.summary.contractTotal - drafts.slice(0, -1).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
+
   return (
     <section className="stack">
       <ErrorText message={error} />
@@ -92,7 +104,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           <summary>{milestones.length === 0 ? '設定付款節點' : '調整付款節點'}</summary>
           <p className="hint">預設比例參考內政部定型化契約草案：開工前、完成 1/3、2/3、完工各 20%，驗收 15%，保固金 5%。</p>
           {drafts.map((draft, index) => (
-            <div className="grid-2" key={index}>
+            <div className="milestone-draft" key={index}>
               <input className="input" aria-label={`第 ${index + 1} 期名稱`} value={draft.name} onChange={(e) => updateDraft(index, { name: e.target.value })} />
               <input
                 className="input"
@@ -101,6 +113,15 @@ function PaymentsTab({ caseData, onChanged }: Props) {
                 value={draft.amount}
                 onChange={(e) => updateDraft(index, { amount: e.target.value })}
               />
+              <button
+                type="button"
+                className="button button--danger-text button--small"
+                aria-label={`刪除第 ${index + 1} 期`}
+                disabled={drafts.length <= 1}
+                onClick={() => removeDraft(index)}
+              >
+                刪除
+              </button>
             </div>
           ))}
           <p className={draftTotal === caseData.summary.contractTotal ? 'muted' : 'text-warning'}>
@@ -113,6 +134,11 @@ function PaymentsTab({ caseData, onChanged }: Props) {
             <button type="button" className="button button--secondary button--small" onClick={() => payments && setDrafts(toDrafts(payments.suggested))}>
               依合約金額重算
             </button>
+            {drafts.length > 0 && draftTotal !== caseData.summary.contractTotal && balanceTarget >= 0 && (
+              <button type="button" className="button button--secondary button--small" onClick={balanceLastDraft}>
+                差額補到最後一期
+              </button>
+            )}
           </div>
           <button type="button" className="button button--primary" onClick={saveMilestones}>
             儲存節點
