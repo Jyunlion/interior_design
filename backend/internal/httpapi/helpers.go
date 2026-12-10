@@ -45,6 +45,8 @@ var messages = map[string]string{
 	"unit price must not be negative":                         "單價不可為負數",
 	"catalog item already exists":                             "項目庫已有相同項目",
 	"catalog item conflicts with an existing one":             "項目庫已有相同項目",
+	"case already has quotes":                                 "這個案件已經有報價，請從既有報價建立新版本",
+	"source quote not found":                                  "找不到要複製的報價",
 	"finish or withdraw the open quote first":                 "已有尚未確認的報價，請先完成或撤回",
 	"only a draft quote can be edited":                        "只有草稿報價可以修改，已確認的報價請建立新版本",
 	"quote is already confirmed":                              "報價已確認",
