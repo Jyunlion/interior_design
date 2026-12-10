@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { Case, PunchItem, PunchItemInput } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
+import { openItemsByTrade, punchMessage } from '../../lib/punch.ts'
+import { lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -52,6 +54,7 @@ function PunchTab({ caseData, onChanged }: Props) {
   }
 
   const openCount = items.filter((item) => item.status === 'open').length
+  const tradeGroups = openItemsByTrade(items)
 
   return (
     <section className="stack">
@@ -79,6 +82,24 @@ function PunchTab({ caseData, onChanged }: Props) {
           title="驗收連結"
           message={`${caseData.clientName || '您好'}，「${caseData.name}」驗收缺失與改善進度都在這裡，全部改好後可以直接在連結上簽認驗收：`}
         />
+      )}
+      {tradeGroups.length > 0 && (
+        <div className="stack">
+          <p className="hint">依工種把待改善的項目傳給負責師傅：</p>
+          <div className="button-row">
+            {tradeGroups.map((group) => (
+              <a
+                key={group.trade}
+                className="button button--line button--small"
+                href={lineShareUrl(punchMessage(caseData.name, caseData.address, group))}
+                target="_blank"
+                rel="noreferrer"
+              >
+                傳給{group.trade === '其他' ? '師傅' : `${group.trade}師傅`}（{group.items.length}）
+              </a>
+            ))}
+          </div>
+        </div>
       )}
       <PunchForm
         caseId={caseData.id}
