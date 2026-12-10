@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankItem, draftAmount, duplicateItem, groupByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
+import { blankItem, draftAmount, duplicateItem, groupByTrade, isOrderedByTrade, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -51,5 +51,12 @@ describe('groupByTrade', () => {
   it('does not repeat 工程 in headings', () => {
     expect(tradeHeading('木作')).toBe('木作工程')
     expect(tradeHeading('拆除工程')).toBe('拆除工程')
+  })
+
+  it('reorders items so each trade is together, keeping order within a trade', () => {
+    const items = [{ trade: '拆除', n: 1 }, { trade: '木作', n: 2 }, { trade: '拆除', n: 3 }, { trade: '', n: 4 }]
+    expect(orderByTrade(items).map((i) => i.n)).toEqual([1, 3, 2, 4])
+    expect(isOrderedByTrade(items)).toBe(false)
+    expect(isOrderedByTrade(orderByTrade(items))).toBe(true)
   })
 })

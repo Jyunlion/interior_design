@@ -98,7 +98,7 @@ export type TradeGroup<T extends { trade: string; amount: number }> = { trade: s
 export function groupByTrade<T extends { trade: string; amount: number }>(items: T[]): TradeGroup<T>[] {
   const groups: TradeGroup<T>[] = []
   for (const item of items) {
-    const trade = item.trade.trim() || '其他'
+    const trade = tradeKey(item.trade)
     let group = groups.find((g) => g.trade === trade)
     if (!group) {
       group = { trade, items: [], subtotal: 0 }
@@ -125,4 +125,17 @@ export function sectionNumber(index: number): string {
 
 export function tradeHeading(trade: string): string {
   return trade.endsWith('工程') ? trade : `${trade}工程`
+}
+
+function tradeKey(trade: string): string {
+  return trade.trim() || '其他'
+}
+
+export function orderByTrade<T extends { trade: string }>(items: T[]): T[] {
+  const trades = [...new Set(items.map((item) => tradeKey(item.trade)))]
+  return trades.flatMap((trade) => items.filter((item) => tradeKey(item.trade) === trade))
+}
+
+export function isOrderedByTrade<T extends { trade: string }>(items: T[]): boolean {
+  return orderByTrade(items).every((item, index) => item === items[index])
 }
