@@ -729,6 +729,66 @@ button.chip-link {
   gap: 8px;
 }
 
+.chip-link--active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.todos {
+  margin-top: 8px;
+}
+
+.todos__title {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.todo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.todo__check {
+  flex: 1;
+  min-width: 0;
+}
+
+.todo__title {
+  overflow-wrap: anywhere;
+}
+
+.todo--done .todo__title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.todo__due {
+  flex-shrink: 0;
+  font-size: 0.875rem;
+}
+
+.todo-add__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.todo-add__date {
+  flex: 1;
+  min-width: 140px;
+}
+
 .tabs {
   position: sticky;
   top: var(--header-height);

@@ -5,6 +5,7 @@ import type { Case } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import DueTodos from '../components/DueTodos.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import UpcomingCrews from '../components/UpcomingCrews.tsx'
@@ -95,6 +96,7 @@ function CaseListPage() {
           )}
         </>
       )}
+      {!archived && !query && stage === 'all' && <DueTodos />}
       {!archived && !query && stage === 'all' && <UpcomingCrews />}
       {cases && cases.length > 0 && visible.length === 0 && (
         <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>

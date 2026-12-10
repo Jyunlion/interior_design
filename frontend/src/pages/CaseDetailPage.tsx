@@ -13,6 +13,7 @@ import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import CaseTodos from '../components/case/CaseTodos.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { caseStage } from '../lib/attention.ts'
 import { type CaseTabKey, caseTabParam, caseTabs, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
@@ -147,6 +148,7 @@ function CaseDetailPage() {
         {caseData.warranty && <WarrantyLine warranty={caseData.warranty} />}
         {caseData.needsPermit && <PermitLine caseData={caseData} />}
       </section>
+      {!caseData.archivedAt && <CaseTodos caseId={caseData.id} />}
       <nav className="tabs" role="tablist">
         {caseTabs.map((t) => {
           const dot = tabDot(caseData, t.key)
