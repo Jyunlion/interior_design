@@ -34,6 +34,7 @@ only point here. Keep it short: every line costs context in every session.
 - Background research and decisions: https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5
 - The frontend predates the shadcn/ui + Tailwind rule and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
 - Involvement default: autonomous
+- Branches: `develop` is the integration branch; `main` is production and every push to it deploys to Cloud Run. Branch features from `develop` and open PRs against `develop`. Once CI passes, merge a PR into `develop` yourself without asking (this overrides the core "never merge" rule for `develop` only). Merging into `main` (a `develop` → `main` PR) is a deploy and still needs the owner's approval.
 <!-- ai-workflow:project:end -->
 
 <!-- ai-workflow:core:start -->
