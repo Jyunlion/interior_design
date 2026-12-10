@@ -205,3 +205,13 @@ CREATE INDEX IF NOT EXISTS crew_assignments_case ON crew_assignments (case_id, s
 CREATE INDEX IF NOT EXISTS crew_assignments_dates ON crew_assignments (starts_on, ends_on);
 
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS terms TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS studio_profile (
+    id BIGINT PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    line_id TEXT NOT NULL DEFAULT '',
+    tax_id TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);

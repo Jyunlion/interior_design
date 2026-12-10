@@ -42,6 +42,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases":                        a.listCases,
 		"GET /api/activity":                     a.listActivity,
 		"GET /api/receivables":                  a.receivablesOverview,
+		"GET /api/studio":                       a.getStudio,
+		"PUT /api/studio":                       a.saveStudio,
 		"POST /api/cases":                       a.createCase,
 		"GET /api/cases/{id}":                   a.getCase,
 		"PUT /api/cases/{id}":                   a.updateCase,
@@ -499,4 +501,18 @@ func (a *api) listActivity(w http.ResponseWriter, r *http.Request) {
 func (a *api) receivablesOverview(w http.ResponseWriter, r *http.Request) {
 	overview, err := a.store.ReceivablesOverview(r.Context())
 	respond(w, http.StatusOK, overview, err)
+}
+
+func (a *api) getStudio(w http.ResponseWriter, r *http.Request) {
+	studio, err := a.store.GetStudio(r.Context())
+	respond(w, http.StatusOK, studio, err)
+}
+
+func (a *api) saveStudio(w http.ResponseWriter, r *http.Request) {
+	var input store.Studio
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	studio, err := a.store.SaveStudio(r.Context(), input)
+	respond(w, http.StatusOK, studio, err)
 }

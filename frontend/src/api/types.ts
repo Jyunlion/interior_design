@@ -191,6 +191,15 @@ export type ShareView = {
     acceptedAt: string | null
     acceptedBy: string
   }
+  studio?: Studio
+}
+
+export type Studio = {
+  name: string
+  phone: string
+  lineId: string
+  taxId: string
+  address: string
 }
 
 export type ChangeCandidate = { title: string; reason: string }
