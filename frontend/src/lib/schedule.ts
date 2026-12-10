@@ -31,3 +31,20 @@ export function crewMessage(assignment: CrewAssignment): string {
   lines.push('有問題再跟我說，謝謝！')
   return lines.join('\n')
 }
+
+export function crewsOnDay(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
+  return assignments.filter((a) => a.startsOn <= isoDate && isoDate <= a.endsOn)
+}
+
+export function crewLabel(assignment: CrewAssignment): string {
+  return assignment.crewName ? `${assignment.trade}（${assignment.crewName}）` : assignment.trade
+}
+
+export function addTradeLine(summary: string, trade: string): string {
+  const line = `${trade}：`
+  if (summary.split('\n').some((existing) => existing.startsWith(line))) {
+    return summary
+  }
+  const trimmed = summary.trimEnd()
+  return trimmed ? `${trimmed}\n${line}` : line
+}

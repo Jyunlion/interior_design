@@ -1,12 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
+import type { CrewAssignment } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import { readSiteLogDraft } from '../lib/drafts.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import { addTradeLine, crewLabel, crewsOnDay } from '../lib/schedule.ts'
 
 function SiteLogFormPage() {
   const caseId = Number(useParams().caseId)
@@ -19,6 +21,16 @@ function SiteLogFormPage() {
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [schedule, setSchedule] = useState<CrewAssignment[]>([])
+
+  useEffect(() => {
+    api
+      .listCaseSchedule(caseId)
+      .then(setSchedule)
+      .catch(() => setSchedule([]))
+  }, [caseId])
+
+  const crews = crewsOnDay(schedule, logDate)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -51,6 +63,18 @@ function SiteLogFormPage() {
           <span>日期</span>
           <input className="input" type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} />
         </label>
+        {crews.length > 0 && (
+          <div className="stack">
+            <span className="hint">排程上這天進場的工班，點一下加到內容：</span>
+            <div className="chip-row">
+              {crews.map((crew) => (
+                <button key={crew.id} type="button" className="chip-link" onClick={() => setSummary(addTradeLine(summary, crew.trade))}>
+                  ＋ {crewLabel(crew)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <label className="field">
           <span>今日施工內容</span>
           <textarea className="input" rows={4} value={summary} placeholder="例：水電師傅完成廚房配管，明天封板" onChange={(e) => setSummary(e.target.value)} />

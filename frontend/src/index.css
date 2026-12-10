@@ -697,6 +697,18 @@ textarea.input {
   white-space: nowrap;
 }
 
+button.chip-link {
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .tabs {
   position: sticky;
   top: var(--header-height);
