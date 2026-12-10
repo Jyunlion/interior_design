@@ -1,6 +1,6 @@
 ---
 name: wf-plan
-description: Explore the codebase and write an implementation plan to docs/plans/ before coding. Use for new features, changes touching more than ~3 files, schema or API changes, or any ambiguous request. Stops for owner approval.
+description: Explore the codebase and write an implementation plan to docs/plans/ before coding. Use for new features, changes touching more than ~3 files, schema or API changes, or any ambiguous request. Stops for owner approval in Involved mode.
 ---
 
 # Plan
@@ -9,12 +9,14 @@ Goal: agree on *what* and *how* before writing code, so the owner reviews a shor
 
 ## Steps
 
-1. **Clarify** — Restate the request in one or two sentences. If a decision only the owner can make is unclear (scope, UX, trade-off), ask now — at most 3 concise questions. Otherwise pick sensible defaults and list them as assumptions.
+1. **Clarify** — Restate the request in one or two sentences. Involved mode: if a decision only the owner can make is unclear (scope, UX, trade-off), ask now — at most 3 concise questions. Autonomous mode: ask only about major decisions as defined in `AGENTS.md`; otherwise pick sensible defaults. Either way, list defaults as assumptions.
 2. **Explore** — Read the code paths, tests and docs involved. Note existing patterns to follow. Do not modify code yet.
 3. **Tidy docs** — Run the `wf-docs` skill in mode A (before planning). Docs-only edits are allowed here; record them in the plan's 「文件整理」 section.
-4. **Write the plan** to `docs/plans/YYYY-MM-DD-<short-kebab-slug>.md` in **Traditional Chinese (zh-TW, Taiwan usage)** using the template below. Keep file paths, identifiers and commands in their original form.
-5. **Stop.** Summarize the plan in chat (zh-TW) and wait for explicit approval. Do not start implementing in the same turn.
-6. After approval, implement step by step. If reality diverges from the plan, update the plan file and tell the owner.
+4. **Design** — If the task adds or reshapes any user interface (web, desktop, mobile, TUI, CLI output), run the `wf-design` skill now: study the content and needs, consult references, think through options, then write the direction. Skip for tasks without UI.
+5. **Write the plan** to `docs/plans/YYYY-MM-DD-<short-kebab-slug>.md` in **Traditional Chinese (zh-TW, Taiwan usage)** using the template below. Keep file paths, identifiers and commands in their original form.
+6. **Involved mode — stop.** Summarize the plan in chat (zh-TW) and wait for explicit approval. Do not start implementing in the same turn.
+   **Autonomous mode — continue.** Post a 3–5 line summary of the plan in chat, then start implementing.
+7. Implement step by step. If reality diverges from the plan, update the plan file and tell the owner.
 
 ## Plan template
 
@@ -30,6 +32,9 @@ Goal: agree on *what* and *how* before writing code, so the owner reviews a shor
 ## 範圍
 - 包含：...
 - 不包含：...
+
+## 設計方向
+- <wf-design 的摘要與 `docs/design.md` 連結；沒有介面就寫「不適用」>
 
 ## 文件整理
 - <wf-docs 模式 A 的結果，沒有就寫「無」>
