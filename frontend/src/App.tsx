@@ -28,6 +28,7 @@ function App() {
           <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
           <Route path="/cases/:caseId/change-orders/new" element={<ChangeOrderPage />} />
           <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+          <Route path="/cases/:caseId/site-logs/:logId/edit" element={<SiteLogFormPage />} />
           <Route path="/cases/:caseId/line" element={<LineChatPage />} />
           <Route path="/quotes/:quoteId" element={<QuotePage />} />
           <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />

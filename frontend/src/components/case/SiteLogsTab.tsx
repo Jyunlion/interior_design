@@ -86,8 +86,17 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
           {logs.map((log) => (
             <li key={log.id} className="group__item">
               <div className="row">
-                <strong>{log.logDate}</strong>
-                {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}
+                <span>
+                  <strong>{log.logDate}</strong>{' '}
+                  {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}
+                </span>
+                <Link
+                  className="button button--quiet button--small"
+                  to={`/cases/${caseData.id}/site-logs/${log.id}/edit`}
+                  aria-label={`編輯 ${log.logDate} 日誌`}
+                >
+                  編輯
+                </Link>
               </div>
               <p className="pre-wrap">{log.summary}</p>
               {log.photoIds.length > 0 && (

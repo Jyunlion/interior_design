@@ -142,6 +142,13 @@ func TestLineImportDigestAndSaveAsSiteLog(t *testing.T) {
 	if days[0].Digest.Status != store.DigestSaved || days[0].Digest.SiteLogID == nil || *days[0].Digest.SiteLogID != log.ID {
 		t.Fatalf("saved digest = %#v", days[0].Digest)
 	}
+
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/site-logs/%d", log.ID), nil, http.StatusNoContent, nil)
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/line-days", caseID), nil, http.StatusOK, &days)
+	if days[0].Digest.Status != store.DigestDraft || days[0].Digest.SiteLogID != nil {
+		t.Fatalf("digest after deleting its site log = %#v", days[0].Digest)
+	}
+	tc.do(http.MethodPost, siteLogPath, map[string]any{"logDate": "2026-11-30", "summary": "重新存一次"}, http.StatusCreated, nil)
 }
 
 func TestDailyDigestJob(t *testing.T) {

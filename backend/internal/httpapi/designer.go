@@ -78,6 +78,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/payments/{id}/paid":          a.markPaid,
 		"GET /api/cases/{id}/site-logs":         a.listSiteLogs,
 		"POST /api/cases/{id}/site-logs":        a.createSiteLog,
+		"PUT /api/site-logs/{id}":               a.updateSiteLog,
+		"DELETE /api/site-logs/{id}":            a.deleteSiteLog,
 		"POST /api/cases/{id}/photos":           a.uploadPhoto,
 		"GET /api/photos/{id}":                  a.getPhoto,
 		"POST /api/cases/{id}/progress-link":    a.progressLink,
@@ -429,6 +431,31 @@ func (a *api) createSiteLog(w http.ResponseWriter, r *http.Request) {
 	}
 	log, err := a.store.CreateSiteLog(r.Context(), id, input)
 	respond(w, http.StatusCreated, log, err)
+}
+
+func (a *api) updateSiteLog(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SiteLogInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	log, err := a.store.UpdateSiteLog(r.Context(), id, input)
+	respond(w, http.StatusOK, log, err)
+}
+
+func (a *api) deleteSiteLog(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteSiteLog(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) uploadPhoto(w http.ResponseWriter, r *http.Request) {
