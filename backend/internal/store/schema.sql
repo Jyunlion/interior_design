@@ -332,3 +332,7 @@ CREATE TABLE IF NOT EXISTS case_documents (
 );
 CREATE INDEX IF NOT EXISTS case_documents_case ON case_documents (case_id);
 CREATE UNIQUE INDEX IF NOT EXISTS case_documents_group ON case_documents (group_id, version);
+
+ALTER TABLE share_links ADD COLUMN IF NOT EXISTS first_opened_at TEXT;
+ALTER TABLE share_links ADD COLUMN IF NOT EXISTS last_opened_at TEXT;
+ALTER TABLE share_links ADD COLUMN IF NOT EXISTS open_count INTEGER NOT NULL DEFAULT 0;

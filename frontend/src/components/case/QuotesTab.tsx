@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Quote, QuoteSource } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
+import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -12,6 +13,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const findOpen = useLinkOpens(caseData.id)
 
   useEffect(() => {
     api
@@ -50,6 +52,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
                   <span className="group__title">
                     第 {quote.version} 版 <StatusBadge status={quote.status} />
                   </span>
+                  {quote.status === 'sent' && <span className="muted">{openedLabel(findOpen('quote', quote.id))}</span>}
                   {quote.confirmedBy && (
                     <span className="muted">
                       {quote.confirmedBy} 於 {formatDateTime(quote.confirmedAt)} 確認

@@ -75,13 +75,21 @@ describe('caseFlags', () => {
   it('asks for a follow-up when a quote waits three days or more', () => {
     const waiting = (days: number): Case => ({ ...base, summary: { ...base.summary, quoteWaitingDays: days } })
     expect(caseFlags(waiting(2))).toEqual([])
-    expect(caseFlags(waiting(3)).map((flag) => flag.label)).toEqual(['報價送出 3 天未確認'])
+    expect(caseFlags(waiting(3)).map((flag) => flag.label)).toEqual(['報價送出 3 天未確認，業主還沒開'])
     expect(needsAttention(waiting(3))).toBe(true)
+  })
+
+  it('tells whether the client has read a waiting quote', () => {
+    const read = (days: number): Case => ({ ...base, summary: { ...base.summary, quoteWaitingDays: days, quoteOpened: true } })
+    expect(caseFlags(read(1))).toEqual([{ label: '報價已讀未確認', tone: 'info' }])
+    expect(caseFlags(read(4)).map((flag) => flag.label)).toEqual(['報價送出 4 天未確認，業主已讀'])
   })
 
   it('says how long a change order has waited for the client', () => {
     const c: Case = { ...base, summary: { ...base.summary, pendingChangeTotal: 7200, changeWaitingDays: 5 } }
-    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['變更單待簽 NT$ 7,200，已 5 天'])
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['變更單待簽 NT$ 7,200，已 5 天，業主還沒開'])
+    const read: Case = { ...c, summary: { ...c.summary, changeWaitingDays: 1, changeOpened: true } }
+    expect(caseFlags(read).map((flag) => flag.label)).toEqual(['變更單待簽 NT$ 7,200，業主已讀'])
   })
 
   it('reminds the designer when the warranty is about to end', () => {

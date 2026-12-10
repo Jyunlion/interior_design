@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, ChangeOrder } from '../../api/types.ts'
+import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -10,6 +11,7 @@ import StatusBadge from '../StatusBadge.tsx'
 function ChangeOrdersTab({ caseData }: { caseData: Case }) {
   const [orders, setOrders] = useState<ChangeOrder[] | null>(null)
   const [error, setError] = useState('')
+  const findOpen = useLinkOpens(caseData.id)
 
   useEffect(() => {
     api
@@ -34,6 +36,7 @@ function ChangeOrdersTab({ caseData }: { caseData: Case }) {
                   <span>
                     <StatusBadge status={order.status} />
                   </span>
+                  {order.status === 'sent' && <span className="muted">{openedLabel(findOpen('change_order', order.id))}</span>}
                 </span>
                 <Money amount={order.total} />
               </Link>

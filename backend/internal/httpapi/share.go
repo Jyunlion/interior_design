@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -98,6 +99,11 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 	link, ok := a.resolve(w, r)
 	if !ok {
 		return
+	}
+	if !a.authenticated(r) {
+		if err := a.store.RecordShareOpen(r.Context(), link.Token); err != nil {
+			slog.Error("record share open", "error", err)
+		}
 	}
 	view, err := a.buildShareView(r.Context(), link)
 	respond(w, http.StatusOK, view, err)
@@ -201,6 +207,8 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.ExpenseTotal = 0
 	summary.OverdueTodos = 0
 	summary.OpenRepairs = 0
+	summary.QuoteOpened = false
+	summary.ChangeOpened = false
 	upcoming, err := a.upcomingSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
