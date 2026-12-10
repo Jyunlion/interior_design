@@ -69,7 +69,7 @@ function CaseLifecycle({ caseData, onChanged, onDeleted }: Props) {
           {signedCount > 0 && (
             <p className="text-danger">
               <strong>注意：此案件有 {signedCount} 份業主已確認或簽認的報價／變更單。</strong>
-              這些是與業主的約定紀錄，建議先截圖或另存後再刪除。
+              這些是與業主的約定紀錄，建議先用上方「下載案件資料」留存後再刪除。
             </p>
           )}
           <label className="field">
