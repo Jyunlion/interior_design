@@ -48,6 +48,8 @@
 | `GEMINI_API_KEY` | （無） | Google Gemini API 金鑰（免費層）；有設定時 LINE 對話整理優先用 Gemini |
 | `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰（付費）；沒設 Gemini 時才用。兩個都沒設時只依時間列出訊息，不用 AI |
 | `DIGEST_MODEL` | Gemini：`gemini-3.5-flash-lite`；Claude：`claude-haiku-5-5` | LINE 對話整理用的模型 |
+| `PHOTO_PREFIX` | （無） | 照片物件名稱前綴；測試站用 `dev/`，和正式照片分開 |
+| `SITE_LABEL` | （無） | 有設定時每頁頂端顯示提示條、分頁標題加上標記（測試站用「測試站」） |
 | `JOB_TOKEN` | （無） | 每日排程呼叫 `/api/jobs/daily-digest` 用的密語；沒設定時排程 API 關閉 |
 
 本機開發指令見 [AGENTS.md](AGENTS.md)。也可以用根目錄的 `Dockerfile` 建置映像：`docker build -t interior-design .`。
@@ -64,6 +66,8 @@
 全部放在美國機房是為了吃免費額度，從台灣連線每次操作大約多 0.2 秒。Google Cloud 一定要綁卡才能開通，正常用量不會產生費用，建議設定預算提醒。Cloud Run 閒置時會關機，隔一段時間第一次打開會慢 1～2 秒。
 
 分支：功能 PR 先合併到 `develop`（開發整合用，AI 可自行合併），要上線時再開 `develop` → `main` 的 PR 由擁有者確認。`main` 有新 commit 且 CI 通過後，`.github/workflows/deploy.yml` 會自動部署；也可以在 Actions → Deploy → Run workflow 手動執行。GitHub secrets 沒設齊時會自動跳過部署。
+
+`develop` 有新 commit 時，`.github/workflows/deploy-dev.yml` 會先跑 CI，通過後部署到測試站（見下方「測試站」）。
 
 第一次上線的設定（只做一次）：
 
@@ -109,6 +113,27 @@ rm key.json
 ```
 
 備份：Neon 免費方案可還原到 1 天內任一時間點；要自己留一份，可在電腦上執行 `pg_dump "<DATABASE_URL>" > backup.sql`。照片在 Cloud Storage，可用 `gcloud storage cp -r gs://<專案ID>-photos ./photos` 下載。
+
+### 測試站（`develop`）
+
+測試站是第二個 Cloud Run 服務 `interior-design-dev`，跑 `develop` 分支最新的版本，可以在手機上直接操作還沒上線的功能。每頁頂端有橘色「測試站」提示條。
+
+| 部分 | 和正式站的差別 |
+|------|----------------|
+| 資料庫 | 同一個 Neon 專案裡另開的資料庫（`DEV_DATABASE_URL`），共用運算額度，不會碰到正式資料；和正式站一樣是同一組 secret 就拒絕部署 |
+| 照片 | 同一個 bucket 的 `dev/` 資料夾 |
+| 映像檔 | Artifact Registry 的 `server-dev`，和正式站一樣只留最新 3 版 |
+| 登入密碼 | 預設和正式站相同；想分開就另設 `DEV_DESIGNER_PASSWORD` |
+| AI 整理 | 只用免費的 `GEMINI_API_KEY`，不帶 Claude 金鑰與排程密語 |
+
+設定（只做一次，正式站設定好之後）：
+
+1. 到 [Neon 控制台](https://console.neon.tech) → 你的專案 → Branches → 主分支（`main` / `production`）→ Roles & Databases 分頁 → Add database，名稱填 `interior_dev`，Owner 選預設角色（`neondb_owner`）。
+2. 按右上 Connect，Database 下拉選 `interior_dev`，複製連線字串（結尾應該是 `/interior_dev?sslmode=require...`）。
+3. 到 GitHub repo 的 Settings → Secrets and variables → Actions，新增 repository secret `DEV_DATABASE_URL`，貼上第 2 步的字串。
+4. 到 Actions → Deploy dev → Run workflow（Branch 選 `develop`），或等下一次 `develop` 有新 commit。跑完在該次執行的 Summary 看網址（`https://interior-design-dev-....run.app`）。
+
+資料表會在第一次啟動時自動建立，測試站一開始是空的。沒設 `DEV_DATABASE_URL` 時只跑 CI、跳過部署。
 
 ### LINE 對話每日整理（選用）
 

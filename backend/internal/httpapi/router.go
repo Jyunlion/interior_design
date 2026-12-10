@@ -16,6 +16,7 @@ type Config struct {
 	StaticDir     string
 	Summarizer    linechat.Summarizer
 	JobToken      string
+	SiteLabel     string
 }
 
 type api struct {
@@ -27,7 +28,8 @@ type api struct {
 }
 
 type healthResponse struct {
-	Status string `json:"status"`
+	Status    string `json:"status"`
+	SiteLabel string `json:"siteLabel,omitempty"`
 }
 
 func NewRouter(cfg Config) http.Handler {
@@ -37,7 +39,7 @@ func NewRouter(cfg Config) http.Handler {
 	}
 	a := &api{store: cfg.Store, password: cfg.Password, secureCookies: cfg.SecureCookies, summarizer: summarizer, jobToken: cfg.JobToken}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/health", handleHealth)
+	mux.HandleFunc("GET /api/health", healthHandler(cfg.SiteLabel))
 	if cfg.Store != nil {
 		a.registerAuth(mux)
 		a.registerDesigner(mux)
@@ -50,8 +52,10 @@ func NewRouter(cfg Config) http.Handler {
 	return mux
 }
 
-func handleHealth(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
+func healthHandler(siteLabel string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, healthResponse{Status: "ok", SiteLabel: siteLabel})
+	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

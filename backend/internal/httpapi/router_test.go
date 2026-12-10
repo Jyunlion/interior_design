@@ -26,6 +26,24 @@ func TestHealthReturnsOK(t *testing.T) {
 	if body.Status != "ok" {
 		t.Fatalf("status field = %q, want %q", body.Status, "ok")
 	}
+	if body.SiteLabel != "" {
+		t.Fatalf("site label = %q, want empty", body.SiteLabel)
+	}
+}
+
+func TestHealthReportsSiteLabel(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+
+	NewRouter(Config{SiteLabel: "測試站"}).ServeHTTP(recorder, request)
+
+	var body healthResponse
+	if err := json.NewDecoder(recorder.Body).Decode(&body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.SiteLabel != "測試站" {
+		t.Fatalf("site label = %q, want 測試站", body.SiteLabel)
+	}
 }
 
 func TestHealthRejectsOtherMethods(t *testing.T) {
