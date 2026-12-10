@@ -1,0 +1,11 @@
+.git
+.github
+.claude
+.gemini
+.agents
+docs
+**/node_modules
+frontend/dist
+backend/bin
+backend/data
+*.md
