@@ -25,6 +25,8 @@ type shareProgress struct {
 	Upcoming      []shareScheduleItem      `json:"upcoming"`
 	Selections    []store.Selection        `json:"selections"`
 	FinishChanges []store.FinishChange     `json:"finishChanges"`
+	CanRepair     bool                     `json:"canRepair"`
+	Repairs       []store.RepairRequest    `json:"repairs"`
 }
 
 type shareScheduleItem struct {
@@ -192,6 +194,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	}
 	summary.ExpenseTotal = 0
 	summary.OverdueTodos = 0
+	summary.OpenRepairs = 0
 	upcoming, err := a.upcomingSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -200,8 +203,16 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	repairs, err := a.store.ListRepairs(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	c, err := a.store.GetCase(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Selections: selections,
-		FinishChanges: finishChanges}, nil
+		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs}, nil
 }
 
 func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {
@@ -314,7 +325,7 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	case store.ShareChangeOrder:
 		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
 	case store.ShareProgress:
-		return photo.SiteLogID != nil || photo.SelectionID != nil
+		return photo.SiteLogID != nil || photo.SelectionID != nil || photo.ClientUpload
 	case store.ShareAcceptance:
 		return photo.PunchItemID != nil
 	case store.ShareSelections:

@@ -81,6 +81,74 @@ describe('SharePage', () => {
     vi.restoreAllMocks()
   })
 
+  it('lets the client report a repair after acceptance', async () => {
+    const progress: NonNullable<ShareView['progress']> = {
+      siteLogs: [],
+      changeOrders: [],
+      payments: [],
+      summary: {
+        confirmedQuoteTotal: 0,
+        approvedChangeTotal: 0,
+        pendingChangeTotal: 0,
+        contractTotal: 0,
+        changeOrderPercent: 0,
+        changeOrderWarning: false,
+        paidTotal: 0,
+        overduePaymentsCount: 0,
+        signedDocumentsCount: 0,
+        openPunchItems: 0,
+        pendingSelections: 0,
+        quoteWaitingDays: null,
+        changeWaitingDays: null,
+      },
+      upcoming: [],
+      selections: [],
+      finishChanges: [],
+      canRepair: true,
+      repairs: [],
+    }
+    const view: ShareView = { kind: 'progress', case: sentView.case, progress }
+    const reported: ShareView = {
+      ...view,
+      progress: {
+        ...progress,
+        repairs: [
+          {
+            id: 1,
+            caseId: 1,
+            location: '主浴',
+            description: '洗手台下方漏水',
+            reporter: '王先生',
+            status: 'open',
+            createdAt: '2026-12-10T02:00:00Z',
+            handledAt: null,
+            photoIds: [],
+          },
+        ],
+      },
+    }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/repairs')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ location: '主浴', description: '洗手台下方漏水', name: '王先生', photoIds: [] })
+        return Promise.resolve(jsonResponse(reported, 201))
+      }
+      return Promise.resolve(jsonResponse(view))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderShare()
+
+    fireEvent.click(await screen.findByRole('button', { name: '我要報修' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出報修' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('請說明要修理的狀況')
+    fireEvent.change(screen.getByLabelText('位置（選填）'), { target: { value: '主浴' } })
+    fireEvent.change(screen.getByLabelText('發生什麼狀況'), { target: { value: '洗手台下方漏水' } })
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王先生' } })
+    fireEvent.click(screen.getByRole('button', { name: '送出報修' }))
+    expect(await screen.findByText('處理中')).toBeInTheDocument()
+    expect(screen.getByText('洗手台下方漏水')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '送出報修' })).not.toBeInTheDocument()
+  })
+
   it('explains an expired link', async () => {
     vi.stubGlobal(
       'fetch',
@@ -148,6 +216,8 @@ describe('SharePage', () => {
         summary,
         upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
         finishChanges: [{ id: 1, caseId: 1, fromOn: '2027-01-31', toOn: '2027-02-15', reason: '業主追加衛浴變更', changedAt: '2026-12-10T02:00:00Z' }],
+        canRepair: false,
+        repairs: [],
         selections: [
           {
             id: 1,

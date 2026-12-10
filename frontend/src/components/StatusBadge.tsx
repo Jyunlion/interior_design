@@ -8,6 +8,8 @@ const labels: Record<string, string> = {
   requested: '已請款',
   overdue: '逾期未付',
   paid: '已收款',
+  open: '處理中',
+  handled: '已處理',
 }
 
 function StatusBadge({ status }: { status: string }) {

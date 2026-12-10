@@ -4,7 +4,9 @@ import ErrorText from './ErrorText.tsx'
 import { shrinkPhoto } from '../lib/photoResize.ts'
 
 type Props = {
-  caseId: number
+  caseId?: number
+  upload?: (file: File) => Promise<{ id: number }>
+  srcFor?: (id: number) => string
   photoIds: number[]
   onChange: (photoIds: number[]) => void
   disabled?: boolean
@@ -12,7 +14,8 @@ type Props = {
   alt?: string
 }
 
-function PhotoUploader({ caseId, photoIds, onChange, disabled = false, addLabel = '加入照片', alt = '已上傳照片' }: Props) {
+function PhotoUploader({ caseId, upload, srcFor = photoUrl, photoIds, onChange, disabled = false, addLabel = '加入照片', alt = '已上傳照片' }: Props) {
+  const send = upload ?? ((file: File) => api.uploadPhoto(caseId ?? 0, file))
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
@@ -27,7 +30,7 @@ function PhotoUploader({ caseId, photoIds, onChange, disabled = false, addLabel 
     const uploaded: number[] = []
     try {
       for (const file of files) {
-        const photo = await api.uploadPhoto(caseId, await shrinkPhoto(file))
+        const photo = await send(await shrinkPhoto(file))
         uploaded.push(photo.id)
       }
     } catch (failure) {
@@ -43,7 +46,7 @@ function PhotoUploader({ caseId, photoIds, onChange, disabled = false, addLabel 
       <div className="photo-grid">
         {photoIds.map((id) => (
           <figure key={id} className="photo-grid__item">
-            <img src={thumbUrl(photoUrl(id))} alt={alt} loading="lazy" />
+            <img src={thumbUrl(srcFor(id))} alt={alt} loading="lazy" />
             {!disabled && (
               <button type="button" className="button button--small button--danger-text" onClick={() => onChange(photoIds.filter((p) => p !== id))}>
                 移除

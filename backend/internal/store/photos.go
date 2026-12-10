@@ -28,6 +28,8 @@ type Photo struct {
 	PunchItemID   *int64 `json:"punchItemId"`
 	SelectionID   *int64 `json:"selectionId"`
 	ExpenseID     *int64 `json:"expenseId"`
+	RepairID      *int64 `json:"repairId"`
+	ClientUpload  bool   `json:"clientUpload"`
 	fileName      string
 }
 
@@ -39,6 +41,7 @@ const (
 	photoOwnerPunchItem
 	photoOwnerSelection
 	photoOwnerExpense
+	photoOwnerRepair
 )
 
 var photoOwnerColumns = map[photoOwner]string{
@@ -47,6 +50,7 @@ var photoOwnerColumns = map[photoOwner]string{
 	photoOwnerPunchItem:   "punch_item_id",
 	photoOwnerSelection:   "selection_id",
 	photoOwnerExpense:     "expense_id",
+	photoOwnerRepair:      "repair_request_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -55,6 +59,14 @@ func AllowedPhotoType(contentType string) bool {
 }
 
 func (s *Store) SavePhoto(ctx context.Context, caseID int64, contentType string, data io.Reader) (Photo, error) {
+	return s.savePhoto(ctx, caseID, contentType, data, false)
+}
+
+func (s *Store) SaveClientPhoto(ctx context.Context, caseID int64, contentType string, data io.Reader) (Photo, error) {
+	return s.savePhoto(ctx, caseID, contentType, data, true)
+}
+
+func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string, data io.Reader, clientUpload bool) (Photo, error) {
 	extension, ok := allowedPhotoTypes[contentType]
 	if !ok {
 		return Photo{}, fmt.Errorf("%w: unsupported photo type", ErrInvalid)
@@ -76,8 +88,8 @@ func (s *Store) SavePhoto(ctx context.Context, caseID int64, contentType string,
 	}
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO photos (case_id, file_name, content_type, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
-		caseID, fileName, contentType, s.timestamp()).Scan(&id)
+		`INSERT INTO photos (case_id, file_name, content_type, created_at, client_upload) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+		caseID, fileName, contentType, s.timestamp(), clientUpload).Scan(&id)
 	if err != nil {
 		_ = s.photos.Delete(ctx, fileName)
 		return Photo{}, fmt.Errorf("insert photo: %w", err)
@@ -98,10 +110,11 @@ func readPhoto(data io.Reader) ([]byte, error) {
 
 func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	var photo Photo
-	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID sql.NullInt64
+	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID, repairID sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id, expense_id FROM photos WHERE id = ?`, id).
-		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID)
+		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id, expense_id, repair_request_id,
+		        client_upload FROM photos WHERE id = ?`, id).
+		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID, &repairID, &photo.ClientUpload)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}
@@ -119,6 +132,9 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	}
 	if expenseID.Valid {
 		photo.ExpenseID = &expenseID.Int64
+	}
+	if repairID.Valid {
+		photo.RepairID = &repairID.Int64
 	}
 	return photo, nil
 }

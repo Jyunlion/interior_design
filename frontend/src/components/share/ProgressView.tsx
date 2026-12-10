@@ -6,11 +6,16 @@ import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
 import { runningTotals } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
+import RepairSection from './RepairSection.tsx'
+import type { UpdateProps } from './updateProps.ts'
 
-function ProgressView({ token, progress }: { token: string; progress: NonNullable<ShareView['progress']> }) {
+type ProgressViewProps = UpdateProps & { progress: NonNullable<ShareView['progress']> }
+
+function ProgressView({ token, progress, onUpdated }: ProgressViewProps) {
   const shownStatus = (status: string) => (status === 'overdue' ? 'requested' : status)
   return (
     <section className="stack">
+      <RepairSection token={token} repairs={progress.repairs} canRepair={progress.canRepair} onUpdated={onUpdated} />
       {progress.upcoming.length > 0 && (
         <>
           <h2>接下來兩週進場</h2>

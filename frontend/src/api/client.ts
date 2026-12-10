@@ -24,6 +24,8 @@ import type {
   Photo,
   PunchItem,
   PunchItemInput,
+  RepairInput,
+  RepairRequest,
   Quote,
   QuoteSource,
   ReceivablesOverview,
@@ -36,7 +38,7 @@ import type {
   SiteLogInput,
   Studio,
 } from './types.ts'
-import { catalogInput, crewAssignmentInput, expenseInput, punchItemInput, selectionInput, todoInput } from './inputs.ts'
+import { catalogInput, crewAssignmentInput, expenseInput, punchItemInput, repairInput, selectionInput, todoInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -132,6 +134,8 @@ export const api = {
   createSiteLog: (caseId: number, input: SiteLogInput) => request<SiteLog>('POST', `/cases/${caseId}/site-logs`, input),
   updateSiteLog: (id: number, input: SiteLogInput) => request<SiteLog>('PUT', `/site-logs/${id}`, input),
   deleteSiteLog: (id: number) => request<void>('DELETE', `/site-logs/${id}`),
+  listRepairs: (caseId: number) => request<RepairRequest[]>('GET', `/cases/${caseId}/repairs`),
+  setRepairHandled: (id: number, handled: boolean) => request<RepairRequest>('POST', `/repairs/${id}/${handled ? 'handled' : 'reopen'}`),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)
@@ -183,6 +187,13 @@ export const api = {
   getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),
   confirmShare: (token: string, name: string, extra: { choices?: number[]; signature?: string } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
+  uploadSharePhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/photos`, form)
+  },
+  reportRepair: (token: string, input: RepairInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }
