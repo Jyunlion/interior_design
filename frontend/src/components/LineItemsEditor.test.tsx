@@ -40,4 +40,13 @@ describe('LineItemsEditor', () => {
     expect(screen.getAllByText('32 坪 × NT$ 2,200')).toHaveLength(2)
     expect(screen.getByText('合計').textContent).toContain('NT$ 140,800')
   })
+
+  it('offers to put items in the order the client will see', () => {
+    const named = (trade: string, name: string): DraftItem => ({ ...blankItem(trade), name })
+    render(<Harness initial={[named('拆除', '拆地磚'), named('木作', '天花板'), named('拆除', '拆櫃子')]} />)
+    fireEvent.click(screen.getByRole('button', { name: '依工種排列（業主看到的順序）' }))
+    const names = screen.getAllByRole('button', { expanded: false }).map((row) => row.textContent ?? '')
+    expect(names.map((text) => text.includes('拆櫃子'))).toEqual([false, true, false])
+    expect(screen.queryByRole('button', { name: '依工種排列（業主看到的順序）' })).not.toBeInTheDocument()
+  })
 })

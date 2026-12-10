@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CatalogItem } from '../api/types.ts'
 import { formatMoney } from '../lib/format.ts'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, orderByTrade, type DraftItem } from '../lib/items.ts'
 import CatalogPicker from './CatalogPicker.tsx'
 import Money from './Money.tsx'
 
@@ -154,6 +154,11 @@ function LineItemsEditor({ items, onChange, allowDeduction = false }: Props) {
           新增空白項目
         </button>
       </div>
+      {!isOrderedByTrade(items) && (
+        <button type="button" className="button button--quiet" onClick={() => onChange(orderByTrade(items))}>
+          依工種排列（業主看到的順序）
+        </button>
+      )}
       <p className="items-editor__total">
         合計 <Money amount={total} />
       </p>

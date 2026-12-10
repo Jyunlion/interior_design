@@ -251,6 +251,7 @@ describe('SharePage', () => {
     renderShare()
 
     expect(await screen.findByRole('heading', { name: '收款收據' })).toBeInTheDocument()
+    expect(screen.getByText('木與光設計・收款收據')).toBeInTheDocument()
     expect(screen.getByText('新臺幣 肆萬捌仟元整')).toBeInTheDocument()
     expect(screen.getByText('收款人 木與光設計（統編 12345678）')).toBeInTheDocument()
     expect(screen.queryByText('匯款帳號')).not.toBeInTheDocument()

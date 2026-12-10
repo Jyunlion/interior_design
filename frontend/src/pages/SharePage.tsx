@@ -43,7 +43,7 @@ function SharePage() {
       <header className="doc-header">
         <p className="doc-header__kind">
           {view.studio?.name && `${view.studio.name}・`}
-          {kindLabels[view.kind]}
+          {view.kind === 'payment' && view.payment?.status === 'paid' ? '收款收據' : kindLabels[view.kind]}
         </p>
         <h1>{view.case.name}</h1>
         {view.case.address && <p className="muted">{view.case.address}</p>}
