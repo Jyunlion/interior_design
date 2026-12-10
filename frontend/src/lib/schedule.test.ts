@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addDays, crewMessage, formatDayRange } from './schedule.ts'
+import { addDays, addTradeLine, crewLabel, crewMessage, crewsOnDay, formatDayRange } from './schedule.ts'
 
 const assignment: CrewAssignment = {
   id: 1,
@@ -32,5 +32,22 @@ describe('schedule helpers', () => {
     expect(crewMessage({ ...assignment, crewName: '', caseAddress: '', note: '' })).toBe(
       '師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n有問題再跟我說，謝謝！',
     )
+  })
+})
+
+describe('site log crew helpers', () => {
+  it('finds crews working on a day, including the last day', () => {
+    const other = { ...assignment, id: 2, trade: '泥作', crewName: '', startsOn: '2026-12-14', endsOn: '2026-12-14' }
+    expect(crewsOnDay([assignment, other], '2026-12-13').map((a) => a.id)).toEqual([1])
+    expect(crewsOnDay([assignment, other], '2026-12-14').map((a) => a.id)).toEqual([2])
+    expect(crewsOnDay([assignment, other], '2026-12-10')).toEqual([])
+    expect(crewLabel(assignment)).toBe('水電（阿明）')
+    expect(crewLabel(other)).toBe('泥作')
+  })
+
+  it('adds one line per trade without duplicating', () => {
+    expect(addTradeLine('', '水電')).toBe('水電：')
+    expect(addTradeLine('今天天氣好\n', '水電')).toBe('今天天氣好\n水電：')
+    expect(addTradeLine('水電：完成配管', '水電')).toBe('水電：完成配管')
   })
 })
