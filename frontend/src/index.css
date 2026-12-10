@@ -160,6 +160,17 @@ a {
   min-width: 0;
 }
 
+.group__aside.trade-budget__left {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.trade-budget__left .badge {
+  gap: 4px;
+}
+
 .ledger-export {
   align-self: end;
 }
