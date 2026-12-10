@@ -191,6 +191,26 @@ a {
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
+.crew-row {
+  display: flex;
+  align-items: center;
+}
+
+.crew-row > .group__link {
+  flex: 1;
+  min-width: 0;
+}
+
+.crew-row__actions {
+  display: flex;
+  gap: 6px;
+  padding-right: 12px;
+}
+
+.crew-row__actions:empty {
+  display: none;
+}
+
 .milestone-draft {
   display: grid;
   grid-template-columns: 1fr 1fr auto;
