@@ -767,6 +767,11 @@ button.chip-link {
   background: var(--surface);
 }
 
+.segmented--4 {
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 0;
+}
+
 .segmented__option {
   min-height: 40px;
   border: none;

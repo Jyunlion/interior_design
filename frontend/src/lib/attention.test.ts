@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case } from '../api/types.ts'
-import { caseFlags, matchesQuery, needsAttention } from './attention.ts'
+import { caseFlags, caseStage, matchesQuery, needsAttention } from './attention.ts'
 
 const base: Case = {
   id: 1,
@@ -78,5 +78,12 @@ describe('matchesQuery', () => {
     expect(matchesQuery(base, '0912')).toBe(true)
     expect(matchesQuery(base, '板橋')).toBe(false)
     expect(matchesQuery(base, '  ')).toBe(true)
+  })
+
+  it('places a case in the quoting, building or done stage', () => {
+    expect(caseStage(base)).toBe('quoting')
+    const building: Case = { ...base, summary: { ...base.summary, confirmedQuoteTotal: 100000 } }
+    expect(caseStage(building)).toBe('building')
+    expect(caseStage({ ...building, acceptedAt: '2026-12-01T00:00:00Z' })).toBe('done')
   })
 })

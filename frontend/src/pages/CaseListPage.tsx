@@ -8,7 +8,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import UpcomingCrews from '../components/UpcomingCrews.tsx'
-import { caseFlags, matchesQuery, needsAttention } from '../lib/attention.ts'
+import { caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
 
 function CaseCard({ c }: { c: Case }) {
   const flags = caseFlags(c)
@@ -46,6 +46,7 @@ function CaseCard({ c }: { c: Case }) {
 function CaseListPage() {
   const [cases, setCases] = useState<Case[] | null>(null)
   const [query, setQuery] = useState('')
+  const [stage, setStage] = useState<CaseStage | 'all'>('all')
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -63,7 +64,7 @@ function CaseListPage() {
     navigate('/login')
   }
 
-  const visible = (cases ?? []).filter((c) => matchesQuery(c, query))
+  const visible = (cases ?? []).filter((c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage))
   const urgent = archived ? [] : visible.filter(needsAttention)
   const others = visible.filter((c) => !urgent.includes(c))
 
@@ -75,10 +76,29 @@ function CaseListPage() {
         <p className="empty">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>
       )}
       {cases && cases.length > 3 && (
-        <input className="input" type="search" aria-label="搜尋案件" placeholder="搜尋案名、業主、地址" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <>
+          <input className="input" type="search" aria-label="搜尋案件" placeholder="搜尋案名、業主、地址" value={query} onChange={(e) => setQuery(e.target.value)} />
+          {!archived && (
+            <div className="segmented segmented--4" role="group" aria-label="依階段篩選">
+              {caseStages.map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  aria-pressed={stage === option.key}
+                  className={`segmented__option${stage === option.key ? ' segmented__option--active' : ''}`}
+                  onClick={() => setStage(option.key)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
-      {!archived && !query && <UpcomingCrews />}
-      {cases && cases.length > 0 && visible.length === 0 && <p className="empty">找不到符合「{query}」的案件。</p>}
+      {!archived && !query && stage === 'all' && <UpcomingCrews />}
+      {cases && cases.length > 0 && visible.length === 0 && (
+        <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>
+      )}
       {urgent.length > 0 && (
         <>
           <h2 className="section-title">
@@ -91,7 +111,7 @@ function CaseListPage() {
           </ul>
         </>
       )}
-      {!archived && !query && <RecentActivity />}
+      {!archived && !query && stage === 'all' && <RecentActivity />}
       {others.length > 0 && (
         <>
           {urgent.length > 0 && <h2 className="section-title">其他案件</h2>}
