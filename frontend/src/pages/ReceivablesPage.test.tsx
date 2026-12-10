@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReceivablesOverview } from '../api/types.ts'
@@ -47,5 +47,21 @@ describe('ReceivablesPage', () => {
     expect(screen.getByRole('link', { name: /阿明・水電.*王宅，2026\/12\/3/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
     expect(screen.getByText('NT$ 21,000')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /王宅.*毛利率 80%/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
+  })
+
+  it('downloads the ledger of the picked month', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(overview), { headers: { 'Content-Type': 'application/json' } }))),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const download = await screen.findByRole('link', { name: '下載收支 CSV' })
+    expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-12')
+    fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-11' } })
+    expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-11')
   })
 })

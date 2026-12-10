@@ -174,6 +174,10 @@ export const api = {
 
 export const fullExportUrl = '/api/export'
 
+export function ledgerExportUrl(month: string): string {
+  return `/api/ledger.csv?month=${encodeURIComponent(month)}`
+}
+
 export function caseExportUrl(caseId: number): string {
   return `/api/cases/${caseId}/export`
 }

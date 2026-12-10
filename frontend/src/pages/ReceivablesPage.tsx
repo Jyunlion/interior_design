@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
 import type { ReceivablesOverview } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -12,6 +12,32 @@ import { formatDate } from '../lib/format.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
+}
+
+function LedgerExport({ currentMonth }: { currentMonth: string }) {
+  const [month, setMonth] = useState(currentMonth)
+  const valid = /^\d{4}-\d{2}$/.test(month)
+
+  return (
+    <section className="stack" aria-label="匯出給會計">
+      <h2 className="section-title">匯出給會計</h2>
+      <div className="grid-2">
+        <label className="field">
+          <span>月份</span>
+          <input className="input" type="month" value={month} max={currentMonth} onChange={(e) => setMonth(e.target.value)} />
+        </label>
+        <a
+          className={`button button--secondary ledger-export${valid ? '' : ' is-disabled'}`}
+          href={valid ? ledgerExportUrl(month) : undefined}
+          aria-disabled={!valid}
+          download
+        >
+          下載收支 CSV
+        </a>
+      </div>
+      <p className="hint">每一筆收款與支出（含還沒付的），Excel 可直接開啟，報營業稅或交給記帳士都方便。</p>
+    </section>
+  )
 }
 
 function Figures({ overview }: { overview: ReceivablesOverview }) {
@@ -186,6 +212,7 @@ function ReceivablesPage() {
               </ul>
             )}
           </section>
+          <LedgerExport currentMonth={overview.month} />
         </>
       )}
       <AppNav />

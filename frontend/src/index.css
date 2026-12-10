@@ -160,6 +160,15 @@ a {
   min-width: 0;
 }
 
+.ledger-export {
+  align-self: end;
+}
+
+.ledger-export.is-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .field {
   display: flex;
   flex-direction: column;
