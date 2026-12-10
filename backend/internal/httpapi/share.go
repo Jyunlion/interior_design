@@ -183,6 +183,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	summary.ExpenseTotal = 0
 	upcoming, err := a.upcomingSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err

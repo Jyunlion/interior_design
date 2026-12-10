@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { api, errorMessage } from '../../api/client.ts'
+import type { Case, Expense, ExpenseInput } from '../../api/types.ts'
+import { grossMargin, totalsByPayee } from '../../lib/expenses.ts'
+import { parseMoney, todayInTaipei } from '../../lib/format.ts'
+import ErrorText from '../ErrorText.tsx'
+import Money from '../Money.tsx'
+
+type Props = { caseData: Case; onChanged: () => void }
+
+type Run = (action: () => Promise<unknown>) => Promise<boolean>
+
+function ExpensesTab({ caseData, onChanged }: Props) {
+  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    api
+      .listExpenses(caseData.id)
+      .then((result) => {
+        setExpenses(result)
+        setLoaded(true)
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseData.id])
+
+  useEffect(load, [load])
+
+  const run: Run = async (action) => {
+    try {
+      await action()
+      setError('')
+      load()
+      onChanged()
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  const { contractTotal, paidTotal } = caseData.summary
+  const expenseTotal = expenses.reduce((sum, e) => sum + e.amount, 0)
+  const margin = grossMargin(contractTotal, expenseTotal)
+  const payees = totalsByPayee(expenses)
+
+  return (
+    <section className="stack">
+      <ErrorText message={error} />
+      <p className="hint">付給工班、建材行的錢記在這裡，算出這個案子的毛利。只有你看得到，不會出現在任何給業主的連結。</p>
+      <dl className="figure-list" aria-label="收支">
+        <div>
+          <dt>合約金額</dt>
+          <dd>
+            <Money amount={contractTotal} />
+          </dd>
+        </div>
+        <div>
+          <dt>業主已付</dt>
+          <dd>
+            <Money amount={paidTotal} />
+          </dd>
+        </div>
+        <div>
+          <dt>支出合計</dt>
+          <dd>
+            <Money amount={expenseTotal} />
+          </dd>
+        </div>
+        <div className="figure-list__total">
+          <dt>毛利{margin.percent !== null && `（${margin.percent}%）`}</dt>
+          <dd>
+            <Money amount={margin.amount} />
+          </dd>
+        </div>
+      </dl>
+      {adding ? (
+        <ExpenseForm
+          payees={payees.map((p) => p.payee)}
+          submitLabel="記下支出"
+          onCancel={() => setAdding(false)}
+          onSubmit={async (input) => {
+            if (await run(() => api.createExpense(caseData.id, input))) {
+              setAdding(false)
+            }
+          }}
+        />
+      ) : (
+        <button type="button" className="button button--secondary button--block" onClick={() => setAdding(true)}>
+          ＋ 記一筆支出
+        </button>
+      )}
+      {payees.length > 1 && (
+        <section className="stack" aria-label="依對象小計">
+          <h2 className="section-title">依對象小計</h2>
+          <ul className="group">
+            {payees.map((p) => (
+              <li key={p.payee} className="group__link">
+                <span className="group__main">
+                  <span className="group__title">{p.payee}</span>
+                  <span className="muted">{p.count} 筆</span>
+                </span>
+                <span className="group__aside">
+                  <Money amount={p.total} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {loaded && expenses.length === 0 && !adding && <p className="empty">還沒有支出紀錄。付工班款、材料款時順手記一筆，完工就知道賺多少。</p>}
+      {expenses.length > 0 && (
+        <ul className="group" aria-label="支出明細">
+          {expenses.map((expense) => (
+            <ExpenseRow key={expense.id} expense={expense} payees={payees.map((p) => p.payee)} run={run} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '' })
+
+type FormProps = {
+  initial?: ExpenseInput
+  payees: string[]
+  submitLabel: string
+  onSubmit: (input: ExpenseInput) => Promise<void>
+  onCancel: () => void
+}
+
+function ExpenseForm({ initial, payees, submitLabel, onSubmit, onCancel }: FormProps) {
+  const [input, setInput] = useState<ExpenseInput>(initial ?? emptyInput())
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : '')
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
+  const parsed = parseMoney(amount)
+  const validAmount = parsed !== null && parsed > 0 ? parsed : null
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (validAmount === null) {
+      return
+    }
+    setBusy(true)
+    await onSubmit({ ...input, amount: validAmount })
+    setBusy(false)
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit}>
+      <div className="grid-2">
+        <label className="field">
+          <span>日期</span>
+          <input className="input" type="date" value={input.spentOn} onChange={(e) => set({ spentOn: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>金額（NT$）</span>
+          <input className="input" inputMode="numeric" placeholder="例：45000" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+      </div>
+      <div className="grid-2">
+        <label className="field">
+          <span>付給誰</span>
+          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} onChange={(e) => set({ payee: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>工種（選填）</span>
+          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => set({ trade: e.target.value })} />
+        </label>
+      </div>
+      <datalist id="expense-payees">
+        {payees.map((payee) => (
+          <option key={payee} value={payee} />
+        ))}
+      </datalist>
+      <label className="field">
+        <span>備註（選填）</span>
+        <input className="input" placeholder="例：配管工資、第二批磁磚" value={input.note} onChange={(e) => set({ note: e.target.value })} />
+      </label>
+      <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onCancel}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy || validAmount === null || !input.payee.trim() || !input.spentOn}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function ExpenseRow({ expense, payees, run }: { expense: Expense; payees: string[]; run: Run }) {
+  const [editing, setEditing] = useState(false)
+
+  if (editing) {
+    return (
+      <li className="group__item">
+        <ExpenseForm
+          initial={expense}
+          payees={payees}
+          submitLabel="儲存"
+          onCancel={() => setEditing(false)}
+          onSubmit={async (input) => {
+            if (await run(() => api.updateExpense(expense.id, input))) {
+              setEditing(false)
+            }
+          }}
+        />
+      </li>
+    )
+  }
+
+  return (
+    <li className="group__item">
+      <div className="row">
+        <span className="group__title">{[expense.payee, expense.trade].filter(Boolean).join('・')}</span>
+        <Money amount={expense.amount} />
+      </div>
+      <span className="muted">
+        {expense.spentOn.replaceAll('-', '/')}
+        {expense.note && `，${expense.note}`}
+      </span>
+      <div className="button-row">
+        <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
+          編輯
+        </button>
+        <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteExpense(expense.id))}>
+          刪除
+        </button>
+      </div>
+    </li>
+  )
+}
+
+export default ExpensesTab

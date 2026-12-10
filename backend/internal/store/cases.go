@@ -46,6 +46,7 @@ type CaseSummary struct {
 	SignedDocumentsCount int     `json:"signedDocumentsCount"`
 	OpenPunchItems       int     `json:"openPunchItems"`
 	PendingSelections    int     `json:"pendingSelections"`
+	ExpenseTotal         int64   `json:"expenseTotal,omitempty"`
 	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
 	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 }
@@ -213,7 +214,8 @@ const caseSummaryColumns = `
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
 	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?),
-	(SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = ?)`
+	(SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = ?),
+	COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = cases.id), 0)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
@@ -232,7 +234,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 		var quoteSentAt, changeSentAt sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
-			&summary.PendingSelections)
+			&summary.PendingSelections, &summary.ExpenseTotal)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
