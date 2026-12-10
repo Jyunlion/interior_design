@@ -12,8 +12,8 @@ Goal: the owner fully understands what will be shipped, how it flows and which b
 1. **Gather facts** from the actual code, tests, plan and `wf-verify` / `wf-review` results. Do not describe intended behavior that the code does not implement; if code and plan differ, say so.
 2. **Write the briefing** in zh-TW (Taiwan usage) using the template below. Reference code as `path:line`. Keep identifiers, routes and commands in their original form.
 3. **Save it**: if this change has a plan in `docs/plans/`, append the briefing to that file under `## 交付說明` (replace an older one). Otherwise only post it in chat.
-4. **Involved mode — stop.** Ask the owner to confirm. Do not commit, push or open a PR until they approve. If they correct a business rule, fix the code, re-run `wf-verify`, and brief again on what changed.
-   **Autonomous mode — continue** to `wf-ship`. Post the briefing in chat as well, so the owner can review it together with the PR.
+4. **Involved mode — stop.** Ask the owner to confirm. Do not commit, push or open a PR until they approve; once they do, `wf-ship` merges into `develop` without asking again. If they correct a business rule, fix the code, re-run `wf-verify`, and brief again on what changed.
+   **Autonomous mode — continue** to `wf-ship`. Post the briefing in chat as well, so the owner can review it together with the release PR.
 
 ## Template
 
@@ -64,7 +64,7 @@ Goal: the owner fully understands what will be shipped, how it flows and which b
 
 ### 八、需要你確認
 1. <需要擁有者拍板的商業規則或取捨>
-2. （參與模式）確認無誤後，請回覆「可以交付」或直接說「commit」。（全授權模式）已自動開 PR，請先看「重大決策」與「需要你執行或核准」，審查後自行合併。
+2. （參與模式）確認無誤後，請回覆「可以交付」，我會合併進 `develop` 並更新發布 PR。（全授權模式）已合併進 `develop` 並更新 `develop` → `main` 的發布 PR，請先看「重大決策」與「需要你執行或核准」，審查後自行合併。
 ```
 
 ## Rules

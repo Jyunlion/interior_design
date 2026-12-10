@@ -16,7 +16,7 @@ Goal: agree on *what* and *how* before writing code, so the owner reviews a shor
 5. **Write the plan** to `docs/plans/YYYY-MM-DD-<short-kebab-slug>.md` in **Traditional Chinese (zh-TW, Taiwan usage)** using the template below. Keep file paths, identifiers and commands in their original form.
 6. **Involved mode — stop.** Summarize the plan in chat (zh-TW) and wait for explicit approval. Do not start implementing in the same turn.
    **Autonomous mode — continue.** Post a 3–5 line summary of the plan in chat, then start implementing.
-7. Autonomous mode: create your feature branch now (see Git in `AGENTS.md`); split independent work into separate branches when it makes reviews easier. Implement step by step. If reality diverges from the plan, update the plan file and tell the owner.
+7. Before implementing (after approval in Involved mode), create your branch from the latest `develop` (see Git in `AGENTS.md`); split independent work into separate branches when it makes reviews easier. Implement step by step. If reality diverges from the plan, update the plan file and tell the owner.
 
 ## Plan template
 
