@@ -130,6 +130,7 @@ function QuotePage() {
       {quote.status === 'draft' ? (
         <LineItemsEditor
           items={drafts}
+          areaPing={caseData?.areaPing ?? 0}
           onChange={(next) => {
             setDrafts(next)
             setDirty(true)

@@ -39,6 +39,7 @@
 | 29 | 功能 | 身為業主，我想要付款後請款連結變成收款收據（含大寫金額與收款人統編），以便存檔或報帳 | 中 | 低 | 完成 |
 | 30 | 體驗 | 身為設計師，我想要一鍵把報價項目依工種排好，以便編輯時的順序和業主看到的一樣 | 低 | 低 | 完成 |
 | 31 | 體驗 | 身為在工地出報價的設計師，我想要從項目庫一次連續加入多項，以便不用每加一項就重開一次 | 高 | 低 | 完成 |
+| 32 | 體驗 | 身為設計師，我想要以「坪」計價的項目先帶入案件坪數，以便全室油漆、地板這類項目不用再打數量 | 中 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -137,6 +138,7 @@
 | 2026-12-10 | #30 編輯器依工種排列、收據抬頭 | [#51](https://github.com/Jyunlion/interior_design/pull/51) | 已合併 |
 | 2026-12-10 | 文件同步（README、design.md） | [#52](https://github.com/Jyunlion/interior_design/pull/52) | 已合併 |
 | 2026-12-10 | #31 項目庫連續加入多項 | [#53](https://github.com/Jyunlion/interior_design/pull/53) | 已合併 |
+| 2026-12-10 | #32 坪數項目帶入案件坪數 | [#54](https://github.com/Jyunlion/interior_design/pull/54) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
