@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CaseInput } from '../api/types.ts'
+import type { Case, CaseInput } from '../api/types.ts'
+import ActionBar from '../components/ActionBar.tsx'
+import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 
@@ -19,6 +21,7 @@ function CaseFormPage() {
   const { caseId } = useParams()
   const id = caseId ? Number(caseId) : null
   const [form, setForm] = useState<CaseInput>(emptyCase)
+  const [existing, setExisting] = useState<Case | null>(null)
   const [area, setArea] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,6 +34,7 @@ function CaseFormPage() {
     api
       .getCase(id)
       .then((c) => {
+        setExisting(c)
         setForm({
           name: c.name,
           clientName: c.clientName,
@@ -70,7 +74,7 @@ function CaseFormPage() {
   }
 
   return (
-    <main className="page">
+    <main className="page page--with-bar">
       <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id === null ? '/' : `/cases/${id}`} />
       <form className="stack" onSubmit={handleSubmit}>
         <label className="field">
@@ -107,10 +111,19 @@ function CaseFormPage() {
           <textarea className="input" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
         <ErrorText message={error} />
-        <button className="button button--primary" type="submit" disabled={busy}>
-          儲存
-        </button>
+        <ActionBar>
+          <button className="button button--primary" type="submit" disabled={busy}>
+            {id === null ? '建立案件' : '儲存'}
+          </button>
+        </ActionBar>
       </form>
+      {existing && (
+        <CaseLifecycle
+          caseData={existing}
+          onChanged={setExisting}
+          onDeleted={() => navigate('/', { replace: true })}
+        />
+      )}
     </main>
   )
 }

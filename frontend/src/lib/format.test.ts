@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
+import { formatMoney, formatQuantity, lineAmount, parseMoney, parseQuantity, runningTotals } from './format.ts'
 
 describe('format', () => {
   it('formats money as NT$ with thousands separators', () => {
@@ -25,5 +25,10 @@ describe('format', () => {
     expect(lineAmount(2500, 3333)).toBe(8333)
     expect(lineAmount(1500, 3)).toBe(5)
     expect(lineAmount(-1500, 3)).toBe(-5)
+  })
+
+  it('builds running totals for milestone marks', () => {
+    expect(runningTotals([100, 200, 50])).toEqual([100, 300, 350])
+    expect(runningTotals([])).toEqual([])
   })
 })

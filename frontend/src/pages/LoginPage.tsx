@@ -27,7 +27,11 @@ function LoginPage() {
 
   return (
     <main className="page page--narrow">
-      <h1>室內設計案件管理</h1>
+      <div className="brand">
+        <span className="brand__mark" aria-hidden="true" />
+        <h1>室內設計案件管理</h1>
+        <p className="muted">報價、變更單、請款與施工日誌，一支手機帶到工地。</p>
+      </div>
       <form className="stack" onSubmit={handleSubmit}>
         <label className="field">
           <span>密碼</span>
@@ -40,7 +44,7 @@ function LoginPage() {
           />
         </label>
         <ErrorText message={error} />
-        <button className="button button--primary" type="submit" disabled={busy || !password}>
+        <button className="button button--primary button--block" type="submit" disabled={busy || !password}>
           登入
         </button>
       </form>

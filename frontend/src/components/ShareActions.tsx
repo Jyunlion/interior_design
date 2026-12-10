@@ -4,10 +4,11 @@ import { copyText, lineShareUrl, shareUrl } from '../lib/share.ts'
 type Props = {
   token: string
   message: string
+  title?: string
   onRevoke?: () => void
 }
 
-function ShareActions({ token, message, onRevoke }: Props) {
+function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke }: Props) {
   const [copied, setCopied] = useState(false)
   const url = shareUrl(token)
   const fullMessage = `${message}\n${url}`
@@ -18,20 +19,23 @@ function ShareActions({ token, message, onRevoke }: Props) {
 
   return (
     <div className="share-actions">
-      <p className="share-actions__url">{url}</p>
-      <div className="button-row">
-        <a className="button button--line" href={lineShareUrl(fullMessage)} target="_blank" rel="noreferrer">
-          傳到 LINE
-        </a>
-        <button type="button" className="button button--secondary" onClick={handleCopy}>
+      <p className="share-actions__title">{title}</p>
+      <a className="button button--line button--block" href={lineShareUrl(fullMessage)} target="_blank" rel="noreferrer">
+        傳到 LINE
+      </a>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary button--small" onClick={handleCopy}>
           {copied ? '已複製' : '複製文字'}
         </button>
-        {onRevoke && (
-          <button type="button" className="button button--danger-text" onClick={onRevoke}>
-            停用連結
-          </button>
-        )}
+        <a className="button button--secondary button--small" href={url} target="_blank" rel="noreferrer">
+          預覽業主畫面
+        </a>
       </div>
+      {onRevoke && (
+        <button type="button" className="button button--danger-text button--small" onClick={onRevoke}>
+          停用連結
+        </button>
+      )}
     </div>
   )
 }

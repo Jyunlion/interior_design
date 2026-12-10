@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankItem, draftAmount, toDraftItems, toLineItems } from './items.ts'
+import { blankItem, draftAmount, duplicateItem, toDraftItems, toLineItems } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -22,5 +22,12 @@ describe('items', () => {
     ])
     expect(draft.deduction).toBe(true)
     expect(draft.quantity).toBe('1')
+  })
+
+  it('duplicates an item with a new key', () => {
+    const original = { ...blankItem('木作'), name: '系統櫃', unitPrice: '7800' }
+    const copy = duplicateItem(original)
+    expect(copy).toEqual({ ...original, key: copy.key })
+    expect(copy.key).not.toBe(original.key)
   })
 })

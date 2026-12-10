@@ -148,8 +148,9 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
   return (
     <li className="card stack">
       <div className="row">
-        <strong>{day.date}</strong>
-        <span className="muted">{day.messageCount} 則</span>
+        <span>
+          <strong>{day.date}</strong> <span className="muted">{day.messageCount} 則</span>
+        </span>
         <span className={status.className}>{status.label}</span>
       </div>
       {digest && (
@@ -187,21 +188,21 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
         </>
       )}
       <ErrorText message={error} />
-      {editable && (
-        <div className="button-row">
-          {digest && (
-            <button type="button" className="button button--primary" onClick={saveAsSiteLog}>
-              存成施工日誌
-            </button>
-          )}
-          <button type="button" className="button button--secondary" disabled={busy} onClick={handleGenerate}>
+      {editable && digest && (
+        <button type="button" className="button button--primary button--block" onClick={saveAsSiteLog}>
+          存成施工日誌
+        </button>
+      )}
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary button--small" onClick={toggleMessages}>
+          {messages ? '收起原始訊息' : '查看原始訊息'}
+        </button>
+        {editable && (
+          <button type="button" className={`button button--small ${digest ? 'button--secondary' : 'button--primary'}`} disabled={busy} onClick={handleGenerate}>
             {busy ? '整理中…' : digest ? '重新整理' : '整理'}
           </button>
-        </div>
-      )}
-      <button type="button" className="button button--small" onClick={toggleMessages}>
-        {messages ? '收起原始訊息' : '查看原始訊息'}
-      </button>
+        )}
+      </div>
       {messages && (
         <ul className="list">
           {messages.map((message, index) => (
@@ -221,31 +222,50 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
 
 function LineChatPage() {
   const caseId = Number(useParams().caseId)
-  const [days, setDays] = useState<LineDay[]>([])
+  const [days, setDays] = useState<LineDay[] | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
   const [error, setError] = useState('')
 
   const reload = useCallback(() => {
     api
       .listLineDays(caseId)
-      .then(setDays)
+      .then((result) => {
+        setDays(result)
+        if (result.length === 0) {
+          setImportOpen(true)
+        }
+      })
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
 
   useEffect(reload, [reload])
 
+  const pending = days?.filter((day) => day.digest?.status === 'draft').length ?? 0
+
   return (
     <main className="page">
       <PageHeader title="LINE 對話整理" backTo={`/cases/${caseId}?tab=logs`} />
       <div className="stack">
-        <ImportForm caseId={caseId} onImported={reload} />
-        <p className="hint">每天早上 7 點會自動整理前一天（以及最近 7 天還沒整理）的對話；剛匯入的也可以按「整理」立即產生。</p>
+        {importOpen ? (
+          <ImportForm caseId={caseId} onImported={reload} />
+        ) : (
+          <button type="button" className="button button--secondary button--block" onClick={() => setImportOpen(true)}>
+            匯入新的 LINE 對話
+          </button>
+        )}
         <ErrorText message={error} />
-        {days.length === 0 && <p className="muted">還沒有匯入任何 LINE 對話。</p>}
+        {days && days.length > 0 && (
+          <h2 className="section-title">
+            每日整理 {pending > 0 && <span className="badge badge--attention">{pending} 天待確認</span>}
+          </h2>
+        )}
+        {days?.length === 0 && <p className="empty">還沒有匯入任何 LINE 對話。</p>}
         <ul className="list">
-          {days.map((day) => (
+          {days?.map((day) => (
             <DayCard key={day.date} caseId={caseId} day={day} onChanged={reload} />
           ))}
         </ul>
+        <p className="hint">每天早上 7 點會自動整理前一天（以及最近 7 天還沒整理）的對話；剛匯入的也可以按「整理」立即產生。</p>
       </div>
     </main>
   )

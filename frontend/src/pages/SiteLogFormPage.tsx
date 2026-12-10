@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
+import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
@@ -42,8 +43,8 @@ function SiteLogFormPage() {
   }
 
   return (
-    <main className="page">
-      <PageHeader title="新增施工日誌" backTo={draft ? `/cases/${caseId}/line` : `/cases/${caseId}?tab=logs`} />
+    <main className="page page--with-bar">
+      <PageHeader title="寫施工日誌" backTo={draft ? `/cases/${caseId}/line` : `/cases/${caseId}?tab=logs`} />
       {draft && <p className="notice">已帶入 LINE 對話整理的內容，可以修改或補上照片後儲存。</p>}
       <form className="stack" onSubmit={handleSubmit}>
         <label className="field">
@@ -61,9 +62,11 @@ function SiteLogFormPage() {
         <p className="hint">師傅在 LINE 傳來的照片，存到手機後從這裡加入。隱蔽工程封板後就看不到，一定要留照片。</p>
         <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} />
         <ErrorText message={error} />
-        <button className="button button--primary" type="submit" disabled={busy}>
-          儲存日誌
-        </button>
+        <ActionBar>
+          <button className="button button--primary" type="submit" disabled={busy}>
+            儲存日誌
+          </button>
+        </ActionBar>
       </form>
     </main>
   )

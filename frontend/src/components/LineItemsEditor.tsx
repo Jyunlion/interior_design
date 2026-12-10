@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CatalogItem } from '../api/types.ts'
-import { blankItem, draftAmount, fromCatalog, type DraftItem } from '../lib/items.ts'
+import { formatMoney } from '../lib/format.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, type DraftItem } from '../lib/items.ts'
 import CatalogPicker from './CatalogPicker.tsx'
 import Money from './Money.tsx'
 
@@ -10,8 +11,15 @@ type Props = {
   allowDeduction?: boolean
 }
 
+function itemDetail(item: DraftItem): string {
+  const price = Number(item.unitPrice.replace(/[,\s]/g, ''))
+  const priceText = item.unitPrice.trim() && !Number.isNaN(price) ? formatMoney(price) : '未填單價'
+  return `${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
+}
+
 function LineItemsEditor({ items, onChange, allowDeduction = false }: Props) {
   const [picking, setPicking] = useState(false)
+  const [openKey, setOpenKey] = useState<string | null>(() => items.find((item) => !item.name.trim())?.key ?? null)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
 
   function update(key: string, patch: Partial<DraftItem>) {
@@ -20,6 +28,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false }: Props) {
 
   function remove(key: string) {
     onChange(items.filter((item) => item.key !== key))
+    setOpenKey(null)
   }
 
   function move(index: number, offset: number) {
@@ -33,79 +42,115 @@ function LineItemsEditor({ items, onChange, allowDeduction = false }: Props) {
     onChange(next)
   }
 
-  function addBlank() {
-    const lastTrade = items.at(-1)?.trade ?? ''
-    onChange([...items, blankItem(lastTrade)])
+  function append(item: DraftItem) {
+    onChange([...items, item])
+    setOpenKey(item.key)
+  }
+
+  function duplicate(index: number) {
+    const copy = duplicateItem(items[index])
+    const next = [...items]
+    next.splice(index + 1, 0, copy)
+    onChange(next)
+    setOpenKey(copy.key)
   }
 
   function addFromCatalog(item: CatalogItem) {
-    onChange([...items, fromCatalog(item)])
+    append(fromCatalog(item))
     setPicking(false)
   }
 
   return (
     <div className="items-editor">
-      {items.map((item, index) => (
-        <fieldset key={item.key} className={`item-card${item.deduction ? ' item-card--deduction' : ''}`}>
-          <legend className="item-card__legend">
-            第 {index + 1} 項 · <Money amount={draftAmount(item)} />
-          </legend>
-          <div className="grid-2">
-            <label className="field">
-              <span>工種</span>
-              <input className="input" value={item.trade} placeholder="木作、水電…" onChange={(e) => update(item.key, { trade: e.target.value })} />
-            </label>
-            <label className="field">
-              <span>單位</span>
-              <input className="input" value={item.unit} onChange={(e) => update(item.key, { unit: e.target.value })} />
-            </label>
-          </div>
-          <label className="field">
-            <span>項目名稱</span>
-            <input className="input" value={item.name} onChange={(e) => update(item.key, { name: e.target.value })} />
-          </label>
-          <div className="grid-2">
-            <label className="field">
-              <span>數量</span>
-              <input className="input" inputMode="decimal" value={item.quantity} onChange={(e) => update(item.key, { quantity: e.target.value })} />
-            </label>
-            <label className="field">
-              <span>單價（元）</span>
-              <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
-            </label>
-          </div>
-          <label className="field">
-            <span>品牌／型號／規格</span>
-            <input className="input" value={item.brandModel} placeholder="避免寫「同級品」" onChange={(e) => update(item.key, { brandModel: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>備註</span>
-            <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
-          </label>
-          <div className="button-row">
-            {allowDeduction && (
-              <label className="checkbox">
-                <input type="checkbox" checked={item.deduction} onChange={(e) => update(item.key, { deduction: e.target.checked })} />
-                減項
-              </label>
-            )}
-            <button type="button" className="button button--small" onClick={() => move(index, -1)} aria-label={`第 ${index + 1} 項上移`}>
-              ↑
-            </button>
-            <button type="button" className="button button--small" onClick={() => move(index, 1)} aria-label={`第 ${index + 1} 項下移`}>
-              ↓
-            </button>
-            <button type="button" className="button button--small button--danger-text" onClick={() => remove(item.key)}>
-              刪除
-            </button>
-          </div>
-        </fieldset>
-      ))}
-      <div className="button-row">
-        <button type="button" className="button" onClick={() => setPicking(true)}>
+      {items.length > 0 && (
+        <ul className="group">
+          {items.map((item, index) => {
+            const open = openKey === item.key
+            return (
+              <li key={item.key} className={`item-row${item.deduction ? ' item-row--deduction' : ''}${open ? ' item-row--open' : ''}`}>
+                <button
+                  type="button"
+                  className="item-row__summary"
+                  aria-expanded={open}
+                  onClick={() => setOpenKey(open ? null : item.key)}
+                >
+                  <span className="item-row__name">
+                    {item.trade && <span className="badge">{item.trade}</span>} {item.name.trim() || `第 ${index + 1} 項（未命名）`}
+                    {item.deduction && <span className="badge badge--warning">減項</span>}
+                  </span>
+                  <Money amount={draftAmount(item)} />
+                  <span className="item-row__detail">{itemDetail(item)}</span>
+                </button>
+                {open && (
+                  <fieldset className="item-row__form">
+                    <legend className="visually-hidden">第 {index + 1} 項</legend>
+                    <label className="field">
+                      <span>項目名稱</span>
+                      <input className="input" value={item.name} placeholder="例：客廳造型天花板" onChange={(e) => update(item.key, { name: e.target.value })} />
+                    </label>
+                    <div className="grid-2">
+                      <label className="field">
+                        <span>數量</span>
+                        <input className="input" inputMode="decimal" value={item.quantity} onChange={(e) => update(item.key, { quantity: e.target.value })} />
+                      </label>
+                      <label className="field">
+                        <span>單價（元）</span>
+                        <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
+                      </label>
+                    </div>
+                    <div className="grid-2">
+                      <label className="field">
+                        <span>工種</span>
+                        <input className="input" value={item.trade} placeholder="木作、水電…" onChange={(e) => update(item.key, { trade: e.target.value })} />
+                      </label>
+                      <label className="field">
+                        <span>單位</span>
+                        <input className="input" value={item.unit} onChange={(e) => update(item.key, { unit: e.target.value })} />
+                      </label>
+                    </div>
+                    <label className="field">
+                      <span>品牌／型號／規格</span>
+                      <input className="input" value={item.brandModel} placeholder="避免寫「同級品」" onChange={(e) => update(item.key, { brandModel: e.target.value })} />
+                    </label>
+                    <label className="field">
+                      <span>備註</span>
+                      <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
+                    </label>
+                    {allowDeduction && (
+                      <label className="checkbox">
+                        <input type="checkbox" checked={item.deduction} onChange={(e) => update(item.key, { deduction: e.target.checked })} />
+                        減項
+                      </label>
+                    )}
+                    <div className="button-row">
+                      <button type="button" className="button button--small" onClick={() => move(index, -1)} aria-label={`第 ${index + 1} 項上移`}>
+                        ↑
+                      </button>
+                      <button type="button" className="button button--small" onClick={() => move(index, 1)} aria-label={`第 ${index + 1} 項下移`}>
+                        ↓
+                      </button>
+                      <button type="button" className="button button--small" onClick={() => duplicate(index)}>
+                        複製一項
+                      </button>
+                      <button type="button" className="button button--small button--danger-text" onClick={() => remove(item.key)}>
+                        刪除
+                      </button>
+                    </div>
+                    <button type="button" className="button button--secondary" onClick={() => setOpenKey(null)}>
+                      完成這一項
+                    </button>
+                  </fieldset>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
           從項目庫加入
         </button>
-        <button type="button" className="button button--secondary" onClick={addBlank}>
+        <button type="button" className="button button--secondary" onClick={() => append(blankItem(items.at(-1)?.trade ?? ''))}>
           新增空白項目
         </button>
       </div>
