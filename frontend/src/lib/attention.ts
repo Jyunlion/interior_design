@@ -44,3 +44,19 @@ export function matchesQuery(c: Case, query: string): boolean {
   }
   return [c.name, c.clientName, c.address, c.clientPhone].some((field) => field.toLowerCase().includes(needle))
 }
+
+export type CaseStage = 'quoting' | 'building' | 'done'
+
+export const caseStages: { key: CaseStage | 'all'; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'quoting', label: '報價中' },
+  { key: 'building', label: '施工中' },
+  { key: 'done', label: '已完工' },
+]
+
+export function caseStage(c: Case): CaseStage {
+  if (c.acceptedAt) {
+    return 'done'
+  }
+  return c.summary.confirmedQuoteTotal > 0 ? 'building' : 'quoting'
+}
