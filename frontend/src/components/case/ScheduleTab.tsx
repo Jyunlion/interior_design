@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
+import type { Case, Crew, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
+import { crewAutofill, crewOptions, knownTrades } from '../../lib/crews.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewMessage, formatDayRange } from '../../lib/schedule.ts'
 import { lineShareUrl } from '../../lib/share.ts'
@@ -13,6 +14,7 @@ function emptyInput(): CrewAssignmentInput {
 
 function ScheduleTab({ caseData }: { caseData: Case }) {
   const [assignments, setAssignments] = useState<CrewAssignment[] | null>(null)
+  const [crews, setCrews] = useState<Crew[]>([])
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
@@ -20,6 +22,10 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
       .listCaseSchedule(caseData.id)
       .then(setAssignments)
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .listCrews()
+      .then(setCrews)
+      .catch(() => setCrews([]))
   }, [caseData.id])
 
   useEffect(load, [load])
@@ -41,12 +47,12 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <AssignmentForm submitLabel="加入排程" onSubmit={(input) => run(() => api.createCrewAssignment(caseData.id, input))} />
+      <AssignmentForm crews={crews} submitLabel="加入排程" onSubmit={(input) => run(() => api.createCrewAssignment(caseData.id, input))} />
       {assignments?.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
       {assignments && assignments.length > 0 && (
         <ul className="group">
           {assignments.map((assignment) => (
-            <AssignmentRow key={assignment.id} assignment={assignment} past={assignment.endsOn < today} run={run} />
+            <AssignmentRow key={assignment.id} assignment={assignment} crews={crews} past={assignment.endsOn < today} run={run} />
           ))}
         </ul>
       )}
@@ -55,13 +61,15 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
 }
 
 type FormProps = {
+  crews: Crew[]
   initial?: CrewAssignmentInput
   submitLabel: string
   onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
   onCancel?: () => void
 }
 
-function AssignmentForm({ initial, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ crews, initial, submitLabel, onSubmit, onCancel }: FormProps) {
+  const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<CrewAssignmentInput>) => setInput((current) => ({ ...current, ...patch }))
@@ -81,11 +89,33 @@ function AssignmentForm({ initial, submitLabel, onSubmit, onCancel }: FormProps)
       <div className="grid-2">
         <label className="field">
           <span>工種</span>
-          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => set({ trade: e.target.value })} />
+          <input
+            className="input"
+            placeholder="例：水電"
+            list={`${listId}-trades`}
+            value={input.trade}
+            onChange={(e) => set({ trade: e.target.value })}
+          />
+          <datalist id={`${listId}-trades`}>
+            {knownTrades(crews).map((trade) => (
+              <option key={trade} value={trade} />
+            ))}
+          </datalist>
         </label>
         <label className="field">
           <span>師傅</span>
-          <input className="input" placeholder="例：阿明" value={input.crewName} onChange={(e) => set({ crewName: e.target.value })} />
+          <input
+            className="input"
+            placeholder="例：阿明"
+            list={`${listId}-crews`}
+            value={input.crewName}
+            onChange={(e) => set(crewAutofill(crews, input, e.target.value))}
+          />
+          <datalist id={`${listId}-crews`}>
+            {crewOptions(crews, input.trade).map((crew) => (
+              <option key={`${crew.name}-${crew.trade}`} value={crew.name} label={[crew.trade, crew.phone].filter(Boolean).join('・')} />
+            ))}
+          </datalist>
         </label>
       </div>
       <div className="grid-2">
@@ -122,6 +152,7 @@ function AssignmentForm({ initial, submitLabel, onSubmit, onCancel }: FormProps)
 
 type RowProps = {
   assignment: CrewAssignment
+  crews: Crew[]
   past: boolean
   run: (action: () => Promise<unknown>) => Promise<boolean>
 }
@@ -131,13 +162,14 @@ function expenseLink(assignment: CrewAssignment): string {
   return `/cases/${assignment.caseId}?${params.toString()}`
 }
 
-function AssignmentRow({ assignment, past, run }: RowProps) {
+function AssignmentRow({ assignment, crews, past, run }: RowProps) {
   const [editing, setEditing] = useState(false)
 
   if (editing) {
     return (
       <li className="group__item">
         <AssignmentForm
+          crews={crews}
           initial={assignment}
           submitLabel="儲存"
           onCancel={() => setEditing(false)}

@@ -8,6 +8,7 @@ import type {
   ExpenseInput,
   ChangeOrder,
   ChangeOrderInput,
+  Crew,
   CrewAssignment,
   CrewAssignmentInput,
   LineDay,
@@ -155,6 +156,7 @@ export const api = {
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   listSchedule: (from: string, to: string) =>
     request<CrewAssignment[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  listCrews: () => request<Crew[]>('GET', '/crews'),
   listCaseSchedule: (caseId: number) => request<CrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, input),
