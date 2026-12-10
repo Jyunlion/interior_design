@@ -18,8 +18,13 @@ function UpcomingCrews() {
       .catch(() => setAssignments([]))
   }, [today, tomorrow])
 
+  const calendarLink = (
+    <Link className="button button--quiet button--small" to="/schedule">
+      看兩週工班行程 ›
+    </Link>
+  )
   if (assignments.length === 0) {
-    return null
+    return calendarLink
   }
   const onSite = (day: string) => assignments.filter((a) => a.startsOn <= day && a.endsOn >= day)
   const days = [
@@ -76,6 +81,7 @@ function UpcomingCrews() {
           </ul>
         </div>
       ))}
+      {calendarLink}
     </section>
   )
 }
