@@ -70,6 +70,7 @@ export const api = {
   me: () => request<{ authenticated: boolean }>('GET', '/auth/me'),
   login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }),
   logout: () => request<{ authenticated: boolean }>('POST', '/auth/logout'),
+  logoutAll: () => request<{ authenticated: boolean }>('POST', '/auth/logout-all'),
 
   listActivity: () => request<Activity[]>('GET', '/activity'),
   receivables: () => request<ReceivablesOverview>('GET', '/receivables'),

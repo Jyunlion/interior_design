@@ -88,6 +88,14 @@ func (a *api) handleLogout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, meResponse{Authenticated: false})
 }
 
+func (a *api) logoutAll(w http.ResponseWriter, r *http.Request) {
+	if err := a.store.DeleteAllSessions(r.Context()); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	a.handleLogout(w, r)
+}
+
 func (a *api) handleMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, meResponse{Authenticated: a.authenticated(r)})
 }

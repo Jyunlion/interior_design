@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import { api, errorMessage, fullExportUrl } from '../api/client.ts'
 import type { Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -12,6 +13,17 @@ function StudioPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [confirmingLogout, setConfirmingLogout] = useState(false)
+  const navigate = useNavigate()
+
+  async function logoutEverywhere() {
+    try {
+      await api.logoutAll()
+      navigate('/login')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
 
   useEffect(() => {
     api
@@ -93,6 +105,24 @@ function StudioPage() {
             下載全部資料（JSON）
           </a>
           <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫與工作室資料。照片不含在內。建議每月存一份到自己的雲端硬碟。</p>
+        </section>
+        <section className="stack">
+          <h2 className="section-title">登入的裝置</h2>
+          <p className="hint">手機遺失或在別人的電腦登入過，可以讓所有裝置（包含這一台）都登出，之後要重新輸入密碼。</p>
+          {confirmingLogout ? (
+            <div className="button-row button-row--split">
+              <button type="button" className="button button--secondary" onClick={() => setConfirmingLogout(false)}>
+                取消
+              </button>
+              <button type="button" className="button button--danger" onClick={logoutEverywhere}>
+                確定全部登出
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="button button--secondary button--block" onClick={() => setConfirmingLogout(true)}>
+              登出所有裝置
+            </button>
+          )}
         </section>
         <ActionBar>
           <button className="button button--primary" type="submit" disabled={busy}>
