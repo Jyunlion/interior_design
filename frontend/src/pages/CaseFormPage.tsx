@@ -15,6 +15,8 @@ const emptyCase: CaseInput = {
   areaPing: 0,
   needsPermit: false,
   notes: '',
+  warrantyStart: '',
+  warrantyMonths: 12,
 }
 
 function CaseFormPage() {
@@ -23,6 +25,7 @@ function CaseFormPage() {
   const [form, setForm] = useState<CaseInput>(emptyCase)
   const [existing, setExisting] = useState<Case | null>(null)
   const [area, setArea] = useState('')
+  const [months, setMonths] = useState('12')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
@@ -43,7 +46,10 @@ function CaseFormPage() {
           areaPing: c.areaPing,
           needsPermit: c.needsPermit,
           notes: c.notes,
+          warrantyStart: c.warrantyStart,
+          warrantyMonths: c.warrantyMonths,
         })
+        setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
       })
       .catch((failure) => setError(errorMessage(failure)))
@@ -60,10 +66,15 @@ function CaseFormPage() {
       setError('坪數請填數字')
       return
     }
+    const warrantyMonths = Number(months)
+    if (!Number.isInteger(warrantyMonths) || warrantyMonths < 1 || warrantyMonths > 120) {
+      setError('保固月數請填 1 到 120 的整數')
+      return
+    }
     setBusy(true)
     setError('')
     try {
-      const input = { ...form, areaPing }
+      const input = { ...form, areaPing, warrantyMonths }
       const saved = id === null ? await api.createCase(input) : await api.updateCase(id, input)
       navigate(`/cases/${saved.id}`, { replace: true })
     } catch (failure) {
@@ -110,6 +121,22 @@ function CaseFormPage() {
           <span>備註</span>
           <textarea className="input" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
+        {existing && (
+          <fieldset className="stack fieldset">
+            <legend>保固</legend>
+            <div className="grid-2">
+              <label className="field">
+                <span>保固起算日</span>
+                <input className="input" type="date" value={form.warrantyStart} onChange={(e) => set('warrantyStart', e.target.value)} />
+              </label>
+              <label className="field">
+                <span>保固月數</span>
+                <input className="input" inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} />
+              </label>
+            </div>
+            <p className="hint">留空時以業主在驗收連結簽認的日期起算；沒走線上驗收的案件可以手動填點交日。到期前 30 天會在案件列表提醒。</p>
+          </fieldset>
+        )}
         <ErrorText message={error} />
         <ActionBar>
           <button className="button button--primary" type="submit" disabled={busy}>

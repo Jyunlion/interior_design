@@ -10,6 +10,9 @@ const base: Case = {
   address: '台北市信義區松仁路',
   areaPing: 30,
   needsPermit: false,
+  warrantyStart: '',
+  warrantyMonths: 12,
+  warranty: null,
   notes: '',
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-01T00:00:00Z',
@@ -41,6 +44,12 @@ describe('caseFlags', () => {
     const c: Case = { ...base, summary: { ...base.summary, openPunchItems: 3 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['驗收缺失 3 項'])
     expect(needsAttention(c)).toBe(true)
+  })
+
+  it('reminds the designer when the warranty is about to end', () => {
+    const c: Case = { ...base, warranty: { startsOn: '2025-12-20', endsOn: '2026-12-20', daysLeft: 10, status: 'expiring' } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['保固 10 天後到期'])
+    expect(needsAttention({ ...base, warranty: { ...c.warranty!, status: 'active', daysLeft: 200 } })).toBe(false)
   })
 
   it('does not treat a permit reminder alone as needing attention', () => {
