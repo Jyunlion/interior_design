@@ -1,0 +1,43 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Case, Expense } from '../../api/types.ts'
+import ExpensesTab from './ExpensesTab.tsx'
+
+const caseData = { id: 7, name: '陳宅', summary: { contractTotal: 300000, paidTotal: 90000 } } as Case
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+describe('ExpensesTab', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('records an expense and shows the margin', async () => {
+    let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', createdAt: '' }]
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body))
+        expect(body).toMatchObject({ payee: '冠軍建材', amount: 60000, trade: '', note: '' })
+        const created = { ...body, id: 2, caseId: 7, createdAt: '' }
+        list = [created, ...list]
+        return Promise.resolve(jsonResponse(created, 201))
+      }
+      return Promise.resolve(jsonResponse(list))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+
+    const figures = await screen.findByLabelText('收支')
+    expect(await within(figures).findByText('毛利（60%）')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '冠軍建材' } })
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '0' } })
+    expect(screen.getByRole('alert').textContent).toContain('大於 0')
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '60,000' } })
+    fireEvent.click(screen.getByRole('button', { name: '記下支出' }))
+
+    expect(await within(figures).findByText('毛利（40%）')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '依對象小計' })).toBeTruthy()
+  })
+})

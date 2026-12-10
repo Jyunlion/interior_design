@@ -44,6 +44,7 @@ export type CaseSummary = {
   signedDocumentsCount: number
   openPunchItems: number
   pendingSelections: number
+  expenseTotal?: number
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
 }
@@ -347,5 +348,19 @@ export type Selection = SelectionInput & {
   status: 'draft' | 'confirmed'
   confirmedAt: string | null
   confirmedBy: string
+  createdAt: string
+}
+
+export type ExpenseInput = {
+  spentOn: string
+  payee: string
+  trade: string
+  amount: number
+  note: string
+}
+
+export type Expense = ExpenseInput & {
+  id: number
+  caseId: number
   createdAt: string
 }

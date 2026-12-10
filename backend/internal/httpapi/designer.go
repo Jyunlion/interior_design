@@ -90,6 +90,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	}
 	a.registerPunch(mux)
 	a.registerSelections(mux)
+	a.registerExpenses(mux)
 	a.registerSchedule(mux)
 }
 

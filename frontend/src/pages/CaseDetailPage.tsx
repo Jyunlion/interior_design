@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
+import ExpensesTab from '../components/case/ExpensesTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
@@ -14,7 +15,7 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { caseStage } from '../lib/attention.ts'
-import { type CaseTabKey, caseTabParam, caseTabs, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
+import { type CaseTabKey, caseTabParam, caseTabs, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { permitNotice } from '../lib/permit.ts'
 
 
@@ -72,7 +73,7 @@ function PermitLine({ caseData }: { caseData: Case }) {
 function CaseDetailPage() {
   const caseId = Number(useParams().caseId)
   const [searchParams, setSearchParams] = useSearchParams()
-  const { tab, siteView } = resolveCaseTab(searchParams.get('tab'))
+  const { tab, siteView, moneyView } = resolveCaseTab(searchParams.get('tab'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
 
@@ -134,7 +135,7 @@ function CaseDetailPage() {
             追加減（含待簽） <Money amount={changeTotal} />，佔原報價 {summary.changeOrderPercent.toFixed(1)}%
           </p>
         )}
-        {summary.overduePaymentsCount > 0 && <p className="error-text">有 {summary.overduePaymentsCount} 筆請款逾期未付，到「請款」確認。</p>}
+        {summary.overduePaymentsCount > 0 && <p className="error-text">有 {summary.overduePaymentsCount} 筆請款逾期未付，到「帳務」確認。</p>}
         {summary.changeOrderWarning && (
           <p className="notice notice--warning">追加減已超過原報價 20%，依定型化契約草案需業主另行同意，建議與業主確認預算。</p>
         )}
@@ -161,7 +162,24 @@ function CaseDetailPage() {
       </nav>
       {tab === 'quotes' && <QuotesTab caseData={caseData} />}
       {tab === 'changes' && <ChangeOrdersTab caseData={caseData} />}
-      {tab === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
+      {tab === 'payments' && (
+        <>
+          <div className="segmented" role="group" aria-label="帳務">
+            {moneyViews.map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                aria-pressed={moneyView === v.key}
+                className={`segmented__option${moneyView === v.key ? ' segmented__option--active' : ''}`}
+                onClick={() => setSearchParams({ tab: v.key }, { replace: true })}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+          {moneyView === 'payments' ? <PaymentsTab caseData={caseData} onChanged={reload} /> : <ExpensesTab caseData={caseData} onChanged={reload} />}
+        </>
+      )}
       {tab === 'site' && (
         <>
           <div className="segmented" role="group" aria-label="工地">
