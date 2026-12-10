@@ -257,3 +257,5 @@ CREATE TABLE IF NOT EXISTS case_expenses (
 );
 
 CREATE INDEX IF NOT EXISTS case_expenses_case ON case_expenses (case_id, spent_on);
+
+ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS paid BIGINT NOT NULL DEFAULT 1;

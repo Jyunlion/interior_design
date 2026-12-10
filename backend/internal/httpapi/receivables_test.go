@@ -24,13 +24,15 @@ func TestReceivablesOverview(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", otherMs[0].ID), markPaidRequest{PaidAmount: 150000, PaidOn: "2026-12-15"}, http.StatusOK, nil)
 
 	expensePath := fmt.Sprintf("/api/cases/%d/expenses", caseID)
-	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "阿明", Amount: 80000}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "冠軍建材", Amount: 120000}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "阿明", Amount: 80000, Paid: true}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "冠軍建材", Amount: 120000, Paid: true}, http.StatusCreated, nil)
+	var owed store.Expense
+	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-03", Payee: "阿明", Trade: "水電", Amount: 30000}, http.StatusCreated, &owed)
 
 	archived := tc.caseWithConfirmedQuote(500000)
 	archivedMs := tc.setMilestones(archived, 500000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", archivedMs[0].ID), nil, http.StatusOK, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/expenses", archived), store.ExpenseInput{SpentOn: "2026-12-02", Payee: "老王", Amount: 9000}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/expenses", archived), store.ExpenseInput{SpentOn: "2026-12-02", Payee: "老王", Amount: 9000, Paid: true}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
 
 	*tc.clock = time.Date(2026, 12, 20, 16, 30, 0, 0, time.UTC)
@@ -53,7 +55,10 @@ func TestReceivablesOverview(t *testing.T) {
 	if overview.SpentThisMonth != 129000 || overview.SpentLastMonth != 80000 {
 		t.Errorf("spent this/last month = %d/%d, want 129000/80000", overview.SpentThisMonth, overview.SpentLastMonth)
 	}
-	if len(overview.Margins) != 1 || overview.Margins[0].CaseID != caseID || overview.Margins[0].ExpenseTotal != 200000 || overview.Margins[0].ContractTotal != 1000000 {
+	if len(overview.Payables) != 1 || overview.Payables[0].ExpenseID != owed.ID || overview.Payables[0].Amount != 30000 {
+		t.Errorf("payables = %+v, want the unpaid plumbing bill", overview.Payables)
+	}
+	if len(overview.Margins) != 1 || overview.Margins[0].CaseID != caseID || overview.Margins[0].ExpenseTotal != 230000 || overview.Margins[0].ContractTotal != 1000000 {
 		t.Errorf("margins = %+v, want only the active case with expenses", overview.Margins)
 	}
 	if len(overview.Receivables) != 1 || overview.Receivables[0].MilestoneID != ms[1].ID || overview.Receivables[0].Status != domain.PaymentOverdue {

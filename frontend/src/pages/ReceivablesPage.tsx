@@ -44,6 +44,11 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
         <span className="muted">已收扣掉支出</span>
       </div>
       <div className="figure figure--wide">
+        <span className="figure__label">應付還沒付</span>
+        <Money className="figure__value" amount={overview.payables.reduce((sum, p) => sum + p.amount, 0)} />
+        <span className="muted">{overview.payables.length > 0 ? `${overview.payables.length} 筆工班或材料款` : '沒有未付的款項'}</span>
+      </div>
+      <div className="figure figure--wide">
         <span className="figure__label">合約還沒請款</span>
         <Money className="figure__value" amount={overview.unbilled} />
         <span className="muted">進行中案件的合約金額（含已同意的追加減）扣掉已請款的部分</span>
@@ -102,6 +107,31 @@ function ReceivablesPage() {
               </ul>
             )}
           </section>
+          {overview.payables.length > 0 && (
+            <section className="stack" aria-label="應付款">
+              <h2 className="section-title">
+                應付款 <span className="muted">記帳越早越上面</span>
+              </h2>
+              <ul className="group">
+                {overview.payables.map((p) => (
+                  <li key={p.expenseId}>
+                    <Link className="group__link" to={`/cases/${p.caseId}?tab=expenses`}>
+                      <span className="group__main">
+                        <span className="group__title">{[p.payee, p.trade].filter(Boolean).join('・')}</span>
+                        <span className="muted">
+                          {p.caseName}，{formatDate(p.spentOn)}
+                        </span>
+                      </span>
+                      <Money amount={p.amount} />
+                      <span className="chevron" aria-hidden="true">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {overview.margins.length > 0 && (
             <section className="stack" aria-label="各案毛利">
               <h2 className="section-title">
