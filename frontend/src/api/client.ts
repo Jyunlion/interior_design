@@ -13,6 +13,8 @@ import type {
   PaymentMilestone,
   Payments,
   Photo,
+  PunchItem,
+  PunchItemInput,
   Quote,
   ShareView,
   SiteLog,
@@ -111,6 +113,14 @@ export const api = {
   generateDigest: (caseId: number, date: string) => request<LineDigest>('POST', `/cases/${caseId}/line-days/${date}/digest`),
   saveDigestAsSiteLog: (digestId: number, input: SiteLogInput) =>
     request<SiteLog>('POST', `/line-digests/${digestId}/site-log`, input),
+  listPunchItems: (caseId: number) => request<PunchItem[]>('GET', `/cases/${caseId}/punch-items`),
+  createPunchItem: (caseId: number, input: PunchItemInput) =>
+    request<PunchItem>('POST', `/cases/${caseId}/punch-items`, input),
+  updatePunchItem: (id: number, input: PunchItemInput) => request<PunchItem>('PUT', `/punch-items/${id}`, input),
+  setPunchItemFixed: (id: number, fixed: boolean) =>
+    request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
+  deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
+  acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 

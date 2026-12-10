@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
+import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -16,6 +17,7 @@ const tabs = [
   { key: 'changes', label: '變更單' },
   { key: 'payments', label: '請款' },
   { key: 'logs', label: '日誌' },
+  { key: 'punch', label: '驗收' },
 ] as const
 
 type TabKey = (typeof tabs)[number]['key']
@@ -30,6 +32,9 @@ function tabDot(caseData: Case, key: TabKey): string | null {
   }
   if (key === 'payments' && caseData.summary.overduePaymentsCount > 0) {
     return 'tabs__dot tabs__dot--danger'
+  }
+  if (key === 'punch' && caseData.summary.openPunchItems > 0) {
+    return 'tabs__dot'
   }
   return null
 }
@@ -127,6 +132,7 @@ function CaseDetailPage() {
       {tab === 'changes' && <ChangeOrdersTab caseData={caseData} />}
       {tab === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
       {tab === 'logs' && <SiteLogsTab caseData={caseData} />}
+      {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}
     </main>
   )
 }

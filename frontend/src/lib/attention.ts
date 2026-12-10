@@ -15,6 +15,9 @@ export function caseFlags(c: Case): CaseFlag[] {
   if (summary.changeOrderWarning) {
     flags.push({ label: '追加減超過 20%', tone: 'attention' })
   }
+  if (summary.openPunchItems > 0) {
+    flags.push({ label: `驗收缺失 ${summary.openPunchItems} 項`, tone: 'attention' })
+  }
   if (c.needsPermit) {
     flags.push({ label: '需室內裝修許可', tone: 'info' })
   }
