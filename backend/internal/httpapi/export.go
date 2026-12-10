@@ -20,6 +20,50 @@ type caseExport struct {
 	Schedule     []store.CrewAssignment   `json:"schedule"`
 }
 
+type fullExport struct {
+	ExportedAt time.Time           `json:"exportedAt"`
+	Studio     store.Studio        `json:"studio"`
+	Catalog    []store.CatalogItem `json:"catalog"`
+	Cases      []caseExport        `json:"cases"`
+}
+
+func (a *api) exportAll(w http.ResponseWriter, r *http.Request) {
+	export, err := a.buildFullExport(r.Context())
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	fileName := "interior-design-backup-" + export.ExportedAt.In(taipei).Format("20060102") + ".json"
+	w.Header().Set("Content-Disposition", `attachment; filename="`+fileName+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, export)
+}
+
+func (a *api) buildFullExport(ctx context.Context) (fullExport, error) {
+	export := fullExport{ExportedAt: a.store.Now(), Cases: []caseExport{}}
+	var err error
+	if export.Studio, err = a.store.GetStudio(ctx); err != nil {
+		return export, err
+	}
+	if export.Catalog, err = a.store.ListCatalog(ctx, ""); err != nil {
+		return export, err
+	}
+	for _, archived := range []bool{false, true} {
+		cases, err := a.store.ListCases(ctx, archived)
+		if err != nil {
+			return export, err
+		}
+		for _, c := range cases {
+			one, err := a.buildCaseExport(ctx, c.ID)
+			if err != nil {
+				return export, err
+			}
+			export.Cases = append(export.Cases, one)
+		}
+	}
+	return export, nil
+}
+
 func (a *api) exportCase(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
