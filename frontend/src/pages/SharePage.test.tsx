@@ -102,6 +102,7 @@ describe('SharePage', () => {
         changeWaitingDays: null,
       },
       upcoming: [],
+      schedule: [],
       selections: [],
       finishChanges: [],
       canRepair: true,
@@ -216,6 +217,10 @@ describe('SharePage', () => {
         payments: [],
         summary,
         upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
+        schedule: [
+          { trade: '拆除', startsOn: '2026-12-01', endsOn: '2026-12-02' },
+          { trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' },
+        ],
         finishChanges: [{ id: 1, caseId: 1, fromOn: '2027-01-31', toOn: '2027-02-15', reason: '業主追加衛浴變更', changedAt: '2026-12-10T02:00:00Z' }],
         canRepair: false,
         documents: [{ id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true }],
@@ -242,6 +247,7 @@ describe('SharePage', () => {
 
     expect(await screen.findByRole('heading', { name: '接下來兩週進場' })).toBeInTheDocument()
     expect(screen.getByText('12/15（二）～12/16（三）')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '拆除 12/1（二）～12/2（三）' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '已確認的選材' })).toBeInTheDocument()
     expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '工期調整' })).toBeInTheDocument()

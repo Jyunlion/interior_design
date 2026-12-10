@@ -24,6 +24,7 @@ type shareProgress struct {
 	Payments      []store.PaymentMilestone `json:"payments"`
 	Summary       store.CaseSummary        `json:"summary"`
 	Upcoming      []shareScheduleItem      `json:"upcoming"`
+	Schedule      []shareScheduleItem      `json:"schedule"`
 	Selections    []store.Selection        `json:"selections"`
 	FinishChanges []store.FinishChange     `json:"finishChanges"`
 	CanRepair     bool                     `json:"canRepair"`
@@ -216,7 +217,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.QuoteOpened = false
 	summary.ChangeOpened = false
 	summary.ChangeReplyOverdue = 0
-	upcoming, err := a.upcomingSchedule(ctx, caseID)
+	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -236,7 +237,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Selections: selections,
+	return shareProgress{Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs}, nil
 }
 
@@ -254,21 +255,24 @@ func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Se
 	return confirmed, nil
 }
 
-func (a *api) upcomingSchedule(ctx context.Context, caseID int64) ([]shareScheduleItem, error) {
+func (a *api) caseSchedule(ctx context.Context, caseID int64) ([]shareScheduleItem, []shareScheduleItem, error) {
 	assignments, err := a.store.ListCaseSchedule(ctx, caseID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	today := a.store.Now().In(taipei)
 	from := today.Format(time.DateOnly)
 	to := today.AddDate(0, 0, progressScheduleDays).Format(time.DateOnly)
-	items := []shareScheduleItem{}
+	all := []shareScheduleItem{}
+	upcoming := []shareScheduleItem{}
 	for _, assignment := range assignments {
+		item := shareScheduleItem{Trade: assignment.Trade, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn}
+		all = append(all, item)
 		if assignment.EndsOn >= from && assignment.StartsOn <= to {
-			items = append(items, shareScheduleItem{Trade: assignment.Trade, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn})
+			upcoming = append(upcoming, item)
 		}
 	}
-	return items, nil
+	return all, upcoming, nil
 }
 
 func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
