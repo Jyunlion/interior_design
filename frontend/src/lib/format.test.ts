@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, formatQuantity, lineAmount, parseMoney, parseQuantity, runningTotals } from './format.ts'
+import { formatMoney, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, runningTotals } from './format.ts'
 
 describe('format', () => {
   it('formats money as NT$ with thousands separators', () => {
@@ -30,5 +30,12 @@ describe('format', () => {
   it('builds running totals for milestone marks', () => {
     expect(runningTotals([100, 200, 50])).toEqual([100, 300, 350])
     expect(runningTotals([])).toEqual([])
+  })
+})
+
+describe('formatShortDateTime', () => {
+  it('shows month, day and 24-hour time in Taipei', () => {
+    expect(formatShortDateTime('2026-12-10T14:02:45Z')).toBe('12/10 22:02')
+    expect(formatShortDateTime('2026-12-31T16:05:00Z')).toBe('1/1 00:05')
   })
 })

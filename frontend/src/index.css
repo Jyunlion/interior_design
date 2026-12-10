@@ -616,6 +616,18 @@ textarea.input {
   border-left: 4px solid var(--tape);
 }
 
+.notice--action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notice--action .button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .notice--danger {
   background: var(--danger-soft);
 }

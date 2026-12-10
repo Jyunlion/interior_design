@@ -39,6 +39,19 @@ export function formatDateTime(iso: string | null): string {
   return new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false })
 }
 
+export function formatShortDateTime(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(iso))
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${Number(part('month'))}/${Number(part('day'))} ${part('hour')}:${part('minute')}`
+}
+
 export function formatDate(iso: string | null): string {
   if (!iso) {
     return ''

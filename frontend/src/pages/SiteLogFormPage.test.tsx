@@ -58,3 +58,54 @@ describe('SiteLogFormPage editing', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true))
   })
 })
+
+describe('SiteLogFormPage new log draft', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  function renderNewPage() {
+    return render(
+      <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
+        <Routes>
+          <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('restores unsaved text after leaving the page and clears it once saved', async () => {
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve(jsonResponse({ ...log, id: 6 }, 201))
+      }
+      return Promise.resolve(jsonResponse([]))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const first = renderNewPage()
+    fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '木工封板' } })
+    first.unmount()
+
+    renderNewPage()
+    expect(screen.getByDisplayValue('木工封板')).toBeTruthy()
+    expect(screen.getByText(/還沒儲存的內容/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await screen.findByText('案件頁')
+    expect(localStorage.getItem('siteLogDraft:7')).toBeNull()
+  })
+
+  it('starts over when the restored draft is discarded', () => {
+    localStorage.setItem(
+      'siteLogDraft:7',
+      JSON.stringify({ logDate: '2026-12-09', summary: '舊內容', concealedWork: false, photoIds: [], savedAt: '2026-12-09T08:00:00Z' }),
+    )
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    renderNewPage()
+    fireEvent.click(screen.getByRole('button', { name: '清空重寫' }))
+    expect(screen.queryByDisplayValue('舊內容')).toBeNull()
+    expect(screen.queryByText(/還沒儲存的內容/)).toBeNull()
+    expect(localStorage.getItem('siteLogDraft:7')).toBeNull()
+  })
+})
