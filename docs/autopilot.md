@@ -25,6 +25,7 @@
 | 15 | 功能 | 身為設計師，我想要一頁看到所有案件本月收了多少、誰還沒付、逾期多少，以便掌握現金流與催款 | 高 | 中 | 完成 |
 | 16 | 功能 | 身為設計師，我想要寫施工日誌時自動帶入當天進場的工種，以便少打字 | 中 | 低 | 完成 |
 | 17 | 功能 | 身為設計師，我想要逾期的請款產生客氣但明確的提醒付款訊息（附請款日期），以便直接貼給業主 | 中 | 低 | 完成 |
+| 18 | 功能 | 身為設計師，我想要業主連結與列印的單據顯示我的工作室名稱、電話、LINE ID、統編，以便看起來專業、業主知道怎麼聯絡 | 高 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -106,6 +107,7 @@
 | 2026-12-10 | #15 收款總覽頁 | [#35](https://github.com/Jyunlion/interior_design/pull/35) | 已合併 |
 | 2026-12-10 | #16 日誌帶入當天進場工班 | [#36](https://github.com/Jyunlion/interior_design/pull/36) | 已合併 |
 | 2026-12-10 | #17 逾期請款的提醒付款訊息 | [#37](https://github.com/Jyunlion/interior_design/pull/37) | 已合併 |
+| 2026-12-10 | #18 工作室資料 | [#38](https://github.com/Jyunlion/interior_design/pull/38) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

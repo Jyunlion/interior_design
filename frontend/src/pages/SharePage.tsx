@@ -8,6 +8,7 @@ import AdjustmentList from '../components/AdjustmentList.tsx'
 import Money from '../components/Money.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import StudioFooter from '../components/StudioFooter.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { formatDate, formatDateTime, runningTotals } from '../lib/format.ts'
 import { formatDayRange } from '../lib/schedule.ts'
@@ -43,7 +44,10 @@ function SharePage() {
   return (
     <main className="page share-page">
       <header className="doc-header">
-        <p className="doc-header__kind">{kindLabels[view.kind]}</p>
+        <p className="doc-header__kind">
+          {view.studio?.name && `${view.studio.name}・`}
+          {kindLabels[view.kind]}
+        </p>
         <h1>{view.case.name}</h1>
         {view.case.address && <p className="muted">{view.case.address}</p>}
       </header>
@@ -56,6 +60,7 @@ function SharePage() {
       {view.kind === 'acceptance' && view.acceptance && (
         <AcceptanceView token={token} acceptance={view.acceptance} onUpdated={setView} />
       )}
+      {view.studio && <StudioFooter studio={view.studio} />}
       <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
         列印／存成 PDF
       </button>

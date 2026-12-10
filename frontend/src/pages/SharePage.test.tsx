@@ -136,4 +136,16 @@ describe('SharePage', () => {
     expect(await screen.findByRole('heading', { name: '接下來兩週進場' })).toBeInTheDocument()
     expect(screen.getByText('12/15（二）～12/16（三）')).toBeInTheDocument()
   })
+
+  it('shows the studio name and contacts when the designer filled them in', async () => {
+    const view: ShareView = {
+      ...sentView,
+      studio: { name: '木與光設計', phone: '0912-345-678', lineId: 'wood.light', taxId: '', address: '' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('木與光設計・報價單')).toBeInTheDocument()
+    expect(screen.getByText('電話 0912-345-678｜LINE ID wood.light')).toBeInTheDocument()
+  })
 })

@@ -39,6 +39,7 @@ type shareView struct {
 	Payment     *store.PaymentMilestone `json:"payment,omitempty"`
 	Progress    *shareProgress          `json:"progress,omitempty"`
 	Acceptance  *shareAcceptance        `json:"acceptance,omitempty"`
+	Studio      *store.Studio           `json:"studio,omitempty"`
 }
 
 type shareAcceptance struct {
@@ -89,6 +90,13 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return shareView{}, err
 	}
 	view := shareView{Kind: link.Kind, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName}}
+	studio, err := a.store.GetStudio(ctx)
+	if err != nil {
+		return shareView{}, err
+	}
+	if !studio.IsEmpty() {
+		view.Studio = &studio
+	}
 	switch link.Kind {
 	case store.ShareQuote:
 		quote, err := a.store.GetQuote(ctx, link.TargetID)

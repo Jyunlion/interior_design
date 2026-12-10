@@ -108,6 +108,11 @@ function CaseListPage() {
             已封存案件
           </button>
         )}
+        {!archived && (
+          <Link className="button button--quiet" to="/studio">
+            工作室資料
+          </Link>
+        )}
         <button type="button" className="button button--quiet" onClick={handleLogout}>
           登出
         </button>
