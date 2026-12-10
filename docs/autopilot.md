@@ -21,6 +21,7 @@
 | 11 | 最佳化 | 身為設計師，我想要首頁案件列表快速打開（原本 20 案要 102 個查詢） | 高 | 低 | 完成 |
 | 12 | 功能 | 身為設計師，我想要在首頁看到業主最近在連結上做了什麼（確認、同意、退回、驗收），以便不用逐案點進去查 | 高 | 低 | 完成 |
 | 13 | 功能 | 身為設計師，我想要報價單附上備註與條款（未稅、有效期限等），業主確認時一併同意 | 高 | 低 | 完成 |
+| 14 | 體驗 | 身為設計師，我想要案件分頁不超過 5 個，在手機上一眼看清楚、好點 | 中 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -98,6 +99,7 @@
 | 2026-12-10 | #11 案件列表查詢 102 → 2 | [#31](https://github.com/Jyunlion/interior_design/pull/31) | 已合併 |
 | 2026-12-10 | #12 業主最近的回覆 | [#32](https://github.com/Jyunlion/interior_design/pull/32) | 已合併 |
 | 2026-12-10 | #13 報價備註與條款 | [#33](https://github.com/Jyunlion/interior_design/pull/33) | 已合併 |
+| 2026-12-10 | #14 排程與日誌合併為「工地」分頁 | [#34](https://github.com/Jyunlion/interior_design/pull/34) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
