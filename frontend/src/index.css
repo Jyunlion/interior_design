@@ -351,7 +351,7 @@ textarea.input {
   max-width: 640px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1fr 1.4fr 1fr;
+  grid-template-columns: 1fr 1.4fr 1fr 1fr;
   align-items: center;
   gap: 8px;
 }
@@ -370,6 +370,40 @@ textarea.input {
 .app-nav__link[aria-current='page'] {
   color: var(--primary);
   background: var(--primary-soft);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.figures > * {
+  min-width: 0;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  font-size: 0.8125rem;
+}
+
+.figure--wide {
+  grid-column: 1 / -1;
+}
+
+.figure__label {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.figure__value {
+  font-size: 1.375rem;
 }
 
 .group {

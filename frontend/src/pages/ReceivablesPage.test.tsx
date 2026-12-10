@@ -1,0 +1,43 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ReceivablesOverview } from '../api/types.ts'
+import ReceivablesPage from './ReceivablesPage.tsx'
+
+const overview: ReceivablesOverview = {
+  month: '2026-12',
+  collectedThisMonth: 150000,
+  collectedLastMonth: 300000,
+  outstanding: 400000,
+  overdue: 400000,
+  unbilled: 350000,
+  receivables: [
+    { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue' },
+  ],
+  collections: [],
+}
+
+describe('ReceivablesPage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('shows totals, overdue receivables and an empty month', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(overview), { headers: { 'Content-Type': 'application/json' } }))),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('王宅・第 2 期')).toBeInTheDocument()
+    expect(screen.getByText('逾期未付')).toBeInTheDocument()
+    expect(screen.getByText('2026/12/1 請款，已 19 天')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /王宅・第 2 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
+    expect(screen.getByText('這個月還沒有記錄收款。')).toBeInTheDocument()
+    expect(screen.getAllByText('12 月已收')).toHaveLength(2)
+  })
+})

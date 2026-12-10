@@ -273,3 +273,34 @@ export type Activity = {
   at: string
   detail: string
 }
+
+export type Receivable = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  name: string
+  amount: number
+  requestedAt: string
+  daysOutstanding: number
+  status: PaymentStatus
+}
+
+export type Collection = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  name: string
+  paidAmount: number
+  paidAt: string
+}
+
+export type ReceivablesOverview = {
+  month: string
+  collectedThisMonth: number
+  collectedLastMonth: number
+  outstanding: number
+  overdue: number
+  unbilled: number
+  receivables: Receivable[]
+  collections: Collection[]
+}

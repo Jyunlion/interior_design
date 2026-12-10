@@ -1,0 +1,187 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type Receivable struct {
+	MilestoneID     int64                `json:"milestoneId"`
+	CaseID          int64                `json:"caseId"`
+	CaseName        string               `json:"caseName"`
+	Name            string               `json:"name"`
+	Amount          int64                `json:"amount"`
+	RequestedAt     time.Time            `json:"requestedAt"`
+	DaysOutstanding int                  `json:"daysOutstanding"`
+	Status          domain.PaymentStatus `json:"status"`
+}
+
+type Collection struct {
+	MilestoneID int64     `json:"milestoneId"`
+	CaseID      int64     `json:"caseId"`
+	CaseName    string    `json:"caseName"`
+	Name        string    `json:"name"`
+	PaidAmount  int64     `json:"paidAmount"`
+	PaidAt      time.Time `json:"paidAt"`
+}
+
+type ReceivablesOverview struct {
+	Month              string       `json:"month"`
+	CollectedThisMonth int64        `json:"collectedThisMonth"`
+	CollectedLastMonth int64        `json:"collectedLastMonth"`
+	Outstanding        int64        `json:"outstanding"`
+	Overdue            int64        `json:"overdue"`
+	Unbilled           int64        `json:"unbilled"`
+	Receivables        []Receivable `json:"receivables"`
+	Collections        []Collection `json:"collections"`
+}
+
+func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, error) {
+	now := s.Now()
+	today := now.In(domain.Taipei)
+	thisMonth := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
+	overview := ReceivablesOverview{Month: thisMonth.Format("2006-01")}
+	receivables, err := s.listReceivables(ctx, now)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Receivables = receivables
+	for _, r := range receivables {
+		overview.Outstanding += r.Amount
+		if r.Status == domain.PaymentOverdue {
+			overview.Overdue += r.Amount
+		}
+	}
+	collections, err := s.listCollections(ctx, thisMonth, thisMonth.AddDate(0, 1, 0))
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Collections = collections
+	for _, c := range collections {
+		overview.CollectedThisMonth += c.PaidAmount
+	}
+	overview.CollectedLastMonth, err = s.collectedBetween(ctx, thisMonth.AddDate(0, -1, 0), thisMonth)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Unbilled, err = s.unbilledTotal(ctx)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	return overview, nil
+}
+
+func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivable, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT m.id, c.id, c.name, m.name, m.amount, m.requested_at
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL
+		 ORDER BY m.requested_at, m.id`)
+	if err != nil {
+		return nil, fmt.Errorf("list receivables: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []Receivable{}
+	for rows.Next() {
+		var r Receivable
+		var requestedAt sql.NullString
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &requestedAt); err != nil {
+			return nil, fmt.Errorf("scan receivable: %w", err)
+		}
+		requested := parseTime(requestedAt)
+		if requested == nil {
+			continue
+		}
+		r.RequestedAt = *requested
+		r.DaysOutstanding = int(now.Sub(*requested).Hours() / 24)
+		r.Status = domain.StatusOfPayment(requested, nil, now)
+		result = append(result, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate receivables: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Collection, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT m.id, c.id, c.name, m.name, m.paid_amount, m.paid_at
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE m.paid_at >= ? AND m.paid_at < ?
+		 ORDER BY m.paid_at DESC, m.id DESC`, formatTime(from), formatTime(to))
+	if err != nil {
+		return nil, fmt.Errorf("list collections: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []Collection{}
+	for rows.Next() {
+		var c Collection
+		var paidAt sql.NullString
+		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt); err != nil {
+			return nil, fmt.Errorf("scan collection: %w", err)
+		}
+		if paid := parseTime(paidAt); paid != nil {
+			c.PaidAt = *paid
+		}
+		result = append(result, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate collections: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Store) collectedBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	var total int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(paid_amount), 0) FROM payment_milestones WHERE paid_at >= ? AND paid_at < ?`,
+		formatTime(from), formatTime(to)).Scan(&total)
+	if err != nil {
+		return 0, fmt.Errorf("sum collections: %w", err)
+	}
+	return total, nil
+}
+
+func (s *Store) unbilledTotal(ctx context.Context) (int64, error) {
+	cases, err := s.ListCases(ctx, false)
+	if err != nil {
+		return 0, err
+	}
+	billed, err := s.billedByCase(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, c := range cases {
+		if remaining := c.Summary.ContractTotal - billed[c.ID]; remaining > 0 {
+			total += remaining
+		}
+	}
+	return total, nil
+}
+
+func (s *Store) billedByCase(ctx context.Context) (map[int64]int64, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT case_id, COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN paid_amount ELSE amount END), 0)
+		 FROM payment_milestones WHERE requested_at IS NOT NULL OR paid_at IS NOT NULL GROUP BY case_id`)
+	if err != nil {
+		return nil, fmt.Errorf("sum billed: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	billed := map[int64]int64{}
+	for rows.Next() {
+		var caseID, amount int64
+		if err := rows.Scan(&caseID, &amount); err != nil {
+			return nil, fmt.Errorf("scan billed: %w", err)
+		}
+		billed[caseID] = amount
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate billed: %w", err)
+	}
+	return billed, nil
+}
