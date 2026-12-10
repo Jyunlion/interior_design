@@ -1,6 +1,6 @@
 ---
 name: wf-ship
-description: Commit verified and owner-approved changes with a Conventional Commit message in Traditional Chinese, push the branch, and optionally open a pull request. Use when the owner asks to commit, push, or open a PR.
+description: Commit verified changes with a Conventional Commit message in Traditional Chinese, push the feature branch, and open a pull request. Use when the owner asks to commit, push or open a PR, or at the end of a task in Autonomous mode. Never merges.
 ---
 
 # Ship
@@ -14,7 +14,7 @@ Goal: clean, traceable history. Only ship what has passed `wf-verify`.
    - If on `main`/`master`, create a branch first: `<type>/<short-kebab-description>`.
    - If `wf-verify` has not run since the last change, run it now.
    - If `wf-docs` (mode B, before shipping) has not run for this change, run it now so docs ship in the same commit.
-   - If the owner has not approved a `wf-explain` briefing for this change, run `wf-explain` now and stop; continue only after approval.
+   - If no `wf-explain` briefing exists for this change, run `wf-explain` now. In Involved mode, stop until the owner approves it.
 2. **Commit** — one logical change per commit. Message format (subject in zh-TW, type/scope in English):
 
    ```
@@ -26,7 +26,7 @@ Goal: clean, traceable history. Only ship what has passed `wf-verify`.
    Types: `feat` `fix` `refactor` `perf` `test` `docs` `build` `ci` `chore` `style` `revert`.
    Append any attribution trailer your tool or the owner requires.
 3. **Push** — `git push -u origin <branch>`. Never force-push without explicit approval.
-4. **Pull request** — only when the owner asks. Use the repo's PR template if one exists; otherwise (zh-TW):
+4. **Pull request** — Involved mode: only when the owner asks. Autonomous mode: always open one. Never merge it yourself; merging is a major decision. Use the repo's PR template if one exists; otherwise (zh-TW):
 
    ```markdown
    ## 摘要

@@ -1,6 +1,6 @@
 ---
 name: wf-explain
-description: Give the owner a complete handoff briefing in Traditional Chinese before shipping - what changed, the end-to-end flow, every business rule implemented, verification results, risks and open questions - then stop and wait for approval. Use after wf-docs mode B and before wf-ship, or whenever the owner asks how a change or feature works.
+description: Give the owner a complete handoff briefing in Traditional Chinese before shipping - what changed, the end-to-end flow, every business rule implemented, verification results, risks and open questions - then, in Involved mode, stop and wait for approval. Use after wf-docs mode B and before wf-ship, or whenever the owner asks how a change or feature works.
 ---
 
 # Explain
@@ -12,7 +12,8 @@ Goal: the owner fully understands what will be shipped, how it flows and which b
 1. **Gather facts** from the actual code, tests, plan and `wf-verify` / `wf-review` results. Do not describe intended behavior that the code does not implement; if code and plan differ, say so.
 2. **Write the briefing** in zh-TW (Taiwan usage) using the template below. Reference code as `path:line`. Keep identifiers, routes and commands in their original form.
 3. **Save it**: if this change has a plan in `docs/plans/`, append the briefing to that file under `## 交付說明` (replace an older one). Otherwise only post it in chat.
-4. **Stop.** Ask the owner to confirm. Do not commit, push or open a PR until they approve. If they correct a business rule, fix the code, re-run `wf-verify`, and brief again on what changed.
+4. **Involved mode — stop.** Ask the owner to confirm. Do not commit, push or open a PR until they approve. If they correct a business rule, fix the code, re-run `wf-verify`, and brief again on what changed.
+   **Autonomous mode — continue** to `wf-ship`. Post the briefing in chat as well, so the owner can review it together with the PR.
 
 ## Template
 
@@ -56,12 +57,12 @@ Goal: the owner fully understands what will be shipped, how it flows and which b
 
 ### 八、需要你確認
 1. <需要擁有者拍板的商業規則或取捨>
-2. 確認無誤後，請回覆「可以交付」或直接說「commit」。
+2. （參與模式）確認無誤後，請回覆「可以交付」或直接說「commit」。（全授權模式）已自動開 PR，請審查後自行合併。
 ```
 
 ## Rules
 
 - **Complete over brief** for flow and business rules: every rule the code enforces must appear in section 三, including validations, limits, defaults, calculations, permissions and state transitions. Other sections stay concise.
-- Scale to the change: for a trivial change (typo, copy text, config value), a 2–4 line briefing without the template is enough, but still wait for approval.
+- Scale to the change: for a trivial change (typo, copy text, config value), a 2–4 line briefing without the template is enough; in Involved mode still wait for approval.
 - Never claim a rule is tested unless a test actually covers it.
 - Use business language first and code references second, so the owner can judge correctness without reading code.
