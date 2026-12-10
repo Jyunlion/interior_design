@@ -11,6 +11,9 @@ const overview: ReceivablesOverview = {
   outstanding: 400000,
   overdue: 400000,
   unbilled: 350000,
+  spentThisMonth: 129000,
+  spentLastMonth: 80000,
+  margins: [{ caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 200000 }],
   receivables: [
     { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue' },
   ],
@@ -39,5 +42,8 @@ describe('ReceivablesPage', () => {
     expect(screen.getByRole('link', { name: /王宅・第 2 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
     expect(screen.getByText('這個月還沒有記錄收款。')).toBeInTheDocument()
     expect(screen.getAllByText('12 月已收')).toHaveLength(2)
+    expect(screen.getByText('12 月淨收')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 21,000')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /王宅.*毛利率 80%/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
   })
 })

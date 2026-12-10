@@ -7,6 +7,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import { grossMargin } from '../lib/expenses.ts'
 import { formatDate } from '../lib/format.ts'
 
 function monthLabel(month: string): string {
@@ -32,6 +33,16 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
           <span className="muted">沒有逾期</span>
         )}
       </div>
+      <div className="figure">
+        <span className="figure__label">{monthLabel(overview.month)}支出</span>
+        <Money className="figure__value" amount={overview.spentThisMonth} />
+        <span className="muted">上個月 <Money amount={overview.spentLastMonth} /></span>
+      </div>
+      <div className="figure">
+        <span className="figure__label">{monthLabel(overview.month)}淨收</span>
+        <Money className="figure__value" amount={overview.collectedThisMonth - overview.spentThisMonth} />
+        <span className="muted">已收扣掉支出</span>
+      </div>
       <div className="figure figure--wide">
         <span className="figure__label">合約還沒請款</span>
         <Money className="figure__value" amount={overview.unbilled} />
@@ -54,7 +65,7 @@ function ReceivablesPage() {
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title="收款" />
+      <PageHeader title="收支" />
       <ErrorText message={error} />
       {overview && (
         <>
@@ -91,6 +102,35 @@ function ReceivablesPage() {
               </ul>
             )}
           </section>
+          {overview.margins.length > 0 && (
+            <section className="stack" aria-label="各案毛利">
+              <h2 className="section-title">
+                各案毛利 <span className="muted">合約扣掉已記的支出</span>
+              </h2>
+              <ul className="group">
+                {overview.margins.map((m) => {
+                  const margin = grossMargin(m.contractTotal, m.expenseTotal)
+                  return (
+                    <li key={m.caseId}>
+                      <Link className="group__link" to={`/cases/${m.caseId}?tab=expenses`}>
+                        <span className="group__main">
+                          <span className="group__title">{m.caseName}</span>
+                          <span className="muted">
+                            支出 <Money amount={m.expenseTotal} />
+                            {margin.percent !== null && `，毛利率 ${margin.percent}%`}
+                          </span>
+                        </span>
+                        <Money amount={margin.amount} />
+                        <span className="chevron" aria-hidden="true">
+                          ›
+                        </span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
           <section className="stack" aria-label="本月已收">
             <h2 className="section-title">{monthLabel(overview.month)}已收</h2>
             {overview.collections.length === 0 ? (

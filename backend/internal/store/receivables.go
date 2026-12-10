@@ -29,6 +29,13 @@ type Collection struct {
 	PaidAt      time.Time `json:"paidAt"`
 }
 
+type CaseMargin struct {
+	CaseID        int64  `json:"caseId"`
+	CaseName      string `json:"caseName"`
+	ContractTotal int64  `json:"contractTotal"`
+	ExpenseTotal  int64  `json:"expenseTotal"`
+}
+
 type ReceivablesOverview struct {
 	Month              string       `json:"month"`
 	CollectedThisMonth int64        `json:"collectedThisMonth"`
@@ -36,6 +43,9 @@ type ReceivablesOverview struct {
 	Outstanding        int64        `json:"outstanding"`
 	Overdue            int64        `json:"overdue"`
 	Unbilled           int64        `json:"unbilled"`
+	SpentThisMonth     int64        `json:"spentThisMonth"`
+	SpentLastMonth     int64        `json:"spentLastMonth"`
+	Margins            []CaseMargin `json:"margins"`
 	Receivables        []Receivable `json:"receivables"`
 	Collections        []Collection `json:"collections"`
 }
@@ -69,6 +79,16 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		return ReceivablesOverview{}, err
 	}
 	overview.Unbilled, err = s.unbilledTotal(ctx)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	if overview.SpentThisMonth, err = s.spentBetween(ctx, thisMonth, thisMonth.AddDate(0, 1, 0)); err != nil {
+		return ReceivablesOverview{}, err
+	}
+	if overview.SpentLastMonth, err = s.spentBetween(ctx, thisMonth.AddDate(0, -1, 0), thisMonth); err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Margins, err = s.caseMargins(ctx)
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
@@ -144,6 +164,31 @@ func (s *Store) collectedBetween(ctx context.Context, from, to time.Time) (int64
 		return 0, fmt.Errorf("sum collections: %w", err)
 	}
 	return total, nil
+}
+
+func (s *Store) spentBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	var total int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(amount), 0) FROM case_expenses WHERE spent_on >= ? AND spent_on < ?`,
+		from.Format(time.DateOnly), to.Format(time.DateOnly)).Scan(&total)
+	if err != nil {
+		return 0, fmt.Errorf("sum expenses: %w", err)
+	}
+	return total, nil
+}
+
+func (s *Store) caseMargins(ctx context.Context) ([]CaseMargin, error) {
+	cases, err := s.ListCases(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	margins := []CaseMargin{}
+	for _, c := range cases {
+		if c.Summary.ExpenseTotal > 0 {
+			margins = append(margins, CaseMargin{CaseID: c.ID, CaseName: c.Name, ContractTotal: c.Summary.ContractTotal, ExpenseTotal: c.Summary.ExpenseTotal})
+		}
+	}
+	return margins, nil
 }
 
 func (s *Store) unbilledTotal(ctx context.Context) (int64, error) {
