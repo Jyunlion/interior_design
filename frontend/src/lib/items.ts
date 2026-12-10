@@ -11,6 +11,7 @@ export type DraftItem = {
   brandModel: string
   note: string
   deduction: boolean
+  unitCost?: string
 }
 
 let nextKey = 0
@@ -31,6 +32,7 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     brandModel: item.brandModel,
     note: item.note,
     deduction: item.quantityMilli < 0,
+    unitCost: item.unitCost ? String(item.unitCost) : '',
   }))
 }
 
@@ -52,6 +54,7 @@ export function fromCatalog(item: CatalogItem, areaPing = 0): DraftItem {
     brandModel: item.brandModel,
     note: '',
     deduction: false,
+    unitCost: item.unitCost ? String(item.unitCost) : '',
   }
 }
 
@@ -72,6 +75,10 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
     if (unitPrice === null || unitPrice < 0) {
       return { items: [], error: `${label}：單價要是整數元` }
     }
+    const unitCost = draft.unitCost?.trim() ? parseMoney(draft.unitCost) : 0
+    if (unitCost === null || unitCost < 0) {
+      return { items: [], error: `${label}：成本單價要是整數元` }
+    }
     items.push({
       trade: draft.trade.trim(),
       name: draft.name.trim(),
@@ -80,6 +87,7 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       unitPrice,
       brandModel: draft.brandModel.trim(),
       note: draft.note.trim(),
+      ...(unitCost > 0 ? { unitCost } : {}),
     })
   }
   return { items, error: '' }
@@ -142,3 +150,30 @@ export function orderByTrade<T extends { trade: string }>(items: T[]): T[] {
 export function isOrderedByTrade<T extends { trade: string }>(items: T[]): boolean {
   return orderByTrade(items).every((item, index) => item === items[index])
 }
+
+export type DraftMargin = { revenue: number; cost: number; percent: number | null; missingCost: number }
+
+export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
+  let revenue = 0
+  let cost = 0
+  let missingCost = 0
+  for (const draft of drafts) {
+    const quantity = parseQuantity(draft.quantity) ?? 0
+    const signed = draft.deduction ? -quantity : quantity
+    const amount = lineAmount(signed, parseMoney(draft.unitPrice) ?? 0)
+    revenue += amount
+    const unitCost = draft.unitCost?.trim() ? parseMoney(draft.unitCost) : null
+    if (unitCost === null || unitCost === 0) {
+      if (amount > 0) {
+        missingCost += 1
+      }
+      continue
+    }
+    cost += lineAmount(signed, unitCost)
+  }
+  revenue -= discount
+  const percent = revenue > 0 && cost > 0 ? Math.round(((revenue - cost) / revenue) * 1000) / 10 : null
+  return { revenue, cost, percent, missingCost }
+}
+
+export const targetMarginPercent = 20

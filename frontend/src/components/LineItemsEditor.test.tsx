@@ -56,8 +56,8 @@ describe('LineItemsEditor', () => {
 
   it('adds several catalog items before closing the picker', async () => {
     const catalog = [
-      { id: 1, trade: '木作', name: '天花板', unit: '坪', unitPrice: 3800, brandModel: '', useCount: 3 },
-      { id: 2, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', useCount: 2 },
+      { id: 1, trade: '木作', name: '天花板', unit: '坪', unitPrice: 3800, brandModel: '', unitCost: 0, useCount: 3 },
+      { id: 2, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', unitCost: 0, useCount: 2 },
     ]
     vi.stubGlobal(
       'fetch',

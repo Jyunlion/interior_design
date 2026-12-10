@@ -8,6 +8,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
+import QuoteMargin from '../components/QuoteMargin.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import ShareActions from '../components/ShareActions.tsx'
@@ -181,6 +182,11 @@ function QuotePage() {
       ) : (
         <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
       )}
+      <QuoteMargin
+        drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
+        discount={quote.status === 'draft' ? (parseMoney(discount) ?? 0) : quote.discount}
+        editable={quote.status === 'draft'}
+      />
       {quote.status === 'draft' && (
         <label className="field">
           <span>優惠折讓（選填）</span>

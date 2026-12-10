@@ -6,6 +6,7 @@ export type LineItem = {
   unitPrice: number
   brandModel: string
   note: string
+  unitCost?: number
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -76,6 +77,7 @@ export type CatalogInput = {
   unit: string
   unitPrice: number
   brandModel: string
+  unitCost: number
 }
 
 export type CatalogItem = CatalogInput & {

@@ -360,3 +360,6 @@ CREATE TABLE IF NOT EXISTS meeting_notes (
 CREATE INDEX IF NOT EXISTS meeting_notes_case ON meeting_notes (case_id);
 
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'construction';
+
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS unit_cost BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS unit_cost BIGINT NOT NULL DEFAULT 0;
