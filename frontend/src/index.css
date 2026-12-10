@@ -167,6 +167,30 @@ a {
   white-space: nowrap;
 }
 
+.selection--declined .group__title,
+.selection--declined p {
+  color: var(--muted);
+}
+
+.selection-choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.selection-option {
+  display: block;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+
+.selection-option--picked {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
 .milestone-draft {
   display: grid;
   grid-template-columns: 1fr 1fr auto;

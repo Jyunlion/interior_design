@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Selection, SelectionInput } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
+import { draftGroups, optionLabels, selectionTitle } from '../../lib/selections.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -13,7 +14,7 @@ type Run = (action: () => Promise<unknown>) => Promise<boolean>
 function SelectionsTab({ caseData }: { caseData: Case }) {
   const [selections, setSelections] = useState<Selection[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState<SelectionInput | null>(null)
   const [error, setError] = useState('')
   const [linkToken, setLinkToken] = useState('')
 
@@ -41,7 +42,8 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
     }
   }
 
-  const drafts = selections.filter((s) => s.status === 'draft').length
+  const drafts = draftGroups(selections).length
+  const labels = optionLabels(selections)
 
   async function handleLink() {
     try {
@@ -55,7 +57,7 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
     <section className="stack">
       <ErrorText message={error} />
       <p className="hint">
-        磁磚、色號、木皮、五金這類跟業主一起決定的選材記在這裡，附上樣品或色卡照片，避免完工後才說「不是這個」。
+        {'磁磚、色號、木皮、五金這類跟業主一起決定的選材記在這裡，附上樣品或色卡照片，避免完工後才說「不是這個」。同一位置、同一項目新增兩筆以上，業主會在連結上從選項中挑一個。'}
         {drafts > 0 && `目前有 ${drafts} 項待業主確認。`}
       </p>
       {drafts > 0 && !linkToken && (
@@ -72,17 +74,19 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
       )}
       {adding ? (
         <SelectionForm
+          key={`${adding.location}-${adding.item}`}
           caseId={caseData.id}
+          initial={adding}
           submitLabel="加入選材"
-          onCancel={() => setAdding(false)}
+          onCancel={() => setAdding(null)}
           onSubmit={async (input) => {
             if (await run(() => api.createSelection(caseData.id, input))) {
-              setAdding(false)
+              setAdding(null)
             }
           }}
         />
       ) : (
-        <button type="button" className="button button--secondary button--block" onClick={() => setAdding(true)}>
+        <button type="button" className="button button--secondary button--block" onClick={() => setAdding(emptyInput)}>
           ＋ 新增選材
         </button>
       )}
@@ -90,7 +94,17 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
       {selections.length > 0 && (
         <ul className="group">
           {selections.map((selection) => (
-            <SelectionRow key={selection.id} caseId={caseData.id} selection={selection} run={run} />
+            <SelectionRow
+              key={selection.id}
+              caseId={caseData.id}
+              selection={selection}
+              optionLabel={labels.get(selection.id)}
+              onAddOption={() => {
+                setAdding({ ...emptyInput, location: selection.location, item: selection.item })
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+              run={run}
+            />
           ))}
         </ul>
       )}
@@ -151,11 +165,19 @@ function SelectionForm({ caseId, initial = emptyInput, submitLabel, onSubmit, on
   )
 }
 
-type RowProps = { caseId: number; selection: Selection; run: Run }
+type RowProps = { caseId: number; selection: Selection; optionLabel?: string; onAddOption: () => void; run: Run }
 
-function SelectionRow({ caseId, selection, run }: RowProps) {
+const statusBadges = {
+  draft: { label: '待確認', className: 'badge--warning' },
+  confirmed: { label: '業主已確認', className: 'badge--paid' },
+  declined: { label: '業主沒選', className: '' },
+} as const
+
+function SelectionRow({ caseId, selection, optionLabel, onAddOption, run }: RowProps) {
   const [editing, setEditing] = useState(false)
   const confirmed = selection.status === 'confirmed'
+  const draft = selection.status === 'draft'
+  const badge = statusBadges[selection.status]
 
   if (editing) {
     return (
@@ -175,12 +197,15 @@ function SelectionRow({ caseId, selection, run }: RowProps) {
     )
   }
 
-  const title = [selection.location, selection.item].filter(Boolean).join('・')
+  const title = selectionTitle(selection)
   return (
-    <li className="group__item">
+    <li className={`group__item${selection.status === 'declined' ? ' selection--declined' : ''}`}>
       <div className="row">
-        <span className="group__title">{title}</span>
-        <span className={`badge ${confirmed ? 'badge--paid' : 'badge--warning'}`}>{confirmed ? '業主已確認' : '待確認'}</span>
+        <span className="group__title">
+          {title}
+          {optionLabel && <span className="muted">（{optionLabel}）</span>}
+        </span>
+        <span className={`badge ${badge.className}`}>{badge.label}</span>
       </div>
       <p>{selection.spec}</p>
       {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
@@ -198,10 +223,13 @@ function SelectionRow({ caseId, selection, run }: RowProps) {
           {selection.confirmedBy} 於 {formatDateTime(selection.confirmedAt)} 確認
         </p>
       )}
-      {!confirmed && (
+      {draft && (
         <div className="button-row">
           <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
             編輯
+          </button>
+          <button type="button" className="button button--quiet button--small" onClick={onAddOption}>
+            ＋ 加一個選項
           </button>
           <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteSelection(selection.id))}>
             刪除

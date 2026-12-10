@@ -71,6 +71,7 @@
 | 61 | 體驗 | 身為設計師，我想要設定付款節點時能刪掉多的一期，並一鍵把差額補到最後一期，以便分期總和剛好等於合約 | 中 | 低 | 完成 |
 | 62 | 功能 | 身為設計師，我想要一次下載案件所有照片（依類別與日期整理的 zip），以便完工交給業主或自己備份 | 中 | 低 | 完成 |
 | 63 | 品質 | 身為維護者，我想要測試自動比對前端送出的欄位和後端接受的欄位，以便不會再出現編輯存檔「資料格式錯誤」 | 中 | 低 | 完成 |
+| 64 | 功能 | 身為設計師，我想要同一個選材給業主兩三個選項，讓業主在連結上挑一個，以便不用來回 LINE 問 | 高 | 中 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -202,6 +203,7 @@
 | 2026-12-10 | #61 付款節點刪除與差額補齊 | [#82](https://github.com/Jyunlion/interior_design/pull/82) | 已合併 |
 | 2026-12-10 | #62 下載案件照片 zip | [#83](https://github.com/Jyunlion/interior_design/pull/83) | 已合併 |
 | 2026-12-10 | #63 前後端輸入欄位一致性測試 | [#84](https://github.com/Jyunlion/interior_design/pull/84) | 已合併 |
+| 2026-12-10 | #64 選材多選項讓業主挑 | [#85](https://github.com/Jyunlion/interior_design/pull/85) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

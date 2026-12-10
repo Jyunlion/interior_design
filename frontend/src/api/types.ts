@@ -360,7 +360,7 @@ export type SelectionInput = {
 export type Selection = SelectionInput & {
   id: number
   caseId: number
-  status: 'draft' | 'confirmed'
+  status: 'draft' | 'confirmed' | 'declined'
   confirmedAt: string | null
   confirmedBy: string
   createdAt: string

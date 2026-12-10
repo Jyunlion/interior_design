@@ -175,8 +175,8 @@ export const api = {
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),
-  confirmShare: (token: string, name: string) =>
-    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name }),
+  confirmShare: (token: string, name: string, choices?: number[]) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, choices ? { name, choices } : { name }),
   rejectShare: (token: string, name: string, reason: string) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }

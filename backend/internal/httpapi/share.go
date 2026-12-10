@@ -57,7 +57,8 @@ type shareAcceptance struct {
 }
 
 type confirmRequest struct {
-	Name string `json:"name"`
+	Name    string  `json:"name"`
+	Choices []int64 `json:"choices"`
 }
 
 type rejectRequest struct {
@@ -241,7 +242,7 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 	case store.ShareAcceptance:
 		err = a.store.AcceptCase(r.Context(), link.CaseID, by)
 	case store.ShareSelections:
-		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by)
+		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by, request.Choices)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return
