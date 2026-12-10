@@ -124,11 +124,22 @@ func (a *api) getShareProgressDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	document, err := a.store.GetDocument(r.Context(), id)
-	if err != nil || link.Kind != store.ShareProgress || document.CaseID != link.CaseID || !document.Latest || !document.ClientVisible {
+	if err != nil || document.CaseID != link.CaseID || !document.Latest || !documentVisible(link.Kind, document) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到檔案")
 		return
 	}
 	a.serveDocument(w, r, document)
+}
+
+func documentVisible(kind store.ShareKind, document store.CaseDocument) bool {
+	switch kind {
+	case store.ShareProgress:
+		return document.ClientVisible
+	case store.ShareCrew:
+		return document.Category == store.DocumentDrawing
+	default:
+		return false
+	}
 }
 
 func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document store.CaseDocument) {

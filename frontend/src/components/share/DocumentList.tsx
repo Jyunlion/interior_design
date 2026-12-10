@@ -3,13 +3,13 @@ import type { CaseDocument } from '../../api/types.ts'
 import { categoryLabel } from '../../lib/documents.ts'
 import { formatDate } from '../../lib/format.ts'
 
-function DocumentList({ token, documents }: { token: string; documents: CaseDocument[] }) {
+function DocumentList({ token, documents, heading = '圖面與合約' }: { token: string; documents: CaseDocument[]; heading?: string }) {
   if (documents.length === 0) {
     return null
   }
   return (
     <>
-      <h2>圖面與合約</h2>
+      <h2>{heading}</h2>
       <ul className="group">
         {documents.map((document) => (
           <li key={document.id} className="group__item">

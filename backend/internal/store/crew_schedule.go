@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"sort"
 	"strings"
@@ -18,14 +19,16 @@ type CrewAssignmentInput struct {
 }
 
 type CrewAssignment struct {
-	ID          int64  `json:"id"`
-	CaseID      int64  `json:"caseId"`
-	CaseName    string `json:"caseName"`
-	CaseAddress string `json:"caseAddress"`
+	ID          int64      `json:"id"`
+	CaseID      int64      `json:"caseId"`
+	CaseName    string     `json:"caseName"`
+	CaseAddress string     `json:"caseAddress"`
+	ConfirmedAt *time.Time `json:"confirmedAt"`
+	ConfirmedBy string     `json:"confirmedBy"`
 	CrewAssignmentInput
 }
 
-const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note`
+const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by`
 
 const maxScheduleRangeDays = 62
 
@@ -53,7 +56,10 @@ func (input CrewAssignmentInput) normalized() (CrewAssignmentInput, error) {
 
 func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, error) {
 	var a CrewAssignment
-	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note)
+	var confirmedAt sql.NullString
+	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
+		&confirmedAt, &a.ConfirmedBy)
+	a.ConfirmedAt = parseTime(confirmedAt)
 	return a, err
 }
 
@@ -137,8 +143,12 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 		return CrewAssignment{}, err
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ? WHERE id = ?`,
-		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, id)
+		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?,
+		 confirmed_at = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_at END,
+		 confirmed_by = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_by ELSE '' END
+		 WHERE id = ?`,
+		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note,
+		input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, id)
 	if err != nil {
 		return CrewAssignment{}, fmt.Errorf("update crew assignment: %w", err)
 	}
@@ -149,14 +159,32 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 }
 
 func (s *Store) DeleteCrewAssignment(ctx context.Context, id int64) error {
-	result, err := s.db.ExecContext(ctx, `DELETE FROM crew_assignments WHERE id = ?`, id)
+	return s.inTx(ctx, func(tx *Tx) error {
+		result, err := tx.ExecContext(ctx, `DELETE FROM crew_assignments WHERE id = ?`, id)
+		if err != nil {
+			return fmt.Errorf("delete crew assignment: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return ErrNotFound
+		}
+		return revokeShareLinks(ctx, tx, ShareCrew, id, s.timestamp())
+	})
+}
+
+func (s *Store) ConfirmCrewAssignment(ctx context.Context, id int64, by Requester) (CrewAssignment, error) {
+	name := strings.TrimSpace(by.Name)
+	if name == "" {
+		return CrewAssignment{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	}
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ? WHERE id = ?`, s.timestamp(), truncateRunes(name, 40), id)
 	if err != nil {
-		return fmt.Errorf("delete crew assignment: %w", err)
+		return CrewAssignment{}, fmt.Errorf("confirm crew assignment: %w", err)
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
-		return ErrNotFound
+		return CrewAssignment{}, ErrNotFound
 	}
-	return nil
+	return s.GetCrewAssignment(ctx, id)
 }
 
 type Crew struct {

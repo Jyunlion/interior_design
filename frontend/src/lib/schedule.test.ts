@@ -7,6 +7,8 @@ const assignment: CrewAssignment = {
   caseId: 1,
   caseName: '王宅',
   caseAddress: '台北市信義區松仁路 100 號',
+  confirmedAt: null,
+  confirmedBy: '',
   trade: '水電',
   crewName: '阿明',
   crewPhone: '',
@@ -32,6 +34,7 @@ describe('schedule helpers', () => {
     expect(crewMessage({ ...assignment, crewName: '', caseAddress: '', note: '' })).toBe(
       '師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n有問題再跟我說，謝謝！',
     )
+    expect(crewMessage(assignment, 'https://example.test/s/abc')).toContain('備註：管線重拉\n施工圖和確認進場：https://example.test/s/abc\n有問題')
   })
 })
 

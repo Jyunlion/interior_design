@@ -1414,6 +1414,15 @@ details > summary {
   background: var(--paper);
 }
 
+.crew-status {
+  margin: 0;
+}
+
+.crew-status--confirmed {
+  color: var(--primary);
+  font-weight: 600;
+}
+
 .schedule-item--past .group__title {
   color: var(--muted);
   font-weight: 400;

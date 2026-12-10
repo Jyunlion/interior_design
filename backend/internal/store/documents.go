@@ -139,6 +139,20 @@ func (s *Store) ListClientDocuments(ctx context.Context, caseID int64) ([]CaseDo
 	return visible, nil
 }
 
+func (s *Store) ListLatestDrawings(ctx context.Context, caseID int64) ([]CaseDocument, error) {
+	documents, err := s.queryDocuments(ctx, `case_id = ? AND category = ?`, caseID, DocumentDrawing)
+	if err != nil {
+		return nil, err
+	}
+	latest := []CaseDocument{}
+	for _, document := range documents {
+		if document.Latest {
+			latest = append(latest, document)
+		}
+	}
+	return latest, nil
+}
+
 func (s *Store) GetDocument(ctx context.Context, id int64) (CaseDocument, error) {
 	document, err := scanDocument(s.db.QueryRowContext(ctx, `SELECT `+documentColumns+` FROM case_documents WHERE id = ?`, id))
 	if err != nil {

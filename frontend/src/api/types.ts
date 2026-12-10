@@ -279,7 +279,7 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew'
 
 export type ShareView = {
   kind: ShareKind
@@ -310,8 +310,20 @@ export type ShareView = {
   selections?: Selection[]
   document?: CaseDocument
   meeting?: MeetingNote
+  crew?: ShareCrew
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
+}
+
+export type ShareCrew = {
+  trade: string
+  crewName: string
+  startsOn: string
+  endsOn: string
+  note: string
+  confirmedAt: string | null
+  confirmedBy: string
+  drawings: CaseDocument[]
 }
 
 export type Studio = {
@@ -399,6 +411,8 @@ export type CrewAssignment = CrewAssignmentInput & {
   caseId: number
   caseName: string
   caseAddress: string
+  confirmedAt: string | null
+  confirmedBy: string
 }
 
 export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed'

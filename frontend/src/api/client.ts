@@ -186,6 +186,7 @@ export const api = {
   },
   deleteDocument: (id: number) => request<void>('DELETE', `/documents/${id}`),
   documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
+  crewAssignmentLink: (id: number) => request<{ token: string }>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),

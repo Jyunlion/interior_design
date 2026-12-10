@@ -6,6 +6,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import AcceptanceView from '../components/share/AcceptanceView.tsx'
 import DocumentView from '../components/share/DocumentView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
+import CrewView from '../components/share/CrewView.tsx'
 import ChangeOrderView from '../components/share/ChangeOrderView.tsx'
 import PaymentView from '../components/share/PaymentView.tsx'
 import ProgressView from '../components/share/ProgressView.tsx'
@@ -23,6 +24,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   selections: '選材確認單',
   document: '圖面與文件',
   meeting: '會議紀錄',
+  crew: '進場通知',
 }
 
 function SharePage() {
@@ -69,6 +71,7 @@ function SharePage() {
       )}
       {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}
       {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
+      {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} onUpdated={setView} />}
       {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} onUpdated={setView} />}
       {view.studio && <StudioFooter studio={view.studio} />}
       <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
