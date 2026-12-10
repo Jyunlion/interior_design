@@ -72,6 +72,27 @@ type queryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
+func loadItemsForCase(ctx context.Context, q queryer, kind ownerKind, ownerTable string, caseID int64) (map[int64][]domain.LineItem, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT owner_id, trade, name, unit, quantity_milli, unit_price, brand_model, note
+		 FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM `+ownerTable+` WHERE case_id = ?)
+		 ORDER BY owner_id, position`, kind, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("load items for case: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	byOwner := map[int64][]domain.LineItem{}
+	for rows.Next() {
+		var ownerID int64
+		var item domain.LineItem
+		if err := rows.Scan(&ownerID, &item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note); err != nil {
+			return nil, fmt.Errorf("scan item: %w", err)
+		}
+		byOwner[ownerID] = append(byOwner[ownerID], item)
+	}
+	return byOwner, rows.Err()
+}
+
 func loadItems(ctx context.Context, q queryer, kind ownerKind, ownerID int64) ([]domain.LineItem, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT trade, name, unit, quantity_milli, unit_price, brand_model, note

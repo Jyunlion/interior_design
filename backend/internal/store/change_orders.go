@@ -58,21 +58,28 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-func (s *Store) loadChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
+const changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at`
+
+func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
 	var decidedAt, sentAt sql.NullString
 	var createdAt string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at
-		 FROM change_orders WHERE id = ?`, id).
-		Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-			&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt)
+	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt)
 	if err != nil {
-		return ChangeOrder{}, notFoundIfNoRows(err)
+		return ChangeOrder{}, err
 	}
 	order.DecidedAt = parseTime(decidedAt)
 	order.SentAt = parseTime(sentAt)
 	order.CreatedAt = mustParseTime(createdAt)
+	return order, nil
+}
+
+func (s *Store) loadChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
+	order, err := scanChangeOrder(s.db.QueryRowContext(ctx, `SELECT `+changeOrderColumns+` FROM change_orders WHERE id = ?`, id))
+	if err != nil {
+		return ChangeOrder{}, notFoundIfNoRows(err)
+	}
 	items, err := loadItems(ctx, s.db, ownerChangeOrder, id)
 	if err != nil {
 		return ChangeOrder{}, err
@@ -96,21 +103,38 @@ func (s *Store) ListChangeOrders(ctx context.Context, caseID int64) ([]ChangeOrd
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM change_orders WHERE case_id = ? ORDER BY number DESC`, caseID)
-	if err != nil {
-		return nil, fmt.Errorf("list change orders: %w", err)
-	}
-	ids, err := collectIDs(rows)
+	items, err := loadItemsForCase(ctx, s.db, ownerChangeOrder, "change_orders", caseID)
 	if err != nil {
 		return nil, err
 	}
-	orders := make([]ChangeOrder, 0, len(ids))
-	for _, id := range ids {
-		order, err := s.loadChangeOrder(ctx, id)
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerChangeOrder, caseID)
+	if err != nil {
+		return nil, err
+	}
+	tokens, err := activeShareTokensForCase(ctx, s.db, ShareChangeOrder, caseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT `+changeOrderColumns+` FROM change_orders WHERE case_id = ? ORDER BY number DESC`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("list change orders: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	orders := []ChangeOrder{}
+	for rows.Next() {
+		order, err := scanChangeOrder(rows)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan change order: %w", err)
+		}
+		order.Items = viewItems(items[order.ID])
+		order.PhotoIDs = nonNilIDs(photos[order.ID])
+		if order.Status != ChangeOrderDraft {
+			order.ShareToken = tokens[order.ID]
 		}
 		orders = append(orders, order)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate change orders: %w", err)
 	}
 	return orders, nil
 }
