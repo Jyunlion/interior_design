@@ -258,7 +258,7 @@ textarea.input {
 .button--line {
   background: var(--line);
   border-color: var(--line);
-  color: #fff;
+  color: var(--ink);
 }
 
 .button--danger {
@@ -1183,5 +1183,10 @@ details > summary {
 }
 
 .schedule-item--past {
-  opacity: 0.6;
+  background: var(--paper);
+}
+
+.schedule-item--past .group__title {
+  color: var(--muted);
+  font-weight: 400;
 }
