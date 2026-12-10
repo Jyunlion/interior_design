@@ -282,7 +282,7 @@
 | 2026-12-10 | #88 進度連結工程進度條 | [#111](https://github.com/Jyunlion/interior_design/pull/111) | 已合併 |
 | 2026-12-10 | #89 設計費與丈量費 | [#112](https://github.com/Jyunlion/interior_design/pull/112) | 已合併 |
 | 2026-12-10 | #90 成本價與報價毛利 | #113 | 已合併 |
-| 2026-12-10 | #91 工班進場連結 | （本 PR） | 已合併 |
+| 2026-12-10 | #91 工班進場連結 | [#114](https://github.com/Jyunlion/interior_design/pull/114) | 已合併 |
 
 ## 需要你處理
 - 發布到 `main` 後，正式站第一次打開首頁會出現「資料還沒備份過」的提醒，下載一次備份就會消失。
