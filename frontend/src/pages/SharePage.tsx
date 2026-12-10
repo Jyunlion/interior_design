@@ -10,6 +10,7 @@ import ProgressView from '../components/share/ProgressView.tsx'
 import QuoteView from '../components/share/QuoteView.tsx'
 import SelectionsView from '../components/share/SelectionsView.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
+import { planRange } from '../lib/plannedDates.ts'
 
 const kindLabels: Record<ShareView['kind'], string> = {
   quote: '報價單',
@@ -49,6 +50,9 @@ function SharePage() {
         </p>
         <h1>{view.case.name}</h1>
         {view.case.address && <p className="muted">{view.case.address}</p>}
+        {(view.kind === 'quote' || view.kind === 'progress') && planRange(view.case.startOn, view.case.finishOn) && (
+          <p className="muted">{planRange(view.case.startOn, view.case.finishOn)}</p>
+        )}
       </header>
       {view.kind === 'quote' && view.quote && <QuoteView token={token} view={view} onUpdated={setView} />}
       {view.kind === 'change_order' && view.changeOrder && (

@@ -19,6 +19,8 @@ const emptyCase: CaseInput = {
   notes: '',
   warrantyStart: '',
   warrantyMonths: 12,
+  startOn: '',
+  finishOn: '',
 }
 
 function CaseFormPage() {
@@ -51,6 +53,8 @@ function CaseFormPage() {
           notes: c.notes,
           warrantyStart: c.warrantyStart,
           warrantyMonths: c.warrantyMonths,
+          startOn: c.startOn,
+          finishOn: c.finishOn,
         })
         setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
@@ -113,6 +117,17 @@ function CaseFormPage() {
           <span>坪數</span>
           <input className="input" inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} />
         </label>
+        <div className="grid-2">
+          <label className="field">
+            <span>預計開工</span>
+            <input className="input" type="date" value={form.startOn} onChange={(e) => set('startOn', e.target.value)} />
+          </label>
+          <label className="field">
+            <span>預計完工</span>
+            <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => set('finishOn', e.target.value)} />
+          </label>
+        </div>
+        <p className="hint">照合約寫的工期填，業主的進度連結會看到預計完工日；超過還沒驗收會在案件列表提醒。</p>
         <label className="checkbox">
           <input type="checkbox" checked={form.needsPermit} onChange={(e) => set('needsPermit', e.target.checked)} />
           需要申請室內裝修許可

@@ -83,6 +83,8 @@ var messages = map[string]string{
 	"digest is already saved as a site log":                   "這天的整理已經存成施工日誌",
 	"warranty start must be YYYY-MM-DD":                       "保固起算日格式錯誤",
 	"warranty months must be between 1 and 120":               "保固月數請填 1 到 120",
+	"planned dates must be YYYY-MM-DD":                        "預計開工、完工日格式錯誤",
+	"planned finish must not be before start":                 "預計完工日不能早於開工日",
 	"trade is required":                                       "請填寫工種",
 	"start date must be YYYY-MM-DD":                           "請選擇進場日期",
 	"end date must not be before start date":                  "完工日期不能早於進場日期",

@@ -13,6 +13,8 @@ const base: Case = {
   permitStage: '',
   warrantyStart: '',
   warrantyMonths: 12,
+  startOn: '',
+  finishOn: '',
   warranty: null,
   notes: '',
   createdAt: '2026-12-01T00:00:00Z',
@@ -48,6 +50,13 @@ describe('caseFlags', () => {
     const c: Case = { ...base, summary: { ...base.summary, openPunchItems: 3 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['驗收缺失 3 項'])
     expect(needsAttention(c)).toBe(true)
+  })
+
+  it('flags a passed planned finish date until the client accepts', () => {
+    const late: Case = { ...base, finishOn: '2026-12-01' }
+    expect(caseFlags(late, '2026-12-10').map((flag) => flag.label)).toEqual(['超過預計完工 9 天'])
+    expect(caseFlags(late, '2026-12-01')).toEqual([])
+    expect(caseFlags({ ...late, acceptedAt: '2026-12-05T02:00:00Z' }, '2026-12-10')).toEqual([])
   })
 
   it('flags overdue case todos as needing attention', () => {

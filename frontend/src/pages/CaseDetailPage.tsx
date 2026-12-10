@@ -20,6 +20,8 @@ import { type CaseTabKey, caseTabParam, caseTabs, moneyViews, resolveCaseTab, si
 import { permitNotice } from '../lib/permit.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { warrantyVisitMessage } from '../lib/warranty.ts'
+import { planStatus } from '../lib/plannedDates.ts'
+import { todayInTaipei } from '../lib/format.ts'
 
 
 function mapUrl(address: string): string {
@@ -113,6 +115,7 @@ function CaseDetailPage() {
 
   const { summary } = caseData
   const changeTotal = summary.approvedChangeTotal + summary.pendingChangeTotal
+  const plan = planStatus(caseData, todayInTaipei())
   return (
     <main className="page page--with-bar">
       <PageHeader
@@ -144,6 +147,7 @@ function CaseDetailPage() {
             </a>
           )}
         </div>
+        {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}
         {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示收款進度。</p>}
         {changeTotal !== 0 && (

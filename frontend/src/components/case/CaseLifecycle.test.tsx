@@ -14,6 +14,8 @@ const baseCase: Case = {
   permitStage: '',
   warrantyStart: '',
   warrantyMonths: 12,
+  startOn: '',
+  finishOn: '',
   warranty: null,
   notes: '',
   createdAt: '2026-12-01T00:00:00Z',

@@ -13,6 +13,8 @@ type shareCase struct {
 	Name       string `json:"name"`
 	Address    string `json:"address"`
 	ClientName string `json:"clientName"`
+	StartOn    string `json:"startOn,omitempty"`
+	FinishOn   string `json:"finishOn,omitempty"`
 }
 
 type shareProgress struct {
@@ -98,7 +100,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	if err != nil {
 		return shareView{}, err
 	}
-	view := shareView{Kind: link.Kind, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName}}
+	view := shareView{Kind: link.Kind, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn}}
 	studio, err := a.store.GetStudio(ctx)
 	if err != nil {
 		return shareView{}, err
