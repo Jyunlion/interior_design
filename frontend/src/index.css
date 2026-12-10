@@ -167,6 +167,17 @@ a {
   white-space: nowrap;
 }
 
+.milestone-draft {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.milestone-draft > .input {
+  min-width: 0;
+}
+
 .trade-budget__left .badge {
   gap: 4px;
 }

@@ -68,6 +68,7 @@
 | 58 | 功能 | 身為設計師，我想要看到各工種報價（含已簽變更單）和實際支出的對照，以便施工中就知道哪個工種超支 | 高 | 低 | 完成 |
 | 59 | 功能 | 身為設計師，我想要在案件記下要跟進的待辦（可設到期日），首頁提醒到期的，以便不會漏掉散在 LINE 裡的小事 | 高 | 中 | 完成 |
 | 60 | 體驗 | 身為設計師，我想要把 LINE 對話整理出的待辦一鍵加到案件待辦，以便不用再抄一次 | 中 | 低 | 完成 |
+| 61 | 體驗 | 身為設計師，我想要設定付款節點時能刪掉多的一期，並一鍵把差額補到最後一期，以便分期總和剛好等於合約 | 中 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -195,6 +196,7 @@
 | 2026-12-10 | #58 各工種預算對照支出 | [#79](https://github.com/Jyunlion/interior_design/pull/79) | 已合併 |
 | 2026-12-10 | #59 案件待辦與到期提醒 | [#80](https://github.com/Jyunlion/interior_design/pull/80) | 已合併 |
 | 2026-12-10 | #60 LINE 整理待辦一鍵加入 | [#81](https://github.com/Jyunlion/interior_design/pull/81) | 已合併 |
+| 2026-12-10 | #61 付款節點刪除與差額補齊 | [#82](https://github.com/Jyunlion/interior_design/pull/82) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
