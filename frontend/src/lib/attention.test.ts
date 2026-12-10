@@ -92,6 +92,12 @@ describe('caseFlags', () => {
     expect(caseFlags(read).map((flag) => flag.label)).toEqual(['變更單待簽 NT$ 7,200，業主已讀'])
   })
 
+  it('flags change orders past their reply deadline', () => {
+    const c: Case = { ...base, summary: { ...base.summary, changeReplyOverdue: 2 } }
+    expect(caseFlags(c)).toEqual([{ label: '變更單超過回覆期限 2 張', tone: 'danger' }])
+    expect(needsAttention(c)).toBe(true)
+  })
+
   it('reminds the designer when the warranty is about to end', () => {
     const c: Case = { ...base, warranty: { startsOn: '2025-12-20', endsOn: '2026-12-20', daysLeft: 10, status: 'expiring' } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['保固 10 天後到期'])

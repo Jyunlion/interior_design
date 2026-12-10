@@ -209,6 +209,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.OpenRepairs = 0
 	summary.QuoteOpened = false
 	summary.ChangeOpened = false
+	summary.ChangeReplyOverdue = 0
 	upcoming, err := a.upcomingSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err

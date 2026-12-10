@@ -51,6 +51,7 @@ export type CaseSummary = {
   openRepairs?: number
   quoteOpened?: boolean
   changeOpened?: boolean
+  changeReplyOverdue?: number
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
 }
@@ -120,6 +121,8 @@ export type ChangeOrder = {
   createdAt: string
   signed: boolean
   extraDays: number
+  replyDays: number
+  replyBy: string
 }
 
 export type ChangeOrderInput = {
@@ -128,6 +131,7 @@ export type ChangeOrderInput = {
   items: LineItem[]
   photoIds: number[]
   extraDays: number
+  replyDays: number
 }
 
 export type PaymentStatus = 'pending' | 'requested' | 'overdue' | 'paid'
