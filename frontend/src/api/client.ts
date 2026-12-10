@@ -4,7 +4,11 @@ import type {
   CatalogItem,
   ChangeOrder,
   ChangeOrderInput,
+  LineDay,
+  LineDigest,
+  LineImportResult,
   LineItem,
+  LineMessage,
   MilestoneInput,
   PaymentMilestone,
   Payments,
@@ -99,6 +103,14 @@ export const api = {
     form.append('photo', file)
     return request<Photo>('POST', `/cases/${caseId}/photos`, form)
   },
+  importLine: (caseId: number, chatName: string, text: string) =>
+    request<LineImportResult>('POST', `/cases/${caseId}/line-imports`, { chatName, text }),
+  listLineDays: (caseId: number) => request<LineDay[]>('GET', `/cases/${caseId}/line-days`),
+  listLineMessages: (caseId: number, date: string) =>
+    request<LineMessage[]>('GET', `/cases/${caseId}/line-days/${date}/messages`),
+  generateDigest: (caseId: number, date: string) => request<LineDigest>('POST', `/cases/${caseId}/line-days/${date}/digest`),
+  saveDigestAsSiteLog: (digestId: number, input: SiteLogInput) =>
+    request<SiteLog>('POST', `/line-digests/${digestId}/site-log`, input),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 

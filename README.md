@@ -17,6 +17,7 @@
 | 第一版 | 變更單 | 追加減項目與金額，業主用連結簽認，確認後不可修改 |
 | 第一版 | 請款 | 依合約分期請款、記錄收款 |
 | 第一版 | 施工日誌 | 每日照片與進度，可產生給業主看的進度連結 |
+| 第一版 | LINE 對話整理 | 匯入 LINE 匯出的聊天記錄，每天早上用 AI 整理前一天的進度、問題、決議、待辦與可能的追加減，確認後存成日誌或轉成變更單 |
 | 第二階段 | 驗收、保固提醒、工班排程、LINE 官方帳號 | 視第一版使用狀況再決定 |
 
 研究背景（台灣與國外設計師流程、法規、常見糾紛、LINE 能力、競品）：[設計師流程研究文件](https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5)
@@ -44,6 +45,10 @@
 | `ADDR` / `PORT` | `:8080` | 監聽位址（Cloud Run 會自動給 `PORT`） |
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
 | `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面 |
+| `GEMINI_API_KEY` | （無） | Google Gemini API 金鑰（免費層）；有設定時 LINE 對話整理優先用 Gemini |
+| `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰（付費）；沒設 Gemini 時才用。兩個都沒設時只依時間列出訊息，不用 AI |
+| `DIGEST_MODEL` | Gemini：`gemini-3.5-flash-lite`；Claude：`claude-haiku-5-5` | LINE 對話整理用的模型 |
+| `JOB_TOKEN` | （無） | 每日排程呼叫 `/api/jobs/daily-digest` 用的密語；沒設定時排程 API 關閉 |
 
 本機開發指令見 [AGENTS.md](AGENTS.md)。也可以用根目錄的 `Dockerfile` 建置映像：`docker build -t interior-design .`。
 
@@ -104,6 +109,36 @@ rm key.json
 ```
 
 備份：Neon 免費方案可還原到 1 天內任一時間點；要自己留一份，可在電腦上執行 `pg_dump "<DATABASE_URL>" > backup.sql`。照片在 Cloud Storage，可用 `gcloud storage cp -r gs://<專案ID>-photos ./photos` 下載。
+
+### LINE 對話每日整理（選用）
+
+LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯入：聊天室右上角選單 →「其他設定」→「傳送聊天記錄」存成 `.txt`，到案件「施工日誌」分頁 →「LINE 對話整理」匯入。整份重複匯入沒關係，舊訊息會自動略過。
+
+1. 申請 AI 金鑰（選用，沒設定也能用，只是不會有 AI 重點整理）：
+   - 免費（預設建議）：到 [Google AI Studio](https://aistudio.google.com/apikey) 用 Google 帳號登入，按「Create API key」，不要綁帳單就會維持免費層。免費層每天的次數足夠每個案件每天整理一次。注意：免費層送出的內容可能被 Google 用來改進產品，業主與工班的對話會被看到；介意的話改用下面的 Claude，或之後在 AI Studio 綁帳單改成付費層。
+   - 付費：到 [Claude Console](https://platform.claude.com/) 儲值並建立 API key。預設的 Claude Haiku 5.5 每個案件每天約 US$0.002，5 個施工中案件每月約 US$0.3，內容不會被拿去訓練。Claude 訂閱（Pro/Max）的額度不能用在這裡，API 是另外計費。
+   - 模型名稱會隨 Google、Anthropic 更新而變動；整理失敗且錯誤是找不到模型時，到 GitHub repo 的 Settings → Secrets and variables → Actions → Variables 新增 `DIGEST_MODEL` 指定新的模型名稱（Gemini 可在 AI Studio 的模型清單查到）。
+2. 到 GitHub repo 的 Settings → Secrets and variables → Actions，新增 repository secret：
+   - `GEMINI_API_KEY` 或 `ANTHROPIC_API_KEY`：上一步的金鑰（兩個都設時用 Gemini）
+   - `JOB_TOKEN`：自己設一串 32 字以上的隨機英數字（可在 Cloud Shell 執行 `openssl rand -hex 24` 產生）
+3. 到 Actions → Deploy → Run workflow 重新部署。
+4. 在 Cloud Shell 建立每天早上 7 點（台灣時間）的排程（Cloud Scheduler 每個帳單帳戶每月 3 個工作免費）。把 `JOB_TOKEN` 換成第 2 步的值：
+
+   ```bash
+   export JOB_TOKEN=第2步的值
+   PROJECT_ID=$(gcloud config get-value project)
+   gcloud services enable cloudscheduler.googleapis.com
+   URL=$(gcloud run services describe interior-design --region us-central1 --format 'value(status.url)')
+   gcloud scheduler jobs create http line-daily-digest \
+     --location=us-central1 \
+     --schedule="0 7 * * *" --time-zone="Asia/Taipei" \
+     --uri="$URL/api/jobs/daily-digest" --http-method=POST \
+     --headers="X-Job-Token=$JOB_TOKEN" \
+     --attempt-deadline=900s
+   gcloud scheduler jobs run line-daily-digest --location=us-central1
+   ```
+
+   最後一行會立刻試跑一次；到 Cloud Scheduler 頁面看到「成功」就完成了。之後改了 `JOB_TOKEN`，要用 `gcloud scheduler jobs update http line-daily-digest --location=us-central1 --update-headers="X-Job-Token=新的值"` 同步更新。
 
 ## AI 協作
 

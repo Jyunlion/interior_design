@@ -47,25 +47,32 @@ func (s *Store) CreateSiteLog(ctx context.Context, caseID int64, input SiteLogIn
 	}
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
-		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
-			return err
-		}
-		now := s.timestamp()
-		err := tx.QueryRowContext(ctx,
-			`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), now).Scan(&id)
-		if err != nil {
-			return fmt.Errorf("insert site log: %w", err)
-		}
-		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSiteLog, id); err != nil {
-			return err
-		}
-		return touchCase(ctx, tx, caseID, now)
+		var err error
+		id, err = s.insertSiteLog(ctx, tx, caseID, input)
+		return err
 	})
 	if err != nil {
 		return SiteLog{}, err
 	}
 	return s.loadSiteLog(ctx, id)
+}
+
+func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input SiteLogInput) (int64, error) {
+	if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+		return 0, err
+	}
+	now := s.timestamp()
+	var id int64
+	err := tx.QueryRowContext(ctx,
+		`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), now).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert site log: %w", err)
+	}
+	if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSiteLog, id); err != nil {
+		return 0, err
+	}
+	return id, touchCase(ctx, tx, caseID, now)
 }
 
 func (s *Store) loadSiteLog(ctx context.Context, id int64) (SiteLog, error) {

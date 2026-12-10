@@ -13,6 +13,7 @@ import (
 
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
 	"github.com/Jyunlion/interior_design/backend/internal/httpapi"
+	"github.com/Jyunlion/interior_design/backend/internal/linechat"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -54,6 +55,8 @@ func run() error {
 			Password:      password,
 			SecureCookies: os.Getenv("COOKIE_SECURE") == "true",
 			StaticDir:     os.Getenv("STATIC_DIR"),
+			Summarizer:    summarizer(),
+			JobToken:      os.Getenv("JOB_TOKEN"),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -83,6 +86,20 @@ func photoStore() (blob.Store, error) {
 		return blob.NewGCS(bucket), nil
 	}
 	return blob.NewDir(filepath.Join(envOr("DATA_DIR", defaultDataDir), "uploads"))
+}
+
+func summarizer() linechat.Summarizer {
+	model := os.Getenv("DIGEST_MODEL")
+	if apiKey := os.Getenv("GEMINI_API_KEY"); apiKey != "" {
+		slog.Info("LINE digests use Gemini")
+		return linechat.NewGeminiSummarizer(apiKey, model)
+	}
+	if apiKey := os.Getenv("ANTHROPIC_API_KEY"); apiKey != "" {
+		slog.Info("LINE digests use Claude")
+		return linechat.NewClaudeSummarizer(apiKey, model)
+	}
+	slog.Info("no AI key is set; LINE digests use the plain summarizer")
+	return linechat.PlainSummarizer{}
 }
 
 func listenAddr() string {

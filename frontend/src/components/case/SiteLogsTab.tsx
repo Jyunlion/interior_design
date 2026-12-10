@@ -7,6 +7,7 @@ import ShareActions from '../ShareActions.tsx'
 
 function SiteLogsTab({ caseData }: { caseData: Case }) {
   const [logs, setLogs] = useState<SiteLog[]>([])
+  const [pendingDigests, setPendingDigests] = useState(0)
   const [progressToken, setProgressToken] = useState('')
   const [error, setError] = useState('')
 
@@ -15,6 +16,10 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
       .listSiteLogs(caseData.id)
       .then(setLogs)
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .listLineDays(caseData.id)
+      .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
+      .catch(() => undefined)
   }, [caseData.id])
 
   async function handleProgressLink() {
@@ -40,6 +45,9 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
       <ErrorText message={error} />
       <Link className="button button--primary button--block" to={`/cases/${caseData.id}/site-logs/new`}>
         新增今日日誌
+      </Link>
+      <Link className="button button--secondary button--block" to={`/cases/${caseData.id}/line`}>
+        LINE 對話整理{pendingDigests > 0 ? `（${pendingDigests} 天待確認）` : ''}
       </Link>
       {progressToken ? (
         <ShareActions

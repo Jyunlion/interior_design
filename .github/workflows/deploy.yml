@@ -25,6 +25,10 @@ jobs:
       GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DESIGNER_PASSWORD: ${{ secrets.DESIGNER_PASSWORD }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+      DIGEST_MODEL: ${{ vars.DIGEST_MODEL }}
     steps:
       - name: Check deploy secrets
         id: secrets
@@ -71,6 +75,10 @@ jobs:
       - name: Deploy to Cloud Run
         if: steps.secrets.outputs.ready == 'true'
         run: |
+          env_vars="DATABASE_URL=$DATABASE_URL##DESIGNER_PASSWORD=$DESIGNER_PASSWORD##PHOTO_BUCKET=$GCP_PROJECT_ID-photos##COOKIE_SECURE=true"
+          for name in GEMINI_API_KEY ANTHROPIC_API_KEY JOB_TOKEN DIGEST_MODEL; do
+            if [ -n "${!name}" ]; then env_vars="$env_vars##$name=${!name}"; fi
+          done
           gcloud run deploy "$SERVICE" \
             --project "$GCP_PROJECT_ID" \
             --region "$REGION" \
@@ -81,7 +89,8 @@ jobs:
             --memory 256Mi \
             --min-instances 0 \
             --max-instances 2 \
-            --set-env-vars "^##^DATABASE_URL=$DATABASE_URL##DESIGNER_PASSWORD=$DESIGNER_PASSWORD##PHOTO_BUCKET=$GCP_PROJECT_ID-photos##COOKIE_SECURE=true" \
+            --timeout 900 \
+            --set-env-vars "^##^$env_vars" \
             --quiet
           url=$(gcloud run services describe "$SERVICE" --project "$GCP_PROJECT_ID" --region "$REGION" --format 'value(status.url)')
           echo "Deployed to $url" >> "$GITHUB_STEP_SUMMARY"

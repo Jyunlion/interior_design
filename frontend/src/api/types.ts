@@ -147,3 +147,44 @@ export type ShareView = {
     summary: CaseSummary
   }
 }
+
+export type ChangeCandidate = { title: string; reason: string }
+
+export type DayDigest = {
+  progress: string[]
+  issues: string[]
+  decisions: string[]
+  todos: string[]
+  changeCandidates: ChangeCandidate[]
+  logText: string
+}
+
+export type LineDigest = {
+  id: number
+  caseId: number
+  digestDate: string
+  status: 'draft' | 'saved'
+  source: 'ai' | 'plain'
+  messageCount: number
+  content: DayDigest
+  siteLogId: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type LineDay = {
+  date: string
+  messageCount: number
+  hasNewMessages: boolean
+  digest: LineDigest | null
+}
+
+export type LineMessage = { chatName: string; time: string; sender: string; body: string }
+
+export type LineImportResult = {
+  chatName: string
+  parsed: number
+  imported: number
+  duplicates: number
+  dates: string[]
+}
