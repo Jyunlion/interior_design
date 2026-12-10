@@ -152,6 +152,7 @@ export const api = {
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
   deleteExpense: (id: number) => request<void>('DELETE', `/expenses/${id}`),
+  markExpensesPaid: (ids: number[]) => request<{ updated: number }>('POST', '/expenses/paid', { ids }),
   listSelections: (caseId: number) => request<Selection[]>('GET', `/cases/${caseId}/selections`),
   createSelection: (caseId: number, input: SelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, selectionInput(input)),
   updateSelection: (id: number, input: SelectionInput) => request<Selection>('PUT', `/selections/${id}`, selectionInput(input)),

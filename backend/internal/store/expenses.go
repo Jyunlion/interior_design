@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -183,4 +185,36 @@ func detachExpensePhotos(ctx context.Context, tx *Tx, id int64) error {
 		return fmt.Errorf("detach expense photos: %w", err)
 	}
 	return nil
+}
+
+const maxBulkExpenses = 500
+
+func (s *Store) MarkExpensesPaid(ctx context.Context, ids []int64) (int64, error) {
+	if len(ids) == 0 || len(ids) > maxBulkExpenses {
+		return 0, fmt.Errorf("%w: choose between 1 and 500 expenses", ErrInvalid)
+	}
+	var updated int64
+	err := s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
+		touched := map[int64]bool{}
+		for _, id := range ids {
+			var caseID int64
+			err := tx.QueryRowContext(ctx, `UPDATE case_expenses SET paid = 1 WHERE id = ? AND paid = 0 RETURNING case_id`, id).Scan(&caseID)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return fmt.Errorf("mark expense paid: %w", err)
+			}
+			updated++
+			if !touched[caseID] {
+				touched[caseID] = true
+				if err := touchCase(ctx, tx, caseID, now); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	return updated, err
 }

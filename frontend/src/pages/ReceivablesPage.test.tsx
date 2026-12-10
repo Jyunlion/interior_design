@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReceivablesOverview } from '../api/types.ts'
@@ -65,5 +65,31 @@ describe('ReceivablesPage', () => {
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-12')
     fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-11' } })
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-11')
+  })
+
+  it('marks everything owed to one payee as paid after confirming', async () => {
+    let paidIds: unknown = null
+    let current = overview
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/expenses/paid')) {
+          paidIds = JSON.parse(String(init?.body)).ids
+          current = { ...overview, payables: [] }
+          return Promise.resolve(new Response(JSON.stringify({ updated: 1 }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(JSON.stringify(current), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '全部標記已付' }))
+    expect(screen.getByText(/確定已付給阿明共/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: '應付款' })).toBeNull())
+    expect(paidIds).toEqual([9])
   })
 })
