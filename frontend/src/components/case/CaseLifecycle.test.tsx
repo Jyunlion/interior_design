@@ -11,6 +11,7 @@ const baseCase: Case = {
   address: '',
   areaPing: 30,
   needsPermit: false,
+  permitStage: '',
   warrantyStart: '',
   warrantyMonths: 12,
   warranty: null,

@@ -17,6 +17,7 @@ type CaseInput struct {
 	Address        string  `json:"address"`
 	AreaPing       float64 `json:"areaPing"`
 	NeedsPermit    bool    `json:"needsPermit"`
+	PermitStage    string  `json:"permitStage"`
 	Notes          string  `json:"notes"`
 	WarrantyStart  string  `json:"warrantyStart"`
 	WarrantyMonths int     `json:"warrantyMonths"`
@@ -67,6 +68,12 @@ func (input CaseInput) normalized() (CaseInput, error) {
 			return input, fmt.Errorf("%w: warranty start must be YYYY-MM-DD", ErrInvalid)
 		}
 	}
+	if !input.NeedsPermit {
+		input.PermitStage = PermitNotSubmitted
+	}
+	if !validPermitStages[input.PermitStage] {
+		return input, fmt.Errorf("%w: unknown permit stage", ErrInvalid)
+	}
 	if input.WarrantyMonths == 0 {
 		input.WarrantyMonths = domain.DefaultWarrantyMonths
 	}
@@ -76,14 +83,23 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	return input, nil
 }
 
-const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months`
+const (
+	PermitNotSubmitted = ""
+	PermitReviewing    = "reviewing"
+	PermitApproved     = "approved"
+	PermitCertified    = "certified"
+)
+
+var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
+
+const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months`
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
 	var needsPermit int
 	var createdAt, updatedAt string
 	var archivedAt, acceptedAt sql.NullString
-	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes,
+	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
 		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths}
 	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
@@ -105,9 +121,9 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 	now := s.timestamp()
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, notes, warranty_start, warranty_months, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes,
+		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
 		input.WarrantyStart, input.WarrantyMonths, now, now).Scan(&id)
 	if err != nil {
 		return Case{}, fmt.Errorf("insert case: %w", err)
@@ -121,10 +137,10 @@ func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput) (Case
 		return Case{}, err
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, notes = ?,
+		`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
 		 warranty_start = ?, warranty_months = ?, updated_at = ?
 		 WHERE id = ?`,
-		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes,
+		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
 		input.WarrantyStart, input.WarrantyMonths, s.timestamp(), id)
 	if err != nil {
 		return Case{}, fmt.Errorf("update case: %w", err)

@@ -10,6 +10,7 @@ const base: Case = {
   address: '台北市信義區松仁路',
   areaPing: 30,
   needsPermit: false,
+  permitStage: '',
   warrantyStart: '',
   warrantyMonths: 12,
   warranty: null,
@@ -68,6 +69,24 @@ describe('caseFlags', () => {
 
   it('does not treat a permit reminder alone as needing attention', () => {
     expect(needsAttention({ ...base, needsPermit: true })).toBe(false)
+  })
+
+  it('follows the permit through building and completion', () => {
+    const permit = (permitStage: Case['permitStage'], quoted: boolean, accepted: boolean): string[] =>
+      caseFlags({
+        ...base,
+        needsPermit: true,
+        permitStage,
+        acceptedAt: accepted ? '2026-12-01T00:00:00Z' : null,
+        summary: { ...base.summary, confirmedQuoteTotal: quoted ? 500000 : 0 },
+      }).map((flag) => flag.label)
+    expect(permit('reviewing', false, false)).toEqual(['裝修許可審查中'])
+    expect(permit('', true, false)).toEqual(['尚未取得裝修許可'])
+    expect(permit('reviewing', true, false)).toEqual(['尚未取得裝修許可'])
+    expect(permit('approved', true, false)).toEqual([])
+    expect(permit('approved', true, true)).toEqual(['待申請竣工查驗'])
+    expect(permit('certified', true, true)).toEqual([])
+    expect(needsAttention({ ...base, needsPermit: true, permitStage: '', summary: { ...base.summary, confirmedQuoteTotal: 1 } })).toBe(true)
   })
 })
 

@@ -12,7 +12,9 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
+import { caseStage } from '../lib/attention.ts'
 import { type CaseTabKey, caseTabParam, caseTabs, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
+import { permitNotice } from '../lib/permit.ts'
 
 
 function mapUrl(address: string): string {
@@ -45,6 +47,22 @@ function WarrantyLine({ warranty }: { warranty: Warranty }) {
     )
   }
   return <p className="muted">{period}</p>
+}
+
+function PermitLine({ caseData }: { caseData: Case }) {
+  const stage = caseStage(caseData)
+  const notice = permitNotice(caseData.permitStage, stage === 'building', stage === 'done')
+  return (
+    <p className={notice.warning ? 'notice notice--warning' : 'notice'}>
+      {notice.text}
+      {caseData.permitStage !== 'certified' && (
+        <>
+          {' '}
+          <Link to={`/cases/${caseData.id}/edit`}>更新許可進度</Link>
+        </>
+      )}
+    </p>
+  )
 }
 
 function CaseDetailPage() {
@@ -117,7 +135,7 @@ function CaseDetailPage() {
           <p className="notice notice--warning">追加減已超過原報價 20%，依定型化契約草案需業主另行同意，建議與業主確認預算。</p>
         )}
         {caseData.warranty && <WarrantyLine warranty={caseData.warranty} />}
-        {caseData.needsPermit && <p className="notice">此案需申請室內裝修許可，請確認已取得施工許可再開工。</p>}
+        {caseData.needsPermit && <PermitLine caseData={caseData} />}
       </section>
       <nav className="tabs" role="tablist">
         {caseTabs.map((t) => {
