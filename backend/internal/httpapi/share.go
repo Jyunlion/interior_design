@@ -293,7 +293,7 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 func photoVisible(link store.ShareLink, photo store.Photo) bool {
-	if photo.CaseID != link.CaseID {
+	if photo.CaseID != link.CaseID || photo.ExpenseID != nil {
 		return false
 	}
 	switch link.Kind {

@@ -373,6 +373,7 @@ export type ExpenseInput = {
   amount: number
   note: string
   paid: boolean
+  photoIds: number[]
 }
 
 export type Expense = ExpenseInput & {

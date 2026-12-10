@@ -3,7 +3,7 @@ import type { Expense } from '../api/types.ts'
 import { grossMargin, totalsByPayee } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
-  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, createdAt: '' }
+  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, photoIds: [], createdAt: '' }
 }
 
 describe('totalsByPayee', () => {

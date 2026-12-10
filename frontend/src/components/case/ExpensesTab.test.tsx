@@ -13,11 +13,11 @@ describe('ExpensesTab', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('records an expense and shows the margin', async () => {
-    let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, createdAt: '' }]
+    let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, photoIds: [5], createdAt: '' }]
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
-        expect(body).toMatchObject({ payee: '冠軍建材', amount: 60000, trade: '', note: '', paid: false })
+        expect(body).toMatchObject({ payee: '冠軍建材', amount: 60000, trade: '', note: '', paid: false, photoIds: [] })
         const created = { ...body, id: 2, caseId: 7, createdAt: '' }
         list = [created, ...list]
         return Promise.resolve(jsonResponse(created, 201))
@@ -42,6 +42,7 @@ describe('ExpensesTab', () => {
     expect(screen.getByRole('heading', { name: '依對象小計' })).toBeTruthy()
     expect(within(figures).getByText('其中還沒付')).toBeTruthy()
     expect(screen.getByRole('button', { name: '標記已付' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: '阿明 收據 1' }).closest('a')).toHaveAttribute('href', '/api/photos/5')
   })
 
   it('opens the form filled in from the crew schedule', async () => {

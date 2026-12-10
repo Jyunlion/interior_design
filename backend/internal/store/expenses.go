@@ -8,12 +8,13 @@ import (
 )
 
 type ExpenseInput struct {
-	SpentOn string `json:"spentOn"`
-	Payee   string `json:"payee"`
-	Trade   string `json:"trade"`
-	Amount  int64  `json:"amount"`
-	Note    string `json:"note"`
-	Paid    bool   `json:"paid"`
+	SpentOn  string  `json:"spentOn"`
+	Payee    string  `json:"payee"`
+	Trade    string  `json:"trade"`
+	Amount   int64   `json:"amount"`
+	Note     string  `json:"note"`
+	Paid     bool    `json:"paid"`
+	PhotoIDs []int64 `json:"photoIds"`
 }
 
 type Expense struct {
@@ -52,6 +53,7 @@ func scanExpense(row interface{ Scan(...any) error }) (Expense, error) {
 	}
 	expense.Paid = paid == 1
 	expense.CreatedAt = mustParseTime(createdAt)
+	expense.PhotoIDs = []int64{}
 	return expense, nil
 }
 
@@ -65,12 +67,17 @@ func (s *Store) ListExpenses(ctx context.Context, caseID int64) ([]Expense, erro
 		return nil, fmt.Errorf("list expenses: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerExpense, caseID)
+	if err != nil {
+		return nil, err
+	}
 	expenses := []Expense{}
 	for rows.Next() {
 		expense, err := scanExpense(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan expense: %w", err)
 		}
+		expense.PhotoIDs = nonNilIDs(photos[expense.ID])
 		expenses = append(expenses, expense)
 	}
 	if err := rows.Err(); err != nil {
@@ -83,6 +90,10 @@ func (s *Store) getExpense(ctx context.Context, id int64) (Expense, error) {
 	expense, err := scanExpense(s.db.QueryRowContext(ctx, `SELECT `+expenseColumns+` FROM case_expenses WHERE id = ?`, id))
 	if err != nil {
 		return Expense{}, notFoundIfNoRows(err)
+	}
+	expense.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerExpense, id)
+	if err != nil {
+		return Expense{}, err
 	}
 	return expense, nil
 }
@@ -102,6 +113,9 @@ func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseIn
 			`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, paid, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			caseID, input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), now).Scan(&id); err != nil {
 			return fmt.Errorf("insert expense: %w", err)
+		}
+		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerExpense, id); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
@@ -126,6 +140,12 @@ func (s *Store) UpdateExpense(ctx context.Context, id int64, input ExpenseInput)
 			input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), id); err != nil {
 			return fmt.Errorf("update expense: %w", err)
 		}
+		if err := detachExpensePhotos(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerExpense, id); err != nil {
+			return err
+		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
@@ -138,6 +158,9 @@ func (s *Store) DeleteExpense(ctx context.Context, id int64) error {
 	return s.inTx(ctx, func(tx *Tx) error {
 		caseID, err := expenseCase(ctx, tx, id)
 		if err != nil {
+			return err
+		}
+		if err := detachExpensePhotos(ctx, tx, id); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM case_expenses WHERE id = ?`, id); err != nil {
@@ -153,4 +176,11 @@ func expenseCase(ctx context.Context, tx *Tx, id int64) (int64, error) {
 		return 0, notFoundIfNoRows(err)
 	}
 	return caseID, nil
+}
+
+func detachExpensePhotos(ctx context.Context, tx *Tx, id int64) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE photos SET expense_id = NULL WHERE expense_id = ?`, id); err != nil {
+		return fmt.Errorf("detach expense photos: %w", err)
+	}
+	return nil
 }

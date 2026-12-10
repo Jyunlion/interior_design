@@ -8,9 +8,11 @@ type Props = {
   photoIds: number[]
   onChange: (photoIds: number[]) => void
   disabled?: boolean
+  addLabel?: string
+  alt?: string
 }
 
-function PhotoUploader({ caseId, photoIds, onChange, disabled = false }: Props) {
+function PhotoUploader({ caseId, photoIds, onChange, disabled = false, addLabel = '加入照片', alt = '已上傳照片' }: Props) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
@@ -41,7 +43,7 @@ function PhotoUploader({ caseId, photoIds, onChange, disabled = false }: Props) 
       <div className="photo-grid">
         {photoIds.map((id) => (
           <figure key={id} className="photo-grid__item">
-            <img src={thumbUrl(photoUrl(id))} alt="已上傳照片" loading="lazy" />
+            <img src={thumbUrl(photoUrl(id))} alt={alt} loading="lazy" />
             {!disabled && (
               <button type="button" className="button button--small button--danger-text" onClick={() => onChange(photoIds.filter((p) => p !== id))}>
                 移除
@@ -52,7 +54,7 @@ function PhotoUploader({ caseId, photoIds, onChange, disabled = false }: Props) 
       </div>
       {!disabled && (
         <label className="button button--secondary">
-          {uploading ? '上傳中…' : '加入照片'}
+          {uploading ? '上傳中…' : addLabel}
           <input className="visually-hidden" type="file" accept="image/*" multiple onChange={handleFiles} disabled={uploading} />
         </label>
       )}
