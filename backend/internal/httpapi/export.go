@@ -16,6 +16,7 @@ type caseExport struct {
 	ChangeOrders []store.ChangeOrder      `json:"changeOrders"`
 	Payments     []store.PaymentMilestone `json:"payments"`
 	SiteLogs     []store.SiteLog          `json:"siteLogs"`
+	Selections   []store.Selection        `json:"selections"`
 	PunchItems   []store.PunchItem        `json:"punchItems"`
 	Schedule     []store.CrewAssignment   `json:"schedule"`
 }
@@ -97,6 +98,9 @@ func (a *api) buildCaseExport(ctx context.Context, id int64) (caseExport, error)
 		return export, err
 	}
 	if export.SiteLogs, err = a.store.ListSiteLogs(ctx, id); err != nil {
+		return export, err
+	}
+	if export.Selections, err = a.store.ListSelections(ctx, id); err != nil {
 		return export, err
 	}
 	if export.PunchItems, err = a.store.ListPunchItems(ctx, id); err != nil {

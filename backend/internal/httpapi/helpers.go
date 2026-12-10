@@ -82,6 +82,8 @@ var messages = map[string]string{
 	"end date must not be before start date":                  "完工日期不能早於進場日期",
 	"schedule range must be YYYY-MM-DD and at most 62 days":   "查詢期間格式錯誤",
 	"punch item description is required":                      "請填寫缺失說明",
+	"selection item and spec are required":                    "請填寫項目與規格（品牌、型號或色號）",
+	"a confirmed selection cannot be changed":                 "業主已確認的選材不能修改或刪除，要更換請新增一筆",
 	"case is already accepted":                                "業主已經簽認驗收",
 	"punch items are still open":                              "還有缺失尚未改善，全部完成後才能簽認驗收",
 }

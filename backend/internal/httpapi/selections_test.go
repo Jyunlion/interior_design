@@ -1,0 +1,51 @@
+package httpapi
+
+import (
+	"fmt"
+	"net/http"
+	"testing"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+func TestDesignerRecordsMaterialSelections(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	var c store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "陳宅"}, http.StatusCreated, &c)
+	listPath := fmt.Sprintf("/api/cases/%d/selections", c.ID)
+
+	tc.do(http.MethodPost, listPath, store.SelectionInput{Item: "地磚"}, http.StatusBadRequest, nil)
+	sample := tc.uploadPhoto(c.ID)
+	var tile store.Selection
+	tc.do(http.MethodPost, listPath, store.SelectionInput{
+		Location: " 客浴 ", Item: "地磚", Spec: "冠軍 30x60 霧面灰", PhotoIDs: []int64{sample.ID},
+	}, http.StatusCreated, &tile)
+	if tile.Location != "客浴" || tile.Status != store.SelectionDraft || len(tile.PhotoIDs) != 1 {
+		t.Fatalf("created = %+v", tile)
+	}
+	var paint store.Selection
+	tc.do(http.MethodPost, listPath, store.SelectionInput{Location: "主臥", Item: "牆面漆", Spec: "得利 A986 雲霧白"}, http.StatusCreated, &paint)
+
+	path := fmt.Sprintf("/api/selections/%d", tile.ID)
+	tc.do(http.MethodPut, path, store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "冠軍 60x60 霧面灰", Note: "需先確認庫存"}, http.StatusOK, &tile)
+	if tile.Spec != "冠軍 60x60 霧面灰" || tile.Note != "需先確認庫存" || len(tile.PhotoIDs) != 0 {
+		t.Fatalf("updated = %+v", tile)
+	}
+
+	tc.anonymous().do(http.MethodGet, listPath, nil, http.StatusUnauthorized, nil)
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/selections/%d", paint.ID), nil, http.StatusNoContent, nil)
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/selections/%d", paint.ID), nil, http.StatusNotFound, nil)
+
+	var selections []store.Selection
+	tc.do(http.MethodGet, listPath, nil, http.StatusOK, &selections)
+	if len(selections) != 1 || selections[0].ID != tile.ID {
+		t.Fatalf("selections = %+v", selections)
+	}
+
+	var export caseExport
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/export", c.ID), nil, http.StatusOK, &export)
+	if len(export.Selections) != 1 {
+		t.Fatalf("export selections = %+v", export.Selections)
+	}
+}

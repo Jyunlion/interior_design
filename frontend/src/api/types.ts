@@ -329,3 +329,20 @@ export type ReceivablesOverview = {
   receivables: Receivable[]
   collections: Collection[]
 }
+
+export type SelectionInput = {
+  location: string
+  item: string
+  spec: string
+  note: string
+  photoIds: number[]
+}
+
+export type Selection = SelectionInput & {
+  id: number
+  caseId: number
+  status: 'draft' | 'confirmed'
+  confirmedAt: string | null
+  confirmedBy: string
+  createdAt: string
+}

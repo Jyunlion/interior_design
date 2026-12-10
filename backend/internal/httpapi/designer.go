@@ -89,6 +89,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
 	a.registerPunch(mux)
+	a.registerSelections(mux)
 	a.registerSchedule(mux)
 }
 
