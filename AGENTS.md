@@ -21,6 +21,7 @@ only point here. Keep it short: every line costs context in every session.
 | Lint      | `cd backend && golangci-lint run ./...` · `cd frontend && npm run lint` |
 | Typecheck | `cd backend && go vet ./...` · `cd frontend && npm run typecheck` |
 | Build     | `cd backend && go build -o bin/server ./cmd/server` · `cd frontend && npm run build` |
+| Security  | `cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...` (needs vuln.go.dev; CI job `security` runs it with the latest Go 1.24 patch) · `cd frontend && npm audit --audit-level=high` |
 
 ### Project rules
 
