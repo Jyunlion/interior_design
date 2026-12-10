@@ -143,7 +143,7 @@ describe('SharePage', () => {
   it('shows the studio name and contacts when the designer filled them in', async () => {
     const view: ShareView = {
       ...sentView,
-      studio: { name: '木與光設計', phone: '0912-345-678', lineId: 'wood.light', taxId: '', address: '' },
+      studio: { name: '木與光設計', phone: '0912-345-678', lineId: 'wood.light', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '' },
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
     renderShare()
@@ -161,5 +161,32 @@ describe('SharePage', () => {
     expect(screen.getByText('第 1 版・報價日期 2026/12/3')).toBeInTheDocument()
     expect(screen.getByText('NT$ 162,500')).toBeInTheDocument()
     expect(screen.getByText('NT$ 160,000')).toBeInTheDocument()
+  })
+
+  it('shows the bank account on an unpaid payment notice', async () => {
+    const view: ShareView = {
+      kind: 'payment',
+      case: sentView.case,
+      payment: {
+        id: 1,
+        caseId: 1,
+        position: 1,
+        name: '第 1 期',
+        amount: 300000,
+        requestedAt: '2026-12-01T02:00:00Z',
+        paidAt: null,
+        paidAmount: 0,
+        status: 'requested',
+        shareToken: 'abc',
+        adjustments: [],
+      },
+      studio: { name: '木與光設計', phone: '', lineId: '', taxId: '', address: '', bankName: '台灣銀行 信義分行', bankAccount: '123-456-789012', accountName: '木與光設計有限公司' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('123-456-789012')).toBeInTheDocument()
+    expect(screen.getByText('戶名 木與光設計有限公司')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '複製帳號' })).toBeInTheDocument()
   })
 })

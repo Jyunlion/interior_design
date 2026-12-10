@@ -5,7 +5,7 @@ import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 
-const emptyStudio: Studio = { name: '', phone: '', lineId: '', taxId: '', address: '' }
+const emptyStudio: Studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '' }
 
 function StudioPage() {
   const [studio, setStudio] = useState<Studio>(emptyStudio)
@@ -70,6 +70,21 @@ function StudioPage() {
           <span>地址（選填）</span>
           <input className="input" value={studio.address} maxLength={120} onChange={(e) => update({ address: e.target.value })} />
         </label>
+        <fieldset className="fieldset stack">
+          <legend>匯款帳號（只顯示在請款通知）</legend>
+          <label className="field">
+            <span>銀行與分行</span>
+            <input className="input" value={studio.bankName} maxLength={40} placeholder="例：台灣銀行 信義分行（004）" onChange={(e) => update({ bankName: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>帳號</span>
+            <input className="input" inputMode="numeric" value={studio.bankAccount} maxLength={30} onChange={(e) => update({ bankAccount: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>戶名</span>
+            <input className="input" value={studio.accountName} maxLength={40} onChange={(e) => update({ accountName: e.target.value })} />
+          </label>
+        </fieldset>
         <ErrorText message={error} />
         {notice && <p className="notice">{notice}</p>}
         <section className="stack">

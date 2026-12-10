@@ -31,6 +31,7 @@
 | 21 | 品質 | 身為設計師，我想要一鍵下載全部資料備份（含封存案件、項目庫、工作室資料），以便免費資料庫出狀況時有自己的一份 | 高 | 低 | 完成 |
 | 22 | 體驗 | 身為在戶外強光下用手機的設計師，我想要所有文字對比都夠（axe 檢查 0 違規），以便看得清楚 | 中 | 低 | 完成 |
 | 23 | 功能 | 身為業主，我想要報價單與變更單上有報價／開立日期，以便列印存檔、日後對照 | 中 | 低 | 完成 |
+| 24 | 功能 | 身為業主，我想要請款通知上直接看到匯款帳號並一鍵複製，以便不用再回 LINE 問帳號 | 高 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -119,6 +120,7 @@
 | 2026-12-10 | 評估：頁面延遲載入（code splitting） | 未開 PR | 量測後放棄：業主連結 JS 從 106 KB 降到約 91 KB（gzip），但多一次往返，4G 下反而變慢 |
 | 2026-12-10 | #22 文字對比修正（axe 全頁檢查） | [#42](https://github.com/Jyunlion/interior_design/pull/42) | 已合併 |
 | 2026-12-10 | #23 單據日期 | [#43](https://github.com/Jyunlion/interior_design/pull/43) | 已合併 |
+| 2026-12-10 | #24 請款通知顯示匯款帳號 | [#44](https://github.com/Jyunlion/interior_design/pull/44) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

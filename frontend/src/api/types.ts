@@ -204,6 +204,9 @@ export type Studio = {
   lineId: string
   taxId: string
   address: string
+  bankName: string
+  bankAccount: string
+  accountName: string
 }
 
 export type ChangeCandidate = { title: string; reason: string }

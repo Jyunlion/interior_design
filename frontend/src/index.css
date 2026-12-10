@@ -1089,6 +1089,13 @@ button.chip-link {
   font-size: 1.5rem;
 }
 
+.bank-account {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
 .studio-footer {
   display: flex;
   flex-direction: column;
