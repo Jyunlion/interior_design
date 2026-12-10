@@ -65,6 +65,10 @@ type shareCrew struct {
 	Note        string               `json:"note"`
 	ConfirmedAt *time.Time           `json:"confirmedAt"`
 	ConfirmedBy string               `json:"confirmedBy"`
+	DoneAt      *time.Time           `json:"doneAt"`
+	DoneBy      string               `json:"doneBy"`
+	DoneNote    string               `json:"doneNote"`
+	PhotoIDs    []int64              `json:"photoIds"`
 	Drawings    []store.CaseDocument `json:"drawings"`
 }
 
@@ -200,7 +204,8 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
-		Note: assignment.Note, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy, Drawings: drawings,
+		Note: assignment.Note, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
+		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 	}, nil
 }
 
@@ -405,6 +410,8 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 		return photo.PunchItemID != nil
 	case store.ShareSelections:
 		return photo.SelectionID != nil
+	case store.ShareCrew:
+		return photo.CrewID != nil && *photo.CrewID == link.TargetID
 	default:
 		return false
 	}

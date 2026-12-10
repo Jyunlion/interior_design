@@ -29,6 +29,7 @@ type Photo struct {
 	SelectionID   *int64 `json:"selectionId"`
 	ExpenseID     *int64 `json:"expenseId"`
 	RepairID      *int64 `json:"repairId"`
+	CrewID        *int64 `json:"crewAssignmentId"`
 	ClientUpload  bool   `json:"clientUpload"`
 	fileName      string
 }
@@ -42,6 +43,7 @@ const (
 	photoOwnerSelection
 	photoOwnerExpense
 	photoOwnerRepair
+	photoOwnerCrew
 )
 
 var photoOwnerColumns = map[photoOwner]string{
@@ -51,6 +53,7 @@ var photoOwnerColumns = map[photoOwner]string{
 	photoOwnerSelection:   "selection_id",
 	photoOwnerExpense:     "expense_id",
 	photoOwnerRepair:      "repair_request_id",
+	photoOwnerCrew:        "crew_assignment_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -110,11 +113,12 @@ func readPhoto(data io.Reader) ([]byte, error) {
 
 func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	var photo Photo
-	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID, repairID sql.NullInt64
+	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID, repairID, crewID sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id, expense_id, repair_request_id,
-		        client_upload FROM photos WHERE id = ?`, id).
-		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID, &repairID, &photo.ClientUpload)
+		        crew_assignment_id, client_upload FROM photos WHERE id = ?`, id).
+		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID, &repairID,
+			&crewID, &photo.ClientUpload)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}
@@ -135,6 +139,9 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	}
 	if repairID.Valid {
 		photo.RepairID = &repairID.Int64
+	}
+	if crewID.Valid {
+		photo.CrewID = &crewID.Int64
 	}
 	return photo, nil
 }
