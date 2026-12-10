@@ -2,6 +2,7 @@ import type {
   Activity,
   Case,
   CaseInput,
+  CatalogInput,
   CatalogItem,
   ChangeOrder,
   ChangeOrderInput,
@@ -85,6 +86,8 @@ export const api = {
   deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),
 
   listCatalog: (query: string) => request<CatalogItem[]>('GET', `/catalog?q=${encodeURIComponent(query)}`),
+  createCatalogItem: (input: CatalogInput) => request<CatalogItem>('POST', '/catalog', input),
+  updateCatalogItem: (id: number, input: CatalogInput) => request<CatalogItem>('PUT', `/catalog/${id}`, input),
   deleteCatalogItem: (id: number) => request<void>('DELETE', `/catalog/${id}`),
 
   listQuotes: (caseId: number) => request<Quote[]>('GET', `/cases/${caseId}/quotes`),

@@ -55,13 +55,16 @@ export type Case = CaseInput & {
   summary: CaseSummary
 }
 
-export type CatalogItem = {
-  id: number
+export type CatalogInput = {
   trade: string
   name: string
   unit: string
   unitPrice: number
   brandModel: string
+}
+
+export type CatalogItem = CatalogInput & {
+  id: number
   useCount: number
 }
 

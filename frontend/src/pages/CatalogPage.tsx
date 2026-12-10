@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { CatalogItem } from '../api/types.ts'
+import type { CatalogInput, CatalogItem } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
+import CatalogItemForm from '../components/CatalogItemForm.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+
+type Editing = { kind: 'none' } | { kind: 'new' } | { kind: 'item'; id: number }
 
 function CatalogPage() {
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<CatalogItem[]>([])
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState<Editing>({ kind: 'none' })
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -21,42 +25,85 @@ function CatalogPage() {
     return () => clearTimeout(timer)
   }, [query])
 
+  async function save(action: () => Promise<CatalogItem>): Promise<boolean> {
+    try {
+      const saved = await action()
+      setItems((current) => [saved, ...current.filter((item) => item.id !== saved.id)])
+      setEditing({ kind: 'none' })
+      setError('')
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
   async function handleDelete(id: number) {
     try {
       await api.deleteCatalogItem(id)
-      setItems(items.filter((item) => item.id !== id))
+      setItems((current) => current.filter((item) => item.id !== id))
+      setEditing({ kind: 'none' })
+      setError('')
     } catch (failure) {
       setError(errorMessage(failure))
     }
   }
 
+  const cancel = () => setEditing({ kind: 'none' })
+
   return (
     <main className="page page--with-bar">
       <PageHeader title="項目庫" />
-      <p className="hint">報價或變更單送出時，用到的項目會自動存進來，單價更新為最近一次。</p>
+      <p className="hint">報價或變更單送出時，用到的項目會自動存進來，單價更新為最近一次。也可以先建好常用項目，或在行情變動時直接改單價。</p>
       <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => setQuery(e.target.value)} />
       <ErrorText message={error} />
-      {items.length === 0 && !error && (
-        <p className="empty">{query.trim() ? `找不到「${query.trim()}」。` : '項目庫還是空的。第一份報價送出後就會有內容。'}</p>
+      {editing.kind !== 'new' && (
+        <button type="button" className="button button--secondary button--block" onClick={() => setEditing({ kind: 'new' })}>
+          ＋ 新增項目
+        </button>
+      )}
+      {editing.kind === 'new' && (
+        <CatalogItemForm submitLabel="加入項目庫" onSubmit={(input: CatalogInput) => save(() => api.createCatalogItem(input))} onCancel={cancel} />
+      )}
+      {items.length === 0 && !error && editing.kind !== 'new' && (
+        <p className="empty">{query.trim() ? `找不到「${query.trim()}」。` : '項目庫還是空的。可以先新增常用項目，或等第一份報價送出後自動建立。'}</p>
       )}
       {items.length > 0 && (
         <ul className="group">
-          {items.map((item) => (
-            <li key={item.id} className="group__link">
-              <span className="group__main">
-                <span className="group__title">{item.name}</span>
-                <span className="muted">
-                  {[item.trade, item.unit, item.brandModel].filter(Boolean).join('，')}，用過 {item.useCount} 次
+          {items.map((item) =>
+            editing.kind === 'item' && editing.id === item.id ? (
+              <li key={item.id} className="group__item">
+                <CatalogItemForm
+                  initial={item}
+                  framed={false}
+                  submitLabel="儲存"
+                  onSubmit={(input) => save(() => api.updateCatalogItem(item.id, input))}
+                  onCancel={cancel}
+                  onDelete={() => handleDelete(item.id)}
+                />
+              </li>
+            ) : (
+              <li key={item.id} className="group__link">
+                <span className="group__main">
+                  <span className="group__title">{item.name}</span>
+                  <span className="muted">
+                    {[item.trade, item.unit, item.brandModel].filter(Boolean).join('，')}，用過 {item.useCount} 次
+                  </span>
                 </span>
-              </span>
-              <span className="group__aside">
-                <Money amount={item.unitPrice} />
-                <button type="button" className="button button--small button--danger-text" onClick={() => handleDelete(item.id)} aria-label={`刪除 ${item.name}`}>
-                  刪除
-                </button>
-              </span>
-            </li>
-          ))}
+                <span className="group__aside">
+                  <Money amount={item.unitPrice} />
+                  <button
+                    type="button"
+                    className="button button--small button--quiet"
+                    onClick={() => setEditing({ kind: 'item', id: item.id })}
+                    aria-label={`編輯 ${item.name}`}
+                  >
+                    編輯
+                  </button>
+                </span>
+              </li>
+            ),
+          )}
         </ul>
       )}
       <AppNav />
