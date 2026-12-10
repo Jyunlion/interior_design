@@ -74,6 +74,7 @@ export type Quote = {
   discount: number
   total: number
   items: LineItemView[]
+  sentAt: string | null
   confirmedAt: string | null
   confirmedBy: string
   shareToken: string
@@ -93,6 +94,7 @@ export type ChangeOrder = {
   total: number
   items: LineItemView[]
   photoIds: number[]
+  sentAt: string | null
   decidedAt: string | null
   decidedBy: string
   rejectReason: string

@@ -36,6 +36,7 @@ type ChangeOrder struct {
 	Total        int64             `json:"total"`
 	Items        []LineItemView    `json:"items"`
 	PhotoIDs     []int64           `json:"photoIds"`
+	SentAt       *time.Time        `json:"sentAt"`
 	DecidedAt    *time.Time        `json:"decidedAt"`
 	DecidedBy    string            `json:"decidedBy"`
 	RejectReason string            `json:"rejectReason"`
@@ -59,17 +60,18 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 
 func (s *Store) loadChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
 	var order ChangeOrder
-	var decidedAt sql.NullString
+	var decidedAt, sentAt sql.NullString
 	var createdAt string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at
+		`SELECT id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at
 		 FROM change_orders WHERE id = ?`, id).
 		Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-			&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt)
+			&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt)
 	if err != nil {
 		return ChangeOrder{}, notFoundIfNoRows(err)
 	}
 	order.DecidedAt = parseTime(decidedAt)
+	order.SentAt = parseTime(sentAt)
 	order.CreatedAt = mustParseTime(createdAt)
 	items, err := loadItems(ctx, s.db, ownerChangeOrder, id)
 	if err != nil {
@@ -205,6 +207,9 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 		if status == ChangeOrderDraft {
 			if err := learnCatalog(ctx, tx, items, now); err != nil {
 				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET sent_at = ? WHERE id = ?`, now, id); err != nil {
+				return fmt.Errorf("record change order sent time: %w", err)
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET status = ? WHERE id = ?`, ChangeOrderSent, id); err != nil {
