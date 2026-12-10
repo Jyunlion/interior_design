@@ -25,6 +25,7 @@ type Photo struct {
 	ContentType   string `json:"contentType"`
 	SiteLogID     *int64 `json:"siteLogId"`
 	ChangeOrderID *int64 `json:"changeOrderId"`
+	PunchItemID   *int64 `json:"punchItemId"`
 	fileName      string
 }
 
@@ -33,7 +34,14 @@ type photoOwner int
 const (
 	photoOwnerSiteLog photoOwner = iota
 	photoOwnerChangeOrder
+	photoOwnerPunchItem
 )
+
+var photoOwnerColumns = map[photoOwner]string{
+	photoOwnerSiteLog:     "site_log_id",
+	photoOwnerChangeOrder: "change_order_id",
+	photoOwnerPunchItem:   "punch_item_id",
+}
 
 func AllowedPhotoType(contentType string) bool {
 	_, ok := allowedPhotoTypes[contentType]
@@ -84,10 +92,10 @@ func readPhoto(data io.Reader) ([]byte, error) {
 
 func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	var photo Photo
-	var siteLogID, changeOrderID sql.NullInt64
+	var siteLogID, changeOrderID, punchItemID sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id FROM photos WHERE id = ?`, id).
-		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID)
+		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id FROM photos WHERE id = ?`, id).
+		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}
@@ -96,6 +104,9 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	}
 	if changeOrderID.Valid {
 		photo.ChangeOrderID = &changeOrderID.Int64
+	}
+	if punchItemID.Valid {
+		photo.PunchItemID = &punchItemID.Int64
 	}
 	return photo, nil
 }
@@ -112,10 +123,7 @@ func (s *Store) OpenPhoto(ctx context.Context, photo Photo) (io.ReadCloser, int6
 }
 
 func attachPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, owner photoOwner, ownerID int64) error {
-	query := `UPDATE photos SET site_log_id = ? WHERE id = ? AND case_id = ?`
-	if owner == photoOwnerChangeOrder {
-		query = `UPDATE photos SET change_order_id = ? WHERE id = ? AND case_id = ?`
-	}
+	query := `UPDATE photos SET ` + photoOwnerColumns[owner] + ` = ? WHERE id = ? AND case_id = ?`
 	for _, photoID := range photoIDs {
 		result, err := tx.ExecContext(ctx, query, ownerID, photoID, caseID)
 		if err != nil {
@@ -129,10 +137,7 @@ func attachPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, o
 }
 
 func photoIDsFor(ctx context.Context, q queryer, owner photoOwner, ownerID int64) ([]int64, error) {
-	query := `SELECT id FROM photos WHERE site_log_id = ? ORDER BY id`
-	if owner == photoOwnerChangeOrder {
-		query = `SELECT id FROM photos WHERE change_order_id = ? ORDER BY id`
-	}
+	query := `SELECT id FROM photos WHERE ` + photoOwnerColumns[owner] + ` = ? ORDER BY id`
 	rows, err := q.QueryContext(ctx, query, ownerID)
 	if err != nil {
 		return nil, fmt.Errorf("photo ids: %w", err)

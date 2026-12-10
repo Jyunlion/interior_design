@@ -27,6 +27,8 @@ type Case struct {
 	CreatedAt  time.Time  `json:"createdAt"`
 	UpdatedAt  time.Time  `json:"updatedAt"`
 	ArchivedAt *time.Time `json:"archivedAt"`
+	AcceptedAt *time.Time `json:"acceptedAt"`
+	AcceptedBy string     `json:"acceptedBy"`
 }
 
 type CaseSummary struct {
@@ -39,6 +41,7 @@ type CaseSummary struct {
 	PaidTotal            int64   `json:"paidTotal"`
 	OverduePaymentsCount int     `json:"overduePaymentsCount"`
 	SignedDocumentsCount int     `json:"signedDocumentsCount"`
+	OpenPunchItems       int     `json:"openPunchItems"`
 }
 
 type CaseWithSummary struct {
@@ -57,14 +60,14 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	return input, nil
 }
 
-const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at, archived_at`
+const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at, archived_at, accepted_at, accepted_by`
 
 func scanCase(row interface{ Scan(...any) error }) (Case, error) {
 	var c Case
 	var needsPermit int
 	var createdAt, updatedAt string
-	var archivedAt sql.NullString
-	err := row.Scan(&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes, &createdAt, &updatedAt, &archivedAt)
+	var archivedAt, acceptedAt sql.NullString
+	err := row.Scan(&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes, &createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy)
 	if err != nil {
 		return Case{}, err
 	}
@@ -72,6 +75,7 @@ func scanCase(row interface{ Scan(...any) error }) (Case, error) {
 	c.CreatedAt = mustParseTime(createdAt)
 	c.UpdatedAt = mustParseTime(updatedAt)
 	c.ArchivedAt = parseTime(archivedAt)
+	c.AcceptedAt = parseTime(acceptedAt)
 	return c, nil
 }
 
@@ -183,8 +187,11 @@ func (s *Store) CaseSummary(ctx context.Context, caseID int64) (CaseSummary, err
 	err = s.db.QueryRowContext(ctx,
 		`SELECT
 		   (SELECT COUNT(*) FROM quotes WHERE case_id = ? AND status = ?) +
-		   (SELECT COUNT(*) FROM change_orders WHERE case_id = ? AND status IN (?, ?))`,
-		caseID, QuoteConfirmed, caseID, ChangeOrderApproved, ChangeOrderRejected).Scan(&summary.SignedDocumentsCount)
+		   (SELECT COUNT(*) FROM change_orders WHERE case_id = ? AND status IN (?, ?)) +
+		   (SELECT COUNT(*) FROM cases WHERE id = ? AND accepted_at IS NOT NULL),
+		   (SELECT COUNT(*) FROM punch_items WHERE case_id = ? AND status = ?)`,
+		caseID, QuoteConfirmed, caseID, ChangeOrderApproved, ChangeOrderRejected, caseID, caseID, PunchOpen).
+		Scan(&summary.SignedDocumentsCount, &summary.OpenPunchItems)
 	if err != nil {
 		return CaseSummary{}, fmt.Errorf("signed documents count: %w", err)
 	}
