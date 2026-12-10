@@ -40,6 +40,12 @@ type shareView struct {
 	Progress    *shareProgress          `json:"progress,omitempty"`
 	Acceptance  *shareAcceptance        `json:"acceptance,omitempty"`
 	Studio      *store.Studio           `json:"studio,omitempty"`
+	Contract    *shareContract          `json:"contract,omitempty"`
+}
+
+type shareContract struct {
+	QuoteTotal          int64 `json:"quoteTotal"`
+	OtherApprovedChange int64 `json:"otherApprovedChange"`
 }
 
 type shareAcceptance struct {
@@ -107,7 +113,11 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareChangeOrder:
 		order, err := a.store.GetChangeOrder(ctx, link.TargetID)
+		if err != nil {
+			return shareView{}, err
+		}
 		view.ChangeOrder = &order
+		view.Contract, err = a.contractBeside(ctx, order)
 		return view, err
 	case store.SharePayment:
 		payment, err := a.store.GetPayment(ctx, link.TargetID)
@@ -124,6 +134,21 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
+}
+
+func (a *api) contractBeside(ctx context.Context, order store.ChangeOrder) (*shareContract, error) {
+	summary, err := a.store.CaseSummary(ctx, order.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	if summary.ConfirmedQuoteTotal == 0 {
+		return nil, nil
+	}
+	other := summary.ApprovedChangeTotal
+	if order.Status == store.ChangeOrderApproved {
+		other -= order.Total
+	}
+	return &shareContract{QuoteTotal: summary.ConfirmedQuoteTotal, OtherApprovedChange: other}, nil
 }
 
 func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, error) {

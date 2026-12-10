@@ -54,7 +54,7 @@ function SharePage() {
       </header>
       {view.kind === 'quote' && view.quote && <QuoteView token={token} view={view} onUpdated={setView} />}
       {view.kind === 'change_order' && view.changeOrder && (
-        <ChangeOrderView token={token} order={view.changeOrder} onUpdated={setView} />
+        <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} onUpdated={setView} />
       )}
       {view.kind === 'payment' && view.payment && <PaymentView payment={view.payment} studio={view.studio} />}
       {view.kind === 'progress' && view.progress && <ProgressView token={token} progress={view.progress} />}
@@ -100,7 +100,43 @@ function QuoteView({ token, view, onUpdated }: UpdateProps & { view: ShareView }
   )
 }
 
-function ChangeOrderView({ token, order, onUpdated }: UpdateProps & { order: ChangeOrder }) {
+type ContractBeside = NonNullable<ShareView['contract']>
+
+function ContractImpact({ order, contract }: { order: ChangeOrder; contract: ContractBeside }) {
+  const after = contract.quoteTotal + contract.otherApprovedChange + order.total
+  return (
+    <dl className="figure-list" aria-label="對合約金額的影響">
+      <div>
+        <dt>原報價</dt>
+        <dd>
+          <Money amount={contract.quoteTotal} />
+        </dd>
+      </div>
+      {contract.otherApprovedChange !== 0 && (
+        <div>
+          <dt>之前已同意的追加減</dt>
+          <dd>
+            <Money amount={contract.otherApprovedChange} />
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt>本變更單</dt>
+        <dd>
+          <Money amount={order.total} />
+        </dd>
+      </div>
+      <div className="figure-list__total">
+        <dt>{order.status === 'approved' ? '目前合約金額' : '同意後合約金額'}</dt>
+        <dd>
+          <Money amount={after} />
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+function ChangeOrderView({ token, order, contract, onUpdated }: UpdateProps & { order: ChangeOrder; contract?: ContractBeside }) {
   const [rejecting, setRejecting] = useState(false)
   const [name, setName] = useState('')
   const [reason, setReason] = useState('')
@@ -126,6 +162,7 @@ function ChangeOrderView({ token, order, onUpdated }: UpdateProps & { order: Cha
       </p>
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
       <ItemsTable items={order.items} total={order.total} />
+      {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
       <div className="photo-grid">
         {order.photoIds.map((id) => (
           <img key={id} src={sharePhotoUrl(token, id)} alt="現場照片" loading="lazy" />
@@ -135,7 +172,7 @@ function ChangeOrderView({ token, order, onUpdated }: UpdateProps & { order: Cha
         <>
           <ConfirmForm
             label="我同意這份變更"
-            hint={`同意後此變更 ${order.total >= 0 ? '追加' : '減少'}金額會計入合約。`}
+            hint={`同意後此變更${order.total >= 0 ? '追加' : '減少'}的金額會計入合約。`}
             onConfirm={(confirmName) => api.confirmShare(token, confirmName)}
             onUpdated={onUpdated}
           />

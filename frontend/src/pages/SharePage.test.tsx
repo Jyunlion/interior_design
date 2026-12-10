@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PunchItem, Quote, ShareView } from '../api/types.ts'
+import type { ChangeOrder, PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
 
 const quote: Quote = {
@@ -188,5 +188,32 @@ describe('SharePage', () => {
     expect(await screen.findByText('123-456-789012')).toBeInTheDocument()
     expect(screen.getByText('戶名 木與光設計有限公司')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '複製帳號' })).toBeInTheDocument()
+  })
+
+  it('shows how a change order moves the contract total', async () => {
+    const order: ChangeOrder = {
+      id: 3,
+      caseId: 1,
+      number: 2,
+      title: '改用超耐磨地板',
+      reason: '',
+      status: 'sent',
+      total: 30000,
+      items: [],
+      photoIds: [],
+      sentAt: '2026-12-05T02:00:00Z',
+      decidedAt: null,
+      decidedBy: '',
+      rejectReason: '',
+      shareToken: 'abc',
+      createdAt: '2026-12-05T02:00:00Z',
+    }
+    const view: ShareView = { kind: 'change_order', case: sentView.case, changeOrder: order, contract: { quoteTotal: 1000000, otherApprovedChange: 50000 } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('同意後合約金額')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 1,080,000')).toBeInTheDocument()
+    expect(screen.getByText('之前已同意的追加減')).toBeInTheDocument()
   })
 })
