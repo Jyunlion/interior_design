@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"fmt"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,6 +70,22 @@ func TestCaseTodosAndDueList(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/todos/%d/reopen", aircon.ID), nil, http.StatusOK, &aircon)
 	if aircon.DoneAt != nil {
 		t.Fatal("reopened todo should clear doneAt")
+	}
+	var withSummary store.CaseWithSummary
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", home.ID), nil, http.StatusOK, &withSummary)
+	if withSummary.Summary.OverdueTodos != 1 {
+		t.Fatalf("overdue todos = %d, want only the one due before today in Taipei", withSummary.Summary.OverdueTodos)
+	}
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", home.ID), nil, http.StatusOK, &link)
+	response, err := http.Get(tc.server.URL + "/api/share/" + link.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	_ = response.Body.Close()
+	if strings.Contains(string(body), "overdueTodos") {
+		t.Fatalf("progress link leaks todos: %s", body)
 	}
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/todos/%d", someday.ID), nil, http.StatusNoContent, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/todos/%d", someday.ID), nil, http.StatusNotFound, nil)

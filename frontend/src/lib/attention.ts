@@ -24,6 +24,9 @@ export function caseFlags(c: Case): CaseFlag[] {
   if (summary.openPunchItems > 0) {
     flags.push({ label: `驗收缺失 ${summary.openPunchItems} 項`, tone: 'attention' })
   }
+  if (summary.overdueTodos) {
+    flags.push({ label: `待辦逾期 ${summary.overdueTodos} 項`, tone: 'attention' })
+  }
   if (summary.pendingSelections > 0) {
     flags.push({ label: `選材待確認 ${summary.pendingSelections} 項`, tone: 'info' })
   }
