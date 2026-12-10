@@ -39,6 +39,10 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"design fee needs a name and a positive amount":           "請填寫設計費名稱與金額",
+	"too many design fees":                                    "設計費最多 10 筆",
+	"a requested design fee cannot be deleted":                "已請款的設計費不能刪除",
+	"only design fees can be deleted one by one":              "工程款請用「調整分期」修改",
 	"meeting date must be YYYY-MM-DD":                         "請選擇會議日期",
 	"meeting title and decisions are required":                "請填寫會議主題與決議事項",
 	"meeting note is too long":                                "會議紀錄太長，主題最多 200 字、內容最多 5000 字",

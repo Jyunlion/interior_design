@@ -62,6 +62,23 @@ function ProgressView({ token, progress, onUpdated }: ProgressViewProps) {
           </li>
         ))}
       </ol>
+      {progress.designFees.length > 0 && (
+        <>
+          <h2>設計費</h2>
+          <ul className="group">
+            {progress.designFees.map((fee) => (
+              <li key={fee.id} className="group__item">
+                <div className="row">
+                  <span>
+                    {fee.name} <StatusBadge status={shownStatus(fee.status)} />
+                  </span>
+                  <Money amount={fee.amount} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {progress.changeOrders.length > 0 && (
         <>
           <h2>變更紀錄</h2>

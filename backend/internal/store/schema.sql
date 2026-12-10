@@ -358,3 +358,5 @@ CREATE TABLE IF NOT EXISTS meeting_notes (
     confirmed_user_agent TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS meeting_notes_case ON meeting_notes (case_id);
+
+ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'construction';

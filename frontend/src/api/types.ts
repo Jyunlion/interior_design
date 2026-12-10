@@ -52,6 +52,8 @@ export type CaseSummary = {
   quoteOpened?: boolean
   changeOpened?: boolean
   changeReplyOverdue?: number
+  designFeeTotal?: number
+  designPaidTotal?: number
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
 }
@@ -162,6 +164,7 @@ export type MilestoneInput = { name: string; amount: number }
 export type Payments = {
   milestones: PaymentMilestone[]
   suggested: MilestoneInput[]
+  designFees: PaymentMilestone[]
 }
 
 export type SiteLog = {
@@ -289,6 +292,7 @@ export type ShareView = {
     summary: CaseSummary
     upcoming: { trade: string; startsOn: string; endsOn: string }[]
     schedule: { trade: string; startsOn: string; endsOn: string }[]
+    designFees: PaymentMilestone[]
     selections: Selection[]
     finishChanges: FinishChange[]
     canRepair: boolean
