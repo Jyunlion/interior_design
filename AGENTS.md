@@ -44,7 +44,7 @@ The owner is a Taiwanese engineer. Follow this split strictly:
 
 | Audience | Language | Examples |
 |----------|----------|----------|
-| Human-facing | Traditional Chinese, Taiwan usage (zh-TW) | chat replies, plans in `docs/plans/`, `docs/design.md`, README, commit message bodies/subjects, PR titles/descriptions, review summaries |
+| Human-facing | Traditional Chinese, Taiwan usage (zh-TW) | chat replies, plans in `docs/plans/`, `docs/design.md`, `docs/autopilot.md`, README, commit message bodies/subjects, PR titles/descriptions, review summaries |
 | AI-facing / machine | English | `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, prompts, config, code, identifiers, log messages, error strings |
 
 - zh-TW means Taiwan terminology: 資料 (not 数据), 記憶體 (not 内存), 專案 (not 项目), 程式碼 (not 代码), 執行, 封裝, 物件, 函式, 預設, 設定. Never use Simplified Chinese.
@@ -57,26 +57,36 @@ Before starting any non-trivial task, settle how much the owner wants to be invo
 
 > 這個任務你要怎麼參與？
 > 1. **參與**：計畫完成後與交付前，停下來讓你確認
-> 2. **全授權**：AI 自行完成到推送分支並開 PR，只有重大事項才停下來問你
+> 2. **全授權**：AI 照自己的建議處理所有決策，完成後推送分支並開 PR，你只需要審查並合併
 
 Skip the question when the mode is already known: the owner stated it in the request (e.g. 「全授權」「不用問我」「我要看計畫」), a mode was chosen earlier in this session, or the Project section sets `Involvement default`. Trivial tasks (typo, copy text, config value) never need the question. If the owner gives no clear answer, use **Involved**.
 
-| | Involved (參與) | Autonomous (全授權) |
-|---|---|---|
-| Plan | Write it, **stop for approval** | Write it, continue without stopping |
-| Open questions | Ask | Decide the most reasonable option, record it under 「自行決定的事項」, continue |
-| Explain | Brief, **stop for approval** | Brief (same completeness), continue |
-| Ship | Commit/push/PR only when asked | Commit, push the feature branch and open a PR on your own; **never merge** |
+**Autopilot (自主開發)** is a third mode, never offered in the question: it starts only when the owner says so (e.g. 「開始自主開發」) and runs until they say to stop. You invent features and requirements, optimize, and ship cycle after cycle. Use the `wf-autopilot` skill; it follows every Autonomous rule plus its own. 「結束」 or 「停止」 during a run means finish the current cycle to a stable stage and wrap up, not stop instantly.
 
-**Major decisions always stop work, in both modes.** Ask, and meanwhile continue any independent work:
+| | Involved (參與) | Autonomous (全授權) | Autopilot (自主開發) |
+|---|---|---|---|
+| Requirements | From the owner | From the owner | You invent them |
+| Plan | Write it, **stop for approval** | Write it, continue without stopping | Per cycle, continue |
+| Questions and decisions | Ask | Never ask; follow your own recommendation, record it (see below), continue | Same as Autonomous |
+| Branches | Create a branch only when shipping, or when the owner asks | Create, switch and commit to your own feature branches freely from the start (see Git) | Same, branching from `develop` |
+| Explain | Brief, **stop for approval** | Brief (same completeness), continue | Short per cycle; full briefing at wrap-up |
+| Ship | Commit/push/PR only when asked | Commit, push the feature branch and open a PR on your own; **never merge** | Merge own PRs into `develop` when checks pass; at wrap-up open a PR from `develop`; **never merge into `main`** |
 
-1. Irreversible or destructive actions: deleting data or files you did not create, data-dropping migrations, force push, history rewrite, merging into `main`/release branches, deploying, publishing a release.
+**Major decisions:**
+
+1. Destructive actions: deleting data or files you did not create, data-dropping migrations, and every hard stop below.
 2. Security and money: creating or handling credentials, changing authentication/authorization models, anything that costs money or adds a paid service.
 3. Requirements: business rules with several valid interpretations that lead to materially different outcomes and no safe default; expanding scope beyond the request; breaking a public API or persisted data format others depend on.
 4. Rule conflicts: anything that would break the rules in this file (e.g. a language outside the Tech stack).
 5. Blocked: missing access, or the same failure persists after reasonable attempts.
 
-When you stop, list all pending questions at once, each with your recommended answer, so the owner can reply 「照建議」.
+**Involved mode:** major decisions stop work. List all pending questions at once, each with your recommended answer, so the owner can reply 「照建議」; meanwhile continue any independent work.
+
+**Autonomous mode:** the owner's only job is to review and merge the PR, so do not stop for decisions. Everything you do stays inside your branch and PR, where the owner can reject it at review time. For each major decision, apply your recommended option within the branch and record it under 「重大決策（已照建議處理）」 at the top of the briefing and the PR description, with the alternatives and why you chose. Rule conflicts: prefer a compliant alternative; if none exists, proceed and flag it there.
+
+**Hard stops, in every mode.** Effects outside the branch cannot be undone by rejecting the PR, so never do these without explicit approval: changing or deleting real data or external systems (non-local databases, third-party services, sending emails/messages), running migrations against non-local environments, deploying or publishing, force pushing or rewriting pushed/shared history, merging into `main`/release branches, spending money or signing up for paid services, creating or rotating real credentials. In Autonomous and Autopilot modes, implement up to that point (code, migration files, config, mocks), skip the action itself, and list it under 「需要你執行或核准」 in the briefing and PR.
+
+**Blocked in Autonomous or Autopilot mode:** do not wait. Finish everything that does not depend on the blocker (use mocks or stubs where needed), open the PR as a draft, and list each blocker with what the owner needs to do. In Autopilot, leave the blocked item unmerged, record it in `docs/autopilot.md`, and move on to the next item.
 
 ## Workflow
 
@@ -91,7 +101,7 @@ Scale it to the task: a typo fix skips straight to Implement + Verify (+ Sync do
 6. **Review** — Use the `wf-review` skill on your own diff before handing off.
 7. **Sync docs** — Use the `wf-docs` skill (mode B): update docs affected by the change, close out the plan, condense what you touched.
 8. **Explain** — Use the `wf-explain` skill: give the owner a complete zh-TW briefing of the flow and business logic; in Involved mode **stop for owner approval** before shipping.
-9. **Ship** — Use the `wf-ship` skill. Involved: only when asked. Autonomous: commit, push and open a PR yourself; never merge.
+9. **Ship** — Use the `wf-ship` skill. Involved: only when asked. Autonomous: commit, push and open a PR yourself; never merge. Autopilot: see `wf-autopilot`.
 
 Skills live in `.agents/skills/<name>/SKILL.md`. If your tool does not auto-load skills, read the
 matching `SKILL.md` and follow it when its step comes up. Run each step's skill on your own initiative;
@@ -118,12 +128,18 @@ Applies to new projects and new components. In an existing project, follow the s
 - Tests: add or update tests for every behavior change. Bug fix = failing test first, then the fix.
 - Keep diffs minimal and reviewable. One logical change per commit.
 - Never commit secrets, `.env` files, credentials, or large generated artifacts.
-- When unsure about intent: in Involved mode ask one concise question; in Autonomous mode pick the most reasonable interpretation and record it, unless it is a major decision. When unsure about code, read it.
+- When unsure about intent: in Involved mode ask one concise question; in Autonomous and Autopilot modes follow your recommendation and record it. When unsure about code, read it.
 - Report results honestly: failed checks, skipped steps and known gaps go in the summary.
 
 ## Git
 
-- Branch: `<type>/<short-kebab-description>` (e.g. `feat/user-login`, `fix/null-avatar`). Never commit directly to `main` unless the owner says so.
+- Branch: `<type>/<short-kebab-description>` (e.g. `feat/user-login`, `fix/null-avatar`). The description must say what the branch changes, in 2–5 lowercase English words a reviewer understands without opening it. Never use generic or opaque names (`feat/update`, `fix/bug`, `wip`, `task-1`, dates, ticket-less numbers, random or session suffixes, tool prefixes like `claude/`). When splitting work, name each branch after its own part. Never commit directly to `main` unless the owner says so.
+- **Autonomous mode branching.** Before implementing, create a feature branch from the latest default branch (`git fetch`, then branch from `origin/<default>`). You may create several branches to split independent work into separate PRs, switch between them, commit on them at any time, rebase your own unpushed branches, and merge or rebase the default branch into your own branches to stay current. Limits:
+  - Never switch branches with uncommitted changes: commit them (a `wip:` commit is fine on your own branch) or stash them first; never discard work.
+  - Only rewrite or delete branches you created in this task. Never touch branches you did not create, and never force-push (hard stop).
+  - Merging into `main`/release branches is a hard stop; the owner merges.
+  - List every branch you created, with its purpose and PR link, in the briefing.
+- **Autopilot branching.** Same as Autonomous, but cycle branches start from and merge back into `develop` (create it from the default branch if missing). You may merge your own PRs into `develop` once every check passes; `develop` must always build and pass checks.
 - Commits: Conventional Commits, subject in zh-TW, ≤ 72 chars: `fix(auth): 修正 token 過期未重新整理`.
 - PR description (zh-TW): 摘要 / 變更內容 / 測試方式 / 風險與注意事項.
 
