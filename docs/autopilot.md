@@ -57,6 +57,7 @@
 | 47 | 功能 | 身為設計師，我想要記下每個案子付給工班與建材行的支出，以便知道這案賺多少、付了誰多少 | 高 | 中 | 完成 |
 | 48 | 功能 | 身為設計師，我想要在收款頁看到所有進行中案子的支出與毛利，以便掌握整體營運 | 中 | 低 | 完成 |
 | 49 | 功能 | 身為設計師，我想要把師傅請了款但還沒匯的錢記成應付，以便月底不漏付、也知道手上的錢夠不夠 | 中 | 低 | 完成 |
+| 50 | 最佳化 | 身為用手機打開進度連結的業主，我想要日誌很多時頁面一樣快，以便不用等 | 高 | 低 | 完成 |
 
 ### #1 登入頻率限制
 - 使用者故事：身為設計師，我想要登入密碼不會被暴力猜中，以便案件與業主資料安全。
@@ -173,6 +174,7 @@
 | 2026-12-10 | #47 案件支出與毛利 | [#68](https://github.com/Jyunlion/interior_design/pull/68) | 已合併 |
 | 2026-12-10 | #48 收支頁加支出與各案毛利 | [#69](https://github.com/Jyunlion/interior_design/pull/69) | 已合併 |
 | 2026-12-10 | #49 應付款（未付支出） | [#70](https://github.com/Jyunlion/interior_design/pull/70) | 已合併 |
+| 2026-12-10 | #50 日誌／選材／缺失列表一次查照片 | [#71](https://github.com/Jyunlion/interior_design/pull/71) | 已合併；41 篇日誌的進度連結查詢約 165 次 → 約 25 次 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

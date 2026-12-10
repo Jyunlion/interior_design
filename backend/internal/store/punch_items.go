@@ -48,38 +48,50 @@ func (s *Store) ListPunchItems(ctx context.Context, caseID int64) ([]PunchItem, 
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT id FROM punch_items WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, caseID, PunchOpen)
-	if err != nil {
-		return nil, fmt.Errorf("list punch items: %w", err)
-	}
-	ids, err := collectIDs(rows)
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerPunchItem, caseID)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]PunchItem, 0, len(ids))
-	for _, id := range ids {
-		item, err := s.GetPunchItem(ctx, id)
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+punchItemColumns+` FROM punch_items WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, caseID, PunchOpen)
+	if err != nil {
+		return nil, fmt.Errorf("list punch items: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	items := []PunchItem{}
+	for rows.Next() {
+		item, err := scanPunchItem(rows)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan punch item: %w", err)
 		}
+		item.PhotoIDs = nonNilIDs(photos[item.ID])
 		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate punch items: %w", err)
 	}
 	return items, nil
 }
 
-func (s *Store) GetPunchItem(ctx context.Context, id int64) (PunchItem, error) {
+const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at`
+
+func scanPunchItem(row interface{ Scan(...any) error }) (PunchItem, error) {
 	var item PunchItem
 	var createdAt string
 	var fixedAt sql.NullString
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, location, description, trade, status, created_at, fixed_at FROM punch_items WHERE id = ?`, id).
-		Scan(&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt)
-	if err != nil {
-		return PunchItem{}, notFoundIfNoRows(err)
+	if err := row.Scan(&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt); err != nil {
+		return PunchItem{}, err
 	}
 	item.CreatedAt = mustParseTime(createdAt)
 	item.FixedAt = parseTime(fixedAt)
+	return item, nil
+}
+
+func (s *Store) GetPunchItem(ctx context.Context, id int64) (PunchItem, error) {
+	item, err := scanPunchItem(s.db.QueryRowContext(ctx, `SELECT `+punchItemColumns+` FROM punch_items WHERE id = ?`, id))
+	if err != nil {
+		return PunchItem{}, notFoundIfNoRows(err)
+	}
 	item.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerPunchItem, id)
 	if err != nil {
 		return PunchItem{}, err

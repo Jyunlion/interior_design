@@ -142,6 +142,25 @@ func attachPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, o
 	return nil
 }
 
+func photoIDsByOwner(ctx context.Context, q queryer, owner photoOwner, caseID int64) (map[int64][]int64, error) {
+	column := photoOwnerColumns[owner]
+	rows, err := q.QueryContext(ctx,
+		`SELECT id, `+column+` FROM photos WHERE case_id = ? AND `+column+` IS NOT NULL ORDER BY id`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("photo ids by owner: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	byOwner := map[int64][]int64{}
+	for rows.Next() {
+		var id, ownerID int64
+		if err := rows.Scan(&id, &ownerID); err != nil {
+			return nil, fmt.Errorf("scan photo id: %w", err)
+		}
+		byOwner[ownerID] = append(byOwner[ownerID], id)
+	}
+	return byOwner, rows.Err()
+}
+
 func photoIDsFor(ctx context.Context, q queryer, owner photoOwner, ownerID int64) ([]int64, error) {
 	query := `SELECT id FROM photos WHERE ` + photoOwnerColumns[owner] + ` = ? ORDER BY id`
 	rows, err := q.QueryContext(ctx, query, ownerID)

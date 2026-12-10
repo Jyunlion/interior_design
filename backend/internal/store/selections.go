@@ -52,39 +52,52 @@ func (s *Store) ListSelections(ctx context.Context, caseID int64) ([]Selection, 
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT id FROM material_selections WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, caseID, SelectionDraft)
-	if err != nil {
-		return nil, fmt.Errorf("list selections: %w", err)
-	}
-	ids, err := collectIDs(rows)
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerSelection, caseID)
 	if err != nil {
 		return nil, err
 	}
-	selections := make([]Selection, 0, len(ids))
-	for _, id := range ids {
-		selection, err := s.GetSelection(ctx, id)
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+selectionColumns+` FROM material_selections WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, caseID, SelectionDraft)
+	if err != nil {
+		return nil, fmt.Errorf("list selections: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	selections := []Selection{}
+	for rows.Next() {
+		selection, err := scanSelection(rows)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan selection: %w", err)
 		}
+		selection.PhotoIDs = nonNilIDs(photos[selection.ID])
 		selections = append(selections, selection)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate selections: %w", err)
 	}
 	return selections, nil
 }
 
-func (s *Store) GetSelection(ctx context.Context, id int64) (Selection, error) {
+const selectionColumns = `id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at`
+
+func scanSelection(row interface{ Scan(...any) error }) (Selection, error) {
 	var selection Selection
 	var createdAt string
 	var confirmedAt sql.NullString
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at FROM material_selections WHERE id = ?`, id).
-		Scan(&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
-			&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt)
+	err := row.Scan(&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
+		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt)
 	if err != nil {
-		return Selection{}, notFoundIfNoRows(err)
+		return Selection{}, err
 	}
 	selection.CreatedAt = mustParseTime(createdAt)
 	selection.ConfirmedAt = parseTime(confirmedAt)
+	return selection, nil
+}
+
+func (s *Store) GetSelection(ctx context.Context, id int64) (Selection, error) {
+	selection, err := scanSelection(s.db.QueryRowContext(ctx, `SELECT `+selectionColumns+` FROM material_selections WHERE id = ?`, id))
+	if err != nil {
+		return Selection{}, notFoundIfNoRows(err)
+	}
 	selection.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerSelection, id)
 	if err != nil {
 		return Selection{}, err
