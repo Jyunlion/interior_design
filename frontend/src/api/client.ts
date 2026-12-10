@@ -20,6 +20,7 @@ import type {
   PunchItemInput,
   Quote,
   QuoteSource,
+  ReceivablesOverview,
   ShareView,
   SiteLog,
   SiteLogInput,
@@ -70,6 +71,7 @@ export const api = {
   logout: () => request<{ authenticated: boolean }>('POST', '/auth/logout'),
 
   listActivity: () => request<Activity[]>('GET', '/activity'),
+  receivables: () => request<ReceivablesOverview>('GET', '/receivables'),
   listCases: (archived = false) => request<Case[]>('GET', archived ? '/cases?archived=true' : '/cases'),
   getCase: (id: number) => request<Case>('GET', `/cases/${id}`),
   createCase: (input: CaseInput) => request<Case>('POST', '/cases', input),
