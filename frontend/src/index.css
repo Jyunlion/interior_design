@@ -226,7 +226,8 @@ a {
   gap: 4px;
 }
 
-.ledger-export {
+.ledger-export,
+.field-action {
   align-self: end;
 }
 

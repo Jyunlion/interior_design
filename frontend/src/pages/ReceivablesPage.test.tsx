@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ReceivablesOverview } from '../api/types.ts'
+import type { Case, ReceivablesOverview } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 
 const overview: ReceivablesOverview = {
@@ -21,6 +21,15 @@ const overview: ReceivablesOverview = {
   collections: [],
 }
 
+function respond(body: unknown) {
+  return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+}
+
+function CurrentLocation() {
+  const location = useLocation()
+  return <p data-testid="location">{location.pathname + location.search}</p>
+}
+
 describe('ReceivablesPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -29,7 +38,7 @@ describe('ReceivablesPage', () => {
   it('shows totals, overdue receivables and an empty month', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(new Response(JSON.stringify(overview), { headers: { 'Content-Type': 'application/json' } }))),
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : overview)),
     )
     render(
       <MemoryRouter>
@@ -54,7 +63,7 @@ describe('ReceivablesPage', () => {
   it('downloads the ledger of the picked month', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(new Response(JSON.stringify(overview), { headers: { 'Content-Type': 'application/json' } }))),
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : overview)),
     )
     render(
       <MemoryRouter>
@@ -78,7 +87,7 @@ describe('ReceivablesPage', () => {
           current = { ...overview, payables: [] }
           return Promise.resolve(new Response(JSON.stringify({ updated: 1 }), { headers: { 'Content-Type': 'application/json' } }))
         }
-        return Promise.resolve(new Response(JSON.stringify(current), { headers: { 'Content-Type': 'application/json' } }))
+        return respond(String(input).includes('/api/cases') ? [] : current)
       }),
     )
     render(
@@ -91,5 +100,27 @@ describe('ReceivablesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: '應付款' })).toBeNull())
     expect(paidIds).toEqual([9])
+  })
+
+  it('opens the expense form of the picked case', async () => {
+    const cases = [
+      { id: 1, name: '王宅' },
+      { id: 7, name: '林辦公室' },
+    ] as Case[]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? cases : overview)),
+    )
+    render(
+      <MemoryRouter initialEntries={['/money']}>
+        <Routes>
+          <Route path="/money" element={<ReceivablesPage />} />
+          <Route path="*" element={<CurrentLocation />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.change(await screen.findByLabelText('案件'), { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: '＋ 記支出' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/cases/7?tab=expenses&add=expense')
   })
 })
