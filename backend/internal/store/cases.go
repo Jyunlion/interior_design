@@ -12,23 +12,26 @@ import (
 )
 
 type CaseInput struct {
-	Name        string  `json:"name"`
-	ClientName  string  `json:"clientName"`
-	ClientPhone string  `json:"clientPhone"`
-	Address     string  `json:"address"`
-	AreaPing    float64 `json:"areaPing"`
-	NeedsPermit bool    `json:"needsPermit"`
-	Notes       string  `json:"notes"`
+	Name           string  `json:"name"`
+	ClientName     string  `json:"clientName"`
+	ClientPhone    string  `json:"clientPhone"`
+	Address        string  `json:"address"`
+	AreaPing       float64 `json:"areaPing"`
+	NeedsPermit    bool    `json:"needsPermit"`
+	Notes          string  `json:"notes"`
+	WarrantyStart  string  `json:"warrantyStart"`
+	WarrantyMonths int     `json:"warrantyMonths"`
 }
 
 type Case struct {
 	ID int64 `json:"id"`
 	CaseInput
-	CreatedAt  time.Time  `json:"createdAt"`
-	UpdatedAt  time.Time  `json:"updatedAt"`
-	ArchivedAt *time.Time `json:"archivedAt"`
-	AcceptedAt *time.Time `json:"acceptedAt"`
-	AcceptedBy string     `json:"acceptedBy"`
+	CreatedAt  time.Time        `json:"createdAt"`
+	UpdatedAt  time.Time        `json:"updatedAt"`
+	ArchivedAt *time.Time       `json:"archivedAt"`
+	AcceptedAt *time.Time       `json:"acceptedAt"`
+	AcceptedBy string           `json:"acceptedBy"`
+	Warranty   *domain.Warranty `json:"warranty"`
 }
 
 type CaseSummary struct {
@@ -57,17 +60,29 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	if input.AreaPing < 0 {
 		return input, fmt.Errorf("%w: area must not be negative", ErrInvalid)
 	}
+	input.WarrantyStart = strings.TrimSpace(input.WarrantyStart)
+	if input.WarrantyStart != "" {
+		if _, err := time.Parse(time.DateOnly, input.WarrantyStart); err != nil {
+			return input, fmt.Errorf("%w: warranty start must be YYYY-MM-DD", ErrInvalid)
+		}
+	}
+	if input.WarrantyMonths == 0 {
+		input.WarrantyMonths = domain.DefaultWarrantyMonths
+	}
+	if input.WarrantyMonths < 0 || input.WarrantyMonths > domain.MaxWarrantyMonths {
+		return input, fmt.Errorf("%w: warranty months must be between 1 and 120", ErrInvalid)
+	}
 	return input, nil
 }
 
-const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at, archived_at, accepted_at, accepted_by`
+const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months`
 
 func scanCase(row interface{ Scan(...any) error }) (Case, error) {
 	var c Case
 	var needsPermit int
 	var createdAt, updatedAt string
 	var archivedAt, acceptedAt sql.NullString
-	err := row.Scan(&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes, &createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy)
+	err := row.Scan(&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes, &createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths)
 	if err != nil {
 		return Case{}, err
 	}
@@ -87,9 +102,10 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 	now := s.timestamp()
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes, now, now).Scan(&id)
+		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, notes, warranty_start, warranty_months, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes,
+		input.WarrantyStart, input.WarrantyMonths, now, now).Scan(&id)
 	if err != nil {
 		return Case{}, fmt.Errorf("insert case: %w", err)
 	}
@@ -102,9 +118,11 @@ func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput) (Case
 		return Case{}, err
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, notes = ?, updated_at = ?
+		`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, notes = ?,
+		 warranty_start = ?, warranty_months = ?, updated_at = ?
 		 WHERE id = ?`,
-		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes, s.timestamp(), id)
+		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes,
+		input.WarrantyStart, input.WarrantyMonths, s.timestamp(), id)
 	if err != nil {
 		return Case{}, fmt.Errorf("update case: %w", err)
 	}
@@ -120,7 +138,22 @@ func (s *Store) GetCase(ctx context.Context, id int64) (Case, error) {
 	if err != nil {
 		return Case{}, notFoundIfNoRows(err)
 	}
+	c.Warranty = warrantyOf(c, s.Now())
 	return c, nil
+}
+
+func warrantyOf(c Case, now time.Time) *domain.Warranty {
+	var start time.Time
+	switch {
+	case c.WarrantyStart != "":
+		start, _ = time.Parse(time.DateOnly, c.WarrantyStart)
+	case c.AcceptedAt != nil:
+		start = c.AcceptedAt.In(domain.Taipei)
+	default:
+		return nil
+	}
+	warranty := domain.WarrantyFrom(start, c.WarrantyMonths, now)
+	return &warranty
 }
 
 func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary, error) {
@@ -139,6 +172,7 @@ func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
+		c.Warranty = warrantyOf(c, s.Now())
 		cases = append(cases, c)
 	}
 	if err := rows.Err(); err != nil {

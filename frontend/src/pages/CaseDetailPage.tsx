@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case } from '../api/types.ts'
+import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import PunchTab from '../components/case/PunchTab.tsx'
@@ -37,6 +37,21 @@ function tabDot(caseData: Case, key: TabKey): string | null {
     return 'tabs__dot'
   }
   return null
+}
+
+function WarrantyLine({ warranty }: { warranty: Warranty }) {
+  const period = `保固 ${warranty.startsOn.replaceAll('-', '/')} 起至 ${warranty.endsOn.replaceAll('-', '/')}`
+  if (warranty.status === 'expired') {
+    return <p className="muted">{period}，已到期</p>
+  }
+  if (warranty.status === 'expiring') {
+    return (
+      <p className="notice notice--warning">
+        {period}，剩 {warranty.daysLeft} 天。建議到期前回訪一次，確認有沒有要保固維修的地方。
+      </p>
+    )
+  }
+  return <p className="muted">{period}</p>
 }
 
 function CaseDetailPage() {
@@ -108,6 +123,7 @@ function CaseDetailPage() {
         {summary.changeOrderWarning && (
           <p className="notice notice--warning">追加減已超過原報價 20%，依定型化契約草案需業主另行同意，建議與業主確認預算。</p>
         )}
+        {caseData.warranty && <WarrantyLine warranty={caseData.warranty} />}
         {caseData.needsPermit && <p className="notice">此案需申請室內裝修許可，請確認已取得施工許可再開工。</p>}
       </section>
       <nav className="tabs" role="tablist">

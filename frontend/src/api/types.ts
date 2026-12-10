@@ -18,6 +18,15 @@ export type CaseInput = {
   areaPing: number
   needsPermit: boolean
   notes: string
+  warrantyStart: string
+  warrantyMonths: number
+}
+
+export type Warranty = {
+  startsOn: string
+  endsOn: string
+  daysLeft: number
+  status: 'active' | 'expiring' | 'expired'
 }
 
 export type CaseSummary = {
@@ -40,6 +49,7 @@ export type Case = CaseInput & {
   archivedAt: string | null
   acceptedAt: string | null
   acceptedBy: string
+  warranty: Warranty | null
   summary: CaseSummary
 }
 
