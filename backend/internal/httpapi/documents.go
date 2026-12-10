@@ -1,0 +1,145 @@
+package httpapi
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+func (a *api) registerDocuments(mux *http.ServeMux) {
+	routes := map[string]http.HandlerFunc{
+		"GET /api/cases/{id}/documents":  a.listDocuments,
+		"POST /api/cases/{id}/documents": a.uploadDocument,
+		"GET /api/documents/{id}/file":   a.getDocumentFile,
+		"DELETE /api/documents/{id}":     a.deleteDocument,
+		"POST /api/documents/{id}/link":  a.documentLink,
+	}
+	for pattern, handler := range routes {
+		mux.HandleFunc(pattern, a.requireDesigner(handler))
+	}
+	mux.HandleFunc("GET /api/share/{token}/document", a.getShareDocumentFile)
+	mux.HandleFunc("GET /api/share/{token}/documents/{id}", a.getShareProgressDocument)
+}
+
+func (a *api) listDocuments(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	documents, err := a.store.ListDocuments(r.Context(), id)
+	respond(w, http.StatusOK, documents, err)
+}
+
+func (a *api) uploadDocument(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, store.MaxDocumentBytes+(1<<20))
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid", "請選擇檔案（PDF 或圖片，20 MB 以內）")
+		return
+	}
+	defer func() { _ = file.Close() }()
+	groupID, _ := strconv.ParseInt(r.FormValue("groupId"), 10, 64)
+	input := store.DocumentInput{
+		Title:         r.FormValue("title"),
+		Category:      store.DocumentCategory(r.FormValue("category")),
+		Note:          r.FormValue("note"),
+		GroupID:       groupID,
+		ClientVisible: r.FormValue("clientVisible") != "false",
+		ContentType:   header.Header.Get("Content-Type"),
+	}
+	document, err := a.store.SaveDocument(r.Context(), id, input, file)
+	respond(w, http.StatusCreated, document, err)
+}
+
+func (a *api) getDocumentFile(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	document, err := a.store.GetDocument(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	a.serveDocument(w, r, document)
+}
+
+func (a *api) deleteDocument(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteDocument(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) documentLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	document, err := a.store.GetDocument(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	token, err := a.store.EnsureShareLink(r.Context(), document.CaseID, store.ShareDocument, document.GroupID)
+	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
+}
+
+func (a *api) getShareDocumentFile(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return
+	}
+	if link.Kind != store.ShareDocument {
+		writeError(w, http.StatusNotFound, "not_found", "找不到檔案")
+		return
+	}
+	document, err := a.store.LatestDocument(r.Context(), link.TargetID)
+	if err != nil || document.CaseID != link.CaseID {
+		writeError(w, http.StatusNotFound, "not_found", "找不到檔案")
+		return
+	}
+	a.serveDocument(w, r, document)
+}
+
+func (a *api) getShareProgressDocument(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	document, err := a.store.GetDocument(r.Context(), id)
+	if err != nil || link.Kind != store.ShareProgress || document.CaseID != link.CaseID || !document.Latest || !document.ClientVisible {
+		writeError(w, http.StatusNotFound, "not_found", "找不到檔案")
+		return
+	}
+	a.serveDocument(w, r, document)
+}
+
+func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document store.CaseDocument) {
+	reader, size, err := a.store.OpenDocument(r.Context(), document)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	name := fmt.Sprintf("%s-v%d%s", document.Title, document.Version, store.DocumentExtension(document.ContentType))
+	header := w.Header()
+	header.Del("Content-Security-Policy")
+	header.Set("Content-Disposition", "inline; filename*=UTF-8''"+url.PathEscape(name))
+	writePhoto(w, reader, size, document.ContentType)
+}

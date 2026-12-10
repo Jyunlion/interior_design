@@ -21,6 +21,8 @@ import type {
   MilestoneInput,
   PaymentMilestone,
   Payments,
+  CaseDocument,
+  DocumentUpload,
   Photo,
   PunchItem,
   PunchItemInput,
@@ -157,6 +159,21 @@ export const api = {
     request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
   deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
   acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
+  listDocuments: (caseId: number) => request<CaseDocument[]>('GET', `/cases/${caseId}/documents`),
+  uploadDocument: (caseId: number, file: File, input: DocumentUpload) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('title', input.title)
+    form.append('category', input.category)
+    form.append('note', input.note)
+    form.append('clientVisible', String(input.clientVisible))
+    if (input.groupId) {
+      form.append('groupId', String(input.groupId))
+    }
+    return request<CaseDocument>('POST', `/cases/${caseId}/documents`, form)
+  },
+  deleteDocument: (id: number) => request<void>('DELETE', `/documents/${id}`),
+  documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
@@ -228,6 +245,18 @@ export function signatureUrl(kind: SignatureKind, id: number): string {
 
 export function shareSignatureUrl(token: string): string {
   return `/api/share/${encodeURIComponent(token)}/signature`
+}
+
+export function documentFileUrl(id: number): string {
+  return `/api/documents/${id}/file`
+}
+
+export function shareDocumentUrl(token: string): string {
+  return `/api/share/${encodeURIComponent(token)}/document`
+}
+
+export function shareProgressDocumentUrl(token: string, id: number): string {
+  return `/api/share/${encodeURIComponent(token)}/documents/${id}`
 }
 
 export function sharePhotoUrl(token: string, id: number): string {

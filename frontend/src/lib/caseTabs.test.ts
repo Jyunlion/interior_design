@@ -6,6 +6,7 @@ describe('resolveCaseTab', () => {
     expect(resolveCaseTab('schedule')).toEqual({ tab: 'site', siteView: 'schedule', moneyView: 'payments' })
     expect(resolveCaseTab('logs')).toEqual({ tab: 'site', siteView: 'logs', moneyView: 'payments' })
     expect(resolveCaseTab('selections')).toEqual({ tab: 'site', siteView: 'selections', moneyView: 'payments' })
+    expect(resolveCaseTab('documents')).toEqual({ tab: 'site', siteView: 'documents', moneyView: 'payments' })
   })
 
   it('opens site logs by default', () => {

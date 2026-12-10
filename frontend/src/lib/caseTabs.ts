@@ -12,6 +12,7 @@ export const siteViews = [
   { key: 'logs', label: '施工日誌' },
   { key: 'schedule', label: '工班排程' },
   { key: 'selections', label: '選材' },
+  { key: 'documents', label: '圖面' },
 ] as const
 
 export type SiteView = (typeof siteViews)[number]['key']

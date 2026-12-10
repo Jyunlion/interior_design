@@ -26,6 +26,7 @@ type shareProgress struct {
 	Selections    []store.Selection        `json:"selections"`
 	FinishChanges []store.FinishChange     `json:"finishChanges"`
 	CanRepair     bool                     `json:"canRepair"`
+	Documents     []store.CaseDocument     `json:"documents"`
 	Repairs       []store.RepairRequest    `json:"repairs"`
 }
 
@@ -48,6 +49,7 @@ type shareView struct {
 	Selections  []store.Selection       `json:"selections,omitempty"`
 	Studio      *store.Studio           `json:"studio,omitempty"`
 	Contract    *shareContract          `json:"contract,omitempty"`
+	Document    *store.CaseDocument     `json:"document,omitempty"`
 }
 
 type shareContract struct {
@@ -145,6 +147,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareSelections:
 		view.Selections, err = a.store.ListSelections(ctx, link.CaseID)
 		return view, err
+	case store.ShareDocument:
+		document, err := a.store.LatestDocument(ctx, link.TargetID)
+		view.Document = &document
+		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
@@ -211,7 +217,11 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Selections: selections,
+	documents, err := a.store.ListClientDocuments(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	return shareProgress{Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs}, nil
 }
 

@@ -6,6 +6,7 @@ import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
 import { runningTotals } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
+import DocumentList from './DocumentList.tsx'
 import RepairSection from './RepairSection.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -31,6 +32,7 @@ function ProgressView({ token, progress, onUpdated }: ProgressViewProps) {
           </ul>
         </>
       )}
+      <DocumentList token={token} documents={progress.documents} />
       {progress.finishChanges.length > 0 && (
         <>
           <h2>工期調整</h2>
