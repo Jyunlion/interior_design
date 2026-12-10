@@ -38,13 +38,16 @@ export function blankItem(trade = ''): DraftItem {
   return { key: newKey(), trade, name: '', unit: '式', quantity: '1', unitPrice: '', brandModel: '', note: '', deduction: false }
 }
 
-export function fromCatalog(item: CatalogItem): DraftItem {
+export const areaUnits = ['坪']
+
+export function fromCatalog(item: CatalogItem, areaPing = 0): DraftItem {
+  const useArea = areaPing > 0 && areaUnits.includes(item.unit.trim())
   return {
     key: newKey(),
     trade: item.trade,
     name: item.name,
     unit: item.unit,
-    quantity: '1',
+    quantity: useArea ? formatQuantity(Math.round(areaPing * 1000)) : '1',
     unitPrice: String(item.unitPrice),
     brandModel: item.brandModel,
     note: '',

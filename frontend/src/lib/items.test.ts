@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankItem, draftAmount, duplicateItem, groupByTrade, isOrderedByTrade, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -58,5 +58,12 @@ describe('groupByTrade', () => {
     expect(orderByTrade(items).map((i) => i.n)).toEqual([1, 3, 2, 4])
     expect(isOrderedByTrade(items)).toBe(false)
     expect(isOrderedByTrade(orderByTrade(items))).toBe(true)
+  })
+
+  it('starts per-ping catalog items at the case area', () => {
+    const catalogItem = { id: 1, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', useCount: 1 }
+    expect(fromCatalog(catalogItem, 32.5).quantity).toBe('32.5')
+    expect(fromCatalog(catalogItem).quantity).toBe('1')
+    expect(fromCatalog({ ...catalogItem, unit: '式' }, 32.5).quantity).toBe('1')
   })
 })

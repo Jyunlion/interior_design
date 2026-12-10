@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { CatalogItem } from '../api/types.ts'
-import { formatMoney } from '../lib/format.ts'
+import { formatMoney, formatQuantity } from '../lib/format.ts'
 import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, orderByTrade, type DraftItem } from '../lib/items.ts'
 import CatalogPicker from './CatalogPicker.tsx'
 import Money from './Money.tsx'
@@ -9,6 +9,7 @@ type Props = {
   items: DraftItem[]
   onChange: (items: DraftItem[]) => void
   allowDeduction?: boolean
+  areaPing?: number
 }
 
 function itemDetail(item: DraftItem): string {
@@ -17,7 +18,7 @@ function itemDetail(item: DraftItem): string {
   return `${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0 }: Props) {
   const [picking, setPicking] = useState(false)
   const [openKey, setOpenKey] = useState<string | null>(() => items.find((item) => !item.name.trim())?.key ?? null)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
@@ -56,7 +57,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false }: Props) {
   }
 
   function addFromCatalog(item: CatalogItem) {
-    append(fromCatalog(item))
+    append(fromCatalog(item, areaPing))
   }
 
   return (
@@ -161,6 +162,9 @@ function LineItemsEditor({ items, onChange, allowDeduction = false }: Props) {
       <p className="items-editor__total">
         合計 <Money amount={total} />
       </p>
+      {areaPing > 0 && (
+        <p className="hint">從項目庫加入單位是「坪」的項目時，數量先帶案件坪數 {formatQuantity(Math.round(areaPing * 1000))}，記得依實際範圍修改。</p>
+      )}
       {picking && <CatalogPicker onPick={addFromCatalog} onClose={() => setPicking(false)} />}
     </div>
   )
