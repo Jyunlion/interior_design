@@ -7,7 +7,8 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { grossMargin } from '../lib/expenses.ts'
+import { grossMargin, payableMessage, payablesByPayee } from '../lib/expenses.ts'
+import { lineShareUrl } from '../lib/share.ts'
 import { formatDate } from '../lib/format.ts'
 
 function monthLabel(month: string): string {
@@ -136,26 +137,35 @@ function ReceivablesPage() {
           {overview.payables.length > 0 && (
             <section className="stack" aria-label="應付款">
               <h2 className="section-title">
-                應付款 <span className="muted">記帳越早越上面</span>
+                應付款 <span className="muted">依對象合計，可傳對帳明細</span>
               </h2>
-              <ul className="group">
-                {overview.payables.map((p) => (
-                  <li key={p.expenseId}>
-                    <Link className="group__link" to={`/cases/${p.caseId}?tab=expenses`}>
-                      <span className="group__main">
-                        <span className="group__title">{[p.payee, p.trade].filter(Boolean).join('・')}</span>
-                        <span className="muted">
-                          {p.caseName}，{formatDate(p.spentOn)}
-                        </span>
-                      </span>
-                      <Money amount={p.amount} />
-                      <span className="chevron" aria-hidden="true">
-                        ›
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              {payablesByPayee(overview.payables).map((dues) => (
+                <div key={dues.payee} className="card stack">
+                  <div className="row">
+                    <strong>{dues.payee}</strong>
+                    <Money amount={dues.total} />
+                  </div>
+                  <ul className="group">
+                    {dues.items.map((p) => (
+                      <li key={p.expenseId}>
+                        <Link className="group__link" to={`/cases/${p.caseId}?tab=expenses`}>
+                          <span className="group__main">
+                            <span className="group__title">{[p.caseName, p.trade].filter(Boolean).join('・')}</span>
+                            <span className="muted">{formatDate(p.spentOn)}</span>
+                          </span>
+                          <Money amount={p.amount} />
+                          <span className="chevron" aria-hidden="true">
+                            ›
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <a className="button button--line button--small" href={lineShareUrl(payableMessage(dues))} target="_blank" rel="noreferrer">
+                    傳對帳明細給{dues.payee}
+                  </a>
+                </div>
+              ))}
             </section>
           )}
           {overview.margins.length > 0 && (
