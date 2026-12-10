@@ -1,0 +1,109 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+type ShareKind string
+
+const (
+	ShareQuote       ShareKind = "quote"
+	ShareChangeOrder ShareKind = "change_order"
+	SharePayment     ShareKind = "payment"
+	ShareProgress    ShareKind = "progress"
+)
+
+type ShareLink struct {
+	Token    string    `json:"token"`
+	CaseID   int64     `json:"caseId"`
+	Kind     ShareKind `json:"kind"`
+	TargetID int64     `json:"targetId"`
+}
+
+type Requester struct {
+	Name      string
+	IP        string
+	UserAgent string
+}
+
+func ensureShareLink(ctx context.Context, tx *sql.Tx, caseID int64, kind ShareKind, targetID int64, now string) (string, error) {
+	var token string
+	err := tx.QueryRowContext(ctx,
+		`SELECT token FROM share_links WHERE kind = ? AND target_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+		kind, targetID).Scan(&token)
+	if err == nil {
+		return token, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("find share link: %w", err)
+	}
+	token, err = randomToken()
+	if err != nil {
+		return "", err
+	}
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO share_links (token, case_id, kind, target_id, created_at) VALUES (?, ?, ?, ?, ?)`,
+		token, caseID, kind, targetID, now)
+	if err != nil {
+		return "", fmt.Errorf("insert share link: %w", err)
+	}
+	return token, nil
+}
+
+func revokeShareLinks(ctx context.Context, tx *sql.Tx, kind ShareKind, targetID int64, now string) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE share_links SET revoked_at = ? WHERE kind = ? AND target_id = ? AND revoked_at IS NULL`, now, kind, targetID)
+	if err != nil {
+		return fmt.Errorf("revoke share links: %w", err)
+	}
+	return nil
+}
+
+func activeShareToken(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, kind ShareKind, targetID int64) string {
+	var token string
+	err := q.QueryRowContext(ctx,
+		`SELECT token FROM share_links WHERE kind = ? AND target_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+		kind, targetID).Scan(&token)
+	if err != nil {
+		return ""
+	}
+	return token
+}
+
+func (s *Store) EnsureShareLink(ctx context.Context, caseID int64, kind ShareKind, targetID int64) (string, error) {
+	var token string
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		token, err = ensureShareLink(ctx, tx, caseID, kind, targetID, s.timestamp())
+		return err
+	})
+	return token, err
+}
+
+func (s *Store) ResolveShareLink(ctx context.Context, token string) (ShareLink, error) {
+	var link ShareLink
+	err := s.db.QueryRowContext(ctx,
+		`SELECT token, case_id, kind, target_id FROM share_links WHERE token = ? AND revoked_at IS NULL`, token).
+		Scan(&link.Token, &link.CaseID, &link.Kind, &link.TargetID)
+	if err != nil {
+		return ShareLink{}, notFoundIfNoRows(err)
+	}
+	return link, nil
+}
+
+func (s *Store) RevokeShareLink(ctx context.Context, token string) error {
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE share_links SET revoked_at = ? WHERE token = ? AND revoked_at IS NULL`, s.timestamp(), token)
+	if err != nil {
+		return fmt.Errorf("revoke share link: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

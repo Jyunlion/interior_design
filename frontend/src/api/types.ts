@@ -1,0 +1,147 @@
+export type LineItem = {
+  trade: string
+  name: string
+  unit: string
+  quantityMilli: number
+  unitPrice: number
+  brandModel: string
+  note: string
+}
+
+export type LineItemView = LineItem & { amount: number }
+
+export type CaseInput = {
+  name: string
+  clientName: string
+  clientPhone: string
+  address: string
+  areaPing: number
+  needsPermit: boolean
+  notes: string
+}
+
+export type CaseSummary = {
+  confirmedQuoteTotal: number
+  approvedChangeTotal: number
+  pendingChangeTotal: number
+  contractTotal: number
+  changeOrderPercent: number
+  changeOrderWarning: boolean
+  paidTotal: number
+  overduePaymentsCount: number
+}
+
+export type Case = CaseInput & {
+  id: number
+  createdAt: string
+  updatedAt: string
+  summary: CaseSummary
+}
+
+export type CatalogItem = {
+  id: number
+  trade: string
+  name: string
+  unit: string
+  unitPrice: number
+  brandModel: string
+  useCount: number
+}
+
+export type QuoteStatus = 'draft' | 'sent' | 'confirmed'
+
+export type Quote = {
+  id: number
+  caseId: number
+  version: number
+  status: QuoteStatus
+  total: number
+  items: LineItemView[]
+  confirmedAt: string | null
+  confirmedBy: string
+  shareToken: string
+  createdAt: string
+}
+
+export type ChangeOrderStatus = 'draft' | 'sent' | 'approved' | 'rejected'
+
+export type ChangeOrder = {
+  id: number
+  caseId: number
+  number: number
+  title: string
+  reason: string
+  status: ChangeOrderStatus
+  total: number
+  items: LineItemView[]
+  photoIds: number[]
+  decidedAt: string | null
+  decidedBy: string
+  rejectReason: string
+  shareToken: string
+  createdAt: string
+}
+
+export type ChangeOrderInput = {
+  title: string
+  reason: string
+  items: LineItem[]
+  photoIds: number[]
+}
+
+export type PaymentStatus = 'pending' | 'requested' | 'overdue' | 'paid'
+
+export type PaymentMilestone = {
+  id: number
+  caseId: number
+  position: number
+  name: string
+  amount: number
+  requestedAt: string | null
+  paidAt: string | null
+  paidAmount: number
+  status: PaymentStatus
+  shareToken: string
+}
+
+export type MilestoneInput = { name: string; amount: number }
+
+export type Payments = {
+  milestones: PaymentMilestone[]
+  suggested: MilestoneInput[]
+}
+
+export type SiteLog = {
+  id: number
+  caseId: number
+  logDate: string
+  summary: string
+  concealedWork: boolean
+  photoIds: number[]
+  createdAt: string
+}
+
+export type SiteLogInput = {
+  logDate: string
+  summary: string
+  concealedWork: boolean
+  photoIds: number[]
+}
+
+export type Photo = { id: number; caseId: number; contentType: string }
+
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress'
+
+export type ShareView = {
+  kind: ShareKind
+  case: { name: string; address: string; clientName: string }
+  quote?: Quote
+  changeOrder?: ChangeOrder
+  payment?: PaymentMilestone
+  progress?: {
+    siteLogs: SiteLog[]
+    changeOrders: ChangeOrder[]
+    payments: PaymentMilestone[]
+    summary: CaseSummary
+  }
+}

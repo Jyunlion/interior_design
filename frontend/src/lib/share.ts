@@ -1,0 +1,16 @@
+export function shareUrl(token: string): string {
+  return `${window.location.origin}/s/${token}`
+}
+
+export function lineShareUrl(message: string): string {
+  return `https://line.me/R/share?text=${encodeURIComponent(message)}`
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
+}

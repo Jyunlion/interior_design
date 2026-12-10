@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { Case, Quote } from '../api/types.ts'
+import ErrorText from '../components/ErrorText.tsx'
+import ItemsTable from '../components/ItemsTable.tsx'
+import LineItemsEditor from '../components/LineItemsEditor.tsx'
+import Money from '../components/Money.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import ShareActions from '../components/ShareActions.tsx'
+import StatusBadge from '../components/StatusBadge.tsx'
+import { formatDateTime, formatMoney } from '../lib/format.ts'
+import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+
+function QuotePage() {
+  const quoteId = Number(useParams().quoteId)
+  const [quote, setQuote] = useState<Quote | null>(null)
+  const [caseData, setCaseData] = useState<Case | null>(null)
+  const [drafts, setDrafts] = useState<DraftItem[]>([])
+  const [dirty, setDirty] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    api
+      .getQuote(quoteId)
+      .then(async (loaded) => {
+        setQuote(loaded)
+        const startBlank = loaded.status === 'draft' && loaded.items.length === 0
+        setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
+        setDirty(startBlank)
+        setCaseData(await api.getCase(loaded.caseId))
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [quoteId])
+
+  function apply(updated: Quote) {
+    setQuote(updated)
+    setDrafts(toDraftItems(updated.items))
+    setDirty(false)
+    setError('')
+  }
+
+  async function save(): Promise<boolean> {
+    const { items, error: conversionError } = toLineItems(drafts)
+    if (conversionError) {
+      setError(conversionError)
+      return false
+    }
+    try {
+      apply(await api.updateQuote(quoteId, items))
+      setNotice('已儲存')
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  async function send() {
+    if (dirty && !(await save())) {
+      return
+    }
+    try {
+      apply(await api.sendQuote(quoteId))
+      setNotice('已產生確認連結，傳給業主即可')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function withdraw() {
+    try {
+      apply(await api.withdrawQuote(quoteId))
+      setNotice('已撤回，舊連結已失效')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  if (!quote) {
+    return (
+      <main className="page">
+        <PageHeader title="報價" backTo="/" />
+        <ErrorText message={error} />
+      </main>
+    )
+  }
+
+  const backTo = `/cases/${quote.caseId}?tab=quotes`
+  const message = `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}，請點連結看明細，確認無誤後按「我確認」：`
+
+  return (
+    <main className="page page--with-footer">
+      <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
+      <p>
+        <StatusBadge status={quote.status} />
+        {quote.confirmedBy && (
+          <span className="muted">
+            {' '}
+            {quote.confirmedBy} 於 {formatDateTime(quote.confirmedAt)} 確認
+          </span>
+        )}
+      </p>
+      <ErrorText message={error} />
+      {notice && <p className="notice">{notice}</p>}
+      {quote.status === 'draft' ? (
+        <LineItemsEditor
+          items={drafts}
+          onChange={(next) => {
+            setDrafts(next)
+            setDirty(true)
+            setNotice('')
+          }}
+        />
+      ) : (
+        <ItemsTable items={quote.items} total={quote.total} />
+      )}
+      {quote.status === 'sent' && quote.shareToken && <ShareActions token={quote.shareToken} message={message} />}
+      <footer className="sticky-footer">
+        <span>
+          總計 <Money amount={quote.status === 'draft' && dirty ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : quote.total} />
+        </span>
+        {quote.status === 'draft' && (
+          <>
+            <button type="button" className="button button--secondary" onClick={save} disabled={!dirty}>
+              儲存
+            </button>
+            <button type="button" className="button button--primary" onClick={send}>
+              送出給業主
+            </button>
+          </>
+        )}
+        {quote.status === 'sent' && (
+          <button type="button" className="button button--secondary" onClick={withdraw}>
+            撤回修改
+          </button>
+        )}
+      </footer>
+    </main>
+  )
+}
+
+export default QuotePage

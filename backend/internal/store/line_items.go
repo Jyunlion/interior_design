@@ -1,0 +1,92 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type ownerKind string
+
+const (
+	ownerQuote       ownerKind = "quote"
+	ownerChangeOrder ownerKind = "change_order"
+)
+
+type LineItemView struct {
+	domain.LineItem
+	Amount int64 `json:"amount"`
+}
+
+func viewItems(items []domain.LineItem) []LineItemView {
+	views := make([]LineItemView, len(items))
+	for i, item := range items {
+		views[i] = LineItemView{LineItem: item, Amount: item.Amount()}
+	}
+	return views
+}
+
+func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineItem, error) {
+	result := make([]domain.LineItem, 0, len(items))
+	for i, item := range items {
+		item.Trade = strings.TrimSpace(item.Trade)
+		item.Name = strings.TrimSpace(item.Name)
+		item.Unit = strings.TrimSpace(item.Unit)
+		if item.Name == "" {
+			return nil, fmt.Errorf("%w: item %d has no name", ErrInvalid, i+1)
+		}
+		if item.Unit == "" {
+			return nil, fmt.Errorf("%w: item %d has no unit", ErrInvalid, i+1)
+		}
+		if item.UnitPrice < 0 {
+			return nil, fmt.Errorf("%w: item %d has negative unit price", ErrInvalid, i+1)
+		}
+		if item.QuantityMilli == 0 || (!allowNegative && item.QuantityMilli < 0) {
+			return nil, fmt.Errorf("%w: item %d has invalid quantity", ErrInvalid, i+1)
+		}
+		result = append(result, item)
+	}
+	return result, nil
+}
+
+func replaceItems(ctx context.Context, tx *sql.Tx, kind ownerKind, ownerID int64, items []domain.LineItem) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM line_items WHERE owner_kind = ? AND owner_id = ?`, kind, ownerID); err != nil {
+		return fmt.Errorf("clear items: %w", err)
+	}
+	for position, item := range items {
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			kind, ownerID, position, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note)
+		if err != nil {
+			return fmt.Errorf("insert item: %w", err)
+		}
+	}
+	return nil
+}
+
+type queryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+func loadItems(ctx context.Context, q queryer, kind ownerKind, ownerID int64) ([]domain.LineItem, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT trade, name, unit, quantity_milli, unit_price, brand_model, note
+		 FROM line_items WHERE owner_kind = ? AND owner_id = ? ORDER BY position`, kind, ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("load items: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	items := []domain.LineItem{}
+	for rows.Next() {
+		var item domain.LineItem
+		if err := rows.Scan(&item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note); err != nil {
+			return nil, fmt.Errorf("scan item: %w", err)
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}

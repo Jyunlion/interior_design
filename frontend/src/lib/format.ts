@@ -1,0 +1,51 @@
+const moneyFormat = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
+
+export function formatMoney(amount: number): string {
+  const sign = amount < 0 ? '-' : ''
+  return `${sign}NT$ ${moneyFormat.format(Math.abs(amount))}`
+}
+
+export function formatQuantity(quantityMilli: number): string {
+  const value = quantityMilli / 1000
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(3)))
+}
+
+export function parseQuantity(text: string): number | null {
+  const trimmed = text.trim()
+  if (!/^-?\d+(\.\d{1,3})?$/.test(trimmed)) {
+    return null
+  }
+  return Math.round(Number(trimmed) * 1000)
+}
+
+export function parseMoney(text: string): number | null {
+  const cleaned = text.replace(/[,\s]/g, '')
+  if (!/^-?\d+$/.test(cleaned)) {
+    return null
+  }
+  return Number(cleaned)
+}
+
+export function lineAmount(quantityMilli: number, unitPrice: number): number {
+  const product = quantityMilli * unitPrice
+  const sign = product < 0 ? -1 : 1
+  return sign * Math.floor((Math.abs(product) + 500) / 1000)
+}
+
+export function formatDateTime(iso: string | null): string {
+  if (!iso) {
+    return ''
+  }
+  return new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false })
+}
+
+export function formatDate(iso: string | null): string {
+  if (!iso) {
+    return ''
+  }
+  return new Date(iso).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei' })
+}
+
+export function todayInTaipei(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
+}

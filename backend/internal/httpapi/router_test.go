@@ -11,7 +11,7 @@ func TestHealthReturnsOK(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 
-	NewRouter().ServeHTTP(recorder, request)
+	NewRouter(Config{}).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
@@ -32,7 +32,7 @@ func TestHealthRejectsOtherMethods(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/health", nil)
 
-	NewRouter().ServeHTTP(recorder, request)
+	NewRouter(Config{}).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusMethodNotAllowed)
@@ -43,7 +43,7 @@ func TestUnknownRouteReturnsNotFound(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/unknown", nil)
 
-	NewRouter().ServeHTTP(recorder, request)
+	NewRouter(Config{}).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusNotFound)

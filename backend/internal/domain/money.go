@@ -1,0 +1,58 @@
+package domain
+
+const (
+	ChangeOrderWarningPercent = 20
+	PaymentDueDays            = 7
+	quantityScale             = 1000
+)
+
+type LineItem struct {
+	Trade         string `json:"trade"`
+	Name          string `json:"name"`
+	Unit          string `json:"unit"`
+	QuantityMilli int64  `json:"quantityMilli"`
+	UnitPrice     int64  `json:"unitPrice"`
+	BrandModel    string `json:"brandModel"`
+	Note          string `json:"note"`
+}
+
+func (item LineItem) Amount() int64 {
+	product := item.QuantityMilli * item.UnitPrice
+	return roundDiv(product, quantityScale)
+}
+
+func Total(items []LineItem) int64 {
+	var sum int64
+	for _, item := range items {
+		sum += item.Amount()
+	}
+	return sum
+}
+
+func ChangeOrderPercent(changeNet, baseTotal int64) float64 {
+	if baseTotal <= 0 {
+		return 0
+	}
+	return float64(changeNet) * 100 / float64(baseTotal)
+}
+
+func ExceedsChangeOrderWarning(changeNet, baseTotal int64) bool {
+	if baseTotal <= 0 {
+		return changeNet != 0
+	}
+	return abs(changeNet)*100 > baseTotal*ChangeOrderWarningPercent
+}
+
+func roundDiv(numerator, denominator int64) int64 {
+	if numerator < 0 {
+		return -roundDiv(-numerator, denominator)
+	}
+	return (numerator + denominator/2) / denominator
+}
+
+func abs(value int64) int64 {
+	if value < 0 {
+		return -value
+	}
+	return value
+}

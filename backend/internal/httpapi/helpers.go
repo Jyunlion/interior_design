@@ -1,0 +1,142 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+const maxJSONBytes = 1 << 20
+
+type errorResponse struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, errorResponse{Error: code, Message: message})
+}
+
+func writeStoreError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "找不到資料")
+	case errors.Is(err, store.ErrWrongState):
+		writeError(w, http.StatusConflict, "wrong_state", stateMessage(err))
+	case errors.Is(err, store.ErrInvalid):
+		writeError(w, http.StatusBadRequest, "invalid", invalidMessage(err))
+	default:
+		slog.Error("request failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal", "系統發生錯誤，請稍後再試")
+	}
+}
+
+var messages = map[string]string{
+	"case name is required":                                   "請填寫案件名稱",
+	"area must not be negative":                               "坪數不可為負數",
+	"name and unit are required":                              "請填寫項目名稱與單位",
+	"unit price must not be negative":                         "單價不可為負數",
+	"catalog item already exists":                             "項目庫已有相同項目",
+	"catalog item conflicts with an existing one":             "項目庫已有相同項目",
+	"finish or withdraw the open quote first":                 "已有尚未確認的報價，請先完成或撤回",
+	"only a draft quote can be edited":                        "只有草稿報價可以修改，已確認的報價請建立新版本",
+	"quote is already confirmed":                              "報價已確認",
+	"quote has no items":                                      "報價沒有任何項目",
+	"only a sent quote can be withdrawn":                      "只有已送出的報價可以撤回",
+	"quote is not awaiting confirmation":                      "這份報價目前不需要確認",
+	"name is required":                                        "請輸入姓名",
+	"title is required":                                       "請填寫變更單標題",
+	"only a draft change order can be edited":                 "只有草稿變更單可以修改",
+	"change order is already decided":                         "變更單已經簽認",
+	"change order has no items":                               "變更單沒有任何項目",
+	"only a sent change order can be withdrawn":               "只有已送出的變更單可以撤回",
+	"change order is not awaiting a decision":                 "這份變更單目前不需要簽認",
+	"log date must be YYYY-MM-DD":                             "日期格式錯誤",
+	"summary is required":                                     "請填寫今日施工內容",
+	"concealed work needs at least one photo":                 "隱蔽工程請至少上傳一張照片",
+	"milestones cannot be replaced after billing has started": "已開始請款，不能整批修改付款節點",
+	"milestone is already paid":                               "這個節點已收款",
+	"paid date must be YYYY-MM-DD":                            "收款日期格式錯誤",
+	"paid amount must be positive":                            "收款金額必須大於 0",
+	"unsupported photo type":                                  "只接受 JPEG、PNG、WebP、HEIC 照片",
+	"photo is larger than 15 MB":                              "照片不可超過 15 MB",
+}
+
+func translate(err error, fallback string) string {
+	text := err.Error()
+	if _, detail, found := strings.Cut(text, ": "); found {
+		text = detail
+	}
+	if message, ok := messages[text]; ok {
+		return message
+	}
+	if strings.Contains(text, "photo") && strings.Contains(text, "does not belong") {
+		return "照片不屬於這個案件"
+	}
+	if strings.Contains(text, "item ") {
+		return "項目資料不完整：名稱、單位、數量、單價都要填"
+	}
+	if strings.Contains(text, "milestone ") {
+		return "付款節點需要名稱，金額不可為負數"
+	}
+	return fallback
+}
+
+func stateMessage(err error) string {
+	return translate(err, "目前狀態不能執行這個動作")
+}
+
+func invalidMessage(err error) string {
+	return translate(err, "資料格式錯誤")
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBytes)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", "資料格式錯誤")
+		return false
+	}
+	return true
+}
+
+func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusNotFound, "not_found", "找不到資料")
+		return 0, false
+	}
+	return id, true
+}
+
+func requester(r *http.Request, name string) store.Requester {
+	ip := r.RemoteAddr
+	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+		ip = forwarded + ", " + ip
+	}
+	return store.Requester{Name: name, IP: ip, UserAgent: r.UserAgent()}
+}
+
+func spaHandler(dir string) http.Handler {
+	files := http.FileServer(http.Dir(dir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			http.NotFound(w, r)
+			return
+		}
+		path := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
+		if info, err := os.Stat(path); err != nil || info.IsDir() {
+			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
+			return
+		}
+		files.ServeHTTP(w, r)
+	})
+}

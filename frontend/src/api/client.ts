@@ -1,0 +1,115 @@
+import type {
+  Case,
+  CaseInput,
+  CatalogItem,
+  ChangeOrder,
+  ChangeOrderInput,
+  LineItem,
+  MilestoneInput,
+  PaymentMilestone,
+  Payments,
+  Photo,
+  Quote,
+  ShareView,
+  SiteLog,
+  SiteLogInput,
+} from './types.ts'
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string, message: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method, credentials: 'same-origin' }
+  if (body instanceof FormData) {
+    init.body = body
+  } else if (body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json' }
+    init.body = JSON.stringify(body)
+  }
+  const response = await fetch(`/api${path}`, init)
+  if (response.status === 204) {
+    return undefined as T
+  }
+  const data: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    const failure = (data ?? {}) as { error?: string; message?: string }
+    throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? '連線失敗，請稍後再試')
+  }
+  return data as T
+}
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.message
+  }
+  return '連線失敗，請檢查網路'
+}
+
+export const api = {
+  health: () => request<{ status: string }>('GET', '/health'),
+  me: () => request<{ authenticated: boolean }>('GET', '/auth/me'),
+  login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }),
+  logout: () => request<{ authenticated: boolean }>('POST', '/auth/logout'),
+
+  listCases: () => request<Case[]>('GET', '/cases'),
+  getCase: (id: number) => request<Case>('GET', `/cases/${id}`),
+  createCase: (input: CaseInput) => request<Case>('POST', '/cases', input),
+  updateCase: (id: number, input: CaseInput) => request<Case>('PUT', `/cases/${id}`, input),
+
+  listCatalog: (query: string) => request<CatalogItem[]>('GET', `/catalog?q=${encodeURIComponent(query)}`),
+  deleteCatalogItem: (id: number) => request<void>('DELETE', `/catalog/${id}`),
+
+  listQuotes: (caseId: number) => request<Quote[]>('GET', `/cases/${caseId}/quotes`),
+  createQuote: (caseId: number) => request<Quote>('POST', `/cases/${caseId}/quotes`),
+  getQuote: (id: number) => request<Quote>('GET', `/quotes/${id}`),
+  updateQuote: (id: number, items: LineItem[]) => request<Quote>('PUT', `/quotes/${id}`, { items }),
+  sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
+  withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
+
+  listChangeOrders: (caseId: number) => request<ChangeOrder[]>('GET', `/cases/${caseId}/change-orders`),
+  createChangeOrder: (caseId: number, input: ChangeOrderInput) =>
+    request<ChangeOrder>('POST', `/cases/${caseId}/change-orders`, input),
+  getChangeOrder: (id: number) => request<ChangeOrder>('GET', `/change-orders/${id}`),
+  updateChangeOrder: (id: number, input: ChangeOrderInput) => request<ChangeOrder>('PUT', `/change-orders/${id}`, input),
+  sendChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/send`),
+  withdrawChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/withdraw`),
+
+  listPayments: (caseId: number) => request<Payments>('GET', `/cases/${caseId}/payments`),
+  replacePayments: (caseId: number, milestones: MilestoneInput[]) =>
+    request<Payments>('PUT', `/cases/${caseId}/payments`, { milestones }),
+  requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),
+  markPaid: (id: number, paidAmount: number, paidOn: string) =>
+    request<PaymentMilestone>('POST', `/payments/${id}/paid`, { paidAmount, paidOn }),
+
+  listSiteLogs: (caseId: number) => request<SiteLog[]>('GET', `/cases/${caseId}/site-logs`),
+  createSiteLog: (caseId: number, input: SiteLogInput) => request<SiteLog>('POST', `/cases/${caseId}/site-logs`, input),
+  uploadPhoto: (caseId: number, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<Photo>('POST', `/cases/${caseId}/photos`, form)
+  },
+  progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
+  revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
+
+  getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),
+  confirmShare: (token: string, name: string) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name }),
+  rejectShare: (token: string, name: string, reason: string) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
+}
+
+export function photoUrl(id: number): string {
+  return `/api/photos/${id}`
+}
+
+export function sharePhotoUrl(token: string, id: number): string {
+  return `/api/share/${encodeURIComponent(token)}/photos/${id}`
+}

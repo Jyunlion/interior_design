@@ -1,0 +1,431 @@
+package httpapi
+
+import (
+	"io"
+	"net/http"
+	"strconv"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type quoteItemsRequest struct {
+	Items []domain.LineItem `json:"items"`
+}
+
+type paymentsRequest struct {
+	Milestones []store.MilestoneInput `json:"milestones"`
+}
+
+type paymentsResponse struct {
+	Milestones []store.PaymentMilestone `json:"milestones"`
+	Suggested  []store.MilestoneInput   `json:"suggested"`
+}
+
+type markPaidRequest struct {
+	PaidAmount int64  `json:"paidAmount"`
+	PaidOn     string `json:"paidOn"`
+}
+
+type shareLinkResponse struct {
+	Token string `json:"token"`
+}
+
+func (a *api) registerDesigner(mux *http.ServeMux) {
+	routes := map[string]http.HandlerFunc{
+		"GET /api/cases":                        a.listCases,
+		"POST /api/cases":                       a.createCase,
+		"GET /api/cases/{id}":                   a.getCase,
+		"PUT /api/cases/{id}":                   a.updateCase,
+		"GET /api/catalog":                      a.listCatalog,
+		"POST /api/catalog":                     a.createCatalogItem,
+		"PUT /api/catalog/{id}":                 a.updateCatalogItem,
+		"DELETE /api/catalog/{id}":              a.deleteCatalogItem,
+		"GET /api/cases/{id}/quotes":            a.listQuotes,
+		"POST /api/cases/{id}/quotes":           a.createQuote,
+		"GET /api/quotes/{id}":                  a.getQuote,
+		"PUT /api/quotes/{id}":                  a.updateQuote,
+		"POST /api/quotes/{id}/send":            a.sendQuote,
+		"POST /api/quotes/{id}/withdraw":        a.withdrawQuote,
+		"GET /api/cases/{id}/change-orders":     a.listChangeOrders,
+		"POST /api/cases/{id}/change-orders":    a.createChangeOrder,
+		"GET /api/change-orders/{id}":           a.getChangeOrder,
+		"PUT /api/change-orders/{id}":           a.updateChangeOrder,
+		"POST /api/change-orders/{id}/send":     a.sendChangeOrder,
+		"POST /api/change-orders/{id}/withdraw": a.withdrawChangeOrder,
+		"GET /api/cases/{id}/payments":          a.listPayments,
+		"PUT /api/cases/{id}/payments":          a.replacePayments,
+		"POST /api/payments/{id}/request":       a.requestPayment,
+		"POST /api/payments/{id}/paid":          a.markPaid,
+		"GET /api/cases/{id}/site-logs":         a.listSiteLogs,
+		"POST /api/cases/{id}/site-logs":        a.createSiteLog,
+		"POST /api/cases/{id}/photos":           a.uploadPhoto,
+		"GET /api/photos/{id}":                  a.getPhoto,
+		"POST /api/cases/{id}/progress-link":    a.progressLink,
+		"DELETE /api/share-links/{token}":       a.revokeShareLink,
+	}
+	for pattern, handler := range routes {
+		mux.HandleFunc(pattern, a.requireDesigner(handler))
+	}
+}
+
+func respond[T any](w http.ResponseWriter, status int, value T, err error) {
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, status, value)
+}
+
+func (a *api) listCases(w http.ResponseWriter, r *http.Request) {
+	cases, err := a.store.ListCases(r.Context())
+	if cases == nil {
+		cases = []store.CaseWithSummary{}
+	}
+	respond(w, http.StatusOK, cases, err)
+}
+
+func (a *api) createCase(w http.ResponseWriter, r *http.Request) {
+	var input store.CaseInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	c, err := a.store.CreateCase(r.Context(), input)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	withSummary, err := a.store.GetCaseWithSummary(r.Context(), c.ID)
+	respond(w, http.StatusCreated, withSummary, err)
+}
+
+func (a *api) getCase(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	c, err := a.store.GetCaseWithSummary(r.Context(), id)
+	respond(w, http.StatusOK, c, err)
+}
+
+func (a *api) updateCase(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CaseInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if _, err := a.store.UpdateCase(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	c, err := a.store.GetCaseWithSummary(r.Context(), id)
+	respond(w, http.StatusOK, c, err)
+}
+
+func (a *api) listCatalog(w http.ResponseWriter, r *http.Request) {
+	items, err := a.store.ListCatalog(r.Context(), r.URL.Query().Get("q"))
+	respond(w, http.StatusOK, items, err)
+}
+
+func (a *api) createCatalogItem(w http.ResponseWriter, r *http.Request) {
+	var input store.CatalogInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	item, err := a.store.CreateCatalogItem(r.Context(), input)
+	respond(w, http.StatusCreated, item, err)
+}
+
+func (a *api) updateCatalogItem(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CatalogInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	item, err := a.store.UpdateCatalogItem(r.Context(), id, input)
+	respond(w, http.StatusOK, item, err)
+}
+
+func (a *api) deleteCatalogItem(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteCatalogItem(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) listQuotes(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quotes, err := a.store.ListQuotes(r.Context(), id)
+	respond(w, http.StatusOK, quotes, err)
+}
+
+func (a *api) createQuote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.CreateQuote(r.Context(), id)
+	respond(w, http.StatusCreated, quote, err)
+}
+
+func (a *api) getQuote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.GetQuote(r.Context(), id)
+	respond(w, http.StatusOK, quote, err)
+}
+
+func (a *api) updateQuote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var request quoteItemsRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	quote, err := a.store.UpdateQuoteItems(r.Context(), id, request.Items)
+	respond(w, http.StatusOK, quote, err)
+}
+
+func (a *api) sendQuote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.SendQuote(r.Context(), id)
+	respond(w, http.StatusOK, quote, err)
+}
+
+func (a *api) withdrawQuote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.WithdrawQuote(r.Context(), id)
+	respond(w, http.StatusOK, quote, err)
+}
+
+func (a *api) listChangeOrders(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	orders, err := a.store.ListChangeOrders(r.Context(), id)
+	respond(w, http.StatusOK, orders, err)
+}
+
+func (a *api) createChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ChangeOrderInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	order, err := a.store.CreateChangeOrder(r.Context(), id, input)
+	respond(w, http.StatusCreated, order, err)
+}
+
+func (a *api) getChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.GetChangeOrder(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) updateChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ChangeOrderInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	order, err := a.store.UpdateChangeOrder(r.Context(), id, input)
+	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) sendChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.SendChangeOrder(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) withdrawChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.WithdrawChangeOrder(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) listPayments(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if _, err := a.store.GetCase(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	milestones, err := a.store.ListPayments(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	suggested, err := a.store.DefaultPayments(r.Context(), id)
+	respond(w, http.StatusOK, paymentsResponse{Milestones: milestones, Suggested: suggested}, err)
+}
+
+func (a *api) replacePayments(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var request paymentsRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	milestones, err := a.store.ReplacePayments(r.Context(), id, request.Milestones)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	suggested, err := a.store.DefaultPayments(r.Context(), id)
+	respond(w, http.StatusOK, paymentsResponse{Milestones: milestones, Suggested: suggested}, err)
+}
+
+func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	milestone, err := a.store.RequestPayment(r.Context(), id)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) markPaid(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var request markPaidRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	milestone, err := a.store.MarkPaid(r.Context(), id, request.PaidAmount, request.PaidOn)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) listSiteLogs(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	logs, err := a.store.ListSiteLogs(r.Context(), id)
+	respond(w, http.StatusOK, logs, err)
+}
+
+func (a *api) createSiteLog(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SiteLogInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	log, err := a.store.CreateSiteLog(r.Context(), id, input)
+	respond(w, http.StatusCreated, log, err)
+}
+
+func (a *api) uploadPhoto(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
+	file, header, err := r.FormFile("photo")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid", "請選擇照片（15 MB 以內）")
+		return
+	}
+	defer func() { _ = file.Close() }()
+	photo, err := a.store.SavePhoto(r.Context(), id, header.Header.Get("Content-Type"), file)
+	respond(w, http.StatusCreated, photo, err)
+}
+
+func (a *api) getPhoto(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	photo, err := a.store.GetPhoto(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	a.servePhoto(w, photo)
+}
+
+func (a *api) servePhoto(w http.ResponseWriter, photo store.Photo) {
+	file, err := a.store.OpenPhotoFile(photo)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	defer func() { _ = file.Close() }()
+	w.Header().Set("Content-Type", photo.ContentType)
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if info, err := file.Stat(); err == nil {
+		w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+	}
+	_, _ = io.Copy(w, file)
+}
+
+func (a *api) progressLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if _, err := a.store.GetCase(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	token, err := a.store.EnsureShareLink(r.Context(), id, store.ShareProgress, id)
+	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
+}
+
+func (a *api) revokeShareLink(w http.ResponseWriter, r *http.Request) {
+	if err := a.store.RevokeShareLink(r.Context(), r.PathValue("token")); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
