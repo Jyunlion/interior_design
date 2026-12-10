@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
+import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
@@ -25,6 +26,7 @@ function CaseDetailPage() {
   const tab = (tabs.find((t) => t.key === searchParams.get('tab'))?.key ?? 'quotes') as TabKey
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
+  const navigate = useNavigate()
 
   const reload = useCallback(() => {
     api
@@ -56,6 +58,7 @@ function CaseDetailPage() {
           </Link>
         }
       />
+      {caseData.archivedAt && <p className="notice notice--warning">此案件已封存，不會出現在案件列表。可在頁面最下方還原或永久刪除。</p>}
       <section className="summary">
         <p className="muted">{[caseData.clientName, caseData.clientPhone, caseData.address].filter(Boolean).join(' · ')}</p>
         <dl className="summary__grid">
@@ -105,6 +108,11 @@ function CaseDetailPage() {
       {tab === 'changes' && <ChangeOrdersTab caseData={caseData} />}
       {tab === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
       {tab === 'logs' && <SiteLogsTab caseData={caseData} />}
+      <CaseLifecycle
+        caseData={caseData}
+        onChanged={setCaseData}
+        onDeleted={() => navigate('/', { replace: true })}
+      />
     </main>
   )
 }

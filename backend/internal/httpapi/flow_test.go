@@ -29,7 +29,11 @@ type testClient struct {
 
 func newTestClient(t *testing.T) *testClient {
 	t.Helper()
-	dataStore := storetest.Open(t)
+	return newTestClientWithStore(t, storetest.Open(t))
+}
+
+func newTestClientWithStore(t *testing.T, dataStore *store.Store) *testClient {
+	t.Helper()
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	tc := &testClient{t: t, store: dataStore, clock: &now}
 	dataStore.SetClock(func() time.Time { return *tc.clock })

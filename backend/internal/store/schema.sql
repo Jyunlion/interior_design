@@ -116,3 +116,5 @@ CREATE TABLE IF NOT EXISTS share_links (
 );
 
 CREATE INDEX IF NOT EXISTS share_links_target ON share_links (kind, target_id);
+
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS archived_at TEXT;

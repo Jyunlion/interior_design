@@ -29,12 +29,14 @@ export type CaseSummary = {
   changeOrderWarning: boolean
   paidTotal: number
   overduePaymentsCount: number
+  signedDocumentsCount: number
 }
 
 export type Case = CaseInput & {
   id: number
   createdAt: string
   updatedAt: string
+  archivedAt: string | null
   summary: CaseSummary
 }
 

@@ -67,6 +67,7 @@ var messages = map[string]string{
 	"paid amount must be positive":                            "收款金額必須大於 0",
 	"unsupported photo type":                                  "只接受 JPEG、PNG、WebP、HEIC 照片",
 	"photo is larger than 15 MB":                              "照片不可超過 15 MB",
+	"archive the case before deleting it":                     "請先封存案件，才能永久刪除",
 }
 
 func translate(err error, fallback string) string {

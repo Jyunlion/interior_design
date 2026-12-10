@@ -59,10 +59,13 @@ export const api = {
   login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }),
   logout: () => request<{ authenticated: boolean }>('POST', '/auth/logout'),
 
-  listCases: () => request<Case[]>('GET', '/cases'),
+  listCases: (archived = false) => request<Case[]>('GET', archived ? '/cases?archived=true' : '/cases'),
   getCase: (id: number) => request<Case>('GET', `/cases/${id}`),
   createCase: (input: CaseInput) => request<Case>('POST', '/cases', input),
   updateCase: (id: number, input: CaseInput) => request<Case>('PUT', `/cases/${id}`, input),
+  archiveCase: (id: number) => request<Case>('POST', `/cases/${id}/archive`),
+  unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),
+  deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),
 
   listCatalog: (query: string) => request<CatalogItem[]>('GET', `/catalog?q=${encodeURIComponent(query)}`),
   deleteCatalogItem: (id: number) => request<void>('DELETE', `/catalog/${id}`),

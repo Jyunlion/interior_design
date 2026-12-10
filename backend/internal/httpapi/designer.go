@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strconv"
@@ -37,6 +38,9 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases":                       a.createCase,
 		"GET /api/cases/{id}":                   a.getCase,
 		"PUT /api/cases/{id}":                   a.updateCase,
+		"DELETE /api/cases/{id}":                a.deleteCase,
+		"POST /api/cases/{id}/archive":          a.archiveCase,
+		"POST /api/cases/{id}/unarchive":        a.unarchiveCase,
 		"GET /api/catalog":                      a.listCatalog,
 		"POST /api/catalog":                     a.createCatalogItem,
 		"PUT /api/catalog/{id}":                 a.updateCatalogItem,
@@ -78,7 +82,7 @@ func respond[T any](w http.ResponseWriter, status int, value T, err error) {
 }
 
 func (a *api) listCases(w http.ResponseWriter, r *http.Request) {
-	cases, err := a.store.ListCases(r.Context())
+	cases, err := a.store.ListCases(r.Context(), r.URL.Query().Get("archived") == "true")
 	if cases == nil {
 		cases = []store.CaseWithSummary{}
 	}
@@ -97,6 +101,39 @@ func (a *api) createCase(w http.ResponseWriter, r *http.Request) {
 	}
 	withSummary, err := a.store.GetCaseWithSummary(r.Context(), c.ID)
 	respond(w, http.StatusCreated, withSummary, err)
+}
+
+func (a *api) archiveCase(w http.ResponseWriter, r *http.Request) {
+	a.changeArchive(w, r, a.store.ArchiveCase)
+}
+
+func (a *api) unarchiveCase(w http.ResponseWriter, r *http.Request) {
+	a.changeArchive(w, r, a.store.UnarchiveCase)
+}
+
+func (a *api) changeArchive(w http.ResponseWriter, r *http.Request, change func(context.Context, int64) (store.Case, error)) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if _, err := change(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	c, err := a.store.GetCaseWithSummary(r.Context(), id)
+	respond(w, http.StatusOK, c, err)
+}
+
+func (a *api) deleteCase(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteCase(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) getCase(w http.ResponseWriter, r *http.Request) {

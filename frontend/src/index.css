@@ -554,3 +554,13 @@ h2 {
 .stack > p {
   margin: 0;
 }
+
+.notice--danger {
+  background: #ffebe9;
+}
+
+.case-lifecycle {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
