@@ -196,6 +196,7 @@ export type ShareView = {
     acceptedBy: string
   }
   studio?: Studio
+  contract?: { quoteTotal: number; otherApprovedChange: number }
 }
 
 export type Studio = {
