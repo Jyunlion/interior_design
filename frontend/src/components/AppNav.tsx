@@ -11,7 +11,7 @@ function AppNav() {
           新增案件
         </NavLink>
         <NavLink className="app-nav__link" to="/money">
-          收款
+          收支
         </NavLink>
         <NavLink className="app-nav__link" to="/catalog">
           項目庫
