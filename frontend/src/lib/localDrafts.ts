@@ -108,3 +108,45 @@ export function saveLocalQuote(quote: Quote, draft: Pick<LocalQuote, 'drafts' | 
 export function clearLocalQuote(quoteId: number): void {
   clear(quoteKey(quoteId))
 }
+
+export type LocalChangeOrder = { title: string; reason: string; drafts: DraftItem[]; photoIds: number[]; savedAt: string }
+
+function changeOrderKey(caseId: number): string {
+  return `changeOrderDraft:${caseId}`
+}
+
+export function hasChangeOrderContent(draft: Omit<LocalChangeOrder, 'savedAt'>): boolean {
+  return (
+    draft.title.trim() !== '' ||
+    draft.reason.trim() !== '' ||
+    draft.photoIds.length > 0 ||
+    draft.drafts.some((d) => d.name.trim() !== '' || d.unitPrice.trim() !== '')
+  )
+}
+
+export function loadLocalChangeOrder(caseId: number): LocalChangeOrder | null {
+  const local = load<LocalChangeOrder>(
+    changeOrderKey(caseId),
+    (v) =>
+      typeof v.title === 'string' &&
+      typeof v.reason === 'string' &&
+      typeof v.savedAt === 'string' &&
+      Array.isArray(v.photoIds) &&
+      v.photoIds.every((id) => typeof id === 'number') &&
+      Array.isArray(v.drafts) &&
+      v.drafts.every(isDraftItem),
+  )
+  return local && { ...local, drafts: local.drafts.map((d) => ({ ...d, key: blankItem().key })) }
+}
+
+export function saveLocalChangeOrder(caseId: number, draft: Omit<LocalChangeOrder, 'savedAt'>, now = new Date()): void {
+  if (!hasChangeOrderContent(draft)) {
+    clear(changeOrderKey(caseId))
+    return
+  }
+  store(changeOrderKey(caseId), { ...draft, savedAt: now.toISOString() })
+}
+
+export function clearLocalChangeOrder(caseId: number): void {
+  clear(changeOrderKey(caseId))
+}
