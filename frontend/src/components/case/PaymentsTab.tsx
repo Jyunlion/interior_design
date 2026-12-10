@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
+import { paymentMessage } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import AdjustmentList from '../AdjustmentList.tsx'
@@ -169,7 +170,7 @@ function MilestoneRow({ caseData, milestone, onChanged, onError }: RowProps) {
     }
   }
 
-  const message = `${caseData.clientName || '您好'}，「${caseData.name}」${milestone.name}款 ${formatMoney(milestone.amount)} 請款通知，明細請看連結：`
+  const message = paymentMessage(caseData, milestone)
   const awaiting = milestone.status === 'requested' || milestone.status === 'overdue'
 
   return (
@@ -209,7 +210,7 @@ function MilestoneRow({ caseData, milestone, onChanged, onError }: RowProps) {
             </div>
           </div>
         )}
-        {milestone.shareToken && awaiting && <ShareActions token={milestone.shareToken} message={message} title="請款通知連結" />}
+        {milestone.shareToken && awaiting && <ShareActions token={milestone.shareToken} message={message} title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'} />}
       </div>
     </li>
   )
