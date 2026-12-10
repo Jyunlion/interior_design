@@ -70,6 +70,8 @@ export type Quote = {
   caseId: number
   version: number
   status: QuoteStatus
+  subtotal: number
+  discount: number
   total: number
   items: LineItemView[]
   confirmedAt: string | null

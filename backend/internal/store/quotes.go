@@ -24,6 +24,8 @@ type Quote struct {
 	CaseID      int64          `json:"caseId"`
 	Version     int64          `json:"version"`
 	Status      QuoteStatus    `json:"status"`
+	Subtotal    int64          `json:"subtotal"`
+	Discount    int64          `json:"discount"`
 	Total       int64          `json:"total"`
 	Items       []LineItemView `json:"items"`
 	ConfirmedAt *time.Time     `json:"confirmedAt"`
@@ -33,19 +35,20 @@ type Quote struct {
 	Terms       string         `json:"terms"`
 }
 
-const quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms`
+const quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount`
 
 func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 	var quote Quote
 	var confirmedAt sql.NullString
 	var createdAt string
 	err := s.db.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, id).
-		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms)
+		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount)
 	if err != nil {
 		return Quote{}, notFoundIfNoRows(err)
 	}
 	quote.ConfirmedAt = parseTime(confirmedAt)
 	quote.CreatedAt = mustParseTime(createdAt)
+	quote.Subtotal = quote.Total + quote.Discount
 	items, err := loadItems(ctx, s.db, ownerQuote, id)
 	if err != nil {
 		return Quote{}, err
@@ -114,9 +117,13 @@ func (s *Store) CreateQuote(ctx context.Context, caseID, copyFromQuoteID int64) 
 		if err != nil {
 			return err
 		}
+		discount, err := startingDiscount(ctx, tx, latestID, copyFromQuoteID)
+		if err != nil {
+			return err
+		}
 		err = tx.QueryRowContext(ctx,
-			`INSERT INTO quotes (case_id, version, status, total, created_at, terms) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, latestVersion+1, QuoteDraft, domain.Total(items), now, terms).Scan(&id)
+			`INSERT INTO quotes (case_id, version, status, total, created_at, terms, discount) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, latestVersion+1, QuoteDraft, domain.Total(items)-discount, now, terms, discount).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert quote: %w", err)
 		}
@@ -131,7 +138,14 @@ func (s *Store) CreateQuote(ctx context.Context, caseID, copyFromQuoteID int64) 
 	return s.loadQuote(ctx, id)
 }
 
-func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, items []domain.LineItem, terms *string) (Quote, error) {
+type QuoteUpdate struct {
+	Items    []domain.LineItem
+	Terms    *string
+	Discount *int64
+}
+
+func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpdate) (Quote, error) {
+	items, terms := update.Items, update.Terms
 	items, err := normalizeItems(items, false)
 	if err != nil {
 		return Quote{}, err
@@ -151,10 +165,15 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, items []domain.L
 		if status != QuoteDraft {
 			return fmt.Errorf("%w: only a draft quote can be edited", ErrWrongState)
 		}
+		discount, err := quoteDiscount(ctx, tx, id, update.Discount, domain.Total(items))
+		if err != nil {
+			return err
+		}
 		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET total = ? WHERE id = ?`, domain.Total(items), id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET total = ?, discount = ? WHERE id = ?`,
+			domain.Total(items)-discount, discount, id); err != nil {
 			return fmt.Errorf("update quote total: %w", err)
 		}
 		if terms != nil {
@@ -372,4 +391,31 @@ func (s *Store) ListQuoteSources(ctx context.Context, excludeCaseID int64) ([]Qu
 		return nil, fmt.Errorf("iterate quote sources: %w", err)
 	}
 	return sources, nil
+}
+
+func startingDiscount(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (int64, error) {
+	if copyFromQuoteID != 0 || !latestID.Valid {
+		return 0, nil
+	}
+	var discount int64
+	if err := tx.QueryRowContext(ctx, `SELECT discount FROM quotes WHERE id = ?`, latestID.Int64).Scan(&discount); err != nil {
+		return 0, fmt.Errorf("load starting discount: %w", err)
+	}
+	return discount, nil
+}
+
+func quoteDiscount(ctx context.Context, tx *Tx, id int64, requested *int64, subtotal int64) (int64, error) {
+	var discount int64
+	if requested != nil {
+		discount = *requested
+	} else if err := tx.QueryRowContext(ctx, `SELECT discount FROM quotes WHERE id = ?`, id).Scan(&discount); err != nil {
+		return 0, fmt.Errorf("load quote discount: %w", err)
+	}
+	if discount < 0 {
+		return 0, fmt.Errorf("%w: discount cannot be negative", ErrInvalid)
+	}
+	if discount > subtotal {
+		return 0, fmt.Errorf("%w: discount cannot exceed the subtotal", ErrInvalid)
+	}
+	return discount, nil
 }
