@@ -2,9 +2,9 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Crew, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
-import { crewAutofill, crewOptions, knownTrades } from '../../lib/crews.ts'
+import { bookingConflicts, bookingRange, conflictNotice, crewAutofill, crewOptions, knownTrades } from '../../lib/crews.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { crewMessage, formatDayRange } from '../../lib/schedule.ts'
+import { addDays, crewMessage, formatDayRange } from '../../lib/schedule.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 
@@ -60,19 +60,48 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
   )
 }
 
+function useBookingConflicts(input: CrewAssignmentInput, excludeId?: number): CrewAssignment[] {
+  const [nearby, setNearby] = useState<CrewAssignment[]>([])
+  const { crewName, startsOn, endsOn } = input
+  const range = bookingRange({ crewName, startsOn, endsOn })
+  const from = range?.from
+  const to = range && range.to > addDays(range.from, 62) ? addDays(range.from, 62) : range?.to
+
+  useEffect(() => {
+    if (!from || !to) {
+      return
+    }
+    let current = true
+    const timer = window.setTimeout(() => {
+      api
+        .listSchedule(from, to)
+        .then((assignments) => current && setNearby(assignments))
+        .catch(() => current && setNearby([]))
+    }, 300)
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
+  }, [from, to])
+
+  return bookingConflicts(nearby, { crewName, startsOn, endsOn }, excludeId)
+}
+
 type FormProps = {
   crews: Crew[]
+  editingId?: number
   initial?: CrewAssignmentInput
   submitLabel: string
   onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
   onCancel?: () => void
 }
 
-function AssignmentForm({ crews, initial, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ crews, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<CrewAssignmentInput>) => setInput((current) => ({ ...current, ...patch }))
+  const conflicts = useBookingConflicts(input, editingId)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -136,6 +165,11 @@ function AssignmentForm({ crews, initial, submitLabel, onSubmit, onCancel }: For
         <span>備註（會一起傳給師傅）</span>
         <input className="input" placeholder="例：先拆舊磁磚、停車在後巷" value={input.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
+      {conflicts.length > 0 && (
+        <p className="notice notice--warning" role="status">
+          {conflictNotice(input.crewName, conflicts)}
+        </p>
+      )}
       <div className="button-row button-row--split">
         {onCancel && (
           <button type="button" className="button button--secondary" onClick={onCancel}>
@@ -170,6 +204,7 @@ function AssignmentRow({ assignment, crews, past, run }: RowProps) {
       <li className="group__item">
         <AssignmentForm
           crews={crews}
+          editingId={assignment.id}
           initial={assignment}
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
