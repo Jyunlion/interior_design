@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
-import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
@@ -10,6 +9,7 @@ import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import TapeMeasure from '../components/TapeMeasure.tsx'
 
 const tabs = [
   { key: 'quotes', label: '報價' },
@@ -20,13 +20,26 @@ const tabs = [
 
 type TabKey = (typeof tabs)[number]['key']
 
+function mapUrl(address: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
+}
+
+function tabDot(caseData: Case, key: TabKey): string | null {
+  if (key === 'changes' && caseData.summary.pendingChangeTotal !== 0) {
+    return 'tabs__dot'
+  }
+  if (key === 'payments' && caseData.summary.overduePaymentsCount > 0) {
+    return 'tabs__dot tabs__dot--danger'
+  }
+  return null
+}
+
 function CaseDetailPage() {
   const caseId = Number(useParams().caseId)
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = (tabs.find((t) => t.key === searchParams.get('tab'))?.key ?? 'quotes') as TabKey
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
-  const navigate = useNavigate()
 
   const reload = useCallback(() => {
     api
@@ -47,72 +60,73 @@ function CaseDetailPage() {
   }
 
   const { summary } = caseData
+  const changeTotal = summary.approvedChangeTotal + summary.pendingChangeTotal
   return (
-    <main className="page">
+    <main className="page page--with-bar">
       <PageHeader
         title={caseData.name}
-        backTo="/"
+        backTo={caseData.archivedAt ? '/?archived=true' : '/'}
         actions={
-          <Link className="button button--secondary button--small" to={`/cases/${caseId}/edit`}>
+          <Link className="button button--quiet button--small" to={`/cases/${caseId}/edit`}>
             編輯
           </Link>
         }
       />
-      {caseData.archivedAt && <p className="notice notice--warning">此案件已封存，不會出現在案件列表。可在頁面最下方還原或永久刪除。</p>}
-      <section className="summary">
-        <p className="muted">{[caseData.clientName, caseData.clientPhone, caseData.address].filter(Boolean).join(' · ')}</p>
-        <dl className="summary__grid">
-          <div>
-            <dt>合約金額</dt>
-            <dd>
-              <Money amount={summary.contractTotal} />
-            </dd>
-          </div>
-          <div>
-            <dt>已收款</dt>
-            <dd>
-              <Money amount={summary.paidTotal} />
-            </dd>
-          </div>
-          <div>
-            <dt>追加減（含待簽）</dt>
-            <dd className={summary.changeOrderWarning ? 'text-warning' : undefined}>
-              <Money amount={summary.approvedChangeTotal + summary.pendingChangeTotal} />（{summary.changeOrderPercent.toFixed(1)}%）
-            </dd>
-          </div>
-          <div>
-            <dt>逾期請款</dt>
-            <dd className={summary.overduePaymentsCount > 0 ? 'text-danger' : undefined}>{summary.overduePaymentsCount} 筆</dd>
-          </div>
-        </dl>
+      {caseData.archivedAt && (
+        <p className="notice notice--warning">
+          此案件已封存，不會出現在案件列表。<Link to={`/cases/${caseId}/edit`}>到編輯頁還原或永久刪除</Link>
+        </p>
+      )}
+      <section className="case-head">
+        {caseData.address && <p className="muted">{caseData.address}</p>}
+        <div className="case-head__contact">
+          {caseData.clientName && <strong className="case-head__client">{caseData.clientName}</strong>}
+          {caseData.clientPhone && (
+            <a className="chip-link" href={`tel:${caseData.clientPhone.replace(/[^\d+]/g, '')}`}>
+              撥打電話
+            </a>
+          )}
+          {caseData.address && (
+            <a className="chip-link" href={mapUrl(caseData.address)} target="_blank" rel="noreferrer">
+              開啟地圖
+            </a>
+          )}
+        </div>
+        {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}
+        {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示收款進度。</p>}
+        {changeTotal !== 0 && (
+          <p className={summary.changeOrderWarning ? 'text-warning' : 'muted'}>
+            追加減（含待簽） <Money amount={changeTotal} />，佔原報價 {summary.changeOrderPercent.toFixed(1)}%
+          </p>
+        )}
+        {summary.overduePaymentsCount > 0 && <p className="error-text">有 {summary.overduePaymentsCount} 筆請款逾期未付，到「請款」確認。</p>}
         {summary.changeOrderWarning && (
           <p className="notice notice--warning">追加減已超過原報價 20%，依定型化契約草案需業主另行同意，建議與業主確認預算。</p>
         )}
         {caseData.needsPermit && <p className="notice">此案需申請室內裝修許可，請確認已取得施工許可再開工。</p>}
       </section>
       <nav className="tabs" role="tablist">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            className={`tabs__tab${tab === t.key ? ' tabs__tab--active' : ''}`}
-            onClick={() => setSearchParams({ tab: t.key }, { replace: true })}
-          >
-            {t.label}
-          </button>
-        ))}
+        {tabs.map((t) => {
+          const dot = tabDot(caseData, t.key)
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.key}
+              className={`tabs__tab${tab === t.key ? ' tabs__tab--active' : ''}`}
+              onClick={() => setSearchParams({ tab: t.key }, { replace: true })}
+            >
+              {t.label}
+              {dot && <span className={dot} aria-label="需要處理" />}
+            </button>
+          )
+        })}
       </nav>
       {tab === 'quotes' && <QuotesTab caseData={caseData} />}
       {tab === 'changes' && <ChangeOrdersTab caseData={caseData} />}
       {tab === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
       {tab === 'logs' && <SiteLogsTab caseData={caseData} />}
-      <CaseLifecycle
-        caseData={caseData}
-        onChanged={setCaseData}
-        onDeleted={() => navigate('/', { replace: true })}
-      />
     </main>
   )
 }

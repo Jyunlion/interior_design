@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl } from '../api/client.ts'
 import type { Case, ChangeOrder, ChangeOrderInput } from '../api/types.ts'
+import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor from '../components/LineItemsEditor.tsx'
@@ -120,10 +121,10 @@ function ChangeOrderPage() {
     : ''
 
   return (
-    <main className="page page--with-footer">
+    <main className="page page--with-bar">
       <PageHeader title={order ? `變更單 #${order.number}` : '新增變更單'} backTo={backTo} />
       {order && (
-        <p>
+        <p className="row">
           <StatusBadge status={order.status} />
           {order.decidedBy && (
             <span className="muted">
@@ -149,6 +150,7 @@ function ChangeOrderPage() {
           </label>
           <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction />
           <h2>現場照片</h2>
+          <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
           {caseId > 0 && <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} />}
         </div>
       ) : (
@@ -166,9 +168,10 @@ function ChangeOrderPage() {
         )
       )}
       {order?.status === 'sent' && order.shareToken && <ShareActions token={order.shareToken} message={message} />}
-      <footer className="sticky-footer">
-        <span>
-          淨額 <Money amount={total} />
+      <ActionBar>
+        <span className="action-bar__total">
+          淨額
+          <Money amount={total} />
         </span>
         {editable && (
           <>
@@ -176,7 +179,7 @@ function ChangeOrderPage() {
               儲存
             </button>
             <button type="button" className="button button--primary" onClick={send}>
-              送出給業主
+              送給業主簽認
             </button>
           </>
         )}
@@ -185,7 +188,7 @@ function ChangeOrderPage() {
             撤回修改
           </button>
         )}
-      </footer>
+      </ActionBar>
     </main>
   )
 }

@@ -6,7 +6,15 @@ import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import Money from '../components/Money.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { formatDate, formatDateTime } from '../lib/format.ts'
+import TapeMeasure from '../components/TapeMeasure.tsx'
+import { formatDate, formatDateTime, runningTotals } from '../lib/format.ts'
+
+const kindLabels: Record<ShareView['kind'], string> = {
+  quote: '報價單',
+  change_order: '變更單',
+  payment: '請款通知',
+  progress: '施工進度與付款紀錄',
+}
 
 function SharePage() {
   const token = useParams().token ?? ''
@@ -30,7 +38,8 @@ function SharePage() {
 
   return (
     <main className="page share-page">
-      <header className="share-page__header">
+      <header className="doc-header">
+        <p className="doc-header__kind">{kindLabels[view.kind]}</p>
         <h1>{view.case.name}</h1>
         {view.case.address && <p className="muted">{view.case.address}</p>}
       </header>
@@ -40,7 +49,7 @@ function SharePage() {
       )}
       {view.kind === 'payment' && view.payment && <PaymentView payment={view.payment} />}
       {view.kind === 'progress' && view.progress && <ProgressView token={token} progress={view.progress} />}
-      <button type="button" className="button button--secondary no-print" onClick={() => window.print()}>
+      <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
         列印／存成 PDF
       </button>
     </main>
@@ -53,9 +62,10 @@ function QuoteView({ token, view, onUpdated }: UpdateProps & { view: ShareView }
   const quote = view.quote!
   return (
     <section className="stack">
-      <h2>
-        報價單（第 {quote.version} 版） <StatusBadge status={quote.status} />
-      </h2>
+      <p className="row">
+        <span>第 {quote.version} 版</span>
+        <StatusBadge status={quote.status} />
+      </p>
       <ItemsTable items={quote.items} total={quote.total} />
       {quote.status === 'sent' && (
         <ConfirmForm
@@ -92,8 +102,11 @@ function ChangeOrderView({ token, order, onUpdated }: UpdateProps & { order: Cha
   return (
     <section className="stack">
       <h2>
-        變更單 #{order.number}：{order.title} <StatusBadge status={order.status} />
+        #{order.number} {order.title}
       </h2>
+      <p>
+        <StatusBadge status={order.status} />
+      </p>
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
       <ItemsTable items={order.items} total={order.total} />
       <div className="photo-grid">
@@ -145,7 +158,6 @@ function ChangeOrderView({ token, order, onUpdated }: UpdateProps & { order: Cha
 function PaymentView({ payment }: { payment: PaymentMilestone }) {
   return (
     <section className="stack">
-      <h2>請款通知</h2>
       <div className="card stack">
         <div className="row">
           <strong>{payment.name}</strong>
@@ -163,52 +175,69 @@ function PaymentView({ payment }: { payment: PaymentMilestone }) {
 }
 
 function ProgressView({ token, progress }: { token: string; progress: NonNullable<ShareView['progress']> }) {
+  const shownStatus = (status: string) => (status === 'overdue' ? 'requested' : status)
   return (
     <section className="stack">
       <h2>付款進度</h2>
-      <p>
-        合約金額 <Money amount={progress.summary.contractTotal} />，已付 <Money amount={progress.summary.paidTotal} />
-      </p>
-      <ul className="list">
+      <TapeMeasure
+        total={progress.summary.contractTotal}
+        filled={progress.summary.paidTotal}
+        label="已付"
+        marks={runningTotals(progress.payments.slice(0, -1).map((payment) => payment.amount))}
+      />
+      <ol className="group timeline">
         {progress.payments.map((payment) => (
-          <li key={payment.id} className="row">
-            <span>
-              {payment.name} <StatusBadge status={payment.status === 'overdue' ? 'requested' : payment.status} />
-            </span>
-            <Money amount={payment.amount} />
+          <li key={payment.id} className={`timeline__step timeline__step--${payment.status === 'paid' ? 'paid' : 'pending'}`}>
+            <div className="group__item">
+              <div className="row">
+                <span>
+                  {payment.name} <StatusBadge status={shownStatus(payment.status)} />
+                </span>
+                <Money amount={payment.amount} />
+              </div>
+            </div>
           </li>
         ))}
-      </ul>
+      </ol>
       {progress.changeOrders.length > 0 && (
         <>
           <h2>變更紀錄</h2>
-          <ul className="list">
+          <ul className="group">
             {progress.changeOrders.map((order) => (
-              <li key={order.id} className="row">
+              <li key={order.id} className="group__item">
+                <div className="row">
+                  <span className="group__title">
+                    #{order.number} {order.title}
+                  </span>
+                  <Money amount={order.total} />
+                </div>
                 <span>
-                  #{order.number} {order.title} <StatusBadge status={order.status} />
+                  <StatusBadge status={order.status} />
                 </span>
-                <Money amount={order.total} />
               </li>
             ))}
           </ul>
         </>
       )}
       <h2>施工日誌</h2>
-      {progress.siteLogs.length === 0 && <p className="muted">尚無日誌。</p>}
-      <ul className="list">
-        {progress.siteLogs.map((log) => (
-          <li key={log.id} className="card stack">
-            <strong>{log.logDate}</strong>
-            <p className="pre-wrap">{log.summary}</p>
-            <div className="photo-grid">
-              {log.photoIds.map((id) => (
-                <img key={id} src={sharePhotoUrl(token, id)} alt={`${log.logDate} 施工照片`} loading="lazy" />
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {progress.siteLogs.length === 0 && <p className="empty">尚無日誌。</p>}
+      {progress.siteLogs.length > 0 && (
+        <ul className="group">
+          {progress.siteLogs.map((log) => (
+            <li key={log.id} className="group__item">
+              <strong>{log.logDate}</strong>
+              <p className="pre-wrap">{log.summary}</p>
+              {log.photoIds.length > 0 && (
+                <div className="photo-grid">
+                  {log.photoIds.map((id) => (
+                    <img key={id} src={sharePhotoUrl(token, id)} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

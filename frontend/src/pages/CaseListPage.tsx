@@ -2,12 +2,48 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
+import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
-import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import TapeMeasure from '../components/TapeMeasure.tsx'
+import { caseFlags, matchesQuery, needsAttention } from '../lib/attention.ts'
+
+function CaseCard({ c }: { c: Case }) {
+  const flags = caseFlags(c)
+  return (
+    <li>
+      <Link className="case-card" to={`/cases/${c.id}`}>
+        <span className="case-card__top">
+          <span className="group__main">
+            <span className="group__title">{c.name}</span>
+            <span className="muted">{[c.clientName, c.address].filter(Boolean).join('，')}</span>
+          </span>
+          <span className="chevron" aria-hidden="true">
+            ›
+          </span>
+        </span>
+        {c.summary.contractTotal > 0 ? (
+          <TapeMeasure total={c.summary.contractTotal} filled={c.summary.paidTotal} />
+        ) : (
+          <span className="hint">還沒有業主確認的報價</span>
+        )}
+        {flags.length > 0 && (
+          <span className="case-card__flags">
+            {flags.map((flag) => (
+              <span key={flag.label} className={`badge${flag.tone === 'info' ? '' : ` badge--${flag.tone === 'danger' ? 'overdue' : 'attention'}`}`}>
+                {flag.label}
+              </span>
+            ))}
+          </span>
+        )}
+      </Link>
+    </li>
+  )
+}
 
 function CaseListPage() {
   const [cases, setCases] = useState<Case[] | null>(null)
+  const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -25,52 +61,54 @@ function CaseListPage() {
     navigate('/login')
   }
 
+  const visible = (cases ?? []).filter((c) => matchesQuery(c, query))
+  const urgent = archived ? [] : visible.filter(needsAttention)
+  const others = visible.filter((c) => !urgent.includes(c))
+
   return (
-    <main className="page">
-      <PageHeader
-        title={archived ? '已封存案件' : '案件'}
-        backTo={archived ? '/' : undefined}
-        actions={
-          <>
-            <Link className="button button--secondary button--small" to="/catalog">
-              項目庫
-            </Link>
-            <button type="button" className="button button--secondary button--small" onClick={handleLogout}>
-              登出
-            </button>
-          </>
-        }
-      />
+    <main className="page page--with-bar">
+      <PageHeader title={archived ? '已封存案件' : '案件'} backTo={archived ? '/' : undefined} />
       <ErrorText message={error} />
-      {!archived && (
-        <Link className="button button--primary button--block" to="/cases/new">
-          新增案件
-        </Link>
+      {cases?.length === 0 && (
+        <p className="empty">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>
       )}
-      {cases?.length === 0 && <p className="muted">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>}
-      <ul className="list">
-        {cases?.map((c) => (
-          <li key={c.id}>
-            <Link className="case-card" to={`/cases/${c.id}`}>
-              <strong>{c.name}</strong>
-              <span className="muted">{[c.clientName, c.address].filter(Boolean).join(' · ')}</span>
-              <span className="case-card__meta">
-                合約 <Money amount={c.summary.contractTotal} /> · 已收 <Money amount={c.summary.paidTotal} />
-              </span>
-              <span className="case-card__flags">
-                {c.summary.overduePaymentsCount > 0 && <span className="badge badge--overdue">逾期 {c.summary.overduePaymentsCount} 筆</span>}
-                {c.summary.changeOrderWarning && <span className="badge badge--warning">追加減超過 20%</span>}
-                {c.needsPermit && <span className="badge">需室內裝修許可</span>}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {!archived && (
-        <button type="button" className="button button--secondary button--block" onClick={() => setSearchParams({ archived: 'true' })}>
-          查看已封存案件
+      {cases && cases.length > 3 && (
+        <input className="input" type="search" aria-label="搜尋案件" placeholder="搜尋案名、業主、地址" value={query} onChange={(e) => setQuery(e.target.value)} />
+      )}
+      {cases && cases.length > 0 && visible.length === 0 && <p className="empty">找不到符合「{query}」的案件。</p>}
+      {urgent.length > 0 && (
+        <>
+          <h2 className="section-title">
+            需要處理 <span className="muted">{urgent.length} 案</span>
+          </h2>
+          <ul className="group">
+            {urgent.map((c) => (
+              <CaseCard key={c.id} c={c} />
+            ))}
+          </ul>
+        </>
+      )}
+      {others.length > 0 && (
+        <>
+          {urgent.length > 0 && <h2 className="section-title">其他案件</h2>}
+          <ul className="group">
+            {others.map((c) => (
+              <CaseCard key={c.id} c={c} />
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="button-row button-row--split">
+        {!archived && (
+          <button type="button" className="button button--quiet" onClick={() => setSearchParams({ archived: 'true' })}>
+            已封存案件
+          </button>
+        )}
+        <button type="button" className="button button--quiet" onClick={handleLogout}>
+          登出
         </button>
-      )}
+      </div>
+      <AppNav />
     </main>
   )
 }

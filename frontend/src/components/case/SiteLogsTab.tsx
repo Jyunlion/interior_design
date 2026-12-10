@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl } from '../../api/client.ts'
 import type { Case, SiteLog } from '../../api/types.ts'
+import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 
@@ -43,44 +44,52 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <Link className="button button--primary button--block" to={`/cases/${caseData.id}/site-logs/new`}>
-        新增今日日誌
-      </Link>
-      <Link className="button button--secondary button--block" to={`/cases/${caseData.id}/line`}>
-        LINE 對話整理{pendingDigests > 0 ? `（${pendingDigests} 天待確認）` : ''}
-      </Link>
-      {progressToken ? (
+      <div className="button-row button-row--split">
+        <Link className="button button--secondary button--small" to={`/cases/${caseData.id}/line`}>
+          LINE 對話整理{pendingDigests > 0 ? `（${pendingDigests} 天待確認）` : ''}
+        </Link>
+        {!progressToken && (
+          <button type="button" className="button button--secondary button--small" onClick={handleProgressLink}>
+            業主進度連結
+          </button>
+        )}
+      </div>
+      {progressToken && (
         <ShareActions
           token={progressToken}
+          title="業主進度連結"
           message={`${caseData.clientName || '您好'}，「${caseData.name}」施工進度與付款紀錄都在這裡：`}
           onRevoke={handleRevoke}
         />
-      ) : (
-        <button type="button" className="button button--secondary button--block" onClick={handleProgressLink}>
-          產生業主進度連結
-        </button>
       )}
-      {logs.length === 0 && <p className="muted">還沒有施工日誌。</p>}
-      <ul className="list">
-        {logs.map((log) => (
-          <li key={log.id} className="card stack">
-            <div className="row">
-              <strong>{log.logDate}</strong>
-              {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}
-            </div>
-            <p className="pre-wrap">{log.summary}</p>
-            {log.photoIds.length > 0 && (
-              <div className="photo-grid">
-                {log.photoIds.map((id) => (
-                  <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-                    <img src={photoUrl(id)} alt={`${log.logDate} 施工照片`} loading="lazy" />
-                  </a>
-                ))}
+      {logs.length === 0 && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}
+      {logs.length > 0 && (
+        <ul className="group">
+          {logs.map((log) => (
+            <li key={log.id} className="group__item">
+              <div className="row">
+                <strong>{log.logDate}</strong>
+                {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}
               </div>
-            )}
-          </li>
-        ))}
-      </ul>
+              <p className="pre-wrap">{log.summary}</p>
+              {log.photoIds.length > 0 && (
+                <div className="photo-grid">
+                  {log.photoIds.map((id) => (
+                    <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+                      <img src={photoUrl(id)} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ActionBar>
+        <Link className="button button--primary" to={`/cases/${caseData.id}/site-logs/new`}>
+          寫今日日誌
+        </Link>
+      </ActionBar>
     </section>
   )
 }

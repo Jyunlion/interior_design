@@ -49,3 +49,15 @@ export function formatDate(iso: string | null): string {
 export function todayInTaipei(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
 }
+
+export function runningTotals(amounts: number[]): number[] {
+  let running = 0
+  return amounts.map((amount) => (running += amount))
+}
+
+export function tapeRatio(value: number, total: number): number {
+  if (total <= 0) {
+    return 0
+  }
+  return Math.min(Math.max(value / total, 0), 1)
+}
