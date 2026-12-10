@@ -11,8 +11,9 @@ import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { formatDateTime, formatMoney, parseMoney } from '../lib/format.ts'
+import { formatDateTime, formatMoney, formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 
 function discountText(amount: number): string {
   return amount > 0 ? String(amount) : ''
@@ -31,6 +32,8 @@ function QuotePage() {
   const [terms, setTerms] = useState('')
   const [discount, setDiscount] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [edited, setEdited] = useState(false)
+  const [restoredAt, setRestoredAt] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -39,15 +42,36 @@ function QuotePage() {
       .getQuote(quoteId)
       .then(async (loaded) => {
         setQuote(loaded)
-        const startBlank = loaded.status === 'draft' && loaded.items.length === 0
-        setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
-        setTerms(loaded.terms)
-        setDiscount(discountText(loaded.discount))
-        setDirty(startBlank)
+        const local = loadLocalQuote(loaded)
+        if (local) {
+          setDrafts(local.drafts)
+          setTerms(local.terms)
+          setDiscount(local.discount)
+          setDirty(true)
+          setEdited(true)
+          setRestoredAt(local.savedAt)
+        } else {
+          const startBlank = loaded.status === 'draft' && loaded.items.length === 0
+          setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
+          setTerms(loaded.terms)
+          setDiscount(discountText(loaded.discount))
+          setDirty(startBlank)
+        }
         setCaseData(await api.getCase(loaded.caseId))
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [quoteId])
+
+  useEffect(() => {
+    if (!quote) {
+      return
+    }
+    if (edited) {
+      saveLocalQuote(quote, { drafts, terms, discount })
+    } else {
+      clearLocalQuote(quote.id)
+    }
+  }, [quote, edited, drafts, terms, discount])
 
   function apply(updated: Quote) {
     setQuote(updated)
@@ -55,7 +79,15 @@ function QuotePage() {
     setTerms(updated.terms)
     setDiscount(discountText(updated.discount))
     setDirty(false)
+    setEdited(false)
+    setRestoredAt(null)
     setError('')
+  }
+
+  function markEdited() {
+    setDirty(true)
+    setEdited(true)
+    setNotice('')
   }
 
   async function save(): Promise<boolean> {
@@ -127,14 +159,21 @@ function QuotePage() {
       </p>
       <ErrorText message={error} />
       {notice && <p className="notice">{notice}</p>}
+      {restoredAt && (
+        <div className="notice notice--action">
+          <span>已還原 {formatShortDateTime(restoredAt)} 還沒儲存的修改。</span>
+          <button type="button" className="button button--secondary button--small" onClick={() => apply(quote)}>
+            放棄修改
+          </button>
+        </div>
+      )}
       {quote.status === 'draft' ? (
         <LineItemsEditor
           items={drafts}
           areaPing={caseData?.areaPing ?? 0}
           onChange={(next) => {
             setDrafts(next)
-            setDirty(true)
-            setNotice('')
+            markEdited()
           }}
         />
       ) : (
@@ -150,8 +189,7 @@ function QuotePage() {
             value={discount}
             onChange={(event) => {
               setDiscount(event.target.value)
-              setDirty(true)
-              setNotice('')
+              markEdited()
             }}
           />
           <span className="hint">從項目小計扣掉，業主看到的是折讓後的總計，合約金額也以總計為準。</span>
@@ -166,8 +204,7 @@ function QuotePage() {
             value={terms}
             onChange={(event) => {
               setTerms(event.target.value)
-              setDirty(true)
-              setNotice('')
+              markEdited()
             }}
           />
           <span className="hint">下一份新報價會沿用這次的內容。</span>
