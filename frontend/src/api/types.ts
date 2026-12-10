@@ -45,6 +45,7 @@ export type CaseSummary = {
   openPunchItems: number
   pendingSelections: number
   expenseTotal?: number
+  overdueTodos?: number
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
 }

@@ -50,6 +50,12 @@ describe('caseFlags', () => {
     expect(needsAttention(c)).toBe(true)
   })
 
+  it('flags overdue case todos as needing attention', () => {
+    const c: Case = { ...base, summary: { ...base.summary, overdueTodos: 2 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['待辦逾期 2 項'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
   it('asks for a follow-up when a quote waits three days or more', () => {
     const waiting = (days: number): Case => ({ ...base, summary: { ...base.summary, quoteWaitingDays: days } })
     expect(caseFlags(waiting(2))).toEqual([])
