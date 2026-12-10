@@ -35,6 +35,7 @@ only point here. Keep it short: every line costs context in every session.
 - The frontend predates the shadcn/ui + Tailwind rule and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
 - Involvement default: autonomous
 - Deploys: `main` → production Cloud Run `interior-design` (`deploy.yml`); `develop` → staging `interior-design-dev` (`deploy-dev.yml`, separate DB `DEV_DATABASE_URL`). Merging your own PR into `develop`, and the staging deploy it triggers, need no approval; merging the release PR into `main` is the owner's.
+- Release PR head is a temporary `release/<YYYY-MM-DD>` branch cut from `develop`, never `develop` itself: the repo auto-deletes head branches on merge, and rulesets are not enforced on this private GitHub Free repo, so a `develop` head would be deleted. Update an open release PR by fast-forwarding its branch to `develop` (`git push origin develop:release/<date>`); after the owner merges it, cut a new one next time. This overrides the core text that says the release PR comes "from `develop`".
 <!-- ai-workflow:project:end -->
 
 <!-- ai-workflow:core:start -->
