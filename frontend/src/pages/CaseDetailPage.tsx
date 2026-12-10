@@ -7,6 +7,7 @@ import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import ScheduleTab from '../components/case/ScheduleTab.tsx'
+import SelectionsTab from '../components/case/SelectionsTab.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -173,7 +174,9 @@ function CaseDetailPage() {
               </button>
             ))}
           </div>
-          {siteView === 'logs' ? <SiteLogsTab caseData={caseData} /> : <ScheduleTab caseData={caseData} />}
+          {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
+          {siteView === 'schedule' && <ScheduleTab caseData={caseData} />}
+          {siteView === 'selections' && <SelectionsTab caseData={caseData} />}
         </>
       )}
       {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}

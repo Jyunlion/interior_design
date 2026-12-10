@@ -5,6 +5,7 @@ describe('resolveCaseTab', () => {
   it('keeps old schedule and logs links on the site tab', () => {
     expect(resolveCaseTab('schedule')).toEqual({ tab: 'site', siteView: 'schedule' })
     expect(resolveCaseTab('logs')).toEqual({ tab: 'site', siteView: 'logs' })
+    expect(resolveCaseTab('selections')).toEqual({ tab: 'site', siteView: 'selections' })
   })
 
   it('opens site logs by default', () => {

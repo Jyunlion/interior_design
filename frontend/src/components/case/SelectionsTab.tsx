@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import type { Case, Selection, SelectionInput } from '../../api/types.ts'
+import { formatDateTime } from '../../lib/format.ts'
+import ErrorText from '../ErrorText.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
+
+const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', photoIds: [] }
+
+type Run = (action: () => Promise<unknown>) => Promise<boolean>
+
+function SelectionsTab({ caseData }: { caseData: Case }) {
+  const [selections, setSelections] = useState<Selection[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    api
+      .listSelections(caseData.id)
+      .then((result) => {
+        setSelections(result)
+        setLoaded(true)
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseData.id])
+
+  useEffect(load, [load])
+
+  const run: Run = async (action) => {
+    try {
+      await action()
+      setError('')
+      load()
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  const drafts = selections.filter((s) => s.status === 'draft').length
+
+  return (
+    <section className="stack">
+      <ErrorText message={error} />
+      <p className="hint">
+        磁磚、色號、木皮、五金這類跟業主一起決定的選材記在這裡，附上樣品或色卡照片，避免完工後才說「不是這個」。
+        {drafts > 0 && `目前有 ${drafts} 項待業主確認。`}
+      </p>
+      {adding ? (
+        <SelectionForm
+          caseId={caseData.id}
+          submitLabel="加入選材"
+          onCancel={() => setAdding(false)}
+          onSubmit={async (input) => {
+            if (await run(() => api.createSelection(caseData.id, input))) {
+              setAdding(false)
+            }
+          }}
+        />
+      ) : (
+        <button type="button" className="button button--secondary button--block" onClick={() => setAdding(true)}>
+          ＋ 新增選材
+        </button>
+      )}
+      {loaded && selections.length === 0 && !adding && <p className="empty">還沒有選材紀錄。</p>}
+      {selections.length > 0 && (
+        <ul className="group">
+          {selections.map((selection) => (
+            <SelectionRow key={selection.id} caseId={caseData.id} selection={selection} run={run} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+type FormProps = {
+  caseId: number
+  initial?: SelectionInput
+  submitLabel: string
+  onSubmit: (input: SelectionInput) => Promise<void>
+  onCancel: () => void
+}
+
+function SelectionForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCancel }: FormProps) {
+  const [input, setInput] = useState<SelectionInput>(initial)
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    await onSubmit(input)
+    setBusy(false)
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit}>
+      <div className="grid-2">
+        <label className="field">
+          <span>位置</span>
+          <input className="input" placeholder="例：客浴" value={input.location} onChange={(e) => set({ location: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>項目</span>
+          <input className="input" placeholder="例：地磚" value={input.item} onChange={(e) => set({ item: e.target.value })} />
+        </label>
+      </div>
+      <label className="field">
+        <span>品牌、型號或色號</span>
+        <input className="input" placeholder="例：冠軍 60x60 霧面灰" value={input.spec} onChange={(e) => set({ spec: e.target.value })} />
+      </label>
+      <label className="field">
+        <span>備註（選填）</span>
+        <input className="input" placeholder="例：貼法 1/3 錯縫、填縫劑淺灰" value={input.note} onChange={(e) => set({ note: e.target.value })} />
+      </label>
+      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} />
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onCancel}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy || !input.item.trim() || !input.spec.trim()}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+type RowProps = { caseId: number; selection: Selection; run: Run }
+
+function SelectionRow({ caseId, selection, run }: RowProps) {
+  const [editing, setEditing] = useState(false)
+  const confirmed = selection.status === 'confirmed'
+
+  if (editing) {
+    return (
+      <li className="group__item">
+        <SelectionForm
+          caseId={caseId}
+          initial={selection}
+          submitLabel="儲存"
+          onCancel={() => setEditing(false)}
+          onSubmit={async (input) => {
+            if (await run(() => api.updateSelection(selection.id, input))) {
+              setEditing(false)
+            }
+          }}
+        />
+      </li>
+    )
+  }
+
+  const title = [selection.location, selection.item].filter(Boolean).join('・')
+  return (
+    <li className="group__item">
+      <div className="row">
+        <span className="group__title">{title}</span>
+        <span className={`badge ${confirmed ? 'badge--paid' : 'badge--warning'}`}>{confirmed ? '業主已確認' : '待確認'}</span>
+      </div>
+      <p>{selection.spec}</p>
+      {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
+      {selection.photoIds.length > 0 && (
+        <div className="photo-grid">
+          {selection.photoIds.map((id) => (
+            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+              <img src={thumbUrl(photoUrl(id))} alt={`${title} 樣品照片`} loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
+      {confirmed && selection.confirmedAt && (
+        <p className="hint">
+          {selection.confirmedBy} 於 {formatDateTime(selection.confirmedAt)} 確認
+        </p>
+      )}
+      {!confirmed && (
+        <div className="button-row">
+          <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
+            編輯
+          </button>
+          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteSelection(selection.id))}>
+            刪除
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+export default SelectionsTab

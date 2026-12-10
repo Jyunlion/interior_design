@@ -1,0 +1,66 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+func (a *api) registerSelections(mux *http.ServeMux) {
+	routes := map[string]http.HandlerFunc{
+		"GET /api/cases/{id}/selections":  a.listSelections,
+		"POST /api/cases/{id}/selections": a.createSelection,
+		"PUT /api/selections/{id}":        a.updateSelection,
+		"DELETE /api/selections/{id}":     a.deleteSelection,
+	}
+	for pattern, handler := range routes {
+		mux.HandleFunc(pattern, a.requireDesigner(handler))
+	}
+}
+
+func (a *api) listSelections(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	selections, err := a.store.ListSelections(r.Context(), id)
+	respond(w, http.StatusOK, selections, err)
+}
+
+func (a *api) createSelection(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	selection, err := a.store.CreateSelection(r.Context(), id, input)
+	respond(w, http.StatusCreated, selection, err)
+}
+
+func (a *api) updateSelection(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	selection, err := a.store.UpdateSelection(r.Context(), id, input)
+	respond(w, http.StatusOK, selection, err)
+}
+
+func (a *api) deleteSelection(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteSelection(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -11,6 +11,7 @@ export type CaseTabKey = (typeof caseTabs)[number]['key']
 export const siteViews = [
   { key: 'logs', label: '施工日誌' },
   { key: 'schedule', label: '工班排程' },
+  { key: 'selections', label: '選材' },
 ] as const
 
 export type SiteView = (typeof siteViews)[number]['key']
