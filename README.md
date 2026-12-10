@@ -142,4 +142,12 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 ## AI 協作
 
-本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本，Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。執行 `.agents/doctor.sh` 可檢查設定是否完整。
+本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本（來源 repo：`Jyunlion/project-template`），Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。執行 `.agents/doctor.sh` 可檢查設定是否完整。
+
+| 模式 | 怎麼啟動 | AI 會做到哪 |
+|------|----------|-------------|
+| 全授權（本專案預設） | 直接交代任務 | 照建議處理決策，開 PR 到 `develop`，CI 通過後自行合併 |
+| 參與 | 說「我要看計畫」 | 計畫完成與交付前停下來讓你確認 |
+| 自主開發 | 說「開始自主開發」，說「結束」收尾 | 自己規劃功能、一輪輪開發並合併到 `develop`，收尾時開 `develop` → `main` 的 PR |
+
+不論哪種模式，部署（合併到 `main`）、動到正式資料、花錢、建立金鑰都要你核准。實作計畫與決策紀錄在 [docs/plans/](docs/plans/)。

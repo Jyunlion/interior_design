@@ -16,7 +16,7 @@ only point here. Keep it short: every line costs context in every session.
 | Purpose   | Command |
 |-----------|---------|
 | Install   | `cd backend && go mod download` · `cd frontend && npm ci` |
-| Dev/run   | `docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=dev postgres:17-alpine` · `cd backend && DATABASE_URL=postgres://postgres:dev@localhost:5432/postgres?sslmode=disable DESIGNER_PASSWORD=dev go run ./cmd/server` (env: `DATABASE_URL` required, `ADDR` or `PORT` default `:8080`, `PHOTO_BUCKET` stores photos in GCS else `DATA_DIR/uploads` (default `./data`), `DESIGNER_PASSWORD` required for login, `COOKIE_SECURE=true` behind HTTPS, `STATIC_DIR` serves the built frontend, `GEMINI_API_KEY` (preferred) or `ANTHROPIC_API_KEY` + optional `DIGEST_MODEL` enable AI LINE digests (plain fallback without key), `JOB_TOKEN` enables `POST /api/jobs/daily-digest`) · `cd frontend && npm run dev` (proxies `/api` to 8080) |
+| Dev/run   | `docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=dev postgres:17-alpine` · `cd backend && DATABASE_URL=postgres://postgres:dev@localhost:5432/postgres?sslmode=disable DESIGNER_PASSWORD=dev go run ./cmd/server` (all env vars: README 「部署與設定」 table) · `cd frontend && npm run dev` (proxies `/api` to 8080) |
 | Test      | `cd backend && TEST_DATABASE_URL=<postgres url> go test ./...` (DB tests skip without it; CI sets it) · `cd frontend && npm test` |
 | Lint      | `cd backend && golangci-lint run ./...` · `cd frontend && npm run lint` |
 | Typecheck | `cd backend && go vet ./...` · `cd frontend && npm run typecheck` |
