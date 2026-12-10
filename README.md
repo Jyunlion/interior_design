@@ -82,17 +82,26 @@
    done
    gcloud iam service-accounts add-iam-policy-binding "app-runtime@$PROJECT_ID.iam.gserviceaccount.com" --member="serviceAccount:github-deploy@$PROJECT_ID.iam.gserviceaccount.com" --role=roles/iam.serviceAccountUser
    gcloud iam service-accounts keys create key.json --iam-account="github-deploy@$PROJECT_ID.iam.gserviceaccount.com"
-   cat key.json
+   base64 -w0 key.json; echo
+   rm key.json
    ```
 
 4. 到 GitHub repo 的 Settings → Secrets and variables → Actions，新增四個 repository secret：
    - `GCP_PROJECT_ID`：專案 ID
-   - `GCP_SA_KEY`：上一步 `cat key.json` 印出的整段 JSON（貼完後在 Cloud Shell 執行 `rm key.json`）
+   - `GCP_SA_KEY`：上一步最後印出的那一長串英數字（一整行，從頭複製到尾，不要包含指令提示字元）
    - `DATABASE_URL`：Neon 的連線字串
    - `DESIGNER_PASSWORD`：設計師登入密碼（建議 12 字以上）
 5. 到 Actions → Deploy → Run workflow，跑完後在該次執行的 Summary 會看到網址（`https://interior-design-....run.app`）。
 
 要改密碼：更新 `DESIGNER_PASSWORD` secret，再手動執行一次 Deploy。
+
+要重新產生部署金鑰（例如 `GCP_SA_KEY` 貼錯）：在 Cloud Shell 執行下面三行，把印出的一整行貼到 `GCP_SA_KEY`。
+
+```bash
+gcloud iam service-accounts keys create key.json --iam-account="github-deploy@$(gcloud config get-value project).iam.gserviceaccount.com"
+base64 -w0 key.json; echo
+rm key.json
+```
 
 備份：Neon 免費方案可還原到 1 天內任一時間點；要自己留一份，可在電腦上執行 `pg_dump "<DATABASE_URL>" > backup.sql`。照片在 Cloud Storage，可用 `gcloud storage cp -r gs://<專案ID>-photos ./photos` 下載。
 
