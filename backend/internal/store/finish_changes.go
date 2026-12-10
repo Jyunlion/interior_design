@@ -64,3 +64,41 @@ func (s *Store) ListFinishChanges(ctx context.Context, caseID int64) ([]FinishCh
 	}
 	return changes, nil
 }
+
+const maxChangeOrderExtraDays = 365
+
+func (s *Store) extendFinishForChangeOrder(ctx context.Context, tx *Tx, caseID, orderID int64) error {
+	var number int64
+	var title, finishOn string
+	var extraDays int
+	err := tx.QueryRowContext(ctx,
+		`SELECT o.number, o.title, o.extra_days, c.finish_on FROM change_orders o JOIN cases c ON c.id = o.case_id WHERE o.id = ?`, orderID).
+		Scan(&number, &title, &extraDays, &finishOn)
+	if err != nil {
+		return notFoundIfNoRows(err)
+	}
+	if extraDays == 0 || finishOn == "" {
+		return nil
+	}
+	finish, err := time.Parse(time.DateOnly, finishOn)
+	if err != nil {
+		return fmt.Errorf("parse finish date: %w", err)
+	}
+	toOn := finish.AddDate(0, 0, extraDays).Format(time.DateOnly)
+	reason := fmt.Sprintf("變更單 #%d %s：業主同意工期增加 %d 天", number, truncateRunes(title, 100), extraDays)
+	if err := s.recordFinishChange(ctx, tx, caseID, toOn, reason); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE cases SET finish_on = ? WHERE id = ?`, toOn, caseID); err != nil {
+		return fmt.Errorf("extend finish date: %w", err)
+	}
+	return nil
+}
+
+func truncateRunes(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit]) + "…"
+}

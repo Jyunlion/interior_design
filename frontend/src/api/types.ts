@@ -119,6 +119,7 @@ export type ChangeOrder = {
   shareToken: string
   createdAt: string
   signed: boolean
+  extraDays: number
 }
 
 export type ChangeOrderInput = {
@@ -126,6 +127,7 @@ export type ChangeOrderInput = {
   reason: string
   items: LineItem[]
   photoIds: number[]
+  extraDays: number
 }
 
 export type PaymentStatus = 'pending' | 'requested' | 'overdue' | 'paid'

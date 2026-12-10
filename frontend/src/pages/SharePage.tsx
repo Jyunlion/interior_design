@@ -58,7 +58,7 @@ function SharePage() {
       </header>
       {view.kind === 'quote' && view.quote && <QuoteView token={token} view={view} onUpdated={setView} />}
       {view.kind === 'change_order' && view.changeOrder && (
-        <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} onUpdated={setView} />
+        <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} onUpdated={setView} />
       )}
       {view.kind === 'payment' && view.payment && <PaymentView payment={view.payment} caseInfo={view.case} studio={view.studio} />}
       {view.kind === 'progress' && view.progress && <ProgressView token={token} progress={view.progress} onUpdated={setView} />}

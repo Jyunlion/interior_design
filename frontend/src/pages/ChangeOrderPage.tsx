@@ -32,6 +32,7 @@ function ChangeOrderPage() {
   const [reason, setReason] = useState(lineDraft?.reason ?? restored?.reason ?? '')
   const [drafts, setDrafts] = useState<DraftItem[]>(() => restored?.drafts ?? [blankItem()])
   const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
+  const [extraDays, setExtraDays] = useState(restored?.extraDays ?? '')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -48,6 +49,7 @@ function ChangeOrderPage() {
         setReason(loaded.reason)
         setDrafts(toDraftItems(loaded.items))
         setPhotoIds(loaded.photoIds)
+        setExtraDays(loaded.extraDays > 0 ? String(loaded.extraDays) : '')
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [orderId])
@@ -57,11 +59,11 @@ function ChangeOrderPage() {
       return
     }
     if (orderId === null) {
-      saveLocalChangeOrder(caseId, { title, reason, drafts, photoIds })
+      saveLocalChangeOrder(caseId, { title, reason, drafts, photoIds, extraDays })
     } else {
       clearLocalChangeOrder(caseId)
     }
-  }, [startsNew, caseId, orderId, title, reason, drafts, photoIds])
+  }, [startsNew, caseId, orderId, title, reason, drafts, photoIds, extraDays])
 
   function discardRestored() {
     setRestored(null)
@@ -69,6 +71,7 @@ function ChangeOrderPage() {
     setReason('')
     setDrafts([blankItem()])
     setPhotoIds([])
+    setExtraDays('')
   }
 
   useEffect(() => {
@@ -78,6 +81,11 @@ function ChangeOrderPage() {
   }, [caseId])
 
   function buildInput(): ChangeOrderInput | null {
+    const days = extraDays.trim() === '' ? 0 : Number(extraDays)
+    if (!Number.isInteger(days) || days < 0 || days > 365) {
+      setError('工期增加天數請填 0 到 365 的整數')
+      return null
+    }
     const { items, error: conversionError } = toLineItems(drafts)
     if (conversionError) {
       setError(conversionError)
@@ -87,7 +95,7 @@ function ChangeOrderPage() {
       setError('請填寫變更單標題')
       return null
     }
-    return { title: title.trim(), reason: reason.trim(), items, photoIds }
+    return { title: title.trim(), reason: reason.trim(), items, photoIds, extraDays: days }
   }
 
   async function save(): Promise<ChangeOrder | null> {
@@ -180,6 +188,11 @@ function ChangeOrderPage() {
             <span>原因說明</span>
             <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
+          <label className="field">
+            <span>工期增加（天，選填）</span>
+            <input className="input" inputMode="numeric" placeholder="0" value={extraDays} onChange={(e) => setExtraDays(e.target.value)} />
+          </label>
+          {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延並記進工期調整紀錄。</p>}
           <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction />
           <h2>現場照片</h2>
           <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
@@ -190,6 +203,7 @@ function ChangeOrderPage() {
           <div className="stack">
             <h2>{order.title}</h2>
             {order.reason && <p className="pre-wrap">{order.reason}</p>}
+            {order.extraDays > 0 && <p>工期增加 {order.extraDays} 天</p>}
             <ItemsTable items={order.items} total={order.total} />
             <div className="photo-grid">
               {order.photoIds.map((id) => (

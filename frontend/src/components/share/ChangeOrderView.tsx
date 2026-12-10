@@ -7,6 +7,8 @@ import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
+import { formatPlanDay } from '../../lib/plannedDates.ts'
+import { addDays } from '../../lib/schedule.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -46,7 +48,19 @@ function ContractImpact({ order, contract }: { order: ChangeOrder; contract: Con
   )
 }
 
-function ChangeOrderView({ token, order, contract, onUpdated }: UpdateProps & { order: ChangeOrder; contract?: ContractBeside }) {
+function ScheduleImpact({ order, finishOn }: { order: ChangeOrder; finishOn?: string }) {
+  if (order.extraDays <= 0 || order.status === 'rejected') {
+    return null
+  }
+  const after = finishOn && order.status === 'sent' ? `，同意後預計完工日延到 ${formatPlanDay(addDays(finishOn, order.extraDays))}` : ''
+  return (
+    <p className="notice">
+      工期增加 {order.extraDays} 天{after}
+    </p>
+  )
+}
+
+function ChangeOrderView({ token, order, contract, finishOn, onUpdated }: UpdateProps & { order: ChangeOrder; contract?: ContractBeside; finishOn?: string }) {
   const [rejecting, setRejecting] = useState(false)
   const [name, setName] = useState('')
   const [reason, setReason] = useState('')
@@ -73,6 +87,7 @@ function ChangeOrderView({ token, order, contract, onUpdated }: UpdateProps & { 
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
       <ItemsTable items={order.items} total={order.total} />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
+      <ScheduleImpact order={order} finishOn={finishOn} />
       <div className="photo-grid">
         {order.photoIds.map((id) => (
           <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
