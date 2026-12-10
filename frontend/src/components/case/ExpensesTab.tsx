@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Expense, ExpenseInput } from '../../api/types.ts'
 import { grossMargin, totalsByPayee } from '../../lib/expenses.ts'
-import { parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 
@@ -43,6 +43,7 @@ function ExpensesTab({ caseData, onChanged }: Props) {
 
   const { contractTotal, paidTotal } = caseData.summary
   const expenseTotal = expenses.reduce((sum, e) => sum + e.amount, 0)
+  const unpaidTotal = expenses.filter((e) => !e.paid).reduce((sum, e) => sum + e.amount, 0)
   const margin = grossMargin(contractTotal, expenseTotal)
   const payees = totalsByPayee(expenses)
 
@@ -69,6 +70,14 @@ function ExpensesTab({ caseData, onChanged }: Props) {
             <Money amount={expenseTotal} />
           </dd>
         </div>
+        {unpaidTotal > 0 && (
+          <div>
+            <dt>其中還沒付</dt>
+            <dd>
+              <Money amount={unpaidTotal} />
+            </dd>
+          </div>
+        )}
         <div className="figure-list__total">
           <dt>毛利{margin.percent !== null && `（${margin.percent}%）`}</dt>
           <dd>
@@ -122,7 +131,7 @@ function ExpensesTab({ caseData, onChanged }: Props) {
   )
 }
 
-const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '' })
+const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true })
 
 type FormProps = {
   initial?: ExpenseInput
@@ -181,6 +190,10 @@ function ExpenseForm({ initial, payees, submitLabel, onSubmit, onCancel }: FormP
         <span>備註（選填）</span>
         <input className="input" placeholder="例：配管工資、第二批磁磚" value={input.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
+      <label className="checkbox">
+        <input type="checkbox" checked={!input.paid} onChange={(e) => set({ paid: !e.target.checked })} />
+        還沒付（師傅請款了但還沒匯，記成應付）
+      </label>
       <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
@@ -218,14 +231,27 @@ function ExpenseRow({ expense, payees, run }: { expense: Expense; payees: string
   return (
     <li className="group__item">
       <div className="row">
-        <span className="group__title">{[expense.payee, expense.trade].filter(Boolean).join('・')}</span>
+        <span className="group__title">
+          {[expense.payee, expense.trade].filter(Boolean).join('・')}
+          {!expense.paid && (
+            <>
+              {' '}
+              <span className="badge badge--warning">未付</span>
+            </>
+          )}
+        </span>
         <Money amount={expense.amount} />
       </div>
       <span className="muted">
-        {expense.spentOn.replaceAll('-', '/')}
+        {formatDate(expense.spentOn)}
         {expense.note && `，${expense.note}`}
       </span>
       <div className="button-row">
+        {!expense.paid && (
+          <button type="button" className="button button--primary button--small" onClick={() => run(() => api.updateExpense(expense.id, { ...expense, paid: true }))}>
+            標記已付
+          </button>
+        )}
         <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
           編輯
         </button>

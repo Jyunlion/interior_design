@@ -22,13 +22,13 @@ func TestDesignerTracksCaseExpenses(t *testing.T) {
 
 	var crew store.Expense
 	tc.do(http.MethodPost, listPath, store.ExpenseInput{SpentOn: "2026-12-01", Payee: " 阿明 ", Trade: "水電", Amount: 45000, Note: "配管工資"}, http.StatusCreated, &crew)
-	if crew.Payee != "阿明" || crew.Amount != 45000 {
+	if crew.Payee != "阿明" || crew.Amount != 45000 || crew.Paid {
 		t.Fatalf("created = %+v", crew)
 	}
 	var tiles store.Expense
 	tc.do(http.MethodPost, listPath, store.ExpenseInput{SpentOn: "2026-12-05", Payee: "冠軍建材", Trade: "泥作", Amount: 38000}, http.StatusCreated, &tiles)
-	tc.do(http.MethodPut, fmt.Sprintf("/api/expenses/%d", crew.ID), store.ExpenseInput{SpentOn: "2026-12-02", Payee: "阿明", Trade: "水電", Amount: 48000}, http.StatusOK, &crew)
-	if crew.Amount != 48000 || crew.SpentOn != "2026-12-02" {
+	tc.do(http.MethodPut, fmt.Sprintf("/api/expenses/%d", crew.ID), store.ExpenseInput{SpentOn: "2026-12-02", Payee: "阿明", Trade: "水電", Amount: 48000, Paid: true}, http.StatusOK, &crew)
+	if crew.Amount != 48000 || crew.SpentOn != "2026-12-02" || !crew.Paid {
 		t.Fatalf("updated = %+v", crew)
 	}
 

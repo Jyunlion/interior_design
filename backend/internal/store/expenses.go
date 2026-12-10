@@ -13,6 +13,7 @@ type ExpenseInput struct {
 	Trade   string `json:"trade"`
 	Amount  int64  `json:"amount"`
 	Note    string `json:"note"`
+	Paid    bool   `json:"paid"`
 }
 
 type Expense struct {
@@ -39,15 +40,17 @@ func (input ExpenseInput) normalized() (ExpenseInput, error) {
 	return input, nil
 }
 
-const expenseColumns = `id, case_id, spent_on, payee, trade, amount, note, created_at`
+const expenseColumns = `id, case_id, spent_on, payee, trade, amount, note, paid, created_at`
 
 func scanExpense(row interface{ Scan(...any) error }) (Expense, error) {
 	var expense Expense
 	var createdAt string
-	err := row.Scan(&expense.ID, &expense.CaseID, &expense.SpentOn, &expense.Payee, &expense.Trade, &expense.Amount, &expense.Note, &createdAt)
+	var paid int
+	err := row.Scan(&expense.ID, &expense.CaseID, &expense.SpentOn, &expense.Payee, &expense.Trade, &expense.Amount, &expense.Note, &paid, &createdAt)
 	if err != nil {
 		return Expense{}, err
 	}
+	expense.Paid = paid == 1
 	expense.CreatedAt = mustParseTime(createdAt)
 	return expense, nil
 }
@@ -96,8 +99,8 @@ func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseIn
 		}
 		now := s.timestamp()
 		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, now).Scan(&id); err != nil {
+			`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, paid, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), now).Scan(&id); err != nil {
 			return fmt.Errorf("insert expense: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -119,8 +122,8 @@ func (s *Store) UpdateExpense(ctx context.Context, id int64, input ExpenseInput)
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE case_expenses SET spent_on = ?, payee = ?, trade = ?, amount = ?, note = ? WHERE id = ?`,
-			input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, id); err != nil {
+			`UPDATE case_expenses SET spent_on = ?, payee = ?, trade = ?, amount = ?, note = ?, paid = ? WHERE id = ?`,
+			input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), id); err != nil {
 			return fmt.Errorf("update expense: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())

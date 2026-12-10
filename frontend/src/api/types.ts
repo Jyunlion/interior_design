@@ -323,6 +323,8 @@ export type Collection = {
   paidAt: string
 }
 
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string }
+
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; expenseTotal: number }
 
 export type ReceivablesOverview = {
@@ -335,6 +337,7 @@ export type ReceivablesOverview = {
   spentThisMonth: number
   spentLastMonth: number
   margins: CaseMargin[]
+  payables: Payable[]
   receivables: Receivable[]
   collections: Collection[]
 }
@@ -362,6 +365,7 @@ export type ExpenseInput = {
   trade: string
   amount: number
   note: string
+  paid: boolean
 }
 
 export type Expense = ExpenseInput & {

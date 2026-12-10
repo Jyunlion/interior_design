@@ -29,6 +29,16 @@ type Collection struct {
 	PaidAt      time.Time `json:"paidAt"`
 }
 
+type Payable struct {
+	ExpenseID int64  `json:"expenseId"`
+	CaseID    int64  `json:"caseId"`
+	CaseName  string `json:"caseName"`
+	Payee     string `json:"payee"`
+	Trade     string `json:"trade"`
+	Amount    int64  `json:"amount"`
+	SpentOn   string `json:"spentOn"`
+}
+
 type CaseMargin struct {
 	CaseID        int64  `json:"caseId"`
 	CaseName      string `json:"caseName"`
@@ -45,6 +55,7 @@ type ReceivablesOverview struct {
 	Unbilled           int64        `json:"unbilled"`
 	SpentThisMonth     int64        `json:"spentThisMonth"`
 	SpentLastMonth     int64        `json:"spentLastMonth"`
+	Payables           []Payable    `json:"payables"`
 	Margins            []CaseMargin `json:"margins"`
 	Receivables        []Receivable `json:"receivables"`
 	Collections        []Collection `json:"collections"`
@@ -86,6 +97,9 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		return ReceivablesOverview{}, err
 	}
 	if overview.SpentLastMonth, err = s.spentBetween(ctx, thisMonth.AddDate(0, -1, 0), thisMonth); err != nil {
+		return ReceivablesOverview{}, err
+	}
+	if overview.Payables, err = s.listPayables(ctx); err != nil {
 		return ReceivablesOverview{}, err
 	}
 	overview.Margins, err = s.caseMargins(ctx)
@@ -169,12 +183,36 @@ func (s *Store) collectedBetween(ctx context.Context, from, to time.Time) (int64
 func (s *Store) spentBetween(ctx context.Context, from, to time.Time) (int64, error) {
 	var total int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(amount), 0) FROM case_expenses WHERE spent_on >= ? AND spent_on < ?`,
+		`SELECT COALESCE(SUM(amount), 0) FROM case_expenses WHERE paid = 1 AND spent_on >= ? AND spent_on < ?`,
 		from.Format(time.DateOnly), to.Format(time.DateOnly)).Scan(&total)
 	if err != nil {
 		return 0, fmt.Errorf("sum expenses: %w", err)
 	}
 	return total, nil
+}
+
+func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 WHERE e.paid = 0
+		 ORDER BY e.spent_on, e.id`)
+	if err != nil {
+		return nil, fmt.Errorf("list payables: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	payables := []Payable{}
+	for rows.Next() {
+		var p Payable
+		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn); err != nil {
+			return nil, fmt.Errorf("scan payable: %w", err)
+		}
+		payables = append(payables, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate payables: %w", err)
+	}
+	return payables, nil
 }
 
 func (s *Store) caseMargins(ctx context.Context) ([]CaseMargin, error) {

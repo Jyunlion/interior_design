@@ -13,11 +13,11 @@ describe('ExpensesTab', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('records an expense and shows the margin', async () => {
-    let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', createdAt: '' }]
+    let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, createdAt: '' }]
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
-        expect(body).toMatchObject({ payee: '冠軍建材', amount: 60000, trade: '', note: '' })
+        expect(body).toMatchObject({ payee: '冠軍建材', amount: 60000, trade: '', note: '', paid: false })
         const created = { ...body, id: 2, caseId: 7, createdAt: '' }
         list = [created, ...list]
         return Promise.resolve(jsonResponse(created, 201))
@@ -35,9 +35,12 @@ describe('ExpensesTab', () => {
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '0' } })
     expect(screen.getByRole('alert').textContent).toContain('大於 0')
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '60,000' } })
+    fireEvent.click(screen.getByLabelText(/還沒付/))
     fireEvent.click(screen.getByRole('button', { name: '記下支出' }))
 
     expect(await within(figures).findByText('毛利（40%）')).toBeTruthy()
     expect(screen.getByRole('heading', { name: '依對象小計' })).toBeTruthy()
+    expect(within(figures).getByText('其中還沒付')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '標記已付' })).toBeTruthy()
   })
 })
