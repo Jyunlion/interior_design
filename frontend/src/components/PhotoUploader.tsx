@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react'
 import { api, errorMessage, photoUrl } from '../api/client.ts'
 import ErrorText from './ErrorText.tsx'
+import { shrinkPhoto } from '../lib/photoResize.ts'
 
 type Props = {
   caseId: number
@@ -24,7 +25,7 @@ function PhotoUploader({ caseId, photoIds, onChange, disabled = false }: Props) 
     const uploaded: number[] = []
     try {
       for (const file of files) {
-        const photo = await api.uploadPhoto(caseId, file)
+        const photo = await api.uploadPhoto(caseId, await shrinkPhoto(file))
         uploaded.push(photo.id)
       }
     } catch (failure) {
