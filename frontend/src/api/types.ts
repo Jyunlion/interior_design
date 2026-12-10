@@ -323,7 +323,17 @@ export type ShareCrew = {
   note: string
   confirmedAt: string | null
   confirmedBy: string
+  doneAt: string | null
+  doneBy: string
+  doneNote: string
+  photoIds: number[]
   drawings: CaseDocument[]
+}
+
+export type CrewDoneInput = {
+  name: string
+  note: string
+  photoIds: number[]
 }
 
 export type Studio = {
@@ -414,9 +424,13 @@ export type CrewAssignment = CrewAssignmentInput & {
   caseAddress: string
   confirmedAt: string | null
   confirmedBy: string
+  doneAt: string | null
+  doneBy: string
+  doneNote: string
+  photoIds: number[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done'
 
 export type Activity = {
   kind: ActivityKind

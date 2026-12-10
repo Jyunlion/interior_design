@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Crew, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
 import { bookingConflicts, bookingRange, conflictNotice, crewAutofill, crewOptions, knownTrades } from '../../lib/crews.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
@@ -207,7 +207,13 @@ function expenseLink(assignment: CrewAssignment): string {
   return `/cases/${assignment.caseId}?${params.toString()}`
 }
 
-function crewStatus(assignment: CrewAssignment, findOpen: FindOpen): string {
+function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolean): string {
+  if (assignment.doneAt) {
+    return `${assignment.doneBy} ${formatShortDateTime(assignment.doneAt)} 回報完工`
+  }
+  if (past) {
+    return ''
+  }
   if (assignment.confirmedAt) {
     return `${assignment.confirmedBy} ${formatShortDateTime(assignment.confirmedAt)} 確認可以進場`
   }
@@ -218,7 +224,7 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen): string {
 function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
-  const status = past ? '' : crewStatus(assignment, findOpen)
+  const status = crewStatus(assignment, findOpen, past)
 
   if (editing) {
     return (
@@ -251,7 +257,17 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
-      {status && <p className={assignment.confirmedAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
+      {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
+      {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
+      {assignment.photoIds.length > 0 && (
+        <div className="photo-grid">
+          {assignment.photoIds.map((id) => (
+            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+              <img src={thumbUrl(photoUrl(id))} alt={`${assignment.trade}完工照片`} loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
       <div className="button-row">
         {!past && !linkToken && (
           <button

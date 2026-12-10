@@ -80,6 +80,8 @@ var messages = map[string]string{
 	"repair description is required":                          "請說明要修理的狀況",
 	"repair text is too long":                                 "內容太長，請精簡到 1000 字以內",
 	"too many repair photos":                                  "照片最多 5 張",
+	"too many crew photos":                                    "完工照片最多 10 張",
+	"note is too long":                                        "說明請在 500 字以內",
 	"too many open repairs":                                   "目前還有很多報修尚未處理，請直接 LINE 聯絡設計師",
 	"unknown document category":                               "檔案類別不正確",
 	"unsupported document type":                               "只能上傳 PDF 或圖片（JPG、PNG、WebP）",

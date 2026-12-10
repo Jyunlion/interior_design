@@ -5,7 +5,7 @@ import type { CrewAssignment } from '../api/types.ts'
 import UpcomingCrews from './UpcomingCrews.tsx'
 
 function assignment(id: number, trade: string, startsOn: string, endsOn: string): CrewAssignment {
-  return { id, caseId: 1, caseName: '王宅', caseAddress: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '', confirmedAt: null, confirmedBy: '' }
+  return { id, caseId: 1, caseName: '王宅', caseAddress: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [] }
 }
 
 describe('UpcomingCrews', () => {

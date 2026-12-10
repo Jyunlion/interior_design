@@ -1,0 +1,66 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+func (a *api) registerCrewShare(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/share/{token}/crew-photos", a.uploadCrewPhoto)
+	mux.HandleFunc("POST /api/share/{token}/done", a.reportCrewDone)
+}
+
+func (a *api) crewAssignment(w http.ResponseWriter, r *http.Request) (store.ShareLink, store.CrewAssignment, bool) {
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return link, store.CrewAssignment{}, false
+	}
+	if link.Kind != store.ShareCrew {
+		writeError(w, http.StatusBadRequest, "not_crew", "這個連結不能回報完工")
+		return link, store.CrewAssignment{}, false
+	}
+	assignment, err := a.store.GetCrewAssignment(r.Context(), link.TargetID)
+	if err != nil {
+		writeStoreError(w, err)
+		return link, store.CrewAssignment{}, false
+	}
+	return link, assignment, true
+}
+
+func (a *api) uploadCrewPhoto(w http.ResponseWriter, r *http.Request) {
+	_, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
+	file, header, err := r.FormFile("photo")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid", "請選擇照片（15 MB 以內）")
+		return
+	}
+	defer func() { _ = file.Close() }()
+	photo, err := a.store.SaveCrewPhoto(r.Context(), assignment, header.Header.Get("Content-Type"), file)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int64{"id": photo.ID})
+}
+
+func (a *api) reportCrewDone(w http.ResponseWriter, r *http.Request) {
+	link, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	var input store.CrewDoneInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if _, err := a.store.ReportCrewDone(r.Context(), assignment.ID, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}

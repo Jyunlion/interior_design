@@ -3,6 +3,7 @@ import type { ShareCrew } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import CrewDone from './CrewDone.tsx'
 import DocumentList from './DocumentList.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -41,11 +42,12 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
       ) : (
         <p className="muted">設計師還沒放上施工圖，需要的話請直接 LINE 詢問。</p>
       )}
-      {crew.confirmedAt ? (
+      {crew.confirmedAt && !crew.doneAt && (
         <p className="notice">
           {crew.confirmedBy} 已於 {formatDateTime(crew.confirmedAt)} 確認可以進場
         </p>
-      ) : (
+      )}
+      {!crew.confirmedAt && !crew.doneAt && (
         <ConfirmForm
           label="確認可以進場"
           hint="日期排不過來請直接 LINE 告訴設計師；設計師改了日期會再傳一次。"
@@ -53,6 +55,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
           onUpdated={onUpdated}
         />
       )}
+      <CrewDone token={token} crew={crew} onUpdated={onUpdated} />
     </section>
   )
 }

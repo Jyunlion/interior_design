@@ -12,6 +12,7 @@ const verbs: Record<ActivityKind, string> = {
   selections_confirmed: '確認了',
   repair_reported: '回報了',
   meeting_confirmed: '確認了',
+  crew_done: '回報',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -22,6 +23,7 @@ const tabs: Record<ActivityKind, string> = {
   selections_confirmed: 'selections',
   repair_reported: 'punch',
   meeting_confirmed: 'meetings',
+  crew_done: 'schedule',
 }
 
 const shownCount = 5
@@ -40,9 +42,9 @@ function RecentActivity() {
     return null
   }
   return (
-    <section className="stack" aria-label="業主最近的回覆">
+    <section className="stack" aria-label="業主與師傅最近的回覆">
       <h2 className="section-title">
-        業主最近的回覆 <span className="muted">14 天內</span>
+        業主與師傅最近的回覆 <span className="muted">14 天內</span>
       </h2>
       <ul className="group">
         {activities.slice(0, shownCount).map((activity) => (
@@ -52,7 +54,7 @@ function RecentActivity() {
                 <span className={activity.kind === 'change_order_rejected' ? 'group__title text-danger' : 'group__title'}>
                   {activity.by} {verbs[activity.kind]} {activity.title}
                 </span>
-                {activity.detail && <span className="muted">原因：{activity.detail}</span>}
+                {activity.detail && <span className="muted">{activity.kind === 'crew_done' ? '說明' : '原因'}：{activity.detail}</span>}
                 <span className="muted">
                   {activity.caseName}・{formatDateTime(activity.at)}
                 </span>

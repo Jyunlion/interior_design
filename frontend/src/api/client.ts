@@ -1,4 +1,5 @@
 import type {
+  CrewDoneInput,
   BackupStatus,
   FinishChange,
   Activity,
@@ -43,7 +44,7 @@ import type {
   SiteLogInput,
   Studio,
 } from './types.ts'
-import { catalogInput, crewAssignmentInput, expenseInput, meetingInput, punchItemInput, repairInput, selectionInput, todoInput } from './inputs.ts'
+import { catalogInput, crewAssignmentInput, crewDoneInput, expenseInput, meetingInput, punchItemInput, repairInput, selectionInput, todoInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -222,6 +223,13 @@ export const api = {
     form.append('photo', file)
     return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/photos`, form)
   },
+  uploadCrewPhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/crew-photos`, form)
+  },
+  reportCrewDone: (token: string, input: CrewDoneInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
   reportRepair: (token: string, input: RepairInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>
