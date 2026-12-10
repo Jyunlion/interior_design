@@ -6,14 +6,14 @@ import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 
-type Props = { caseData: Case; onChanged: () => void }
+type Props = { caseData: Case; onChanged: () => void; prefill?: Pick<ExpenseInput, 'payee' | 'trade'> }
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
-function ExpensesTab({ caseData, onChanged }: Props) {
+function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(Boolean(prefill))
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
@@ -87,6 +87,7 @@ function ExpensesTab({ caseData, onChanged }: Props) {
       </dl>
       {adding ? (
         <ExpenseForm
+          initial={prefill && { ...emptyInput(), ...prefill }}
           payees={payees.map((p) => p.payee)}
           submitLabel="記下支出"
           onCancel={() => setAdding(false)}
@@ -143,7 +144,7 @@ type FormProps = {
 
 function ExpenseForm({ initial, payees, submitLabel, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState<ExpenseInput>(initial ?? emptyInput())
-  const [amount, setAmount] = useState(initial ? String(initial.amount) : '')
+  const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '')
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
   const parsed = parseMoney(amount)

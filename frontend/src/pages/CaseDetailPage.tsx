@@ -23,6 +23,11 @@ function mapUrl(address: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
 }
 
+function expensePrefill(params: URLSearchParams): { payee: string; trade: string } | undefined {
+  const payee = params.get('payee')
+  return payee ? { payee, trade: params.get('trade') ?? '' } : undefined
+}
+
 function tabDot(caseData: Case, key: CaseTabKey): string | null {
   if (key === 'changes' && caseData.summary.pendingChangeTotal !== 0) {
     return 'tabs__dot'
@@ -177,7 +182,9 @@ function CaseDetailPage() {
               </button>
             ))}
           </div>
-          {moneyView === 'payments' ? <PaymentsTab caseData={caseData} onChanged={reload} /> : <ExpensesTab caseData={caseData} onChanged={reload} />}
+          {moneyView === 'payments' ? <PaymentsTab caseData={caseData} onChanged={reload} /> : (
+            <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />
+          )}
         </>
       )}
       {tab === 'site' && (

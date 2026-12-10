@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -125,6 +126,11 @@ type RowProps = {
   run: (action: () => Promise<unknown>) => Promise<boolean>
 }
 
+function expenseLink(assignment: CrewAssignment): string {
+  const params = new URLSearchParams({ tab: 'expenses', payee: assignment.crewName || `${assignment.trade}師傅`, trade: assignment.trade })
+  return `/cases/${assignment.caseId}?${params.toString()}`
+}
+
 function AssignmentRow({ assignment, past, run }: RowProps) {
   const [editing, setEditing] = useState(false)
 
@@ -168,6 +174,9 @@ function AssignmentRow({ assignment, past, run }: RowProps) {
             撥打
           </a>
         )}
+        <Link className="button button--secondary button--small" to={expenseLink(assignment)}>
+          記工資
+        </Link>
         <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
           編輯
         </button>
