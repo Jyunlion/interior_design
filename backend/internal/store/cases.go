@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -77,12 +76,14 @@ func (input CaseInput) normalized() (CaseInput, error) {
 
 const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months`
 
-func scanCase(row interface{ Scan(...any) error }) (Case, error) {
+func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
 	var needsPermit int
 	var createdAt, updatedAt string
 	var archivedAt, acceptedAt sql.NullString
-	err := row.Scan(&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes, &createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths)
+	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes,
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths}
+	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
 		return Case{}, err
 	}
@@ -161,90 +162,70 @@ func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary
 	if archived {
 		filter = `archived_at IS NOT NULL`
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+caseColumns+` FROM cases WHERE `+filter+` ORDER BY updated_at DESC, id DESC`)
+	return s.queryCasesWithSummary(ctx, filter+` ORDER BY updated_at DESC, id DESC`)
+}
+
+func (s *Store) GetCaseWithSummary(ctx context.Context, id int64) (CaseWithSummary, error) {
+	cases, err := s.queryCasesWithSummary(ctx, `id = ?`, id)
+	if err != nil {
+		return CaseWithSummary{}, err
+	}
+	if len(cases) == 0 {
+		return CaseWithSummary{}, ErrNotFound
+	}
+	return cases[0], nil
+}
+
+func (s *Store) CaseSummary(ctx context.Context, caseID int64) (CaseSummary, error) {
+	c, err := s.GetCaseWithSummary(ctx, caseID)
+	return c.Summary, err
+}
+
+const caseSummaryColumns = `
+	COALESCE((SELECT total FROM quotes q WHERE q.case_id = cases.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0),
+	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
+	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
+	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id), 0),
+	(SELECT COUNT(*) FROM payment_milestones m WHERE m.case_id = cases.id AND m.paid_at IS NULL AND m.requested_at < ?),
+	(SELECT COUNT(*) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?) +
+	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status IN (?, ?)) +
+	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END,
+	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?)`
+
+func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
+	now := s.Now()
+	overdueBefore := formatTime(now.Add(-domain.PaymentDueDays * 24 * time.Hour))
+	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
+		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("list cases: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var cases []Case
+	result := []CaseWithSummary{}
 	for rows.Next() {
-		c, err := scanCase(rows)
+		var summary CaseSummary
+		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
+			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
-		c.Warranty = warrantyOf(c, s.Now())
-		cases = append(cases, c)
+		c.Warranty = warrantyOf(c, now)
+		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary)})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate cases: %w", err)
 	}
-	result := make([]CaseWithSummary, 0, len(cases))
-	for _, c := range cases {
-		summary, err := s.CaseSummary(ctx, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, CaseWithSummary{Case: c, Summary: summary})
-	}
 	return result, nil
 }
 
-func (s *Store) GetCaseWithSummary(ctx context.Context, id int64) (CaseWithSummary, error) {
-	c, err := s.GetCase(ctx, id)
-	if err != nil {
-		return CaseWithSummary{}, err
-	}
-	summary, err := s.CaseSummary(ctx, id)
-	if err != nil {
-		return CaseWithSummary{}, err
-	}
-	return CaseWithSummary{Case: c, Summary: summary}, nil
-}
-
-func (s *Store) CaseSummary(ctx context.Context, caseID int64) (CaseSummary, error) {
-	var summary CaseSummary
-	err := s.db.QueryRowContext(ctx,
-		`SELECT total FROM quotes WHERE case_id = ? AND status = ? ORDER BY version DESC LIMIT 1`,
-		caseID, QuoteConfirmed).Scan(&summary.ConfirmedQuoteTotal)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return CaseSummary{}, fmt.Errorf("confirmed quote total: %w", err)
-	}
-	err = s.db.QueryRowContext(ctx,
-		`SELECT
-		   COALESCE(SUM(CASE WHEN status = ? THEN total END), 0),
-		   COALESCE(SUM(CASE WHEN status = ? THEN total END), 0)
-		 FROM change_orders WHERE case_id = ?`,
-		ChangeOrderApproved, ChangeOrderSent, caseID).Scan(&summary.ApprovedChangeTotal, &summary.PendingChangeTotal)
-	if err != nil {
-		return CaseSummary{}, fmt.Errorf("change order totals: %w", err)
-	}
-	err = s.db.QueryRowContext(ctx,
-		`SELECT
-		   (SELECT COUNT(*) FROM quotes WHERE case_id = ? AND status = ?) +
-		   (SELECT COUNT(*) FROM change_orders WHERE case_id = ? AND status IN (?, ?)) +
-		   (SELECT COUNT(*) FROM cases WHERE id = ? AND accepted_at IS NOT NULL),
-		   (SELECT COUNT(*) FROM punch_items WHERE case_id = ? AND status = ?)`,
-		caseID, QuoteConfirmed, caseID, ChangeOrderApproved, ChangeOrderRejected, caseID, caseID, PunchOpen).
-		Scan(&summary.SignedDocumentsCount, &summary.OpenPunchItems)
-	if err != nil {
-		return CaseSummary{}, fmt.Errorf("signed documents count: %w", err)
-	}
+func completeSummary(summary CaseSummary) CaseSummary {
 	summary.ContractTotal = summary.ConfirmedQuoteTotal + summary.ApprovedChangeTotal
 	changeNet := summary.ApprovedChangeTotal + summary.PendingChangeTotal
 	summary.ChangeOrderPercent = domain.ChangeOrderPercent(changeNet, summary.ConfirmedQuoteTotal)
 	summary.ChangeOrderWarning = domain.ExceedsChangeOrderWarning(changeNet, summary.ConfirmedQuoteTotal)
-
-	milestones, err := s.ListPayments(ctx, caseID)
-	if err != nil {
-		return CaseSummary{}, err
-	}
-	for _, milestone := range milestones {
-		summary.PaidTotal += milestone.PaidAmount
-		if milestone.Status == domain.PaymentOverdue {
-			summary.OverduePaymentsCount++
-		}
-	}
-	return summary, nil
+	return summary
 }
 
 func touchCase(ctx context.Context, tx *Tx, caseID int64, now string) error {
