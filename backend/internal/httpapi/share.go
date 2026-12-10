@@ -51,6 +51,7 @@ type shareView struct {
 	Studio      *store.Studio           `json:"studio,omitempty"`
 	Contract    *shareContract          `json:"contract,omitempty"`
 	Document    *store.CaseDocument     `json:"document,omitempty"`
+	Meeting     *store.MeetingNote      `json:"meeting,omitempty"`
 }
 
 type shareContract struct {
@@ -156,6 +157,11 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareDocument:
 		document, err := a.store.LatestDocument(ctx, link.TargetID)
 		view.Document = &document
+		return view, err
+	case store.ShareMeeting:
+		note, err := a.store.GetMeeting(ctx, link.TargetID)
+		note.ShareToken = ""
+		view.Meeting = &note
 		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
@@ -286,6 +292,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		err = a.store.AcceptCase(r.Context(), link.CaseID, by)
 	case store.ShareSelections:
 		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by, request.Choices)
+	case store.ShareMeeting:
+		_, err = a.store.ConfirmMeeting(r.Context(), link.TargetID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return

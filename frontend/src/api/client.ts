@@ -23,6 +23,8 @@ import type {
   Payments,
   CaseDocument,
   LinkOpen,
+  MeetingInput,
+  MeetingNote,
   DocumentUpload,
   Photo,
   PunchItem,
@@ -41,7 +43,7 @@ import type {
   SiteLogInput,
   Studio,
 } from './types.ts'
-import { catalogInput, crewAssignmentInput, expenseInput, punchItemInput, repairInput, selectionInput, todoInput } from './inputs.ts'
+import { catalogInput, crewAssignmentInput, expenseInput, meetingInput, punchItemInput, repairInput, selectionInput, todoInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -160,6 +162,11 @@ export const api = {
     request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
   deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
   acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
+  listMeetings: (caseId: number) => request<MeetingNote[]>('GET', `/cases/${caseId}/meetings`),
+  createMeeting: (caseId: number, input: MeetingInput) => request<MeetingNote>('POST', `/cases/${caseId}/meetings`, meetingInput(input)),
+  updateMeeting: (id: number, input: MeetingInput) => request<MeetingNote>('PUT', `/meetings/${id}`, meetingInput(input)),
+  deleteMeeting: (id: number) => request<void>('DELETE', `/meetings/${id}`),
+  sendMeeting: (id: number) => request<MeetingNote>('POST', `/meetings/${id}/send`),
   listLinkOpens: (caseId: number) => request<LinkOpen[]>('GET', `/cases/${caseId}/link-opens`),
   listDocuments: (caseId: number) => request<CaseDocument[]>('GET', `/cases/${caseId}/documents`),
   uploadDocument: (caseId: number, file: File, input: DocumentUpload) => {

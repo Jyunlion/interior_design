@@ -250,6 +250,36 @@ describe('SharePage', () => {
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/7')
   })
 
+  it('lets the client confirm a meeting note with their name', async () => {
+    const meeting = {
+      id: 1,
+      caseId: 1,
+      heldOn: '2026-12-01',
+      title: '廚房現場討論',
+      attendees: '王先生',
+      body: '1. 廚房改 L 型',
+      status: 'sent' as const,
+      createdAt: '2026-12-01T02:00:00Z',
+      sentAt: '2026-12-01T02:00:00Z',
+      confirmedAt: null,
+      confirmedBy: '',
+      shareToken: '',
+    }
+    const view: ShareView = { kind: 'meeting', case: sentView.case, meeting }
+    const confirmed: ShareView = { ...view, meeting: { ...meeting, status: 'confirmed', confirmedAt: '2026-12-02T02:00:00Z', confirmedBy: '王先生' } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(init?.method === 'POST' ? confirmed : view))),
+    )
+    renderShare()
+
+    expect(await screen.findByText('1. 廚房改 L 型')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: '簽名區' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王先生' } })
+    fireEvent.click(screen.getByRole('button', { name: '我確認以上內容' }))
+    expect(await screen.findByText(/王先生 已於/)).toBeInTheDocument()
+  })
+
   it('opens the latest version of a shared drawing', async () => {
     const view: ShareView = { kind: 'document', case: sentView.case, document: { id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true } }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
