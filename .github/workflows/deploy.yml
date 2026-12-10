@@ -39,16 +39,27 @@ jobs:
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.secrets.outputs.ready == 'true'
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/setup-gcloud@v3
         if: steps.secrets.outputs.ready == 'true'
-        with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
-      - uses: google-github-actions/setup-gcloud@v2
+      - name: Authenticate to Google Cloud
         if: steps.secrets.outputs.ready == 'true'
+        run: |
+          key_file="$RUNNER_TEMP/gcp-key.json"
+          trimmed=$(printf '%s' "$GCP_SA_KEY" | tr -d '[:space:]')
+          if [ "${trimmed:0:1}" = "{" ]; then
+            printf '%s' "$GCP_SA_KEY" > "$key_file"
+          else
+            printf '%s' "$trimmed" | base64 --decode > "$key_file" || true
+          fi
+          if ! jq -e '.type == "service_account" and (.private_key | length > 0)' "$key_file" >/dev/null 2>&1; then
+            echo "::error::GCP_SA_KEY is not a valid service account key. Store the single-line base64 output of key.json (see README)."
+            exit 1
+          fi
+          gcloud auth activate-service-account --key-file="$key_file" --quiet
       - name: Build and push image
         if: steps.secrets.outputs.ready == 'true'
         run: |
