@@ -1,11 +1,12 @@
-import type { PaymentMilestone, Studio } from '../../api/types.ts'
+import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
 import AdjustmentList from '../AdjustmentList.tsx'
 import BankAccount from '../BankAccount.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import PaymentReceipt from './PaymentReceipt.tsx'
 import { formatDate } from '../../lib/format.ts'
 
-function PaymentView({ payment, studio }: { payment: PaymentMilestone; studio?: Studio }) {
+function PaymentView({ payment, caseInfo, studio }: { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio }) {
   return (
     <section className="stack">
       <div className="card stack">
@@ -20,7 +21,11 @@ function PaymentView({ payment, studio }: { payment: PaymentMilestone; studio?: 
         {payment.requestedAt && <p className="muted">請款日 {formatDate(payment.requestedAt)}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
       </div>
-      {payment.status !== 'paid' && <BankAccount studio={studio} />}
+      {payment.status === 'paid' ? (
+        <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />
+      ) : (
+        <BankAccount studio={studio} />
+      )}
     </section>
   )
 }

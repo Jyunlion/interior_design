@@ -1136,6 +1136,25 @@ button.chip-link {
   color: var(--ink);
 }
 
+.receipt {
+  border-style: double;
+  border-width: 3px;
+}
+
+.receipt__title {
+  text-align: center;
+  letter-spacing: 0.5em;
+}
+
+.receipt__amount {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.receipt__issuer {
+  text-align: right;
+}
+
 .bank-account {
   font-size: 1.25rem;
   font-weight: 700;

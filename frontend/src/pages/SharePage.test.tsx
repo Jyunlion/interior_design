@@ -227,4 +227,32 @@ describe('SharePage', () => {
     expect(screen.getByRole('rowheader', { name: '二、油漆工程' })).toBeInTheDocument()
     expect(screen.getByText('NT$ 123,500', { selector: '.items-table__group .money' })).toBeInTheDocument()
   })
+
+  it('turns a paid payment notice into a receipt with the amount in words', async () => {
+    const view: ShareView = {
+      kind: 'payment',
+      case: sentView.case,
+      payment: {
+        id: 1,
+        caseId: 1,
+        position: 1,
+        name: '簽約金',
+        amount: 48000,
+        requestedAt: '2026-12-01T02:00:00Z',
+        paidAt: '2026-12-03T00:00:00Z',
+        paidAmount: 48000,
+        status: 'paid',
+        shareToken: 'abc',
+        adjustments: [],
+      },
+      studio: { name: '木與光設計', phone: '', lineId: '', taxId: '12345678', address: '', bankName: '', bankAccount: '1', accountName: '' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByRole('heading', { name: '收款收據' })).toBeInTheDocument()
+    expect(screen.getByText('新臺幣 肆萬捌仟元整')).toBeInTheDocument()
+    expect(screen.getByText('收款人 木與光設計（統編 12345678）')).toBeInTheDocument()
+    expect(screen.queryByText('匯款帳號')).not.toBeInTheDocument()
+  })
 })
