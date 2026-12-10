@@ -1416,3 +1416,33 @@ details > summary {
   color: var(--muted);
   font-weight: 400;
 }
+
+.signature-pad {
+  display: grid;
+  gap: 6px;
+}
+
+.signature-pad__canvas {
+  display: block;
+  width: 100%;
+  height: 160px;
+  background: var(--surface);
+  border: 1px dashed var(--muted);
+  border-radius: var(--radius-control);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.signature {
+  margin: 0;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+.signature img {
+  max-width: 220px;
+  height: auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}

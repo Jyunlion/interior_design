@@ -1,6 +1,7 @@
-import { api } from '../../api/client.ts'
+import { api, shareSignatureUrl } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
 import ItemsTable from '../ItemsTable.tsx'
+import SignatureImage from '../SignatureImage.tsx'
 import QuoteTerms from '../QuoteTerms.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
@@ -23,14 +24,18 @@ function QuoteView({ token, view, onUpdated }: UpdateProps & { view: ShareView }
         <ConfirmForm
           label="我確認這份報價"
           hint="確認後報價會鎖定，之後若有追加減會另開變更單請您同意。"
-          onConfirm={(name) => api.confirmShare(token, name)}
+          requireSignature
+          onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
           onUpdated={onUpdated}
         />
       )}
       {quote.status === 'confirmed' && (
-        <p className="notice">
-          {quote.confirmedBy} 已於 {formatDateTime(quote.confirmedAt)} 確認
-        </p>
+        <>
+          <p className="notice">
+            {quote.confirmedBy} 已於 {formatDateTime(quote.confirmedAt)} 確認
+          </p>
+          {quote.signed && <SignatureImage src={shareSignatureUrl(token)} name={quote.confirmedBy} />}
+        </>
       )}
     </section>
   )

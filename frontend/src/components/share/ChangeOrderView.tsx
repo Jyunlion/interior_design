@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ShareView } from '../../api/types.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
+import SignatureImage from '../SignatureImage.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import ConfirmForm from './ConfirmForm.tsx'
@@ -84,7 +85,8 @@ function ChangeOrderView({ token, order, contract, onUpdated }: UpdateProps & { 
           <ConfirmForm
             label="我同意這份變更"
             hint={`同意後此變更${order.total >= 0 ? '追加' : '減少'}的金額會計入合約。`}
-            onConfirm={(confirmName) => api.confirmShare(token, confirmName)}
+            requireSignature
+            onConfirm={(confirmName, signature) => api.confirmShare(token, confirmName, { signature })}
             onUpdated={onUpdated}
           />
           {rejecting ? (
@@ -116,6 +118,7 @@ function ChangeOrderView({ token, order, contract, onUpdated }: UpdateProps & { 
           {order.rejectReason && `：${order.rejectReason}`}
         </p>
       )}
+      {order.signed && <SignatureImage src={shareSignatureUrl(token)} name={order.decidedBy} />}
     </section>
   )
 }

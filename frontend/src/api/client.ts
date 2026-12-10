@@ -181,8 +181,8 @@ export const api = {
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),
-  confirmShare: (token: string, name: string, choices?: number[]) =>
-    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, choices ? { name, choices } : { name }),
+  confirmShare: (token: string, name: string, extra: { choices?: number[]; signature?: string } = {}) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
   rejectShare: (token: string, name: string, reason: string) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }
@@ -207,6 +207,16 @@ export function photoUrl(id: number): string {
 
 export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
+}
+
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance'
+
+export function signatureUrl(kind: SignatureKind, id: number): string {
+  return `/api/signatures/${kind}/${id}`
+}
+
+export function shareSignatureUrl(token: string): string {
+  return `/api/share/${encodeURIComponent(token)}/signature`
 }
 
 export function sharePhotoUrl(token: string, id: number): string {

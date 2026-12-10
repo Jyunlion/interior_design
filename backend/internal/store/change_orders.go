@@ -42,6 +42,7 @@ type ChangeOrder struct {
 	RejectReason string            `json:"rejectReason"`
 	ShareToken   string            `json:"shareToken"`
 	CreatedAt    time.Time         `json:"createdAt"`
+	Signed       bool              `json:"signed"`
 }
 
 func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
@@ -58,14 +59,14 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-const changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at`
+var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders")
 
 func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
 	var decidedAt, sentAt sql.NullString
 	var createdAt string
 	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt)
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed)
 	if err != nil {
 		return ChangeOrder{}, err
 	}
@@ -279,6 +280,9 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 	if name == "" {
 		return ChangeOrder{}, fmt.Errorf("%w: name is required", ErrInvalid)
 	}
+	if err := validateSignature(by.Signature); err != nil {
+		return ChangeOrder{}, err
+	}
 	next := ChangeOrderApproved
 	if !approve {
 		next = ChangeOrderRejected
@@ -301,6 +305,9 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 		}
 		if approve {
 			if err := applyChangeOrderToPayments(ctx, tx, caseID, id, now); err != nil {
+				return err
+			}
+			if err := saveSignature(ctx, tx, SignChangeOrder, id, caseID, by.Signature, now); err != nil {
 				return err
 			}
 		}

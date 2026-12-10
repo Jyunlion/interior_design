@@ -289,3 +289,13 @@ CREATE TABLE IF NOT EXISTS case_finish_changes (
     changed_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS case_finish_changes_case ON case_finish_changes (case_id);
+
+CREATE TABLE IF NOT EXISTS signatures (
+    kind TEXT NOT NULL,
+    target_id BIGINT NOT NULL,
+    case_id BIGINT NOT NULL REFERENCES cases(id),
+    image TEXT NOT NULL,
+    signed_at TEXT NOT NULL,
+    PRIMARY KEY (kind, target_id)
+);
+CREATE INDEX IF NOT EXISTS signatures_case ON signatures (case_id);

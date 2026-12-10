@@ -19,6 +19,7 @@ const quote: Quote = {
   shareToken: '',
   createdAt: '2026-12-10T02:00:00Z',
   terms: '未含稅',
+  signed: false,
 }
 
 function stubServer(current: Quote) {

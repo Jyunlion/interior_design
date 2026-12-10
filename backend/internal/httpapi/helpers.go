@@ -62,6 +62,8 @@ var messages = map[string]string{
 	"only a sent quote can be withdrawn":                      "只有已送出的報價可以撤回",
 	"quote is not awaiting confirmation":                      "這份報價目前不需要確認",
 	"name is required":                                        "請輸入姓名",
+	"signature must be a PNG data URL":                        "簽名格式錯誤，請重新簽名",
+	"signature is too large":                                  "簽名檔太大，請清除後重新簽名",
 	"title is required":                                       "請填寫變更單標題",
 	"only a draft change order can be edited":                 "只有草稿變更單可以修改",
 	"change order is already decided":                         "變更單已經簽認",

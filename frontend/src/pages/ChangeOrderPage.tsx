@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { api, errorMessage, photoUrl, thumbUrl } from '../api/client.ts'
+import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
+import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, ChangeOrder, ChangeOrderInput } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -157,6 +158,7 @@ function ChangeOrderPage() {
           )}
         </p>
       )}
+      {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}
       {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
       <ErrorText message={error} />
       {notice && <p className="notice">{notice}</p>}
