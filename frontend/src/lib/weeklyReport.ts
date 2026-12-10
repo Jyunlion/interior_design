@@ -1,7 +1,8 @@
 import type { CrewAssignment, SiteLog } from '../api/types.ts'
+import { formatPlanDay } from './plannedDates.ts'
 import { addDays, formatDay, formatDayRange } from './schedule.ts'
 
-type ReportCase = { name: string; clientName: string }
+type ReportCase = { name: string; clientName: string; finishOn?: string; acceptedAt?: string | null }
 
 export const reportDays = 7
 
@@ -43,6 +44,9 @@ export function weeklyReport(caseData: ReportCase, logs: SiteLog[], assignments:
   const upcoming = comingUp(assignments, today)
   if (upcoming.length > 0) {
     lines.push('', '接下來一週預定：', ...upcoming.map((a) => assignmentLine(a, today)))
+  }
+  if (caseData.finishOn && !caseData.acceptedAt && today <= caseData.finishOn) {
+    lines.push('', `預計 ${formatPlanDay(caseData.finishOn)} 完工。`)
   }
   lines.push('', '有問題隨時跟我說，謝謝！')
   return lines.join('\n')
