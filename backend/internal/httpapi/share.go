@@ -25,6 +25,7 @@ type shareProgress struct {
 	Summary       store.CaseSummary        `json:"summary"`
 	Upcoming      []shareScheduleItem      `json:"upcoming"`
 	Schedule      []shareScheduleItem      `json:"schedule"`
+	DesignFees    []store.PaymentMilestone `json:"designFees"`
 	Selections    []store.Selection        `json:"selections"`
 	FinishChanges []store.FinishChange     `json:"finishChanges"`
 	CanRepair     bool                     `json:"canRepair"`
@@ -203,6 +204,10 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	designFees, err := a.store.ListDesignFees(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	selections, err := a.confirmedSelections(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -217,6 +222,8 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.QuoteOpened = false
 	summary.ChangeOpened = false
 	summary.ChangeReplyOverdue = 0
+	summary.DesignFeeTotal = 0
+	summary.DesignPaidTotal = 0
 	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -237,7 +244,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, Selections: selections,
+	return shareProgress{Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs}, nil
 }
 

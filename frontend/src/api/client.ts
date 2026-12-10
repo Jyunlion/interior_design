@@ -129,6 +129,9 @@ export const api = {
   withdrawChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/withdraw`),
 
   listPayments: (caseId: number) => request<Payments>('GET', `/cases/${caseId}/payments`),
+  addDesignFee: (caseId: number, input: MilestoneInput) =>
+    request<PaymentMilestone>('POST', `/cases/${caseId}/design-fees`, { name: input.name, amount: input.amount }),
+  deleteDesignFee: (id: number) => request<void>('DELETE', `/payments/${id}`),
   replacePayments: (caseId: number, milestones: MilestoneInput[]) =>
     request<Payments>('PUT', `/cases/${caseId}/payments`, { milestones }),
   requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),

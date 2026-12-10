@@ -55,6 +55,8 @@ type CaseSummary struct {
 	QuoteOpened          bool    `json:"quoteOpened,omitempty"`
 	ChangeOpened         bool    `json:"changeOpened,omitempty"`
 	ChangeReplyOverdue   int     `json:"changeReplyOverdue,omitempty"`
+	DesignFeeTotal       int64   `json:"designFeeTotal,omitempty"`
+	DesignPaidTotal      int64   `json:"designPaidTotal,omitempty"`
 	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
 	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 }
@@ -232,7 +234,7 @@ var caseSummaryColumns = `
 	COALESCE((SELECT total FROM quotes q WHERE q.case_id = cases.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0),
 	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
 	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
-	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id), 0),
+	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'construction'), 0),
 	(SELECT COUNT(*) FROM payment_milestones m WHERE m.case_id = cases.id AND m.paid_at IS NULL AND m.requested_at < ?),
 	(SELECT COUNT(*) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?) +
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status IN (?, ?)) +
@@ -248,7 +250,9 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM repair_requests r WHERE r.case_id = cases.id AND r.status = ?),
 	` + openedExpr(ShareQuote, "quotes", "q") + `,
 	` + openedExpr(ShareChangeOrder, "change_orders", "o") + `,
-	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ? AND o.reply_by <> '' AND o.reply_by < ?)`
+	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ? AND o.reply_by <> '' AND o.reply_by < ?),
+	COALESCE((SELECT SUM(amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0),
+	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
@@ -270,7 +274,8 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
-			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue)
+			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
+			&summary.DesignFeeTotal, &summary.DesignPaidTotal)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}

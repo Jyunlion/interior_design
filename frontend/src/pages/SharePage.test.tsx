@@ -107,6 +107,7 @@ describe('SharePage', () => {
       finishChanges: [],
       canRepair: true,
       documents: [],
+      designFees: [],
       repairs: [],
     }
     const view: ShareView = { kind: 'progress', case: sentView.case, progress }
@@ -224,6 +225,7 @@ describe('SharePage', () => {
         finishChanges: [{ id: 1, caseId: 1, fromOn: '2027-01-31', toOn: '2027-02-15', reason: '業主追加衛浴變更', changedAt: '2026-12-10T02:00:00Z' }],
         canRepair: false,
         documents: [{ id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true }],
+        designFees: [{ id: 9, caseId: 1, position: 0, name: '丈量費', amount: 3000, requestedAt: '2026-11-20T02:00:00Z', paidAt: '2026-11-21T02:00:00Z', paidAmount: 3000, status: 'paid', shareToken: '', adjustments: [] }],
         repairs: [],
         selections: [
           {
@@ -253,6 +255,8 @@ describe('SharePage', () => {
     expect(screen.getByRole('heading', { name: '工期調整' })).toBeInTheDocument()
     expect(screen.getByText('2027/1/31 → 2027/2/15')).toBeInTheDocument()
     expect(screen.getByText('業主追加衛浴變更')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '設計費' })).toBeInTheDocument()
+    expect(screen.getByText('丈量費')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/7')
   })
 

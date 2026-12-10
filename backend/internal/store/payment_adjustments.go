@@ -28,7 +28,7 @@ func applyChangeOrderToPayments(ctx context.Context, tx *Tx, caseID, changeOrder
 		return nil
 	}
 	var milestoneCount int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM payment_milestones WHERE case_id = ?`, caseID).Scan(&milestoneCount); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM payment_milestones WHERE case_id = ? AND kind = ?`, caseID, MilestoneConstruction).Scan(&milestoneCount); err != nil {
 		return fmt.Errorf("count milestones: %w", err)
 	}
 	if milestoneCount == 0 {
@@ -46,7 +46,7 @@ func applyChangeOrderToPayments(ctx context.Context, tx *Tx, caseID, changeOrder
 
 func openMilestones(ctx context.Context, tx *Tx, caseID int64) ([]openMilestone, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, amount FROM payment_milestones WHERE case_id = ? AND requested_at IS NULL AND paid_at IS NULL ORDER BY position`, caseID)
+		`SELECT id, amount FROM payment_milestones WHERE case_id = ? AND kind = ? AND requested_at IS NULL AND paid_at IS NULL ORDER BY position`, caseID, MilestoneConstruction)
 	if err != nil {
 		return nil, fmt.Errorf("list open milestones: %w", err)
 	}
@@ -72,7 +72,7 @@ func addToNextMilestone(ctx context.Context, tx *Tx, caseID, changeOrderID, numb
 	var milestoneID int64
 	err := tx.QueryRowContext(ctx,
 		`INSERT INTO payment_milestones (case_id, position, name, amount)
-		 VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM payment_milestones WHERE case_id = ?), ?, ?) RETURNING id`,
+		 VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM payment_milestones WHERE case_id = ? AND kind = 'construction'), ?, ?) RETURNING id`,
 		caseID, caseID, fmt.Sprintf("追加 #%d %s", number, title), 0).Scan(&milestoneID)
 	if err != nil {
 		return fmt.Errorf("insert change order milestone: %w", err)

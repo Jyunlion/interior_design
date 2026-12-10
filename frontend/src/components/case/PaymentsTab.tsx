@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, LinkOpen, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
-import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { paymentMessage } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -98,10 +98,21 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} />
+      {payments && (
+        <DesignFees
+          caseData={caseData}
+          fees={payments.designFees}
+          findOpen={findOpen}
+          onChanged={refresh}
+          onError={setError}
+        />
+      )}
+      {payments && <h2>工程款</h2>}
       {milestones.length > 0 && (
         <TapeMeasure total={caseData.summary.contractTotal} filled={caseData.summary.paidTotal} marks={runningTotals(milestones.slice(0, -1).map((m) => m.amount))} />
       )}
-      {payments && !billingStarted && (
+      {payments && milestones.length === 0 && caseData.summary.contractTotal === 0 && <p className="hint">業主確認報價後，再依合約金額設定工程款分期。</p>}
+      {payments && !billingStarted && (milestones.length > 0 || caseData.summary.contractTotal > 0) && (
         <details className="card stack" open={milestones.length === 0}>
           <summary>{milestones.length === 0 ? '設定付款節點' : '調整付款節點'}</summary>
           <p className="hint">預設比例參考內政部定型化契約草案：開工前、完成 1/3、2/3、完工各 20%，驗收 15%，保固金 5%。</p>
@@ -171,15 +182,126 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   )
 }
 
-type RowProps = {
+type DesignFeesProps = {
   caseData: Case
-  milestone: PaymentMilestone
-  opened: LinkOpen | undefined
+  fees: PaymentMilestone[]
+  findOpen: FindOpen
   onChanged: () => void
   onError: (message: string) => void
 }
 
-function MilestoneRow({ caseData, milestone, opened, onChanged, onError }: RowProps) {
+const designFeeNames = ['丈量費', '設計費訂金', '設計費第二期', '設計費尾款']
+
+function DesignFees({ caseData, fees, findOpen, onChanged, onError }: DesignFeesProps) {
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [amount, setAmount] = useState('')
+
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await action()
+      onError('')
+      onChanged()
+      return true
+    } catch (failure) {
+      onError(errorMessage(failure))
+      return false
+    }
+  }
+
+  async function handleAdd(event: FormEvent) {
+    event.preventDefault()
+    const parsed = parseMoney(amount)
+    if (!name.trim() || parsed === null || parsed <= 0) {
+      onError('請填寫設計費名稱與金額')
+      return
+    }
+    if (await run(() => api.addDesignFee(caseData.id, { name: name.trim(), amount: parsed }))) {
+      setAdding(false)
+      setName('')
+      setAmount('')
+    }
+  }
+
+  const usedNames = new Set(fees.map((fee) => fee.name))
+  const suggestion = designFeeNames.find((n) => !usedNames.has(n)) ?? ''
+
+  return (
+    <>
+      <div className="row">
+        <h2>設計費與丈量費</h2>
+        {!adding && (
+          <button
+            type="button"
+            className="button button--secondary button--small"
+            onClick={() => {
+              setName(suggestion)
+              setAdding(true)
+            }}
+          >
+            新增
+          </button>
+        )}
+      </div>
+      {fees.length === 0 && !adding && <p className="hint">報價前先收的丈量費、設計費記在這裡，和工程款分開，不算進工程合約。</p>}
+      {adding && (
+        <form className="card stack" onSubmit={handleAdd}>
+          <div className="grid-2">
+            <label className="field">
+              <span>名稱</span>
+              <input className="input" list="design-fee-names" value={name} onChange={(e) => setName(e.target.value)} />
+              <datalist id="design-fee-names">
+                {designFeeNames.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+            </label>
+            <label className="field">
+              <span>金額</span>
+              <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </label>
+          </div>
+          <div className="button-row button-row--split">
+            <button type="button" className="button button--secondary" onClick={() => setAdding(false)}>
+              取消
+            </button>
+            <button type="submit" className="button button--primary">
+              新增設計費
+            </button>
+          </div>
+        </form>
+      )}
+      {fees.length > 0 && (
+        <ol className="group timeline">
+          {fees.map((fee) => (
+            <MilestoneRow
+              key={fee.id}
+              caseData={caseData}
+              milestone={fee}
+              opened={findOpen('payment', fee.id)}
+              onChanged={onChanged}
+              onError={onError}
+              onRequest={() => run(() => api.requestPayment(fee.id))}
+              onDelete={() => run(() => api.deleteDesignFee(fee.id))}
+            />
+          ))}
+        </ol>
+      )}
+    </>
+  )
+}
+
+type RowProps = {
+  caseData: Case
+  milestone: PaymentMilestone
+  opened: LinkOpen | undefined
+  onRequest?: () => void
+  onDelete?: () => void
+  onChanged: () => void
+  onError: (message: string) => void
+}
+
+function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChanged, onError }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
@@ -220,9 +342,21 @@ function MilestoneRow({ caseData, milestone, opened, onChanged, onError }: RowPr
         {awaiting && <span className="muted">{openedLabel(opened)}</span>}
         <AdjustmentList adjustments={milestone.adjustments} />
         {milestone.status !== 'paid' && !paying && (
-          <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
-            記錄收款
-          </button>
+          <div className="button-row">
+            {onRequest && milestone.status === 'pending' && (
+              <button type="button" className="button button--primary button--small" onClick={onRequest}>
+                請款
+              </button>
+            )}
+            <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
+              記錄收款
+            </button>
+            {onDelete && milestone.status === 'pending' && (
+              <button type="button" className="button button--danger-text button--small" onClick={onDelete}>
+                刪除
+              </button>
+            )}
+          </div>
         )}
         {paying && (
           <div className="stack">

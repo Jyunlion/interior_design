@@ -79,6 +79,14 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
             <Money amount={paidTotal} />
           </dd>
         </div>
+        {(caseData.summary.designPaidTotal ?? 0) > 0 && (
+          <div>
+            <dt>另收設計費</dt>
+            <dd>
+              <Money amount={caseData.summary.designPaidTotal ?? 0} />
+            </dd>
+          </div>
+        )}
         <div>
           <dt>支出合計</dt>
           <dd>
