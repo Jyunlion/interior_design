@@ -1,0 +1,254 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { LineDay, LineImportResult, LineMessage } from '../api/types.ts'
+import ErrorText from '../components/ErrorText.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import type { ChangeOrderDraft, SiteLogDraft } from '../lib/drafts.ts'
+
+const sections = [
+  { key: 'progress', label: '進度' },
+  { key: 'issues', label: '問題' },
+  { key: 'decisions', label: '決議' },
+  { key: 'todos', label: '待辦' },
+] as const
+
+function dayStatus(day: LineDay): { label: string; className: string } {
+  if (!day.digest) {
+    return { label: '未整理', className: 'badge' }
+  }
+  if (day.digest.status === 'saved') {
+    return { label: '已存成日誌', className: 'badge badge--confirmed' }
+  }
+  if (day.hasNewMessages) {
+    return { label: '有新訊息', className: 'badge badge--warning' }
+  }
+  return { label: '待確認', className: 'badge badge--sent' }
+}
+
+function importSummary(result: LineImportResult): string {
+  const who = result.chatName ? `「${result.chatName}」` : ''
+  if (result.imported === 0) {
+    return `${who}沒有新訊息（${result.duplicates} 則之前已匯入）`
+  }
+  return `已匯入${who} ${result.imported} 則新訊息，共 ${result.dates.length} 天${result.duplicates ? `（略過 ${result.duplicates} 則重複）` : ''}`
+}
+
+function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => void }) {
+  const [text, setText] = useState('')
+  const [chatName, setChatName] = useState('')
+  const [fileName, setFileName] = useState('')
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleFile(file: File | undefined) {
+    if (!file) {
+      return
+    }
+    setFileName(file.name)
+    setText(await file.text())
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!text.trim()) {
+      setError('請選擇 LINE 匯出的 .txt 檔，或貼上對話')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const result = await api.importLine(caseId, chatName.trim(), text)
+      setNotice(importSummary(result))
+      setText('')
+      setFileName('')
+      onImported()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit}>
+      <strong>匯入 LINE 對話</strong>
+      <p className="hint">
+        在 LINE 聊天室右上角選單 →「其他設定」→「傳送聊天記錄」，存成檔案後從下面選取；也可以直接貼上複製的對話。整份重複匯入沒關係，已匯入的訊息會自動略過。
+      </p>
+      <label className="field">
+        <span>聊天記錄檔（.txt）</span>
+        <input className="input" type="file" accept=".txt,text/plain" onChange={(e) => void handleFile(e.target.files?.[0])} />
+      </label>
+      {fileName && <p className="muted">已選取：{fileName}</p>}
+      <label className="field">
+        <span>或貼上對話</span>
+        <textarea className="input" rows={4} value={fileName ? '' : text} placeholder={'2026/12/09（二）\n09:15\t王師傅\t今天開始配管'} disabled={Boolean(fileName)} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>對象名稱（選填）</span>
+        <input className="input" value={chatName} placeholder="例：王師傅 水電；沒填會用檔案裡的名稱" onChange={(e) => setChatName(e.target.value)} />
+      </label>
+      {notice && <p className="notice">{notice}</p>}
+      <ErrorText message={error} />
+      <button className="button button--primary" type="submit" disabled={busy}>
+        {busy ? '匯入中…' : '匯入'}
+      </button>
+    </form>
+  )
+}
+
+function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onChanged: () => void }) {
+  const navigate = useNavigate()
+  const [messages, setMessages] = useState<LineMessage[] | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const status = dayStatus(day)
+  const digest = day.digest
+  const editable = !digest || digest.status === 'draft'
+
+  async function handleGenerate() {
+    setBusy(true)
+    setError('')
+    try {
+      await api.generateDigest(caseId, day.date)
+      onChanged()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggleMessages() {
+    if (messages) {
+      setMessages(null)
+      return
+    }
+    try {
+      setMessages(await api.listLineMessages(caseId, day.date))
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  function saveAsSiteLog() {
+    if (!digest) {
+      return
+    }
+    const draft: SiteLogDraft = { logDate: day.date, summary: digest.content.logText, digestId: digest.id }
+    navigate(`/cases/${caseId}/site-logs/new`, { state: draft })
+  }
+
+  function toChangeOrder(draft: ChangeOrderDraft) {
+    navigate(`/cases/${caseId}/change-orders/new`, { state: draft })
+  }
+
+  return (
+    <li className="card stack">
+      <div className="row">
+        <strong>{day.date}</strong>
+        <span className="muted">{day.messageCount} 則</span>
+        <span className={status.className}>{status.label}</span>
+      </div>
+      {digest && (
+        <>
+          {sections.map(({ key, label }) =>
+            digest.content[key].length > 0 ? (
+              <div key={key}>
+                <span className="muted">{label}</span>
+                <ul>
+                  {digest.content[key].map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null,
+          )}
+          {digest.content.changeCandidates.length > 0 && (
+            <div className="stack">
+              <span className="text-warning">可能的追加減</span>
+              {digest.content.changeCandidates.map((candidate) => (
+                <div key={candidate.title} className="row">
+                  <span>
+                    {candidate.title}
+                    {candidate.reason && <span className="muted">（{candidate.reason}）</span>}
+                  </span>
+                  <button type="button" className="button button--secondary button--small" onClick={() => toChangeOrder(candidate)}>
+                    轉成變更單草稿
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="pre-wrap">{digest.content.logText}</p>
+          {digest.source === 'plain' && <p className="hint">尚未設定 AI，這是依時間列出的原始訊息。</p>}
+        </>
+      )}
+      <ErrorText message={error} />
+      {editable && (
+        <div className="button-row">
+          {digest && (
+            <button type="button" className="button button--primary" onClick={saveAsSiteLog}>
+              存成施工日誌
+            </button>
+          )}
+          <button type="button" className="button button--secondary" disabled={busy} onClick={handleGenerate}>
+            {busy ? '整理中…' : digest ? '重新整理' : '整理'}
+          </button>
+        </div>
+      )}
+      <button type="button" className="button button--small" onClick={toggleMessages}>
+        {messages ? '收起原始訊息' : '查看原始訊息'}
+      </button>
+      {messages && (
+        <ul className="list">
+          {messages.map((message, index) => (
+            <li key={index} className="pre-wrap">
+              <span className="muted">
+                {message.chatName && `【${message.chatName}】`}
+                {message.time} {message.sender}：
+              </span>
+              {message.body}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+function LineChatPage() {
+  const caseId = Number(useParams().caseId)
+  const [days, setDays] = useState<LineDay[]>([])
+  const [error, setError] = useState('')
+
+  const reload = useCallback(() => {
+    api
+      .listLineDays(caseId)
+      .then(setDays)
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseId])
+
+  useEffect(reload, [reload])
+
+  return (
+    <main className="page">
+      <PageHeader title="LINE 對話整理" backTo={`/cases/${caseId}?tab=logs`} />
+      <div className="stack">
+        <ImportForm caseId={caseId} onImported={reload} />
+        <p className="hint">每天早上 7 點會自動整理前一天（以及最近 7 天還沒整理）的對話；剛匯入的也可以按「整理」立即產生。</p>
+        <ErrorText message={error} />
+        {days.length === 0 && <p className="muted">還沒有匯入任何 LINE 對話。</p>}
+        <ul className="list">
+          {days.map((day) => (
+            <DayCard key={day.date} caseId={caseId} day={day} onChanged={reload} />
+          ))}
+        </ul>
+      </div>
+    </main>
+  )
+}
+
+export default LineChatPage

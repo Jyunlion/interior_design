@@ -67,6 +67,9 @@ var messages = map[string]string{
 	"paid amount must be positive":                            "收款金額必須大於 0",
 	"unsupported photo type":                                  "只接受 JPEG、PNG、WebP、HEIC 照片",
 	"photo is larger than 15 MB":                              "照片不可超過 15 MB",
+	"date must be YYYY-MM-DD":                                 "日期格式錯誤",
+	"no LINE messages on this date":                           "這一天沒有 LINE 訊息",
+	"digest is already saved as a site log":                   "這天的整理已經存成施工日誌",
 }
 
 func translate(err error, fallback string) string {
@@ -98,7 +101,11 @@ func invalidMessage(err error) string {
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBytes)
+	return decodeJSONLimit(w, r, target, maxJSONBytes)
+}
+
+func decodeJSONLimit(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {

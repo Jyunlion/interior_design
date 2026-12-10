@@ -5,6 +5,7 @@ import CaseFormPage from './pages/CaseFormPage.tsx'
 import CaseListPage from './pages/CaseListPage.tsx'
 import CatalogPage from './pages/CatalogPage.tsx'
 import ChangeOrderPage from './pages/ChangeOrderPage.tsx'
+import LineChatPage from './pages/LineChatPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import QuotePage from './pages/QuotePage.tsx'
 import SharePage from './pages/SharePage.tsx'
@@ -23,6 +24,7 @@ function App() {
           <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
           <Route path="/cases/:caseId/change-orders/new" element={<ChangeOrderPage />} />
           <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+          <Route path="/cases/:caseId/line" element={<LineChatPage />} />
           <Route path="/quotes/:quoteId" element={<QuotePage />} />
           <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
           <Route path="/catalog" element={<CatalogPage />} />

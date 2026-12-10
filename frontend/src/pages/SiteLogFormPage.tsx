@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
+import { readSiteLogDraft } from '../lib/drafts.ts'
 import { todayInTaipei } from '../lib/format.ts'
 
 function SiteLogFormPage() {
   const caseId = Number(useParams().caseId)
   const navigate = useNavigate()
-  const [logDate, setLogDate] = useState(todayInTaipei())
-  const [summary, setSummary] = useState('')
+  const location = useLocation()
+  const [draft] = useState(() => readSiteLogDraft(location.state))
+  const [logDate, setLogDate] = useState(draft?.logDate ?? todayInTaipei())
+  const [summary, setSummary] = useState(draft?.summary ?? '')
   const [concealedWork, setConcealedWork] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [error, setError] = useState('')
@@ -24,7 +27,12 @@ function SiteLogFormPage() {
     }
     setBusy(true)
     try {
-      await api.createSiteLog(caseId, { logDate, summary, concealedWork, photoIds })
+      const input = { logDate, summary, concealedWork, photoIds }
+      if (draft) {
+        await api.saveDigestAsSiteLog(draft.digestId, input)
+      } else {
+        await api.createSiteLog(caseId, input)
+      }
       navigate(`/cases/${caseId}?tab=logs`, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
@@ -35,7 +43,8 @@ function SiteLogFormPage() {
 
   return (
     <main className="page">
-      <PageHeader title="新增施工日誌" backTo={`/cases/${caseId}?tab=logs`} />
+      <PageHeader title="新增施工日誌" backTo={draft ? `/cases/${caseId}/line` : `/cases/${caseId}?tab=logs`} />
+      {draft && <p className="notice">已帶入 LINE 對話整理的內容，可以修改或補上照片後儲存。</p>}
       <form className="stack" onSubmit={handleSubmit}>
         <label className="field">
           <span>日期</span>

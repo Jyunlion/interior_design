@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl } from '../api/client.ts'
 import type { Case, ChangeOrder, ChangeOrderInput } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -10,18 +10,21 @@ import PageHeader from '../components/PageHeader.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatMoney } from '../lib/format.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 
 function ChangeOrderPage() {
   const params = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [lineDraft] = useState(() => (params.orderId ? null : readChangeOrderDraft(location.state)))
   const [orderId, setOrderId] = useState<number | null>(params.orderId ? Number(params.orderId) : null)
   const [order, setOrder] = useState<ChangeOrder | null>(null)
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
   const [caseData, setCaseData] = useState<Case | null>(null)
-  const [title, setTitle] = useState('')
-  const [reason, setReason] = useState('')
+  const [title, setTitle] = useState(lineDraft?.title ?? '')
+  const [reason, setReason] = useState(lineDraft?.reason ?? '')
   const [drafts, setDrafts] = useState<DraftItem[]>([blankItem()])
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [error, setError] = useState('')
