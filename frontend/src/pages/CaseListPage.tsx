@@ -5,6 +5,7 @@ import type { Case } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import UpcomingCrews from '../components/UpcomingCrews.tsx'
 import { caseFlags, matchesQuery, needsAttention } from '../lib/attention.ts'
@@ -90,6 +91,7 @@ function CaseListPage() {
           </ul>
         </>
       )}
+      {!archived && !query && <RecentActivity />}
       {others.length > 0 && (
         <>
           {urgent.length > 0 && <h2 className="section-title">其他案件</h2>}
