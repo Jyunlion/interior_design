@@ -183,7 +183,7 @@ export type PunchItem = PunchItemInput & {
   fixedAt: string | null
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections'
 
 export type ShareView = {
   kind: ShareKind
@@ -203,6 +203,7 @@ export type ShareView = {
     acceptedAt: string | null
     acceptedBy: string
   }
+  selections?: Selection[]
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
 }
@@ -287,7 +288,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   caseAddress: string
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed'
 
 export type Activity = {
   kind: ActivityKind

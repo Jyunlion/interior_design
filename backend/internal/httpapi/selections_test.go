@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -47,5 +48,57 @@ func TestDesignerRecordsMaterialSelections(t *testing.T) {
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/export", c.ID), nil, http.StatusOK, &export)
 	if len(export.Selections) != 1 {
 		t.Fatalf("export selections = %+v", export.Selections)
+	}
+}
+
+func TestClientConfirmsMaterialSelections(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	var c store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "林宅"}, http.StatusCreated, &c)
+	listPath := fmt.Sprintf("/api/cases/%d/selections", c.ID)
+	sample := tc.uploadPhoto(c.ID)
+	other := tc.uploadPhoto(c.ID)
+	var tile store.Selection
+	tc.do(http.MethodPost, listPath, store.SelectionInput{Item: "地磚", Spec: "冠軍 60x60 霧面灰", PhotoIDs: []int64{sample.ID}}, http.StatusCreated, &tile)
+	tc.do(http.MethodPost, listPath, store.SelectionInput{Item: "牆面漆", Spec: "得利 A986"}, http.StatusCreated, nil)
+
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", c.ID), nil, http.StatusOK, &link)
+	client := tc.anonymous()
+	var view shareView
+	client.do(http.MethodGet, "/api/share/"+link.Token, nil, http.StatusOK, &view)
+	if view.Kind != store.ShareSelections || len(view.Selections) != 2 {
+		t.Fatalf("share view = %+v", view)
+	}
+	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link.Token, sample.ID), nil, http.StatusOK, nil)
+	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link.Token, other.ID), nil, http.StatusNotFound, nil)
+
+	confirmPath := "/api/share/" + link.Token + "/confirm"
+	client.do(http.MethodPost, confirmPath, map[string]string{"name": " "}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, confirmPath, map[string]string{"name": "林小姐"}, http.StatusOK, &view)
+	for _, selection := range view.Selections {
+		if selection.Status != store.SelectionConfirmed || selection.ConfirmedBy != "林小姐" || selection.ConfirmedAt == nil {
+			t.Fatalf("confirmed selection = %+v", selection)
+		}
+	}
+	client.do(http.MethodPost, confirmPath, map[string]string{"name": "林小姐"}, http.StatusConflict, nil)
+
+	path := fmt.Sprintf("/api/selections/%d", tile.ID)
+	tc.do(http.MethodPut, path, store.SelectionInput{Item: "地磚", Spec: "換別款"}, http.StatusConflict, nil)
+	tc.do(http.MethodDelete, path, nil, http.StatusConflict, nil)
+
+	*tc.clock = tc.clock.Add(time.Hour)
+	tc.do(http.MethodPost, listPath, store.SelectionInput{Item: "木皮", Spec: "白橡木"}, http.StatusCreated, nil)
+	client.do(http.MethodPost, confirmPath, map[string]string{"name": "林先生"}, http.StatusOK, nil)
+
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", c.ID), nil, http.StatusOK, &c)
+	if c.Summary.SignedDocumentsCount != 2 {
+		t.Fatalf("signed documents = %d", c.Summary.SignedDocumentsCount)
+	}
+	var activity []store.Activity
+	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activity)
+	if len(activity) != 2 || activity[0].Kind != store.ActivitySelectionsConfirmed || activity[1].Title != "選材 2 項" || activity[1].By != "林小姐" {
+		t.Fatalf("activity = %+v", activity)
 	}
 }

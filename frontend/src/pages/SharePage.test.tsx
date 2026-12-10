@@ -256,4 +256,36 @@ describe('SharePage', () => {
     expect(screen.getByText('收款人 木與光設計（統編 12345678）')).toBeInTheDocument()
     expect(screen.queryByText('匯款帳號')).not.toBeInTheDocument()
   })
+
+  it('lets the client confirm every waiting selection at once', async () => {
+    const tile = {
+      id: 1,
+      caseId: 1,
+      location: '客浴',
+      item: '地磚',
+      spec: '冠軍 60x60 霧面灰',
+      note: '',
+      photoIds: [],
+      status: 'draft' as const,
+      confirmedAt: null,
+      confirmedBy: '',
+      createdAt: '2026-12-08T00:00:00Z',
+    }
+    const waiting: ShareView = { kind: 'selections', case: { name: '林宅', address: '', clientName: '林小姐' }, selections: [tile] }
+    const done: ShareView = {
+      ...waiting,
+      selections: [{ ...tile, status: 'confirmed', confirmedBy: '林小姐', confirmedAt: '2026-12-09T02:00:00Z' }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/confirm') ? done : waiting))),
+    )
+    renderShare()
+    expect(await screen.findByText('選材確認單')).toBeInTheDocument()
+    expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林小姐' } })
+    fireEvent.click(screen.getByRole('button', { name: '確認這 1 項選材' }))
+    expect(await screen.findByText(/林小姐 於/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /確認這/ })).not.toBeInTheDocument()
+  })
 })
