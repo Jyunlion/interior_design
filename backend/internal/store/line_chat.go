@@ -338,6 +338,7 @@ func (s *Store) PendingDigestDays(ctx context.Context, from, to string) ([]CaseD
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.case_id, m.sent_date
 		 FROM line_messages m
+		 JOIN cases c ON c.id = m.case_id AND c.archived_at IS NULL
 		 LEFT JOIN line_digests d ON d.case_id = m.case_id AND d.digest_date = m.sent_date
 		 WHERE m.sent_date BETWEEN ? AND ?
 		 GROUP BY m.case_id, m.sent_date, d.status, d.message_count

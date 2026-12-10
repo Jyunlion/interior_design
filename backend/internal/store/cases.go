@@ -24,8 +24,9 @@ type CaseInput struct {
 type Case struct {
 	ID int64 `json:"id"`
 	CaseInput
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	UpdatedAt  time.Time  `json:"updatedAt"`
+	ArchivedAt *time.Time `json:"archivedAt"`
 }
 
 type CaseSummary struct {
@@ -37,6 +38,7 @@ type CaseSummary struct {
 	ChangeOrderWarning   bool    `json:"changeOrderWarning"`
 	PaidTotal            int64   `json:"paidTotal"`
 	OverduePaymentsCount int     `json:"overduePaymentsCount"`
+	SignedDocumentsCount int     `json:"signedDocumentsCount"`
 }
 
 type CaseWithSummary struct {
@@ -55,19 +57,21 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	return input, nil
 }
 
-const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at`
+const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at, archived_at`
 
 func scanCase(row interface{ Scan(...any) error }) (Case, error) {
 	var c Case
 	var needsPermit int
 	var createdAt, updatedAt string
-	err := row.Scan(&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes, &createdAt, &updatedAt)
+	var archivedAt sql.NullString
+	err := row.Scan(&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes, &createdAt, &updatedAt, &archivedAt)
 	if err != nil {
 		return Case{}, err
 	}
 	c.NeedsPermit = needsPermit == 1
 	c.CreatedAt = mustParseTime(createdAt)
 	c.UpdatedAt = mustParseTime(updatedAt)
+	c.ArchivedAt = parseTime(archivedAt)
 	return c, nil
 }
 
@@ -115,8 +119,12 @@ func (s *Store) GetCase(ctx context.Context, id int64) (Case, error) {
 	return c, nil
 }
 
-func (s *Store) ListCases(ctx context.Context) ([]CaseWithSummary, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+caseColumns+` FROM cases ORDER BY updated_at DESC, id DESC`)
+func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary, error) {
+	filter := `archived_at IS NULL`
+	if archived {
+		filter = `archived_at IS NOT NULL`
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT `+caseColumns+` FROM cases WHERE `+filter+` ORDER BY updated_at DESC, id DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("list cases: %w", err)
 	}
@@ -171,6 +179,14 @@ func (s *Store) CaseSummary(ctx context.Context, caseID int64) (CaseSummary, err
 		ChangeOrderApproved, ChangeOrderSent, caseID).Scan(&summary.ApprovedChangeTotal, &summary.PendingChangeTotal)
 	if err != nil {
 		return CaseSummary{}, fmt.Errorf("change order totals: %w", err)
+	}
+	err = s.db.QueryRowContext(ctx,
+		`SELECT
+		   (SELECT COUNT(*) FROM quotes WHERE case_id = ? AND status = ?) +
+		   (SELECT COUNT(*) FROM change_orders WHERE case_id = ? AND status IN (?, ?))`,
+		caseID, QuoteConfirmed, caseID, ChangeOrderApproved, ChangeOrderRejected).Scan(&summary.SignedDocumentsCount)
+	if err != nil {
+		return CaseSummary{}, fmt.Errorf("signed documents count: %w", err)
 	}
 	summary.ContractTotal = summary.ConfirmedQuoteTotal + summary.ApprovedChangeTotal
 	changeNet := summary.ApprovedChangeTotal + summary.PendingChangeTotal

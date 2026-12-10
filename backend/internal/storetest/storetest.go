@@ -18,6 +18,15 @@ const databaseURLEnv = "TEST_DATABASE_URL"
 
 func Open(t *testing.T) *store.Store {
 	t.Helper()
+	photos, err := blob.NewDir(t.TempDir())
+	if err != nil {
+		t.Fatalf("photo dir: %v", err)
+	}
+	return OpenWithPhotos(t, photos)
+}
+
+func OpenWithPhotos(t *testing.T, photos blob.Store) *store.Store {
+	t.Helper()
 	baseURL := os.Getenv(databaseURLEnv)
 	if baseURL == "" {
 		t.Skipf("%s is not set; skipping PostgreSQL-backed test", databaseURLEnv)
@@ -33,10 +42,6 @@ func Open(t *testing.T) *store.Store {
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() { _, _ = admin.ExecContext(context.Background(), "DROP SCHEMA "+schemaName+" CASCADE") })
-	photos, err := blob.NewDir(t.TempDir())
-	if err != nil {
-		t.Fatalf("photo dir: %v", err)
-	}
 	dataStore, err := store.Open(ctx, withSearchPath(t, baseURL, schemaName), photos)
 	if err != nil {
 		t.Fatalf("open store: %v", err)

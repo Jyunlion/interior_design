@@ -1,0 +1,100 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+)
+
+func (s *Store) ArchiveCase(ctx context.Context, id int64) (Case, error) {
+	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = COALESCE(archived_at, ?) WHERE id = ?`, s.timestamp())
+}
+
+func (s *Store) UnarchiveCase(ctx context.Context, id int64) (Case, error) {
+	return s.setCaseArchived(ctx, id, `UPDATE cases SET archived_at = NULL, updated_at = ? WHERE id = ?`, s.timestamp())
+}
+
+func (s *Store) setCaseArchived(ctx context.Context, id int64, query, now string) (Case, error) {
+	result, err := s.db.ExecContext(ctx, query, now, id)
+	if err != nil {
+		return Case{}, fmt.Errorf("archive case: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return Case{}, ErrNotFound
+	}
+	return s.GetCase(ctx, id)
+}
+
+type deleteStep struct {
+	query string
+	args  []any
+}
+
+func caseDeleteSteps(id int64) []deleteStep {
+	return []deleteStep{
+		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM quotes WHERE case_id = ?)`, []any{ownerQuote, id}},
+		{`DELETE FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM change_orders WHERE case_id = ?)`, []any{ownerChangeOrder, id}},
+		{`DELETE FROM share_links WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM line_digests WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM line_messages WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM photos WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM site_logs WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM payment_milestones WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM change_orders WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM quotes WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM cases WHERE id = ?`, []any{id}},
+	}
+}
+
+func (s *Store) DeleteCase(ctx context.Context, id int64) error {
+	var fileNames []string
+	err := s.inTx(ctx, func(tx *Tx) error {
+		var archived bool
+		err := tx.QueryRowContext(ctx, `SELECT archived_at IS NOT NULL FROM cases WHERE id = ? FOR UPDATE`, id).Scan(&archived)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if !archived {
+			return fmt.Errorf("%w: archive the case before deleting it", ErrWrongState)
+		}
+		fileNames, err = casePhotoFiles(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		for _, step := range caseDeleteSteps(id) {
+			if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
+				return fmt.Errorf("delete case data: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, name := range fileNames {
+		if err := s.photos.Delete(ctx, name); err != nil {
+			slog.Warn("delete photo file", "case", id, "file", name, "error", err)
+		}
+	}
+	return nil
+}
+
+func casePhotoFiles(ctx context.Context, tx *Tx, caseID int64) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT file_name FROM photos WHERE case_id = ?`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("list case photos: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("scan photo: %w", err)
+		}
+		names = append(names, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate photos: %w", err)
+	}
+	return names, nil
+}

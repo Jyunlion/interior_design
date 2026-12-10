@@ -67,6 +67,7 @@ var messages = map[string]string{
 	"paid amount must be positive":                            "收款金額必須大於 0",
 	"unsupported photo type":                                  "只接受 JPEG、PNG、WebP、HEIC 照片",
 	"photo is larger than 15 MB":                              "照片不可超過 15 MB",
+	"archive the case before deleting it":                     "請先封存案件，才能永久刪除",
 	"date must be YYYY-MM-DD":                                 "日期格式錯誤",
 	"no LINE messages on this date":                           "這一天沒有 LINE 訊息",
 	"digest is already saved as a site log":                   "這天的整理已經存成施工日誌",

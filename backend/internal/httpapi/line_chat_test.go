@@ -181,3 +181,21 @@ func TestDailyDigestJobDisabledWithoutToken(t *testing.T) {
 	tc := newTestClient(t)
 	tc.runDailyJob("anything", http.StatusUnauthorized)
 }
+
+func TestArchivedCaseSkipsDailyDigestAndDeletesLineData(t *testing.T) {
+	summarizer := &fakeSummarizer{}
+	tc := newLineTestClient(t, summarizer)
+	tc.login()
+	caseID := createLineCase(tc)
+	casePath := fmt.Sprintf("/api/cases/%d", caseID)
+	tc.do(http.MethodPost, casePath+"/line-imports", map[string]string{"text": crewExport}, http.StatusOK, nil)
+	var digest store.LineDigest
+	tc.do(http.MethodPost, casePath+"/line-days/2026-11-30/digest", nil, http.StatusOK, &digest)
+
+	tc.do(http.MethodPost, casePath+"/archive", nil, http.StatusOK, nil)
+	if response := tc.runDailyJob(testJobToken, http.StatusOK); response.Generated != 0 {
+		t.Fatalf("archived case should be skipped: %#v", response)
+	}
+	tc.do(http.MethodDelete, casePath, nil, http.StatusNoContent, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/line-digests/%d/site-log", digest.ID), map[string]any{"logDate": "2026-11-30", "summary": "x"}, http.StatusNotFound, nil)
+}
