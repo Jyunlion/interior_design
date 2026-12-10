@@ -43,4 +43,12 @@ describe('ExpensesTab', () => {
     expect(within(figures).getByText('其中還沒付')).toBeTruthy()
     expect(screen.getByRole('button', { name: '標記已付' })).toBeTruthy()
   })
+
+  it('opens the form filled in from the crew schedule', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} prefill={{ payee: '阿明', trade: '水電' }} />)
+    expect(((await screen.findByLabelText('付給誰')) as HTMLInputElement).value).toBe('阿明')
+    expect((screen.getByLabelText('工種（選填）') as HTMLInputElement).value).toBe('水電')
+    expect((screen.getByLabelText('金額（NT$）') as HTMLInputElement).value).toBe('')
+  })
 })
