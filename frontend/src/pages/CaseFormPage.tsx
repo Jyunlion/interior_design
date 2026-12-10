@@ -30,6 +30,7 @@ function CaseFormPage() {
   const [existing, setExisting] = useState<Case | null>(null)
   const [area, setArea] = useState('')
   const [months, setMonths] = useState('12')
+  const [finishChangeReason, setFinishChangeReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
@@ -62,6 +63,8 @@ function CaseFormPage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [id])
 
+  const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
+
   function set<K extends keyof CaseInput>(key: K, value: CaseInput[K]) {
     setForm((current) => ({ ...current, [key]: value }))
   }
@@ -73,6 +76,10 @@ function CaseFormPage() {
       setError('坪數請填數字')
       return
     }
+    if (finishChanged && !finishChangeReason.trim()) {
+      setError('調整預計完工日請寫原因')
+      return
+    }
     const warrantyMonths = Number(months)
     if (!Number.isInteger(warrantyMonths) || warrantyMonths < 1 || warrantyMonths > 120) {
       setError('保固月數請填 1 到 120 的整數')
@@ -82,7 +89,7 @@ function CaseFormPage() {
     setError('')
     try {
       const input = { ...form, areaPing, warrantyMonths }
-      const saved = id === null ? await api.createCase(input) : await api.updateCase(id, input)
+      const saved = id === null ? await api.createCase(input) : await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
       navigate(`/cases/${saved.id}`, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
@@ -127,6 +134,20 @@ function CaseFormPage() {
             <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => set('finishOn', e.target.value)} />
           </label>
         </div>
+        {finishChanged && (
+          <label className="field">
+            <span>為什麼調整完工日</span>
+            <textarea
+              className="input"
+              rows={2}
+              maxLength={500}
+              value={finishChangeReason}
+              placeholder="例：業主追加衛浴變更，多 10 個工作天"
+              onChange={(e) => setFinishChangeReason(e.target.value)}
+            />
+            <span className="hint">會記在工期調整紀錄，業主的進度連結也看得到。</span>
+          </label>
+        )}
         <p className="hint">照合約寫的工期填，業主的進度連結會看到預計完工日；超過還沒驗收會在案件列表提醒。</p>
         <label className="checkbox">
           <input type="checkbox" checked={form.needsPermit} onChange={(e) => set('needsPermit', e.target.checked)} />

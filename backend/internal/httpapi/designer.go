@@ -31,6 +31,11 @@ type markPaidRequest struct {
 	PaidOn     string `json:"paidOn"`
 }
 
+type updateCaseRequest struct {
+	store.CaseInput
+	FinishChangeReason string `json:"finishChangeReason"`
+}
+
 type createQuoteRequest struct {
 	CopyFromQuoteID int64 `json:"copyFromQuoteId"`
 }
@@ -55,6 +60,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/cases/{id}":                   a.updateCase,
 		"DELETE /api/cases/{id}":                a.deleteCase,
 		"GET /api/cases/{id}/export":            a.exportCase,
+		"GET /api/cases/{id}/finish-changes":    a.listFinishChanges,
 		"GET /api/cases/{id}/photos.zip":        a.exportCasePhotos,
 		"POST /api/cases/{id}/archive":          a.archiveCase,
 		"POST /api/cases/{id}/unarchive":        a.unarchiveCase,
@@ -175,11 +181,11 @@ func (a *api) updateCase(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var input store.CaseInput
+	var input updateCaseRequest
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if _, err := a.store.UpdateCase(r.Context(), id, input); err != nil {
+	if _, err := a.store.UpdateCase(r.Context(), id, input.CaseInput, input.FinishChangeReason); err != nil {
 		writeStoreError(w, err)
 		return
 	}
@@ -567,4 +573,17 @@ func (a *api) saveStudio(w http.ResponseWriter, r *http.Request) {
 	}
 	studio, err := a.store.SaveStudio(r.Context(), input)
 	respond(w, http.StatusOK, studio, err)
+}
+
+func (a *api) listFinishChanges(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if _, err := a.store.GetCase(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	changes, err := a.store.ListFinishChanges(r.Context(), id)
+	respond(w, http.StatusOK, changes, err)
 }

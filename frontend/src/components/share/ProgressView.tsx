@@ -1,5 +1,6 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
+import FinishChangeList from '../FinishChangeList.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
@@ -23,6 +24,12 @@ function ProgressView({ token, progress }: { token: string; progress: NonNullabl
               </li>
             ))}
           </ul>
+        </>
+      )}
+      {progress.finishChanges.length > 0 && (
+        <>
+          <h2>工期調整</h2>
+          <FinishChangeList changes={progress.finishChanges} />
         </>
       )}
       <h2>付款進度</h2>

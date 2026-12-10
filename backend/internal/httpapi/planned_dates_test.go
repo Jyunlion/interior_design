@@ -19,7 +19,7 @@ func TestCasePlannedDatesReachTheClient(t *testing.T) {
 	path := fmt.Sprintf("/api/cases/%d", c.ID)
 	tc.do(http.MethodPut, path, map[string]any{"name": "工期測試", "finishOn": "2027/02/28"}, http.StatusBadRequest, nil)
 	tc.do(http.MethodPut, path, map[string]any{"name": "工期測試", "startOn": "2027-03-01", "finishOn": "2027-02-28"}, http.StatusBadRequest, nil)
-	tc.do(http.MethodPut, path, map[string]any{"name": "工期測試", "finishOn": " 2027-03-15 "}, http.StatusOK, &c)
+	tc.do(http.MethodPut, path, map[string]any{"name": "工期測試", "finishOn": " 2027-03-15 ", "finishChangeReason": "業主延後交屋"}, http.StatusOK, &c)
 	if c.StartOn != "" || c.FinishOn != "2027-03-15" {
 		t.Fatalf("updated planned dates: %q %q", c.StartOn, c.FinishOn)
 	}

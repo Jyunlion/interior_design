@@ -18,12 +18,13 @@ type shareCase struct {
 }
 
 type shareProgress struct {
-	SiteLogs     []store.SiteLog          `json:"siteLogs"`
-	ChangeOrders []store.ChangeOrder      `json:"changeOrders"`
-	Payments     []store.PaymentMilestone `json:"payments"`
-	Summary      store.CaseSummary        `json:"summary"`
-	Upcoming     []shareScheduleItem      `json:"upcoming"`
-	Selections   []store.Selection        `json:"selections"`
+	SiteLogs      []store.SiteLog          `json:"siteLogs"`
+	ChangeOrders  []store.ChangeOrder      `json:"changeOrders"`
+	Payments      []store.PaymentMilestone `json:"payments"`
+	Summary       store.CaseSummary        `json:"summary"`
+	Upcoming      []shareScheduleItem      `json:"upcoming"`
+	Selections    []store.Selection        `json:"selections"`
+	FinishChanges []store.FinishChange     `json:"finishChanges"`
 }
 
 type shareScheduleItem struct {
@@ -192,7 +193,12 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Selections: selections}, nil
+	finishChanges, err := a.store.ListFinishChanges(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Selections: selections,
+		FinishChanges: finishChanges}, nil
 }
 
 func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {
