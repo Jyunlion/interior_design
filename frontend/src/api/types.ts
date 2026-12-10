@@ -49,10 +49,7 @@ export type Case = CaseInput & {
   archivedAt: string | null
   acceptedAt: string | null
   acceptedBy: string
-<<<<<<< HEAD
   warranty: Warranty | null
-=======
->>>>>>> origin/develop
   summary: CaseSummary
 }
 

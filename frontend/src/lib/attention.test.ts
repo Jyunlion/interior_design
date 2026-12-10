@@ -46,15 +46,12 @@ describe('caseFlags', () => {
     expect(needsAttention(c)).toBe(true)
   })
 
-<<<<<<< HEAD
   it('reminds the designer when the warranty is about to end', () => {
     const c: Case = { ...base, warranty: { startsOn: '2025-12-20', endsOn: '2026-12-20', daysLeft: 10, status: 'expiring' } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['保固 10 天後到期'])
     expect(needsAttention({ ...base, warranty: { ...c.warranty!, status: 'active', daysLeft: 200 } })).toBe(false)
   })
 
-=======
->>>>>>> origin/develop
   it('does not treat a permit reminder alone as needing attention', () => {
     expect(needsAttention({ ...base, needsPermit: true })).toBe(false)
   })

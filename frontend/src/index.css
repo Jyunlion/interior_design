@@ -1065,7 +1065,6 @@ details > summary {
   color: var(--muted);
   text-decoration: line-through;
 }
-<<<<<<< HEAD
 
 .fieldset {
   margin: 0;
@@ -1078,5 +1077,3 @@ details > summary {
   padding: 0;
   font-weight: 700;
 }
-=======
->>>>>>> origin/develop
