@@ -1,43 +1,98 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case } from '../api/types.ts'
+import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
+import ExpensesTab from '../components/case/ExpensesTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
+import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
+import ScheduleTab from '../components/case/ScheduleTab.tsx'
+import SelectionsTab from '../components/case/SelectionsTab.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
+import CaseTodos from '../components/case/CaseTodos.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
+import { caseStage } from '../lib/attention.ts'
+import { type CaseTabKey, caseTabParam, caseTabs, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
+import { permitNotice } from '../lib/permit.ts'
+import { lineShareUrl } from '../lib/share.ts'
+import { warrantyVisitMessage } from '../lib/warranty.ts'
+import { planStatus } from '../lib/plannedDates.ts'
+import { todayInTaipei } from '../lib/format.ts'
 
-const tabs = [
-  { key: 'quotes', label: '報價' },
-  { key: 'changes', label: '變更單' },
-  { key: 'payments', label: '請款' },
-  { key: 'logs', label: '日誌' },
-] as const
-
-type TabKey = (typeof tabs)[number]['key']
 
 function mapUrl(address: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
 }
 
-function tabDot(caseData: Case, key: TabKey): string | null {
+function expensePrefill(params: URLSearchParams): { payee: string; trade: string } | undefined {
+  const payee = params.get('payee')
+  if (!payee && params.get('add') !== 'expense') {
+    return undefined
+  }
+  return { payee: payee ?? '', trade: params.get('trade') ?? '' }
+}
+
+function tabDot(caseData: Case, key: CaseTabKey): string | null {
   if (key === 'changes' && caseData.summary.pendingChangeTotal !== 0) {
     return 'tabs__dot'
   }
   if (key === 'payments' && caseData.summary.overduePaymentsCount > 0) {
     return 'tabs__dot tabs__dot--danger'
   }
+  if (key === 'punch' && caseData.summary.openPunchItems > 0) {
+    return 'tabs__dot'
+  }
+  if (key === 'site' && caseData.summary.pendingSelections > 0) {
+    return 'tabs__dot'
+  }
   return null
+}
+
+function WarrantyLine({ caseData, warranty }: { caseData: Case; warranty: Warranty }) {
+  const period = `保固 ${warranty.startsOn.replaceAll('-', '/')} 起至 ${warranty.endsOn.replaceAll('-', '/')}`
+  if (warranty.status === 'expired') {
+    return <p className="muted">{period}，已到期</p>
+  }
+  if (warranty.status === 'expiring') {
+    return (
+      <div className="notice notice--warning stack">
+        <p>
+          {period}，剩 {warranty.daysLeft} 天。建議到期前回訪一次，確認有沒有要保固維修的地方。
+        </p>
+        <a className="button button--line button--small" href={lineShareUrl(warrantyVisitMessage(caseData, warranty))} target="_blank" rel="noreferrer">
+          傳 LINE 約回訪
+        </a>
+      </div>
+    )
+  }
+  return <p className="muted">{period}</p>
+}
+
+function PermitLine({ caseData }: { caseData: Case }) {
+  const stage = caseStage(caseData)
+  const notice = permitNotice(caseData.permitStage, stage === 'building', stage === 'done')
+  return (
+    <p className={notice.warning ? 'notice notice--warning' : 'notice'}>
+      {notice.text}
+      {caseData.permitStage !== 'certified' && (
+        <>
+          {' '}
+          <Link to={`/cases/${caseData.id}/edit`}>更新許可進度</Link>
+        </>
+      )}
+    </p>
+  )
 }
 
 function CaseDetailPage() {
   const caseId = Number(useParams().caseId)
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = (tabs.find((t) => t.key === searchParams.get('tab'))?.key ?? 'quotes') as TabKey
+  const { tab, siteView, moneyView } = resolveCaseTab(searchParams.get('tab'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
 
@@ -61,6 +116,7 @@ function CaseDetailPage() {
 
   const { summary } = caseData
   const changeTotal = summary.approvedChangeTotal + summary.pendingChangeTotal
+  const plan = planStatus(caseData, todayInTaipei())
   return (
     <main className="page page--with-bar">
       <PageHeader
@@ -92,6 +148,8 @@ function CaseDetailPage() {
             </a>
           )}
         </div>
+        {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
+        <CaseFinishChanges caseId={caseData.id} finishOn={caseData.finishOn} />
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}
         {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示收款進度。</p>}
         {changeTotal !== 0 && (
@@ -99,14 +157,16 @@ function CaseDetailPage() {
             追加減（含待簽） <Money amount={changeTotal} />，佔原報價 {summary.changeOrderPercent.toFixed(1)}%
           </p>
         )}
-        {summary.overduePaymentsCount > 0 && <p className="error-text">有 {summary.overduePaymentsCount} 筆請款逾期未付，到「請款」確認。</p>}
+        {summary.overduePaymentsCount > 0 && <p className="error-text">有 {summary.overduePaymentsCount} 筆請款逾期未付，到「帳務」確認。</p>}
         {summary.changeOrderWarning && (
           <p className="notice notice--warning">追加減已超過原報價 20%，依定型化契約草案需業主另行同意，建議與業主確認預算。</p>
         )}
-        {caseData.needsPermit && <p className="notice">此案需申請室內裝修許可，請確認已取得施工許可再開工。</p>}
+        {caseData.warranty && <WarrantyLine caseData={caseData} warranty={caseData.warranty} />}
+        {caseData.needsPermit && <PermitLine caseData={caseData} />}
       </section>
+      {!caseData.archivedAt && <CaseTodos caseId={caseData.id} />}
       <nav className="tabs" role="tablist">
-        {tabs.map((t) => {
+        {caseTabs.map((t) => {
           const dot = tabDot(caseData, t.key)
           return (
             <button
@@ -115,7 +175,7 @@ function CaseDetailPage() {
               role="tab"
               aria-selected={tab === t.key}
               className={`tabs__tab${tab === t.key ? ' tabs__tab--active' : ''}`}
-              onClick={() => setSearchParams({ tab: t.key }, { replace: true })}
+              onClick={() => setSearchParams({ tab: caseTabParam(t.key) }, { replace: true })}
             >
               {t.label}
               {dot && <span className={dot} aria-label="需要處理" />}
@@ -125,8 +185,48 @@ function CaseDetailPage() {
       </nav>
       {tab === 'quotes' && <QuotesTab caseData={caseData} />}
       {tab === 'changes' && <ChangeOrdersTab caseData={caseData} />}
-      {tab === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
-      {tab === 'logs' && <SiteLogsTab caseData={caseData} />}
+      {tab === 'payments' && (
+        <>
+          <div className="segmented" role="group" aria-label="帳務">
+            {moneyViews.map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                aria-pressed={moneyView === v.key}
+                className={`segmented__option${moneyView === v.key ? ' segmented__option--active' : ''}`}
+                onClick={() => setSearchParams({ tab: v.key }, { replace: true })}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+          {moneyView === 'payments' ? <PaymentsTab caseData={caseData} onChanged={reload} /> : (
+            <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />
+          )}
+        </>
+      )}
+      {tab === 'site' && (
+        <>
+          <div className="segmented" role="group" aria-label="工地">
+            {siteViews.map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                aria-pressed={siteView === v.key}
+                className={`segmented__option${siteView === v.key ? ' segmented__option--active' : ''}`}
+                onClick={() => setSearchParams({ tab: v.key }, { replace: true })}
+              >
+                {v.label}
+                {v.key === 'selections' && caseData.summary.pendingSelections > 0 && <span className="tabs__dot" aria-label="有待業主確認的選材" />}
+              </button>
+            ))}
+          </div>
+          {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
+          {siteView === 'schedule' && <ScheduleTab caseData={caseData} />}
+          {siteView === 'selections' && <SelectionsTab caseData={caseData} />}
+        </>
+      )}
+      {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}
     </main>
   )
 }

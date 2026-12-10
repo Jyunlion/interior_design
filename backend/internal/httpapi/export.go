@@ -1,0 +1,136 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type caseExport struct {
+	ExportedAt    time.Time                `json:"exportedAt"`
+	Case          store.CaseWithSummary    `json:"case"`
+	Quotes        []store.Quote            `json:"quotes"`
+	ChangeOrders  []store.ChangeOrder      `json:"changeOrders"`
+	Payments      []store.PaymentMilestone `json:"payments"`
+	SiteLogs      []store.SiteLog          `json:"siteLogs"`
+	Selections    []store.Selection        `json:"selections"`
+	Expenses      []store.Expense          `json:"expenses"`
+	PunchItems    []store.PunchItem        `json:"punchItems"`
+	Schedule      []store.CrewAssignment   `json:"schedule"`
+	Todos         []store.Todo             `json:"todos"`
+	FinishChanges []store.FinishChange     `json:"finishChanges"`
+}
+
+type fullExport struct {
+	ExportedAt time.Time           `json:"exportedAt"`
+	Studio     store.Studio        `json:"studio"`
+	Catalog    []store.CatalogItem `json:"catalog"`
+	Cases      []caseExport        `json:"cases"`
+}
+
+func (a *api) exportAll(w http.ResponseWriter, r *http.Request) {
+	export, err := a.buildFullExport(r.Context())
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if err := a.store.RecordBackup(r.Context()); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	fileName := "interior-design-backup-" + export.ExportedAt.In(taipei).Format("20060102") + ".json"
+	w.Header().Set("Content-Disposition", `attachment; filename="`+fileName+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, export)
+}
+
+func (a *api) buildFullExport(ctx context.Context) (fullExport, error) {
+	export := fullExport{ExportedAt: a.store.Now(), Cases: []caseExport{}}
+	var err error
+	if export.Studio, err = a.store.GetStudio(ctx); err != nil {
+		return export, err
+	}
+	if export.Catalog, err = a.store.ListCatalog(ctx, ""); err != nil {
+		return export, err
+	}
+	for _, archived := range []bool{false, true} {
+		cases, err := a.store.ListCases(ctx, archived)
+		if err != nil {
+			return export, err
+		}
+		for _, c := range cases {
+			one, err := a.buildCaseExport(ctx, c.ID)
+			if err != nil {
+				return export, err
+			}
+			export.Cases = append(export.Cases, one)
+		}
+	}
+	return export, nil
+}
+
+func (a *api) exportCase(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	export, err := a.buildCaseExport(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	fileName := fmt.Sprintf("case-%d-%s.json", id, export.ExportedAt.In(taipei).Format("20060102"))
+	w.Header().Set("Content-Disposition", `attachment; filename="`+fileName+`"`)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, export)
+}
+
+func (a *api) buildCaseExport(ctx context.Context, id int64) (caseExport, error) {
+	var export caseExport
+	var err error
+	if export.Case, err = a.store.GetCaseWithSummary(ctx, id); err != nil {
+		return export, err
+	}
+	export.ExportedAt = a.store.Now()
+	if export.Quotes, err = a.store.ListQuotes(ctx, id); err != nil {
+		return export, err
+	}
+	if export.ChangeOrders, err = a.store.ListChangeOrders(ctx, id); err != nil {
+		return export, err
+	}
+	if export.Payments, err = a.store.ListPayments(ctx, id); err != nil {
+		return export, err
+	}
+	if export.SiteLogs, err = a.store.ListSiteLogs(ctx, id); err != nil {
+		return export, err
+	}
+	if export.Expenses, err = a.store.ListExpenses(ctx, id); err != nil {
+		return export, err
+	}
+	if export.Selections, err = a.store.ListSelections(ctx, id); err != nil {
+		return export, err
+	}
+	if export.PunchItems, err = a.store.ListPunchItems(ctx, id); err != nil {
+		return export, err
+	}
+	if export.Schedule, err = a.store.ListCaseSchedule(ctx, id); err != nil {
+		return export, err
+	}
+	if export.Todos, err = a.store.ListTodos(ctx, id); err != nil {
+		return export, err
+	}
+	export.FinishChanges, err = a.store.ListFinishChanges(ctx, id)
+	return export, err
+}
+
+func (a *api) backupStatus(w http.ResponseWriter, r *http.Request) {
+	status, err := a.store.BackupStatus(r.Context())
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
+}

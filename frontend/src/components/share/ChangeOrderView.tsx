@@ -1,0 +1,123 @@
+import { useState, type FormEvent } from 'react'
+import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import type { ChangeOrder, ShareView } from '../../api/types.ts'
+import ErrorText from '../ErrorText.tsx'
+import ItemsTable from '../ItemsTable.tsx'
+import Money from '../Money.tsx'
+import StatusBadge from '../StatusBadge.tsx'
+import { formatDate, formatDateTime } from '../../lib/format.ts'
+import ConfirmForm from './ConfirmForm.tsx'
+import type { UpdateProps } from './updateProps.ts'
+
+type ContractBeside = NonNullable<ShareView['contract']>
+
+function ContractImpact({ order, contract }: { order: ChangeOrder; contract: ContractBeside }) {
+  const after = contract.quoteTotal + contract.otherApprovedChange + order.total
+  return (
+    <dl className="figure-list" aria-label="對合約金額的影響">
+      <div>
+        <dt>原報價</dt>
+        <dd>
+          <Money amount={contract.quoteTotal} />
+        </dd>
+      </div>
+      {contract.otherApprovedChange !== 0 && (
+        <div>
+          <dt>之前已同意的追加減</dt>
+          <dd>
+            <Money amount={contract.otherApprovedChange} />
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt>本變更單</dt>
+        <dd>
+          <Money amount={order.total} />
+        </dd>
+      </div>
+      <div className="figure-list__total">
+        <dt>{order.status === 'approved' ? '目前合約金額' : '同意後合約金額'}</dt>
+        <dd>
+          <Money amount={after} />
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+function ChangeOrderView({ token, order, contract, onUpdated }: UpdateProps & { order: ChangeOrder; contract?: ContractBeside }) {
+  const [rejecting, setRejecting] = useState(false)
+  const [name, setName] = useState('')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+
+  async function handleReject(event: FormEvent) {
+    event.preventDefault()
+    try {
+      onUpdated(await api.rejectShare(token, name, reason))
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  return (
+    <section className="stack">
+      <h2>
+        #{order.number} {order.title}
+      </h2>
+      <p className="row">
+        <span className="muted">開立日期 {formatDate(order.sentAt ?? order.createdAt)}</span>
+        <StatusBadge status={order.status} />
+      </p>
+      {order.reason && <p className="pre-wrap">{order.reason}</p>}
+      <ItemsTable items={order.items} total={order.total} />
+      {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
+      <div className="photo-grid">
+        {order.photoIds.map((id) => (
+          <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+            <img src={thumbUrl(sharePhotoUrl(token, id))} alt="現場照片" loading="lazy" />
+          </a>
+        ))}
+      </div>
+      {order.status === 'sent' && (
+        <>
+          <ConfirmForm
+            label="我同意這份變更"
+            hint={`同意後此變更${order.total >= 0 ? '追加' : '減少'}的金額會計入合約。`}
+            onConfirm={(confirmName) => api.confirmShare(token, confirmName)}
+            onUpdated={onUpdated}
+          />
+          {rejecting ? (
+            <form className="stack card" onSubmit={handleReject}>
+              <label className="field">
+                <span>您的姓名</span>
+                <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>不同意的原因</span>
+                <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+              </label>
+              <ErrorText message={error} />
+              <button type="submit" className="button button--danger">
+                送出不同意
+              </button>
+            </form>
+          ) : (
+            <button type="button" className="button button--danger-text no-print" onClick={() => setRejecting(true)}>
+              我不同意
+            </button>
+          )}
+        </>
+      )}
+      {order.decidedBy && (
+        <p className="notice">
+          {order.decidedBy} 已於 {formatDateTime(order.decidedAt)}
+          {order.status === 'approved' ? '同意' : '退回'}
+          {order.rejectReason && `：${order.rejectReason}`}
+        </p>
+      )}
+    </section>
+  )
+}
+
+export default ChangeOrderView

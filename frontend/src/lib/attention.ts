@@ -1,24 +1,67 @@
 import type { Case } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import { formatMoney, todayInTaipei } from './format.ts'
+import { finishOverdueDays } from './plannedDates.ts'
+
+export const followUpDays = 3
 
 export type CaseFlag = { label: string; tone: 'danger' | 'attention' | 'info' }
 
-export function caseFlags(c: Case): CaseFlag[] {
+export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   const flags: CaseFlag[] = []
   const { summary } = c
   if (summary.overduePaymentsCount > 0) {
     flags.push({ label: `逾期未付 ${summary.overduePaymentsCount} 筆`, tone: 'danger' })
   }
   if (summary.pendingChangeTotal !== 0) {
-    flags.push({ label: `變更單待簽 ${formatMoney(summary.pendingChangeTotal)}`, tone: 'attention' })
+    const waiting = summary.changeWaitingDays !== null && summary.changeWaitingDays >= followUpDays ? `，已 ${summary.changeWaitingDays} 天` : ''
+    flags.push({ label: `變更單待簽 ${formatMoney(summary.pendingChangeTotal)}${waiting}`, tone: 'attention' })
+  }
+  if (summary.quoteWaitingDays !== null && summary.quoteWaitingDays >= followUpDays) {
+    flags.push({ label: `報價送出 ${summary.quoteWaitingDays} 天未確認`, tone: 'attention' })
   }
   if (summary.changeOrderWarning) {
     flags.push({ label: '追加減超過 20%', tone: 'attention' })
   }
-  if (c.needsPermit) {
-    flags.push({ label: '需室內裝修許可', tone: 'info' })
+  if (summary.openPunchItems > 0) {
+    flags.push({ label: `驗收缺失 ${summary.openPunchItems} 項`, tone: 'attention' })
+  }
+  const late = finishOverdueDays(c, today)
+  if (late > 0) {
+    flags.push({ label: `超過預計完工 ${late} 天`, tone: 'attention' })
+  }
+  if (summary.overdueTodos) {
+    flags.push({ label: `待辦逾期 ${summary.overdueTodos} 項`, tone: 'attention' })
+  }
+  if (summary.pendingSelections > 0) {
+    flags.push({ label: `選材待確認 ${summary.pendingSelections} 項`, tone: 'info' })
+  }
+  if (c.warranty?.status === 'expiring') {
+    flags.push({ label: c.warranty.daysLeft === 0 ? '保固今天到期' : `保固 ${c.warranty.daysLeft} 天後到期`, tone: 'attention' })
+  }
+  const permit = permitFlag(c)
+  if (permit) {
+    flags.push(permit)
   }
   return flags
+}
+
+function permitFlag(c: Case): CaseFlag | null {
+  if (!c.needsPermit) {
+    return null
+  }
+  const stage = caseStage(c)
+  switch (c.permitStage) {
+    case '':
+    case 'reviewing':
+      if (stage === 'quoting') {
+        return { label: c.permitStage === '' ? '需室內裝修許可' : '裝修許可審查中', tone: 'info' }
+      }
+      return { label: '尚未取得裝修許可', tone: 'attention' }
+    case 'approved':
+      return stage === 'done' ? { label: '待申請竣工查驗', tone: 'attention' } : null
+    default:
+      return null
+  }
 }
 
 export function needsAttention(c: Case): boolean {
@@ -31,4 +74,20 @@ export function matchesQuery(c: Case, query: string): boolean {
     return true
   }
   return [c.name, c.clientName, c.address, c.clientPhone].some((field) => field.toLowerCase().includes(needle))
+}
+
+export type CaseStage = 'quoting' | 'building' | 'done'
+
+export const caseStages: { key: CaseStage | 'all'; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'quoting', label: '報價中' },
+  { key: 'building', label: '施工中' },
+  { key: 'done', label: '已完工' },
+]
+
+export function caseStage(c: Case): CaseStage {
+  if (c.acceptedAt) {
+    return 'done'
+  }
+  return c.summary.confirmedQuoteTotal > 0 ? 'building' : 'quoting'
 }

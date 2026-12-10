@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
+import { paymentMessage } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
+import AdjustmentList from '../AdjustmentList.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -39,6 +41,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const billingStarted = milestones.some((m) => m.requestedAt !== null)
   const draftTotal = drafts.reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
   const nextPending = milestones.find((m) => m.status === 'pending')
+  const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
+  const unbilled = caseData.summary.contractTotal - milestoneTotal
   const refresh = () => {
     load()
     onChanged()
@@ -77,6 +81,18 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     setDrafts(drafts.map((d, i) => (i === index ? { ...d, ...patch } : d)))
   }
 
+  function removeDraft(index: number) {
+    setDrafts(drafts.filter((_, i) => i !== index))
+  }
+
+  function balanceLastDraft() {
+    const last = drafts.length - 1
+    const othersTotal = drafts.slice(0, last).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
+    updateDraft(last, { amount: String(caseData.summary.contractTotal - othersTotal) })
+  }
+
+  const balanceTarget = caseData.summary.contractTotal - drafts.slice(0, -1).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
+
   return (
     <section className="stack">
       <ErrorText message={error} />
@@ -88,7 +104,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           <summary>{milestones.length === 0 ? '設定付款節點' : '調整付款節點'}</summary>
           <p className="hint">預設比例參考內政部定型化契約草案：開工前、完成 1/3、2/3、完工各 20%，驗收 15%，保固金 5%。</p>
           {drafts.map((draft, index) => (
-            <div className="grid-2" key={index}>
+            <div className="milestone-draft" key={index}>
               <input className="input" aria-label={`第 ${index + 1} 期名稱`} value={draft.name} onChange={(e) => updateDraft(index, { name: e.target.value })} />
               <input
                 className="input"
@@ -97,6 +113,15 @@ function PaymentsTab({ caseData, onChanged }: Props) {
                 value={draft.amount}
                 onChange={(e) => updateDraft(index, { amount: e.target.value })}
               />
+              <button
+                type="button"
+                className="button button--danger-text button--small"
+                aria-label={`刪除第 ${index + 1} 期`}
+                disabled={drafts.length <= 1}
+                onClick={() => removeDraft(index)}
+              >
+                刪除
+              </button>
             </div>
           ))}
           <p className={draftTotal === caseData.summary.contractTotal ? 'muted' : 'text-warning'}>
@@ -109,6 +134,11 @@ function PaymentsTab({ caseData, onChanged }: Props) {
             <button type="button" className="button button--secondary button--small" onClick={() => payments && setDrafts(toDrafts(payments.suggested))}>
               依合約金額重算
             </button>
+            {drafts.length > 0 && draftTotal !== caseData.summary.contractTotal && balanceTarget >= 0 && (
+              <button type="button" className="button button--secondary button--small" onClick={balanceLastDraft}>
+                差額補到最後一期
+              </button>
+            )}
           </div>
           <button type="button" className="button button--primary" onClick={saveMilestones}>
             儲存節點
@@ -121,6 +151,12 @@ function PaymentsTab({ caseData, onChanged }: Props) {
             <MilestoneRow key={milestone.id} caseData={caseData} milestone={milestone} onChanged={refresh} onError={setError} />
           ))}
         </ol>
+      )}
+      {milestones.length > 0 && <p className="hint">業主簽認的變更單會自動加到下一期尚未請款的款項；追減從最後幾期扣除。</p>}
+      {milestones.length > 0 && unbilled !== 0 && (
+        <p className="notice notice--warning" role="status">
+          付款節點合計 {formatMoney(milestoneTotal)}，與合約金額差 {formatMoney(unbilled)}，請與業主確認差額怎麼處理。
+        </p>
       )}
       {nextPending && (
         <ActionBar>
@@ -160,7 +196,7 @@ function MilestoneRow({ caseData, milestone, onChanged, onError }: RowProps) {
     }
   }
 
-  const message = `${caseData.clientName || '您好'}，「${caseData.name}」${milestone.name}款 ${formatMoney(milestone.amount)} 請款通知，明細請看連結：`
+  const message = paymentMessage(caseData, milestone)
   const awaiting = milestone.status === 'requested' || milestone.status === 'overdue'
 
   return (
@@ -178,6 +214,7 @@ function MilestoneRow({ caseData, milestone, onChanged, onError }: RowProps) {
               : milestone.requestedAt && `${formatDate(milestone.requestedAt)} 請款`}
           </span>
         </div>
+        <AdjustmentList adjustments={milestone.adjustments} />
         {milestone.status !== 'paid' && !paying && (
           <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
             記錄收款
@@ -199,7 +236,7 @@ function MilestoneRow({ caseData, milestone, onChanged, onError }: RowProps) {
             </div>
           </div>
         )}
-        {milestone.shareToken && awaiting && <ShareActions token={milestone.shareToken} message={message} title="請款通知連結" />}
+        {milestone.shareToken && awaiting && <ShareActions token={milestone.shareToken} message={message} title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'} />}
       </div>
     </li>
   )

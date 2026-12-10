@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -11,7 +12,9 @@ import (
 )
 
 type quoteItemsRequest struct {
-	Items []domain.LineItem `json:"items"`
+	Items    []domain.LineItem `json:"items"`
+	Terms    *string           `json:"terms"`
+	Discount *int64            `json:"discount"`
 }
 
 type paymentsRequest struct {
@@ -28,6 +31,15 @@ type markPaidRequest struct {
 	PaidOn     string `json:"paidOn"`
 }
 
+type updateCaseRequest struct {
+	store.CaseInput
+	FinishChangeReason string `json:"finishChangeReason"`
+}
+
+type createQuoteRequest struct {
+	CopyFromQuoteID int64 `json:"copyFromQuoteId"`
+}
+
 type shareLinkResponse struct {
 	Token string `json:"token"`
 }
@@ -35,10 +47,21 @@ type shareLinkResponse struct {
 func (a *api) registerDesigner(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/cases":                        a.listCases,
+		"GET /api/activity":                     a.listActivity,
+		"GET /api/receivables":                  a.receivablesOverview,
+		"GET /api/studio":                       a.getStudio,
+		"GET /api/export":                       a.exportAll,
+		"GET /api/backup-status":                a.backupStatus,
+		"GET /api/ledger.csv":                   a.exportLedger,
+		"POST /api/auth/logout-all":             a.logoutAll,
+		"PUT /api/studio":                       a.saveStudio,
 		"POST /api/cases":                       a.createCase,
 		"GET /api/cases/{id}":                   a.getCase,
 		"PUT /api/cases/{id}":                   a.updateCase,
 		"DELETE /api/cases/{id}":                a.deleteCase,
+		"GET /api/cases/{id}/export":            a.exportCase,
+		"GET /api/cases/{id}/finish-changes":    a.listFinishChanges,
+		"GET /api/cases/{id}/photos.zip":        a.exportCasePhotos,
 		"POST /api/cases/{id}/archive":          a.archiveCase,
 		"POST /api/cases/{id}/unarchive":        a.unarchiveCase,
 		"GET /api/catalog":                      a.listCatalog,
@@ -47,6 +70,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/catalog/{id}":              a.deleteCatalogItem,
 		"GET /api/cases/{id}/quotes":            a.listQuotes,
 		"POST /api/cases/{id}/quotes":           a.createQuote,
+		"GET /api/cases/{id}/quote-sources":     a.listQuoteSources,
 		"GET /api/quotes/{id}":                  a.getQuote,
 		"PUT /api/quotes/{id}":                  a.updateQuote,
 		"POST /api/quotes/{id}/send":            a.sendQuote,
@@ -63,6 +87,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/payments/{id}/paid":          a.markPaid,
 		"GET /api/cases/{id}/site-logs":         a.listSiteLogs,
 		"POST /api/cases/{id}/site-logs":        a.createSiteLog,
+		"PUT /api/site-logs/{id}":               a.updateSiteLog,
+		"DELETE /api/site-logs/{id}":            a.deleteSiteLog,
 		"POST /api/cases/{id}/photos":           a.uploadPhoto,
 		"GET /api/photos/{id}":                  a.getPhoto,
 		"POST /api/cases/{id}/progress-link":    a.progressLink,
@@ -71,6 +97,11 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
+	a.registerPunch(mux)
+	a.registerTodos(mux)
+	a.registerSelections(mux)
+	a.registerExpenses(mux)
+	a.registerSchedule(mux)
 }
 
 func respond[T any](w http.ResponseWriter, status int, value T, err error) {
@@ -150,11 +181,11 @@ func (a *api) updateCase(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var input store.CaseInput
+	var input updateCaseRequest
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if _, err := a.store.UpdateCase(r.Context(), id, input); err != nil {
+	if _, err := a.store.UpdateCase(r.Context(), id, input.CaseInput, input.FinishChangeReason); err != nil {
 		writeStoreError(w, err)
 		return
 	}
@@ -215,8 +246,21 @@ func (a *api) createQuote(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	quote, err := a.store.CreateQuote(r.Context(), id)
+	var request createQuoteRequest
+	if r.ContentLength != 0 && !decodeJSON(w, r, &request) {
+		return
+	}
+	quote, err := a.store.CreateQuote(r.Context(), id, request.CopyFromQuoteID)
 	respond(w, http.StatusCreated, quote, err)
+}
+
+func (a *api) listQuoteSources(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	sources, err := a.store.ListQuoteSources(r.Context(), id)
+	respond(w, http.StatusOK, sources, err)
 }
 
 func (a *api) getQuote(w http.ResponseWriter, r *http.Request) {
@@ -237,7 +281,7 @@ func (a *api) updateQuote(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	quote, err := a.store.UpdateQuoteItems(r.Context(), id, request.Items)
+	quote, err := a.store.UpdateQuoteItems(r.Context(), id, store.QuoteUpdate{Items: request.Items, Terms: request.Terms, Discount: request.Discount})
 	respond(w, http.StatusOK, quote, err)
 }
 
@@ -401,6 +445,31 @@ func (a *api) createSiteLog(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusCreated, log, err)
 }
 
+func (a *api) updateSiteLog(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SiteLogInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	log, err := a.store.UpdateSiteLog(r.Context(), id, input)
+	respond(w, http.StatusOK, log, err)
+}
+
+func (a *api) deleteSiteLog(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteSiteLog(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (a *api) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -431,13 +500,28 @@ func (a *api) getPhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) servePhoto(w http.ResponseWriter, r *http.Request, photo store.Photo) {
+	if r.URL.Query().Get("size") == "thumb" {
+		reader, size, err := a.store.OpenPhotoThumb(r.Context(), photo)
+		if err == nil {
+			writePhoto(w, reader, size, store.ThumbContentType)
+			return
+		}
+		if !errors.Is(err, store.ErrNoThumbnail) {
+			writeStoreError(w, err)
+			return
+		}
+	}
 	reader, size, err := a.store.OpenPhoto(r.Context(), photo)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
+	writePhoto(w, reader, size, photo.ContentType)
+}
+
+func writePhoto(w http.ResponseWriter, reader io.ReadCloser, size int64, contentType string) {
 	defer func() { _ = reader.Close() }()
-	w.Header().Set("Content-Type", photo.ContentType)
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if size > 0 {
@@ -465,4 +549,41 @@ func (a *api) revokeShareLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) listActivity(w http.ResponseWriter, r *http.Request) {
+	activities, err := a.store.ListRecentActivity(r.Context())
+	respond(w, http.StatusOK, activities, err)
+}
+
+func (a *api) receivablesOverview(w http.ResponseWriter, r *http.Request) {
+	overview, err := a.store.ReceivablesOverview(r.Context())
+	respond(w, http.StatusOK, overview, err)
+}
+
+func (a *api) getStudio(w http.ResponseWriter, r *http.Request) {
+	studio, err := a.store.GetStudio(r.Context())
+	respond(w, http.StatusOK, studio, err)
+}
+
+func (a *api) saveStudio(w http.ResponseWriter, r *http.Request) {
+	var input store.Studio
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	studio, err := a.store.SaveStudio(r.Context(), input)
+	respond(w, http.StatusOK, studio, err)
+}
+
+func (a *api) listFinishChanges(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if _, err := a.store.GetCase(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	changes, err := a.store.ListFinishChanges(r.Context(), id)
+	respond(w, http.StatusOK, changes, err)
 }

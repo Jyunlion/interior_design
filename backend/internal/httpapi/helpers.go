@@ -39,12 +39,22 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"todo title is required":                                  "請填寫待辦事項",
+	"todo title is too long":                                  "待辦事項最多 200 字",
+	"todo due date must be YYYY-MM-DD":                        "到期日格式錯誤",
+	"choose exactly one option for each item":                 "每個有多個選項的項目請選一個",
+	"choose between 1 and 500 expenses":                       "請選擇 1 到 500 筆支出",
+	"month must be YYYY-MM":                                   "月份格式錯誤",
 	"case name is required":                                   "請填寫案件名稱",
 	"area must not be negative":                               "坪數不可為負數",
+	"unknown permit stage":                                    "裝修許可進度不正確",
 	"name and unit are required":                              "請填寫項目名稱與單位",
 	"unit price must not be negative":                         "單價不可為負數",
 	"catalog item already exists":                             "項目庫已有相同項目",
 	"catalog item conflicts with an existing one":             "項目庫已有相同項目",
+	"terms are too long":                                      "備註與條款最多 2000 字",
+	"case already has quotes":                                 "這個案件已經有報價，請從既有報價建立新版本",
+	"source quote not found":                                  "找不到要複製的報價",
 	"finish or withdraw the open quote first":                 "已有尚未確認的報價，請先完成或撤回",
 	"only a draft quote can be edited":                        "只有草稿報價可以修改，已確認的報價請建立新版本",
 	"quote is already confirmed":                              "報價已確認",
@@ -71,6 +81,25 @@ var messages = map[string]string{
 	"date must be YYYY-MM-DD":                                 "日期格式錯誤",
 	"no LINE messages on this date":                           "這一天沒有 LINE 訊息",
 	"digest is already saved as a site log":                   "這天的整理已經存成施工日誌",
+	"warranty start must be YYYY-MM-DD":                       "保固起算日格式錯誤",
+	"warranty months must be between 1 and 120":               "保固月數請填 1 到 120",
+	"planned dates must be YYYY-MM-DD":                        "預計開工、完工日格式錯誤",
+	"planned finish must not be before start":                 "預計完工日不能早於開工日",
+	"finish change reason is required":                        "調整預計完工日請寫原因",
+	"finish change reason is too long":                        "調整原因請在 500 字以內",
+	"trade is required":                                       "請填寫工種",
+	"start date must be YYYY-MM-DD":                           "請選擇進場日期",
+	"end date must not be before start date":                  "完工日期不能早於進場日期",
+	"schedule range must be YYYY-MM-DD and at most 62 days":   "查詢期間格式錯誤",
+	"punch item description is required":                      "請填寫缺失說明",
+	"expense date must be YYYY-MM-DD":                         "請選擇支出日期",
+	"expense payee is required":                               "請填寫付款對象",
+	"expense amount must be positive":                         "支出金額要大於 0",
+	"selection item and spec are required":                    "請填寫項目與規格（品牌、型號或色號）",
+	"no selections are waiting for confirmation":              "目前沒有待確認的選材",
+	"a confirmed selection cannot be changed":                 "業主已確認的選材不能修改或刪除，要更換請新增一筆",
+	"case is already accepted":                                "業主已經簽認驗收",
+	"punch items are still open":                              "還有缺失尚未改善，全部完成後才能簽認驗收",
 }
 
 func translate(err error, fallback string) string {
@@ -134,14 +163,22 @@ func requester(r *http.Request, name string) store.Requester {
 }
 
 func spaHandler(dir string) http.Handler {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		slog.Error("open static dir", "dir", dir, "error", err)
+		return http.NotFoundHandler()
+	}
 	files := http.FileServer(http.Dir(dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			http.NotFound(w, r)
 			return
 		}
-		path := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
-		if info, err := os.Stat(path); err != nil || info.IsDir() {
+		name := strings.TrimPrefix(filepath.Clean("/"+r.URL.Path), "/")
+		if name == "" {
+			name = "."
+		}
+		if info, err := root.Stat(name); err != nil || info.IsDir() {
 			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
 			return
 		}

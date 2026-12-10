@@ -10,6 +10,8 @@ export type LineItem = {
 
 export type LineItemView = LineItem & { amount: number }
 
+export type PermitStage = '' | 'reviewing' | 'approved' | 'certified'
+
 export type CaseInput = {
   name: string
   clientName: string
@@ -17,7 +19,19 @@ export type CaseInput = {
   address: string
   areaPing: number
   needsPermit: boolean
+  permitStage: PermitStage
   notes: string
+  warrantyStart: string
+  warrantyMonths: number
+  startOn: string
+  finishOn: string
+}
+
+export type Warranty = {
+  startsOn: string
+  endsOn: string
+  daysLeft: number
+  status: 'active' | 'expiring' | 'expired'
 }
 
 export type CaseSummary = {
@@ -30,6 +44,12 @@ export type CaseSummary = {
   paidTotal: number
   overduePaymentsCount: number
   signedDocumentsCount: number
+  openPunchItems: number
+  pendingSelections: number
+  expenseTotal?: number
+  overdueTodos?: number
+  quoteWaitingDays: number | null
+  changeWaitingDays: number | null
 }
 
 export type Case = CaseInput & {
@@ -37,16 +57,22 @@ export type Case = CaseInput & {
   createdAt: string
   updatedAt: string
   archivedAt: string | null
+  acceptedAt: string | null
+  acceptedBy: string
+  warranty: Warranty | null
   summary: CaseSummary
 }
 
-export type CatalogItem = {
-  id: number
+export type CatalogInput = {
   trade: string
   name: string
   unit: string
   unitPrice: number
   brandModel: string
+}
+
+export type CatalogItem = CatalogInput & {
+  id: number
   useCount: number
 }
 
@@ -57,12 +83,16 @@ export type Quote = {
   caseId: number
   version: number
   status: QuoteStatus
+  subtotal: number
+  discount: number
   total: number
   items: LineItemView[]
+  sentAt: string | null
   confirmedAt: string | null
   confirmedBy: string
   shareToken: string
   createdAt: string
+  terms: string
 }
 
 export type ChangeOrderStatus = 'draft' | 'sent' | 'approved' | 'rejected'
@@ -77,6 +107,7 @@ export type ChangeOrder = {
   total: number
   items: LineItemView[]
   photoIds: number[]
+  sentAt: string | null
   decidedAt: string | null
   decidedBy: string
   rejectReason: string
@@ -104,6 +135,14 @@ export type PaymentMilestone = {
   paidAmount: number
   status: PaymentStatus
   shareToken: string
+  adjustments: PaymentAdjustment[]
+}
+
+export type PaymentAdjustment = {
+  changeOrderId: number
+  changeOrderNumber: number
+  changeOrderTitle: string
+  amount: number
 }
 
 export type MilestoneInput = { name: string; amount: number }
@@ -132,11 +171,28 @@ export type SiteLogInput = {
 
 export type Photo = { id: number; caseId: number; contentType: string }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress'
+export type PunchStatus = 'open' | 'fixed'
+
+export type PunchItemInput = {
+  location: string
+  description: string
+  trade: string
+  photoIds: number[]
+}
+
+export type PunchItem = PunchItemInput & {
+  id: number
+  caseId: number
+  status: PunchStatus
+  createdAt: string
+  fixedAt: string | null
+}
+
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections'
 
 export type ShareView = {
   kind: ShareKind
-  case: { name: string; address: string; clientName: string }
+  case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string }
   quote?: Quote
   changeOrder?: ChangeOrder
   payment?: PaymentMilestone
@@ -145,7 +201,29 @@ export type ShareView = {
     changeOrders: ChangeOrder[]
     payments: PaymentMilestone[]
     summary: CaseSummary
+    upcoming: { trade: string; startsOn: string; endsOn: string }[]
+    selections: Selection[]
+    finishChanges: FinishChange[]
   }
+  acceptance?: {
+    items: PunchItem[]
+    acceptedAt: string | null
+    acceptedBy: string
+  }
+  selections?: Selection[]
+  studio?: Studio
+  contract?: { quoteTotal: number; otherApprovedChange: number }
+}
+
+export type Studio = {
+  name: string
+  phone: string
+  lineId: string
+  taxId: string
+  address: string
+  bankName: string
+  bankAccount: string
+  accountName: string
 }
 
 export type ChangeCandidate = { title: string; reason: string }
@@ -188,3 +266,139 @@ export type LineImportResult = {
   duplicates: number
   dates: string[]
 }
+
+export type QuoteSource = {
+  quoteId: number
+  caseId: number
+  caseName: string
+  areaPing: number
+  version: number
+  status: QuoteStatus
+  total: number
+  itemCount: number
+  createdAt: string
+}
+
+export type CrewAssignmentInput = {
+  trade: string
+  crewName: string
+  crewPhone: string
+  startsOn: string
+  endsOn: string
+  note: string
+}
+
+export type Crew = {
+  name: string
+  trade: string
+  phone: string
+  lastSeen: string
+}
+
+export type CrewAssignment = CrewAssignmentInput & {
+  id: number
+  caseId: number
+  caseName: string
+  caseAddress: string
+}
+
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed'
+
+export type Activity = {
+  kind: ActivityKind
+  caseId: number
+  caseName: string
+  title: string
+  by: string
+  at: string
+  detail: string
+}
+
+export type Receivable = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  name: string
+  amount: number
+  requestedAt: string
+  daysOutstanding: number
+  status: PaymentStatus
+}
+
+export type Collection = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  name: string
+  paidAmount: number
+  paidAt: string
+}
+
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string }
+
+export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; expenseTotal: number }
+
+export type ReceivablesOverview = {
+  month: string
+  collectedThisMonth: number
+  collectedLastMonth: number
+  outstanding: number
+  overdue: number
+  unbilled: number
+  spentThisMonth: number
+  spentLastMonth: number
+  margins: CaseMargin[]
+  payables: Payable[]
+  receivables: Receivable[]
+  collections: Collection[]
+}
+
+export type SelectionInput = {
+  location: string
+  item: string
+  spec: string
+  note: string
+  photoIds: number[]
+}
+
+export type Selection = SelectionInput & {
+  id: number
+  caseId: number
+  status: 'draft' | 'confirmed' | 'declined'
+  confirmedAt: string | null
+  confirmedBy: string
+  createdAt: string
+}
+
+export type ExpenseInput = {
+  spentOn: string
+  payee: string
+  trade: string
+  amount: number
+  note: string
+  paid: boolean
+  photoIds: number[]
+}
+
+export type Expense = ExpenseInput & {
+  id: number
+  caseId: number
+  createdAt: string
+}
+
+export type TodoInput = {
+  title: string
+  dueOn: string
+}
+
+export type Todo = TodoInput & {
+  id: number
+  caseId: number
+  caseName: string
+  doneAt: string | null
+  createdAt: string
+}
+
+export type BackupStatus = { lastExportAt: string | null; due: boolean }
+
+export type FinishChange = { id: number; caseId: number; fromOn: string; toOn: string; reason: string; changedAt: string }

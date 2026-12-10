@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage, photoUrl } from '../../api/client.ts'
-import type { Case, SiteLog } from '../../api/types.ts'
+import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import type { Case, CrewAssignment, SiteLog } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { lineShareUrl } from '../../lib/share.ts'
+import { weeklyReport } from '../../lib/weeklyReport.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 
 function SiteLogsTab({ caseData }: { caseData: Case }) {
   const [logs, setLogs] = useState<SiteLog[]>([])
+  const [assignments, setAssignments] = useState<CrewAssignment[]>([])
   const [pendingDigests, setPendingDigests] = useState(0)
   const [progressToken, setProgressToken] = useState('')
   const [error, setError] = useState('')
@@ -17,6 +21,10 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
       .listSiteLogs(caseData.id)
       .then(setLogs)
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .listCaseSchedule(caseData.id)
+      .then(setAssignments)
+      .catch(() => undefined)
     api
       .listLineDays(caseData.id)
       .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
@@ -62,21 +70,40 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
           onRevoke={handleRevoke}
         />
       )}
+      {logs.length > 0 && (
+        <a
+          className="button button--line button--block"
+          href={lineShareUrl(weeklyReport(caseData, logs, assignments, todayInTaipei()))}
+          target="_blank"
+          rel="noreferrer"
+        >
+          本週進度傳 LINE 給業主
+        </a>
+      )}
       {logs.length === 0 && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}
       {logs.length > 0 && (
         <ul className="group">
           {logs.map((log) => (
             <li key={log.id} className="group__item">
               <div className="row">
-                <strong>{log.logDate}</strong>
-                {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}
+                <span>
+                  <strong>{log.logDate}</strong>{' '}
+                  {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}
+                </span>
+                <Link
+                  className="button button--quiet button--small"
+                  to={`/cases/${caseData.id}/site-logs/${log.id}/edit`}
+                  aria-label={`編輯 ${log.logDate} 日誌`}
+                >
+                  編輯
+                </Link>
               </div>
               <p className="pre-wrap">{log.summary}</p>
               {log.photoIds.length > 0 && (
                 <div className="photo-grid">
                   {log.photoIds.map((id) => (
                     <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-                      <img src={photoUrl(id)} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                      <img src={thumbUrl(photoUrl(id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
                     </a>
                   ))}
                 </div>
@@ -84,6 +111,11 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
             </li>
           ))}
         </ul>
+      )}
+      {logs.some((log) => log.photoIds.length > 0) && (
+        <a className="button button--quiet button--small" href={casePhotosUrl(caseData.id)} download>
+          下載全部照片（zip）
+        </a>
       )}
       <ActionBar>
         <Link className="button button--primary" to={`/cases/${caseData.id}/site-logs/new`}>

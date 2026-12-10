@@ -11,6 +11,13 @@ type Props = {
 function CatalogPicker({ onPick, onClose }: Props) {
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<CatalogItem[]>([])
+  const [added, setAdded] = useState<Record<number, number>>({})
+  const addedCount = Object.values(added).reduce((sum, count) => sum + count, 0)
+
+  function pick(item: CatalogItem) {
+    onPick(item)
+    setAdded({ ...added, [item.id]: (added[item.id] ?? 0) + 1 })
+  }
 
   useEffect(() => {
     let active = true
@@ -48,10 +55,11 @@ function CatalogPicker({ onPick, onClose }: Props) {
             onChange={(event) => setQuery(event.target.value)}
             autoFocus
           />
-          <button type="button" className="button button--secondary" onClick={onClose}>
-            關閉
+          <button type="button" className={addedCount > 0 ? 'button button--primary' : 'button button--secondary'} onClick={onClose}>
+            {addedCount > 0 ? `完成（${addedCount}）` : '關閉'}
           </button>
         </div>
+        <p className="hint">點選即加入，可以連續選多項，選完按「完成」再改數量。</p>
         {items.length === 0 ? (
           <p className="empty">
             {query.trim() ? `找不到「${query.trim()}」。關閉後按「新增空白項目」自己填。` : '項目庫還是空的。送出報價後，用過的項目會自動存進來。'}
@@ -60,9 +68,12 @@ function CatalogPicker({ onPick, onClose }: Props) {
           <ul className="group">
             {items.map((item) => (
               <li key={item.id}>
-                <button type="button" className="list__button" onClick={() => onPick(item)}>
+                <button type="button" className="list__button" onClick={() => pick(item)}>
                   <span className="group__main">
-                    <span className="group__title">{item.name}</span>
+                    <span className="group__title">
+                      {item.name}
+                      {added[item.id] && <span className="badge badge--paid">已加入{added[item.id] > 1 ? ` ×${added[item.id]}` : ''}</span>}
+                    </span>
                     <span className="muted">{[item.trade, item.unit, item.brandModel].filter(Boolean).join('，')}</span>
                   </span>
                   <Money amount={item.unitPrice} />

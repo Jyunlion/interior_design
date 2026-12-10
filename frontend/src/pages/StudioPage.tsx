@@ -1,0 +1,144 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { api, errorMessage, fullExportUrl } from '../api/client.ts'
+import type { Studio } from '../api/types.ts'
+import ActionBar from '../components/ActionBar.tsx'
+import ErrorText from '../components/ErrorText.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import { formatShortDateTime } from '../lib/format.ts'
+
+const emptyStudio: Studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '' }
+
+function StudioPage() {
+  const [studio, setStudio] = useState<Studio>(emptyStudio)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [confirmingLogout, setConfirmingLogout] = useState(false)
+  const [lastBackup, setLastBackup] = useState<string | null>(null)
+  const navigate = useNavigate()
+
+  async function logoutEverywhere() {
+    try {
+      await api.logoutAll()
+      navigate('/login')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  useEffect(() => {
+    api
+      .getStudio()
+      .then(setStudio)
+      .catch((failure) => setError(errorMessage(failure)))
+    api
+      .backupStatus()
+      .then((status) => setLastBackup(status.lastExportAt))
+      .catch(() => setLastBackup(null))
+  }, [])
+
+  function update(patch: Partial<Studio>) {
+    setStudio({ ...studio, ...patch })
+    setNotice('')
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (studio.taxId.trim() && !/^\d{8}$/.test(studio.taxId.trim())) {
+      setError('統一編號是 8 位數字')
+      return
+    }
+    setBusy(true)
+    try {
+      setStudio(await api.saveStudio(studio))
+      setError('')
+      setNotice('已儲存，業主打開的連結與列印的單據會顯示這些資料。')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="page page--with-bar">
+      <PageHeader title="工作室資料" backTo="/" />
+      <p className="hint">填了才會顯示在報價單、變更單、請款與進度連結的抬頭和頁尾，讓業主知道是誰開的單、怎麼聯絡。</p>
+      <form className="stack" onSubmit={handleSubmit}>
+        <label className="field">
+          <span>工作室名稱</span>
+          <input className="input" value={studio.name} maxLength={60} placeholder="例：木與光室內設計" onChange={(e) => update({ name: e.target.value })} />
+        </label>
+        <div className="grid-2">
+          <label className="field">
+            <span>電話</span>
+            <input className="input" type="tel" value={studio.phone} maxLength={30} onChange={(e) => update({ phone: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>LINE ID</span>
+            <input className="input" value={studio.lineId} maxLength={40} onChange={(e) => update({ lineId: e.target.value })} />
+          </label>
+        </div>
+        <label className="field">
+          <span>統一編號（選填）</span>
+          <input className="input" inputMode="numeric" value={studio.taxId} maxLength={8} onChange={(e) => update({ taxId: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>地址（選填）</span>
+          <input className="input" value={studio.address} maxLength={120} onChange={(e) => update({ address: e.target.value })} />
+        </label>
+        <fieldset className="fieldset stack">
+          <legend>匯款帳號（只顯示在請款通知）</legend>
+          <label className="field">
+            <span>銀行與分行</span>
+            <input className="input" value={studio.bankName} maxLength={40} placeholder="例：台灣銀行 信義分行（004）" onChange={(e) => update({ bankName: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>帳號</span>
+            <input className="input" inputMode="numeric" value={studio.bankAccount} maxLength={30} onChange={(e) => update({ bankAccount: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>戶名</span>
+            <input className="input" value={studio.accountName} maxLength={40} onChange={(e) => update({ accountName: e.target.value })} />
+          </label>
+        </fieldset>
+        <ErrorText message={error} />
+        {notice && <p className="notice">{notice}</p>}
+        <section className="stack">
+          <h2 className="section-title">備份</h2>
+          <a className="button button--secondary button--block" href={fullExportUrl} download onClick={() => setLastBackup(new Date().toISOString())}>
+            下載全部資料（JSON）
+          </a>
+          <p className="muted">{lastBackup ? `上次下載：${formatShortDateTime(lastBackup)}` : '還沒下載過備份'}</p>
+          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫與工作室資料。照片不含在內。建議每月存一份到自己的雲端硬碟；超過 30 天沒備份且有新資料時，首頁會提醒。</p>
+        </section>
+        <section className="stack">
+          <h2 className="section-title">登入的裝置</h2>
+          <p className="hint">手機遺失或在別人的電腦登入過，可以讓所有裝置（包含這一台）都登出，之後要重新輸入密碼。</p>
+          {confirmingLogout ? (
+            <div className="button-row button-row--split">
+              <button type="button" className="button button--secondary" onClick={() => setConfirmingLogout(false)}>
+                取消
+              </button>
+              <button type="button" className="button button--danger" onClick={logoutEverywhere}>
+                確定全部登出
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="button button--secondary button--block" onClick={() => setConfirmingLogout(true)}>
+              登出所有裝置
+            </button>
+          )}
+        </section>
+        <ActionBar>
+          <button className="button button--primary" type="submit" disabled={busy}>
+            儲存
+          </button>
+        </ActionBar>
+      </form>
+    </main>
+  )
+}
+
+export default StudioPage

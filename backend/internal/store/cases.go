@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -12,21 +11,29 @@ import (
 )
 
 type CaseInput struct {
-	Name        string  `json:"name"`
-	ClientName  string  `json:"clientName"`
-	ClientPhone string  `json:"clientPhone"`
-	Address     string  `json:"address"`
-	AreaPing    float64 `json:"areaPing"`
-	NeedsPermit bool    `json:"needsPermit"`
-	Notes       string  `json:"notes"`
+	Name           string  `json:"name"`
+	ClientName     string  `json:"clientName"`
+	ClientPhone    string  `json:"clientPhone"`
+	Address        string  `json:"address"`
+	AreaPing       float64 `json:"areaPing"`
+	NeedsPermit    bool    `json:"needsPermit"`
+	PermitStage    string  `json:"permitStage"`
+	Notes          string  `json:"notes"`
+	WarrantyStart  string  `json:"warrantyStart"`
+	WarrantyMonths int     `json:"warrantyMonths"`
+	StartOn        string  `json:"startOn"`
+	FinishOn       string  `json:"finishOn"`
 }
 
 type Case struct {
 	ID int64 `json:"id"`
 	CaseInput
-	CreatedAt  time.Time  `json:"createdAt"`
-	UpdatedAt  time.Time  `json:"updatedAt"`
-	ArchivedAt *time.Time `json:"archivedAt"`
+	CreatedAt  time.Time        `json:"createdAt"`
+	UpdatedAt  time.Time        `json:"updatedAt"`
+	ArchivedAt *time.Time       `json:"archivedAt"`
+	AcceptedAt *time.Time       `json:"acceptedAt"`
+	AcceptedBy string           `json:"acceptedBy"`
+	Warranty   *domain.Warranty `json:"warranty"`
 }
 
 type CaseSummary struct {
@@ -39,6 +46,12 @@ type CaseSummary struct {
 	PaidTotal            int64   `json:"paidTotal"`
 	OverduePaymentsCount int     `json:"overduePaymentsCount"`
 	SignedDocumentsCount int     `json:"signedDocumentsCount"`
+	OpenPunchItems       int     `json:"openPunchItems"`
+	PendingSelections    int     `json:"pendingSelections"`
+	ExpenseTotal         int64   `json:"expenseTotal,omitempty"`
+	OverdueTodos         int     `json:"overdueTodos,omitempty"`
+	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
+	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 }
 
 type CaseWithSummary struct {
@@ -54,17 +67,59 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	if input.AreaPing < 0 {
 		return input, fmt.Errorf("%w: area must not be negative", ErrInvalid)
 	}
+	input.WarrantyStart = strings.TrimSpace(input.WarrantyStart)
+	if input.WarrantyStart != "" {
+		if _, err := time.Parse(time.DateOnly, input.WarrantyStart); err != nil {
+			return input, fmt.Errorf("%w: warranty start must be YYYY-MM-DD", ErrInvalid)
+		}
+	}
+	input.StartOn = strings.TrimSpace(input.StartOn)
+	input.FinishOn = strings.TrimSpace(input.FinishOn)
+	for _, day := range []string{input.StartOn, input.FinishOn} {
+		if day == "" {
+			continue
+		}
+		if _, err := time.Parse(time.DateOnly, day); err != nil {
+			return input, fmt.Errorf("%w: planned dates must be YYYY-MM-DD", ErrInvalid)
+		}
+	}
+	if input.StartOn != "" && input.FinishOn != "" && input.FinishOn < input.StartOn {
+		return input, fmt.Errorf("%w: planned finish must not be before start", ErrInvalid)
+	}
+	if !input.NeedsPermit {
+		input.PermitStage = PermitNotSubmitted
+	}
+	if !validPermitStages[input.PermitStage] {
+		return input, fmt.Errorf("%w: unknown permit stage", ErrInvalid)
+	}
+	if input.WarrantyMonths == 0 {
+		input.WarrantyMonths = domain.DefaultWarrantyMonths
+	}
+	if input.WarrantyMonths < 0 || input.WarrantyMonths > domain.MaxWarrantyMonths {
+		return input, fmt.Errorf("%w: warranty months must be between 1 and 120", ErrInvalid)
+	}
 	return input, nil
 }
 
-const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at, archived_at`
+const (
+	PermitNotSubmitted = ""
+	PermitReviewing    = "reviewing"
+	PermitApproved     = "approved"
+	PermitCertified    = "certified"
+)
 
-func scanCase(row interface{ Scan(...any) error }) (Case, error) {
+var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
+
+const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on`
+
+func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
 	var needsPermit int
 	var createdAt, updatedAt string
-	var archivedAt sql.NullString
-	err := row.Scan(&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.Notes, &createdAt, &updatedAt, &archivedAt)
+	var archivedAt, acceptedAt sql.NullString
+	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn}
+	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
 		return Case{}, err
 	}
@@ -72,6 +127,7 @@ func scanCase(row interface{ Scan(...any) error }) (Case, error) {
 	c.CreatedAt = mustParseTime(createdAt)
 	c.UpdatedAt = mustParseTime(updatedAt)
 	c.ArchivedAt = parseTime(archivedAt)
+	c.AcceptedAt = parseTime(acceptedAt)
 	return c, nil
 }
 
@@ -83,29 +139,38 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 	now := s.timestamp()
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, notes, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes, now, now).Scan(&id)
+		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
+		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, now, now).Scan(&id)
 	if err != nil {
 		return Case{}, fmt.Errorf("insert case: %w", err)
 	}
 	return s.GetCase(ctx, id)
 }
 
-func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput) (Case, error) {
+func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finishChangeReason string) (Case, error) {
 	input, err := input.normalized()
 	if err != nil {
 		return Case{}, err
 	}
-	result, err := s.db.ExecContext(ctx,
-		`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, notes = ?, updated_at = ?
-		 WHERE id = ?`,
-		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.Notes, s.timestamp(), id)
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := s.recordFinishChange(ctx, tx, id, input.FinishOn, finishChangeReason); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
+			 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, updated_at = ?
+			 WHERE id = ?`,
+			input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
+			input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, s.timestamp(), id)
+		if err != nil {
+			return fmt.Errorf("update case: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return Case{}, fmt.Errorf("update case: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return Case{}, ErrNotFound
+		return Case{}, err
 	}
 	return s.GetCase(ctx, id)
 }
@@ -116,7 +181,22 @@ func (s *Store) GetCase(ctx context.Context, id int64) (Case, error) {
 	if err != nil {
 		return Case{}, notFoundIfNoRows(err)
 	}
+	c.Warranty = warrantyOf(c, s.Now())
 	return c, nil
+}
+
+func warrantyOf(c Case, now time.Time) *domain.Warranty {
+	var start time.Time
+	switch {
+	case c.WarrantyStart != "":
+		start, _ = time.Parse(time.DateOnly, c.WarrantyStart)
+	case c.AcceptedAt != nil:
+		start = c.AcceptedAt.In(domain.Taipei)
+	default:
+		return nil
+	}
+	warranty := domain.WarrantyFrom(start, c.WarrantyMonths, now)
+	return &warranty
 }
 
 func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary, error) {
@@ -124,86 +204,90 @@ func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary
 	if archived {
 		filter = `archived_at IS NOT NULL`
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+caseColumns+` FROM cases WHERE `+filter+` ORDER BY updated_at DESC, id DESC`)
+	return s.queryCasesWithSummary(ctx, filter+` ORDER BY updated_at DESC, id DESC`)
+}
+
+func (s *Store) GetCaseWithSummary(ctx context.Context, id int64) (CaseWithSummary, error) {
+	cases, err := s.queryCasesWithSummary(ctx, `id = ?`, id)
+	if err != nil {
+		return CaseWithSummary{}, err
+	}
+	if len(cases) == 0 {
+		return CaseWithSummary{}, ErrNotFound
+	}
+	return cases[0], nil
+}
+
+func (s *Store) CaseSummary(ctx context.Context, caseID int64) (CaseSummary, error) {
+	c, err := s.GetCaseWithSummary(ctx, caseID)
+	return c.Summary, err
+}
+
+const caseSummaryColumns = `
+	COALESCE((SELECT total FROM quotes q WHERE q.case_id = cases.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0),
+	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
+	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
+	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id), 0),
+	(SELECT COUNT(*) FROM payment_milestones m WHERE m.case_id = cases.id AND m.paid_at IS NULL AND m.requested_at < ?),
+	(SELECT COUNT(*) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?) +
+	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status IN (?, ?)) +
+	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END +
+	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL),
+	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
+	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
+	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?),
+	(SELECT COUNT(DISTINCT (s.location, s.item)) FROM material_selections s WHERE s.case_id = cases.id AND s.status = ?),
+	COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = cases.id), 0),
+	(SELECT COUNT(*) FROM case_todos t WHERE t.case_id = cases.id AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on < ?)`
+
+func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
+	now := s.Now()
+	overdueBefore := formatTime(now.Add(-domain.PaymentDueDays * 24 * time.Hour))
+	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
+		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
+		now.In(domain.Taipei).Format(time.DateOnly)}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("list cases: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var cases []Case
+	result := []CaseWithSummary{}
 	for rows.Next() {
-		c, err := scanCase(rows)
+		var summary CaseSummary
+		var quoteSentAt, changeSentAt sql.NullString
+		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
+			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
+			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
-		cases = append(cases, c)
+		summary.QuoteWaitingDays = daysSince(quoteSentAt, now)
+		summary.ChangeWaitingDays = daysSince(changeSentAt, now)
+		c.Warranty = warrantyOf(c, now)
+		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary)})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate cases: %w", err)
 	}
-	result := make([]CaseWithSummary, 0, len(cases))
-	for _, c := range cases {
-		summary, err := s.CaseSummary(ctx, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, CaseWithSummary{Case: c, Summary: summary})
-	}
 	return result, nil
 }
 
-func (s *Store) GetCaseWithSummary(ctx context.Context, id int64) (CaseWithSummary, error) {
-	c, err := s.GetCase(ctx, id)
-	if err != nil {
-		return CaseWithSummary{}, err
+func daysSince(value sql.NullString, now time.Time) *int {
+	since := parseTime(value)
+	if since == nil {
+		return nil
 	}
-	summary, err := s.CaseSummary(ctx, id)
-	if err != nil {
-		return CaseWithSummary{}, err
-	}
-	return CaseWithSummary{Case: c, Summary: summary}, nil
+	days := int(now.Sub(*since).Hours() / 24)
+	return &days
 }
 
-func (s *Store) CaseSummary(ctx context.Context, caseID int64) (CaseSummary, error) {
-	var summary CaseSummary
-	err := s.db.QueryRowContext(ctx,
-		`SELECT total FROM quotes WHERE case_id = ? AND status = ? ORDER BY version DESC LIMIT 1`,
-		caseID, QuoteConfirmed).Scan(&summary.ConfirmedQuoteTotal)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return CaseSummary{}, fmt.Errorf("confirmed quote total: %w", err)
-	}
-	err = s.db.QueryRowContext(ctx,
-		`SELECT
-		   COALESCE(SUM(CASE WHEN status = ? THEN total END), 0),
-		   COALESCE(SUM(CASE WHEN status = ? THEN total END), 0)
-		 FROM change_orders WHERE case_id = ?`,
-		ChangeOrderApproved, ChangeOrderSent, caseID).Scan(&summary.ApprovedChangeTotal, &summary.PendingChangeTotal)
-	if err != nil {
-		return CaseSummary{}, fmt.Errorf("change order totals: %w", err)
-	}
-	err = s.db.QueryRowContext(ctx,
-		`SELECT
-		   (SELECT COUNT(*) FROM quotes WHERE case_id = ? AND status = ?) +
-		   (SELECT COUNT(*) FROM change_orders WHERE case_id = ? AND status IN (?, ?))`,
-		caseID, QuoteConfirmed, caseID, ChangeOrderApproved, ChangeOrderRejected).Scan(&summary.SignedDocumentsCount)
-	if err != nil {
-		return CaseSummary{}, fmt.Errorf("signed documents count: %w", err)
-	}
+func completeSummary(summary CaseSummary) CaseSummary {
 	summary.ContractTotal = summary.ConfirmedQuoteTotal + summary.ApprovedChangeTotal
 	changeNet := summary.ApprovedChangeTotal + summary.PendingChangeTotal
 	summary.ChangeOrderPercent = domain.ChangeOrderPercent(changeNet, summary.ConfirmedQuoteTotal)
 	summary.ChangeOrderWarning = domain.ExceedsChangeOrderWarning(changeNet, summary.ConfirmedQuoteTotal)
-
-	milestones, err := s.ListPayments(ctx, caseID)
-	if err != nil {
-		return CaseSummary{}, err
-	}
-	for _, milestone := range milestones {
-		summary.PaidTotal += milestone.PaidAmount
-		if milestone.Status == domain.PaymentOverdue {
-			summary.OverduePaymentsCount++
-		}
-	}
-	return summary, nil
+	return summary
 }
 
 func touchCase(ctx context.Context, tx *Tx, caseID int64, now string) error {

@@ -75,18 +75,25 @@ func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input S
 	return id, touchCase(ctx, tx, caseID, now)
 }
 
-func (s *Store) loadSiteLog(ctx context.Context, id int64) (SiteLog, error) {
+const siteLogColumns = `id, case_id, log_date, summary, concealed_work, created_at`
+
+func scanSiteLog(row interface{ Scan(...any) error }) (SiteLog, error) {
 	var log SiteLog
 	var concealed int
 	var createdAt string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, log_date, summary, concealed_work, created_at FROM site_logs WHERE id = ?`, id).
-		Scan(&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &createdAt)
-	if err != nil {
-		return SiteLog{}, notFoundIfNoRows(err)
+	if err := row.Scan(&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &createdAt); err != nil {
+		return SiteLog{}, err
 	}
 	log.ConcealedWork = concealed == 1
 	log.CreatedAt = mustParseTime(createdAt)
+	return log, nil
+}
+
+func (s *Store) loadSiteLog(ctx context.Context, id int64) (SiteLog, error) {
+	log, err := scanSiteLog(s.db.QueryRowContext(ctx, `SELECT `+siteLogColumns+` FROM site_logs WHERE id = ?`, id))
+	if err != nil {
+		return SiteLog{}, notFoundIfNoRows(err)
+	}
 	log.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerSiteLog, id)
 	if err != nil {
 		return SiteLog{}, err
@@ -98,22 +105,92 @@ func (s *Store) ListSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, erro
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT id FROM site_logs WHERE case_id = ? ORDER BY log_date DESC, id DESC`, caseID)
-	if err != nil {
-		return nil, fmt.Errorf("list site logs: %w", err)
-	}
-	ids, err := collectIDs(rows)
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerSiteLog, caseID)
 	if err != nil {
 		return nil, err
 	}
-	logs := make([]SiteLog, 0, len(ids))
-	for _, id := range ids {
-		log, err := s.loadSiteLog(ctx, id)
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+siteLogColumns+` FROM site_logs WHERE case_id = ? ORDER BY log_date DESC, id DESC`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("list site logs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	logs := []SiteLog{}
+	for rows.Next() {
+		log, err := scanSiteLog(rows)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan site log: %w", err)
 		}
+		log.PhotoIDs = nonNilIDs(photos[log.ID])
 		logs = append(logs, log)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate site logs: %w", err)
+	}
 	return logs, nil
+}
+
+func (s *Store) UpdateSiteLog(ctx context.Context, id int64, input SiteLogInput) (SiteLog, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return SiteLog{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		caseID, err := siteLogCase(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE site_logs SET log_date = ?, summary = ?, concealed_work = ? WHERE id = ?`,
+			input.LogDate, input.Summary, boolToInt(input.ConcealedWork), id); err != nil {
+			return fmt.Errorf("update site log: %w", err)
+		}
+		if err := detachSiteLogPhotos(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSiteLog, id); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	if err != nil {
+		return SiteLog{}, err
+	}
+	return s.loadSiteLog(ctx, id)
+}
+
+func (s *Store) DeleteSiteLog(ctx context.Context, id int64) error {
+	return s.inTx(ctx, func(tx *Tx) error {
+		caseID, err := siteLogCase(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := detachSiteLogPhotos(ctx, tx, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE line_digests SET status = ?, site_log_id = NULL, updated_at = ? WHERE site_log_id = ?`,
+			DigestDraft, s.timestamp(), id); err != nil {
+			return fmt.Errorf("reopen line digest: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM site_logs WHERE id = ?`, id); err != nil {
+			return fmt.Errorf("delete site log: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+}
+
+func siteLogCase(ctx context.Context, tx *Tx, id int64) (int64, error) {
+	var caseID int64
+	if err := tx.QueryRowContext(ctx, `SELECT case_id FROM site_logs WHERE id = ? FOR UPDATE`, id).Scan(&caseID); err != nil {
+		return 0, notFoundIfNoRows(err)
+	}
+	return caseID, nil
+}
+
+func detachSiteLogPhotos(ctx context.Context, tx *Tx, id int64) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE photos SET site_log_id = NULL WHERE site_log_id = ?`, id); err != nil {
+		return fmt.Errorf("detach site log photos: %w", err)
+	}
+	return nil
 }

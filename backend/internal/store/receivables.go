@@ -1,0 +1,270 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type Receivable struct {
+	MilestoneID     int64                `json:"milestoneId"`
+	CaseID          int64                `json:"caseId"`
+	CaseName        string               `json:"caseName"`
+	Name            string               `json:"name"`
+	Amount          int64                `json:"amount"`
+	RequestedAt     time.Time            `json:"requestedAt"`
+	DaysOutstanding int                  `json:"daysOutstanding"`
+	Status          domain.PaymentStatus `json:"status"`
+}
+
+type Collection struct {
+	MilestoneID int64     `json:"milestoneId"`
+	CaseID      int64     `json:"caseId"`
+	CaseName    string    `json:"caseName"`
+	Name        string    `json:"name"`
+	PaidAmount  int64     `json:"paidAmount"`
+	PaidAt      time.Time `json:"paidAt"`
+}
+
+type Payable struct {
+	ExpenseID int64  `json:"expenseId"`
+	CaseID    int64  `json:"caseId"`
+	CaseName  string `json:"caseName"`
+	Payee     string `json:"payee"`
+	Trade     string `json:"trade"`
+	Amount    int64  `json:"amount"`
+	SpentOn   string `json:"spentOn"`
+}
+
+type CaseMargin struct {
+	CaseID        int64  `json:"caseId"`
+	CaseName      string `json:"caseName"`
+	ContractTotal int64  `json:"contractTotal"`
+	ExpenseTotal  int64  `json:"expenseTotal"`
+}
+
+type ReceivablesOverview struct {
+	Month              string       `json:"month"`
+	CollectedThisMonth int64        `json:"collectedThisMonth"`
+	CollectedLastMonth int64        `json:"collectedLastMonth"`
+	Outstanding        int64        `json:"outstanding"`
+	Overdue            int64        `json:"overdue"`
+	Unbilled           int64        `json:"unbilled"`
+	SpentThisMonth     int64        `json:"spentThisMonth"`
+	SpentLastMonth     int64        `json:"spentLastMonth"`
+	Payables           []Payable    `json:"payables"`
+	Margins            []CaseMargin `json:"margins"`
+	Receivables        []Receivable `json:"receivables"`
+	Collections        []Collection `json:"collections"`
+}
+
+func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, error) {
+	now := s.Now()
+	today := now.In(domain.Taipei)
+	thisMonth := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
+	overview := ReceivablesOverview{Month: thisMonth.Format("2006-01")}
+	receivables, err := s.listReceivables(ctx, now)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Receivables = receivables
+	for _, r := range receivables {
+		overview.Outstanding += r.Amount
+		if r.Status == domain.PaymentOverdue {
+			overview.Overdue += r.Amount
+		}
+	}
+	collections, err := s.listCollections(ctx, thisMonth, thisMonth.AddDate(0, 1, 0))
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Collections = collections
+	for _, c := range collections {
+		overview.CollectedThisMonth += c.PaidAmount
+	}
+	overview.CollectedLastMonth, err = s.collectedBetween(ctx, thisMonth.AddDate(0, -1, 0), thisMonth)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Unbilled, err = s.unbilledTotal(ctx)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	if overview.SpentThisMonth, err = s.spentBetween(ctx, thisMonth, thisMonth.AddDate(0, 1, 0)); err != nil {
+		return ReceivablesOverview{}, err
+	}
+	if overview.SpentLastMonth, err = s.spentBetween(ctx, thisMonth.AddDate(0, -1, 0), thisMonth); err != nil {
+		return ReceivablesOverview{}, err
+	}
+	if overview.Payables, err = s.listPayables(ctx); err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Margins, err = s.caseMargins(ctx)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	return overview, nil
+}
+
+func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivable, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT m.id, c.id, c.name, m.name, m.amount, m.requested_at
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL
+		 ORDER BY m.requested_at, m.id`)
+	if err != nil {
+		return nil, fmt.Errorf("list receivables: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []Receivable{}
+	for rows.Next() {
+		var r Receivable
+		var requestedAt sql.NullString
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &requestedAt); err != nil {
+			return nil, fmt.Errorf("scan receivable: %w", err)
+		}
+		requested := parseTime(requestedAt)
+		if requested == nil {
+			continue
+		}
+		r.RequestedAt = *requested
+		r.DaysOutstanding = int(now.Sub(*requested).Hours() / 24)
+		r.Status = domain.StatusOfPayment(requested, nil, now)
+		result = append(result, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate receivables: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Collection, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT m.id, c.id, c.name, m.name, m.paid_amount, m.paid_at
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE m.paid_at >= ? AND m.paid_at < ?
+		 ORDER BY m.paid_at DESC, m.id DESC`, formatTime(from), formatTime(to))
+	if err != nil {
+		return nil, fmt.Errorf("list collections: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []Collection{}
+	for rows.Next() {
+		var c Collection
+		var paidAt sql.NullString
+		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt); err != nil {
+			return nil, fmt.Errorf("scan collection: %w", err)
+		}
+		if paid := parseTime(paidAt); paid != nil {
+			c.PaidAt = *paid
+		}
+		result = append(result, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate collections: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Store) collectedBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	var total int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(paid_amount), 0) FROM payment_milestones WHERE paid_at >= ? AND paid_at < ?`,
+		formatTime(from), formatTime(to)).Scan(&total)
+	if err != nil {
+		return 0, fmt.Errorf("sum collections: %w", err)
+	}
+	return total, nil
+}
+
+func (s *Store) spentBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	var total int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(amount), 0) FROM case_expenses WHERE paid = 1 AND spent_on >= ? AND spent_on < ?`,
+		from.Format(time.DateOnly), to.Format(time.DateOnly)).Scan(&total)
+	if err != nil {
+		return 0, fmt.Errorf("sum expenses: %w", err)
+	}
+	return total, nil
+}
+
+func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 WHERE e.paid = 0
+		 ORDER BY e.spent_on, e.id`)
+	if err != nil {
+		return nil, fmt.Errorf("list payables: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	payables := []Payable{}
+	for rows.Next() {
+		var p Payable
+		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn); err != nil {
+			return nil, fmt.Errorf("scan payable: %w", err)
+		}
+		payables = append(payables, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate payables: %w", err)
+	}
+	return payables, nil
+}
+
+func (s *Store) caseMargins(ctx context.Context) ([]CaseMargin, error) {
+	cases, err := s.ListCases(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	margins := []CaseMargin{}
+	for _, c := range cases {
+		if c.Summary.ExpenseTotal > 0 {
+			margins = append(margins, CaseMargin{CaseID: c.ID, CaseName: c.Name, ContractTotal: c.Summary.ContractTotal, ExpenseTotal: c.Summary.ExpenseTotal})
+		}
+	}
+	return margins, nil
+}
+
+func (s *Store) unbilledTotal(ctx context.Context) (int64, error) {
+	cases, err := s.ListCases(ctx, false)
+	if err != nil {
+		return 0, err
+	}
+	billed, err := s.billedByCase(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, c := range cases {
+		if remaining := c.Summary.ContractTotal - billed[c.ID]; remaining > 0 {
+			total += remaining
+		}
+	}
+	return total, nil
+}
+
+func (s *Store) billedByCase(ctx context.Context) (map[int64]int64, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT case_id, COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN paid_amount ELSE amount END), 0)
+		 FROM payment_milestones WHERE requested_at IS NOT NULL OR paid_at IS NOT NULL GROUP BY case_id`)
+	if err != nil {
+		return nil, fmt.Errorf("sum billed: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	billed := map[int64]int64{}
+	for rows.Next() {
+		var caseID, amount int64
+		if err := rows.Scan(&caseID, &amount); err != nil {
+			return nil, fmt.Errorf("scan billed: %w", err)
+		}
+		billed[caseID] = amount
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate billed: %w", err)
+	}
+	return billed, nil
+}

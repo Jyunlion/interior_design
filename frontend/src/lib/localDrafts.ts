@@ -1,0 +1,152 @@
+import type { Quote } from '../api/types.ts'
+import { blankItem, type DraftItem } from './items.ts'
+
+export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; savedAt: string }
+
+export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; discount: string; savedAt: string }
+
+type Fields = Record<string, unknown>
+
+function isFields(value: unknown): value is Fields {
+  return typeof value === 'object' && value !== null
+}
+
+function load<T>(key: string, valid: (value: Fields) => boolean): T | null {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) {
+      return null
+    }
+    const parsed: unknown = JSON.parse(raw)
+    return isFields(parsed) && valid(parsed) ? (parsed as T) : null
+  } catch {
+    return null
+  }
+}
+
+function store(key: string, value: object): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    return
+  }
+}
+
+function clear(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    return
+  }
+}
+
+function siteLogKey(caseId: number): string {
+  return `siteLogDraft:${caseId}`
+}
+
+function quoteKey(quoteId: number): string {
+  return `quoteDraft:${quoteId}`
+}
+
+const draftItemStrings = ['trade', 'name', 'unit', 'quantity', 'unitPrice', 'brandModel', 'note'] as const
+
+function isDraftItem(value: unknown): value is DraftItem {
+  return isFields(value) && draftItemStrings.every((field) => typeof value[field] === 'string') && typeof value.deduction === 'boolean'
+}
+
+export function loadLocalSiteLog(caseId: number): LocalSiteLog | null {
+  return load<LocalSiteLog>(
+    siteLogKey(caseId),
+    (v) =>
+      typeof v.logDate === 'string' &&
+      typeof v.summary === 'string' &&
+      typeof v.concealedWork === 'boolean' &&
+      typeof v.savedAt === 'string' &&
+      Array.isArray(v.photoIds) &&
+      v.photoIds.every((id) => typeof id === 'number'),
+  )
+}
+
+export function saveLocalSiteLog(caseId: number, draft: Omit<LocalSiteLog, 'savedAt'>, now = new Date()): void {
+  if (draft.summary.trim() === '' && draft.photoIds.length === 0) {
+    clear(siteLogKey(caseId))
+    return
+  }
+  store(siteLogKey(caseId), { ...draft, savedAt: now.toISOString() })
+}
+
+export function clearLocalSiteLog(caseId: number): void {
+  clear(siteLogKey(caseId))
+}
+
+export function quoteBasis(quote: Pick<Quote, 'items' | 'terms' | 'discount'>): string {
+  return JSON.stringify([quote.items, quote.terms, quote.discount])
+}
+
+export function loadLocalQuote(quote: Quote): LocalQuote | null {
+  const local = load<LocalQuote>(
+    quoteKey(quote.id),
+    (v) =>
+      typeof v.basis === 'string' &&
+      typeof v.terms === 'string' &&
+      typeof v.discount === 'string' &&
+      typeof v.savedAt === 'string' &&
+      Array.isArray(v.drafts) &&
+      v.drafts.every(isDraftItem),
+  )
+  if (!local || quote.status !== 'draft' || local.basis !== quoteBasis(quote)) {
+    clear(quoteKey(quote.id))
+    return null
+  }
+  return { ...local, drafts: local.drafts.map((d) => ({ ...d, key: blankItem().key })) }
+}
+
+export function saveLocalQuote(quote: Quote, draft: Pick<LocalQuote, 'drafts' | 'terms' | 'discount'>, now = new Date()): void {
+  store(quoteKey(quote.id), { ...draft, basis: quoteBasis(quote), savedAt: now.toISOString() })
+}
+
+export function clearLocalQuote(quoteId: number): void {
+  clear(quoteKey(quoteId))
+}
+
+export type LocalChangeOrder = { title: string; reason: string; drafts: DraftItem[]; photoIds: number[]; savedAt: string }
+
+function changeOrderKey(caseId: number): string {
+  return `changeOrderDraft:${caseId}`
+}
+
+export function hasChangeOrderContent(draft: Omit<LocalChangeOrder, 'savedAt'>): boolean {
+  return (
+    draft.title.trim() !== '' ||
+    draft.reason.trim() !== '' ||
+    draft.photoIds.length > 0 ||
+    draft.drafts.some((d) => d.name.trim() !== '' || d.unitPrice.trim() !== '')
+  )
+}
+
+export function loadLocalChangeOrder(caseId: number): LocalChangeOrder | null {
+  const local = load<LocalChangeOrder>(
+    changeOrderKey(caseId),
+    (v) =>
+      typeof v.title === 'string' &&
+      typeof v.reason === 'string' &&
+      typeof v.savedAt === 'string' &&
+      Array.isArray(v.photoIds) &&
+      v.photoIds.every((id) => typeof id === 'number') &&
+      Array.isArray(v.drafts) &&
+      v.drafts.every(isDraftItem),
+  )
+  return local && { ...local, drafts: local.drafts.map((d) => ({ ...d, key: blankItem().key })) }
+}
+
+export function saveLocalChangeOrder(caseId: number, draft: Omit<LocalChangeOrder, 'savedAt'>, now = new Date()): void {
+  if (!hasChangeOrderContent(draft)) {
+    clear(changeOrderKey(caseId))
+    return
+  }
+  store(changeOrderKey(caseId), { ...draft, savedAt: now.toISOString() })
+}
+
+export function clearLocalChangeOrder(caseId: number): void {
+  clear(changeOrderKey(caseId))
+}

@@ -49,7 +49,7 @@ func NewRouter(cfg Config) http.Handler {
 	if cfg.StaticDir != "" {
 		mux.Handle("/", spaHandler(cfg.StaticDir))
 	}
-	return mux
+	return withSecurityHeaders(mux)
 }
 
 func healthHandler(siteLabel string) http.HandlerFunc {

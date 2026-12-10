@@ -1,0 +1,126 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Case, ReceivablesOverview } from '../api/types.ts'
+import ReceivablesPage from './ReceivablesPage.tsx'
+
+const overview: ReceivablesOverview = {
+  month: '2026-12',
+  collectedThisMonth: 150000,
+  collectedLastMonth: 300000,
+  outstanding: 400000,
+  overdue: 400000,
+  unbilled: 350000,
+  spentThisMonth: 129000,
+  spentLastMonth: 80000,
+  payables: [{ expenseId: 9, caseId: 1, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03' }],
+  margins: [{ caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 200000 }],
+  receivables: [
+    { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue' },
+  ],
+  collections: [],
+}
+
+function respond(body: unknown) {
+  return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+}
+
+function CurrentLocation() {
+  const location = useLocation()
+  return <p data-testid="location">{location.pathname + location.search}</p>
+}
+
+describe('ReceivablesPage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('shows totals, overdue receivables and an empty month', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : overview)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('王宅・第 2 期')).toBeInTheDocument()
+    expect(screen.getByText('逾期未付')).toBeInTheDocument()
+    expect(screen.getByText('2026/12/1 請款，已 19 天')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /王宅・第 2 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
+    expect(screen.getByText('這個月還沒有記錄收款。')).toBeInTheDocument()
+    expect(screen.getAllByText('12 月已收')).toHaveLength(2)
+    expect(screen.getByText('12 月淨收')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /王宅・水電.*2026\/12\/3/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
+    const statement = screen.getByRole('link', { name: '傳對帳明細給阿明' })
+    expect(new URL(statement.getAttribute('href') ?? '').searchParams.get('text')).toContain('阿明您好，目前還沒付給您的款項')
+    expect(screen.getByText('NT$ 21,000')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /王宅.*毛利率 80%/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
+  })
+
+  it('downloads the ledger of the picked month', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : overview)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const download = await screen.findByRole('link', { name: '下載收支 CSV' })
+    expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-12')
+    fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-11' } })
+    expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-11')
+  })
+
+  it('marks everything owed to one payee as paid after confirming', async () => {
+    let paidIds: unknown = null
+    let current = overview
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/expenses/paid')) {
+          paidIds = JSON.parse(String(init?.body)).ids
+          current = { ...overview, payables: [] }
+          return Promise.resolve(new Response(JSON.stringify({ updated: 1 }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        return respond(String(input).includes('/api/cases') ? [] : current)
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '全部標記已付' }))
+    expect(screen.getByText(/確定已付給阿明共/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: '應付款' })).toBeNull())
+    expect(paidIds).toEqual([9])
+  })
+
+  it('opens the expense form of the picked case', async () => {
+    const cases = [
+      { id: 1, name: '王宅' },
+      { id: 7, name: '林辦公室' },
+    ] as Case[]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? cases : overview)),
+    )
+    render(
+      <MemoryRouter initialEntries={['/money']}>
+        <Routes>
+          <Route path="/money" element={<ReceivablesPage />} />
+          <Route path="*" element={<CurrentLocation />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.change(await screen.findByLabelText('案件'), { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: '＋ 記支出' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/cases/7?tab=expenses&add=expense')
+  })
+})

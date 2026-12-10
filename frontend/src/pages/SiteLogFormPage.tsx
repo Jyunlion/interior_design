@@ -1,24 +1,80 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
+import type { CrewAssignment } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import { readSiteLogDraft } from '../lib/drafts.ts'
-import { todayInTaipei } from '../lib/format.ts'
+import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
+import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/localDrafts.ts'
+import { addTradeLine, crewLabel, crewsOnDay } from '../lib/schedule.ts'
 
 function SiteLogFormPage() {
-  const caseId = Number(useParams().caseId)
+  const params = useParams()
+  const caseId = Number(params.caseId)
+  const logId = params.logId ? Number(params.logId) : null
   const navigate = useNavigate()
   const location = useLocation()
   const [draft] = useState(() => readSiteLogDraft(location.state))
-  const [logDate, setLogDate] = useState(draft?.logDate ?? todayInTaipei())
-  const [summary, setSummary] = useState(draft?.summary ?? '')
-  const [concealedWork, setConcealedWork] = useState(false)
-  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const keepsLocalDraft = logId === null && draft === null
+  const [restored, setRestored] = useState(() => (keepsLocalDraft ? loadLocalSiteLog(caseId) : null))
+  const [logDate, setLogDate] = useState(draft?.logDate ?? restored?.logDate ?? todayInTaipei())
+  const [summary, setSummary] = useState(draft?.summary ?? restored?.summary ?? '')
+  const [concealedWork, setConcealedWork] = useState(restored?.concealedWork ?? false)
+  const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [schedule, setSchedule] = useState<CrewAssignment[]>([])
+  const [loading, setLoading] = useState(logId !== null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const backTo = `/cases/${caseId}?tab=logs`
+
+  useEffect(() => {
+    api
+      .listCaseSchedule(caseId)
+      .then(setSchedule)
+      .catch(() => setSchedule([]))
+  }, [caseId])
+
+  useEffect(() => {
+    if (logId === null) {
+      return
+    }
+    api
+      .listSiteLogs(caseId)
+      .then((logs) => {
+        const log = logs.find((candidate) => candidate.id === logId)
+        if (!log) {
+          setError('找不到這篇日誌，可能已經刪除')
+          return
+        }
+        setLogDate(log.logDate)
+        setSummary(log.summary)
+        setConcealedWork(log.concealedWork)
+        setPhotoIds(log.photoIds)
+        setLoading(false)
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseId, logId])
+
+  useEffect(() => {
+    if (keepsLocalDraft) {
+      saveLocalSiteLog(caseId, { logDate, summary, concealedWork, photoIds })
+    }
+  }, [keepsLocalDraft, caseId, logDate, summary, concealedWork, photoIds])
+
+  function discardRestored() {
+    clearLocalSiteLog(caseId)
+    setRestored(null)
+    setLogDate(todayInTaipei())
+    setSummary('')
+    setConcealedWork(false)
+    setPhotoIds([])
+  }
+
+  const crews = crewsOnDay(schedule, logDate)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -29,12 +85,15 @@ function SiteLogFormPage() {
     setBusy(true)
     try {
       const input = { logDate, summary, concealedWork, photoIds }
-      if (draft) {
+      if (logId !== null) {
+        await api.updateSiteLog(logId, input)
+      } else if (draft) {
         await api.saveDigestAsSiteLog(draft.digestId, input)
       } else {
         await api.createSiteLog(caseId, input)
+        clearLocalSiteLog(caseId)
       }
-      navigate(`/cases/${caseId}?tab=logs`, { replace: true })
+      navigate(backTo, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -42,32 +101,93 @@ function SiteLogFormPage() {
     }
   }
 
+  async function handleDelete() {
+    if (logId === null) {
+      return
+    }
+    setBusy(true)
+    try {
+      await api.deleteSiteLog(logId)
+      navigate(backTo, { replace: true })
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
   return (
     <main className="page page--with-bar">
-      <PageHeader title="寫施工日誌" backTo={draft ? `/cases/${caseId}/line` : `/cases/${caseId}?tab=logs`} />
-      {draft && <p className="notice">已帶入 LINE 對話整理的內容，可以修改或補上照片後儲存。</p>}
-      <form className="stack" onSubmit={handleSubmit}>
-        <label className="field">
-          <span>日期</span>
-          <input className="input" type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>今日施工內容</span>
-          <textarea className="input" rows={4} value={summary} placeholder="例：水電師傅完成廚房配管，明天封板" onChange={(e) => setSummary(e.target.value)} />
-        </label>
-        <label className="checkbox">
-          <input type="checkbox" checked={concealedWork} onChange={(e) => setConcealedWork(e.target.checked)} />
-          隱蔽工程（水電配管、防水等封板前）
-        </label>
-        <p className="hint">師傅在 LINE 傳來的照片，存到手機後從這裡加入。隱蔽工程封板後就看不到，一定要留照片。</p>
-        <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} />
-        <ErrorText message={error} />
-        <ActionBar>
-          <button className="button button--primary" type="submit" disabled={busy}>
-            儲存日誌
+      <PageHeader title={logId !== null ? '編輯施工日誌' : '寫施工日誌'} backTo={draft && logId === null ? `/cases/${caseId}/line` : backTo} />
+      {logId !== null && loading && <ErrorText message={error} />}
+      {draft && logId === null && <p className="notice">已帶入 LINE 對話整理的內容，可以修改或補上照片後儲存。</p>}
+      {restored && (
+        <div className="notice notice--action">
+          <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的內容。</span>
+          <button type="button" className="button button--secondary button--small" onClick={discardRestored}>
+            清空重寫
           </button>
-        </ActionBar>
-      </form>
+        </div>
+      )}
+      {!loading && (
+        <form className="stack" onSubmit={handleSubmit}>
+          <label className="field">
+            <span>日期</span>
+            <input className="input" type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} />
+          </label>
+          {crews.length > 0 && (
+            <div className="stack">
+              <span className="hint">排程上這天進場的工班，點一下加到內容：</span>
+              <div className="chip-row">
+                {crews.map((crew) => (
+                  <button key={crew.id} type="button" className="chip-link" onClick={() => setSummary(addTradeLine(summary, crew.trade))}>
+                    ＋ {crewLabel(crew)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <label className="field">
+            <span>今日施工內容</span>
+            <textarea
+              className="input"
+              rows={4}
+              value={summary}
+              placeholder="例：水電師傅完成廚房配管，明天封板"
+              onChange={(e) => setSummary(e.target.value)}
+            />
+          </label>
+          <label className="checkbox">
+            <input type="checkbox" checked={concealedWork} onChange={(e) => setConcealedWork(e.target.checked)} />
+            隱蔽工程（水電配管、防水等封板前）
+          </label>
+          <p className="hint">師傅在 LINE 傳來的照片，存到手機後從這裡加入。隱蔽工程封板後就看不到，一定要留照片。</p>
+          <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} />
+          <ErrorText message={error} />
+          {logId !== null &&
+            (confirmingDelete ? (
+              <div className="stack">
+                <p className="hint">刪除後業主進度連結也看不到這篇和它的照片。</p>
+                <div className="button-row button-row--split">
+                  <button type="button" className="button button--secondary" onClick={() => setConfirmingDelete(false)}>
+                    取消
+                  </button>
+                  <button type="button" className="button button--danger" disabled={busy} onClick={handleDelete}>
+                    確定刪除
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" className="button button--danger-text button--block" onClick={() => setConfirmingDelete(true)}>
+                刪除這篇日誌
+              </button>
+            ))}
+          <ActionBar>
+            <button className="button button--primary" type="submit" disabled={busy}>
+              儲存日誌
+            </button>
+          </ActionBar>
+        </form>
+      )}
     </main>
   )
 }

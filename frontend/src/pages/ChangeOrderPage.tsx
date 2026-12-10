@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { api, errorMessage, photoUrl } from '../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../api/client.ts'
 import type { Case, ChangeOrder, ChangeOrderInput } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -12,8 +12,9 @@ import PhotoUploader from '../components/PhotoUploader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
-import { formatDateTime, formatMoney } from '../lib/format.ts'
+import { formatDateTime, formatMoney, formatShortDateTime } from '../lib/format.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 
 function ChangeOrderPage() {
   const params = useParams()
@@ -24,10 +25,12 @@ function ChangeOrderPage() {
   const [order, setOrder] = useState<ChangeOrder | null>(null)
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
   const [caseData, setCaseData] = useState<Case | null>(null)
-  const [title, setTitle] = useState(lineDraft?.title ?? '')
-  const [reason, setReason] = useState(lineDraft?.reason ?? '')
-  const [drafts, setDrafts] = useState<DraftItem[]>([blankItem()])
-  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const [startsNew] = useState(() => !params.orderId && lineDraft === null)
+  const [restored, setRestored] = useState(() => (startsNew && caseId ? loadLocalChangeOrder(caseId) : null))
+  const [title, setTitle] = useState(lineDraft?.title ?? restored?.title ?? '')
+  const [reason, setReason] = useState(lineDraft?.reason ?? restored?.reason ?? '')
+  const [drafts, setDrafts] = useState<DraftItem[]>(() => restored?.drafts ?? [blankItem()])
+  const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -47,6 +50,25 @@ function ChangeOrderPage() {
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [orderId])
+
+  useEffect(() => {
+    if (!startsNew || !caseId) {
+      return
+    }
+    if (orderId === null) {
+      saveLocalChangeOrder(caseId, { title, reason, drafts, photoIds })
+    } else {
+      clearLocalChangeOrder(caseId)
+    }
+  }, [startsNew, caseId, orderId, title, reason, drafts, photoIds])
+
+  function discardRestored() {
+    setRestored(null)
+    setTitle('')
+    setReason('')
+    setDrafts([blankItem()])
+    setPhotoIds([])
+  }
 
   useEffect(() => {
     if (caseId) {
@@ -138,6 +160,14 @@ function ChangeOrderPage() {
       {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
       <ErrorText message={error} />
       {notice && <p className="notice">{notice}</p>}
+      {restored && orderId === null && (
+        <div className="notice notice--action">
+          <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。</span>
+          <button type="button" className="button button--secondary button--small" onClick={discardRestored}>
+            清空重寫
+          </button>
+        </div>
+      )}
       {editable ? (
         <div className="stack">
           <label className="field">
@@ -161,7 +191,9 @@ function ChangeOrderPage() {
             <ItemsTable items={order.items} total={order.total} />
             <div className="photo-grid">
               {order.photoIds.map((id) => (
-                <img key={id} src={photoUrl(id)} alt="變更單照片" loading="lazy" />
+                <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+                  <img src={thumbUrl(photoUrl(id))} alt="變更單照片" loading="lazy" />
+                </a>
               ))}
             </div>
           </div>

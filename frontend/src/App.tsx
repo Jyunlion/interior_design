@@ -5,6 +5,9 @@ import CaseDetailPage from './pages/CaseDetailPage.tsx'
 import CaseFormPage from './pages/CaseFormPage.tsx'
 import CaseListPage from './pages/CaseListPage.tsx'
 import CatalogPage from './pages/CatalogPage.tsx'
+import SchedulePage from './pages/SchedulePage.tsx'
+import ReceivablesPage from './pages/ReceivablesPage.tsx'
+import StudioPage from './pages/StudioPage.tsx'
 import ChangeOrderPage from './pages/ChangeOrderPage.tsx'
 import LineChatPage from './pages/LineChatPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
@@ -26,10 +29,14 @@ function App() {
           <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
           <Route path="/cases/:caseId/change-orders/new" element={<ChangeOrderPage />} />
           <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+          <Route path="/cases/:caseId/site-logs/:logId/edit" element={<SiteLogFormPage />} />
           <Route path="/cases/:caseId/line" element={<LineChatPage />} />
           <Route path="/quotes/:quoteId" element={<QuotePage />} />
           <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
+          <Route path="/money" element={<ReceivablesPage />} />
+          <Route path="/schedule" element={<SchedulePage />} />
+          <Route path="/studio" element={<StudioPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

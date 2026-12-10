@@ -1,0 +1,110 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"sort"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+const (
+	LedgerIncome  = "income"
+	LedgerExpense = "expense"
+)
+
+type LedgerEntry struct {
+	Date         string `json:"date"`
+	Kind         string `json:"kind"`
+	CaseName     string `json:"caseName"`
+	Counterparty string `json:"counterparty"`
+	Item         string `json:"item"`
+	Trade        string `json:"trade"`
+	Amount       int64  `json:"amount"`
+	Paid         bool   `json:"paid"`
+	Note         string `json:"note"`
+}
+
+func ParseLedgerMonth(month string) (time.Time, error) {
+	start, err := time.ParseInLocation("2006-01", month, domain.Taipei)
+	if err != nil || start.Year() < 2000 || start.Year() > 2100 {
+		return time.Time{}, fmt.Errorf("%w: month must be YYYY-MM", ErrInvalid)
+	}
+	return start, nil
+}
+
+func (s *Store) Ledger(ctx context.Context, monthStart time.Time) ([]LedgerEntry, error) {
+	monthEnd := monthStart.AddDate(0, 1, 0)
+	entries, err := s.ledgerIncome(ctx, monthStart, monthEnd)
+	if err != nil {
+		return nil, err
+	}
+	expenses, err := s.ledgerExpenses(ctx, monthStart, monthEnd)
+	if err != nil {
+		return nil, err
+	}
+	entries = append(entries, expenses...)
+	sort.SliceStable(entries, func(i, j int) bool {
+		if entries[i].Date != entries[j].Date {
+			return entries[i].Date < entries[j].Date
+		}
+		return entries[i].Kind == LedgerIncome && entries[j].Kind == LedgerExpense
+	})
+	return entries, nil
+}
+
+func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT m.paid_at, c.name, c.client_name, m.name, m.paid_amount
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE m.paid_at >= ? AND m.paid_at < ?
+		 ORDER BY m.paid_at, m.id`, formatTime(from), formatTime(to))
+	if err != nil {
+		return nil, fmt.Errorf("list ledger income: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	entries := []LedgerEntry{}
+	for rows.Next() {
+		entry := LedgerEntry{Kind: LedgerIncome, Paid: true}
+		var paidAt sql.NullString
+		if err := rows.Scan(&paidAt, &entry.CaseName, &entry.Counterparty, &entry.Item, &entry.Amount); err != nil {
+			return nil, fmt.Errorf("scan ledger income: %w", err)
+		}
+		if paid := parseTime(paidAt); paid != nil {
+			entry.Date = paid.In(domain.Taipei).Format(time.DateOnly)
+		}
+		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate ledger income: %w", err)
+	}
+	return entries, nil
+}
+
+func (s *Store) ledgerExpenses(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT e.spent_on, c.name, e.payee, e.trade, e.amount, e.paid, e.note
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 WHERE e.spent_on >= ? AND e.spent_on < ?
+		 ORDER BY e.spent_on, e.id`, from.Format(time.DateOnly), to.Format(time.DateOnly))
+	if err != nil {
+		return nil, fmt.Errorf("list ledger expenses: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	entries := []LedgerEntry{}
+	for rows.Next() {
+		entry := LedgerEntry{Kind: LedgerExpense}
+		var paid int64
+		if err := rows.Scan(&entry.Date, &entry.CaseName, &entry.Counterparty, &entry.Trade, &entry.Amount, &paid, &entry.Note); err != nil {
+			return nil, fmt.Errorf("scan ledger expense: %w", err)
+		}
+		entry.Paid = paid == 1
+		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate ledger expenses: %w", err)
+	}
+	return entries, nil
+}

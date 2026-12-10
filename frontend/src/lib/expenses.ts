@@ -1,0 +1,73 @@
+import type { ChangeOrder, Expense, Payable, Quote } from '../api/types.ts'
+import { formatMoney } from './format.ts'
+import { formatDay } from './schedule.ts'
+
+export type PayeeTotal = { payee: string; total: number; count: number }
+
+export function totalsByPayee(expenses: Expense[]): PayeeTotal[] {
+  const totals = new Map<string, PayeeTotal>()
+  for (const expense of expenses) {
+    const current = totals.get(expense.payee) ?? { payee: expense.payee, total: 0, count: 0 }
+    totals.set(expense.payee, { ...current, total: current.total + expense.amount, count: current.count + 1 })
+  }
+  return [...totals.values()].sort((a, b) => b.total - a.total || a.payee.localeCompare(b.payee))
+}
+
+export type Margin = { amount: number; percent: number | null }
+
+export function grossMargin(contractTotal: number, expenseTotal: number): Margin {
+  const amount = contractTotal - expenseTotal
+  const percent = contractTotal > 0 ? Math.round((amount / contractTotal) * 1000) / 10 : null
+  return { amount, percent }
+}
+
+export const untradedLabel = '未分工種'
+
+export type TradeBudget = { trade: string; budget: number; spent: number; remaining: number }
+
+function addTo(totals: Map<string, number>, trade: string, amount: number) {
+  const key = trade.trim() || untradedLabel
+  totals.set(key, (totals.get(key) ?? 0) + amount)
+}
+
+export function budgetByTrade(quotes: Quote[], changeOrders: ChangeOrder[], expenses: Expense[]): TradeBudget[] {
+  const confirmed = quotes.filter((quote) => quote.status === 'confirmed').sort((a, b) => b.version - a.version)[0]
+  if (!confirmed) {
+    return []
+  }
+  const budgets = new Map<string, number>()
+  const approved = changeOrders.filter((order) => order.status === 'approved')
+  for (const item of [...confirmed.items, ...approved.flatMap((order) => order.items)]) {
+    addTo(budgets, item.trade, item.amount)
+  }
+  const spent = new Map<string, number>()
+  for (const expense of expenses) {
+    addTo(spent, expense.trade, expense.amount)
+  }
+  const trades = new Set([...budgets.keys(), ...spent.keys()])
+  return [...trades]
+    .map((trade) => {
+      const budget = budgets.get(trade) ?? 0
+      const used = spent.get(trade) ?? 0
+      return { trade, budget, spent: used, remaining: budget - used }
+    })
+    .sort((a, b) => b.budget - a.budget || b.spent - a.spent || a.trade.localeCompare(b.trade))
+}
+
+export type PayeeDues = { payee: string; total: number; items: Payable[] }
+
+export function payablesByPayee(payables: Payable[]): PayeeDues[] {
+  const groups = new Map<string, PayeeDues>()
+  for (const payable of payables) {
+    const group = groups.get(payable.payee) ?? { payee: payable.payee, total: 0, items: [] }
+    group.total += payable.amount
+    group.items.push(payable)
+    groups.set(payable.payee, group)
+  }
+  return [...groups.values()].sort((a, b) => b.total - a.total || a.payee.localeCompare(b.payee))
+}
+
+export function payableMessage(dues: PayeeDues): string {
+  const lines = dues.items.map((item) => `・${[item.caseName, item.trade].filter(Boolean).join(' ')} ${formatDay(item.spentOn)} ${formatMoney(item.amount)}`)
+  return [`${dues.payee}您好，目前還沒付給您的款項整理如下：`, ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n')
+}

@@ -3,8 +3,12 @@ package httpapi
 import (
 	"crypto/sha256"
 	"crypto/subtle"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -35,17 +39,33 @@ func (a *api) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "not_configured", "尚未設定登入密碼（DESIGNER_PASSWORD）")
 		return
 	}
+	ip := clientIP(r)
+	retryAt, err := a.store.LoginRetryAt(r.Context(), ip)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if retryAt != nil {
+		writeTooManyAttempts(w, retryAt.Sub(a.store.Now()))
+		return
+	}
 	if !passwordMatches(request.Password, a.password) {
+		if err := a.store.RecordLoginFailure(r.Context(), ip); err != nil {
+			slog.Error("record login failure", "error", err)
+		}
 		time.Sleep(500 * time.Millisecond)
 		writeError(w, http.StatusUnauthorized, "wrong_password", "密碼錯誤")
 		return
+	}
+	if err := a.store.ClearLoginFailures(r.Context(), ip); err != nil {
+		slog.Error("clear login failures", "error", err)
 	}
 	token, err := a.store.CreateSession(r.Context())
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // Secure follows COOKIE_SECURE so local http development can log in
 		Name:     sessionCookie,
 		Value:    token,
 		Path:     "/",
@@ -63,8 +83,17 @@ func (a *api) handleLogout(w http.ResponseWriter, r *http.Request) {
 			slog.Error("delete session", "error", err)
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.secureCookies, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, //nolint:gosec // Secure follows COOKIE_SECURE
+		HttpOnly: true, Secure: a.secureCookies, SameSite: http.SameSiteLaxMode})
 	writeJSON(w, http.StatusOK, meResponse{Authenticated: false})
+}
+
+func (a *api) logoutAll(w http.ResponseWriter, r *http.Request) {
+	if err := a.store.DeleteAllSessions(r.Context()); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	a.handleLogout(w, r)
 }
 
 func (a *api) handleMe(w http.ResponseWriter, r *http.Request) {
@@ -98,4 +127,25 @@ func passwordMatches(given, expected string) bool {
 	givenHash := sha256.Sum256([]byte(given))
 	expectedHash := sha256.Sum256([]byte(expected))
 	return subtle.ConstantTimeCompare(givenHash[:], expectedHash[:]) == 1
+}
+
+func writeTooManyAttempts(w http.ResponseWriter, wait time.Duration) {
+	seconds := int(wait.Seconds()) + 1
+	minutes := (seconds + 59) / 60
+	w.Header().Set("Retry-After", strconv.Itoa(seconds))
+	writeError(w, http.StatusTooManyRequests, "too_many_attempts", fmt.Sprintf("密碼錯誤次數過多，請 %d 分鐘後再試", minutes))
+}
+
+func clientIP(r *http.Request) string {
+	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+		entries := strings.Split(forwarded, ",")
+		if last := strings.TrimSpace(entries[len(entries)-1]); last != "" {
+			return last
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }

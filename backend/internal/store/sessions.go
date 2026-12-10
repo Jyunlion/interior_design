@@ -42,3 +42,10 @@ func (s *Store) DeleteSession(ctx context.Context, token string) error {
 	}
 	return nil
 }
+
+func (s *Store) DeleteAllSessions(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions`); err != nil {
+		return fmt.Errorf("delete all sessions: %w", err)
+	}
+	return nil
+}

@@ -8,17 +8,32 @@ import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import QuoteTerms from '../components/QuoteTerms.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { formatDateTime, formatMoney } from '../lib/format.ts'
+import { formatDateTime, formatMoney, formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
+
+function discountText(amount: number): string {
+  return amount > 0 ? String(amount) : ''
+}
+
+function draftTotal(drafts: DraftItem[], discount: string): number {
+  const subtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
+  return subtotal - (parseMoney(discount) ?? 0)
+}
 
 function QuotePage() {
   const quoteId = Number(useParams().quoteId)
   const [quote, setQuote] = useState<Quote | null>(null)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<DraftItem[]>([])
+  const [terms, setTerms] = useState('')
+  const [discount, setDiscount] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [edited, setEdited] = useState(false)
+  const [restoredAt, setRestoredAt] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -27,19 +42,52 @@ function QuotePage() {
       .getQuote(quoteId)
       .then(async (loaded) => {
         setQuote(loaded)
-        const startBlank = loaded.status === 'draft' && loaded.items.length === 0
-        setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
-        setDirty(startBlank)
+        const local = loadLocalQuote(loaded)
+        if (local) {
+          setDrafts(local.drafts)
+          setTerms(local.terms)
+          setDiscount(local.discount)
+          setDirty(true)
+          setEdited(true)
+          setRestoredAt(local.savedAt)
+        } else {
+          const startBlank = loaded.status === 'draft' && loaded.items.length === 0
+          setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
+          setTerms(loaded.terms)
+          setDiscount(discountText(loaded.discount))
+          setDirty(startBlank)
+        }
         setCaseData(await api.getCase(loaded.caseId))
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [quoteId])
 
+  useEffect(() => {
+    if (!quote) {
+      return
+    }
+    if (edited) {
+      saveLocalQuote(quote, { drafts, terms, discount })
+    } else {
+      clearLocalQuote(quote.id)
+    }
+  }, [quote, edited, drafts, terms, discount])
+
   function apply(updated: Quote) {
     setQuote(updated)
     setDrafts(toDraftItems(updated.items))
+    setTerms(updated.terms)
+    setDiscount(discountText(updated.discount))
     setDirty(false)
+    setEdited(false)
+    setRestoredAt(null)
     setError('')
+  }
+
+  function markEdited() {
+    setDirty(true)
+    setEdited(true)
+    setNotice('')
   }
 
   async function save(): Promise<boolean> {
@@ -48,8 +96,13 @@ function QuotePage() {
       setError(conversionError)
       return false
     }
+    const discountAmount = discount.trim() ? parseMoney(discount) : 0
+    if (discountAmount === null || discountAmount < 0) {
+      setError('優惠折讓要是整數金額')
+      return false
+    }
     try {
-      apply(await api.updateQuote(quoteId, items))
+      apply(await api.updateQuote(quoteId, items, terms, discountAmount))
       setNotice('已儲存')
       return true
     } catch (failure) {
@@ -106,23 +159,64 @@ function QuotePage() {
       </p>
       <ErrorText message={error} />
       {notice && <p className="notice">{notice}</p>}
+      {restoredAt && (
+        <div className="notice notice--action">
+          <span>已還原 {formatShortDateTime(restoredAt)} 還沒儲存的修改。</span>
+          <button type="button" className="button button--secondary button--small" onClick={() => apply(quote)}>
+            放棄修改
+          </button>
+        </div>
+      )}
       {quote.status === 'draft' ? (
         <LineItemsEditor
           items={drafts}
+          areaPing={caseData?.areaPing ?? 0}
           onChange={(next) => {
             setDrafts(next)
-            setDirty(true)
-            setNotice('')
+            markEdited()
           }}
         />
       ) : (
-        <ItemsTable items={quote.items} total={quote.total} />
+        <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
+      )}
+      {quote.status === 'draft' && (
+        <label className="field">
+          <span>優惠折讓（選填）</span>
+          <input
+            className="input"
+            inputMode="numeric"
+            placeholder="例：抹零 3456"
+            value={discount}
+            onChange={(event) => {
+              setDiscount(event.target.value)
+              markEdited()
+            }}
+          />
+          <span className="hint">從項目小計扣掉，業主看到的是折讓後的總計，合約金額也以總計為準。</span>
+        </label>
+      )}
+      {quote.status === 'draft' ? (
+        <label className="field">
+          <span>備註與條款（業主會看到）</span>
+          <textarea
+            className="input"
+            rows={5}
+            value={terms}
+            onChange={(event) => {
+              setTerms(event.target.value)
+              markEdited()
+            }}
+          />
+          <span className="hint">下一份新報價會沿用這次的內容。</span>
+        </label>
+      ) : (
+        quote.terms && <QuoteTerms terms={quote.terms} />
       )}
       {quote.status === 'sent' && quote.shareToken && <ShareActions token={quote.shareToken} message={message} />}
       <ActionBar>
         <span className="action-bar__total">
           總計
-          <Money amount={quote.status === 'draft' && dirty ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : quote.total} />
+          <Money amount={quote.status === 'draft' && dirty ? draftTotal(drafts, discount) : quote.total} />
         </span>
         {quote.status === 'draft' && (
           <>

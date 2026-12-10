@@ -1,9 +1,18 @@
 import type {
+  BackupStatus,
+  FinishChange,
+  Activity,
   Case,
   CaseInput,
+  CatalogInput,
   CatalogItem,
+  Expense,
+  ExpenseInput,
   ChangeOrder,
   ChangeOrderInput,
+  Crew,
+  CrewAssignment,
+  CrewAssignmentInput,
   LineDay,
   LineDigest,
   LineImportResult,
@@ -13,11 +22,21 @@ import type {
   PaymentMilestone,
   Payments,
   Photo,
+  PunchItem,
+  PunchItemInput,
   Quote,
+  QuoteSource,
+  ReceivablesOverview,
   ShareView,
+  Selection,
+  SelectionInput,
+  Todo,
+  TodoInput,
   SiteLog,
   SiteLogInput,
+  Studio,
 } from './types.ts'
+import { catalogInput, crewAssignmentInput, expenseInput, punchItemInput, selectionInput, todoInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -62,22 +81,35 @@ export const api = {
   me: () => request<{ authenticated: boolean }>('GET', '/auth/me'),
   login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }),
   logout: () => request<{ authenticated: boolean }>('POST', '/auth/logout'),
+  logoutAll: () => request<{ authenticated: boolean }>('POST', '/auth/logout-all'),
 
+  listActivity: () => request<Activity[]>('GET', '/activity'),
+  receivables: () => request<ReceivablesOverview>('GET', '/receivables'),
+  backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
+  getStudio: () => request<Studio>('GET', '/studio'),
+  saveStudio: (studio: Studio) => request<Studio>('PUT', '/studio', studio),
   listCases: (archived = false) => request<Case[]>('GET', archived ? '/cases?archived=true' : '/cases'),
   getCase: (id: number) => request<Case>('GET', `/cases/${id}`),
   createCase: (input: CaseInput) => request<Case>('POST', '/cases', input),
-  updateCase: (id: number, input: CaseInput) => request<Case>('PUT', `/cases/${id}`, input),
+  updateCase: (id: number, input: CaseInput, finishChangeReason = '') =>
+    request<Case>('PUT', `/cases/${id}`, { ...input, finishChangeReason }),
+  listFinishChanges: (caseId: number) => request<FinishChange[]>('GET', `/cases/${caseId}/finish-changes`),
   archiveCase: (id: number) => request<Case>('POST', `/cases/${id}/archive`),
   unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),
   deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),
 
   listCatalog: (query: string) => request<CatalogItem[]>('GET', `/catalog?q=${encodeURIComponent(query)}`),
+  createCatalogItem: (input: CatalogInput) => request<CatalogItem>('POST', '/catalog', catalogInput(input)),
+  updateCatalogItem: (id: number, input: CatalogInput) => request<CatalogItem>('PUT', `/catalog/${id}`, catalogInput(input)),
   deleteCatalogItem: (id: number) => request<void>('DELETE', `/catalog/${id}`),
 
   listQuotes: (caseId: number) => request<Quote[]>('GET', `/cases/${caseId}/quotes`),
-  createQuote: (caseId: number) => request<Quote>('POST', `/cases/${caseId}/quotes`),
+  createQuote: (caseId: number, copyFromQuoteId?: number) =>
+    request<Quote>('POST', `/cases/${caseId}/quotes`, copyFromQuoteId ? { copyFromQuoteId } : undefined),
+  listQuoteSources: (caseId: number) => request<QuoteSource[]>('GET', `/cases/${caseId}/quote-sources`),
   getQuote: (id: number) => request<Quote>('GET', `/quotes/${id}`),
-  updateQuote: (id: number, items: LineItem[]) => request<Quote>('PUT', `/quotes/${id}`, { items }),
+  updateQuote: (id: number, items: LineItem[], terms: string, discount: number) =>
+    request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount }),
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
 
@@ -98,6 +130,8 @@ export const api = {
 
   listSiteLogs: (caseId: number) => request<SiteLog[]>('GET', `/cases/${caseId}/site-logs`),
   createSiteLog: (caseId: number, input: SiteLogInput) => request<SiteLog>('POST', `/cases/${caseId}/site-logs`, input),
+  updateSiteLog: (id: number, input: SiteLogInput) => request<SiteLog>('PUT', `/site-logs/${id}`, input),
+  deleteSiteLog: (id: number) => request<void>('DELETE', `/site-logs/${id}`),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)
@@ -111,18 +145,68 @@ export const api = {
   generateDigest: (caseId: number, date: string) => request<LineDigest>('POST', `/cases/${caseId}/line-days/${date}/digest`),
   saveDigestAsSiteLog: (digestId: number, input: SiteLogInput) =>
     request<SiteLog>('POST', `/line-digests/${digestId}/site-log`, input),
+  listPunchItems: (caseId: number) => request<PunchItem[]>('GET', `/cases/${caseId}/punch-items`),
+  createPunchItem: (caseId: number, input: PunchItemInput) =>
+    request<PunchItem>('POST', `/cases/${caseId}/punch-items`, punchItemInput(input)),
+  updatePunchItem: (id: number, input: PunchItemInput) => request<PunchItem>('PUT', `/punch-items/${id}`, punchItemInput(input)),
+  setPunchItemFixed: (id: number, fixed: boolean) =>
+    request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
+  deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
+  acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
+  listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
+  createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
+  updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
+  deleteExpense: (id: number) => request<void>('DELETE', `/expenses/${id}`),
+  markExpensesPaid: (ids: number[]) => request<{ updated: number }>('POST', '/expenses/paid', { ids }),
+  listSelections: (caseId: number) => request<Selection[]>('GET', `/cases/${caseId}/selections`),
+  createSelection: (caseId: number, input: SelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, selectionInput(input)),
+  updateSelection: (id: number, input: SelectionInput) => request<Selection>('PUT', `/selections/${id}`, selectionInput(input)),
+  deleteSelection: (id: number) => request<void>('DELETE', `/selections/${id}`),
+  selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
+  listSchedule: (from: string, to: string) =>
+    request<CrewAssignment[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  listCrews: () => request<Crew[]>('GET', '/crews'),
+  listCaseSchedule: (caseId: number) => request<CrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
+  createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
+    request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
+  updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
+  deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
+  listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
+  listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),
+  createTodo: (caseId: number, input: TodoInput) => request<Todo>('POST', `/cases/${caseId}/todos`, todoInput(input)),
+  updateTodo: (id: number, input: TodoInput) => request<Todo>('PUT', `/todos/${id}`, todoInput(input)),
+  setTodoDone: (id: number, done: boolean) => request<Todo>('POST', `/todos/${id}/${done ? 'done' : 'reopen'}`),
+  deleteTodo: (id: number) => request<void>('DELETE', `/todos/${id}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),
-  confirmShare: (token: string, name: string) =>
-    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name }),
+  confirmShare: (token: string, name: string, choices?: number[]) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, choices ? { name, choices } : { name }),
   rejectShare: (token: string, name: string, reason: string) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }
 
+export const fullExportUrl = '/api/export'
+
+export function ledgerExportUrl(month: string): string {
+  return `/api/ledger.csv?month=${encodeURIComponent(month)}`
+}
+
+export function caseExportUrl(caseId: number): string {
+  return `/api/cases/${caseId}/export`
+}
+
+export function casePhotosUrl(caseId: number): string {
+  return `/api/cases/${caseId}/photos.zip`
+}
+
 export function photoUrl(id: number): string {
   return `/api/photos/${id}`
+}
+
+export function thumbUrl(url: string): string {
+  return `${url}?size=thumb`
 }
 
 export function sharePhotoUrl(token: string, id: number): string {

@@ -1,0 +1,164 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+const maxTodoTitleRunes = 200
+
+type TodoInput struct {
+	Title string `json:"title"`
+	DueOn string `json:"dueOn"`
+}
+
+type Todo struct {
+	ID        int64      `json:"id"`
+	CaseID    int64      `json:"caseId"`
+	CaseName  string     `json:"caseName"`
+	Title     string     `json:"title"`
+	DueOn     string     `json:"dueOn"`
+	DoneAt    *time.Time `json:"doneAt"`
+	CreatedAt time.Time  `json:"createdAt"`
+}
+
+func (input TodoInput) normalized() (TodoInput, error) {
+	input.Title = strings.TrimSpace(input.Title)
+	input.DueOn = strings.TrimSpace(input.DueOn)
+	if input.Title == "" {
+		return input, fmt.Errorf("%w: todo title is required", ErrInvalid)
+	}
+	if utf8.RuneCountInString(input.Title) > maxTodoTitleRunes {
+		return input, fmt.Errorf("%w: todo title is too long", ErrInvalid)
+	}
+	if input.DueOn != "" {
+		if _, err := time.Parse(time.DateOnly, input.DueOn); err != nil {
+			return input, fmt.Errorf("%w: todo due date must be YYYY-MM-DD", ErrInvalid)
+		}
+	}
+	return input, nil
+}
+
+const todoColumns = `t.id, t.case_id, c.name, t.title, t.due_on, t.done_at, t.created_at`
+
+const todoOrder = ` ORDER BY CASE WHEN t.done_at IS NULL THEN 0 ELSE 1 END, CASE WHEN t.due_on = '' THEN 1 ELSE 0 END, t.due_on, t.done_at DESC, t.id`
+
+func scanTodo(row interface{ Scan(...any) error }) (Todo, error) {
+	var todo Todo
+	var doneAt sql.NullString
+	var createdAt string
+	if err := row.Scan(&todo.ID, &todo.CaseID, &todo.CaseName, &todo.Title, &todo.DueOn, &doneAt, &createdAt); err != nil {
+		return Todo{}, err
+	}
+	todo.DoneAt = parseTime(doneAt)
+	todo.CreatedAt = mustParseTime(createdAt)
+	return todo, nil
+}
+
+func (s *Store) queryTodos(ctx context.Context, where string, args ...any) ([]Todo, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+todoColumns+` FROM case_todos t JOIN cases c ON c.id = t.case_id WHERE `+where+todoOrder, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list todos: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	todos := []Todo{}
+	for rows.Next() {
+		todo, err := scanTodo(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan todo: %w", err)
+		}
+		todos = append(todos, todo)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate todos: %w", err)
+	}
+	return todos, nil
+}
+
+func (s *Store) ListTodos(ctx context.Context, caseID int64) ([]Todo, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	return s.queryTodos(ctx, `t.case_id = ?`, caseID)
+}
+
+func (s *Store) ListDueTodos(ctx context.Context) ([]Todo, error) {
+	today := s.Now().In(domain.Taipei).Format(time.DateOnly)
+	return s.queryTodos(ctx, `c.archived_at IS NULL AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on <= ?`, today)
+}
+
+func (s *Store) getTodo(ctx context.Context, id int64) (Todo, error) {
+	todo, err := scanTodo(s.db.QueryRowContext(ctx,
+		`SELECT `+todoColumns+` FROM case_todos t JOIN cases c ON c.id = t.case_id WHERE t.id = ?`, id))
+	if err != nil {
+		return Todo{}, notFoundIfNoRows(err)
+	}
+	return todo, nil
+}
+
+func (s *Store) CreateTodo(ctx context.Context, caseID int64, input TodoInput) (Todo, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return Todo{}, err
+	}
+	var id int64
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+			return err
+		}
+		if err := tx.QueryRowContext(ctx,
+			`INSERT INTO case_todos (case_id, title, due_on, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
+			caseID, input.Title, input.DueOn, s.timestamp()).Scan(&id); err != nil {
+			return fmt.Errorf("insert todo: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Todo{}, err
+	}
+	return s.getTodo(ctx, id)
+}
+
+func (s *Store) UpdateTodo(ctx context.Context, id int64, input TodoInput) (Todo, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return Todo{}, err
+	}
+	return s.changeTodo(ctx, id, `UPDATE case_todos SET title = ?, due_on = ? WHERE id = ?`, input.Title, input.DueOn, id)
+}
+
+func (s *Store) SetTodoDone(ctx context.Context, id int64, done bool) (Todo, error) {
+	if !done {
+		return s.changeTodo(ctx, id, `UPDATE case_todos SET done_at = NULL WHERE id = ?`, id)
+	}
+	return s.changeTodo(ctx, id, `UPDATE case_todos SET done_at = COALESCE(done_at, ?) WHERE id = ?`, s.timestamp(), id)
+}
+
+func (s *Store) changeTodo(ctx context.Context, id int64, query string, args ...any) (Todo, error) {
+	result, err := s.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return Todo{}, fmt.Errorf("update todo: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return Todo{}, ErrNotFound
+	}
+	return s.getTodo(ctx, id)
+}
+
+func (s *Store) DeleteTodo(ctx context.Context, id int64) error {
+	result, err := s.db.ExecContext(ctx, `DELETE FROM case_todos WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("delete todo: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

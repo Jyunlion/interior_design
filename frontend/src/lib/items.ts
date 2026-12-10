@@ -38,13 +38,16 @@ export function blankItem(trade = ''): DraftItem {
   return { key: newKey(), trade, name: '', unit: '式', quantity: '1', unitPrice: '', brandModel: '', note: '', deduction: false }
 }
 
-export function fromCatalog(item: CatalogItem): DraftItem {
+export const areaUnits = ['坪']
+
+export function fromCatalog(item: CatalogItem, areaPing = 0): DraftItem {
+  const useArea = areaPing > 0 && areaUnits.includes(item.unit.trim())
   return {
     key: newKey(),
     trade: item.trade,
     name: item.name,
     unit: item.unit,
-    quantity: '1',
+    quantity: useArea ? formatQuantity(Math.round(areaPing * 1000)) : '1',
     unitPrice: String(item.unitPrice),
     brandModel: item.brandModel,
     note: '',
@@ -91,4 +94,51 @@ export function draftAmount(draft: DraftItem): number {
 
 export function duplicateItem(item: DraftItem): DraftItem {
   return { ...item, key: newKey() }
+}
+
+export type TradeGroup<T extends { trade: string; amount: number }> = { trade: string; items: T[]; subtotal: number }
+
+export function groupByTrade<T extends { trade: string; amount: number }>(items: T[]): TradeGroup<T>[] {
+  const groups: TradeGroup<T>[] = []
+  for (const item of items) {
+    const trade = tradeKey(item.trade)
+    let group = groups.find((g) => g.trade === trade)
+    if (!group) {
+      group = { trade, items: [], subtotal: 0 }
+      groups.push(group)
+    }
+    group.items.push(item)
+    group.subtotal += item.amount
+  }
+  return groups
+}
+
+const chineseNumerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+
+export function sectionNumber(index: number): string {
+  const n = index + 1
+  if (n <= 10) {
+    return chineseNumerals[n - 1]
+  }
+  if (n < 20) {
+    return `十${chineseNumerals[n - 11]}`
+  }
+  return n === 20 ? '二十' : String(n)
+}
+
+export function tradeHeading(trade: string): string {
+  return trade.endsWith('工程') ? trade : `${trade}工程`
+}
+
+function tradeKey(trade: string): string {
+  return trade.trim() || '其他'
+}
+
+export function orderByTrade<T extends { trade: string }>(items: T[]): T[] {
+  const trades = [...new Set(items.map((item) => tradeKey(item.trade)))]
+  return trades.flatMap((trade) => items.filter((item) => tradeKey(item.trade) === trade))
+}
+
+export function isOrderedByTrade<T extends { trade: string }>(items: T[]): boolean {
+  return orderByTrade(items).every((item, index) => item === items[index])
 }

@@ -90,6 +90,21 @@ describe('LineChatPage', () => {
     expect(screen.getByDisplayValue('陳小姐提出')).toBeInTheDocument()
   })
 
+  it('adds a digest todo to the case todos', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/cases/1/todos')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ title: '王師傅明天試水壓', dueOn: '' })
+        return Promise.resolve(jsonResponse({ id: 9 }, 201))
+      }
+      return Promise.resolve(jsonResponse(days))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: '加到案件待辦：王師傅明天試水壓' }))
+    expect(await screen.findByText('已加到待辦')).toBeInTheDocument()
+  })
+
   it('imports pasted chat text', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/line-imports')) {

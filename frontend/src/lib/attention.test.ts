@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case } from '../api/types.ts'
-import { caseFlags, matchesQuery, needsAttention } from './attention.ts'
+import { caseFlags, caseStage, matchesQuery, needsAttention } from './attention.ts'
 
 const base: Case = {
   id: 1,
@@ -10,10 +10,18 @@ const base: Case = {
   address: '台北市信義區松仁路',
   areaPing: 30,
   needsPermit: false,
+  permitStage: '',
+  warrantyStart: '',
+  warrantyMonths: 12,
+  startOn: '',
+  finishOn: '',
+  warranty: null,
   notes: '',
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-01T00:00:00Z',
   archivedAt: null,
+  acceptedAt: null,
+  acceptedBy: '',
   summary: {
     confirmedQuoteTotal: 0,
     approvedChangeTotal: 0,
@@ -24,6 +32,10 @@ const base: Case = {
     paidTotal: 0,
     overduePaymentsCount: 0,
     signedDocumentsCount: 0,
+    openPunchItems: 0,
+    pendingSelections: 0,
+    quoteWaitingDays: null,
+    changeWaitingDays: null,
   },
 }
 
@@ -34,8 +46,69 @@ describe('caseFlags', () => {
     expect(needsAttention(c)).toBe(true)
   })
 
+  it('flags open punch items as needing attention', () => {
+    const c: Case = { ...base, summary: { ...base.summary, openPunchItems: 3 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['驗收缺失 3 項'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
+  it('flags a passed planned finish date until the client accepts', () => {
+    const late: Case = { ...base, finishOn: '2026-12-01' }
+    expect(caseFlags(late, '2026-12-10').map((flag) => flag.label)).toEqual(['超過預計完工 9 天'])
+    expect(caseFlags(late, '2026-12-01')).toEqual([])
+    expect(caseFlags({ ...late, acceptedAt: '2026-12-05T02:00:00Z' }, '2026-12-10')).toEqual([])
+  })
+
+  it('flags overdue case todos as needing attention', () => {
+    const c: Case = { ...base, summary: { ...base.summary, overdueTodos: 2 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['待辦逾期 2 項'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
+  it('asks for a follow-up when a quote waits three days or more', () => {
+    const waiting = (days: number): Case => ({ ...base, summary: { ...base.summary, quoteWaitingDays: days } })
+    expect(caseFlags(waiting(2))).toEqual([])
+    expect(caseFlags(waiting(3)).map((flag) => flag.label)).toEqual(['報價送出 3 天未確認'])
+    expect(needsAttention(waiting(3))).toBe(true)
+  })
+
+  it('says how long a change order has waited for the client', () => {
+    const c: Case = { ...base, summary: { ...base.summary, pendingChangeTotal: 7200, changeWaitingDays: 5 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['變更單待簽 NT$ 7,200，已 5 天'])
+  })
+
+  it('reminds the designer when the warranty is about to end', () => {
+    const c: Case = { ...base, warranty: { startsOn: '2025-12-20', endsOn: '2026-12-20', daysLeft: 10, status: 'expiring' } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['保固 10 天後到期'])
+    expect(needsAttention({ ...base, warranty: { ...c.warranty!, status: 'active', daysLeft: 200 } })).toBe(false)
+  })
+
+  it('mentions selections waiting for the client without marking the case urgent', () => {
+    const c: Case = { ...base, summary: { ...base.summary, pendingSelections: 2 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['選材待確認 2 項'])
+    expect(needsAttention(c)).toBe(false)
+  })
+
   it('does not treat a permit reminder alone as needing attention', () => {
     expect(needsAttention({ ...base, needsPermit: true })).toBe(false)
+  })
+
+  it('follows the permit through building and completion', () => {
+    const permit = (permitStage: Case['permitStage'], quoted: boolean, accepted: boolean): string[] =>
+      caseFlags({
+        ...base,
+        needsPermit: true,
+        permitStage,
+        acceptedAt: accepted ? '2026-12-01T00:00:00Z' : null,
+        summary: { ...base.summary, confirmedQuoteTotal: quoted ? 500000 : 0 },
+      }).map((flag) => flag.label)
+    expect(permit('reviewing', false, false)).toEqual(['裝修許可審查中'])
+    expect(permit('', true, false)).toEqual(['尚未取得裝修許可'])
+    expect(permit('reviewing', true, false)).toEqual(['尚未取得裝修許可'])
+    expect(permit('approved', true, false)).toEqual([])
+    expect(permit('approved', true, true)).toEqual(['待申請竣工查驗'])
+    expect(permit('certified', true, true)).toEqual([])
+    expect(needsAttention({ ...base, needsPermit: true, permitStage: '', summary: { ...base.summary, confirmedQuoteTotal: 1 } })).toBe(true)
   })
 })
 
@@ -46,5 +119,12 @@ describe('matchesQuery', () => {
     expect(matchesQuery(base, '0912')).toBe(true)
     expect(matchesQuery(base, '板橋')).toBe(false)
     expect(matchesQuery(base, '  ')).toBe(true)
+  })
+
+  it('places a case in the quoting, building or done stage', () => {
+    expect(caseStage(base)).toBe('quoting')
+    const building: Case = { ...base, summary: { ...base.summary, confirmedQuoteTotal: 100000 } }
+    expect(caseStage(building)).toBe('building')
+    expect(caseStage({ ...building, acceptedAt: '2026-12-01T00:00:00Z' })).toBe('done')
   })
 })

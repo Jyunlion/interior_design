@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Quote, ShareView } from '../api/types.ts'
+import type { ChangeOrder, PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
 
 const quote: Quote = {
@@ -9,15 +9,19 @@ const quote: Quote = {
   caseId: 1,
   version: 1,
   status: 'sent',
+  subtotal: 162500,
+  discount: 0,
   total: 162500,
   items: [
     { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 32500, unitPrice: 3800, brandModel: '', note: '', amount: 123500 },
     { trade: '油漆', name: '全室乳膠漆', unit: '坪', quantityMilli: 32500, unitPrice: 1200, brandModel: '', note: '', amount: 39000 },
   ],
+  sentAt: '2026-12-03T02:00:00Z',
   confirmedAt: null,
   confirmedBy: '',
   shareToken: 'abc',
   createdAt: '2026-12-01T00:00:00Z',
+  terms: '本報價未含 5% 營業稅',
 }
 
 const sentView: ShareView = { kind: 'quote', case: { name: '王先生 信義區住宅', address: '', clientName: '王先生' }, quote }
@@ -55,6 +59,7 @@ describe('SharePage', () => {
     renderShare()
 
     expect(await screen.findByText('NT$ 162,500')).toBeInTheDocument()
+    expect(screen.getByText('本報價未含 5% 營業稅')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
     expect(await screen.findByText('請輸入您的姓名')).toBeInTheDocument()
 
@@ -70,5 +75,239 @@ describe('SharePage', () => {
     )
     renderShare()
     expect(await screen.findByText('連結已失效，請向設計師索取新連結')).toBeInTheDocument()
+  })
+
+  it('only offers acceptance sign-off once every punch item is fixed', async () => {
+    const item: PunchItem = {
+      id: 1,
+      caseId: 1,
+      location: '主臥',
+      trade: '油漆',
+      description: '天花板裂縫',
+      photoIds: [],
+      status: 'open',
+      createdAt: '2026-12-01T00:00:00Z',
+      fixedAt: null,
+    }
+    const openView: ShareView = {
+      kind: 'acceptance',
+      case: sentView.case,
+      acceptance: { items: [item], acceptedAt: null, acceptedBy: '' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(openView))))
+    renderShare()
+
+    expect(await screen.findByText('還有 1 項待改善，全部完成後可以在這裡簽認驗收。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我確認驗收完成' })).not.toBeInTheDocument()
+  })
+
+  it('shows the acceptance form when nothing is left to fix', async () => {
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, acceptance: { items: [], acceptedAt: null, acceptedBy: '' } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
+  })
+
+  it('shows trades coming on site in the next two weeks on the progress link', async () => {
+    const summary = {
+      confirmedQuoteTotal: 0,
+      approvedChangeTotal: 0,
+      pendingChangeTotal: 0,
+      contractTotal: 0,
+      changeOrderPercent: 0,
+      changeOrderWarning: false,
+      paidTotal: 0,
+      overduePaymentsCount: 0,
+      signedDocumentsCount: 0,
+      openPunchItems: 0,
+      pendingSelections: 0,
+    quoteWaitingDays: null,
+    changeWaitingDays: null,
+    }
+    const view: ShareView = {
+      kind: 'progress',
+      case: sentView.case,
+      progress: {
+        siteLogs: [],
+        changeOrders: [],
+        payments: [],
+        summary,
+        upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
+        finishChanges: [{ id: 1, caseId: 1, fromOn: '2027-01-31', toOn: '2027-02-15', reason: '業主追加衛浴變更', changedAt: '2026-12-10T02:00:00Z' }],
+        selections: [
+          {
+            id: 1,
+            caseId: 1,
+            location: '客浴',
+            item: '地磚',
+            spec: '冠軍 60x60 霧面灰',
+            note: '',
+            photoIds: [],
+            status: 'confirmed',
+            confirmedAt: '2026-12-09T02:00:00Z',
+            confirmedBy: '王先生',
+            createdAt: '2026-12-08T00:00:00Z',
+          },
+        ],
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByRole('heading', { name: '接下來兩週進場' })).toBeInTheDocument()
+    expect(screen.getByText('12/15（二）～12/16（三）')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '已確認的選材' })).toBeInTheDocument()
+    expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '工期調整' })).toBeInTheDocument()
+    expect(screen.getByText('2027/1/31 → 2027/2/15')).toBeInTheDocument()
+    expect(screen.getByText('業主追加衛浴變更')).toBeInTheDocument()
+  })
+
+  it('shows the studio name and contacts when the designer filled them in', async () => {
+    const view: ShareView = {
+      ...sentView,
+      studio: { name: '木與光設計', phone: '0912-345-678', lineId: 'wood.light', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('木與光設計・報價單')).toBeInTheDocument()
+    expect(screen.getByText('電話 0912-345-678｜LINE ID wood.light')).toBeInTheDocument()
+  })
+
+  it('shows the subtotal and discount when the quote has one', async () => {
+    const view: ShareView = { ...sentView, quote: { ...quote, discount: 2500, total: 160000 } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('優惠折讓')).toBeInTheDocument()
+    expect(screen.getByText('第 1 版・報價日期 2026/12/3')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 162,500')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 160,000')).toBeInTheDocument()
+  })
+
+  it('shows the bank account on an unpaid payment notice', async () => {
+    const view: ShareView = {
+      kind: 'payment',
+      case: sentView.case,
+      payment: {
+        id: 1,
+        caseId: 1,
+        position: 1,
+        name: '第 1 期',
+        amount: 300000,
+        requestedAt: '2026-12-01T02:00:00Z',
+        paidAt: null,
+        paidAmount: 0,
+        status: 'requested',
+        shareToken: 'abc',
+        adjustments: [],
+      },
+      studio: { name: '木與光設計', phone: '', lineId: '', taxId: '', address: '', bankName: '台灣銀行 信義分行', bankAccount: '123-456-789012', accountName: '木與光設計有限公司' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('123-456-789012')).toBeInTheDocument()
+    expect(screen.getByText('戶名 木與光設計有限公司')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '複製帳號' })).toBeInTheDocument()
+  })
+
+  it('shows how a change order moves the contract total', async () => {
+    const order: ChangeOrder = {
+      id: 3,
+      caseId: 1,
+      number: 2,
+      title: '改用超耐磨地板',
+      reason: '',
+      status: 'sent',
+      total: 30000,
+      items: [],
+      photoIds: [],
+      sentAt: '2026-12-05T02:00:00Z',
+      decidedAt: null,
+      decidedBy: '',
+      rejectReason: '',
+      shareToken: 'abc',
+      createdAt: '2026-12-05T02:00:00Z',
+    }
+    const view: ShareView = { kind: 'change_order', case: sentView.case, changeOrder: order, contract: { quoteTotal: 1000000, otherApprovedChange: 50000 } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('同意後合約金額')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 1,080,000')).toBeInTheDocument()
+    expect(screen.getByText('之前已同意的追加減')).toBeInTheDocument()
+  })
+
+  it('groups quote items by trade with subtotals', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sentView))))
+    renderShare()
+
+    expect(await screen.findByRole('rowheader', { name: '一、木作工程' })).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: '二、油漆工程' })).toBeInTheDocument()
+    expect(screen.getByText('NT$ 123,500', { selector: '.items-table__group .money' })).toBeInTheDocument()
+  })
+
+  it('turns a paid payment notice into a receipt with the amount in words', async () => {
+    const view: ShareView = {
+      kind: 'payment',
+      case: sentView.case,
+      payment: {
+        id: 1,
+        caseId: 1,
+        position: 1,
+        name: '簽約金',
+        amount: 48000,
+        requestedAt: '2026-12-01T02:00:00Z',
+        paidAt: '2026-12-03T00:00:00Z',
+        paidAmount: 48000,
+        status: 'paid',
+        shareToken: 'abc',
+        adjustments: [],
+      },
+      studio: { name: '木與光設計', phone: '', lineId: '', taxId: '12345678', address: '', bankName: '', bankAccount: '1', accountName: '' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByRole('heading', { name: '收款收據' })).toBeInTheDocument()
+    expect(screen.getByText('木與光設計・收款收據')).toBeInTheDocument()
+    expect(screen.getByText('新臺幣 肆萬捌仟元整')).toBeInTheDocument()
+    expect(screen.getByText('收款人 木與光設計（統編 12345678）')).toBeInTheDocument()
+    expect(screen.queryByText('匯款帳號')).not.toBeInTheDocument()
+  })
+
+  it('lets the client confirm every waiting selection at once', async () => {
+    const tile = {
+      id: 1,
+      caseId: 1,
+      location: '客浴',
+      item: '地磚',
+      spec: '冠軍 60x60 霧面灰',
+      note: '',
+      photoIds: [],
+      status: 'draft' as const,
+      confirmedAt: null,
+      confirmedBy: '',
+      createdAt: '2026-12-08T00:00:00Z',
+    }
+    const waiting: ShareView = { kind: 'selections', case: { name: '林宅', address: '', clientName: '林小姐' }, selections: [tile] }
+    const done: ShareView = {
+      ...waiting,
+      selections: [{ ...tile, status: 'confirmed', confirmedBy: '林小姐', confirmedAt: '2026-12-09T02:00:00Z' }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/confirm') ? done : waiting))),
+    )
+    renderShare()
+    expect(await screen.findByText('選材確認單')).toBeInTheDocument()
+    expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林小姐' } })
+    fireEvent.click(screen.getByRole('button', { name: '確認這 1 項選材' }))
+    expect(await screen.findByText(/林小姐 於/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /確認這/ })).not.toBeInTheDocument()
   })
 })

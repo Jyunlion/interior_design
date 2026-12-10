@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import type { CrewAssignment } from '../api/types.ts'
+import { addDays, addTradeLine, crewLabel, crewMessage, crewsOnDay, formatDayRange } from './schedule.ts'
+
+const assignment: CrewAssignment = {
+  id: 1,
+  caseId: 1,
+  caseName: '王宅',
+  caseAddress: '台北市信義區松仁路 100 號',
+  trade: '水電',
+  crewName: '阿明',
+  crewPhone: '',
+  startsOn: '2026-12-11',
+  endsOn: '2026-12-13',
+  note: '管線重拉',
+}
+
+describe('schedule helpers', () => {
+  it('formats single days and ranges with weekdays', () => {
+    expect(formatDayRange('2026-12-11', '2026-12-11')).toBe('12/11（五）')
+    expect(formatDayRange('2026-12-11', '2026-12-13')).toBe('12/11（五）～12/13（日）')
+  })
+
+  it('adds days across month ends', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+  })
+
+  it('writes a LINE message for the crew with date, address and note', () => {
+    expect(crewMessage(assignment)).toBe(
+      '阿明您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n地址：台北市信義區松仁路 100 號\n備註：管線重拉\n有問題再跟我說，謝謝！',
+    )
+    expect(crewMessage({ ...assignment, crewName: '', caseAddress: '', note: '' })).toBe(
+      '師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n有問題再跟我說，謝謝！',
+    )
+  })
+})
+
+describe('site log crew helpers', () => {
+  it('finds crews working on a day, including the last day', () => {
+    const other = { ...assignment, id: 2, trade: '泥作', crewName: '', startsOn: '2026-12-14', endsOn: '2026-12-14' }
+    expect(crewsOnDay([assignment, other], '2026-12-13').map((a) => a.id)).toEqual([1])
+    expect(crewsOnDay([assignment, other], '2026-12-14').map((a) => a.id)).toEqual([2])
+    expect(crewsOnDay([assignment, other], '2026-12-10')).toEqual([])
+    expect(crewLabel(assignment)).toBe('水電（阿明）')
+    expect(crewLabel(other)).toBe('泥作')
+  })
+
+  it('adds one line per trade without duplicating', () => {
+    expect(addTradeLine('', '水電')).toBe('水電：')
+    expect(addTradeLine('今天天氣好\n', '水電')).toBe('今天天氣好\n水電：')
+    expect(addTradeLine('水電：完成配管', '水電')).toBe('水電：完成配管')
+  })
+})

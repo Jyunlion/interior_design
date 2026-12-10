@@ -1,0 +1,42 @@
+package httpapi
+
+import (
+	"fmt"
+	"net/http"
+	"testing"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+func TestDesignerEditsCatalog(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+
+	ceiling := store.CatalogInput{Trade: "木作", Name: "平釘天花板", Unit: "坪", UnitPrice: 3800}
+	var created store.CatalogItem
+	tc.do(http.MethodPost, "/api/catalog", ceiling, http.StatusCreated, &created)
+	if created.Name != "平釘天花板" || created.UnitPrice != 3800 || created.UseCount != 0 {
+		t.Fatalf("created = %+v", created)
+	}
+	tc.do(http.MethodPost, "/api/catalog", ceiling, http.StatusBadRequest, nil)
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Name: "油漆", Unit: "坪", UnitPrice: -1}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Name: "油漆"}, http.StatusBadRequest, nil)
+
+	var paint store.CatalogItem
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "油漆", Name: "全室乳膠漆", Unit: "坪", UnitPrice: 1200}, http.StatusCreated, &paint)
+	path := fmt.Sprintf("/api/catalog/%d", paint.ID)
+	tc.do(http.MethodPut, path, ceiling, http.StatusBadRequest, nil)
+	var updated store.CatalogItem
+	tc.do(http.MethodPut, path, store.CatalogInput{Trade: "油漆", Name: "全室乳膠漆", Unit: "坪", UnitPrice: 1350, BrandModel: "得利"}, http.StatusOK, &updated)
+	if updated.UnitPrice != 1350 || updated.BrandModel != "得利" {
+		t.Fatalf("updated = %+v", updated)
+	}
+	tc.do(http.MethodPut, "/api/catalog/9999", ceiling, http.StatusNotFound, nil)
+	tc.anonymous().do(http.MethodPost, "/api/catalog", ceiling, http.StatusUnauthorized, nil)
+
+	var found []store.CatalogItem
+	tc.do(http.MethodGet, "/api/catalog?q=得利", nil, http.StatusOK, &found)
+	if len(found) != 1 || found[0].ID != paint.ID {
+		t.Fatalf("search = %+v", found)
+	}
+}

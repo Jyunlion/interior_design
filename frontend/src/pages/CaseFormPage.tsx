@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
-import type { Case, CaseInput } from '../api/types.ts'
+import { api, caseExportUrl, casePhotosUrl, errorMessage } from '../api/client.ts'
+import type { Case, CaseInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { permitStages } from '../lib/permit.ts'
 
 const emptyCase: CaseInput = {
   name: '',
@@ -14,7 +15,12 @@ const emptyCase: CaseInput = {
   address: '',
   areaPing: 0,
   needsPermit: false,
+  permitStage: '',
   notes: '',
+  warrantyStart: '',
+  warrantyMonths: 12,
+  startOn: '',
+  finishOn: '',
 }
 
 function CaseFormPage() {
@@ -23,6 +29,8 @@ function CaseFormPage() {
   const [form, setForm] = useState<CaseInput>(emptyCase)
   const [existing, setExisting] = useState<Case | null>(null)
   const [area, setArea] = useState('')
+  const [months, setMonths] = useState('12')
+  const [finishChangeReason, setFinishChangeReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
@@ -42,12 +50,20 @@ function CaseFormPage() {
           address: c.address,
           areaPing: c.areaPing,
           needsPermit: c.needsPermit,
+          permitStage: c.permitStage,
           notes: c.notes,
+          warrantyStart: c.warrantyStart,
+          warrantyMonths: c.warrantyMonths,
+          startOn: c.startOn,
+          finishOn: c.finishOn,
         })
+        setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [id])
+
+  const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
 
   function set<K extends keyof CaseInput>(key: K, value: CaseInput[K]) {
     setForm((current) => ({ ...current, [key]: value }))
@@ -60,11 +76,20 @@ function CaseFormPage() {
       setError('坪數請填數字')
       return
     }
+    if (finishChanged && !finishChangeReason.trim()) {
+      setError('調整預計完工日請寫原因')
+      return
+    }
+    const warrantyMonths = Number(months)
+    if (!Number.isInteger(warrantyMonths) || warrantyMonths < 1 || warrantyMonths > 120) {
+      setError('保固月數請填 1 到 120 的整數')
+      return
+    }
     setBusy(true)
     setError('')
     try {
-      const input = { ...form, areaPing }
-      const saved = id === null ? await api.createCase(input) : await api.updateCase(id, input)
+      const input = { ...form, areaPing, warrantyMonths }
+      const saved = id === null ? await api.createCase(input) : await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
       navigate(`/cases/${saved.id}`, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
@@ -99,10 +124,47 @@ function CaseFormPage() {
           <span>坪數</span>
           <input className="input" inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} />
         </label>
+        <div className="grid-2">
+          <label className="field">
+            <span>預計開工</span>
+            <input className="input" type="date" value={form.startOn} onChange={(e) => set('startOn', e.target.value)} />
+          </label>
+          <label className="field">
+            <span>預計完工</span>
+            <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => set('finishOn', e.target.value)} />
+          </label>
+        </div>
+        {finishChanged && (
+          <label className="field">
+            <span>為什麼調整完工日</span>
+            <textarea
+              className="input"
+              rows={2}
+              maxLength={500}
+              value={finishChangeReason}
+              placeholder="例：業主追加衛浴變更，多 10 個工作天"
+              onChange={(e) => setFinishChangeReason(e.target.value)}
+            />
+            <span className="hint">會記在工期調整紀錄，業主的進度連結也看得到。</span>
+          </label>
+        )}
+        <p className="hint">照合約寫的工期填，業主的進度連結會看到預計完工日；超過還沒驗收會在案件列表提醒。</p>
         <label className="checkbox">
           <input type="checkbox" checked={form.needsPermit} onChange={(e) => set('needsPermit', e.target.checked)} />
           需要申請室內裝修許可
         </label>
+        {form.needsPermit && (
+          <label className="field">
+            <span>許可進度</span>
+            <select className="input" value={form.permitStage} onChange={(e) => set('permitStage', e.target.value as PermitStage)}>
+              {permitStages.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <p className="hint">
           動到固著天花板、內部牆面、1.2 公尺以上固定隔屏或分間牆，且屬供公眾使用建築物或經認定的建築物時需申請（建築物室內裝修管理辦法第 2、3 條）。
         </p>
@@ -110,6 +172,22 @@ function CaseFormPage() {
           <span>備註</span>
           <textarea className="input" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
+        {existing && (
+          <fieldset className="stack fieldset">
+            <legend>保固</legend>
+            <div className="grid-2">
+              <label className="field">
+                <span>保固起算日</span>
+                <input className="input" type="date" value={form.warrantyStart} onChange={(e) => set('warrantyStart', e.target.value)} />
+              </label>
+              <label className="field">
+                <span>保固月數</span>
+                <input className="input" inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} />
+              </label>
+            </div>
+            <p className="hint">留空時以業主在驗收連結簽認的日期起算；沒走線上驗收的案件可以手動填點交日。到期前 30 天會在案件列表提醒。</p>
+          </fieldset>
+        )}
         <ErrorText message={error} />
         <ActionBar>
           <button className="button button--primary" type="submit" disabled={busy}>
@@ -117,6 +195,18 @@ function CaseFormPage() {
           </button>
         </ActionBar>
       </form>
+      {existing && (
+        <section className="stack">
+          <a className="button button--secondary button--block" href={caseExportUrl(existing.id)} download>
+            下載案件資料（JSON）
+          </a>
+          <p className="hint">包含報價、變更單與簽認紀錄、請款、施工日誌、驗收缺失與排程，可自行留存備份（照片不含在內）。</p>
+          <a className="button button--secondary button--block" href={casePhotosUrl(existing.id)} download>
+            下載案件照片（zip）
+          </a>
+          <p className="hint">施工日誌、變更單、驗收缺失與選材的照片，依類別分資料夾、日誌照片以日期命名，完工可以整包交給業主。支出收據不會放進去。</p>
+        </section>
+      )}
       {existing && (
         <CaseLifecycle
           caseData={existing}

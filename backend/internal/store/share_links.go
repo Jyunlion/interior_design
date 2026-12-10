@@ -14,6 +14,8 @@ const (
 	ShareChangeOrder ShareKind = "change_order"
 	SharePayment     ShareKind = "payment"
 	ShareProgress    ShareKind = "progress"
+	ShareAcceptance  ShareKind = "acceptance"
+	ShareSelections  ShareKind = "selections"
 )
 
 type ShareLink struct {
@@ -73,6 +75,26 @@ func activeShareToken(ctx context.Context, q interface {
 		return ""
 	}
 	return token
+}
+
+func activeShareTokensForCase(ctx context.Context, q queryer, kind ShareKind, caseID int64) (map[int64]string, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT target_id, token FROM share_links WHERE case_id = ? AND kind = ? AND revoked_at IS NULL ORDER BY created_at`,
+		caseID, kind)
+	if err != nil {
+		return nil, fmt.Errorf("active share tokens: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	tokens := map[int64]string{}
+	for rows.Next() {
+		var targetID int64
+		var token string
+		if err := rows.Scan(&targetID, &token); err != nil {
+			return nil, fmt.Errorf("scan share token: %w", err)
+		}
+		tokens[targetID] = token
+	}
+	return tokens, rows.Err()
 }
 
 func (s *Store) EnsureShareLink(ctx context.Context, caseID int64, kind ShareKind, targetID int64) (string, error) {

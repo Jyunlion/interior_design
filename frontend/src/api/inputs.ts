@@ -1,0 +1,14 @@
+import type { CatalogInput, CrewAssignmentInput, ExpenseInput, PunchItemInput, SelectionInput, TodoInput } from './types.ts'
+
+type Fields<T> = Record<keyof T, true>
+
+function only<T extends object>(fields: Fields<T>) {
+  return (value: T): T => Object.fromEntries(Object.keys(fields).map((key) => [key, value[key as keyof T]])) as T
+}
+
+export const catalogInput = only<CatalogInput>({ trade: true, name: true, unit: true, unitPrice: true, brandModel: true })
+export const punchItemInput = only<PunchItemInput>({ location: true, description: true, trade: true, photoIds: true })
+export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, photoIds: true })
+export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, photoIds: true })
+export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true })
+export const todoInput = only<TodoInput>({ title: true, dueOn: true })

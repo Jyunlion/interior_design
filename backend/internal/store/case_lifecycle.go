@@ -38,6 +38,12 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM line_digests WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM line_messages WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM photos WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM punch_items WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM material_selections WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_expenses WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_todos WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_finish_changes WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM crew_assignments WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM site_logs WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM payment_milestones WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM change_orders WHERE case_id = ?`, []any{id}},
@@ -72,8 +78,10 @@ func (s *Store) DeleteCase(ctx context.Context, id int64) error {
 		return err
 	}
 	for _, name := range fileNames {
-		if err := s.photos.Delete(ctx, name); err != nil {
-			slog.Warn("delete photo file", "case", id, "file", name, "error", err)
+		for _, file := range []string{name, thumbName(name)} {
+			if err := s.photos.Delete(ctx, file); err != nil {
+				slog.Warn("delete photo file", "case", id, "file", file, "error", err)
+			}
 		}
 	}
 	return nil

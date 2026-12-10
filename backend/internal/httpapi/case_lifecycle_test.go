@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
@@ -86,12 +87,11 @@ func assertCaseIDs(t *testing.T, tc *testClient, path string, want ...int64) {
 	t.Helper()
 	var cases []store.CaseWithSummary
 	tc.do(http.MethodGet, path, nil, http.StatusOK, &cases)
-	if len(cases) != len(want) {
-		t.Fatalf("%s returned %d cases, want %d", path, len(cases), len(want))
-	}
+	got := make([]int64, len(cases))
 	for index, c := range cases {
-		if c.ID != want[index] {
-			t.Fatalf("%s case %d = %d, want %d", path, index, c.ID, want[index])
-		}
+		got[index] = c.ID
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("%s returned cases %v, want %v", path, got, want)
 	}
 }
