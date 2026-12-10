@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ChangeOrderPage from './ChangeOrderPage.tsx'
@@ -18,6 +18,7 @@ const saved = {
   decidedAt: null,
   rejectReason: '',
   createdAt: '2026-12-10T02:00:00Z',
+  signed: false,
 }
 
 function respond(body: unknown, status = 200) {
@@ -70,7 +71,7 @@ describe('ChangeOrderPage new order draft', () => {
     renderNew()
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await screen.findByText('已儲存')
-    expect(localStorage.getItem('changeOrderDraft:7')).toBeNull()
+    await waitFor(() => expect(localStorage.getItem('changeOrderDraft:7')).toBeNull())
   })
 
   it('starts over when the restored draft is discarded', () => {

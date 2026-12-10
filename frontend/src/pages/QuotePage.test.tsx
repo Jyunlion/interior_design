@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Quote } from '../api/types.ts'
@@ -73,6 +73,6 @@ describe('QuotePage unsaved edits', () => {
     renderPage()
     expect(await screen.findByDisplayValue('另一台裝置改過')).toBeTruthy()
     expect(screen.queryByText(/還沒儲存的修改/)).toBeNull()
-    expect(localStorage.getItem('quoteDraft:4')).toBeNull()
+    await waitFor(() => expect(localStorage.getItem('quoteDraft:4')).toBeNull())
   })
 })
