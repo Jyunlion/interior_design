@@ -48,7 +48,10 @@ function UpcomingCrews() {
                       {assignment.trade}
                       {assignment.crewName && `・${assignment.crewName}`}
                     </span>
-                    <span className="muted">{assignment.caseName}</span>
+                    <span className="muted">
+                      {assignment.caseName}
+                      {assignment.confirmedAt && '・師傅已確認'}
+                    </span>
                   </span>
                   <span className="chevron" aria-hidden="true">
                     ›

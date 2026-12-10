@@ -1,0 +1,60 @@
+import { api } from '../../api/client.ts'
+import type { ShareCrew } from '../../api/types.ts'
+import { formatDateTime } from '../../lib/format.ts'
+import { formatDayRange } from '../../lib/schedule.ts'
+import ConfirmForm from './ConfirmForm.tsx'
+import DocumentList from './DocumentList.tsx'
+import type { UpdateProps } from './updateProps.ts'
+
+function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
+  return (
+    <section className="stack">
+      <dl className="figure-list" aria-label="進場資訊">
+        <div>
+          <dt>工程</dt>
+          <dd>{crew.trade}</dd>
+        </div>
+        <div>
+          <dt>進場日期</dt>
+          <dd>{formatDayRange(crew.startsOn, crew.endsOn)}</dd>
+        </div>
+        {crew.crewName && (
+          <div>
+            <dt>師傅</dt>
+            <dd>{crew.crewName}</dd>
+          </div>
+        )}
+      </dl>
+      {address && (
+        <a className="button button--secondary button--block" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer">
+          用地圖導航到工地
+        </a>
+      )}
+      {crew.note && (
+        <div className="card">
+          <h2>注意事項</h2>
+          <p className="pre-wrap">{crew.note}</p>
+        </div>
+      )}
+      {crew.drawings.length > 0 ? (
+        <DocumentList token={token} documents={crew.drawings} heading="施工圖（最新版）" />
+      ) : (
+        <p className="muted">設計師還沒放上施工圖，需要的話請直接 LINE 詢問。</p>
+      )}
+      {crew.confirmedAt ? (
+        <p className="notice">
+          {crew.confirmedBy} 已於 {formatDateTime(crew.confirmedAt)} 確認可以進場
+        </p>
+      ) : (
+        <ConfirmForm
+          label="確認可以進場"
+          hint="日期排不過來請直接 LINE 告訴設計師；設計師改了日期會再傳一次。"
+          onConfirm={(name) => api.confirmShare(token, name)}
+          onUpdated={onUpdated}
+        />
+      )}
+    </section>
+  )
+}
+
+export default CrewView

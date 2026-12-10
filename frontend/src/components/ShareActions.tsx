@@ -6,12 +6,13 @@ type Props = {
   message: string
   title?: string
   onRevoke?: () => void
+  previewLabel?: string
 }
 
-function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke }: Props) {
+function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面' }: Props) {
   const [copied, setCopied] = useState(false)
   const url = shareUrl(token)
-  const fullMessage = `${message}\n${url}`
+  const fullMessage = message.includes(url) ? message : `${message}\n${url}`
 
   async function handleCopy() {
     setCopied(await copyText(fullMessage))
@@ -28,7 +29,7 @@ function ShareActions({ token, message, title = '連結已產生，傳給業主'
           {copied ? '已複製' : '複製文字'}
         </button>
         <a className="button button--secondary button--small" href={url} target="_blank" rel="noreferrer">
-          預覽業主畫面
+          {previewLabel}
         </a>
       </div>
       {onRevoke && (

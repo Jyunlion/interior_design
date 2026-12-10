@@ -3,10 +3,12 @@ import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Crew, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
 import { bookingConflicts, bookingRange, conflictNotice, crewAutofill, crewOptions, knownTrades } from '../../lib/crews.ts'
-import { todayInTaipei } from '../../lib/format.ts'
+import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
+import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange } from '../../lib/schedule.ts'
-import { lineShareUrl } from '../../lib/share.ts'
+import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import ShareActions from '../ShareActions.tsx'
 
 function emptyInput(): CrewAssignmentInput {
   return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '' }
@@ -16,6 +18,7 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
   const [assignments, setAssignments] = useState<CrewAssignment[] | null>(null)
   const [crews, setCrews] = useState<Crew[]>([])
   const [error, setError] = useState('')
+  const findOpen = useLinkOpens(caseData.id)
 
   const load = useCallback(() => {
     api
@@ -52,7 +55,14 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
       {assignments && assignments.length > 0 && (
         <ul className="group">
           {assignments.map((assignment) => (
-            <AssignmentRow key={assignment.id} assignment={assignment} crews={crews} past={assignment.endsOn < today} run={run} />
+            <AssignmentRow
+              key={assignment.id}
+              assignment={assignment}
+              crews={crews}
+              past={assignment.endsOn < today}
+              run={run}
+              findOpen={findOpen}
+            />
           ))}
         </ul>
       )}
@@ -189,6 +199,7 @@ type RowProps = {
   crews: Crew[]
   past: boolean
   run: (action: () => Promise<unknown>) => Promise<boolean>
+  findOpen: FindOpen
 }
 
 function expenseLink(assignment: CrewAssignment): string {
@@ -196,8 +207,18 @@ function expenseLink(assignment: CrewAssignment): string {
   return `/cases/${assignment.caseId}?${params.toString()}`
 }
 
-function AssignmentRow({ assignment, crews, past, run }: RowProps) {
+function crewStatus(assignment: CrewAssignment, findOpen: FindOpen): string {
+  if (assignment.confirmedAt) {
+    return `${assignment.confirmedBy} ${formatShortDateTime(assignment.confirmedAt)} 確認可以進場`
+  }
+  const open = findOpen('crew', assignment.id)
+  return open ? `${openedLabel(open, '師傅')}，還沒確認進場` : ''
+}
+
+function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
   const [editing, setEditing] = useState(false)
+  const [linkToken, setLinkToken] = useState('')
+  const status = past ? '' : crewStatus(assignment, findOpen)
 
   if (editing) {
     return (
@@ -230,11 +251,16 @@ function AssignmentRow({ assignment, crews, past, run }: RowProps) {
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
+      {status && <p className={assignment.confirmedAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
       <div className="button-row">
-        {!past && (
-          <a className="button button--line button--small" href={lineShareUrl(crewMessage(assignment))} target="_blank" rel="noreferrer">
+        {!past && !linkToken && (
+          <button
+            type="button"
+            className="button button--line button--small"
+            onClick={() => run(() => api.crewAssignmentLink(assignment.id).then((link) => setLinkToken(link.token)))}
+          >
             傳給師傅
-          </a>
+          </button>
         )}
         {assignment.crewPhone && (
           <a className="button button--secondary button--small" href={`tel:${assignment.crewPhone.replace(/[^\d+]/g, '')}`}>
@@ -251,6 +277,14 @@ function AssignmentRow({ assignment, crews, past, run }: RowProps) {
           刪除
         </button>
       </div>
+      {linkToken && (
+        <ShareActions
+          token={linkToken}
+          title="連結已產生，傳給師傅"
+          previewLabel="預覽師傅畫面"
+          message={crewMessage(assignment, shareUrl(linkToken))}
+        />
+      )}
     </li>
   )
 }

@@ -14,6 +14,7 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"POST /api/cases/{id}/schedule": a.createCrewAssignment,
 		"PUT /api/schedule/{id}":        a.updateCrewAssignment,
 		"DELETE /api/schedule/{id}":     a.deleteCrewAssignment,
+		"POST /api/schedule/{id}/link":  a.crewAssignmentLink,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -76,4 +77,18 @@ func (a *api) deleteCrewAssignment(w http.ResponseWriter, r *http.Request) {
 func (a *api) listCrews(w http.ResponseWriter, r *http.Request) {
 	crews, err := a.store.ListCrews(r.Context())
 	respond(w, http.StatusOK, crews, err)
+}
+
+func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	assignment, err := a.store.GetCrewAssignment(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	token, err := a.store.EnsureShareLink(r.Context(), assignment.CaseID, store.ShareCrew, assignment.ID)
+	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
 }

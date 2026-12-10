@@ -290,6 +290,26 @@ describe('SharePage', () => {
     expect(await screen.findByText(/王先生 已於/)).toBeInTheDocument()
   })
 
+  it('shows the crew their arrival, drawings and a confirm button', async () => {
+    const drawing = { id: 9, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing' as const, version: 3, contentType: 'application/pdf', size: 1024, note: '', clientVisible: false, createdAt: '2026-12-09T02:00:00Z', latest: true }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '先拉總開關', confirmedAt: null, confirmedBy: '', drawings: [drawing] }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '台中市西區民生路 1 號', clientName: '' }, crew }
+    const confirmed: ShareView = { ...view, crew: { ...crew, confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明' } }
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(init?.method === 'POST' ? confirmed : view)))
+    vi.stubGlobal('fetch', fetchMock)
+    renderShare()
+
+    expect(await screen.findByText('12/14（一）～12/16（三）')).toBeInTheDocument()
+    expect(screen.getByText(/進場通知/)).toBeInTheDocument()
+    expect(screen.getByText('先拉總開關')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
+    expect(screen.getByRole('link', { name: '用地圖導航到工地' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('台中市西區民生路 1 號')))
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '阿明' } })
+    fireEvent.click(screen.getByRole('button', { name: '確認可以進場' }))
+    expect(await screen.findByText(/阿明 已於 .* 確認可以進場/)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/share/abc/confirm', expect.objectContaining({ method: 'POST' }))
+  })
+
   it('opens the latest version of a shared drawing', async () => {
     const view: ShareView = { kind: 'document', case: sentView.case, document: { id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true } }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))

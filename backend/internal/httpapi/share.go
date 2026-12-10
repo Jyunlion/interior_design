@@ -54,6 +54,18 @@ type shareView struct {
 	Contract    *shareContract          `json:"contract,omitempty"`
 	Document    *store.CaseDocument     `json:"document,omitempty"`
 	Meeting     *store.MeetingNote      `json:"meeting,omitempty"`
+	Crew        *shareCrew              `json:"crew,omitempty"`
+}
+
+type shareCrew struct {
+	Trade       string               `json:"trade"`
+	CrewName    string               `json:"crewName"`
+	StartsOn    string               `json:"startsOn"`
+	EndsOn      string               `json:"endsOn"`
+	Note        string               `json:"note"`
+	ConfirmedAt *time.Time           `json:"confirmedAt"`
+	ConfirmedBy string               `json:"confirmedBy"`
+	Drawings    []store.CaseDocument `json:"drawings"`
 }
 
 type shareContract struct {
@@ -167,9 +179,28 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		note.ShareToken = ""
 		view.Meeting = &note
 		return view, err
+	case store.ShareCrew:
+		view.Case.ClientName = ""
+		view.Crew, err = a.buildCrew(ctx, link)
+		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
+}
+
+func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, error) {
+	assignment, err := a.store.GetCrewAssignment(ctx, link.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	drawings, err := a.store.ListLatestDrawings(ctx, link.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	return &shareCrew{
+		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
+		Note: assignment.Note, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy, Drawings: drawings,
+	}, nil
 }
 
 func (a *api) contractBeside(ctx context.Context, order store.ChangeOrder) (*shareContract, error) {
@@ -308,6 +339,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by, request.Choices)
 	case store.ShareMeeting:
 		_, err = a.store.ConfirmMeeting(r.Context(), link.TargetID, by)
+	case store.ShareCrew:
+		_, err = a.store.ConfirmCrewAssignment(r.Context(), link.TargetID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return
