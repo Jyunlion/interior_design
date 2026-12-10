@@ -40,3 +40,32 @@ func TestExportCaseAsJSONDownload(t *testing.T) {
 	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/cases/%d/export", caseID), nil, http.StatusUnauthorized, nil)
 	tc.do(http.MethodGet, "/api/cases/9999/export", nil, http.StatusNotFound, nil)
 }
+
+func TestExportAllIncludesArchivedCasesStudioAndCatalog(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	active := tc.caseWithConfirmedQuote(100000)
+	archived := tc.caseWithConfirmedQuote(50000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
+	tc.do(http.MethodPut, "/api/studio", store.Studio{Name: "木與光設計"}, http.StatusOK, nil)
+
+	response, err := tc.client.Get(tc.server.URL + "/api/export")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	if disposition := response.Header.Get("Content-Disposition"); !strings.HasPrefix(disposition, `attachment; filename="interior-design-backup-`) {
+		t.Fatalf("disposition = %q", disposition)
+	}
+	var export fullExport
+	if err := json.NewDecoder(response.Body).Decode(&export); err != nil {
+		t.Fatal(err)
+	}
+	if len(export.Cases) != 2 || export.Cases[0].Case.ID != active || export.Cases[1].Case.ID != archived {
+		t.Fatalf("cases = %+v", export.Cases)
+	}
+	if export.Studio.Name != "木與光設計" || len(export.Catalog) == 0 || len(export.Cases[1].Quotes) != 1 {
+		t.Fatalf("export = %+v", export)
+	}
+	tc.anonymous().do(http.MethodGet, "/api/export", nil, http.StatusUnauthorized, nil)
+}

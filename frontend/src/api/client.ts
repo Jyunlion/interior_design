@@ -151,6 +151,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }
 
+export const fullExportUrl = '/api/export'
+
 export function caseExportUrl(caseId: number): string {
   return `/api/cases/${caseId}/export`
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../api/client.ts'
+import { api, errorMessage, fullExportUrl } from '../api/client.ts'
 import type { Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -72,6 +72,13 @@ function StudioPage() {
         </label>
         <ErrorText message={error} />
         {notice && <p className="notice">{notice}</p>}
+        <section className="stack">
+          <h2 className="section-title">備份</h2>
+          <a className="button button--secondary button--block" href={fullExportUrl} download>
+            下載全部資料（JSON）
+          </a>
+          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫與工作室資料。照片不含在內。建議每月存一份到自己的雲端硬碟。</p>
+        </section>
         <ActionBar>
           <button className="button button--primary" type="submit" disabled={busy}>
             儲存
