@@ -10,17 +10,18 @@ import (
 )
 
 type caseExport struct {
-	ExportedAt   time.Time                `json:"exportedAt"`
-	Case         store.CaseWithSummary    `json:"case"`
-	Quotes       []store.Quote            `json:"quotes"`
-	ChangeOrders []store.ChangeOrder      `json:"changeOrders"`
-	Payments     []store.PaymentMilestone `json:"payments"`
-	SiteLogs     []store.SiteLog          `json:"siteLogs"`
-	Selections   []store.Selection        `json:"selections"`
-	Expenses     []store.Expense          `json:"expenses"`
-	PunchItems   []store.PunchItem        `json:"punchItems"`
-	Schedule     []store.CrewAssignment   `json:"schedule"`
-	Todos        []store.Todo             `json:"todos"`
+	ExportedAt    time.Time                `json:"exportedAt"`
+	Case          store.CaseWithSummary    `json:"case"`
+	Quotes        []store.Quote            `json:"quotes"`
+	ChangeOrders  []store.ChangeOrder      `json:"changeOrders"`
+	Payments      []store.PaymentMilestone `json:"payments"`
+	SiteLogs      []store.SiteLog          `json:"siteLogs"`
+	Selections    []store.Selection        `json:"selections"`
+	Expenses      []store.Expense          `json:"expenses"`
+	PunchItems    []store.PunchItem        `json:"punchItems"`
+	Schedule      []store.CrewAssignment   `json:"schedule"`
+	Todos         []store.Todo             `json:"todos"`
+	FinishChanges []store.FinishChange     `json:"finishChanges"`
 }
 
 type fullExport struct {
@@ -118,7 +119,10 @@ func (a *api) buildCaseExport(ctx context.Context, id int64) (caseExport, error)
 	if export.Schedule, err = a.store.ListCaseSchedule(ctx, id); err != nil {
 		return export, err
 	}
-	export.Todos, err = a.store.ListTodos(ctx, id)
+	if export.Todos, err = a.store.ListTodos(ctx, id); err != nil {
+		return export, err
+	}
+	export.FinishChanges, err = a.store.ListFinishChanges(ctx, id)
 	return export, err
 }
 

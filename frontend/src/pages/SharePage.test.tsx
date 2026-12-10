@@ -134,6 +134,7 @@ describe('SharePage', () => {
         payments: [],
         summary,
         upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
+        finishChanges: [{ id: 1, caseId: 1, fromOn: '2027-01-31', toOn: '2027-02-15', reason: '業主追加衛浴變更', changedAt: '2026-12-10T02:00:00Z' }],
         selections: [
           {
             id: 1,
@@ -158,6 +159,9 @@ describe('SharePage', () => {
     expect(screen.getByText('12/15（二）～12/16（三）')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '已確認的選材' })).toBeInTheDocument()
     expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '工期調整' })).toBeInTheDocument()
+    expect(screen.getByText('2027/1/31 → 2027/2/15')).toBeInTheDocument()
+    expect(screen.getByText('業主追加衛浴變更')).toBeInTheDocument()
   })
 
   it('shows the studio name and contacts when the designer filled them in', async () => {

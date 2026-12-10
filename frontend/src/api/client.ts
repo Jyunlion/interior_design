@@ -1,5 +1,6 @@
 import type {
   BackupStatus,
+  FinishChange,
   Activity,
   Case,
   CaseInput,
@@ -90,7 +91,9 @@ export const api = {
   listCases: (archived = false) => request<Case[]>('GET', archived ? '/cases?archived=true' : '/cases'),
   getCase: (id: number) => request<Case>('GET', `/cases/${id}`),
   createCase: (input: CaseInput) => request<Case>('POST', '/cases', input),
-  updateCase: (id: number, input: CaseInput) => request<Case>('PUT', `/cases/${id}`, input),
+  updateCase: (id: number, input: CaseInput, finishChangeReason = '') =>
+    request<Case>('PUT', `/cases/${id}`, { ...input, finishChangeReason }),
+  listFinishChanges: (caseId: number) => request<FinishChange[]>('GET', `/cases/${caseId}/finish-changes`),
   archiveCase: (id: number) => request<Case>('POST', `/cases/${id}/archive`),
   unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),
   deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),

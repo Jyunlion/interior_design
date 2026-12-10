@@ -149,22 +149,28 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 	return s.GetCase(ctx, id)
 }
 
-func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput) (Case, error) {
+func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finishChangeReason string) (Case, error) {
 	input, err := input.normalized()
 	if err != nil {
 		return Case{}, err
 	}
-	result, err := s.db.ExecContext(ctx,
-		`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
-		 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, updated_at = ?
-		 WHERE id = ?`,
-		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, s.timestamp(), id)
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := s.recordFinishChange(ctx, tx, id, input.FinishOn, finishChangeReason); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
+			 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, updated_at = ?
+			 WHERE id = ?`,
+			input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
+			input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, s.timestamp(), id)
+		if err != nil {
+			return fmt.Errorf("update case: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return Case{}, fmt.Errorf("update case: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return Case{}, ErrNotFound
+		return Case{}, err
 	}
 	return s.GetCase(ctx, id)
 }

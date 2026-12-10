@@ -85,6 +85,8 @@ var messages = map[string]string{
 	"warranty months must be between 1 and 120":               "保固月數請填 1 到 120",
 	"planned dates must be YYYY-MM-DD":                        "預計開工、完工日格式錯誤",
 	"planned finish must not be before start":                 "預計完工日不能早於開工日",
+	"finish change reason is required":                        "調整預計完工日請寫原因",
+	"finish change reason is too long":                        "調整原因請在 500 字以內",
 	"trade is required":                                       "請填寫工種",
 	"start date must be YYYY-MM-DD":                           "請選擇進場日期",
 	"end date must not be before start date":                  "完工日期不能早於進場日期",

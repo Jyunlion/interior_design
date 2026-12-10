@@ -203,6 +203,7 @@ export type ShareView = {
     summary: CaseSummary
     upcoming: { trade: string; startsOn: string; endsOn: string }[]
     selections: Selection[]
+    finishChanges: FinishChange[]
   }
   acceptance?: {
     items: PunchItem[]
@@ -399,3 +400,5 @@ export type Todo = TodoInput & {
 }
 
 export type BackupStatus = { lastExportAt: string | null; due: boolean }
+
+export type FinishChange = { id: number; caseId: number; fromOn: string; toOn: string; reason: string; changedAt: string }
