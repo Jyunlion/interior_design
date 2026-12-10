@@ -32,6 +32,7 @@ import type {
   SiteLogInput,
   Studio,
 } from './types.ts'
+import { catalogInput, crewAssignmentInput, expenseInput, punchItemInput, selectionInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -91,8 +92,8 @@ export const api = {
   deleteCase: (id: number) => request<void>('DELETE', `/cases/${id}`),
 
   listCatalog: (query: string) => request<CatalogItem[]>('GET', `/catalog?q=${encodeURIComponent(query)}`),
-  createCatalogItem: (input: CatalogInput) => request<CatalogItem>('POST', '/catalog', input),
-  updateCatalogItem: (id: number, input: CatalogInput) => request<CatalogItem>('PUT', `/catalog/${id}`, input),
+  createCatalogItem: (input: CatalogInput) => request<CatalogItem>('POST', '/catalog', catalogInput(input)),
+  updateCatalogItem: (id: number, input: CatalogInput) => request<CatalogItem>('PUT', `/catalog/${id}`, catalogInput(input)),
   deleteCatalogItem: (id: number) => request<void>('DELETE', `/catalog/${id}`),
 
   listQuotes: (caseId: number) => request<Quote[]>('GET', `/cases/${caseId}/quotes`),
@@ -139,19 +140,19 @@ export const api = {
     request<SiteLog>('POST', `/line-digests/${digestId}/site-log`, input),
   listPunchItems: (caseId: number) => request<PunchItem[]>('GET', `/cases/${caseId}/punch-items`),
   createPunchItem: (caseId: number, input: PunchItemInput) =>
-    request<PunchItem>('POST', `/cases/${caseId}/punch-items`, input),
-  updatePunchItem: (id: number, input: PunchItemInput) => request<PunchItem>('PUT', `/punch-items/${id}`, input),
+    request<PunchItem>('POST', `/cases/${caseId}/punch-items`, punchItemInput(input)),
+  updatePunchItem: (id: number, input: PunchItemInput) => request<PunchItem>('PUT', `/punch-items/${id}`, punchItemInput(input)),
   setPunchItemFixed: (id: number, fixed: boolean) =>
     request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
   deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
   acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
-  createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, input),
-  updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, input),
+  createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
+  updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
   deleteExpense: (id: number) => request<void>('DELETE', `/expenses/${id}`),
   listSelections: (caseId: number) => request<Selection[]>('GET', `/cases/${caseId}/selections`),
-  createSelection: (caseId: number, input: SelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, input),
-  updateSelection: (id: number, input: SelectionInput) => request<Selection>('PUT', `/selections/${id}`, input),
+  createSelection: (caseId: number, input: SelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, selectionInput(input)),
+  updateSelection: (id: number, input: SelectionInput) => request<Selection>('PUT', `/selections/${id}`, selectionInput(input)),
   deleteSelection: (id: number) => request<void>('DELETE', `/selections/${id}`),
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   listSchedule: (from: string, to: string) =>
@@ -159,8 +160,8 @@ export const api = {
   listCrews: () => request<Crew[]>('GET', '/crews'),
   listCaseSchedule: (caseId: number) => request<CrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
-    request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, input),
-  updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, input),
+    request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
+  updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),

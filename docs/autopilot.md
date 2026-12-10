@@ -63,6 +63,7 @@
 | 53 | 體驗 | 身為設計師，我想要排工班時打師傅名字就帶出工種和電話，以便不用每案重打 | 中 | 低 | 完成 |
 | 54 | 功能 | 身為設計師，我想要把某個月的收款與支出匯出成 CSV，以便報營業稅或交給記帳士 | 高 | 低 | 完成 |
 | 55 | 體驗 | 身為設計師，我想要排工班時知道這位師傅同一段時間已排在別的案子，以便不會撞期 | 中 | 低 | 完成 |
+| 57 | 修正 | 身為設計師，我想要排程、支出、選材、驗收缺失、項目庫的「編輯」與「標記已付」都能存檔，以便不會卡在「資料格式錯誤」 | 高 | 低 | 完成 |
 | 56 | 功能 | 身為設計師，我想要在支出附上收據或發票照片，以便對帳與報稅時找得到憑證 | 中 | 中 | 待辦 |
 
 ### #1 登入頻率限制
@@ -186,6 +187,7 @@
 | 2026-12-10 | #53 師傅通訊錄自動帶入 | [#74](https://github.com/Jyunlion/interior_design/pull/74) | 已合併 |
 | 2026-12-10 | #54 每月收支匯出 CSV | [#75](https://github.com/Jyunlion/interior_design/pull/75) | 已合併 |
 | 2026-12-10 | #55 師傅撞期提醒 | [#76](https://github.com/Jyunlion/interior_design/pull/76) | 已合併 |
+| 2026-12-10 | #57 修正編輯存檔回「資料格式錯誤」 | [#77](https://github.com/Jyunlion/interior_design/pull/77) | 已合併 |
 
 ## 需要你處理
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。

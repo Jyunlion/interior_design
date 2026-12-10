@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CatalogItem, CrewAssignment, Expense, PunchItem, Selection } from './types.ts'
+import { api } from './client.ts'
+
+function sentBody(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown> {
+  const init = fetchMock.mock.calls[0][1] as RequestInit
+  return JSON.parse(String(init.body))
+}
+
+describe('edit requests send only input fields', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const cases: [string, (fetchMock: ReturnType<typeof vi.fn>) => Promise<unknown>, string[]][] = [
+    [
+      'expense',
+      () => api.updateExpense(1, { id: 1, caseId: 2, createdAt: 'x', spentOn: '2026-12-01', payee: '阿明', trade: '', amount: 1, note: '', paid: true } as Expense),
+      ['amount', 'note', 'paid', 'payee', 'spentOn', 'trade'],
+    ],
+    [
+      'schedule',
+      () =>
+        api.updateCrewAssignment(1, {
+          id: 1,
+          caseId: 2,
+          caseName: '王宅',
+          caseAddress: '',
+          trade: '水電',
+          crewName: '',
+          crewPhone: '',
+          startsOn: '2026-12-01',
+          endsOn: '2026-12-01',
+          note: '',
+        } as CrewAssignment),
+      ['crewName', 'crewPhone', 'endsOn', 'note', 'startsOn', 'trade'],
+    ],
+    [
+      'selection',
+      () => api.updateSelection(1, { id: 1, caseId: 2, status: 'draft', location: '', item: '磁磚', spec: '', note: '', photoIds: [] } as unknown as Selection),
+      ['item', 'location', 'note', 'photoIds', 'spec'],
+    ],
+    [
+      'punch item',
+      () => api.updatePunchItem(1, { id: 1, caseId: 2, status: 'open', location: '', description: '補漆', trade: '', photoIds: [] } as unknown as PunchItem),
+      ['description', 'location', 'photoIds', 'trade'],
+    ],
+    [
+      'catalog',
+      () => api.updateCatalogItem(1, { id: 1, useCount: 3, trade: '', name: '燈', unit: '盞', unitPrice: 1, brandModel: '' } as CatalogItem),
+      ['brandModel', 'name', 'trade', 'unit', 'unitPrice'],
+    ],
+  ]
+
+  it.each(cases)('%s', async (_name, call, keys) => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response('{}', { headers: { 'Content-Type': 'application/json' } })))
+    vi.stubGlobal('fetch', fetchMock)
+    await call(fetchMock)
+    expect(Object.keys(sentBody(fetchMock)).sort()).toEqual(keys)
+  })
+})
