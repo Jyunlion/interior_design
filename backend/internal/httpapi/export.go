@@ -10,24 +10,25 @@ import (
 )
 
 type caseExport struct {
-	ExportedAt    time.Time                `json:"exportedAt"`
-	Case          store.CaseWithSummary    `json:"case"`
-	Quotes        []store.Quote            `json:"quotes"`
-	ChangeOrders  []store.ChangeOrder      `json:"changeOrders"`
-	Payments      []store.PaymentMilestone `json:"payments"`
-	SiteLogs      []store.SiteLog          `json:"siteLogs"`
-	Selections    []store.Selection        `json:"selections"`
-	Expenses      []store.Expense          `json:"expenses"`
-	PunchItems    []store.PunchItem        `json:"punchItems"`
-	Schedule      []store.CrewAssignment   `json:"schedule"`
-	Todos         []store.Todo             `json:"todos"`
-	FinishChanges []store.FinishChange     `json:"finishChanges"`
-	Signatures    []store.Signature        `json:"signatures"`
-	Repairs       []store.RepairRequest    `json:"repairs"`
-	Documents     []store.CaseDocument     `json:"documents"`
-	Meetings      []store.MeetingNote      `json:"meetings"`
-	DesignFees    []store.PaymentMilestone `json:"designFees"`
-	WarrantyItems []store.WarrantyItem     `json:"warrantyItems"`
+	ExportedAt     time.Time                `json:"exportedAt"`
+	Case           store.CaseWithSummary    `json:"case"`
+	Quotes         []store.Quote            `json:"quotes"`
+	ChangeOrders   []store.ChangeOrder      `json:"changeOrders"`
+	Payments       []store.PaymentMilestone `json:"payments"`
+	SiteLogs       []store.SiteLog          `json:"siteLogs"`
+	Selections     []store.Selection        `json:"selections"`
+	Expenses       []store.Expense          `json:"expenses"`
+	PunchItems     []store.PunchItem        `json:"punchItems"`
+	Schedule       []store.CrewAssignment   `json:"schedule"`
+	Todos          []store.Todo             `json:"todos"`
+	FinishChanges  []store.FinishChange     `json:"finishChanges"`
+	Signatures     []store.Signature        `json:"signatures"`
+	Repairs        []store.RepairRequest    `json:"repairs"`
+	Documents      []store.CaseDocument     `json:"documents"`
+	Meetings       []store.MeetingNote      `json:"meetings"`
+	DesignFees     []store.PaymentMilestone `json:"designFees"`
+	WarrantyItems  []store.WarrantyItem     `json:"warrantyItems"`
+	ClientRequests []store.ClientRequest    `json:"clientRequests"`
 }
 
 type fullExport struct {
@@ -135,6 +136,9 @@ func (a *api) buildCaseExport(ctx context.Context, id int64) (caseExport, error)
 		return export, err
 	}
 	if export.Repairs, err = a.store.ListRepairs(ctx, id); err != nil {
+		return export, err
+	}
+	if export.ClientRequests, err = a.store.ListClientRequests(ctx, id); err != nil {
 		return export, err
 	}
 	if export.Documents, err = a.store.ListDocuments(ctx, id); err != nil {
