@@ -8,6 +8,7 @@ import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import PaidOnField from '../PaidOnField.tsx'
+import PayeeMatchHint from '../PayeeMatchHint.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 
@@ -74,6 +75,8 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const payeeChoices: PayeeChoices = {
     options: payeeOptions(contacts, payees.map((p) => p.payee)),
     tradeOf: (payee, trade) => payeeTrade(contacts, payee, trade),
+    contacts,
+    onAliasAdded: (updated) => setContacts((current) => current.map((contact) => (contact.id === updated.id ? updated : contact))),
   }
   const trades = costs.length > 0 ? budgetByTrade(quotes, changeOrders, costs) : []
 
@@ -237,6 +240,8 @@ const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', t
 type PayeeChoices = {
   options: PayeeOption[]
   tradeOf: (payee: string, trade: string) => string | undefined
+  contacts: CrewContact[]
+  onAliasAdded: (contact: CrewContact) => void
 }
 
 type FormProps = {
@@ -295,6 +300,7 @@ function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onS
           <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => set({ trade: e.target.value })} />
         </label>
       </div>
+      <PayeeMatchHint contacts={payees.contacts} payee={input.payee} onUseName={pickPayee} onAliasAdded={payees.onAliasAdded} />
       <datalist id="expense-payees">
         {payees.options.map((option) => (
           <option key={option.value} value={option.value} label={option.label || undefined} />

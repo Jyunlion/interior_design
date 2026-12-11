@@ -1,5 +1,6 @@
 import type { CrewStatementEntry, CrewStatementShare } from '../../api/types.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
+import { crewGreeting } from '../../lib/greeting.ts'
 import Money from '../Money.tsx'
 
 function entryTitle(entry: CrewStatementEntry): string {
@@ -9,7 +10,7 @@ function entryTitle(entry: CrewStatementEntry): string {
 function CrewStatementView({ statement }: { statement: CrewStatementShare['statement'] }) {
   return (
     <section className="stack">
-      <p className="muted">{statement.crewName}您好，以下是各案付給您的款項，付款後會自動更新。</p>
+      <p className="muted">{crewGreeting(statement.crewName, '師傅您好')}，以下是各案付給您的款項，付款後會自動更新。</p>
       <ul className="group" aria-label="合計">
         <li className="group__item">
           <div className="row">

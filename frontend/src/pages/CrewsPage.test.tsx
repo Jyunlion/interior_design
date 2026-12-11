@@ -205,7 +205,7 @@ describe('CrewContactPage', () => {
     const line = await within(card).findByRole('link', { name: '傳到 LINE' })
     expect(requests).toContain('POST /api/crew-contacts/1/statement-link')
     const message = decodeURIComponent(line.getAttribute('href') ?? '')
-    expect(message).toContain('阿明您好，這是您的對帳單')
+    expect(message).toContain('阿明師傅您好，這是您的對帳單')
     expect(message).toContain(`${window.location.origin}/s/tok1`)
     expect(within(card).getByRole('link', { name: '預覽師傅畫面' })).toHaveAttribute('href', `${window.location.origin}/s/tok1`)
 
