@@ -161,7 +161,15 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {milestones.length > 0 && (
         <ol className="group timeline">
           {milestones.map((milestone) => (
-            <MilestoneRow key={milestone.id} caseData={caseData} milestone={milestone} opened={findOpen('payment', milestone.id)} onChanged={refresh} onError={setError} />
+            <MilestoneRow
+              key={milestone.id}
+              caseData={caseData}
+              milestone={milestone}
+              opened={findOpen('payment', milestone.id)}
+              onChanged={refresh}
+              onError={setError}
+              onRetention={(months) => api.setRetention(milestone.id, months)}
+            />
           ))}
         </ol>
       )}
@@ -297,17 +305,106 @@ type RowProps = {
   opened: LinkOpen | undefined
   onRequest?: () => void
   onDelete?: () => void
+  onRetention?: (months: number) => Promise<unknown>
   onChanged: () => void
   onError: (message: string) => void
 }
 
-function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChanged, onError }: RowProps) {
+const retentionMonthOptions = Array.from({ length: 24 }, (_, i) => i + 1)
+const defaultRetentionMonths = 12
+
+function retentionLabel(milestone: PaymentMilestone): string {
+  const months = milestone.retentionMonths ?? 0
+  if (milestone.retentionDue) {
+    return '保留款可以請款了'
+  }
+  if (milestone.retentionDueOn) {
+    return `保留款，${formatDate(milestone.retentionDueOn)} 起可請款`
+  }
+  return `保留款，驗收後 ${months} 個月可請款`
+}
+
+type RetentionProps = {
+  milestone: PaymentMilestone
+  editing: boolean
+  setEditing: (editing: boolean) => void
+  onRetention: (months: number) => Promise<unknown>
+  onChanged: () => void
+  onError: (message: string) => void
+}
+
+function RetentionSetting({ milestone, editing, setEditing, onRetention, onChanged, onError }: RetentionProps) {
+  const held = milestone.retentionMonths ?? 0
+  const [months, setMonths] = useState(held || defaultRetentionMonths)
+
+  async function save(value: number) {
+    try {
+      await onRetention(value)
+      setEditing(false)
+      onError('')
+      onChanged()
+    } catch (failure) {
+      onError(errorMessage(failure))
+    }
+  }
+
+  if (editing) {
+    return (
+      <div className="stack">
+        <label className="field">
+          <span>驗收後幾個月可以請這筆保留款</span>
+          <select className="input" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
+            {retentionMonthOptions.map((n) => (
+              <option key={n} value={n}>
+                {n} 個月
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={() => setEditing(false)}>
+            取消
+          </button>
+          <button type="button" className="button button--primary" onClick={() => save(months)}>
+            設為保留款
+          </button>
+        </div>
+        {held > 0 && (
+          <button type="button" className="button button--danger-text button--small" onClick={() => save(0)}>
+            改回一般款項
+          </button>
+        )}
+      </div>
+    )
+  }
+  if (held === 0) {
+    return null
+  }
+  return (
+    <div className="row">
+      <span className={milestone.retentionDue ? 'badge badge--attention' : 'muted'}>{retentionLabel(milestone)}</span>
+      <button
+        type="button"
+        className="button button--quiet button--small"
+        onClick={() => {
+          setMonths(held)
+          setEditing(true)
+        }}
+      >
+        修改
+      </button>
+    </div>
+  )
+}
+
+function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRetention, onChanged, onError }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
   const [receiptNo, setReceiptNo] = useState(milestone.receiptNo)
   const [editingReceipt, setEditingReceipt] = useState(false)
   const [receiptToken, setReceiptToken] = useState('')
+  const [editingRetention, setEditingRetention] = useState(false)
 
   async function handlePaid() {
     const paidAmount = parseMoney(amount)
@@ -365,6 +462,17 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
               : milestone.requestedAt && `${formatDate(milestone.requestedAt)} 請款`}
           </span>
         </div>
+        {onRetention && milestone.status === 'pending' && !paying && (
+          <RetentionSetting
+            milestone={milestone}
+            editing={editingRetention}
+            setEditing={setEditingRetention}
+            onRetention={onRetention}
+            onChanged={onChanged}
+            onError={onError}
+          />
+        )}
+        {milestone.status !== 'pending' && (milestone.retentionMonths ?? 0) > 0 && <span className="muted">保留款（驗收後 {milestone.retentionMonths} 個月）</span>}
         {awaiting && <span className="muted">{openedLabel(opened)}</span>}
         {milestone.status === 'paid' && (milestone.shareToken || receiptToken) && <span className="muted">{receiptOpenedLabel(opened, milestone)}</span>}
         {milestone.status === 'paid' && !editingReceipt && (
@@ -399,7 +507,7 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
         {milestone.status === 'paid' && receiptToken && (
           <ShareActions token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" />
         )}
-        {milestone.status !== 'paid' && !paying && (
+        {milestone.status !== 'paid' && !paying && !editingRetention && (
           <div className="button-row">
             {onRequest && milestone.status === 'pending' && (
               <button type="button" className="button button--primary button--small" onClick={onRequest}>
@@ -409,6 +517,11 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
             <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
               記錄收款
             </button>
+            {onRetention && milestone.status === 'pending' && !milestone.retentionMonths && (
+              <button type="button" className="button button--quiet button--small" onClick={() => setEditingRetention(true)}>
+                設為保留款
+              </button>
+            )}
             {onDelete && milestone.status === 'pending' && (
               <button type="button" className="button button--danger-text button--small" onClick={onDelete}>
                 刪除

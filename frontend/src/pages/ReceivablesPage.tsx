@@ -192,6 +192,33 @@ function ReceivablesPage() {
         <>
           <Figures overview={overview} />
           {cases.length > 0 && <QuickExpense cases={cases} />}
+          {overview.retentionDue.length > 0 && (
+            <section className="stack" aria-label="保留款可以請款了">
+              <h2 className="section-title">
+                保留款可以請款了 <span className="muted">驗收後約定的月數已到</span>
+              </h2>
+              <ul className="group">
+                {overview.retentionDue.map((r) => (
+                  <li key={r.milestoneId}>
+                    <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+                      <span className="group__main">
+                        <span className="group__title">
+                          {r.caseName}・{r.name}
+                        </span>
+                        <span className="muted">
+                          驗收後 {r.retentionMonths} 個月，{formatDate(r.dueOn)} 起可請款
+                        </span>
+                      </span>
+                      <Money amount={r.amount} />
+                      <span className="chevron" aria-hidden="true">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="stack" aria-label="待收款">
             <h2 className="section-title">
               待收款 <span className="muted">請款越久越上面</span>

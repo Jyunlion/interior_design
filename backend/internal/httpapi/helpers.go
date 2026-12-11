@@ -144,6 +144,10 @@ var messages = map[string]string{
 	"proposed start date is in the past":                      "新的進場日期不能早於今天",
 	"proposed dates are unchanged":                            "新日期和原本一樣，可以直接按「確認可以進場」",
 	"no reschedule request":                                   "師傅沒有提出改期，或已經處理過了",
+
+	"retention months must be between 1 and 24":                   "保留款請設定驗收後 1 到 24 個月",
+	"only construction milestones can be held as retention":       "只有工程款可以設成保留款",
+	"retention can only change before the milestone is requested": "已請款的款項不能再改保留款設定",
 }
 
 func translate(err error, fallback string) string {

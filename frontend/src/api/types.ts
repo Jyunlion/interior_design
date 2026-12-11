@@ -50,6 +50,7 @@ export type CaseSummary = {
   pendingSelections: number
   expenseTotal?: number
   overdueTodos?: number
+  retentionDue?: number
   openRepairs?: number
   quoteOpened?: boolean
   changeOpened?: boolean
@@ -155,6 +156,13 @@ export type PaymentMilestone = {
   status: PaymentStatus
   shareToken: string
   adjustments: PaymentAdjustment[]
+  retentionMonths?: number
+  retentionDueOn?: string
+  retentionDue?: boolean
+}
+
+export type RetentionInput = {
+  retentionMonths: number
 }
 
 export type PaymentAdjustment = {
@@ -495,6 +503,16 @@ export type Receivable = {
   status: PaymentStatus
 }
 
+export type RetentionReceivable = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  name: string
+  amount: number
+  retentionMonths: number
+  dueOn: string
+}
+
 export type Collection = {
   milestoneId: number
   caseId: number
@@ -520,6 +538,7 @@ export type ReceivablesOverview = {
   margins: CaseMargin[]
   payables: Payable[]
   receivables: Receivable[]
+  retentionDue: RetentionReceivable[]
   collections: Collection[]
 }
 

@@ -59,6 +59,7 @@ type CaseSummary struct {
 	ChangeReplyOverdue   int     `json:"changeReplyOverdue,omitempty"`
 	DesignFeeTotal       int64   `json:"designFeeTotal,omitempty"`
 	DesignPaidTotal      int64   `json:"designPaidTotal,omitempty"`
+	RetentionDue         int     `json:"retentionDue,omitempty"`
 	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
 	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 }
@@ -295,7 +296,23 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate cases: %w", err)
 	}
-	return result, nil
+	_ = rows.Close()
+	return s.withRetentionDue(ctx, result, now)
+}
+
+func (s *Store) withRetentionDue(ctx context.Context, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {
+	due, err := s.listRetentionDue(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[int64]int{}
+	for _, r := range due {
+		counts[r.CaseID]++
+	}
+	for i := range cases {
+		cases[i].Summary.RetentionDue = counts[cases[i].ID]
+	}
+	return cases, nil
 }
 
 func daysSince(value sql.NullString, now time.Time) *int {

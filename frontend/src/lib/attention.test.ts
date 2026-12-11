@@ -48,6 +48,14 @@ describe('caseFlags', () => {
     expect(needsAttention(c)).toBe(true)
   })
 
+  it('flags retention that can be requested on an accepted case', () => {
+    const one: Case = { ...base, acceptedAt: '2025-12-01T02:00:00Z', summary: { ...base.summary, retentionDue: 1 } }
+    expect(caseFlags(one).map((flag) => flag.label)).toEqual(['保留款可以請款了'])
+    expect(needsAttention(one)).toBe(true)
+    const two: Case = { ...one, summary: { ...one.summary, retentionDue: 2 } }
+    expect(caseFlags(two).map((flag) => flag.label)).toEqual(['保留款可以請款了（2 筆）'])
+  })
+
   it('flags open punch items as needing attention', () => {
     const c: Case = { ...base, summary: { ...base.summary, openPunchItems: 3 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['驗收缺失 3 項'])
