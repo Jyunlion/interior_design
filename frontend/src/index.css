@@ -2585,6 +2585,36 @@ html {
   font-size: 0.875rem;
 }
 
+.crew-work__changes {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  background: var(--tape-soft);
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-control);
+}
+
+.crew-work__change-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.crew-work__meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.crew-neighbors__badges {
+  grid-area: badge;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
 .milestone-split {
   display: grid;
   grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr) auto;

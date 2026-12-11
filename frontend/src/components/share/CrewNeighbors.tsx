@@ -1,18 +1,34 @@
-import type { ShareCrew } from '../../api/types.ts'
+import type { CrewNeighbor, ShareCrew } from '../../api/types.ts'
 import { neighborState, type NeighborState } from '../../lib/crewNeighbors.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 
-type Row = { key: string; trade: string; startsOn: string; endsOn: string; state: NeighborState | null; previous: boolean }
+type Row = { key: string; trade: string; startsOn: string; endsOn: string; state: NeighborState; own: boolean; previous: boolean }
+
+function ownStatus(crew: ShareCrew): CrewNeighbor['status'] {
+  if (crew.doneAt) {
+    return 'done'
+  }
+  return crew.confirmedAt ? 'confirmed' : 'pending'
+}
 
 function rows(crew: ShareCrew, today: string): Row[] {
-  const own: Row = { key: 'own', trade: crew.trade, startsOn: crew.startsOn, endsOn: crew.endsOn, state: null, previous: false }
+  const own: Row = {
+    key: 'own',
+    trade: crew.trade,
+    startsOn: crew.startsOn,
+    endsOn: crew.endsOn,
+    state: neighborState({ trade: crew.trade, startsOn: crew.startsOn, endsOn: crew.endsOn, status: ownStatus(crew), previous: false }, today),
+    own: true,
+    previous: false,
+  }
   const others = crew.neighbors.map((neighbor, index) => ({
     key: String(index),
     trade: neighbor.trade,
     startsOn: neighbor.startsOn,
     endsOn: neighbor.endsOn,
     state: neighborState(neighbor, today),
+    own: false,
     previous: neighbor.previous,
   }))
   const before = others.filter((row) => row.startsOn <= crew.startsOn)
@@ -38,12 +54,15 @@ function CrewNeighbors({ crew, today = todayInTaipei() }: { crew: ShareCrew; tod
         {rows(crew, today).map((row) => (
           <li
             key={row.key}
-            className={`crew-neighbors__item${row.state ? '' : ' crew-neighbors__item--own'}${row.previous ? ' crew-neighbors__item--previous' : ''}`}
-            aria-current={row.state ? undefined : 'true'}
+            className={`crew-neighbors__item${row.own ? ' crew-neighbors__item--own' : ''}${row.previous ? ' crew-neighbors__item--previous' : ''}`}
+            aria-current={row.own ? 'true' : undefined}
           >
             <span className="crew-neighbors__trade">{row.trade}</span>
             <span className="crew-neighbors__dates">{formatDayRange(row.startsOn, row.endsOn)}</span>
-            {row.state ? <span className={`badge badge--${row.state.badge}`}>{row.state.text}</span> : <span className="badge badge--sent">你的工程</span>}
+            <span className="crew-neighbors__badges">
+              {row.own && <span className="badge badge--sent">你的工程</span>}
+              <span className={`badge badge--${row.state.badge}`}>{row.state.text}</span>
+            </span>
           </li>
         ))}
       </ol>
