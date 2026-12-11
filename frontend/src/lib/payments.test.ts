@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
+import { dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -175,5 +175,17 @@ describe('dismissed transfer report texts', () => {
     expect(dismissedReportMessage({ name: '信義王宅', clientName: '王先生' }, { name: '第 2 期' }, report)).toBe(
       '王先生您好，「信義王宅」第 2 期款您 12/10 回報的匯款 NT$ 30,000，我這邊還沒辦法確認：尚未收到這筆款項。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：',
     )
+  })
+})
+
+describe('paymentDeleteEffects', () => {
+  it('explains how deleting a payment changes the milestone', () => {
+    expect(paymentDeleteEffects({ amount: 100000, paidAmount: 100000 }, { amount: 60000 })[0]).toBe(
+      '這期已收從 NT$ 100,000 變成 NT$ 40,000；這期變回「部分收款」，尚差 NT$ 60,000',
+    )
+    expect(paymentDeleteEffects({ amount: 100000, paidAmount: 40000 }, { amount: 40000 })[0]).toContain('變回「已請款」')
+    expect(paymentDeleteEffects({ amount: 100000, paidAmount: 110000 }, { amount: 10000 })[0]).toContain('這期仍然收清')
+    expect(paymentDeleteEffects({ amount: 100000, paidAmount: 99000, waivedAmount: 1000 }, { amount: 99000 })).toContain('原本的折讓 NT$ 1,000 會一併取消')
+    expect(paymentDeleteEffects({ amount: 100000, paidAmount: 40000 }, { amount: 40000 }).join()).not.toContain('折讓')
   })
 })

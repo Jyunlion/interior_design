@@ -52,3 +52,5 @@ import type { MarkExpensesPaidInput } from './types.ts'
 export const markExpensesPaidInput = only<MarkExpensesPaidInput>({ ids: true, paidOn: true })
 import type { TransferReportDismissInput } from './types.ts'
 export const transferReportDismissInput = only<TransferReportDismissInput>({ reason: true })
+import type { PaymentRecordDeleteInput } from './types.ts'
+export const paymentRecordDeleteInput = only<PaymentRecordDeleteInput>({ reason: true })
