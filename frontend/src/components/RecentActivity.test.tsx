@@ -67,4 +67,19 @@ describe('RecentActivity', () => {
     )
     expect(screen.queryAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(0)
   })
+
+  it('shows a crew finishing leftover items with their note', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_leftover_done', caseId: 3, caseName: '王宅', title: '水電補完 2 項', by: '阿德', at: '2026-12-11T03:00:00Z', detail: '插座補好了', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+
+    expect((await screen.findByText('阿德 回報 水電補完 2 項')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
+    expect(screen.getByText('說明：插座補好了')).toBeInTheDocument()
+  })
 })
