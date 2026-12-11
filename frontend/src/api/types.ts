@@ -223,7 +223,9 @@ export type PaymentMilestone = {
   dismissedReport?: DismissedTransferReport
 }
 
-export type BillingTriggerKind = '' | 'trade_done' | 'accepted'
+export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted'
+
+export type TradeTriggerKind = 'trade_start' | 'trade_done'
 
 export type MilestoneTrigger = {
   kind: BillingTriggerKind
@@ -784,7 +786,7 @@ export type BillingReadyMilestone = {
   name: string
   amount: number
   metOn: string
-  triggerKind: 'trade_done' | 'accepted'
+  triggerKind: TradeTriggerKind | 'accepted'
   trade?: string
 }
 
@@ -1105,7 +1107,7 @@ export type ShareMoneyLine = {
 }
 
 export type ShareMoneyExpected = {
-  after?: 'trade_done' | 'accepted'
+  after?: TradeTriggerKind | 'accepted'
   trade?: string
   soon?: boolean
   on?: string

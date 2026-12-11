@@ -191,6 +191,7 @@ describe('PaymentOverview', () => {
         lines: [
           { name: '開工前', amount: 100000, status: 'paid', paidOn: '2026-12-01', paidAmount: 100000 },
           { name: '木作完成', amount: 100000, status: 'pending', expected: { after: 'trade_done', trade: '木作' } },
+          { name: '油漆進場', amount: 100000, status: 'pending', expected: { after: 'trade_start', trade: '油漆' } },
           { name: '油漆完成', amount: 100000, status: 'pending', expected: { on: '2027-01-15' } },
           { name: '驗收', amount: 100000, status: 'pending', expected: { after: 'accepted', soon: true } },
           { name: '尾款', amount: 100000, status: 'pending', expected: { after: 'accepted' } },
@@ -201,10 +202,10 @@ describe('PaymentOverview', () => {
     }
     render(<PaymentOverview money={planned} today="2026-12-10" />)
     const construction = screen.getByRole('region', { name: '工程款' })
-    for (const label of ['木作完工後請款', '預計 1 月中旬請款', '近期請款', '驗收後請款', '預計 2027 年 12 月下旬請款']) {
+    for (const label of ['木作完工後請款', '油漆進場後請款', '預計 1 月中旬請款', '近期請款', '驗收後請款', '預計 2027 年 12 月下旬請款']) {
       expect(within(construction).getByText(label)).toBeInTheDocument()
     }
-    expect(within(construction).getAllByText('未請款')).toHaveLength(6)
+    expect(within(construction).getAllByText('未請款')).toHaveLength(7)
     expect(within(screen.getByRole('region', { name: '這次要付' })).getByText('目前沒有待付款')).toBeInTheDocument()
   })
 })
