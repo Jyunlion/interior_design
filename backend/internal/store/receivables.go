@@ -87,6 +87,8 @@ type ReceivablesOverview struct {
 	RecentlyPaid []Payable             `json:"recentlyPaid"`
 
 	UnbilledAdvances []AdvanceDue `json:"unbilledAdvances"`
+
+	BillingReady []BillingReadyMilestone `json:"billingReady"`
 }
 
 func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, error) {
@@ -141,6 +143,9 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		return ReceivablesOverview{}, err
 	}
 	if overview.UnbilledAdvances, err = s.listUnbilledAdvances(ctx); err != nil {
+		return ReceivablesOverview{}, err
+	}
+	if overview.BillingReady, err = s.listBillingReady(ctx); err != nil {
 		return ReceivablesOverview{}, err
 	}
 	return overview, nil

@@ -689,6 +689,18 @@ export type ReceivablesOverview = {
   collections: Collection[]
   recentlyPaid: Payable[]
   unbilledAdvances?: AdvanceDue[]
+  billingReady?: BillingReadyMilestone[]
+}
+
+export type BillingReadyMilestone = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  name: string
+  amount: number
+  metOn: string
+  triggerKind: 'trade_done' | 'accepted'
+  trade?: string
 }
 
 export type SelectionInput = {
@@ -937,7 +949,7 @@ export type SearchResults = {
   groups: SearchGroup[]
 }
 
-export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'payable' | 'crew'
+export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'billing_ready' | 'payable' | 'crew'
 
 export type CashFlowItem = {
   on: string

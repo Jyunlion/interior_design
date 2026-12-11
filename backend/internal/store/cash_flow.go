@@ -31,6 +31,7 @@ const (
 	CashFlowReceivable CashFlowKind = "receivable"
 	CashFlowRetention  CashFlowKind = "retention"
 	CashFlowMilestone  CashFlowKind = "milestone"
+	CashFlowReady      CashFlowKind = "billing_ready"
 	CashFlowPayable    CashFlowKind = "payable"
 	CashFlowCrew       CashFlowKind = "crew"
 )
@@ -234,6 +235,7 @@ type plannedMilestone struct {
 	retentionMonths int
 	startOn         string
 	finishOn        string
+	readyOn         string
 }
 
 func (m plannedMilestone) isRetention() bool {
@@ -245,11 +247,25 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 	if err != nil {
 		return nil, err
 	}
+	ready, err := s.listBillingReady(ctx)
+	if err != nil {
+		return nil, err
+	}
+	readyOn := make(map[int64]string, len(ready))
+	for _, r := range ready {
+		readyOn[r.MilestoneID] = r.MetOn
+	}
 	items := []CashFlowItem{}
 	for _, caseID := range order {
 		var plan []plannedMilestone
 		for _, m := range byCase[caseID] {
+			m.readyOn = readyOn[m.id]
 			switch {
+			case m.readyOn != "":
+				items = append(items, readyMilestoneReceipt(m, window))
+				if !m.isRetention() {
+					plan = append(plan, m)
+				}
 			case m.kind == MilestoneConstruction && !m.isRetention():
 				plan = append(plan, m)
 			case m.kind != MilestoneConstruction && !m.billed:
@@ -260,6 +276,14 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 		items = append(items, estimateMilestoneReceipts(plan, window, flow)...)
 	}
 	return items, nil
+}
+
+func readyMilestoneReceipt(m plannedMilestone, window cashFlowWindow) CashFlowItem {
+	on := window.today.AddDate(0, 0, domain.PaymentDueDays)
+	return CashFlowItem{
+		On: dateString(on), OriginalOn: m.readyOn, Direction: CashIn, Kind: CashFlowReady, Estimated: true,
+		CaseID: m.caseID, CaseName: m.caseName, Label: m.name, Amount: m.amount,
+	}
 }
 
 func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, flow *CashFlow) []CashFlowItem {
@@ -275,7 +299,7 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 	}
 	items := []CashFlowItem{}
 	for i, m := range plan {
-		if m.billed {
+		if m.billed || m.readyOn != "" {
 			continue
 		}
 		if !scheduled {
