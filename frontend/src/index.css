@@ -2780,3 +2780,79 @@ html {
   margin-bottom: 4px;
   padding: 0;
 }
+
+.client-doc__aside {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.studio-footer a {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.studio-footer__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lightbox__thumb {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+}
+
+.lightbox__backdrop {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: rgb(10 18 19 / 92%);
+}
+
+.lightbox__image {
+  position: relative;
+  max-width: 100%;
+  max-height: calc(100dvh - 150px);
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.lightbox__bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 420px);
+  color: #fff;
+}
+
+.lightbox__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.lightbox__close {
+  position: relative;
+  width: min(100%, 420px);
+}
+
+.studio-footer__id {
+  user-select: all;
+  -webkit-user-select: all;
+}

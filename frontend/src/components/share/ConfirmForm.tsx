@@ -14,10 +14,11 @@ type ConfirmProps = {
   blocker?: string
   requireSignature?: boolean
   initialName?: string
+  onNameChange?: (name: string) => void
 }
 
 
-function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName }: ConfirmProps) {
+function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange }: ConfirmProps) {
   const [name, setName, rememberName] = useSignerName(initialName)
   const [signature, setSignature] = useState('')
   const [error, setError] = useState('')
@@ -50,7 +51,15 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
       <p className="hint">{hint}</p>
       <label className="field">
         <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+        <input
+          className="input"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value)
+            onNameChange?.(e.target.value)
+          }}
+          autoComplete="name"
+        />
       </label>
       {requireSignature && <SignaturePad onChange={setSignature} />}
       <ErrorText message={error} />

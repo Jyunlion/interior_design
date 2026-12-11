@@ -278,7 +278,7 @@ describe('SharePage', () => {
     expect(within(lin).getByText('水電・尾款')).toBeInTheDocument()
     expect(within(lin).getByText('未付')).toBeInTheDocument()
     expect(within(lin).getByText('已付・2026/11/12')).toBeInTheDocument()
-    expect(screen.getByText(/電話 02-1234-5678/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '02-1234-5678' })).toHaveAttribute('href', 'tel:0212345678')
   })
 
   it('tells the crew when the statement has no payments yet', async () => {
@@ -625,7 +625,13 @@ describe('SharePage', () => {
     renderShare()
 
     expect(await screen.findByText('木與光設計・報價單')).toBeInTheDocument()
-    expect(screen.getByText('電話 0912-345-678｜LINE ID wood.light')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '0912-345-678' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(screen.getByText('wood.light')).toBeInTheDocument()
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    fireEvent.click(screen.getByRole('button', { name: '複製 LINE ID wood.light' }))
+    expect(await screen.findByRole('button', { name: '複製 LINE ID wood.light' })).toHaveTextContent('已複製')
+    expect(writeText).toHaveBeenCalledWith('wood.light')
   })
 
   it('shows the subtotal and discount when the quote has one', async () => {
