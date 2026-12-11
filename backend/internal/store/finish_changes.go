@@ -43,13 +43,19 @@ func (s *Store) recordFinishChange(ctx context.Context, tx *Tx, caseID int64, to
 }
 
 func (s *Store) ListFinishChanges(ctx context.Context, caseID int64) ([]FinishChange, error) {
+	changes, err := s.listFinishChanges(ctx, oneCase(caseID))
+	return changes.of(caseID), err
+}
+
+func (s *Store) listFinishChanges(ctx context.Context, scope caseScope) (byCase[FinishChange], error) {
+	where, args := scope.filter("case_id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, case_id, from_on, to_on, reason, changed_at FROM case_finish_changes WHERE case_id = ? ORDER BY changed_at, id`, caseID)
+		`SELECT id, case_id, from_on, to_on, reason, changed_at FROM case_finish_changes WHERE `+where+` ORDER BY changed_at, id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list finish changes: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	changes := []FinishChange{}
+	changes := byCase[FinishChange]{}
 	for rows.Next() {
 		var change FinishChange
 		var changedAt string
@@ -57,7 +63,7 @@ func (s *Store) ListFinishChanges(ctx context.Context, caseID int64) ([]FinishCh
 			return nil, fmt.Errorf("scan finish change: %w", err)
 		}
 		change.ChangedAt = mustParseTime(changedAt)
-		changes = append(changes, change)
+		changes.add(change.CaseID, change)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate finish changes: %w", err)

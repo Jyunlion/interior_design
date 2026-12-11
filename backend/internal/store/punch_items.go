@@ -48,24 +48,30 @@ func (s *Store) ListPunchItems(ctx context.Context, caseID int64) ([]PunchItem, 
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerPunchItem, caseID)
+	items, err := s.listPunchItems(ctx, oneCase(caseID))
+	return items.of(caseID), err
+}
+
+func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[PunchItem], error) {
+	where, args := scope.filter("case_id")
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerPunchItem, scope)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+punchItemColumns+` FROM punch_items WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, caseID, PunchOpen)
+		`SELECT `+punchItemColumns+` FROM punch_items WHERE `+where+` ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, append(args, PunchOpen)...)
 	if err != nil {
 		return nil, fmt.Errorf("list punch items: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	items := []PunchItem{}
+	items := byCase[PunchItem]{}
 	for rows.Next() {
 		item, err := scanPunchItem(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan punch item: %w", err)
 		}
 		item.PhotoIDs = nonNilIDs(photos[item.ID])
-		items = append(items, item)
+		items.add(item.CaseID, item)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate punch items: %w", err)

@@ -44,6 +44,15 @@ go run ./cmd/seedbig -database-url ... -measure -trace '/api/cases/{case}/export
 - 全部備份重用案件列表已算好的摘要，並以 3 個 worker 平行組各案內容（連線池 5 條，留 2 條給其他請求）。輸出格式與順序不變。
 - 測試：`TestCaseTabQueryCountsDoNotGrowWithRows` 確認報價與請款列表的查詢次數不隨版本與請款期數增加。
 
-## 尚未處理
+## 後續：全部備份改成按資料表一次讀（自主開發 #181）
 
-- 全部備份仍是每案約 55 次查詢（其中 13 次是各列表的案件存在檢查）。正式環境 Cloud Run 到 Neon 每次查詢有網路往返，若備份變慢，下一步是按資料表一次讀全部案件再分組。
+- 各分頁列表的讀取改成可指定「單一案件」或「全部案件」範圍（`store/case_scope.go`），全部備份每張表只讀一次再在 Go 依案件分組（`store/case_records.go`）；單案匯出也走同一段程式，不再每個列表重查案件是否存在。結算單只在有結算紀錄時才一次算出相關案件的目前結算。
+- 輸出格式與順序不變：用 seedbig 資料比對改前與改後的 `/api/export` 與單案匯出，去掉 `exportedAt` 與 `backup_log` 後完全相同；`TestFullExportMatchesPerCaseExports` 確認全部備份裡每案內容與單案匯出一致，`TestFullExportQueryCountDoesNotGrowWithCases` 確認查詢次數不隨案件數增加。
+- 每個請求計算 SQL 查詢次數（pgx tracer + request context），超過 100 次記一筆 `WARN "many queries"`。
+
+| 端點 | 前 ms | 前查詢 | 後 ms | 後查詢 |
+|---|---|---|---|---|
+| `/api/export`（全部備份，200 案） | 3314–3606 | 11049 | 1038–1159 | 86 |
+| `/api/cases/{id}/export` | 13.4 | 59 | 10.0 | 41 |
+
+剩下的時間主要是 `tables` 原始資料表傾印與 27 MB JSON 編碼，與查詢次數無關。

@@ -109,8 +109,14 @@ func (s *Store) ListDesignFees(ctx context.Context, caseID int64) ([]PaymentMile
 }
 
 func (s *Store) listMilestones(ctx context.Context, caseID int64, kind MilestoneKind) ([]PaymentMilestone, error) {
+	milestones, err := s.listMilestonesIn(ctx, oneCase(caseID), kind)
+	return milestones.of(caseID), err
+}
+
+func (s *Store) listMilestonesIn(ctx context.Context, scope caseScope, kind MilestoneKind) (byCase[PaymentMilestone], error) {
+	where, args := scope.filter("m.case_id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+milestoneColumns+milestoneFrom+` WHERE m.case_id = ? AND m.kind = ? ORDER BY m.position`, caseID, kind)
+		`SELECT `+milestoneColumns+milestoneFrom+` WHERE `+where+` AND m.kind = ? ORDER BY m.position`, append(args, kind)...)
 	if err != nil {
 		return nil, fmt.Errorf("list payments: %w", err)
 	}
@@ -129,19 +135,19 @@ func (s *Store) listMilestones(ctx context.Context, caseID int64, kind Milestone
 		return nil, fmt.Errorf("iterate payments: %w", err)
 	}
 	_ = rows.Close()
-	adjustments, err := listAdjustments(ctx, s.db, caseID)
+	adjustments, err := listAdjustments(ctx, s.db, scope)
 	if err != nil {
 		return nil, err
 	}
-	payments, err := listMilestonePayments(ctx, s.db, `m.case_id = ?`, caseID)
+	payments, err := listMilestonePayments(ctx, s.db, where, args...)
 	if err != nil {
 		return nil, err
 	}
-	reports, err := pendingTransferReports(ctx, s.db, `m.case_id = ?`, caseID)
+	reports, err := pendingTransferReports(ctx, s.db, where, args...)
 	if err != nil {
 		return nil, err
 	}
-	tokens, err := paymentShareTokens(ctx, s.db, milestones, caseID)
+	tokens, err := paymentShareTokens(ctx, s.db, milestones, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +161,7 @@ func (s *Store) listMilestones(ctx context.Context, caseID int64, kind Milestone
 			milestones[i].ShareToken = tokens[milestones[i].ID]
 		}
 	}
-	return milestones, nil
+	return groupByCase(milestones, func(m PaymentMilestone) int64 { return m.CaseID }), nil
 }
 
 func scanMilestone(row interface{ Scan(...any) error }, now time.Time) (PaymentMilestone, error) {
@@ -189,7 +195,7 @@ func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, err
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
-	adjustments, err := listAdjustments(ctx, s.db, milestone.CaseID)
+	adjustments, err := listAdjustments(ctx, s.db, oneCase(milestone.CaseID))
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
@@ -646,11 +652,11 @@ func lockPaymentProgress(ctx context.Context, tx *Tx, id int64) (paymentProgress
 	return progress, nil
 }
 
-func listMilestonePayments(ctx context.Context, db *DB, filter string, arg any) (map[int64][]MilestonePayment, error) {
+func listMilestonePayments(ctx context.Context, db *DB, filter string, args ...any) (map[int64][]MilestonePayment, error) {
 	rows, err := db.QueryContext(ctx,
 		`SELECT p.milestone_id, p.id, p.paid_at, p.amount, p.receipt_no, p.method, p.account_last5
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
-		 WHERE `+filter+` ORDER BY p.paid_at, p.id`, arg)
+		 WHERE `+filter+` ORDER BY p.paid_at, p.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list milestone payments: %w", err)
 	}
@@ -690,9 +696,9 @@ func nonNilAdjustments(adjustments []PaymentAdjustment) []PaymentAdjustment {
 	return adjustments
 }
 
-func paymentShareTokens(ctx context.Context, q queryer, milestones []PaymentMilestone, caseID int64) (map[int64]string, error) {
+func paymentShareTokens(ctx context.Context, q queryer, milestones []PaymentMilestone, scope caseScope) (map[int64]string, error) {
 	if !slices.ContainsFunc(milestones, func(m PaymentMilestone) bool { return m.RequestedAt != nil }) {
 		return nil, nil
 	}
-	return activeShareTokensForCase(ctx, q, SharePayment, caseID)
+	return activeShareTokensForCase(ctx, q, SharePayment, scope)
 }

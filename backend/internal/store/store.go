@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
-	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 //go:embed schema.sql
@@ -33,7 +32,7 @@ func Open(ctx context.Context, databaseURL string, photos blob.Store) (*Store, e
 	if databaseURL == "" {
 		return nil, errors.New("database URL is required")
 	}
-	sqlDB, err := sql.Open("pgx", databaseURL)
+	sqlDB, err := sql.Open("pgx", withQueryCounting(databaseURL))
 	if err != nil {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}

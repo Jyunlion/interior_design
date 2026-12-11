@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/storetest"
 )
 
 var sampleToken = strings.Repeat("aB3_dE6-gH9i", 4)
@@ -158,5 +160,42 @@ func TestRouterDoesNotLogHealthyRequests(t *testing.T) {
 	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/health", nil))
 	if recorder.Code != http.StatusOK || out.Len() != 0 {
 		t.Fatalf("health: %d %s", recorder.Code, out)
+	}
+}
+
+func TestRequestLogWarnsOnManyQueries(t *testing.T) {
+	dataStore := storetest.Open(t)
+	out := captureLogs(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/share/{token}/studio", func(w http.ResponseWriter, r *http.Request) {
+		for range manyQueriesRequest + 1 {
+			if _, err := dataStore.GetStudio(r.Context()); err != nil {
+				t.Errorf("get studio: %v", err)
+			}
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /api/few", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := dataStore.GetStudio(r.Context()); err != nil {
+			t.Errorf("get studio: %v", err)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	withRequestLog(mux, time.Now).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/few", nil))
+	if out.Len() != 0 {
+		t.Fatalf("few queries logged: %s", out)
+	}
+	withRequestLog(mux, time.Now).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/share/"+sampleToken+"/studio", nil))
+	lines := logLines(t, out)
+	if len(lines) != 1 || lines[0]["level"] != "WARN" || lines[0]["msg"] != "many queries" {
+		t.Fatalf("lines = %v", lines)
+	}
+	request, _ := lines[0]["httpRequest"].(map[string]any)
+	if lines[0]["queries"] != float64(manyQueriesRequest+1) || lines[0]["pattern"] != "POST /api/share/{token}/studio" ||
+		request["requestUrl"] != "/api/share/***/studio" || request["status"] != float64(204) {
+		t.Fatalf("line = %v", lines[0])
+	}
+	if strings.Contains(out.String(), sampleToken) {
+		t.Fatalf("token leaked: %s", out)
 	}
 }

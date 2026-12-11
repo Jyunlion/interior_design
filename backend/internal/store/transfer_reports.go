@@ -214,12 +214,12 @@ func hasPendingTransferReport(ctx context.Context, tx *Tx, milestoneID int64) (b
 	return pending, nil
 }
 
-func pendingTransferReports(ctx context.Context, q queryer, filter string, arg any) (map[int64][]TransferReport, error) {
+func pendingTransferReports(ctx context.Context, q queryer, filter string, args ...any) (map[int64][]TransferReport, error) {
 	result := map[int64][]TransferReport{}
 	err := eachRow(ctx, q, "transfer reports",
 		`SELECT r.milestone_id, r.id, r.amount, r.transferred_on, r.account_last5, r.note, r.reported_by, r.reported_at
 		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id
-		 WHERE `+filter+` AND r.resolution = '' AND m.paid_at IS NULL ORDER BY r.reported_at, r.id`, []any{arg},
+		 WHERE `+filter+` AND r.resolution = '' AND m.paid_at IS NULL ORDER BY r.reported_at, r.id`, args,
 		func(row rowScanner) error {
 			var milestoneID int64
 			var report TransferReport

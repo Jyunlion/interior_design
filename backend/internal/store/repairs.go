@@ -77,24 +77,30 @@ func (s *Store) ListRepairs(ctx context.Context, caseID int64) ([]RepairRequest,
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerRepair, caseID)
+	repairs, err := s.listRepairs(ctx, oneCase(caseID))
+	return repairs.of(caseID), err
+}
+
+func (s *Store) listRepairs(ctx context.Context, scope caseScope) (byCase[RepairRequest], error) {
+	where, args := scope.filter("case_id")
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerRepair, scope)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+repairColumns+` FROM repair_requests WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id DESC`, caseID, RepairOpen)
+		`SELECT `+repairColumns+` FROM repair_requests WHERE `+where+` ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id DESC`, append(args, RepairOpen)...)
 	if err != nil {
 		return nil, fmt.Errorf("list repairs: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	repairs := []RepairRequest{}
+	repairs := byCase[RepairRequest]{}
 	for rows.Next() {
 		repair, err := scanRepair(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan repair: %w", err)
 		}
 		repair.PhotoIDs = nonNilIDs(photos[repair.ID])
-		repairs = append(repairs, repair)
+		repairs.add(repair.CaseID, repair)
 	}
 	return repairs, rows.Err()
 }

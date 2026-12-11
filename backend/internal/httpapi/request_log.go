@@ -9,9 +9,14 @@ import (
 	"runtime/debug"
 	"strings"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-const slowRequest = 2 * time.Second
+const (
+	slowRequest        = 2 * time.Second
+	manyQueriesRequest = 100
+)
 
 var secretSegmentParents = map[string]bool{"share": true, "share-links": true, "calendar": true}
 
@@ -60,6 +65,8 @@ func noteRequestError(w http.ResponseWriter, err error) bool {
 func withRequestLog(next http.Handler, now func() time.Time) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := now()
+		ctx, queries := store.WithQueryCount(r.Context())
+		r = r.WithContext(ctx)
 		recorder := &responseRecorder{ResponseWriter: w}
 		defer func() {
 			if recovered := recover(); recovered != nil {
@@ -72,23 +79,20 @@ func withRequestLog(next http.Handler, now func() time.Time) http.Handler {
 					writeError(recorder, http.StatusInternalServerError, "internal", "系統發生錯誤，請稍後再試")
 				}
 			}
-			logRequest(r, recorder, now().Sub(started))
+			logRequest(r, recorder, now().Sub(started), queries())
 		}()
 		next.ServeHTTP(recorder, r)
 	})
 }
 
-func logRequest(r *http.Request, recorder *responseRecorder, latency time.Duration) {
+func logRequest(r *http.Request, recorder *responseRecorder, latency time.Duration, queries int64) {
 	status := recorder.status
 	if status == 0 {
 		status = http.StatusOK
 	}
-	level, message := slog.LevelError, "server error"
-	if status < http.StatusInternalServerError {
-		if latency <= slowRequest {
-			return
-		}
-		level, message = slog.LevelWarn, "slow request"
+	level, message, ok := requestLogLevel(status, latency, queries)
+	if !ok {
+		return
 	}
 	attrs := []any{slog.Group("httpRequest",
 		slog.String("requestMethod", r.Method),
@@ -96,11 +100,27 @@ func logRequest(r *http.Request, recorder *responseRecorder, latency time.Durati
 		slog.Int("status", status),
 		slog.String("latency", fmt.Sprintf("%.3fs", latency.Seconds())),
 		slog.String("userAgent", r.UserAgent()),
-	)}
+	), slog.Int64("queries", queries)}
+	if r.Pattern != "" {
+		attrs = append(attrs, "pattern", r.Pattern)
+	}
 	if recorder.err != nil {
 		attrs = append(attrs, "error", recorder.err.Error())
 	}
 	slog.Log(r.Context(), level, message, attrs...)
+}
+
+func requestLogLevel(status int, latency time.Duration, queries int64) (slog.Level, string, bool) {
+	switch {
+	case status >= http.StatusInternalServerError:
+		return slog.LevelError, "server error", true
+	case latency > slowRequest:
+		return slog.LevelWarn, "slow request", true
+	case queries > manyQueriesRequest:
+		return slog.LevelWarn, "many queries", true
+	default:
+		return slog.LevelInfo, "", false
+	}
 }
 
 func redactPath(path string) string {

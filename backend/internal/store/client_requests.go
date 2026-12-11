@@ -99,25 +99,31 @@ func (s *Store) ListClientRequests(ctx context.Context, caseID int64) ([]ClientR
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerClientRequest, caseID)
+	requests, err := s.listClientRequests(ctx, oneCase(caseID))
+	return requests.of(caseID), err
+}
+
+func (s *Store) listClientRequests(ctx context.Context, scope caseScope) (byCase[ClientRequest], error) {
+	where, args := scope.filter("case_id")
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerClientRequest, scope)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+clientRequestColumns+` FROM client_requests WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id DESC`,
-		caseID, ClientRequestReceived)
+		`SELECT `+clientRequestColumns+` FROM client_requests WHERE `+where+` ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id DESC`,
+		append(args, ClientRequestReceived)...)
 	if err != nil {
 		return nil, fmt.Errorf("list client requests: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	requests := []ClientRequest{}
+	requests := byCase[ClientRequest]{}
 	for rows.Next() {
 		request, err := scanClientRequest(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan client request: %w", err)
 		}
 		request.PhotoIDs = nonNilIDs(photos[request.ID])
-		requests = append(requests, request)
+		requests.add(request.CaseID, request)
 	}
 	return requests, rows.Err()
 }
