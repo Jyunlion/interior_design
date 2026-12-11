@@ -12,6 +12,48 @@ function Harness({ initial = [blankItem('木作')] }: { initial?: DraftItem[] })
 describe('LineItemsEditor', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+  })
+
+  it('puts name, quantity, unit and price first and fills the unit from a quick pick', async () => {
+    const catalog = [
+      { id: 1, trade: '燈具', name: '崁燈', unit: '盞', unitPrice: 800, brandModel: '', unitCost: 0, useCount: 5 },
+      { id: 2, trade: '木作', name: '天花板', unit: '坪', unitPrice: 3800, brandModel: '', unitCost: 0, useCount: 9 },
+    ]
+    const fetchMock = vi.fn((_input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(catalog), { headers: { 'Content-Type': 'application/json' } })))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Harness />)
+    const labels = Array.from(document.querySelectorAll('.item-row__form .field > span')).map((label) => label.textContent)
+    expect(labels.slice(0, 4)).toEqual(['項目名稱', '數量', '單位', '單價（元）'])
+
+    const picks = within(screen.getByRole('group', { name: '常用單位' }))
+    expect(picks.getByRole('button', { name: '式' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(picks.getByRole('button', { name: '坪' }))
+    expect(screen.getByLabelText('單位')).toHaveValue('坪')
+    expect(picks.getByRole('button', { name: '坪' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(await picks.findByRole('button', { name: '盞' }))
+    expect(screen.getByLabelText('單位')).toHaveValue('盞')
+    expect(picks.getAllByRole('button', { name: '坪' })).toHaveLength(1)
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/api/catalog?q=')
+
+    fireEvent.change(screen.getByLabelText('單位'), { target: { value: '樘' } })
+    expect(screen.getByLabelText('單位')).toHaveValue('樘')
+  })
+
+  it('scrolls an item it opens so its done button clears the bottom bar', () => {
+    const scrolled: string[] = []
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.tagName === 'LI' ? 'row' : (this.textContent ?? ''))
+    }
+    const named = { ...blankItem('油漆'), name: '全室乳膠漆' }
+    render(<Harness initial={[named]} />)
+    expect(scrolled).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: /全室乳膠漆/ }))
+    expect(scrolled).toEqual(['row', '完成這一項'])
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    expect(scrolled).toEqual(['row', '完成這一項', 'row', '完成這一項'])
   })
 
   it('opens an unnamed item, updates the total while typing and supports deductions', () => {
@@ -100,7 +142,7 @@ describe('LineItemsEditor', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByText(/未命名/)).not.toBeInTheDocument()
     expect(screen.getByText('合計').textContent).toContain('NT$ 22,000')
-    expect(String(fetchMock.mock.calls[1][0])).toContain('/api/quote-bundles/7/items')
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain('/api/quote-bundles/7/items')
   })
 
   it('saves the chosen items as a bundle without deductions', async () => {

@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../api/client.ts'
 import type { CatalogItem, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
+import { quickUnits } from '../lib/units.ts'
 import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUntouchedBlank, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
@@ -25,7 +27,41 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
   const [bundleNotice, setBundleNotice] = useState('')
   const [openKey, setOpenKey] = useState<string | null>(() => items.find((item) => !item.name.trim())?.key ?? null)
+  const [units, setUnits] = useState<string[]>(() => quickUnits([]))
+  const catalogRequested = useRef(false)
+  const revealOpen = useRef(false)
+  const openRowRef = useRef<HTMLLIElement>(null)
+  const doneButtonRef = useRef<HTMLButtonElement>(null)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
+
+  useEffect(() => {
+    if (openKey === null || catalogRequested.current) {
+      return
+    }
+    catalogRequested.current = true
+    api
+      .listCatalog('')
+      .then((catalog) => {
+        if (Array.isArray(catalog)) {
+          setUnits(quickUnits(catalog))
+        }
+      })
+      .catch(() => undefined)
+  }, [openKey])
+
+  useEffect(() => {
+    if (openKey === null || !revealOpen.current) {
+      return
+    }
+    revealOpen.current = false
+    openRowRef.current?.scrollIntoView?.({ block: 'nearest' })
+    doneButtonRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [openKey])
+
+  function openItem(key: string | null) {
+    revealOpen.current = key !== null
+    setOpenKey(key)
+  }
 
   function update(key: string, patch: Partial<DraftItem>) {
     onChange(items.map((item) => (item.key === key ? { ...item, ...patch } : item)))
@@ -49,7 +85,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
 
   function append(item: DraftItem) {
     onChange([...items, item])
-    setOpenKey(item.key)
+    openItem(item.key)
   }
 
   function duplicate(index: number) {
@@ -57,7 +93,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     const next = [...items]
     next.splice(index + 1, 0, copy)
     onChange(next)
-    setOpenKey(copy.key)
+    openItem(copy.key)
   }
 
   function addFromCatalog(item: CatalogItem) {
@@ -86,12 +122,12 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
           {items.map((item, index) => {
             const open = openKey === item.key
             return (
-              <li key={item.key} className={`item-row${item.deduction ? ' item-row--deduction' : ''}${open ? ' item-row--open' : ''}`}>
+              <li key={item.key} ref={open ? openRowRef : undefined} className={`item-row${item.deduction ? ' item-row--deduction' : ''}${open ? ' item-row--open' : ''}`}>
                 <button
                   type="button"
                   className="item-row__summary"
                   aria-expanded={open}
-                  onClick={() => setOpenKey(open ? null : item.key)}
+                  onClick={() => openItem(open ? null : item.key)}
                 >
                   <span className="item-row__name">
                     {item.trade && <span className="badge">{item.trade}</span>} {item.name.trim() || `第 ${index + 1} 項（未命名）`}
@@ -113,18 +149,31 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         <input className="input" inputMode="decimal" value={item.quantity} onChange={(e) => update(item.key, { quantity: e.target.value })} />
                       </label>
                       <label className="field">
-                        <span>單價（元）</span>
-                        <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
+                        <span>單位</span>
+                        <input className="input" value={item.unit} onChange={(e) => update(item.key, { unit: e.target.value })} />
                       </label>
+                    </div>
+                    <div className="unit-picks" role="group" aria-label="常用單位">
+                      {units.map((unit) => (
+                        <button
+                          key={unit}
+                          type="button"
+                          className={`chip-link${item.unit.trim() === unit ? ' chip-link--active' : ''}`}
+                          aria-pressed={item.unit.trim() === unit}
+                          onClick={() => update(item.key, { unit })}
+                        >
+                          {unit}
+                        </button>
+                      ))}
                     </div>
                     <div className="grid-2">
                       <label className="field">
-                        <span>工種</span>
-                        <input className="input" value={item.trade} placeholder="木作、水電…" onChange={(e) => update(item.key, { trade: e.target.value })} />
+                        <span>單價（元）</span>
+                        <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
                       </label>
                       <label className="field">
-                        <span>單位</span>
-                        <input className="input" value={item.unit} onChange={(e) => update(item.key, { unit: e.target.value })} />
+                        <span>工種</span>
+                        <input className="input" value={item.trade} placeholder="木作、水電…" onChange={(e) => update(item.key, { trade: e.target.value })} />
                       </label>
                     </div>
                     <label className="field">
@@ -159,7 +208,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         刪除
                       </button>
                     </div>
-                    <button type="button" className="button button--secondary" onClick={() => setOpenKey(null)}>
+                    <button ref={doneButtonRef} type="button" className="button button--secondary" onClick={() => openItem(null)}>
                       完成這一項
                     </button>
                   </fieldset>
