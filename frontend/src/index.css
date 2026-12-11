@@ -1573,6 +1573,40 @@ details > summary {
   touch-action: none;
 }
 
+.phrases__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.phrases__trades {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.phrases__trades .chip-link {
+  flex: none;
+}
+
+.phrases__remove {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.phrases__add {
+  display: grid;
+  grid-template-columns: 6.5em 1fr auto;
+  gap: 8px;
+}
+
+.phrases__add .input {
+  min-width: 0;
+}
+
 .client-todos {
   display: flex;
   flex-direction: column;
