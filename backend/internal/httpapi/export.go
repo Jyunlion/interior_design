@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
+	"golang.org/x/sync/errgroup"
 )
 
 type caseExport struct {
@@ -74,18 +75,8 @@ func (a *api) buildFullExport(ctx context.Context) (fullExport, error) {
 	if export.CareGuides, err = a.store.ListCareGuides(ctx); err != nil {
 		return export, err
 	}
-	for _, archived := range []bool{false, true} {
-		cases, err := a.store.ListCases(ctx, archived)
-		if err != nil {
-			return export, err
-		}
-		for _, c := range cases {
-			one, err := a.buildCaseExport(ctx, c.ID)
-			if err != nil {
-				return export, err
-			}
-			export.Cases = append(export.Cases, one)
-		}
+	if export.Cases, err = a.buildAllCaseExports(ctx); err != nil {
+		return export, err
 	}
 	export.Tables, err = a.store.DumpTables(ctx)
 	return export, err
@@ -108,11 +99,17 @@ func (a *api) exportCase(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) buildCaseExport(ctx context.Context, id int64) (caseExport, error) {
-	var export caseExport
-	var err error
-	if export.Case, err = a.store.GetCaseWithSummary(ctx, id); err != nil {
-		return export, err
+	summary, err := a.store.GetCaseWithSummary(ctx, id)
+	if err != nil {
+		return caseExport{}, err
 	}
+	return a.caseExportDetails(ctx, summary)
+}
+
+func (a *api) caseExportDetails(ctx context.Context, summary store.CaseWithSummary) (caseExport, error) {
+	export := caseExport{Case: summary}
+	id := summary.ID
+	var err error
 	export.ExportedAt = a.store.Now()
 	if export.Quotes, err = a.store.ListQuotes(ctx, id); err != nil {
 		return export, err
@@ -176,4 +173,28 @@ func (a *api) backupStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, status)
+}
+
+const caseExportWorkers = 3
+
+func (a *api) buildAllCaseExports(ctx context.Context) ([]caseExport, error) {
+	var cases []store.CaseWithSummary
+	for _, archived := range []bool{false, true} {
+		listed, err := a.store.ListCases(ctx, archived)
+		if err != nil {
+			return nil, err
+		}
+		cases = append(cases, listed...)
+	}
+	exports := make([]caseExport, len(cases))
+	group, groupCtx := errgroup.WithContext(ctx)
+	group.SetLimit(caseExportWorkers)
+	for i, c := range cases {
+		group.Go(func() error {
+			one, err := a.caseExportDetails(groupCtx, c)
+			exports[i] = one
+			return err
+		})
+	}
+	return exports, group.Wait()
 }
