@@ -26,6 +26,7 @@ var frontendInputTypes = map[string]any{
 	"SiteLogPhraseInput":  store.SiteLogPhraseInput{},
 	"CrewRescheduleInput": store.CrewRescheduleInput{},
 	"RetentionInput":      store.RetentionInput{},
+	"WarrantyItemInput":   store.WarrantyItemInput{},
 }
 
 var (

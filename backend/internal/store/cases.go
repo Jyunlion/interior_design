@@ -204,6 +204,10 @@ func (s *Store) GetCase(ctx context.Context, id int64) (Case, error) {
 }
 
 func warrantyOf(c Case, now time.Time) *domain.Warranty {
+	return warrantyFor(c, c.WarrantyMonths, now)
+}
+
+func warrantyFor(c Case, months int, now time.Time) *domain.Warranty {
 	var start time.Time
 	switch {
 	case c.WarrantyStart != "":
@@ -213,7 +217,7 @@ func warrantyOf(c Case, now time.Time) *domain.Warranty {
 	default:
 		return nil
 	}
-	warranty := domain.WarrantyFrom(start, c.WarrantyMonths, now)
+	warranty := domain.WarrantyFrom(start, months, now)
 	return &warranty
 }
 

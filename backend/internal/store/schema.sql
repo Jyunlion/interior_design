@@ -425,3 +425,13 @@ ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_starts_on TEXT 
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_ends_on TEXT NOT NULL DEFAULT '';
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_reason TEXT NOT NULL DEFAULT '';
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS retention_months INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS case_warranty_items (
+    id BIGSERIAL PRIMARY KEY,
+    case_id BIGINT NOT NULL REFERENCES cases(id),
+    position INTEGER NOT NULL,
+    trade TEXT NOT NULL,
+    months INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS case_warranty_items_case ON case_warranty_items (case_id, position);
