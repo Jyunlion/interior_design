@@ -92,7 +92,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPut, "/api/care-guides", map[string]any{"guides": []map[string]any{{"trade": "冷氣", "tips": []string{"濾網每月清洗"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, "/api/site-log-phrases", map[string]any{"trade": "木作", "phrase": "門片安裝完成"}, http.StatusCreated, nil)
 	var contact store.CrewContact
-	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "阿明", Phone: "0911000111", Trades: []string{"水電"}}, http.StatusCreated, &contact)
+	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "阿明", Phone: "0911000111", Trades: []string{"水電"}, Aliases: []string{"水電阿明"}}, http.StatusCreated, &contact)
 	var statementLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/statement-link", contact.ID), nil, http.StatusOK, &statementLink)
 	tc.anonymous().do(http.MethodGet, "/api/share/"+statementLink.Token, nil, http.StatusOK, nil)

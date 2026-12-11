@@ -50,8 +50,8 @@ describe('edit requests send only input fields', () => {
     ],
     [
       'crew contact',
-      () => api.updateCrewContact(1, { id: 1, lastWorkedOn: '2026-12-01', caseCount: 2, name: '阿明', trades: ['水電'], phone: '', lineId: '', note: '' } as CrewContact),
-      ['lineId', 'name', 'note', 'phone', 'trades'],
+      () => api.updateCrewContact(1, { id: 1, lastWorkedOn: '2026-12-01', caseCount: 2, name: '阿明', trades: ['水電'], phone: '', lineId: '', note: '', aliases: ['水電阿明'] } as CrewContact),
+      ['aliases', 'lineId', 'name', 'note', 'phone', 'trades'],
     ],
   ]
 

@@ -20,6 +20,7 @@ import type {
   CrewContactDetail,
   CrewStatementShare,
   CrewContactInput,
+  CrewImportResult,
   LineDay,
   LineDigest,
   LineImportResult,
@@ -85,7 +86,7 @@ import { paymentRecordUpdateInput } from './inputs.ts'
 import { markExpensesPaidInput } from './inputs.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
-import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
+import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -303,7 +304,8 @@ export const api = {
   createCrewContact: (input: CrewContactInput) => request<CrewContact>('POST', '/crew-contacts', crewContactInput(input)),
   updateCrewContact: (id: number, input: CrewContactInput) => request<CrewContact>('PUT', `/crew-contacts/${id}`, crewContactInput(input)),
   deleteCrewContact: (id: number) => request<void>('DELETE', `/crew-contacts/${id}`),
-  importCrewContacts: () => request<{ imported: number }>('POST', '/crew-contacts/import'),
+  importCrewContacts: () => request<CrewImportResult>('POST', '/crew-contacts/import'),
+  addCrewAlias: (id: number, alias: string) => request<CrewContact>('POST', `/crew-contacts/${id}/aliases`, crewAliasInput({ alias })),
   crewStatementLink: (id: number) => request<{ token: string }>('POST', `/crew-contacts/${id}/statement-link`),
   revokeCrewStatementLink: (id: number) => request<void>('DELETE', `/crew-contacts/${id}/statement-link`),
   listCaseSchedule: (caseId: number) => request<CaseCrewAssignment[]>('GET', `/cases/${caseId}/schedule`),

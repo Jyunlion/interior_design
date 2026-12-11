@@ -607,6 +607,22 @@ export type CrewContactInput = {
   phone: string
   lineId: string
   note: string
+  aliases: string[]
+}
+
+export type CrewAliasInput = {
+  alias: string
+}
+
+export type CrewPayeeSuggestion = {
+  payee: string
+  count: number
+  trades: string[]
+}
+
+export type CrewImportResult = {
+  imported: number
+  payeeCandidates: CrewPayeeSuggestion[]
 }
 
 export type CrewContact = CrewContactInput & {
@@ -639,6 +655,7 @@ export type CrewContactDetail = {
   paidTotal: number
   unpaidTotal: number
   recentPaid: Payable[]
+  payeeSuggestions: CrewPayeeSuggestion[]
   statementToken: string
   statementOpens: CrewStatementOpens
   latestStatementReply: CrewStatementReply | null

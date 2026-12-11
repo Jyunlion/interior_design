@@ -129,7 +129,7 @@ describe('ExpensesTab', () => {
 
   it('suggests directory crews first and fills the trade when one is picked', async () => {
     const posted: unknown[] = []
-    const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }]
+    const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
     const past: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '冠軍建材', trade: '', amount: 5000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }]
     vi.stubGlobal(
       'fetch',

@@ -28,7 +28,7 @@ export const meetingInput = only<MeetingInput>({ heldOn: true, title: true, atte
 export const siteLogPhraseInput = only<SiteLogPhraseInput>({ trade: true, phrase: true })
 export const crewRescheduleInput = only<CrewRescheduleInput>({ name: true, startsOn: true, endsOn: true, reason: true })
 export const retentionInput = only<RetentionInput>({ retentionMonths: true })
-export const crewContactInput = only<CrewContactInput>({ name: true, trades: true, phone: true, lineId: true, note: true })
+export const crewContactInput = only<CrewContactInput>({ name: true, trades: true, phone: true, lineId: true, note: true, aliases: true })
 export const warrantyItemInput = only<WarrantyItemInput>({ trade: true, months: true, note: true })
 export const clientErrorInput = only<ClientErrorInput>({ kind: true, message: true, stack: true, url: true })
 export const clientRequestInput = only<ClientRequestInput>({ location: true, description: true, name: true, photoIds: true })
@@ -46,5 +46,7 @@ export const paymentInput = only<PaymentInput>({ paidAmount: true, paidOn: true,
 export const paymentRecordUpdateInput = only<PaymentRecordUpdateInput>({ method: true, accountLast5: true, receiptNo: true })
 export const crewStatementReplyInput = only<CrewStatementReplyInput>({ status: true, note: true, name: true })
 import type { CrewStatementReplyInput } from './types.ts'
+import type { CrewAliasInput } from './types.ts'
+export const crewAliasInput = only<CrewAliasInput>({ alias: true })
 import type { MarkExpensesPaidInput } from './types.ts'
 export const markExpensesPaidInput = only<MarkExpensesPaidInput>({ ids: true, paidOn: true })

@@ -40,6 +40,7 @@ var frontendInputTypes = map[string]any{
 	"CrewUnfinishedResolveInput": store.CrewUnfinishedResolveInput{},
 	"TransferReportInput":        store.TransferReportInput{},
 	"CrewStatementReplyInput":    store.CrewStatementReplyInput{},
+	"CrewAliasInput":             store.CrewAliasInput{},
 	"CreateQuoteInput":           createQuoteRequest{},
 	"PaymentInput":               store.PaymentInput{},
 	"PaymentRecordUpdateInput":   store.PaymentRecordUpdateInput{},

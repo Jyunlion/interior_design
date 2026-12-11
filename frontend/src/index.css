@@ -2986,6 +2986,15 @@ html {
   -webkit-user-select: all;
 }
 
+.payee-contact-link {
+  display: inline-flex;
+  gap: 0.25rem;
+  color: inherit;
+  text-decoration: none;
+  min-height: 44px;
+  align-items: center;
+}
+
 .item-row--check:not(.item-row--open) {
   box-shadow: inset 4px 0 0 var(--tape);
 }

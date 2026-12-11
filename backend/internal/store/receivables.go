@@ -143,7 +143,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if overview.Payables, err = s.listPayables(ctx); err != nil {
 		return ReceivablesOverview{}, err
 	}
-	if overview.RecentlyPaid, err = s.listRecentlyPaid(ctx, now, ""); err != nil {
+	if overview.RecentlyPaid, err = s.listRecentlyPaid(ctx, now, nil); err != nil {
 		return ReceivablesOverview{}, err
 	}
 	overview.Margins, err = s.caseMargins(ctx)
@@ -295,13 +295,13 @@ func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
 		 ORDER BY e.spent_on, e.id`)
 }
 
-func (s *Store) listRecentlyPaid(ctx context.Context, now time.Time, payee string) ([]Payable, error) {
+func (s *Store) listRecentlyPaid(ctx context.Context, now time.Time, payees []string) ([]Payable, error) {
 	since := now.In(domain.Taipei).AddDate(0, 0, -recentPaidDays).Format(time.DateOnly)
 	return s.queryPayables(ctx,
 		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note
 		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
-		 WHERE e.paid = 1 AND e.paid_on >= ? AND (? = '' OR e.payee = ?)
-		 ORDER BY e.paid_on DESC, e.payee, e.spent_on, e.id`, since, payee, payee)
+		 WHERE e.paid = 1 AND e.paid_on >= ? AND (? OR e.payee = ANY(?::text[]))
+		 ORDER BY e.paid_on DESC, e.payee, e.spent_on, e.id`, since, payees == nil, append([]string{}, payees...))
 }
 
 func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([]Payable, error) {

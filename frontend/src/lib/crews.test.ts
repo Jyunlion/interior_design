@@ -5,9 +5,12 @@ import {
   bookingConflicts,
   bookingRange,
   conflictNotice,
+  contactForPayee,
   contactFromAssignment,
   contactPatch,
   contactsByTrade,
+  importNotice,
+  parseAliases,
   crewAutofill,
   crewOptions,
   crewStatementMessage,
@@ -70,7 +73,7 @@ describe('crews', () => {
   })
 
   describe('directory', () => {
-    const contact = (id: number, name: string, trades: string[], phone = '', lastWorkedOn = ''): CrewContact => ({ id, name, trades, phone, lineId: '', note: '', lastWorkedOn, caseCount: 0 })
+    const contact = (id: number, name: string, trades: string[], phone = '', lastWorkedOn = ''): CrewContact => ({ id, name, trades, phone, lineId: '', note: '', aliases: [], lastWorkedOn, caseCount: 0 })
     const ming = contact(1, '阿明', ['水電', '冷氣'], '0912-345-678', '2026-12-11')
     const chen = contact(2, '陳師傅', ['泥作'])
     const lin = contact(3, '小林', [])
@@ -122,8 +125,8 @@ describe('crews', () => {
 
 describe('crew directory links', () => {
   const directory: CrewContact[] = [
-    { id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 },
-    { id: 4, name: '冠軍建材', trades: [], phone: '', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 },
+    { id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', aliases: ['木作小林'], lastWorkedOn: '', caseCount: 0 },
+    { id: 4, name: '冠軍建材', trades: [], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 },
   ]
 
   it('offers to add a crew whose name and phone are not in the directory', () => {
@@ -132,6 +135,27 @@ describe('crew directory links', () => {
     expect(missingFromDirectory(directory, { crewName: '林師傅', crewPhone: '0933111222' })).toBe(false)
     expect(missingFromDirectory(directory, { crewName: '', crewPhone: '0912-000-000' })).toBe(false)
     expect(missingFromDirectory([], { crewName: '阿明', crewPhone: '' })).toBe(true)
+    expect(missingFromDirectory(directory, { crewName: '木作小林', crewPhone: '' })).toBe(false)
+  })
+
+  it('finds the contact for a payee by exact name or alias', () => {
+    expect(contactForPayee(directory, ' 木作小林 ')?.id).toBe(3)
+    expect(contactForPayee(directory, '小林')?.id).toBe(3)
+    expect(contactForPayee(directory, '林')).toBeUndefined()
+    expect(contactForPayee(directory, ' ')).toBeUndefined()
+    expect(payeeTrade(directory, '木作小林', '')).toBe('木作')
+    expect(matchesContact(directory[0], '木作小')).toBe(true)
+  })
+
+  it('parses aliases without splitting on spaces', () => {
+    expect(parseAliases('水電阿明、 水電  阿明 ,明哥，明哥\n')).toEqual(['水電阿明', '水電 阿明', '明哥'])
+    expect(parseAliases('')).toEqual([])
+  })
+
+  it('words the import result', () => {
+    expect(importNotice(2, 3)).toBe('已從排程匯入 2 位師傅')
+    expect(importNotice(0, 1)).toContain('排程裡沒有新的師傅')
+    expect(importNotice(0, 0)).toBe('排程和支出裡的付款對象都已經在通訊錄了')
   })
 
   it('builds a contact from the assignment', () => {
@@ -141,6 +165,7 @@ describe('crew directory links', () => {
       phone: '0912-345-678',
       lineId: '',
       note: '',
+      aliases: [],
     })
     expect(contactFromAssignment({ crewName: '阿明', crewPhone: '', trade: '' }).trades).toEqual([])
   })
