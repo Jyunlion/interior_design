@@ -48,4 +48,26 @@ describe('SettlementPrompt', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('forgets the prompt when the case stops being eligible until it is checked again', async () => {
+    stubOverview({})
+    const view = renderPrompt(accepted)
+    await screen.findByRole('link', { name: '產生結算單' })
+    view.rerender(
+      <MemoryRouter>
+        <SettlementPrompt caseData={{ ...accepted, acceptedAt: null }} />
+      </MemoryRouter>,
+    )
+    expect(view.container).toBeEmptyDOMElement()
+    let answer: (response: Response) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))))
+    view.rerender(
+      <MemoryRouter>
+        <SettlementPrompt caseData={{ ...accepted }} />
+      </MemoryRouter>,
+    )
+    expect(view.container).toBeEmptyDOMElement()
+    answer(new Response(JSON.stringify({ ready: true, latest: null }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    expect(await screen.findByRole('link', { name: '產生結算單' })).toBeInTheDocument()
+  })
 })

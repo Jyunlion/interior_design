@@ -10,6 +10,30 @@ export const searchKindLabels: Record<SearchKind, string> = {
   punch: '驗收缺失',
   repair: '報修',
   crew: '師傅',
+  quote_item: '報價項目',
+  selection: '選材',
+}
+
+const quoteStatusLabels: Record<string, string> = {
+  draft: '草稿',
+  sent: '等待業主確認',
+  confirmed: '業主已確認',
+}
+
+const selectionStatusLabels: Record<string, string> = {
+  draft: '待確認',
+  confirmed: '業主已確認',
+  declined: '業主沒選',
+}
+
+export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
+  if (kind === 'quote_item') {
+    return [`報價第 ${hit.version} 版`, quoteStatusLabels[hit.status] ?? hit.status].join('・')
+  }
+  if (kind === 'selection') {
+    return selectionStatusLabels[hit.status] ?? hit.status
+  }
+  return ''
 }
 
 export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
@@ -31,6 +55,10 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/cases/${hit.caseId}?tab=punch`
     case 'crew':
       return `/crews/${hit.id}`
+    case 'quote_item':
+      return `/quotes/${hit.parentId}`
+    case 'selection':
+      return `/cases/${hit.caseId}?tab=selections`
   }
 }
 
