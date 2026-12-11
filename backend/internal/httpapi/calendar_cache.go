@@ -50,9 +50,13 @@ func isReadOnlyMethod(method string) bool {
 	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
 }
 
+func leavesViewsUnchanged(r *http.Request) bool {
+	return isReadOnlyMethod(r.Method) || strings.HasPrefix(r.URL.Path, "/api/auth/") || r.URL.Path == "/api/client-errors"
+}
+
 func withDataVersion(next http.Handler, version *dataVersion) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if isReadOnlyMethod(r.Method) {
+		if leavesViewsUnchanged(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
