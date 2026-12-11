@@ -12,6 +12,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
+import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
@@ -21,12 +22,14 @@ import { formatDay } from '../lib/schedule.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
+import { useStudioGate } from '../lib/useStudioGate.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
 function ChangeOrderPage() {
   const params = useParams()
   const navigate = useNavigate()
+  const studioGate = useStudioGate('contact')
   const location = useLocation()
   const [lineDraft] = useState(() => (params.orderId ? null : readChangeOrderDraft(location.state)))
   const [photosPending, setPhotosPending] = useState(0)
@@ -256,6 +259,7 @@ function ChangeOrderPage() {
       {(editable || order) && (
         <QuoteMargin drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
       )}
+      {editable && <StudioGateNotice gate={studioGate} />}
       {order?.status === 'sent' && order.shareToken && <ShareActions token={order.shareToken} message={message} />}
       <ActionBar status={notice}>
         <span className="action-bar__total">
@@ -267,7 +271,7 @@ function ChangeOrderPage() {
             <button type="button" className="button button--secondary" disabled={photosPending > 0} onClick={save}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={send}>
+            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={() => studioGate.guard(() => void send())}>
               送給業主簽認
             </button>
           </>
