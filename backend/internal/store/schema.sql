@@ -502,3 +502,9 @@ CREATE TABLE IF NOT EXISTS quote_bundles (
 
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS trigger_kind TEXT NOT NULL DEFAULT '';
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS trigger_trade TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS studio_care_guides (
+    id BIGINT PRIMARY KEY CHECK (id = 1),
+    guides TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);

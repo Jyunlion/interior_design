@@ -13,6 +13,7 @@ import ReceivablesPage from './pages/ReceivablesPage.tsx'
 import MonthlyReportPage from './pages/MonthlyReportPage.tsx'
 import CashFlowPage from './pages/CashFlowPage.tsx'
 import StudioPage from './pages/StudioPage.tsx'
+import CareGuidesPage from './pages/CareGuidesPage.tsx'
 import ChangeOrderPage from './pages/ChangeOrderPage.tsx'
 import LineChatPage from './pages/LineChatPage.tsx'
 import SettlementPage from './pages/SettlementPage.tsx'
@@ -52,6 +53,7 @@ function App() {
           <Route path="/crews" element={<CrewsPage />} />
           <Route path="/crews/:crewId" element={<CrewContactPage />} />
           <Route path="/studio" element={<StudioPage />} />
+          <Route path="/studio/care-guides" element={<CareGuidesPage />} />
           <Route path="/search" element={<SearchPage />} />
         </Route>
       </Routes>

@@ -15,6 +15,7 @@ import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
+import CareGuideSection from './CareGuideSection.tsx'
 
 type ProgressViewProps = UpdateProps & {
   progress: NonNullable<ShareView['progress']>
@@ -46,6 +47,7 @@ function ProgressView({ token, progress, studio, onUpdated }: ProgressViewProps)
           onReport={startReport}
         />
       )}
+      {progress.warranty && <CareGuideSection guides={progress.careGuides ?? []} />}
       <RepairSection
         token={token}
         repairs={progress.repairs}

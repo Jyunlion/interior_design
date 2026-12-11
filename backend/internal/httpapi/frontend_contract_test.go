@@ -35,6 +35,7 @@ var frontendInputTypes = map[string]any{
 	"ClientErrorInput":        ClientErrorInput{},
 	"ClientRequestInput":      store.ClientRequestInput{},
 	"ClientRequestReplyInput": store.ClientRequestReplyInput{},
+	"CareGuideInput":          store.CareGuideInput{},
 }
 
 var (
