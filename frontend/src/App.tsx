@@ -19,6 +19,7 @@ import LoginPage from './pages/LoginPage.tsx'
 import QuotePage from './pages/QuotePage.tsx'
 import SharePage from './pages/SharePage.tsx'
 import SiteLogFormPage from './pages/SiteLogFormPage.tsx'
+import SearchPage from './pages/SearchPage.tsx'
 
 function App() {
   return (
@@ -49,6 +50,7 @@ function App() {
           <Route path="/crews" element={<CrewsPage />} />
           <Route path="/crews/:crewId" element={<CrewContactPage />} />
           <Route path="/studio" element={<StudioPage />} />
+          <Route path="/search" element={<SearchPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

@@ -56,6 +56,7 @@ import type {
   WarrantyItem,
   WarrantyItemInput,
   CalendarFeed,
+  SearchResults,
 } from './types.ts'
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import type { ClientRequest, ClientRequestInput } from './types.ts'
@@ -126,6 +127,7 @@ export const api = {
 
   listActivity: () => request<Activity[]>('GET', '/activity'),
   receivables: () => request<ReceivablesOverview>('GET', '/receivables'),
+  search: (query: string) => request<SearchResults>('GET', `/search?q=${encodeURIComponent(query)}`),
   monthlyReport: (month: string) => request<MonthlyReport>('GET', `/reports/monthly?month=${encodeURIComponent(month)}`),
   backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
   getStudio: () => request<Studio>('GET', '/studio'),
