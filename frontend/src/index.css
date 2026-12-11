@@ -1589,3 +1589,7 @@ details > summary {
 .client-todos .group {
   border-left: 4px solid var(--tape);
 }
+
+.site-rules h2 {
+  margin: 0 0 4px;
+}

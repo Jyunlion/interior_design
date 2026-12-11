@@ -15,6 +15,7 @@ const base: Case = {
   warrantyMonths: 12,
   startOn: '',
   finishOn: '',
+  siteRules: '',
   warranty: null,
   notes: '',
   createdAt: '2026-12-01T00:00:00Z',

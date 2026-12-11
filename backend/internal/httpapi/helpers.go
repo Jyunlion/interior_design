@@ -128,6 +128,7 @@ var messages = map[string]string{
 	"a confirmed selection cannot be changed":                 "業主已確認的選材不能修改或刪除，要更換請新增一筆",
 	"case is already accepted":                                "業主已經簽認驗收",
 	"punch items are still open":                              "還有缺失尚未改善，全部完成後才能簽認驗收",
+	"site rules must be at most 1000 characters":              "工地須知請在 1000 字以內",
 }
 
 func translate(err error, fallback string) string {
