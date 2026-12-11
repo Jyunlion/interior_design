@@ -109,6 +109,7 @@ describe('SharePage', () => {
       documents: [],
       designFees: [],
       repairs: [],
+      todos: [],
     }
     const view: ShareView = { kind: 'progress', case: sentView.case, progress }
     const reported: ShareView = {
@@ -227,6 +228,7 @@ describe('SharePage', () => {
         documents: [{ id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true }],
         designFees: [{ id: 9, caseId: 1, position: 0, name: '丈量費', amount: 3000, requestedAt: '2026-11-20T02:00:00Z', paidAt: '2026-11-21T02:00:00Z', paidAmount: 3000, receiptNo: '', status: 'paid', shareToken: '', adjustments: [] }],
         repairs: [],
+        todos: [],
         selections: [
           {
             id: 1,

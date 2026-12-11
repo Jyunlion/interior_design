@@ -6,6 +6,7 @@ import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
 import { runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
+import ClientTodos from './ClientTodos.tsx'
 import DocumentList from './DocumentList.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
@@ -17,6 +18,7 @@ function ProgressView({ token, progress, onUpdated }: ProgressViewProps) {
   const shownStatus = (status: string) => (status === 'overdue' ? 'requested' : status)
   return (
     <section className="stack">
+      <ClientTodos todos={progress.todos} />
       <RepairSection token={token} repairs={progress.repairs} canRepair={progress.canRepair} onUpdated={onUpdated} />
       {progress.upcoming.length > 0 && (
         <>

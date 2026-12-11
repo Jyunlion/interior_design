@@ -1573,6 +1573,23 @@ details > summary {
   touch-action: none;
 }
 
+.client-todos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.client-todos h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.client-todos .group {
+  border-left: 4px solid var(--tape);
+}
+
 .site-rules h2 {
   margin: 0 0 4px;
 }

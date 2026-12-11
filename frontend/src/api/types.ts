@@ -283,6 +283,18 @@ export type DocumentUpload = {
 
 export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew'
 
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'selections' | 'meeting' | 'acceptance'
+
+export type ClientTodo = {
+  kind: ClientTodoKind
+  title: string
+  amount?: number
+  dueOn?: string
+  overdue: boolean
+  count?: number
+  token?: string
+}
+
 export type ShareView = {
   kind: ShareKind
   case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string }
@@ -302,6 +314,7 @@ export type ShareView = {
     canRepair: boolean
     repairs: RepairRequest[]
     documents: CaseDocument[]
+    todos: ClientTodo[]
   }
   acceptance?: {
     items: PunchItem[]
