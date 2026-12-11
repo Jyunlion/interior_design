@@ -70,22 +70,29 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 
-  it('lets the designer take the dates a crew asked for', async () => {
+  it('lets the designer take the dates a crew asked for and reply on LINE', async () => {
     const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2026-12-18', endsOn: '2026-12-20', reason: '前一場延誤' }
     const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule }
+    const moved = { ...pending, startsOn: '2026-12-18', endsOn: '2026-12-20', reschedule: null }
+    const elsewhere = { ...moved, id: 9, caseId: 2, caseName: '林辦公室', startsOn: '2026-12-19', endsOn: '2026-12-19' }
     const posted: string[] = []
+    const scheduleQueries: string[] = []
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         if (init?.method === 'POST') {
           posted.push(url)
-          return Promise.resolve(jsonResponse({ ...pending, reschedule: null }))
+          return Promise.resolve(jsonResponse(url.endsWith('/link') ? { token: 'crewtoken' } : moved))
         }
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
         }
-        return Promise.resolve(jsonResponse(posted.length > 0 ? [{ ...pending, reschedule: null }] : [pending]))
+        if (url.includes('/schedule?from=')) {
+          scheduleQueries.push(url)
+          return Promise.resolve(jsonResponse([pending, elsewhere]))
+        }
+        return Promise.resolve(jsonResponse(posted.length > 0 ? [moved] : [pending]))
       }),
     )
     render(
@@ -96,10 +103,53 @@ describe('ScheduleTab', () => {
     const request = await screen.findByRole('region', { name: '師傅要求改期' })
     expect(request).toHaveTextContent('12/18（五）～12/20（日）')
     expect(request).toHaveTextContent('原因：前一場延誤')
+    expect(await screen.findByRole('alert')).toHaveTextContent('撞期：阿明新日期也排在 林辦公室 12/19（六）')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('陳宅')
+    expect(scheduleQueries[0]).toContain('from=2026-12-18&to=2026-12-20')
     expect(screen.getByRole('button', { name: '維持原日期' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '改成師傅提的日期' }))
-    await vi.waitFor(() => expect(posted).toEqual(['/api/schedule/4/reschedule/accept']))
+    await vi.waitFor(() => expect(posted).toEqual(['/api/schedule/4/reschedule/accept', '/api/schedule/4/link']))
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: '師傅要求改期' })).toBeNull())
+    expect(screen.getByText('已改日期，回覆師傅')).toBeInTheDocument()
+    const line = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    expect(line).toContain('阿明，好，改到 12/18（五）～12/20（日），請再按連結確認')
+    expect(line).toContain('/s/crewtoken')
+    expect(screen.queryByRole('button', { name: '傳給師傅' })).toBeNull()
+  })
+
+  it('replies with the kept dates when the designer dismisses a reschedule', async () => {
+    const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2099-12-18', endsOn: '2099-12-20', reason: '前一場延誤' }
+    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule }
+    const kept = { ...pending, reschedule: null }
+    const posted: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posted.push(url)
+          return Promise.resolve(jsonResponse(url.endsWith('/link') ? { token: 'crewtoken' } : kept))
+        }
+        if (url.endsWith('/crews')) {
+          return Promise.resolve(jsonResponse(crews))
+        }
+        if (url.includes('/schedule?from=')) {
+          return Promise.resolve(jsonResponse([pending]))
+        }
+        return Promise.resolve(jsonResponse(posted.length > 0 ? [kept] : [pending]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('region', { name: '師傅要求改期' })
+    fireEvent.click(screen.getByRole('button', { name: '維持原日期' }))
+    await vi.waitFor(() => expect(posted).toEqual(['/api/schedule/4/reschedule/dismiss', '/api/schedule/4/link']))
+    expect(await screen.findByText('已維持原日期，回覆師傅')).toBeInTheDocument()
+    const line = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    expect(line).toContain('阿明，抱歉這次維持原日期 12/14（一）～12/16（三）')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
-
