@@ -36,6 +36,7 @@ import type {
   Quote,
   QuoteSource,
   ReceivablesOverview,
+  MonthlyReport,
   ShareView,
   Selection,
   SelectionInput,
@@ -97,6 +98,7 @@ export const api = {
 
   listActivity: () => request<Activity[]>('GET', '/activity'),
   receivables: () => request<ReceivablesOverview>('GET', '/receivables'),
+  monthlyReport: (month: string) => request<MonthlyReport>('GET', `/reports/monthly?month=${encodeURIComponent(month)}`),
   backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
   getStudio: () => request<Studio>('GET', '/studio'),
   saveStudio: (studio: Studio) => request<Studio>('PUT', '/studio', studio),

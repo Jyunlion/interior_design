@@ -1,0 +1,117 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { MonthlyReport } from '../api/types.ts'
+import MonthlyReportPage from './MonthlyReportPage.tsx'
+
+const report: MonthlyReport = {
+  month: '2026-11',
+  from: '2026-11-01',
+  to: '2026-11-30',
+  asOf: '2026-11-30',
+  studio: {
+    name: '木作設計',
+    phone: '0912-345-678',
+    lineId: '',
+    taxId: '12345678',
+    address: '台北市信義區',
+    bankName: '',
+    bankAccount: '',
+    accountName: '',
+    targetMarginPercent: 20,
+  },
+  received: 300000,
+  spent: 80000,
+  net: 220000,
+  unpaid: 30000,
+  outstanding: 400000,
+  overdue: 400000,
+  retentionDue: 50000,
+  collections: [
+    { milestoneId: 1, caseId: 1, caseName: '王宅', clientName: '王先生', name: '第 1 期', paidOn: '2026-11-30', paidAmount: 300000, receiptNo: 'AB-11111111' },
+  ],
+  expenses: [
+    { expenseId: 1, caseId: 1, caseName: '王宅', spentOn: '2026-11-03', payee: '阿明', trade: '水電', amount: 80000, paid: true },
+    { expenseId: 2, caseId: 1, caseName: '王宅', spentOn: '2026-11-29', payee: '冠軍建材', trade: '', amount: 30000, paid: false },
+  ],
+  payees: [{ payee: '阿明', trade: '水電', amount: 80000, count: 1 }],
+  cases: [{ caseId: 1, caseName: '王宅', received: 300000, spent: 80000, net: 220000 }],
+  receivables: [
+    { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-11-01T02:00:00Z', daysOutstanding: 29, status: 'overdue' },
+  ],
+  retention: [{ milestoneId: 3, caseId: 2, caseName: '林宅', name: '保留款', amount: 50000, retentionMonths: 6, dueOn: '2026-11-20' }],
+}
+
+function CurrentLocation() {
+  const location = useLocation()
+  return <p data-testid="location">{location.pathname + location.search}</p>
+}
+
+function renderPage(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route
+          path="/money/report"
+          element={
+            <>
+              <MonthlyReportPage />
+              <CurrentLocation />
+            </>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('MonthlyReportPage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('shows the month totals, receipts, cash margin and receivables', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } })))
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage('/money/report?month=2026-11')
+
+    expect(await screen.findByRole('heading', { name: '2026 年 11 月 收支月報' })).toBeInTheDocument()
+    expect(String(fetchMock.mock.calls[0][0 as never])).toBe('/api/reports/monthly?month=2026-11')
+    expect(screen.getByText('木作設計')).toBeInTheDocument()
+    expect(screen.getByText(/電話 0912-345-678.*統編 12345678/)).toBeInTheDocument()
+    const summary = screen.getByLabelText('月報摘要')
+    expect(within(summary).getByText('NT$ 220,000')).toBeInTheDocument()
+    expect(within(summary).getByText(/其中逾期/)).toBeInTheDocument()
+    expect(within(screen.getByLabelText('收款明細')).getByText('AB-11111111')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('支出明細')).getByText('未付')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('期末應收')).getByText('逾期，29 天')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('保留款可請款')).getByText('林宅・保留款')).toBeInTheDocument()
+  })
+
+  it('defaults to the current Taipei month and switches months in the URL', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T16:30:00Z'))
+    const fetchMock = vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(new Response(JSON.stringify({ ...report, month: String(input).slice(-7) }), { headers: { 'Content-Type': 'application/json' } })),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage('/money/report')
+
+    expect(await screen.findByRole('heading', { name: '2026 年 12 月 收支月報' })).toBeInTheDocument()
+    expect(screen.getByLabelText('月份')).toHaveAttribute('max', '2026-12')
+    fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-10' } })
+    expect(await screen.findByRole('heading', { name: '2026 年 10 月 收支月報' })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/money/report?month=2026-10')
+  })
+
+  it('prints the page', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } }))))
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    renderPage('/money/report?month=2026-11')
+    await screen.findByRole('heading', { name: '2026 年 11 月 收支月報' })
+    fireEvent.click(screen.getByRole('button', { name: '列印／存 PDF' }))
+    expect(print).toHaveBeenCalled()
+  })
+})

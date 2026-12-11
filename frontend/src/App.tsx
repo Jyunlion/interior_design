@@ -7,6 +7,7 @@ import CaseListPage from './pages/CaseListPage.tsx'
 import CatalogPage from './pages/CatalogPage.tsx'
 import SchedulePage from './pages/SchedulePage.tsx'
 import ReceivablesPage from './pages/ReceivablesPage.tsx'
+import MonthlyReportPage from './pages/MonthlyReportPage.tsx'
 import StudioPage from './pages/StudioPage.tsx'
 import ChangeOrderPage from './pages/ChangeOrderPage.tsx'
 import LineChatPage from './pages/LineChatPage.tsx'
@@ -35,6 +36,7 @@ function App() {
           <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/money" element={<ReceivablesPage />} />
+          <Route path="/money/report" element={<MonthlyReportPage />} />
           <Route path="/schedule" element={<SchedulePage />} />
           <Route path="/studio" element={<StudioPage />} />
         </Route>
