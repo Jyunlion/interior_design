@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMilestone, Payments, TransferReport } from '../../api/types.ts'
+import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMilestone, Payments, Quote, TransferReport } from '../../api/types.ts'
 import { billingReadyLabel, billingReadyMilestones, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import { amountOfPercent, parsePercent, percentOf, percentText, type SplitPreset, splitByPercents, splitPresets, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { paymentBalanceText, paymentMessage, paymentShortfall, receiptMessage, transferReportSummary } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -20,10 +21,30 @@ import TapeMeasure from '../TapeMeasure.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
 
-type DraftMilestone = { name: string; amount: string }
+type DraftMilestone = { name: string; amount: string; percent?: string }
 
 function toDrafts(inputs: MilestoneInput[]): DraftMilestone[] {
   return inputs.map((input) => ({ name: input.name, amount: String(input.amount) }))
+}
+
+function confirmedTerms(quotes: unknown): string {
+  if (!Array.isArray(quotes)) {
+    return ''
+  }
+  const confirmed = (quotes as Quote[]).filter((quote) => quote.status === 'confirmed').sort((a, b) => b.version - a.version)
+  return confirmed[0]?.terms ?? ''
+}
+
+function presetMatches(preset: SplitPreset, drafts: DraftMilestone[], total: number): boolean {
+  const split = splitByPercents(total, preset.steps)
+  return split.length === drafts.length && split.every((part, index) => part.name === drafts[index].name.trim() && part.amount === parseMoney(drafts[index].amount))
+}
+
+function differenceText(difference: number): string {
+  if (difference === 0) {
+    return '剛好等於合約'
+  }
+  return difference > 0 ? `還差 ${formatMoney(difference)}` : `超過 ${formatMoney(-difference)}`
 }
 
 
@@ -32,6 +53,7 @@ const requestCooldownMs = 800
 function PaymentsTab({ caseData, onChanged }: Props) {
   const [payments, setPayments] = useState<Payments | null>(null)
   const [drafts, setDrafts] = useState<DraftMilestone[]>([])
+  const [quoteTerms, setQuoteTerms] = useState('')
   const [error, setError] = useState('')
   const [requesting, setRequesting] = useState(false)
   const requestingRef = useRef(false)
@@ -54,6 +76,13 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    api
+      .listQuotes(caseData.id)
+      .then((quotes) => setQuoteTerms(confirmedTerms(quotes)))
+      .catch(() => setQuoteTerms(''))
+  }, [caseData.id])
 
   const milestones = payments?.milestones ?? []
   const billingStarted = milestones.some((m) => m.requestedAt !== null)
@@ -112,6 +141,23 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     setDrafts(drafts.map((d, i) => (i === index ? { ...d, ...patch } : d)))
   }
 
+  function updateDraftPercent(index: number, text: string) {
+    const percent = parsePercent(text)
+    const patch: Partial<DraftMilestone> = { percent: text }
+    if (percent !== null) {
+      patch.amount = String(amountOfPercent(caseData.summary.contractTotal, percent))
+    }
+    updateDraft(index, patch)
+  }
+
+  function draftPercentValue(draft: DraftMilestone): string {
+    if (draft.percent !== undefined) {
+      return draft.percent
+    }
+    const percent = percentOf(parseMoney(draft.amount) ?? 0, caseData.summary.contractTotal)
+    return percent === null ? '' : String(percent)
+  }
+
   function removeDraft(index: number) {
     setDrafts(drafts.filter((_, i) => i !== index))
   }
@@ -122,6 +168,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     updateDraft(last, { amount: String(caseData.summary.contractTotal - othersTotal) })
   }
 
+  const contractTotal = caseData.summary.contractTotal
+  const termsWarning = termsMismatchWarning(quoteTerms, drafts.map((d) => parseMoney(d.amount) ?? 0), contractTotal)
   const balanceTarget = caseData.summary.contractTotal - drafts.slice(0, -1).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
 
   return (
@@ -163,20 +211,61 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {payments && !billingStarted && (milestones.length > 0 || caseData.summary.contractTotal > 0) && (
         <details className="card stack" open={milestones.length === 0}>
           <summary>{milestones.length === 0 ? '設定付款節點' : '調整付款節點'}</summary>
-          <p className="hint">預設比例參考內政部定型化契約草案：開工前、完成 1/3、2/3、完工各 20%，驗收 15%，保固金 5%。</p>
+          <p className="hint">點常用分期，金額依合約 {formatMoney(contractTotal)} 計算，尾數算在最後一期。6 期比例參考內政部定型化契約草案。</p>
+          <div className="chip-row" role="group" aria-label="常用分期">
+            {splitPresets.map((preset) => {
+              const active = presetMatches(preset, drafts, contractTotal)
+              return (
+                <button
+                  key={preset.key}
+                  type="button"
+                  className={active ? 'chip-link chip-link--active' : 'chip-link'}
+                  aria-pressed={active}
+                  onClick={() => setDrafts(toDrafts(splitByPercents(contractTotal, preset.steps)))}
+                >
+                  {preset.label}
+                </button>
+              )
+            })}
+          </div>
+          {termsWarning && (
+            <p className="notice notice--warning" role="status">
+              {termsWarning}
+            </p>
+          )}
           {drafts.map((draft, index) => (
-            <div className="milestone-draft" key={index}>
-              <input className="input" aria-label={`第 ${index + 1} 期名稱`} value={draft.name} onChange={(e) => updateDraft(index, { name: e.target.value })} />
-              <input
-                className="input"
-                aria-label={`第 ${index + 1} 期金額`}
-                inputMode="numeric"
-                value={draft.amount}
-                onChange={(e) => updateDraft(index, { amount: e.target.value })}
-              />
+            <div className="milestone-split" role="group" aria-label={`第 ${index + 1} 期`} key={index}>
+              <p className="milestone-split__title">
+                第 {index + 1} 期 <span className="muted">{percentText(parseMoney(draft.amount) ?? 0, contractTotal)}</span>
+              </p>
+              <label className="field milestone-split__name">
+                期別名稱
+                <input className="input" aria-label={`第 ${index + 1} 期名稱`} value={draft.name} onChange={(e) => updateDraft(index, { name: e.target.value })} />
+              </label>
+              <label className="field">
+                比例 %
+                <input
+                  className="input"
+                  aria-label={`第 ${index + 1} 期比例`}
+                  inputMode="decimal"
+                  value={draftPercentValue(draft)}
+                  onChange={(e) => updateDraftPercent(index, e.target.value)}
+                  onBlur={() => updateDraft(index, { percent: undefined })}
+                />
+              </label>
+              <label className="field">
+                金額
+                <input
+                  className="input"
+                  aria-label={`第 ${index + 1} 期金額`}
+                  inputMode="numeric"
+                  value={draft.amount}
+                  onChange={(e) => updateDraft(index, { amount: e.target.value, percent: undefined })}
+                />
+              </label>
               <button
                 type="button"
-                className="button button--danger-text button--small"
+                className="button button--danger-text button--small field-action"
                 aria-label={`刪除第 ${index + 1} 期`}
                 disabled={drafts.length <= 1}
                 onClick={() => removeDraft(index)}
@@ -185,15 +274,12 @@ function PaymentsTab({ caseData, onChanged }: Props) {
               </button>
             </div>
           ))}
-          <p className={draftTotal === caseData.summary.contractTotal ? 'muted' : 'text-warning'}>
-            合計 {formatMoney(draftTotal)}／合約 {formatMoney(caseData.summary.contractTotal)}
+          <p className={draftTotal === contractTotal ? 'muted' : 'text-warning'}>
+            合計 {formatMoney(draftTotal)}／合約 {formatMoney(contractTotal)}，{differenceText(contractTotal - draftTotal)}
           </p>
           <div className="button-row">
             <button type="button" className="button button--secondary button--small" onClick={() => setDrafts([...drafts, { name: '', amount: '0' }])}>
               新增一期
-            </button>
-            <button type="button" className="button button--secondary button--small" onClick={() => payments && setDrafts(toDrafts(payments.suggested))}>
-              依合約金額重算
             </button>
             {drafts.length > 0 && draftTotal !== caseData.summary.contractTotal && balanceTarget >= 0 && (
               <button type="button" className="button button--secondary button--small" onClick={balanceLastDraft}>
