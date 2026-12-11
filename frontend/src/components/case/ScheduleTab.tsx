@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -23,6 +23,7 @@ import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts
 import { addDays, crewMessage, formatDayRange, rescheduleReply } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import NextTradeNotify from '../NextTradeNotify.tsx'
 import ShareActions from '../ShareActions.tsx'
 
 function emptyInput(): CrewAssignmentInput {
@@ -30,7 +31,7 @@ function emptyInput(): CrewAssignmentInput {
 }
 
 function ScheduleTab({ caseData }: { caseData: Case }) {
-  const [assignments, setAssignments] = useState<CrewAssignment[] | null>(null)
+  const [assignments, setAssignments] = useState<CaseCrewAssignment[] | null>(null)
   const [pastCrews, setPastCrews] = useState<Crew[]>([])
   const [contacts, setContacts] = useState<CrewContact[]>([])
   const [error, setError] = useState('')
@@ -318,7 +319,7 @@ function DirectoryOffer({ contact, onAdded, onDismiss }: OfferProps) {
 }
 
 type RowProps = {
-  assignment: CrewAssignment
+  assignment: CaseCrewAssignment
   crews: Crew[]
   contacts: CrewContact[]
   past: boolean
@@ -423,6 +424,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, save, findOpen 
           刪除
         </button>
       </div>
+      {assignment.nextTrade && <NextTradeNotify caseName={assignment.caseName} notice={assignment.nextTrade} />}
       {reply && (
         <ShareActions
           token={reply.token}

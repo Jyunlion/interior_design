@@ -547,6 +547,19 @@ export type CrewAssignment = CrewAssignmentInput & {
   reschedule: CrewRescheduleRequest | null
 }
 
+export type NextTradeNotice = {
+  assignmentId: number
+  trade: string
+  crewName: string
+  startsOn: string
+  doneTrade: string
+  doneOn: string
+}
+
+export type CaseCrewAssignment = CrewAssignment & {
+  nextTrade: NextTradeNotice | null
+}
+
 export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_reschedule' | 'client_request'
 
 export type Activity = {
@@ -557,6 +570,7 @@ export type Activity = {
   by: string
   at: string
   detail: string
+  nextTrade: NextTradeNotice | null
 }
 
 export type Receivable = {

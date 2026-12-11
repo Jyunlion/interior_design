@@ -235,4 +235,44 @@ describe('ScheduleTab', () => {
     expect(line).toContain('阿明，抱歉這次維持原日期 12/14（一）～12/16（三）')
     expect(screen.queryByRole('alert')).toBeNull()
   })
+
+  it('offers to notify the next trade on a row the crew reported done', async () => {
+    const base = { caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneNote: '', photoIds: [], reschedule: null }
+    const plumbing = {
+      ...base,
+      id: 4,
+      trade: '水電',
+      crewName: '阿德',
+      startsOn: '2026-12-08',
+      endsOn: '2026-12-10',
+      doneAt: '2026-12-10T03:00:00Z',
+      doneBy: '阿德',
+      nextTrade: { assignmentId: 5, trade: '木作', crewName: '', startsOn: '2026-12-12', doneTrade: '水電', doneOn: '2026-12-10' },
+    }
+    const carpentry = { ...base, id: 5, trade: '木作', crewName: '', startsOn: '2026-12-12', endsOn: '2026-12-16', doneAt: null, doneBy: '', nextTrade: null }
+    const posted: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posted.push(url)
+          return Promise.resolve(jsonResponse({ token: 'nexttoken' }))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/7/schedule') ? [plumbing, carpentry] : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '通知下一個工種：木作' }))
+    await vi.waitFor(() => expect(posted).toEqual(['/api/schedule/5/link']))
+    expect(await screen.findByText('傳給下一個工種：木作')).toBeInTheDocument()
+    const line = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    expect(line).toContain('師傅您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：')
+    expect(line).toContain('/s/nexttoken')
+    expect(screen.queryAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(0)
+  })
 })

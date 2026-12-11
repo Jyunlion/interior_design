@@ -2223,6 +2223,17 @@ details > summary {
   flex-shrink: 0;
 }
 
+.activity-next {
+  padding: 0 16px 12px;
+}
+
+.next-trade {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .cash-in {
   color: var(--ok);
   white-space: nowrap;

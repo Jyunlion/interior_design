@@ -34,15 +34,7 @@ func crewNeighbors(self store.CrewAssignment, schedule []store.CrewAssignment) [
 		}
 		nearby = append(nearby, other)
 	}
-	sort.SliceStable(nearby, func(i, j int) bool {
-		if nearby[i].StartsOn != nearby[j].StartsOn {
-			return nearby[i].StartsOn < nearby[j].StartsOn
-		}
-		if nearby[i].EndsOn != nearby[j].EndsOn {
-			return nearby[i].EndsOn < nearby[j].EndsOn
-		}
-		return nearby[i].ID < nearby[j].ID
-	})
+	sort.SliceStable(nearby, func(i, j int) bool { return scheduledBefore(nearby[i], nearby[j]) })
 	previous := previousTradeIndex(self, nearby)
 	neighbors := make([]shareCrewNeighbor, len(nearby))
 	for i, other := range nearby {
@@ -65,6 +57,48 @@ func previousTradeIndex(self store.CrewAssignment, nearby []store.CrewAssignment
 		}
 	}
 	return best
+}
+
+func scheduledBefore(a, b store.CrewAssignment) bool {
+	if a.StartsOn != b.StartsOn {
+		return a.StartsOn < b.StartsOn
+	}
+	if a.EndsOn != b.EndsOn {
+		return a.EndsOn < b.EndsOn
+	}
+	return a.ID < b.ID
+}
+
+type nextTradeNotice struct {
+	AssignmentID int64  `json:"assignmentId"`
+	Trade        string `json:"trade"`
+	CrewName     string `json:"crewName"`
+	StartsOn     string `json:"startsOn"`
+	DoneTrade    string `json:"doneTrade"`
+	DoneOn       string `json:"doneOn"`
+}
+
+func nextTrade(done store.CrewAssignment, schedule []store.CrewAssignment) *nextTradeNotice {
+	if done.DoneAt == nil {
+		return nil
+	}
+	var next *store.CrewAssignment
+	for i, other := range schedule {
+		if other.ID == done.ID || other.CaseID != done.CaseID || other.DoneAt != nil ||
+			other.StartsOn < done.EndsOn || other.EndsOn <= done.EndsOn {
+			continue
+		}
+		if next == nil || scheduledBefore(other, *next) {
+			next = &schedule[i]
+		}
+	}
+	if next == nil {
+		return nil
+	}
+	return &nextTradeNotice{
+		AssignmentID: next.ID, Trade: next.Trade, CrewName: next.CrewName, StartsOn: next.StartsOn,
+		DoneTrade: done.Trade, DoneOn: done.DoneAt.In(taipei).Format(time.DateOnly),
+	}
 }
 
 func neighborStatus(assignment store.CrewAssignment) crewNeighborStatus {

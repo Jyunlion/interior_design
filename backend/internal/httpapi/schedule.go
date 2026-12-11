@@ -35,7 +35,20 @@ func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assignments, err := a.store.ListCaseSchedule(r.Context(), id)
-	respond(w, http.StatusOK, assignments, err)
+	respond(w, http.StatusOK, withNextTrades(assignments), err)
+}
+
+type caseCrewAssignment struct {
+	store.CrewAssignment
+	NextTrade *nextTradeNotice `json:"nextTrade"`
+}
+
+func withNextTrades(assignments []store.CrewAssignment) []caseCrewAssignment {
+	entries := make([]caseCrewAssignment, len(assignments))
+	for i, assignment := range assignments {
+		entries[i] = caseCrewAssignment{CrewAssignment: assignment, NextTrade: nextTrade(assignment, assignments)}
+	}
+	return entries
 }
 
 func (a *api) createCrewAssignment(w http.ResponseWriter, r *http.Request) {

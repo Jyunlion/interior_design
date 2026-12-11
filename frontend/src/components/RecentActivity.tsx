@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { Activity, ActivityKind } from '../api/types.ts'
 import { formatDateTime } from '../lib/format.ts'
+import NextTradeNotify from './NextTradeNotify.tsx'
 
 const verbs: Record<ActivityKind, string> = {
   quote_confirmed: '確認了',
@@ -67,6 +68,11 @@ function RecentActivity() {
                 ›
               </span>
             </Link>
+            {activity.nextTrade && (
+              <div className="activity-next">
+                <NextTradeNotify caseName={activity.caseName} notice={activity.nextTrade} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
