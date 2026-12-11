@@ -1,6 +1,24 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
+
+const retentionNameMarker = "保固"
+
+func RetentionLikeMilestone(name string, retentionMonths int) bool {
+	return retentionMonths > 0 || strings.Contains(name, retentionNameMarker)
+}
+
+func ScheduleSpread(startOn, finishOn string, count int) ([]time.Time, bool) {
+	start, startErr := time.Parse(time.DateOnly, startOn)
+	finish, finishErr := time.Parse(time.DateOnly, finishOn)
+	if startErr != nil || finishErr != nil || finish.Before(start) || count == 0 {
+		return nil, false
+	}
+	return SpreadDays(start, finish, count), true
+}
 
 func WeekStart(day time.Time) time.Time {
 	sinceMonday := (int(day.Weekday()) + 6) % 7

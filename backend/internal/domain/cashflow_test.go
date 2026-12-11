@@ -62,3 +62,20 @@ func TestSplitByWeightsKeepsTheTotal(t *testing.T) {
 		}
 	}
 }
+
+func TestScheduleSpreadNeedsValidPlannedDates(t *testing.T) {
+	if days, ok := ScheduleSpread("2026-12-01", "2026-12-31", 4); !ok || days[3].Format(time.DateOnly) != "2026-12-31" {
+		t.Fatalf("ScheduleSpread = %v %t", days, ok)
+	}
+	for _, dates := range [][2]string{{"", "2026-12-31"}, {"2026-12-01", ""}, {"2026-12-31", "2026-12-01"}} {
+		if _, ok := ScheduleSpread(dates[0], dates[1], 3); ok {
+			t.Fatalf("ScheduleSpread(%q, %q) should not be scheduled", dates[0], dates[1])
+		}
+	}
+	if _, ok := ScheduleSpread("2026-12-01", "2026-12-31", 0); ok {
+		t.Fatal("ScheduleSpread with no milestones should not be scheduled")
+	}
+	if !RetentionLikeMilestone("保固金", 0) || !RetentionLikeMilestone("尾款", 12) || RetentionLikeMilestone("尾款", 0) {
+		t.Fatal("RetentionLikeMilestone mismatch")
+	}
+}

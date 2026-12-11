@@ -15,7 +15,6 @@ const (
 	DefaultCashFlowDays = 60
 	minCashFlowDays     = 14
 	maxCashFlowDays     = 120
-	retentionNameMarker = "保固"
 )
 
 type CashFlowDirection string
@@ -239,7 +238,7 @@ type plannedMilestone struct {
 }
 
 func (m plannedMilestone) isRetention() bool {
-	return m.retentionMonths > 0 || strings.Contains(m.name, retentionNameMarker)
+	return domain.RetentionLikeMilestone(m.name, m.retentionMonths)
 }
 
 func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, window cashFlowWindow, flow *CashFlow) ([]CashFlowItem, error) {
@@ -290,13 +289,7 @@ func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, f
 	if len(plan) == 0 {
 		return nil
 	}
-	start, startErr := time.Parse(time.DateOnly, plan[0].startOn)
-	finish, finishErr := time.Parse(time.DateOnly, plan[0].finishOn)
-	scheduled := startErr == nil && finishErr == nil && !finish.Before(start)
-	var days []time.Time
-	if scheduled {
-		days = domain.SpreadDays(start, finish, len(plan))
-	}
+	days, scheduled := domain.ScheduleSpread(plan[0].startOn, plan[0].finishOn, len(plan))
 	items := []CashFlowItem{}
 	for i, m := range plan {
 		if m.billed || m.readyOn != "" {
