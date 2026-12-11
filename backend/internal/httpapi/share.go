@@ -93,6 +93,7 @@ type shareView struct {
 	Meeting     *store.MeetingNote      `json:"meeting,omitempty"`
 	Crew        *shareCrew              `json:"crew,omitempty"`
 	Settlement  *store.SettlementRecord `json:"settlement,omitempty"`
+	Punch       *sharePunch             `json:"punch,omitempty"`
 }
 
 type shareCrew struct {
@@ -113,6 +114,7 @@ type shareCrew struct {
 	Reschedule  *store.CrewRescheduleRequest `json:"reschedule"`
 	Neighbors   []shareCrewNeighbor          `json:"neighbors"`
 	Work        store.CrewWork               `json:"work"`
+	PunchItems  []sharePunchItem             `json:"punchItems"`
 }
 
 type shareContract struct {
@@ -256,6 +258,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareAcceptance:
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
+		for index := range items {
+			items[index] = items[index].WithoutFixReport()
+		}
 		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned}
 		return view, err
 	case store.ShareSelections:
@@ -277,6 +282,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareSettlement:
 		record, err := a.store.GetSettlement(ctx, link.TargetID)
 		view.Settlement = shareSettlement(record)
+		return view, err
+	case store.SharePunch:
+		view.Case.ClientName = ""
+		view.Punch, err = a.buildPunch(ctx, link)
 		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
@@ -300,11 +309,15 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	punchItems, err := a.sharePunchItems(ctx, store.PunchScope{CaseID: assignment.CaseID, Trade: assignment.Trade})
+	if err != nil {
+		return nil, err
+	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
-		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work,
+		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 	}, nil
 }
 

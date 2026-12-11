@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
-import type { Case, PunchItem, PunchItemInput } from '../../api/types.ts'
+import type { Case, PunchDispatch, PunchItem, PunchItemInput } from '../../api/types.ts'
 import { acceptanceMessage } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
-import { openItemsByTrade, punchMessage } from '../../lib/punch.ts'
-import { lineShareUrl } from '../../lib/share.ts'
+import { awaitingConfirmation, openItemsByTrade, punchMessage, type TradeGroup } from '../../lib/punch.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -19,6 +18,7 @@ function PunchTab({ caseData, onChanged }: Props) {
   const [items, setItems] = useState<PunchItem[]>([])
   const [loaded, setLoaded] = useState(false)
   const [linkToken, setLinkToken] = useState('')
+  const [dispatched, setDispatched] = useState<{ group: TradeGroup; dispatch: PunchDispatch } | null>(null)
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
@@ -56,13 +56,24 @@ function PunchTab({ caseData, onChanged }: Props) {
     }
   }
 
+  async function handleDispatch(group: TradeGroup) {
+    try {
+      setDispatched({ group, dispatch: await api.dispatchPunchTrade(caseData.id, group.tradeKey) })
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
   const openCount = items.filter((item) => item.status === 'open').length
   const tradeGroups = openItemsByTrade(items)
+  const waiting = awaitingConfirmation(items).length
 
   return (
     <section className="stack">
       <ErrorText message={error} />
       <CaseRepairs caseData={caseData} onChanged={onChanged} />
+      {waiting > 0 && <p className="notice notice--warning">師傅回報 {waiting} 項已改善，請到現場確認後按「確認已改善」。</p>}
       {caseData.acceptedAt ? (
         <>
           <p className="notice">
@@ -93,21 +104,23 @@ function PunchTab({ caseData, onChanged }: Props) {
       )}
       {tradeGroups.length > 0 && (
         <div className="stack">
-          <p className="hint">依工種把待改善的項目傳給負責師傅：</p>
+          <p className="hint">依工種把待改善的項目傳給負責師傅，師傅改好會在連結上拍照回報：</p>
           <div className="button-row">
             {tradeGroups.map((group) => (
-              <a
-                key={group.trade}
-                className="button button--line button--small"
-                href={lineShareUrl(punchMessage(caseData.name, caseData.address, group))}
-                target="_blank"
-                rel="noreferrer"
-              >
-                傳給{group.trade === '其他' ? '師傅' : `${group.trade}師傅`}（{group.items.length}）
-              </a>
+              <button key={group.tradeKey} type="button" className="button button--line button--small" onClick={() => handleDispatch(group)}>
+                傳給{group.tradeKey ? `${group.trade}師傅` : '師傅'}（{group.items.length}）
+              </button>
             ))}
           </div>
         </div>
+      )}
+      {dispatched && (
+        <ShareActions
+          token={dispatched.dispatch.token}
+          title={`傳給${dispatched.dispatch.crewName || (dispatched.group.tradeKey ? `${dispatched.group.trade}師傅` : '師傅')}`}
+          message={punchMessage(caseData.name, caseData.address, dispatched.group, dispatched.dispatch.crewName)}
+          previewLabel="預覽師傅畫面"
+        />
       )}
       <PunchForm
         caseId={caseData.id}
@@ -189,6 +202,8 @@ type RowProps = {
 function PunchRow({ caseId, item, run }: RowProps) {
   const [editing, setEditing] = useState(false)
   const fixed = item.status === 'fixed'
+  const report = item.fixReport
+  const reported = !fixed && report
 
   if (editing) {
     return (
@@ -211,7 +226,9 @@ function PunchRow({ caseId, item, run }: RowProps) {
     <li className={`group__item punch-item${fixed ? ' punch-item--fixed' : ''}`}>
       <div className="row">
         <span className="group__title">{[item.location, item.trade].filter(Boolean).join('・') || '未填位置'}</span>
-        <span className={`badge ${fixed ? 'badge--paid' : 'badge--warning'}`}>{fixed ? '已改善' : '待改善'}</span>
+        <span className={`badge ${fixed ? 'badge--paid' : reported ? 'badge--replied' : 'badge--warning'}`}>
+          {fixed ? '已改善' : reported ? '師傅回報已改善，待確認' : '待改善'}
+        </span>
       </div>
       <p className="pre-wrap punch-item__text">{item.description}</p>
       {item.photoIds.length > 0 && (
@@ -223,6 +240,22 @@ function PunchRow({ caseId, item, run }: RowProps) {
           ))}
         </div>
       )}
+      {report && (
+        <div className="stack">
+          <p className="hint">
+            {report.by} 於 {formatDateTime(report.at)} 回報已改善{report.note && `：${report.note}`}
+          </p>
+          {report.photoIds.length > 0 && (
+            <div className="photo-grid">
+              {report.photoIds.map((id) => (
+                <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+                  <img src={thumbUrl(photoUrl(id))} alt={`${item.location} 改善後照片`} loading="lazy" />
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {fixed && item.fixedAt && <p className="hint">{formatDate(item.fixedAt)} 改善完成</p>}
       <div className="button-row">
         <button
@@ -230,8 +263,13 @@ function PunchRow({ caseId, item, run }: RowProps) {
           className={`button button--small ${fixed ? 'button--secondary' : 'button--primary'}`}
           onClick={() => run(() => api.setPunchItemFixed(item.id, !fixed))}
         >
-          {fixed ? '重新列為待改善' : '已改善'}
+          {fixed ? '重新列為待改善' : reported ? '確認已改善' : '已改善'}
         </button>
+        {reported && (
+          <button type="button" className="button button--secondary button--small" onClick={() => run(() => api.setPunchItemFixed(item.id, false))}>
+            退回請師傅再修
+          </button>
+        )}
         <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
           編輯
         </button>

@@ -322,7 +322,32 @@ export type PunchItem = PunchItemInput & {
   status: PunchStatus
   createdAt: string
   fixedAt: string | null
+  fixReport?: PunchFixReport | null
 }
+
+export type PunchFixReport = {
+  by: string
+  note: string
+  at: string
+  photoIds: number[]
+}
+
+export type PunchDispatchInput = { trade: string }
+
+export type PunchDispatch = { kind: ShareKind; token: string; trade: string; crewName: string }
+
+export type PunchFixInput = { name: string; note: string; photoIds: number[] }
+
+export type SharePunchItem = {
+  id: number
+  location: string
+  description: string
+  photoIds: number[]
+  fixReport: PunchFixReport | null
+  createdAt: string
+}
+
+export type SharePunch = { trade: string; crewName: string; items: SharePunchItem[] }
 
 export type LinkOpen = {
   kind: ShareKind
@@ -377,7 +402,7 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch'
 
 export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement'
 
@@ -440,6 +465,7 @@ export type ShareView = {
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
   settlement?: SettlementRecord
+  punch?: SharePunch
 }
 
 export type ShareCrew = {
@@ -460,6 +486,7 @@ export type ShareCrew = {
   reschedule: CrewRescheduleRequest | null
   neighbors: CrewNeighbor[]
   work: CrewWork
+  punchItems?: SharePunchItem[]
 }
 
 export type CrewWork = {
@@ -705,7 +732,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported'
 
 export type Activity = {
   kind: ActivityKind

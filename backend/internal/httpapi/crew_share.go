@@ -11,6 +11,8 @@ func (a *api) registerCrewShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/done", a.limitShareWrite(a.reportCrewDone))
 	mux.HandleFunc("POST /api/share/{token}/reschedule", a.limitShareWrite(a.requestCrewReschedule))
 	mux.HandleFunc("POST /api/share/{token}/leftover-done", a.limitShareWrite(a.reportCrewLeftoverDone))
+	mux.HandleFunc("POST /api/share/{token}/punch-items/{id}/photos", a.limitShareWrite(a.uploadPunchFixPhoto))
+	mux.HandleFunc("POST /api/share/{token}/punch-items/{id}/fix", a.limitShareWrite(a.reportPunchFix))
 }
 
 func (a *api) crewAssignment(w http.ResponseWriter, r *http.Request) (store.ShareLink, store.CrewAssignment, bool) {

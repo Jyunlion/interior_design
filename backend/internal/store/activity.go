@@ -22,6 +22,7 @@ const (
 	ActivityClientRequest       ActivityKind = "client_request"
 	ActivityTransferReported    ActivityKind = "transfer_reported"
 	ActivityCrewStatementReply  ActivityKind = "crew_statement_reply"
+	ActivityPunchFixReported    ActivityKind = "punch_fix_reported"
 )
 
 type Activity struct {
@@ -106,6 +107,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          sr.replied_by, sr.replied_at, '', sr.crew_contact_id
 		   FROM crew_statement_replies sr
 		   WHERE sr.replied_at > ?
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name,
+		          btrim(p.trade) || '缺失已改善：' || CASE WHEN p.location = '' THEN p.description ELSE p.location END,
+		          p.fix_reported_by, p.fix_reported_at, p.fix_note, p.id
+		   FROM punch_items p JOIN cases c ON c.id = p.case_id
+		   WHERE p.fix_reported_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -121,6 +128,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityClientRequest, since,
 		ActivityTransferReported, since,
 		ActivityCrewStatementReply, CrewStatementOK, since,
+		ActivityPunchFixReported, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

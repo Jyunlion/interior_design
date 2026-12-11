@@ -32,6 +32,7 @@ type Photo struct {
 	SiteLogID     *int64 `json:"siteLogId"`
 	ChangeOrderID *int64 `json:"changeOrderId"`
 	PunchItemID   *int64 `json:"punchItemId"`
+	PunchFixID    *int64 `json:"punchFixItemId"`
 	SelectionID   *int64 `json:"selectionId"`
 	ExpenseID     *int64 `json:"expenseId"`
 	RepairID      *int64 `json:"repairId"`
@@ -51,6 +52,7 @@ const (
 	photoOwnerRepair
 	photoOwnerCrew
 	photoOwnerClientRequest
+	photoOwnerPunchFix
 )
 
 var photoOwnerColumns = map[photoOwner]string{
@@ -62,6 +64,7 @@ var photoOwnerColumns = map[photoOwner]string{
 	photoOwnerRepair:        "repair_request_id",
 	photoOwnerCrew:          "crew_assignment_id",
 	photoOwnerClientRequest: "client_request_id",
+	photoOwnerPunchFix:      "punch_fix_item_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -142,12 +145,12 @@ func readPhoto(data io.Reader) ([]byte, error) {
 
 func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	var photo Photo
-	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID, repairID, crewID sql.NullInt64
+	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID, repairID, crewID, punchFixID sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id, expense_id, repair_request_id,
-		        crew_assignment_id, client_upload FROM photos WHERE id = ?`, id).
+		        crew_assignment_id, client_upload, punch_fix_item_id FROM photos WHERE id = ?`, id).
 		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID, &repairID,
-			&crewID, &photo.ClientUpload)
+			&crewID, &photo.ClientUpload, &punchFixID)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}
@@ -171,6 +174,9 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	}
 	if crewID.Valid {
 		photo.CrewID = &crewID.Int64
+	}
+	if punchFixID.Valid {
+		photo.PunchFixID = &punchFixID.Int64
 	}
 	return photo, nil
 }

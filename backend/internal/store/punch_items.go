@@ -23,15 +23,16 @@ type PunchItemInput struct {
 }
 
 type PunchItem struct {
-	ID          int64       `json:"id"`
-	CaseID      int64       `json:"caseId"`
-	Location    string      `json:"location"`
-	Description string      `json:"description"`
-	Trade       string      `json:"trade"`
-	Status      PunchStatus `json:"status"`
-	CreatedAt   time.Time   `json:"createdAt"`
-	FixedAt     *time.Time  `json:"fixedAt"`
-	PhotoIDs    []int64     `json:"photoIds"`
+	ID          int64           `json:"id"`
+	CaseID      int64           `json:"caseId"`
+	Location    string          `json:"location"`
+	Description string          `json:"description"`
+	Trade       string          `json:"trade"`
+	Status      PunchStatus     `json:"status"`
+	CreatedAt   time.Time       `json:"createdAt"`
+	FixedAt     *time.Time      `json:"fixedAt"`
+	PhotoIDs    []int64         `json:"photoIds"`
+	FixReport   *PunchFixReport `json:"fixReport"`
 }
 
 func (input PunchItemInput) normalized() (PunchItemInput, error) {
@@ -58,6 +59,10 @@ func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[Pun
 	if err != nil {
 		return nil, err
 	}
+	fixPhotos, err := photoIDsByOwner(ctx, s.db, photoOwnerPunchFix, scope)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+punchItemColumns+` FROM punch_items WHERE `+where+` ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, append(args, PunchOpen)...)
 	if err != nil {
@@ -71,6 +76,7 @@ func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[Pun
 			return nil, fmt.Errorf("scan punch item: %w", err)
 		}
 		item.PhotoIDs = nonNilIDs(photos[item.ID])
+		item.withFixPhotos(fixPhotos[item.ID])
 		items.add(item.CaseID, item)
 	}
 	if err := rows.Err(); err != nil {
@@ -79,17 +85,21 @@ func (s *Store) listPunchItems(ctx context.Context, scope caseScope) (byCase[Pun
 	return items, nil
 }
 
-const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at`
+const punchItemColumns = `id, case_id, location, description, trade, status, created_at, fixed_at, fix_reported_at, fix_reported_by, fix_note`
 
 func scanPunchItem(row interface{ Scan(...any) error }) (PunchItem, error) {
 	var item PunchItem
 	var createdAt string
-	var fixedAt sql.NullString
-	if err := row.Scan(&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt); err != nil {
+	var fixedAt, fixReportedAt sql.NullString
+	var fixBy, fixNote string
+	if err := row.Scan(&item.ID, &item.CaseID, &item.Location, &item.Description, &item.Trade, &item.Status, &createdAt, &fixedAt, &fixReportedAt, &fixBy, &fixNote); err != nil {
 		return PunchItem{}, err
 	}
 	item.CreatedAt = mustParseTime(createdAt)
 	item.FixedAt = parseTime(fixedAt)
+	if at := parseTime(fixReportedAt); at != nil {
+		item.FixReport = &PunchFixReport{By: fixBy, Note: fixNote, At: *at, PhotoIDs: []int64{}}
+	}
 	return item, nil
 }
 
@@ -102,6 +112,11 @@ func (s *Store) GetPunchItem(ctx context.Context, id int64) (PunchItem, error) {
 	if err != nil {
 		return PunchItem{}, err
 	}
+	fixPhotos, err := photoIDsFor(ctx, s.db, photoOwnerPunchFix, id)
+	if err != nil {
+		return PunchItem{}, err
+	}
+	item.withFixPhotos(fixPhotos)
 	return item, nil
 }
 
@@ -173,6 +188,8 @@ func (s *Store) SetPunchItemFixed(ctx context.Context, id int64, fixed bool) (Pu
 		status, fixedAt := PunchOpen, sql.NullString{}
 		if fixed {
 			status, fixedAt = PunchFixed, sql.NullString{String: now, Valid: true}
+		} else if err := clearPunchFixReport(ctx, tx, id); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE punch_items SET status = ?, fixed_at = ? WHERE id = ?`, status, fixedAt, id); err != nil {
 			return fmt.Errorf("set punch item status: %w", err)
@@ -192,6 +209,9 @@ func (s *Store) DeletePunchItem(ctx context.Context, id int64) error {
 			return err
 		}
 		if err := detachPunchPhotos(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := detachPunchFixPhotos(ctx, tx, id); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM punch_items WHERE id = ?`, id); err != nil {

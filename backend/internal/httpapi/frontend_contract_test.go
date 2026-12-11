@@ -18,6 +18,8 @@ var frontendInputTypes = map[string]any{
 	"QuoteBundleInput":           store.QuoteBundleInput{},
 	"QuoteBundleNameInput":       store.QuoteBundleNameInput{},
 	"PunchItemInput":             store.PunchItemInput{},
+	"PunchDispatchInput":         store.PunchDispatchInput{},
+	"PunchFixInput":              store.PunchFixInput{},
 	"SelectionInput":             store.SelectionInput{},
 	"ExpenseInput":               store.ExpenseInput{},
 	"AdvanceBillInput":           store.AdvanceBillInput{},
