@@ -5,12 +5,12 @@ import type { ShareView, Studio } from '../../api/types.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
-import TapeMeasure from '../TapeMeasure.tsx'
-import { runningTotals, todayInTaipei } from '../../lib/format.ts'
+import { todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
 import DocumentList from './DocumentList.tsx'
+import PaymentOverview from './PaymentOverview.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -27,7 +27,6 @@ function ProgressView({ token, progress, studio, onUpdated }: ProgressViewProps)
     flushSync(() => setReporting(true))
     document.getElementById('repair-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
-  const shownStatus = (status: string) => (status === 'overdue' ? 'requested' : status)
   return (
     <section className="stack">
       <ClientTodos todos={progress.todos} />
@@ -79,44 +78,7 @@ function ProgressView({ token, progress, studio, onUpdated }: ProgressViewProps)
           <FinishChangeList changes={progress.finishChanges} />
         </>
       )}
-      <h2>付款進度</h2>
-      <TapeMeasure
-        total={progress.summary.contractTotal}
-        filled={progress.summary.paidTotal}
-        label="已付"
-        marks={runningTotals(progress.payments.slice(0, -1).map((payment) => payment.amount))}
-      />
-      <ol className="group timeline">
-        {progress.payments.map((payment) => (
-          <li key={payment.id} className={`timeline__step timeline__step--${payment.status === 'paid' ? 'paid' : 'pending'}`}>
-            <div className="group__item">
-              <div className="row">
-                <span>
-                  {payment.name} <StatusBadge status={shownStatus(payment.status)} />
-                </span>
-                <Money amount={payment.amount} />
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-      {progress.designFees.length > 0 && (
-        <>
-          <h2>設計費</h2>
-          <ul className="group">
-            {progress.designFees.map((fee) => (
-              <li key={fee.id} className="group__item">
-                <div className="row">
-                  <span>
-                    {fee.name} <StatusBadge status={shownStatus(fee.status)} />
-                  </span>
-                  <Money amount={fee.amount} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <PaymentOverview money={progress.money} />
       {progress.changeOrders.length > 0 && (
         <>
           <h2>變更紀錄</h2>

@@ -80,7 +80,7 @@ func NewSettlement(quote SettlementQuote, changes []SettlementChange, milestones
 		}
 	}
 	s.Balance = s.ContractTotal - s.PaidTotal
-	s.RetentionHeld = min(unpaidRetention, max(s.Balance, 0))
+	s.RetentionHeld = HeldRetention(unpaidRetention, s.Balance)
 	s.DueNow = s.Balance - s.RetentionHeld
 	for _, fee := range s.DesignFees {
 		s.DesignFeeTotal += fee.Amount
@@ -88,6 +88,10 @@ func NewSettlement(quote SettlementQuote, changes []SettlementChange, milestones
 	}
 	s.DesignBalance = s.DesignFeeTotal - s.DesignPaidTotal
 	return s.WithAdvances(nil, nil)
+}
+
+func HeldRetention(unpaidRetention, balance int64) int64 {
+	return min(unpaidRetention, max(balance, 0))
 }
 
 func (s Settlement) WithAdvances(advances []SettlementAdvance, requests []SettlementPayment) Settlement {
