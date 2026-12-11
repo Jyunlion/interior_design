@@ -149,6 +149,7 @@ export type PaymentMilestone = {
   amount: number
   requestedAt: string | null
   paidAt: string | null
+  paidRecordedAt: string | null
   paidAmount: number
   receiptNo: string
   status: PaymentStatus
