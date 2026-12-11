@@ -298,7 +298,7 @@
 | 2026-12-11 | #94 師傅回報完工 | [#116](https://github.com/Jyunlion/interior_design/pull/116) | 已合併 |
 | 2026-12-11 | #95 各工種預估成本對照支出 | [#117](https://github.com/Jyunlion/interior_design/pull/117) | 已合併 |
 | 2026-12-11 | #96 日誌帶入師傅完工回報 | [#118](https://github.com/Jyunlion/interior_design/pull/118) | 已合併 |
-| 2026-12-11 | #97 照片標註 | （本 PR） | 已合併 |
+| 2026-12-11 | #97 照片標註 | [#121](https://github.com/Jyunlion/interior_design/pull/121) | 已合併 |
 
 ## 需要你處理
 - 發布到 `main` 後，正式站第一次打開首頁會出現「資料還沒備份過」的提醒，下載一次備份就會消失。
