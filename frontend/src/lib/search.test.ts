@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { SearchHit } from '../api/types.ts'
-import { highlightParts, searchHitPath } from './search.ts'
+import { highlightParts, searchHitPath, searchHitStatus } from './search.ts'
 
-const hit: SearchHit = { id: 7, caseId: 3, caseName: '王公館', archived: false, title: '', snippet: '', date: '' }
+const hit: SearchHit = { id: 7, caseId: 3, caseName: '王公館', archived: false, title: '', snippet: '', date: '', parentId: 12, version: 2, status: 'confirmed' }
 
 describe('highlightParts', () => {
   it('marks every term case-insensitively, longest first', () => {
@@ -39,5 +39,16 @@ describe('searchHitPath', () => {
     expect(searchHitPath('punch', hit)).toBe('/cases/3?tab=punch')
     expect(searchHitPath('repair', hit)).toBe('/cases/3?tab=punch')
     expect(searchHitPath('crew', hit)).toBe('/crews/7')
+    expect(searchHitPath('quote_item', hit)).toBe('/quotes/12')
+    expect(searchHitPath('selection', hit)).toBe('/cases/3?tab=selections')
+  })
+})
+
+describe('searchHitStatus', () => {
+  it('describes the quote version and the selection state', () => {
+    expect(searchHitStatus('quote_item', hit)).toBe('報價第 2 版・業主已確認')
+    expect(searchHitStatus('quote_item', { ...hit, version: 3, status: 'draft' })).toBe('報價第 3 版・草稿')
+    expect(searchHitStatus('selection', { ...hit, status: 'declined' })).toBe('業主沒選')
+    expect(searchHitStatus('site_log', hit)).toBe('')
   })
 })
