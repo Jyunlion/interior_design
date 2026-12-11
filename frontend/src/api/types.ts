@@ -792,7 +792,18 @@ export type Todo = TodoInput & {
   createdAt: string
 }
 
-export type BackupStatus = { lastExportAt: string | null; lastAutoBackupAt: string | null; due: boolean }
+export type AutoBackupHealth = 'ok' | 'stale' | 'failing'
+
+export type AutoBackupFailure = { at: string; error: string }
+
+export type BackupStatus = {
+  lastExportAt: string | null
+  lastAutoBackupAt: string | null
+  due: boolean
+  autoBackupHealth: AutoBackupHealth
+  autoBackupDaysWithoutSuccess: number | null
+  lastAutoBackupFailure: AutoBackupFailure | null
+}
 
 export type FinishChange = { id: number; caseId: number; fromOn: string; toOn: string; reason: string; changedAt: string }
 

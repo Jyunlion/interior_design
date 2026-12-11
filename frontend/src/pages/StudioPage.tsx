@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, fullExportUrl, latestAutoBackupUrl } from '../api/client.ts'
-import type { Studio } from '../api/types.ts'
+import type { AutoBackupFailure, Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { safeReturnPath } from '../lib/studioProfile.ts'
 import { defaultTargetMarginPercent, rememberTargetMargin } from '../lib/targetMargin.ts'
@@ -21,6 +22,8 @@ function StudioPage() {
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const [lastBackup, setLastBackup] = useState<string | null>(null)
   const [lastAutoBackup, setLastAutoBackup] = useState<string | null>(null)
+  const [autoBackupWarning, setAutoBackupWarning] = useState('')
+  const [autoBackupFailure, setAutoBackupFailure] = useState<AutoBackupFailure | null>(null)
   const fields = useFieldError<'taxId' | 'targetMargin'>()
   const navigate = useNavigate()
   const returnTo = safeReturnPath(useSearchParams()[0].get('return'))
@@ -44,6 +47,8 @@ function StudioPage() {
       .then((status) => {
         setLastBackup(status.lastExportAt)
         setLastAutoBackup(status.lastAutoBackupAt)
+        setAutoBackupWarning(autoBackupWarningText(status))
+        setAutoBackupFailure(status.lastAutoBackupFailure ?? null)
       })
       .catch(() => setLastBackup(null))
   }, [])
@@ -177,7 +182,17 @@ function StudioPage() {
           ) : (
             <p className="muted">還沒有自動備份</p>
           )}
-          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫、工作室資料與保養須知。照片不含在內。設定每日排程後，系統每天自動存一份到雲端並保留 30 天；仍建議偶爾下載一份存到自己的雲端硬碟。超過 30 天沒有任何備份且有新資料時，首頁會提醒。</p>
+          {autoBackupWarning && (
+            <p className="notice notice--warning" role="status">
+              {autoBackupWarning}
+            </p>
+          )}
+          {autoBackupFailure && (
+            <p className="muted">
+              最近一次自動備份失敗：{formatShortDateTime(autoBackupFailure.at)}，原因：{autoBackupFailure.error}
+            </p>
+          )}
+          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫、工作室資料與保養須知。照片不含在內。設定每日排程後，系統每天自動存一份到雲端並保留 30 天；仍建議偶爾下載一份存到自己的雲端硬碟。超過 30 天沒有任何備份且有新資料時，首頁會提醒；自動備份成功過之後，若 2 天沒有成功或最近一次失敗，首頁也會提醒。</p>
         </section>
         <CalendarSubscription />
         <section className="stack">
