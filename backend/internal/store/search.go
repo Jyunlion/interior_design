@@ -25,6 +25,7 @@ const (
 	SearchCrew          SearchKind = "crew"
 	SearchQuoteItem     SearchKind = "quote_item"
 	SearchSelection     SearchKind = "selection"
+	SearchExpense       SearchKind = "expense"
 )
 
 const (
@@ -47,6 +48,7 @@ type SearchHit struct {
 	ParentID int64  `json:"parentId"`
 	Version  int64  `json:"version"`
 	Status   string `json:"status"`
+	Amount   int64  `json:"amount"`
 }
 
 type SearchGroup struct {
@@ -73,10 +75,17 @@ type searchSource struct {
 	parent  string
 	version string
 	status  string
+	amount  string
 	order   string
 }
 
 const digitsOf = `regexp_replace(%s, '[^0-9]', '', 'g')`
+
+const caseSearchText = `concat_ws(E'\n', c.name, c.client_name, c.address, c.client_phone, regexp_replace(c.client_phone, '[^0-9]', '', 'g'))`
+
+const crewNamesByPayee = `(SELECT n.payee, string_agg(concat_ws(E'\n', k.name, k.aliases), E'\n') AS names
+	FROM crew_contacts k CROSS JOIN LATERAL unnest(ARRAY[k.name] || ` + crewAliasesOf + `) AS n(payee)
+	GROUP BY n.payee)`
 
 var searchSources = []searchSource{
 	{
@@ -98,9 +107,10 @@ var searchSources = []searchSource{
 	},
 	{
 		kind: SearchQuoteItem, id: `li.id`, title: `li.name`, cased: true,
-		from: `line_items li JOIN quotes q ON li.owner_kind = '` + string(ownerQuote) + `' AND q.id = li.owner_id JOIN cases c ON c.id = q.case_id
-		       WHERE q.version = (SELECT MAX(v.version) FROM quotes v WHERE v.case_id = q.case_id)
-		          OR q.version = (SELECT MAX(v.version) FROM quotes v WHERE v.case_id = q.case_id AND v.status = '` + string(QuoteConfirmed) + `')`,
+		from: `line_items li JOIN quotes q ON li.owner_kind = '` + string(ownerQuote) + `' AND q.id = li.owner_id
+		       JOIN (SELECT v.case_id, MAX(v.version) AS latest, MAX(v.version) FILTER (WHERE v.status = '` + string(QuoteConfirmed) + `') AS confirmed
+		             FROM quotes v GROUP BY v.case_id) qv ON qv.case_id = q.case_id AND q.version IN (qv.latest, qv.confirmed)
+		       JOIN cases c ON c.id = q.case_id`,
 		body:   `concat_ws(E'\n', li.brand_model, li.note, li.trade)`,
 		sortAt: `q.created_at`, parent: `q.id`, version: `q.version`, status: `q.status`, order: `version DESC, id`,
 	},
@@ -129,6 +139,13 @@ var searchSources = []searchSource{
 	{
 		kind: SearchRepair, from: `repair_requests r JOIN cases c ON c.id = r.case_id`, id: `r.id`, title: `r.location`, cased: true,
 		body: `concat_ws(E'\n', r.description, r.reporter)`, sortAt: `r.created_at`,
+	},
+	{
+		kind: SearchExpense, id: `e.id`, title: `e.payee`, cased: true,
+		from:   `case_expenses e JOIN cases c ON c.id = e.case_id LEFT JOIN ` + crewNamesByPayee + ` kn ON kn.payee = e.payee`,
+		body:   `concat_ws(E'\n', e.note, e.trade)`,
+		extra:  `kn.names`,
+		sortAt: `e.spent_on || e.created_at`, amount: `e.amount`,
 	},
 	{
 		kind: SearchCrew, from: `crew_contacts k`, id: `k.id`, title: `k.name`,
@@ -172,9 +189,9 @@ func orDefault(expr, fallback string) string {
 }
 
 func (src searchSource) query(groups [][]string) (string, []any) {
-	caseColumns := `CAST(0 AS BIGINT) AS case_id, '' AS case_name, false AS archived`
+	caseColumns := `CAST(0 AS BIGINT) AS case_id, '' AS case_name, false AS archived, '' AS case_text`
 	if src.cased {
-		caseColumns = `c.id AS case_id, c.name AS case_name, c.archived_at IS NOT NULL AS archived`
+		caseColumns = `c.id AS case_id, c.name AS case_name, c.archived_at IS NOT NULL AS archived, ` + caseSearchText + ` AS case_text`
 	}
 	all := make([]string, len(groups))
 	some := []string{}
@@ -183,18 +200,18 @@ func (src searchSource) query(groups [][]string) (string, []any) {
 	for i, group := range groups {
 		alternatives := make([]string, len(group))
 		for j, word := range group {
-			alternatives[j] = `(own || E'\n' || case_name) ILIKE ? ESCAPE '\'`
+			alternatives[j] = `(own || E'\n' || case_text) ILIKE ? ESCAPE '\'`
 			some = append(some, `own ILIKE ? ESCAPE '\'`)
 			allArgs = append(allArgs, likePattern(word))
 			someArgs = append(someArgs, likePattern(word))
 		}
 		all[i] = `(` + strings.Join(alternatives, " OR ") + `)`
 	}
-	sql := `SELECT id, case_id, case_name, archived, title, body, sort_at, parent_id, version, status FROM (
+	sql := `SELECT id, case_id, case_name, archived, title, body, sort_at, parent_id, version, status, amount FROM (
 	          SELECT ` + src.id + ` AS id, ` + caseColumns + `, ` + src.title + ` AS title, ` + src.body + ` AS body,
 	                 concat_ws(E'\n', ` + src.title + `, ` + src.body + `, ` + orDefault(src.extra, `''`) + `) AS own, ` + src.sortAt + ` AS sort_at,
 	                 ` + orDefault(src.parent, `CAST(0 AS BIGINT)`) + ` AS parent_id, ` + orDefault(src.version, `CAST(0 AS BIGINT)`) + ` AS version,
-	                 ` + orDefault(src.status, `''`) + ` AS status
+	                 ` + orDefault(src.status, `''`) + ` AS status, ` + orDefault(src.amount, `CAST(0 AS BIGINT)`) + ` AS amount
 	          FROM ` + src.from + `
 	        ) hit
 	        WHERE ` + strings.Join(all, " AND ") + ` AND (` + strings.Join(some, " OR ") + `)
@@ -254,7 +271,7 @@ func (s *Store) searchSource(ctx context.Context, src searchSource, groups [][]s
 	for rows.Next() {
 		var hit SearchHit
 		var body, sortAt string
-		if err := rows.Scan(&hit.ID, &hit.CaseID, &hit.CaseName, &hit.Archived, &hit.Title, &body, &sortAt, &hit.ParentID, &hit.Version, &hit.Status); err != nil {
+		if err := rows.Scan(&hit.ID, &hit.CaseID, &hit.CaseName, &hit.Archived, &hit.Title, &body, &sortAt, &hit.ParentID, &hit.Version, &hit.Status, &hit.Amount); err != nil {
 			return SearchGroup{}, fmt.Errorf("scan %s hit: %w", src.kind, err)
 		}
 		if len(group.Hits) == searchHitsPerKind {

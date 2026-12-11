@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SearchHit } from '../api/types.ts'
 import { highlightParts, searchHitPath, searchHitStatus } from './search.ts'
 
-const hit: SearchHit = { id: 7, caseId: 3, caseName: '王公館', archived: false, title: '', snippet: '', date: '', parentId: 12, version: 2, status: 'confirmed' }
+const hit: SearchHit = { id: 7, caseId: 3, caseName: '王公館', archived: false, title: '', snippet: '', date: '', parentId: 12, version: 2, status: 'confirmed', amount: 0 }
 
 describe('highlightParts', () => {
   it('marks every term case-insensitively, longest first', () => {
@@ -41,6 +41,7 @@ describe('searchHitPath', () => {
     expect(searchHitPath('crew', hit)).toBe('/crews/7')
     expect(searchHitPath('quote_item', hit)).toBe('/quotes/12')
     expect(searchHitPath('selection', hit)).toBe('/cases/3?tab=selections')
+    expect(searchHitPath('expense', hit)).toBe('/cases/3?tab=expenses')
   })
 })
 

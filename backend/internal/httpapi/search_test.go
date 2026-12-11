@@ -223,3 +223,66 @@ func TestSearchFindsSelectionsAndSynonyms(t *testing.T) {
 		t.Fatalf("no synonyms = %v", got.Synonyms)
 	}
 }
+
+func TestSearchFindsExpensesIncludingCrewAliasPayees(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	lin := tc.newCase("林公館")
+	wang := tc.newCase("王公館")
+	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "王大明", Trades: []string{"水電"}, Aliases: []string{"阿明"}}, http.StatusCreated, nil)
+	var deposit store.Expense
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/expenses", lin), store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 30000, Note: "進場訂金"}, http.StatusCreated, &deposit)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/expenses", lin), store.ExpenseInput{SpentOn: "2026-12-03", Payee: "王大明", Trade: "水電", Amount: 12000}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/expenses", wang), store.ExpenseInput{SpentOn: "2026-12-02", Payee: "建材行", Amount: 800, Note: "阿明代買矽利康"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/expenses", wang), store.ExpenseInput{SpentOn: "2026-12-04", Payee: "大同木業", Trade: "木作", Amount: 5000}, http.StatusCreated, nil)
+
+	results := tc.search("阿明")
+	if got := searchSummary(results); got != "expense:林公館:王大明 | expense:王公館:建材行 | expense:林公館:阿明 | crew::王大明" {
+		t.Fatalf("阿明 = %s", got)
+	}
+	hit := results.Groups[0].Hits[2]
+	if hit.ID != deposit.ID || hit.CaseID != lin || hit.Amount != 30000 || hit.Date != "2026-12-01" || hit.Snippet != "進場訂金" {
+		t.Fatalf("expense hit = %+v", hit)
+	}
+	if got := searchSummary(tc.search("王大明")); got != "expense:林公館:王大明 | expense:林公館:阿明 | crew::王大明" {
+		t.Fatalf("contact name finds alias payees = %s", got)
+	}
+	if got := searchSummary(tc.search("王公館 阿明")); got != "expense:王公館:建材行" {
+		t.Fatalf("case name narrows expenses = %s", got)
+	}
+	if got := searchSummary(tc.search("木作")); got != "expense:王公館:大同木業" {
+		t.Fatalf("expense trade = %s", got)
+	}
+	if got := searchSummary(tc.search("30000")); got != "" {
+		t.Fatalf("amounts are shown, not searched = %s", got)
+	}
+}
+
+func TestSearchMatchesCaseClientFieldsForEveryRecord(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	lin := tc.newCase("林公館")
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", lin), map[string]any{
+		"name": "林公館", "clientName": "林小姐", "clientPhone": "0933-222-111", "address": "新北市板橋區文化路 8 號", "notes": "天花要挑高",
+	}, http.StatusOK, nil)
+	wang := tc.newCase("王公館")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", lin), store.SiteLogInput{LogDate: "2026-11-20", Summary: "客廳天花封板"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", lin), store.SiteLogInput{LogDate: "2026-11-21", Summary: "林小姐來看天花"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", lin), store.SiteLogInput{LogDate: "2026-11-22", Summary: "地板保護"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", wang), store.SiteLogInput{LogDate: "2026-11-23", Summary: "主臥天花封板"}, http.StatusCreated, nil)
+	tc.confirmedQuoteVersion(lin, detailedItem("木作", "客廳天花板", "", ""))
+
+	want := "case:林公館:林公館 | site_log:林公館:2026-11-21 | site_log:林公館:2026-11-20 | quote_item:林公館:客廳天花板"
+	if got := searchSummary(tc.search("林小姐 天花")); got != want {
+		t.Fatalf("林小姐 天花 = %s", got)
+	}
+	if got := searchSummary(tc.search("板橋 天花")); got != want {
+		t.Fatalf("address = %s", got)
+	}
+	if got := searchSummary(tc.search("0933222111 封板")); got != "site_log:林公館:2026-11-20" {
+		t.Fatalf("client phone digits = %s", got)
+	}
+	if got := searchSummary(tc.search("林小姐")); got != "case:林公館:林公館 | site_log:林公館:2026-11-21" {
+		t.Fatalf("case fields alone do not list every record = %s", got)
+	}
+}
