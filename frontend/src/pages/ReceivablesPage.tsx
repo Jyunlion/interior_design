@@ -198,6 +198,19 @@ function ReceivablesPage() {
       {overview && (
         <>
           <Figures overview={overview} />
+          <ul className="group" aria-label="現金流預估">
+            <li>
+              <Link className="group__link" to="/money/cash-flow">
+                <span className="group__main">
+                  <span className="group__title">未來 60 天現金流</span>
+                  <span className="muted">每週預計收多少、付多少，提早知道哪週會缺錢</span>
+                </span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          </ul>
           {cases.length > 0 && <QuickExpense cases={cases} />}
           {overview.retentionDue.length > 0 && (
             <section className="stack" aria-label="保留款可以請款了">
