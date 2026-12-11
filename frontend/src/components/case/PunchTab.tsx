@@ -136,6 +136,7 @@ type FormProps = {
 function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState<PunchItemInput>(initial)
   const [busy, setBusy] = useState(false)
+  const [photosPending, setPhotosPending] = useState(0)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -163,14 +164,14 @@ function PunchForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCanc
         <span>缺失說明</span>
         <textarea className="input" rows={2} value={input.description} onChange={(e) => setInput({ ...input, description: e.target.value })} />
       </label>
-      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => setInput({ ...input, photoIds })} />
+      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => setInput((current) => ({ ...current, photoIds }))} onPendingChange={setPhotosPending} />
       <div className="button-row button-row--split">
         {onCancel && (
           <button type="button" className="button button--secondary" onClick={onCancel}>
             取消
           </button>
         )}
-        <button type="submit" className="button button--primary" disabled={busy || !input.description.trim()}>
+        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || !input.description.trim()}>
           {submitLabel}
         </button>
       </div>
