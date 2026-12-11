@@ -300,7 +300,7 @@ func TestChangeOrdersPaymentsAndProgress(t *testing.T) {
 		t.Fatalf("progress view: %+v", view.Progress)
 	}
 	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link.Token, logPhoto.ID), nil, http.StatusOK, nil)
-	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link.Token, photo.ID), nil, http.StatusNotFound, nil)
+	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link.Token, photo.ID), nil, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "林小姐"}, http.StatusBadRequest, nil)
 
 	tc.do(http.MethodDelete, "/api/share-links/"+link.Token, nil, http.StatusNoContent, nil)

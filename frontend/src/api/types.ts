@@ -409,6 +409,7 @@ export type ShareView = {
     warranty: (Warranty & { months: number; items: (Warranty & { trade: string; months: number; note: string })[] }) | null
     careGuides?: CareGuide[]
     money: ShareMoney
+    quote?: Quote | null
   }
   acceptance?: {
     items: PunchItem[]

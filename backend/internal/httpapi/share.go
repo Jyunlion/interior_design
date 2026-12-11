@@ -40,6 +40,7 @@ type shareProgress struct {
 	CanRequest    bool                     `json:"canRequest"`
 	Requests      []store.ClientRequest    `json:"requests"`
 	Money         shareMoney               `json:"money"`
+	Quote         *store.Quote             `json:"quote"`
 }
 
 type shareWarranty struct {
@@ -143,6 +144,7 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
 	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
+	mux.HandleFunc("GET /api/share/{token}/signatures/{kind}/{id}", a.getShareProgressSignature)
 }
 
 func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, bool) {
@@ -413,9 +415,13 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	quote, err := a.confirmedQuoteForClient(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: triggered, DesignFees: designFees, Advances: advances,
 		StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()})
-	return shareProgress{CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
+	return shareProgress{Quote: quote, CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems)}, nil
 }
 
@@ -541,7 +547,7 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	photo, err := a.store.GetPhoto(r.Context(), id)
-	if err != nil || !photoVisible(link, photo) {
+	if err != nil || !a.sharePhotoVisible(r.Context(), link, photo) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到照片")
 		return
 	}
