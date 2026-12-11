@@ -2,6 +2,36 @@
 
 AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參與模式會等你確認後才開始實作；全授權與自主開發模式寫完就直接開始。
 
-- 檔名格式：`YYYY-MM-DD-<簡短描述>.md`
-- 內容語言：繁體中文（給人看的）
-- 計畫完成後保留在這裡當作決策紀錄，不需要刪除。
+- 檔名格式：`YYYY-MM-DD-<簡短描述>.md`，內容用繁體中文。
+- 每份計畫開頭有「狀態」；完成後保留在這裡當作決策紀錄，不刪除。
+- 自主開發的小型需求不另寫計畫，需求、決策與 PR 記在 [../autopilot.md](../autopilot.md)。
+- 計畫描述的是當時的做法，之後的改動以程式碼、[README](../../README.md) 功能規劃與 [AGENTS.md](../../AGENTS.md) 為準。
+
+## 索引
+
+目前所有計畫都已完成。
+
+| 計畫 | 主題 | 對應 PR／需求 |
+|------|------|---------------|
+| [designer-case-mvp](2026-12-09-designer-case-mvp.md) | 第一版：案件、報價、變更單、請款、施工日誌、分享連結 | PR #3 |
+| [free-cloud-deploy](2026-12-10-free-cloud-deploy.md) | 免費雲端部署（Cloud Run + Neon + Cloud Storage） | PR #5 |
+| [case-archive-delete](2026-12-10-case-archive-delete.md) | 案件封存與永久刪除 | PR #7 |
+| [line-chat-digest](2026-12-10-line-chat-digest.md) | LINE 對話匯入與每日 AI 整理 | PR #8 |
+| [develop-staging-site](2026-12-10-develop-staging-site.md) | `develop` 測試站 | PR #15 |
+| [mobile-ui-redesign](2026-12-10-mobile-ui-redesign.md) | 手機介面與操作流程重新設計 | PR #16 |
+| [login-rate-limit](2026-12-10-login-rate-limit.md) | 登入頻率限制 | 自主開發 #1 |
+| [change-orders-into-payments](2026-12-10-change-orders-into-payments.md) | 簽認的變更單自動併入請款 | 自主開發 #2 |
+| [punch-list-acceptance](2026-12-10-punch-list-acceptance.md) | 驗收缺失與業主簽認驗收 | 自主開發 #3 |
+| [warranty-reminders](2026-12-10-warranty-reminders.md) | 保固到期提醒 | 自主開發 #4 |
+| [dependency-security](2026-12-10-dependency-security.md) | 相依套件漏洞檢查與 Go 1.26 升級 | 自主開發 #5 |
+| [copy-quote-from-past-case](2026-12-10-copy-quote-from-past-case.md) | 從過去案件複製報價 | 自主開發 #6 |
+| [crew-schedule](2026-12-10-crew-schedule.md) | 工班排程與傳給師傅 | 自主開發 #7 |
+| [case-export](2026-12-10-case-export.md) | 案件資料下載 | 自主開發 #8 |
+| [punch-items-to-crew](2026-12-10-punch-items-to-crew.md) | 驗收缺失依工種傳給師傅 | 自主開發 #9 |
+| [progress-upcoming-schedule](2026-12-10-progress-upcoming-schedule.md) | 業主進度連結顯示近期進場 | 自主開發 #10 |
+| [case-list-query-count](2026-12-10-case-list-query-count.md) | 首頁案件列表查詢次數最佳化 | 自主開發 #11 |
+| [client-activity-feed](2026-12-10-client-activity-feed.md) | 首頁「業主最近的回覆」 | 自主開發 #12 |
+| [quote-terms](2026-12-10-quote-terms.md) | 報價單備註與條款 | 自主開發 #13 |
+| [receivables-overview](2026-12-10-receivables-overview.md) | 收款總覽頁（後來擴充成「收支」頁） | 自主開發 #15 |
+| [material-selections](2026-12-10-material-selections.md) | 選材確認 | 自主開發 #43、#44 |
+| [case-expenses](2026-12-10-case-expenses.md) | 案件支出與毛利 | 自主開發 #47 |

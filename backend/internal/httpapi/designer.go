@@ -30,6 +30,11 @@ type paymentsResponse struct {
 type markPaidRequest struct {
 	PaidAmount int64  `json:"paidAmount"`
 	PaidOn     string `json:"paidOn"`
+	ReceiptNo  string `json:"receiptNo"`
+}
+
+type receiptNoRequest struct {
+	ReceiptNo string `json:"receiptNo"`
 }
 
 type updateCaseRequest struct {
@@ -89,6 +94,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases/{id}/design-fees":      a.addDesignFee,
 		"DELETE /api/payments/{id}":             a.deleteDesignFee,
 		"POST /api/payments/{id}/paid":          a.markPaid,
+		"PUT /api/payments/{id}/receipt-no":     a.setReceiptNo,
 		"GET /api/cases/{id}/site-logs":         a.listSiteLogs,
 		"POST /api/cases/{id}/site-logs":        a.createSiteLog,
 		"PUT /api/site-logs/{id}":               a.updateSiteLog,
@@ -461,7 +467,20 @@ func (a *api) markPaid(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	milestone, err := a.store.MarkPaid(r.Context(), id, request.PaidAmount, request.PaidOn)
+	milestone, err := a.store.MarkPaid(r.Context(), id, request.PaidAmount, request.PaidOn, request.ReceiptNo)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) setReceiptNo(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var request receiptNoRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	milestone, err := a.store.SetReceiptNo(r.Context(), id, request.ReceiptNo)
 	respond(w, http.StatusOK, milestone, err)
 }
 

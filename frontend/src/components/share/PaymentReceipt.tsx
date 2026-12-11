@@ -14,6 +14,7 @@ function PaymentReceipt({ payment, caseInfo, studio }: Props) {
       <p className="receipt__amount">新臺幣 {amountInChinese(payment.paidAmount)}</p>
       <p className="muted">（{formatMoney(payment.paidAmount)}）</p>
       <p>收款日期 {formatDate(payment.paidAt)}</p>
+      {payment.receiptNo && <p>發票／收據號碼 {payment.receiptNo}</p>}
       {studio?.name && (
         <p className="receipt__issuer">
           收款人 {studio.name}

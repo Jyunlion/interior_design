@@ -12,6 +12,7 @@ Goal: documentation that is correct, has one source of truth per fact, and is as
 - `AGENTS.md` (Project section only; never edit between `ai-workflow:core` markers), `CLAUDE.md`, `GEMINI.md`
 - `README.md` and other human-facing docs (`docs/**` including `docs/design.md` and `docs/autopilot.md`, `CONTRIBUTING.md`, API docs)
 - `docs/plans/*.md`
+- `docs/README.md`, the index: one line per doc with its purpose. Add, rename or remove entries whenever docs change.
 - Not code, not code comments, not generated files, not `CHANGELOG` history entries.
 
 ## Mode A: before planning
@@ -39,7 +40,7 @@ Run after `wf-review`, before `wf-ship`.
 
 1. List what the change affects: new or changed commands, config, env vars, API routes, directories, dependencies, user-visible behavior.
 2. Update the docs that describe those things. Add docs only where a reader would otherwise be stuck; prefer editing existing sections over new files.
-3. Update the plan in `docs/plans/`: set 狀態 to 完成, tick finished steps, and record deviations from the original plan in one or two lines. Remove exploratory notes that no longer matter; keep decisions and their reasons.
+3. Update the plan in `docs/plans/`: set 狀態 to 完成, add the PR link, tick finished steps, and record deviations from the original plan in one or two lines. Remove exploratory notes that no longer matter; keep decisions and their reasons.
 4. Condense the docs you touched (see Rules). Leave untouched docs alone unless they are now wrong because of this change.
 5. Include the doc changes in the same commit as the code they describe, and mention them in the summary.
 
@@ -48,7 +49,7 @@ Run after `wf-review`, before `wf-ship`.
 - **One source of truth.** Each fact lives in one place; elsewhere, link to it. AI-facing rules belong in `AGENTS.md`; human-facing explanations in `README.md` / `docs/`.
 - **Short beats complete.** Delete what a reader can learn faster from the code, the CLI `--help`, or a linked page. Prefer tables and lists over prose. No filler, no marketing tone, no restating headings.
 - **`AGENTS.md` only holds what an agent cannot infer** from the repo. Keep it well under 200 lines.
-- **Accuracy first.** Never document behavior you did not verify. When unsure whether something is still true, do not delete it: in Involved mode ask; in Autonomous and Autopilot modes keep it, and list it under 待確認 in the plan and briefing (no need to stop).
-- **Respect the owner's words.** Never delete owner-written rules, decisions or warnings: in Involved mode ask first; in Autonomous and Autopilot modes keep them and list the suggestion under 待確認. Condensing wording is fine if the meaning is unchanged.
+- **Accuracy first.** Never document behavior you did not verify. When unsure whether something is still true, do not delete it: in Involved mode ask; otherwise keep it, and list it under 待確認 in the plan and briefing (no need to stop).
+- **Respect the owner's words.** Never delete owner-written rules, decisions or warnings: in Involved mode ask first; otherwise keep them and list the suggestion under 待確認. Condensing wording is fine if the meaning is unchanged.
 - **Language policy still applies:** human-facing docs in zh-TW (Taiwan usage), AI-facing docs in English.
 - Keep doc diffs separate in intent from code diffs: no drive-by reformatting of files you are not otherwise improving.

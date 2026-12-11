@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
@@ -24,6 +25,7 @@ type PaymentMilestone struct {
 	RequestedAt *time.Time           `json:"requestedAt"`
 	PaidAt      *time.Time           `json:"paidAt"`
 	PaidAmount  int64                `json:"paidAmount"`
+	ReceiptNo   string               `json:"receiptNo"`
 	Status      domain.PaymentStatus `json:"status"`
 	ShareToken  string               `json:"shareToken"`
 	Adjustments []PaymentAdjustment  `json:"adjustments"`
@@ -46,7 +48,7 @@ func (s *Store) ListDesignFees(ctx context.Context, caseID int64) ([]PaymentMile
 
 func (s *Store) listMilestones(ctx context.Context, caseID int64, kind MilestoneKind) ([]PaymentMilestone, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount
+		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no
 		 FROM payment_milestones WHERE case_id = ? AND kind = ? ORDER BY position`, caseID, kind)
 	if err != nil {
 		return nil, fmt.Errorf("list payments: %w", err)
@@ -84,7 +86,7 @@ func scanMilestone(row interface{ Scan(...any) error }) (PaymentMilestone, error
 	var milestone PaymentMilestone
 	var requestedAt, paidAt sql.NullString
 	err := row.Scan(&milestone.ID, &milestone.CaseID, &milestone.Position, &milestone.Name, &milestone.Amount,
-		&requestedAt, &paidAt, &milestone.PaidAmount)
+		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo)
 	if err != nil {
 		return PaymentMilestone{}, notFoundIfNoRows(err)
 	}
@@ -95,7 +97,7 @@ func scanMilestone(row interface{ Scan(...any) error }) (PaymentMilestone, error
 
 func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, error) {
 	row := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount FROM payment_milestones WHERE id = ?`, id)
+		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no FROM payment_milestones WHERE id = ?`, id)
 	milestone, err := scanMilestone(row)
 	if err != nil {
 		return PaymentMilestone{}, err
@@ -189,7 +191,45 @@ func (s *Store) RequestPayment(ctx context.Context, id int64) (PaymentMilestone,
 	return s.GetPayment(ctx, id)
 }
 
-func (s *Store) MarkPaid(ctx context.Context, id int64, paidAmount int64, paidOn string) (PaymentMilestone, error) {
+const maxReceiptNoRunes = 30
+
+func normalizeReceiptNo(receiptNo string) (string, error) {
+	receiptNo = strings.TrimSpace(receiptNo)
+	if utf8.RuneCountInString(receiptNo) > maxReceiptNoRunes {
+		return "", fmt.Errorf("%w: receipt number is too long", ErrInvalid)
+	}
+	return receiptNo, nil
+}
+
+func (s *Store) SetReceiptNo(ctx context.Context, id int64, receiptNo string) (PaymentMilestone, error) {
+	receiptNo, err := normalizeReceiptNo(receiptNo)
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		caseID, _, paid, err := paymentState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if !paid {
+			return fmt.Errorf("%w: milestone is not paid yet", ErrWrongState)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET receipt_no = ? WHERE id = ?`, receiptNo, id); err != nil {
+			return fmt.Errorf("set receipt number: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	return s.GetPayment(ctx, id)
+}
+
+func (s *Store) MarkPaid(ctx context.Context, id int64, paidAmount int64, paidOn string, receiptNo string) (PaymentMilestone, error) {
+	receiptNo, err := normalizeReceiptNo(receiptNo)
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
 	paidDate, err := time.Parse(logDateLayout, paidOn)
 	if err != nil {
 		return PaymentMilestone{}, fmt.Errorf("%w: paid date must be YYYY-MM-DD", ErrInvalid)
@@ -211,8 +251,8 @@ func (s *Store) MarkPaid(ctx context.Context, id int64, paidAmount int64, paidOn
 			requestedAt = sql.NullString{String: formatTime(paidDate), Valid: true}
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE payment_milestones SET paid_at = ?, paid_amount = ?, requested_at = COALESCE(requested_at, ?) WHERE id = ?`,
-			formatTime(paidDate), paidAmount, requestedAt, id)
+			`UPDATE payment_milestones SET paid_at = ?, paid_amount = ?, receipt_no = ?, requested_at = COALESCE(requested_at, ?) WHERE id = ?`,
+			formatTime(paidDate), paidAmount, receiptNo, requestedAt, id)
 		if err != nil {
 			return fmt.Errorf("mark paid: %w", err)
 		}

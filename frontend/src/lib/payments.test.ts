@@ -11,6 +11,7 @@ const milestone: PaymentMilestone = {
   requestedAt: '2026-12-01T02:00:00Z',
   paidAt: null,
   paidAmount: 0,
+  receiptNo: '',
   status: 'requested',
   shareToken: 'abc',
   adjustments: [],

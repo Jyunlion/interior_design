@@ -68,6 +68,6 @@ Goal: every interface starts from a deliberate, project-specific design directio
 ## Rules
 
 - The owner's explicit design instructions or brand guidelines always win over references and defaults.
-- In Involved mode the design direction is approved together with the plan. In Autonomous mode, record it and continue.
+- In Involved mode the design direction is approved together with the plan. Otherwise, record it and continue.
 - Keep `docs/design.md` short and decisive; it is a reference for future tasks, not an essay. `wf-docs` rules apply.
 - CLI-only tasks: apply the same steps at a smaller scale (output layout, color usage, messages, help text) following clig.dev.
