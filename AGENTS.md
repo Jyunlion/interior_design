@@ -9,7 +9,7 @@ only point here. Keep it short: every line costs context in every session.
 
 - **What it is:** A mobile-first web app for a single Taiwanese interior designer to run renovation cases: case info, quotes, change orders, billing and site logs, shared with clients and crews through links sent in private LINE chats.
 - **Stack:** Go backend (HTTP/JSON API) + React, TypeScript and Vite frontend. Exact versions are pinned in `backend/go.mod` and `frontend/package.json`.
-- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/plans/` implementation plans; `docs/design.md` UI design direction (tokens, layout, principles); `.agents/` workflow skills and `doctor.sh`; `backend/internal/blob` photo storage (local dir or Google Cloud Storage); `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (see README).
+- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/README.md` index of all docs; `docs/plans/` implementation plans (indexed in its README; add new plans there); `docs/design.md` UI design direction (tokens, layout, principles); `docs/autopilot.md` autopilot backlog, decisions and cycle log; `docs/research-updates.md` weekly research recommendations (read when picking features, if present); `.agents/` workflow skills and `doctor.sh`; `backend/internal/blob` photo storage (local dir or Google Cloud Storage); `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (see README).
 
 ### Commands
 
@@ -39,6 +39,7 @@ only point here. Keep it short: every line costs context in every session.
 - Deploys: `main` → production Cloud Run `interior-design` (`deploy.yml`); `develop` → staging `interior-design-dev` (`deploy-dev.yml`, separate DB `DEV_DATABASE_URL`). Merging your own PR into `develop`, and the staging deploy it triggers, need no approval; merging the release PR into `main` is the owner's.
 - CI runs only on the release PR into `main` (backend, frontend, govulncheck/npm audit, Docker build) and again on `main` before deploy, to save GitHub Actions free minutes. Feature PRs into `develop` get no CI: before merging one, run every Test, Lint, Typecheck and Build command from the table plus `npm audit --audit-level=high` locally and report the results in the PR; merge only when all pass. This overrides "merge once every check passes" in the core text and `wf-ship`.
 - Release PR head is a temporary `release/<YYYY-MM-DD>` branch cut from `develop`, never `develop` itself: the repo auto-deletes head branches on merge, and rulesets are not enforced on this private GitHub Free repo, so a `develop` head would be deleted. Update an open release PR by fast-forwarding its branch to `develop` (`git push origin develop:release/<date>`); after the owner merges it, cut a new one next time. This overrides the core text that says the release PR comes "from `develop`".
+- Autopilot for this owner: never pause between batches; stop only when an owner message carries any intent to end (「結束」「收尾」「先上線結束」…), then wrap up and open/update the release PR first if there is unreleased work. Ideate and build in parallel; one item per category at a time, categories in `docs/autopilot.md` 「開發方式」. Ask the owner only for the hard stops (release to `main`, spending money, production data or external systems, real credentials).
 <!-- ai-workflow:project:end -->
 
 <!-- ai-workflow:core:start -->
