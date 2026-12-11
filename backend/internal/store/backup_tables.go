@@ -15,9 +15,10 @@ var (
 )
 
 var backupExcludedTables = map[string]bool{
-	"sessions":       true,
-	"login_failures": true,
-	"auto_backups":   true,
+	"sessions":             true,
+	"login_failures":       true,
+	"auto_backups":         true,
+	"auto_backup_failures": true,
 }
 
 var schemaSeededTables = map[string]bool{

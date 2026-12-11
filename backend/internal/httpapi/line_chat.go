@@ -155,7 +155,6 @@ func (a *api) dailyDigest(w http.ResponseWriter, r *http.Request) {
 		Errors: []string{},
 	}
 	if backup, err := a.runAutoBackup(r.Context()); err != nil {
-		slog.Error("daily backup", "error", err)
 		response.Errors = append(response.Errors, fmt.Sprintf("backup: %v", err))
 	} else {
 		response.Backup = &backup

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -16,6 +17,15 @@ const (
 	AutoBackupPrefix   = "backups/"
 	AutoBackupKeepDays = 30
 )
+
+const autoBackupErrorLimit = 300
+
+var credentialInURL = regexp.MustCompile(`://[^/@\s]+@`)
+
+type AutoBackupFailure struct {
+	At    time.Time `json:"at"`
+	Error string    `json:"error"`
+}
 
 type AutoBackup struct {
 	ID        int64     `json:"id"`
@@ -116,4 +126,24 @@ func (s *Store) queryAutoBackups(ctx context.Context, clause string, args ...any
 		backups = append(backups, backup)
 	}
 	return backups, rows.Err()
+}
+
+func AutoBackupErrorSummary(err error) string {
+	summary := credentialInURL.ReplaceAllString(err.Error(), "://***@")
+	if runes := []rune(summary); len(runes) > autoBackupErrorLimit {
+		summary = string(runes[:autoBackupErrorLimit]) + "…"
+	}
+	return summary
+}
+
+func (s *Store) RecordAutoBackupFailure(ctx context.Context, summary string) (AutoBackupFailure, error) {
+	failure := AutoBackupFailure{At: s.Now(), Error: summary}
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO auto_backup_failures (id, failed_at, error) VALUES (1, ?, ?)
+		 ON CONFLICT (id) DO UPDATE SET failed_at = EXCLUDED.failed_at, error = EXCLUDED.error`,
+		formatTime(failure.At), summary)
+	if err != nil {
+		return AutoBackupFailure{}, fmt.Errorf("record auto backup failure: %w", err)
+	}
+	return failure, nil
 }
