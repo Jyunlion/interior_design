@@ -1688,6 +1688,61 @@ details > summary {
   border-top: 1px solid var(--rule);
 }
 
+.warranty-items__row {
+  display: grid;
+  grid-template-columns: 1fr 5.5rem auto;
+  align-items: end;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.warranty-items__note {
+  grid-column: 1 / -1;
+}
+
+.warranty-card__items {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.warranty-card__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.warranty-card__item-trade {
+  font-weight: 700;
+}
+
+.warranty-card__item-left {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.warranty-card__item--expired .warranty-card__item-left {
+  color: var(--danger);
+}
+
+.warranty-card__item--expiring .warranty-card__item-left {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.warranty-card__item-meta {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .calendar-feed__url {
   font-size: 0.8125rem;
 }

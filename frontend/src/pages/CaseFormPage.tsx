@@ -4,9 +4,11 @@ import { api, caseExportUrl, casePhotosUrl, errorMessage } from '../api/client.t
 import type { Case, CaseInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
+import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { permitStages } from '../lib/permit.ts'
+import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
 
 const emptyCase: CaseInput = {
   name: '',
@@ -31,6 +33,7 @@ function CaseFormPage() {
   const [existing, setExisting] = useState<Case | null>(null)
   const [area, setArea] = useState('')
   const [months, setMonths] = useState('12')
+  const [warrantyItems, setWarrantyItems] = useState<WarrantyItemDraft[]>([])
   const [finishChangeReason, setFinishChangeReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -63,6 +66,10 @@ function CaseFormPage() {
         setArea(c.areaPing ? String(c.areaPing) : '')
       })
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .listWarrantyItems(id)
+      .then((items) => setWarrantyItems(warrantyItemDrafts(items)))
+      .catch((failure) => setError(errorMessage(failure)))
   }, [id])
 
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
@@ -87,9 +94,17 @@ function CaseFormPage() {
       setError('保固月數請填 1 到 120 的整數')
       return
     }
+    const parsedItems = parseWarrantyItems(warrantyItems)
+    if ('error' in parsedItems) {
+      setError(parsedItems.error)
+      return
+    }
     setBusy(true)
     setError('')
     try {
+      if (id !== null) {
+        await api.replaceWarrantyItems(id, parsedItems.items)
+      }
       const input = { ...form, areaPing, warrantyMonths }
       const saved = id === null ? await api.createCase(input) : await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
       navigate(`/cases/${saved.id}`, { replace: true })
@@ -200,6 +215,7 @@ function CaseFormPage() {
               </label>
             </div>
             <p className="hint">留空時以業主在驗收連結簽認的日期起算；沒走線上驗收的案件可以手動填點交日。到期前 30 天會在案件列表提醒。</p>
+            <WarrantyItemsEditor items={warrantyItems} onChange={setWarrantyItems} />
           </fieldset>
         )}
         <ErrorText message={error} />

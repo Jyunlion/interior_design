@@ -22,6 +22,7 @@ const active = {
   daysLeft: 355,
   status: 'active' as const,
   months: 12,
+  items: [],
 }
 
 describe('WarrantyCard', () => {
@@ -40,6 +41,31 @@ describe('WarrantyCard', () => {
     expect(screen.getByText('LINE ID wood.light')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '我要報修' }))
     expect(onReport).toHaveBeenCalledOnce()
+  })
+
+  it('lists each trade warranty with its own end date and the rest of the work last', () => {
+    const itemized = {
+      ...active,
+      startsOn: '2025-06-01',
+      endsOn: '2026-06-01',
+      daysLeft: -193,
+      status: 'expired' as const,
+      items: [
+        { trade: '防水', months: 60, note: '浴室、陽台', startsOn: '2025-06-01', endsOn: '2030-06-01', daysLeft: 1268, status: 'active' as const },
+        { trade: '油漆', months: 12, note: '', startsOn: '2025-06-01', endsOn: '2026-06-01', daysLeft: -193, status: 'expired' as const },
+      ],
+    }
+    render(<WarrantyCard warranty={itemized} trades={['木作']} canRepair onReport={() => {}} />)
+
+    expect(screen.getByText('保固中')).toBeInTheDocument()
+    const lines = screen.getAllByRole('listitem')
+    expect(lines.map((line) => line.textContent)).toEqual([
+      '防水 60 個月還有 1268 天到期日 2030/06/01・浴室、陽台',
+      '油漆 12 個月已到期到期日 2026/06/01',
+      '其他工程 12 個月已到期到期日 2026/06/01',
+    ])
+    expect(screen.queryByText(/本案施作工種/)).not.toBeInTheDocument()
+    expect(screen.getByText(/拍照報修即可/)).toBeInTheDocument()
   })
 
   it('flags a warranty that is about to end', () => {

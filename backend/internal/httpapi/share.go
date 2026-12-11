@@ -38,14 +38,29 @@ type shareProgress struct {
 
 type shareWarranty struct {
 	domain.Warranty
-	Months int `json:"months"`
+	Months int                 `json:"months"`
+	Items  []shareWarrantyItem `json:"items"`
 }
 
-func warrantyCard(c store.Case) *shareWarranty {
+type shareWarrantyItem struct {
+	domain.Warranty
+	Trade  string `json:"trade"`
+	Months int    `json:"months"`
+	Note   string `json:"note"`
+}
+
+func warrantyCard(c store.Case, items []store.WarrantyItem) *shareWarranty {
 	if c.Warranty == nil {
 		return nil
 	}
-	return &shareWarranty{Warranty: *c.Warranty, Months: c.WarrantyMonths}
+	card := &shareWarranty{Warranty: *c.Warranty, Months: c.WarrantyMonths, Items: []shareWarrantyItem{}}
+	for _, item := range items {
+		if item.Warranty == nil {
+			continue
+		}
+		card.Items = append(card.Items, shareWarrantyItem{Warranty: *item.Warranty, Trade: item.Trade, Months: item.Months, Note: item.Note})
+	}
+	return card
 }
 
 type shareScheduleItem struct {
@@ -308,8 +323,12 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	warrantyItems, err := a.store.ListWarrantyItems(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	return shareProgress{Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
-		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c)}, nil
+		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems)}, nil
 }
 
 func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {
