@@ -74,6 +74,53 @@ describe('ScheduleTab', () => {
     expect(posted[0]).toMatchObject({ trade: '油漆', crewName: '小林', crewPhone: '0933-111-222' })
   })
 
+  it('offers to add a new crew to the directory after saving', async () => {
+    const created: unknown[] = []
+    let contacts = [{ id: 3, name: '小林', trades: ['木作'], phone: '0933-111-222', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/crew-contacts')) {
+          const body = JSON.parse(String(init.body))
+          created.push(body)
+          const contact = { ...body, id: 8, lastWorkedOn: '', caseCount: 0 }
+          contacts = [...contacts, contact]
+          return Promise.resolve(jsonResponse(contact, 201))
+        }
+        if (init?.method === 'POST') {
+          return Promise.resolve(jsonResponse({}, 201))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/crew-contacts') ? contacts : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await screen.findByLabelText('從師傅通訊錄選')
+
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '油漆' } })
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '林師傅' } })
+    fireEvent.change(screen.getByLabelText('師傅電話（選填）'), { target: { value: '0933111222' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect((screen.getByLabelText('師傅') as HTMLInputElement).value).toBe(''))
+    expect(screen.queryByRole('button', { name: '加入師傅通訊錄' })).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '水電' } })
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    fireEvent.change(screen.getByLabelText('師傅電話（選填）'), { target: { value: '0912-345-678' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    const offer = await screen.findByRole('region', { name: '加入師傅通訊錄' })
+    expect(offer.textContent).toContain('阿明（水電・0912-345-678）還不在師傅通訊錄')
+
+    fireEvent.click(screen.getByRole('button', { name: '加入師傅通訊錄' }))
+    expect(await screen.findByText('已把阿明加入師傅通訊錄')).toBeTruthy()
+    expect(created).toEqual([{ name: '阿明', trades: ['水電'], phone: '0912-345-678', lineId: '', note: '' }])
+    expect(screen.getByRole('link', { name: '看資料 ›' })).toHaveAttribute('href', '/crews/8')
+  })
+
   it('warns when the crew is already booked elsewhere on those days', async () => {
     const elsewhere = { id: 9, caseId: 2, caseName: '林辦公室', caseAddress: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-11', endsOn: '2026-12-13', note: '' }
     vi.stubGlobal(
