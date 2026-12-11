@@ -266,18 +266,40 @@ func detachExpensePhotos(ctx context.Context, tx *Tx, id int64) error {
 
 const maxBulkExpenses = 500
 
-func (s *Store) MarkExpensesPaid(ctx context.Context, ids []int64) (int64, error) {
-	if len(ids) == 0 || len(ids) > maxBulkExpenses {
+type MarkExpensesPaidInput struct {
+	IDs    []int64 `json:"ids"`
+	PaidOn string  `json:"paidOn"`
+}
+
+func (input MarkExpensesPaidInput) paidOn(today string) (string, error) {
+	paidOn := strings.TrimSpace(input.PaidOn)
+	if paidOn == "" {
+		return today, nil
+	}
+	if _, err := time.Parse(time.DateOnly, paidOn); err != nil {
+		return "", fmt.Errorf("%w: expense paid date must be YYYY-MM-DD", ErrInvalid)
+	}
+	if paidOn > today {
+		return "", fmt.Errorf("%w: expense paid date cannot be in the future", ErrInvalid)
+	}
+	return paidOn, nil
+}
+
+func (s *Store) MarkExpensesPaid(ctx context.Context, input MarkExpensesPaidInput) (int64, error) {
+	if len(input.IDs) == 0 || len(input.IDs) > maxBulkExpenses {
 		return 0, fmt.Errorf("%w: choose between 1 and 500 expenses", ErrInvalid)
 	}
+	paidOn, err := input.paidOn(s.today())
+	if err != nil {
+		return 0, err
+	}
 	var updated int64
-	err := s.inTx(ctx, func(tx *Tx) error {
+	err = s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
-		today := s.today()
 		touched := map[int64]bool{}
-		for _, id := range ids {
+		for _, id := range input.IDs {
 			var caseID int64
-			err := tx.QueryRowContext(ctx, `UPDATE case_expenses SET paid = 1, paid_on = ? WHERE id = ? AND paid = 0 RETURNING case_id`, today, id).Scan(&caseID)
+			err := tx.QueryRowContext(ctx, `UPDATE case_expenses SET paid = 1, paid_on = ? WHERE id = ? AND paid = 0 RETURNING case_id`, paidOn, id).Scan(&caseID)
 			if errors.Is(err, sql.ErrNoRows) {
 				continue
 			}

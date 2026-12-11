@@ -722,7 +722,7 @@ export type Collection = {
 
 export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
 
-export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string }
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string }
 
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; expenseTotal: number }
 
@@ -1175,3 +1175,5 @@ export type CrewStatementOpens = {
   lastOpenedAt: string | null
   openCount: number
 }
+
+export type MarkExpensesPaidInput = { ids: number[]; paidOn: string }
