@@ -249,6 +249,68 @@ describe('PaymentsTab milestone editor', () => {
     expect(body).toEqual({ retentionMonths: 6 })
   })
 
+  it('ties a milestone to a trade finishing and offers to request it once met', async () => {
+    const base: PaymentMilestone = {
+      id: 8, caseId: 4, position: 1, name: '木作完成', amount: 30000, requestedAt: null, paidAt: null, paidRecordedAt: null,
+      paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [],
+    }
+    let milestone = base
+    let triggerBody: unknown = null
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        calls.push(`${method} ${url}`)
+        if (method === 'PUT' && url.endsWith('/payments/8/trigger')) {
+          triggerBody = JSON.parse(String(init?.body))
+          milestone = { ...base, trigger: { kind: 'trade_done', trade: '木作', metOn: '2026-12-03', ready: true } }
+          return Promise.resolve(jsonResponse(milestone))
+        }
+        if (method === 'POST' && url.endsWith('/payments/8/request')) {
+          milestone = { ...milestone, status: 'requested', requestedAt: '2026-12-04T00:00:00Z', shareToken: 'tok', trigger: { ...milestone.trigger!, ready: false } }
+          return Promise.resolve(jsonResponse(milestone))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [milestone], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: ['水電', '木作'] }))
+      }),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '設定請款時機' }))
+    const select = screen.getByLabelText('什麼時候可以請這期')
+    expect(Array.from((select as HTMLSelectElement).options).map((o) => o.text)).toEqual(['不設定，自己決定', '水電完工', '木作完工', '驗收完成'])
+    fireEvent.change(select, { target: { value: 'trade:木作' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存請款時機' }))
+    expect(await screen.findByText('可以請款：木作完成（木作完工 12/3）')).toBeInTheDocument()
+    expect(triggerBody).toEqual({ kind: 'trade_done', trade: '木作' })
+    expect(screen.getByText('請款時機：木作完工，12/3 已達成')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '請款 NT$ 30,000' }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/payments/8/request'))
+    await vi.waitFor(() => expect(screen.queryByText(/^可以請款：/)).toBeNull())
+    expect(await screen.findByText('請款時機：木作完工')).toBeInTheDocument()
+  })
+
+  it('does not offer a billing trigger on retention milestones', async () => {
+    const milestone: PaymentMilestone = {
+      id: 6, caseId: 4, position: 1, name: '保固金', amount: 5000, requestedAt: null, paidAt: null, paidRecordedAt: null,
+      paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [], retentionMonths: 12,
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : { milestones: [milestone], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: ['木作'] })),
+      ),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    expect(await screen.findByText('保留款，驗收後 12 個月可請款')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '設定請款時機' })).toBeNull()
+  })
+
   it('shows when an accepted case can request its retention', async () => {
     const milestone: PaymentMilestone = {
       id: 6, caseId: 4, position: 1, name: '保固金', amount: 5000, requestedAt: null, paidAt: null, paidRecordedAt: null,

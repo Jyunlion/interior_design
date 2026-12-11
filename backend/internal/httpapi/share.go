@@ -108,6 +108,7 @@ type shareCrew struct {
 	Drawings    []store.CaseDocument         `json:"drawings"`
 	Reschedule  *store.CrewRescheduleRequest `json:"reschedule"`
 	Neighbors   []shareCrewNeighbor          `json:"neighbors"`
+	Work        store.CrewWork               `json:"work"`
 }
 
 type shareContract struct {
@@ -283,11 +284,15 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	work, err := a.store.CrewWorkForTrade(ctx, assignment.CaseID, assignment.Trade)
+	if err != nil {
+		return nil, err
+	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
-		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule),
+		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work,
 	}, nil
 }
 
@@ -353,6 +358,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.ClientTodos = 0
 	summary.OverdueClientTodos = 0
 	summary.OpenClientRequests = 0
+	summary.BillingReady = 0
 	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err

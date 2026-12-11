@@ -2408,3 +2408,55 @@ details > summary {
 .bundle-detail__rename .field {
   flex: 1;
 }
+
+.crew-work__group {
+  display: grid;
+  gap: 8px;
+}
+
+.crew-work__heading {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.crew-work__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+
+.crew-work__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 8px 12px;
+  min-height: 44px;
+}
+
+.crew-work__item + .crew-work__item {
+  border-top: 1px solid var(--rule);
+}
+
+.crew-work__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.crew-work__quantity {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.crew-work__detail {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.crew-work__deduction {
+  margin-right: 6px;
+}

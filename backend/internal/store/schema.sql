@@ -499,3 +499,6 @@ CREATE TABLE IF NOT EXISTS quote_bundles (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS trigger_kind TEXT NOT NULL DEFAULT '';
+ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS trigger_trade TEXT NOT NULL DEFAULT '';

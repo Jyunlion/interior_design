@@ -51,6 +51,7 @@ export type CaseSummary = {
   expenseTotal?: number
   overdueTodos?: number
   retentionDue?: number
+  billingReady?: number
   openRepairs?: number
   quoteOpened?: boolean
   changeOpened?: boolean
@@ -164,6 +165,21 @@ export type PaymentMilestone = {
   retentionDue?: boolean
   kind?: MilestoneKind
   advanceItems?: AdvanceItem[]
+  trigger?: MilestoneTrigger
+}
+
+export type BillingTriggerKind = '' | 'trade_done' | 'accepted'
+
+export type MilestoneTrigger = {
+  kind: BillingTriggerKind
+  trade?: string
+  metOn?: string
+  ready: boolean
+}
+
+export type MilestoneTriggerInput = {
+  kind: BillingTriggerKind
+  trade: string
 }
 
 export type MilestoneKind = 'construction' | 'design' | 'advance'
@@ -191,6 +207,7 @@ export type Payments = {
   designFees: PaymentMilestone[]
   advances: PaymentMilestone[]
   unbilledAdvances: Expense[]
+  triggerTrades?: string[]
 }
 
 export type SiteLog = {
@@ -380,6 +397,22 @@ export type ShareCrew = {
   drawings: CaseDocument[]
   reschedule: CrewRescheduleRequest | null
   neighbors: CrewNeighbor[]
+  work: CrewWork
+}
+
+export type CrewWork = {
+  hasConfirmedQuote: boolean
+  items: CrewWorkItem[]
+}
+
+export type CrewWorkItem = {
+  name: string
+  brandModel: string
+  unit: string
+  quantityMilli: number
+  note: string
+  changeOrderNumber: number
+  changeOrderTitle: string
 }
 
 export type CrewNeighbor = {

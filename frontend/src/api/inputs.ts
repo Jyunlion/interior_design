@@ -2,6 +2,7 @@ import type { AdvanceBillInput, CatalogInput, CrewAssignmentInput, CrewContactIn
 import type { ClientErrorInput } from './types.ts'
 import type { ClientRequestInput, ClientRequestReplyInput } from './types.ts'
 import type { QuoteBundleInput, QuoteBundleNameInput } from './types.ts'
+import type { MilestoneTriggerInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
@@ -29,3 +30,4 @@ export const clientRequestReplyInput = only<ClientRequestReplyInput>({ reply: tr
 export const advanceBillInput = only<AdvanceBillInput>({ name: true, expenseIds: true })
 export const quoteBundleInput = only<QuoteBundleInput>({ name: true, items: true })
 export const quoteBundleNameInput = only<QuoteBundleNameInput>({ name: true })
+export const milestoneTriggerInput = only<MilestoneTriggerInput>({ kind: true, trade: true })
