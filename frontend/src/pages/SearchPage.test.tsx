@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SearchResults } from '../api/types.ts'
@@ -54,7 +54,7 @@ describe('SearchPage', () => {
 
     const logs = await screen.findByRole('region', { name: '施工日誌' })
     expect(requests).toEqual(['/api/search?q=%E6%B5%B4%E5%AE%A4%20%E6%BC%8F%E6%B0%B4'])
-    expect(screen.getByTestId('path')).toHaveTextContent('/search?q=')
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/search?q='))
     const link = within(logs).getByRole('link')
     expect(link).toHaveAttribute('href', '/cases/2/site-logs/5/edit')
     expect(within(link).getByText('已封存')).toBeInTheDocument()
