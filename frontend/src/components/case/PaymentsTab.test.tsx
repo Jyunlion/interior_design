@@ -53,7 +53,7 @@ describe('PaymentsTab milestone editor', () => {
   })
 
   it('adds a design fee and requests it on its own', async () => {
-    const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
+    const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
     let fees: PaymentMilestone[] = []
     const calls: string[] = []
     vi.stubGlobal(
@@ -89,7 +89,7 @@ describe('PaymentsTab milestone editor', () => {
   })
 
   it('records the receipt number when marking paid and lets it be filled later', async () => {
-    const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
+    const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
     let fees: PaymentMilestone[] = [fee]
     const bodies: Record<string, unknown> = {}
     vi.stubGlobal(
@@ -99,6 +99,11 @@ describe('PaymentsTab milestone editor', () => {
         if (init?.method === 'POST' && url.endsWith('/paid')) {
           bodies.paid = JSON.parse(String(init.body))
           fees = [{ ...fee, status: 'paid', paidAt: '2026-12-02T00:00:00Z', paidAmount: 3000 }]
+          return Promise.resolve(jsonResponse(fees[0]))
+        }
+        if (init?.method === 'POST' && url.endsWith('/receipt-link')) {
+          bodies.receiptLink = true
+          fees = [{ ...fees[0], shareToken: 'rcpt' }]
           return Promise.resolve(jsonResponse(fees[0]))
         }
         if (init?.method === 'PUT' && url.endsWith('/receipt-no')) {
@@ -116,6 +121,10 @@ describe('PaymentsTab milestone editor', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '記錄收款' }))
     fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
+    expect(await screen.findByText('收款收據連結，傳給業主')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '預覽收據' })).toHaveAttribute('href', `${window.location.origin}/s/rcpt`)
+    expect(screen.getByText('業主還沒開啟收據')).toBeInTheDocument()
+    expect(bodies.receiptLink).toBe(true)
     fireEvent.click(await screen.findByRole('button', { name: '填號碼' }))
     fireEvent.change(screen.getByLabelText('發票／收據號碼'), { target: { value: ' AB-12345678 ' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存號碼' }))
@@ -126,7 +135,7 @@ describe('PaymentsTab milestone editor', () => {
   it('creates a receipt link for a milestone paid without a request and shares a thank-you message', async () => {
     const paid: PaymentMilestone = {
       id: 8, caseId: 4, position: 0, name: '第 1 期', amount: 300000, requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-01T00:00:00Z',
-      paidAmount: 300000, receiptNo: 'AB-12345678', status: 'paid', shareToken: '', adjustments: [],
+      paidRecordedAt: null, paidAmount: 300000, receiptNo: 'AB-12345678', status: 'paid', shareToken: '', adjustments: [],
     }
     const calls: string[] = []
     vi.stubGlobal(
@@ -160,7 +169,7 @@ describe('PaymentsTab milestone editor', () => {
   it('reuses the existing payment link for the receipt without calling the API', async () => {
     const paid: PaymentMilestone = {
       id: 9, caseId: 4, position: 0, name: '第 1 期', amount: 300000, requestedAt: '2026-11-20T00:00:00Z', paidAt: '2026-12-01T00:00:00Z',
-      paidAmount: 300000, receiptNo: '', status: 'paid', shareToken: 'pay', adjustments: [],
+      paidRecordedAt: null, paidAmount: 300000, receiptNo: '', status: 'paid', shareToken: 'pay', adjustments: [],
     }
     const calls: string[] = []
     vi.stubGlobal(
@@ -179,5 +188,31 @@ describe('PaymentsTab milestone editor', () => {
     fireEvent.click(await screen.findByRole('button', { name: '傳收據給業主' }))
     expect(await screen.findByRole('link', { name: '預覽收據' })).toHaveAttribute('href', `${window.location.origin}/s/pay`)
     expect(calls.some((call) => call.endsWith('/receipt-link'))).toBe(false)
+  })
+
+  it('reports a receipt as opened only when the client opened the link after the payment was recorded', async () => {
+    const paid: PaymentMilestone = {
+      id: 9, caseId: 4, position: 0, name: '第 1 期', amount: 300000, requestedAt: '2026-11-20T00:00:00Z', paidAt: '2026-12-01T00:00:00Z',
+      paidRecordedAt: '2026-12-03T02:00:00Z', paidAmount: 300000, receiptNo: '', status: 'paid', shareToken: 'pay', adjustments: [],
+    }
+    const unopened: PaymentMilestone = { ...paid, id: 10, name: '第 2 期', shareToken: 'pay2' }
+    const opens = [
+      { kind: 'payment', targetId: 9, firstOpenedAt: '2026-11-20T03:00:00Z', lastOpenedAt: '2026-12-03T06:30:00Z', openCount: 3 },
+      { kind: 'payment', targetId: 10, firstOpenedAt: '2026-11-20T03:00:00Z', lastOpenedAt: '2026-12-03T01:59:00Z', openCount: 2 },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse(opens))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [paid, unopened], suggested: [], designFees: [] }))
+      }),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('業主 12/3 14:30 已開啟收據')).toBeInTheDocument()
+    expect(screen.getByText('業主還沒開啟收據')).toBeInTheDocument()
   })
 })
