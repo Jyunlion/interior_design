@@ -66,6 +66,14 @@ describe('caseFlags', () => {
     expect(caseFlags(two).map((flag) => flag.label)).toEqual(['保留款可以請款了（2 筆）'])
   })
 
+  it('flags milestones whose billing trigger is met', () => {
+    const one: Case = { ...base, summary: { ...base.summary, billingReady: 1 } }
+    expect(caseFlags(one).map((flag) => flag.label)).toEqual(['可以請款'])
+    expect(needsAttention(one)).toBe(true)
+    const two: Case = { ...one, summary: { ...one.summary, billingReady: 2 } }
+    expect(caseFlags(two).map((flag) => flag.label)).toEqual(['可以請款（2 期）'])
+  })
+
   it('flags open punch items as needing attention', () => {
     const c: Case = { ...base, summary: { ...base.summary, openPunchItems: 3 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['驗收缺失 3 項'])
