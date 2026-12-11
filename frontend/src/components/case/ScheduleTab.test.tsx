@@ -289,4 +289,34 @@ describe('ScheduleTab', () => {
     expect(reports).toHaveLength(1)
     expect(reports[0]).toHaveTextContent('完工回報：1 項未完成浴室排水')
   })
+
+  it('lets the designer mark a leftover item as done', async () => {
+    const leftover = [
+      { key: 'quote:3:1', name: '浴室排水', changeOrderNumber: 0 },
+      { key: 'change_order:9:0', name: '廚房加迴路', changeOrderNumber: 2 },
+    ]
+    const assignment = { id: 4, caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿德', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-10', note: '', confirmedAt: null, confirmedBy: '', doneAt: '2026-12-10T03:00:00Z', doneBy: '阿德', doneNote: '', unfinished: leftover, photoIds: [], reschedule: null, nextTrade: null }
+    const posted: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push({ url: String(input), body: JSON.parse(String(init.body)) })
+          return Promise.resolve(jsonResponse({ ...assignment, unfinished: leftover.slice(1) }))
+        }
+        const schedule = posted.length > 0 ? [{ ...assignment, unfinished: leftover.slice(1) }] : [assignment]
+        return Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? schedule : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: '浴室排水改為已完成' }))
+    await vi.waitFor(() => expect(screen.getByRole('region', { name: '完工回報' })).toHaveTextContent('完工回報：1 項未完成廚房加迴路'))
+    expect(posted).toEqual([{ url: '/api/schedule/4/unfinished/resolve', body: { itemKeys: ['quote:3:1'] } }])
+  })
 })
+

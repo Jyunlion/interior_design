@@ -390,7 +390,11 @@ function AssignmentRow({ assignment, crews, contacts, past, run, save, findOpen 
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} onResolved={setReply} />}
       {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
-      <UnfinishedWork items={assignment.unfinished} title="完工回報" />
+      <UnfinishedWork
+        items={assignment.unfinished}
+        title="完工回報"
+        onResolve={(key) => run(() => api.resolveCrewUnfinished(assignment.id, { itemKeys: [key] }))}
+      />
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       {assignment.photoIds.length > 0 && (
         <div className="photo-grid">

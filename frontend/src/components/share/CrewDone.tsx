@@ -5,6 +5,7 @@ import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
+import CrewLeftover from './CrewLeftover.tsx'
 
 const maxPhotos = 10
 
@@ -40,6 +41,7 @@ function CrewDone({ token, crew, onUpdated }: Props) {
           {crew.doneBy} 已於 {formatDateTime(crew.doneAt)} 回報完工
         </p>
         <UnfinishedWork items={crew.unfinished} title="完工回報" />
+        <CrewLeftover token={token} crew={crew} onUpdated={onUpdated} />
         {crew.doneNote && <p className="pre-wrap">{crew.doneNote}</p>}
         {crew.photoIds.length > 0 && (
           <div className="photo-grid">
