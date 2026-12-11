@@ -422,6 +422,8 @@ export type CrewWorkItem = {
   note: string
   changeOrderNumber: number
   changeOrderTitle: string
+  changeOrderReason: string
+  approvedOn: string
 }
 
 export type CrewNeighbor = {

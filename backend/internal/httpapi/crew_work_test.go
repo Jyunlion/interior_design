@@ -21,10 +21,10 @@ func (tc *testClient) crewLink(caseID int64, trade string) string {
 	return link.Token
 }
 
-func (tc *testClient) decidedChangeOrder(caseID int64, title string, approve bool, items ...map[string]any) {
+func (tc *testClient) decidedChangeOrder(caseID int64, title, reason string, approve bool, items ...map[string]any) {
 	tc.t.Helper()
 	var order store.ChangeOrder
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), map[string]any{"title": title, "items": items}, http.StatusCreated, &order)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), map[string]any{"title": title, "reason": reason, "items": items}, http.StatusCreated, &order)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
 	if approve {
 		tc.anonymous().do(http.MethodPost, "/api/share/"+order.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
@@ -59,17 +59,17 @@ func TestCrewLinkListsWorkItemsOfItsTradeWithoutMoney(t *testing.T) {
 		costedItem("木作", "天花板", "坪", 12250, "", ""),
 	)
 	tc.draftQuoteVersion(caseID, costedItem("木作", "草稿書櫃", "尺", 1000, "", ""))
-	tc.decidedChangeOrder(caseID, "加做層板", true, costedItem("木作", "書房層板", "片", 3000, "", "厚 1.8cm"), costedItem("油漆", "層板噴漆", "式", 1000, "", ""))
-	tc.decidedChangeOrder(caseID, "取消踢腳板", true, costedItem("木作", "踢腳板", "尺", -20000, "", ""))
-	tc.decidedChangeOrder(caseID, "等待業主", false, costedItem("木作", "未同意鞋櫃", "尺", 4000, "", ""))
+	tc.decidedChangeOrder(caseID, "加做層板", "業主想多放書", true, costedItem("木作", "書房層板", "片", 3000, "", "厚 1.8cm"), costedItem("油漆", "層板噴漆", "式", 1000, "", ""))
+	tc.decidedChangeOrder(caseID, "取消踢腳板", "", true, costedItem("木作", "踢腳板", "尺", -20000, "", ""))
+	tc.decidedChangeOrder(caseID, "等待業主", "", false, costedItem("木作", "未同意鞋櫃", "尺", 4000, "", ""))
 
 	_, body := client.fetch("/api/share/" + token)
 	client.do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &view)
 	want := []store.CrewWorkItem{
 		{Name: "客廳電視櫃", BrandModel: "得利 F-101", Unit: "尺", QuantityMilli: 8500, Note: "白色烤漆"},
 		{Name: "天花板", Unit: "坪", QuantityMilli: 12250},
-		{Name: "書房層板", Unit: "片", QuantityMilli: 3000, Note: "厚 1.8cm", ChangeOrderNumber: 1, ChangeOrderTitle: "加做層板"},
-		{Name: "踢腳板", Unit: "尺", QuantityMilli: -20000, ChangeOrderNumber: 2, ChangeOrderTitle: "取消踢腳板"},
+		{Name: "書房層板", Unit: "片", QuantityMilli: 3000, Note: "厚 1.8cm", ChangeOrderNumber: 1, ChangeOrderTitle: "加做層板", ChangeOrderReason: "業主想多放書", ApprovedOn: "2026-12-01"},
+		{Name: "踢腳板", Unit: "尺", QuantityMilli: -20000, ChangeOrderNumber: 2, ChangeOrderTitle: "取消踢腳板", ApprovedOn: "2026-12-01"},
 	}
 	keys := map[string]bool{}
 	for i := range view.Crew.Work.Items {
