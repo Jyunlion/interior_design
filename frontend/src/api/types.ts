@@ -305,7 +305,7 @@ export type DocumentUpload = {
 
 export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement'
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement'
 
 export type ClientTodo = {
   kind: ClientTodoKind

@@ -20,6 +20,7 @@ const (
 	todoSelections  clientTodoKind = "selections"
 	todoMeeting     clientTodoKind = "meeting"
 	todoAcceptance  clientTodoKind = "acceptance"
+	todoSettlement  clientTodoKind = "settlement"
 )
 
 type clientTodo struct {
@@ -60,6 +61,13 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 			return nil, err
 		}
 	}
+	pending, err := a.store.PendingSettlements(ctx, []int64{caseID})
+	if err != nil {
+		return nil, err
+	}
+	if settlement, ok := pending[caseID]; ok {
+		sources.Settlement = &settlement
+	}
 	return buildClientTodos(a.todayInTaipei(), sources), nil
 }
 
@@ -93,7 +101,17 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 				targetID: note.ID, since: note.SentAt})
 		}
 	}
-	return append(todos, acceptanceTodo(sources)...)
+	todos = append(todos, acceptanceTodo(sources)...)
+	return append(todos, settlementTodo(sources)...)
+}
+
+func settlementTodo(sources clientTodoSources) []clientTodo {
+	settlement := sources.Settlement
+	if settlement == nil {
+		return nil
+	}
+	return []clientTodo{{Kind: todoSettlement, Title: fmt.Sprintf("結算單 第 %d 版", settlement.Version), Amount: max(settlement.DueNow, 0),
+		Token: settlement.ShareToken, targetID: settlement.ID, since: &settlement.IssuedAt}}
 }
 
 func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []clientTodo {

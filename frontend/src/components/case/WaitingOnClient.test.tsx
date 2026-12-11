@@ -34,6 +34,7 @@ describe('WaitingOnClient', () => {
       { kind: 'selections', title: '選材確認', count: 2, overdue: false, token: 's', targetId: 7, waitingDays: 0 },
       { kind: 'meeting', title: '2026-12-01 廚房討論', overdue: false, token: 'm', targetId: 41, since: '2026-12-01T02:00:00Z', waitingDays: 10 },
       { kind: 'acceptance', title: '完工驗收簽名', overdue: false, token: 'a', targetId: 7, waitingDays: 0 },
+      { kind: 'settlement', title: '結算單 第 1 版', amount: 40000, overdue: false, token: 'st', targetId: 51, since: '2026-12-10T02:00:00Z', waitingDays: 1 },
     ])
     renderCard()
 
@@ -47,13 +48,15 @@ describe('WaitingOnClient', () => {
       '/cases/7?tab=selections',
       '/cases/7?tab=meetings',
       '/cases/7?tab=punch',
+      '/cases/7/settlement',
     ])
     expect(within(links[0]).getByText('回覆期限 12/4（五）・已逾期').className).toBe('text-danger')
     expect(within(links[0]).getByText('已等 10 天・業主 12/2 14:30 看過')).toBeTruthy()
     expect(within(links[1]).getByText('已等 3 天・業主還沒開連結').className).toBe('text-warning')
     expect(within(links[2]).getByText('今天送出・業主還沒開連結')).toBeTruthy()
     expect(within(links[3]).getByText('2 項待選')).toBeTruthy()
-    expect(within(section).getByText('6')).toBeTruthy()
+    expect(within(links[6]).getByText('確認結算單')).toBeTruthy()
+    expect(within(section).getByText('7')).toBeTruthy()
   })
 
   it('hides itself when the client has nothing to do', async () => {

@@ -11,6 +11,7 @@ const actions: Record<ClientTodoKind, string> = {
   selections: '確認選材',
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
+  settlement: '確認結算單',
 }
 
 function dueText(todo: ClientTodo): string {

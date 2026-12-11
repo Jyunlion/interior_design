@@ -99,22 +99,19 @@ func advanceItemsByMilestone(ctx context.Context, q queryer, caseID int64) (map[
 	return items, rows.Err()
 }
 
-func settlementAdvances(ctx context.Context, q queryer, caseID int64) ([]domain.SettlementAdvance, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT spent_on, payee, note, amount FROM case_expenses WHERE case_id = ? AND reimbursable ORDER BY spent_on, id`, caseID)
-	if err != nil {
-		return nil, fmt.Errorf("list settlement advances: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	advances := []domain.SettlementAdvance{}
-	for rows.Next() {
-		var advance domain.SettlementAdvance
-		if err := rows.Scan(&advance.SpentOn, &advance.Payee, &advance.Note, &advance.Amount); err != nil {
-			return nil, fmt.Errorf("scan settlement advance: %w", err)
-		}
-		advances = append(advances, advance)
-	}
-	return advances, rows.Err()
+func settlementAdvances(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
+	return eachRow(ctx, q, "settlement advances",
+		`SELECT case_id, spent_on, payee, note, amount FROM case_expenses WHERE case_id = ANY(?) AND reimbursable ORDER BY case_id, spent_on, id`,
+		[]any{caseIDs},
+		func(row rowScanner) error {
+			var caseID int64
+			var advance domain.SettlementAdvance
+			if err := row.Scan(&caseID, &advance.SpentOn, &advance.Payee, &advance.Note, &advance.Amount); err != nil {
+				return err
+			}
+			inputs[caseID].advances = append(inputs[caseID].advances, advance)
+			return nil
+		})
 }
 
 func (s *Store) BillAdvances(ctx context.Context, caseID int64, input AdvanceBillInput) (PaymentMilestone, error) {
