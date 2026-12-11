@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -33,12 +34,13 @@ type caseExport struct {
 }
 
 type fullExport struct {
-	ExportedAt   time.Time           `json:"exportedAt"`
-	Studio       store.Studio        `json:"studio"`
-	Catalog      []store.CatalogItem `json:"catalog"`
-	QuoteBundles []store.QuoteBundle `json:"quoteBundles"`
-	CareGuides   []store.CareGuide   `json:"careGuides"`
-	Cases        []caseExport        `json:"cases"`
+	ExportedAt   time.Time                  `json:"exportedAt"`
+	Studio       store.Studio               `json:"studio"`
+	Catalog      []store.CatalogItem        `json:"catalog"`
+	QuoteBundles []store.QuoteBundle        `json:"quoteBundles"`
+	CareGuides   []store.CareGuide          `json:"careGuides"`
+	Cases        []caseExport               `json:"cases"`
+	Tables       map[string]json.RawMessage `json:"tables"`
 }
 
 func (a *api) exportAll(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +87,8 @@ func (a *api) buildFullExport(ctx context.Context) (fullExport, error) {
 			export.Cases = append(export.Cases, one)
 		}
 	}
-	return export, nil
+	export.Tables, err = a.store.DumpTables(ctx)
+	return export, err
 }
 
 func (a *api) exportCase(w http.ResponseWriter, r *http.Request) {
