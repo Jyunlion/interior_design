@@ -2223,6 +2223,78 @@ details > summary {
   flex-shrink: 0;
 }
 
+.cash-in {
+  color: var(--ok);
+  white-space: nowrap;
+}
+
+.cash-out {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.cash-week {
+  gap: 8px;
+}
+
+.cash-week--short {
+  border-color: var(--danger);
+  border-left-width: 4px;
+}
+
+.cash-week__head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.cash-week__lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.cash-week__lines > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.cash-week__lines dt {
+  min-width: 1.5em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.cash-week__lines dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.cash-week summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cash-week__items .row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.badge--estimate {
+  background: var(--tape-soft);
+  color: var(--ink);
+  border: 1px dashed #8a5a00;
+}
+
 .money-card {
   border-left: 4px solid var(--tape);
 }

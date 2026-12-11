@@ -859,6 +859,43 @@ export type SearchResults = {
   groups: SearchGroup[]
 }
 
+export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'payable' | 'crew'
+
+export type CashFlowItem = {
+  on: string
+  originalOn: string
+  direction: 'in' | 'out'
+  kind: CashFlowKind
+  estimated: boolean
+  overdue: boolean
+  caseId: number
+  caseName: string
+  label: string
+  amount: number
+}
+
+export type CashFlowTotals = {
+  confirmedIn: number
+  estimatedIn: number
+  confirmedOut: number
+  estimatedOut: number
+}
+
+export type CashFlowWeek = CashFlowTotals & {
+  start: string
+  end: string
+  items: CashFlowItem[]
+}
+
+export type CashFlow = CashFlowTotals & {
+  today: string
+  until: string
+  days: number
+  weeks: CashFlowWeek[]
+  unscheduledCount: number
+  unscheduledAmount: number
+  uncostedCrews: number
+
 export type ShareMoneyLine = {
   name: string
   amount: number
