@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -140,6 +141,10 @@ func (s *Store) listMilestones(ctx context.Context, caseID int64, kind Milestone
 	if err != nil {
 		return nil, err
 	}
+	tokens, err := paymentShareTokens(ctx, s.db, milestones, caseID)
+	if err != nil {
+		return nil, err
+	}
 	attachTransferReports(milestones, reports)
 	for i := range milestones {
 		milestones[i].Adjustments = nonNilAdjustments(adjustments[milestones[i].ID])
@@ -147,7 +152,7 @@ func (s *Store) listMilestones(ctx context.Context, caseID int64, kind Milestone
 			milestones[i].Payments = recorded
 		}
 		if milestones[i].RequestedAt != nil {
-			milestones[i].ShareToken = activeShareToken(ctx, s.db, SharePayment, milestones[i].ID)
+			milestones[i].ShareToken = tokens[milestones[i].ID]
 		}
 	}
 	return milestones, nil
@@ -683,4 +688,11 @@ func nonNilAdjustments(adjustments []PaymentAdjustment) []PaymentAdjustment {
 		return []PaymentAdjustment{}
 	}
 	return adjustments
+}
+
+func paymentShareTokens(ctx context.Context, q queryer, milestones []PaymentMilestone, caseID int64) (map[int64]string, error) {
+	if !slices.ContainsFunc(milestones, func(m PaymentMilestone) bool { return m.RequestedAt != nil }) {
+		return nil, nil
+	}
+	return activeShareTokensForCase(ctx, q, SharePayment, caseID)
 }

@@ -600,3 +600,8 @@ CREATE TABLE IF NOT EXISTS crew_statement_replies (
 );
 CREATE INDEX IF NOT EXISTS crew_statement_replies_contact ON crew_statement_replies (crew_contact_id, replied_at);
 CREATE INDEX IF NOT EXISTS crew_statement_replies_replied_at ON crew_statement_replies (replied_at);
+
+CREATE INDEX IF NOT EXISTS photos_case ON photos (case_id);
+CREATE INDEX IF NOT EXISTS site_logs_case ON site_logs (case_id, log_date);
+CREATE INDEX IF NOT EXISTS payment_milestones_case ON payment_milestones (case_id, position);
+CREATE INDEX IF NOT EXISTS share_links_case ON share_links (case_id, kind);
