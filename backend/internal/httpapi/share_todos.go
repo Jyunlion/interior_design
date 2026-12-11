@@ -130,7 +130,7 @@ func paymentDueOn(milestone store.PaymentMilestone) string {
 	if milestone.RequestedAt == nil {
 		return ""
 	}
-	return milestone.RequestedAt.In(taipei).AddDate(0, 0, domain.PaymentDueDays).Format(time.DateOnly)
+	return domain.PaymentDueOn(*milestone.RequestedAt).Format(time.DateOnly)
 }
 
 func selectionsTodo(sources clientTodoSources) []clientTodo {

@@ -2482,6 +2482,50 @@ details > summary {
   padding-left: 1.25em;
 }
 
+html {
+  scroll-padding-top: var(--header-height);
+  scroll-padding-bottom: calc(var(--bar-height) + 16px + env(safe-area-inset-bottom));
+}
+
+.tabs-anchor {
+  margin-bottom: -12px;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.action-bar__status {
+  max-width: 608px;
+  margin: 0 auto 8px;
+  padding: 8px 12px;
+  background: var(--ok-soft);
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.action-bar__status:empty {
+  display: none;
+}
+
+.page--with-bar:has(.action-bar__status:not(:empty)) {
+  padding-bottom: calc(var(--bar-height) + 72px + env(safe-area-inset-bottom));
+}
+
+.button-row--links > .button {
+  flex: 1 1 auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.case-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: calc(100dvh - var(--header-height) - var(--bar-height) - 97px - env(safe-area-inset-bottom));
+}
+
 .unfinished-work__list {
   margin: 4px 0 0;
   padding-left: 1.25em;

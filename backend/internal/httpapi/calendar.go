@@ -156,7 +156,7 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 		addCaseEvents(window, c)
 	}
 	for _, receivable := range entries.Receivables {
-		dueOn := calendarDay(receivable.RequestedAt.In(domain.Taipei)).AddDate(0, 0, domain.PaymentDueDays)
+		dueOn := domain.PaymentDueOn(receivable.RequestedAt)
 		window.add(ical.Event{
 			UID:         fmt.Sprintf("payment-%d-due", receivable.MilestoneID),
 			Summary:     fmt.Sprintf("請款到期｜%s %s %s", receivable.CaseName, receivable.Name, formatNTD(receivable.Amount)),

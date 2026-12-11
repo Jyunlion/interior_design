@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Selection, SelectionInput } from '../../api/types.ts'
+import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { draftGroups, optionLabels, selectionTitle } from '../../lib/selections.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -69,7 +70,7 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
         <ShareActions
           token={linkToken}
           title="選材確認連結"
-          message={`${caseData.clientName || '您好'}，「${caseData.name}」這次討論的選材整理在這裡，麻煩對照樣品看過，沒問題的話直接在連結上確認：`}
+          message={selectionsMessage(caseData)}
         />
       )}
       {adding ? (

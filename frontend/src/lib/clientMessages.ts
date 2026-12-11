@@ -1,0 +1,38 @@
+import type { Case, ChangeOrder, Quote } from '../api/types.ts'
+import { formatMoney } from './format.ts'
+import { formatDay } from './schedule.ts'
+
+export type MessageCase = Pick<Case, 'name' | 'clientName'>
+
+export function clientGreeting(caseData: MessageCase): string {
+  const clientName = caseData.clientName.trim()
+  return clientName && !caseData.name.includes(clientName) ? `${clientName}您好` : '您好'
+}
+
+export function changeAmountText(total: number): string {
+  if (total === 0) {
+    return '金額不變'
+  }
+  return total > 0 ? `追加 ${formatMoney(total)}` : `減少 ${formatMoney(-total)}`
+}
+
+export function quoteMessage(caseData: MessageCase, quote: Pick<Quote, 'version' | 'total'>): string {
+  return `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}，請點連結看明細，確認無誤後按「我確認」：`
+}
+
+export function changeOrderMessage(caseData: MessageCase, order: Pick<ChangeOrder, 'number' | 'title' | 'total' | 'replyBy'>): string {
+  const deadline = order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''
+  return `${clientGreeting(caseData)}，「${caseData.name}」變更單 #${order.number}「${order.title}」${changeAmountText(order.total)}，請${deadline}點連結確認是否同意：`
+}
+
+export function acceptanceMessage(caseData: MessageCase): string {
+  return `${clientGreeting(caseData)}，「${caseData.name}」驗收缺失與改善進度都在這裡，全部改好後可以直接在連結上簽認驗收：`
+}
+
+export function progressMessage(caseData: MessageCase): string {
+  return `${clientGreeting(caseData)}，「${caseData.name}」施工進度與付款紀錄都在這裡：`
+}
+
+export function selectionsMessage(caseData: MessageCase): string {
+  return `${clientGreeting(caseData)}，「${caseData.name}」這次討論的選材整理在這裡，麻煩對照樣品看過，沒問題的話直接在連結上確認：`
+}

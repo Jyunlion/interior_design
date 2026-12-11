@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ClientTodo, CrewAssignment, SiteLog } from '../../api/types.ts'
+import { progressMessage } from '../../lib/clientMessages.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { weeklyReport } from '../../lib/weeklyReport.ts'
@@ -87,7 +88,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
         <ShareActions
           token={progressToken}
           title="業主進度連結"
-          message={`${caseData.clientName || '您好'}，「${caseData.name}」施工進度與付款紀錄都在這裡：`}
+          message={progressMessage(caseData)}
           onRevoke={handleRevoke}
         />
       )}

@@ -6,8 +6,10 @@ import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import { formatDate } from '../../lib/format.ts'
+import { paymentDueText } from '../../lib/payments.ts'
 
 function PaymentView({ payment, caseInfo, studio }: { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio }) {
+  const dueText = paymentDueText(payment)
   return (
     <section className="stack">
       <div className="card stack">
@@ -26,6 +28,7 @@ function PaymentView({ payment, caseInfo, studio }: { payment: PaymentMilestone;
           </>
         )}
         {payment.requestedAt && <p className="muted">請款日 {formatDate(payment.requestedAt)}</p>}
+        {dueText && <p className={payment.status === 'overdue' ? 'notice notice--warning' : 'notice'}>{dueText}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
       </div>
       {payment.status === 'paid' ? (
