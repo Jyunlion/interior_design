@@ -78,6 +78,17 @@
 
 `develop` 有新 commit 時，`.github/workflows/deploy-dev.yml` 直接部署到測試站（見下方「測試站」）。repo 自 2026-12-11 起公開，Actions 不限分鐘數，所以每個 PR（功能 PR 到 `develop`、發布 PR 到 `main`）都跑完整 CI（後端、前端、漏洞掃描、Docker 建置），只改文件的 PR 不跑；PR 合併進 `main` 後只再跑後端與前端檢查，通過才部署正式站。需要時可在 Actions → CI → Run workflow 手動跑任一分支。
 
+repo 保護與安全設定（repo 公開後才生效）：
+
+| 設定 | 作用 |
+|------|------|
+| Ruleset `protect-develop` | 禁止刪除 `develop`、禁止 force push |
+| Ruleset `protect-main` | 禁止刪除與 force push；只能透過 PR 合併，且 `backend`、`frontend` 檢查要通過 |
+| Fork PR 核准 | 外部人士從 fork 開的 PR 要你核准後才會跑 Actions，避免別人用你的 CI 跑惡意程式 |
+| CodeQL、Secret scanning、Dependabot alerts | 自動掃程式碼弱點、不小心提交的金鑰、有漏洞的套件；有警示時 AI 會當成待修的問題處理 |
+
+`.gitignore` 排除本機資料目錄 `data/`、`.env`、本機資料庫檔、匯出的 zip 與 CSV，避免把測試照片或金鑰提交進公開 repo。
+
 第一次上線的設定（只做一次）：
 
 1. **Neon**：到 [neon.com](https://console.neon.tech/signup) 註冊，建立專案（Region 選 AWS US East 2 (Ohio)，Postgres 版本用預設），在 Connect 視窗複製連線字串（`postgresql://...?sslmode=require`）。
@@ -180,7 +191,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 | 模式 | 怎麼啟動 | AI 會做到哪 |
 |------|----------|-------------|
-| 全授權（本專案預設） | 直接交代任務 | 照建議處理決策，本機檢查通過後合併到 `develop`（測試站） |
+| 全授權（本專案預設） | 直接交代任務 | 照建議處理決策，本機檢查與 GitHub CI 都通過後合併到 `develop`（測試站） |
 | 參與 | 說「我要看計畫」 | 計畫完成與交付前停下來讓你確認，確認後同樣合併到 `develop` |
 | 自主開發 | 說「開始自主開發」；說任何有結束意思的話（「結束」「收尾」「先上線結束」）才收尾 | 自己規劃功能，依類別並行開發、一批接一批合併到 `develop`；說「先上線結束」會先開發布 PR |
 
