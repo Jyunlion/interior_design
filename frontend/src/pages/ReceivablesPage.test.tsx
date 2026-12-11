@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { todayInTaipei } from '../lib/format.ts'
 import type { Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 
@@ -13,7 +14,7 @@ const overview: ReceivablesOverview = {
   unbilled: 350000,
   spentThisMonth: 129000,
   spentLastMonth: 80000,
-  payables: [{ expenseId: 9, caseId: 1, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03', paidOn: '' }],
+  payables: [{ expenseId: 9, caseId: 1, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03', paidOn: '', note: '' }],
   margins: [{ caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 200000 }],
   receivables: [
     { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue' },
@@ -57,7 +58,7 @@ describe('ReceivablesPage', () => {
     expect(screen.getByText('12 月淨收')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /王宅・水電.*2026\/12\/3/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
     const statement = screen.getByRole('link', { name: '傳對帳明細給阿明' })
-    expect(new URL(statement.getAttribute('href') ?? '').searchParams.get('text')).toContain('阿明您好，目前還沒付給您的款項')
+    expect(new URL(statement.getAttribute('href') ?? '').searchParams.get('text')).toContain('阿明師傅您好，目前還沒付給您的款項')
     expect(screen.getByText('NT$ 21,000')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /王宅.*毛利率 80%/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
   })
@@ -218,12 +219,14 @@ describe('ReceivablesPage', () => {
 
   it('marks everything owed to one payee as paid after confirming', async () => {
     let paidIds: unknown = null
+    let paidBody: unknown = null
     let current = overview
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         if (String(input).endsWith('/expenses/paid')) {
-          paidIds = JSON.parse(String(init?.body)).ids
+          paidBody = JSON.parse(String(init?.body))
+          paidIds = (paidBody as { ids: number[] }).ids
           current = { ...overview, payables: [], recentlyPaid: [{ ...overview.payables[0], paidOn: '2026-12-11' }] }
           return Promise.resolve(new Response(JSON.stringify({ updated: 1 }), { headers: { 'Content-Type': 'application/json' } }))
         }
@@ -237,12 +240,18 @@ describe('ReceivablesPage', () => {
     )
     fireEvent.click(await screen.findByRole('button', { name: '全部標記已付' }))
     expect(screen.getByText(/確定已付給阿明共/)).toBeInTheDocument()
+    const paidOn = screen.getByLabelText(/付款日/) as HTMLInputElement
+    expect(paidOn.value).toBe(todayInTaipei())
+    fireEvent.change(paidOn, { target: { value: '2999-01-01' } })
+    expect(screen.getByRole('button', { name: '確定已付' })).toBeDisabled()
+    fireEvent.change(paidOn, { target: { value: '2026-12-10' } })
     fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: '應付款' })).toBeNull())
     expect(paidIds).toEqual([9])
+    expect(paidBody).toEqual({ ids: [9], paidOn: '2026-12-10' })
     const notice = screen.getByRole('region', { name: '付款通知' })
     const line = decodeURIComponent(within(notice).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
-    expect(line).toMatch(/^https:\/\/line\.me\/R\/share\?text=阿明您好，以下款項已於 \d+\/\d+ 匯出，共 NT\$ 30,000：\n・王宅 水電 NT\$ 30,000（12\/3）\n請查收，謝謝！$/)
+    expect(line).toMatch(/^https:\/\/line\.me\/R\/share\?text=阿明師傅您好，以下款項已於 12\/10 匯出，共 NT\$ 30,000：\n・王宅 水電 NT\$ 30,000（12\/3）\n請查收，謝謝！$/)
     expect(line).not.toContain('/s/')
     fireEvent.click(within(notice).getByRole('button', { name: '先不用' }))
     expect(screen.queryByRole('region', { name: '付款通知' })).toBeNull()
@@ -278,8 +287,8 @@ describe('ReceivablesPage', () => {
     const withPayees: ReceivablesOverview = {
       ...overview,
       payables: [
-        { expenseId: 9, caseId: 1, caseName: '王宅', payee: '水電阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03', paidOn: '' },
-        { expenseId: 10, caseId: 1, caseName: '王宅', payee: '小林', trade: '木作', amount: 8000, spentOn: '2026-12-04', paidOn: '' },
+        { expenseId: 9, caseId: 1, caseName: '王宅', payee: '水電阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03', paidOn: '', note: '' },
+        { expenseId: 10, caseId: 1, caseName: '王宅', payee: '小林', trade: '木作', amount: 8000, spentOn: '2026-12-04', paidOn: '', note: '' },
       ],
     }
     const contacts: CrewContact[] = [{ id: 7, name: '阿明', trades: ['水電'], phone: '', lineId: '', note: '', aliases: ['水電阿明'], lastWorkedOn: '', caseCount: 0 }]

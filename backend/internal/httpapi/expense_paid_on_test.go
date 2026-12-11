@@ -74,7 +74,7 @@ func TestExpensePaidOnFollowsPaidState(t *testing.T) {
 
 	*tc.clock = time.Date(2027, 1, 31, 16, 0, 0, 0, time.UTC)
 	tc.login()
-	tc.do(http.MethodPost, "/api/expenses/paid", markExpensesPaidRequest{IDs: []int64{paid.ID}}, http.StatusOK, nil)
+	tc.do(http.MethodPost, "/api/expenses/paid", store.MarkExpensesPaidInput{IDs: []int64{paid.ID}}, http.StatusOK, nil)
 	var expenses []store.Expense
 	tc.do(http.MethodGet, path, nil, http.StatusOK, &expenses)
 	for _, e := range expenses {
