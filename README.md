@@ -74,9 +74,9 @@
 
 全部放在美國機房是為了吃免費額度，從台灣連線每次操作大約多 0.2 秒。Google Cloud 一定要綁卡才能開通，正常用量不會產生費用，建議設定預算提醒。Cloud Run 閒置時會關機，隔一段時間第一次打開會慢 1～2 秒。
 
-分支：每個變更開自己的分支、PR 到 `develop`，CI 通過後由 AI 合併（會自動部署到測試站）。上線時維持一個「發布 PR」到 `main`，來源是從 `develop` 切出的暫時分支 `release/<日期>`（不直接用 `develop`：repo 開了「合併後自動刪除來源分支」，而私人 repo 在 GitHub Free 方案下 ruleset 不會生效，用 `develop` 當來源會被刪掉）。發布 PR 列出尚未上線的變更，由擁有者審查後用「Create a merge commit」合併（不要 squash），合併後自動刪掉的只有 `release/*`。`main` 有新 commit 且 CI 通過後，`.github/workflows/deploy.yml` 會自動部署；也可以在 Actions → Deploy → Run workflow 手動執行。GitHub secrets 沒設齊時會自動跳過部署。
+分支：每個變更開自己的分支、PR 到 `develop`，在本機跑完整檢查通過後由 AI 合併（會自動部署到測試站）。上線時維持一個「發布 PR」到 `main`，來源是從 `develop` 切出的暫時分支 `release/<日期>`（不直接用 `develop`：repo 開了「合併後自動刪除來源分支」，而私人 repo 在 GitHub Free 方案下 ruleset 不會生效，用 `develop` 當來源會被刪掉）。發布 PR 列出尚未上線的變更，由擁有者審查後用「Create a merge commit」合併（不要 squash），合併後自動刪掉的只有 `release/*`。`main` 有新 commit 且 CI 通過後，`.github/workflows/deploy.yml` 會自動部署；也可以在 Actions → Deploy → Run workflow 手動執行。GitHub secrets 沒設齊時會自動跳過部署。
 
-`develop` 有新 commit 時，`.github/workflows/deploy-dev.yml` 會先跑 CI，通過後部署到測試站（見下方「測試站」）。
+`develop` 有新 commit 時，`.github/workflows/deploy-dev.yml` 直接部署到測試站（見下方「測試站」）。為了省 GitHub Actions 免費額度，CI 只在發布 PR（`develop` → `main`）跑完整檢查（後端、前端、漏洞掃描、Docker 建置）；PR 合併進 `main` 後只再跑後端與前端檢查，通過才部署正式站。合併到 `develop` 的功能 PR 不跑 CI，改在本機先跑完 AGENTS.md 指令表的 Test、Lint、Typecheck、Build 與 `npm audit`。需要時可在 Actions → CI → Run workflow 手動跑任一分支。
 
 第一次上線的設定（只做一次）：
 
@@ -142,7 +142,7 @@ rm key.json
 3. 到 GitHub repo 的 Settings → Secrets and variables → Actions，新增 repository secret `DEV_DATABASE_URL`，貼上第 2 步的字串。
 4. 到 Actions → Deploy dev → Run workflow（Branch 選 `develop`），或等下一次 `develop` 有新 commit。跑完在該次執行的 Summary 看網址（`https://interior-design-dev-....run.app`）。
 
-資料表會在第一次啟動時自動建立，測試站一開始是空的。沒設 `DEV_DATABASE_URL` 時只跑 CI、跳過部署。
+資料表會在第一次啟動時自動建立，測試站一開始是空的。沒設 `DEV_DATABASE_URL` 時跳過部署。
 
 ### LINE 對話每日整理（選用）
 
