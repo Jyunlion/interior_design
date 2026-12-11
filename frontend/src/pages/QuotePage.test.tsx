@@ -187,13 +187,21 @@ describe('QuotePage copied from another case', () => {
     localStorage.clear()
   })
 
-  it('asks to check 坪 quantities when the source case had a different area', async () => {
-    const copied = {
+  const ceiling = { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 10000 }
+  const cabinet = { trade: '木作', name: '系統櫃', unit: '尺', quantityMilli: 8000 }
+
+  it('asks to check 坪 quantities when the source case had a different area, also after reopening', async () => {
+    const copied: Quote = {
       ...quote,
-      items: [...quote.items, { trade: '木作', name: '系統櫃', unit: '尺', quantityMilli: 8000, unitPrice: 6000, brandModel: '', note: '', amount: 48000 }],
+      items: [...quote.items, { ...cabinet, unitPrice: 6000, brandModel: '', note: '', amount: 48000 }],
+      areaCheck: { sourcePing: 28, items: [ceiling, cabinet] },
     }
     stubServer(copied)
-    renderPage({ copiedFromAreaPing: 28 })
+    const first = renderPage()
+    expect(await screen.findByText('舊案 28 坪、本案 30 坪，以坪計的 1 項請檢查數量。')).toBeTruthy()
+    first.unmount()
+
+    renderPage()
     expect(await screen.findByText('舊案 28 坪、本案 30 坪，以坪計的 1 項請檢查數量。')).toBeTruthy()
     expect(screen.getByRole('button', { name: /天花板.*請檢查數量/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /系統櫃.*請檢查數量/ })).toBeNull()
@@ -203,22 +211,41 @@ describe('QuotePage copied from another case', () => {
     expect(screen.queryByText(/請檢查數量/)).toBeNull()
   })
 
-  it('says nothing when the areas match or the quote was not copied', async () => {
-    stubServer(quote)
-    const first = renderPage({ copiedFromAreaPing: 30 })
-    expect(await screen.findByLabelText(/備註與條款/)).toBeTruthy()
-    expect(screen.queryByText(/請檢查數量/)).toBeNull()
-    first.unmount()
-
+  it('stays quiet once a saved quantity differs from the copied one', async () => {
+    stubServer({
+      ...quote,
+      items: [{ ...ceiling, quantityMilli: 9300, unitPrice: 3000, brandModel: '', note: '', amount: 27900 }],
+      areaCheck: { sourcePing: 28, items: [ceiling] },
+    })
     renderPage()
     expect(await screen.findByLabelText(/備註與條款/)).toBeTruthy()
     expect(screen.queryByText(/請檢查數量/)).toBeNull()
   })
 
-  it('lets the designer dismiss the reminder', async () => {
+  it('says nothing when the areas match or the quote was not copied', async () => {
+    stubServer({ ...quote, areaCheck: { sourcePing: 30, items: [ceiling] } })
+    const first = renderPage()
+    expect(await screen.findByLabelText(/備註與條款/)).toBeTruthy()
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+    first.unmount()
+
     stubServer(quote)
-    renderPage({ copiedFromAreaPing: 28 })
+    renderPage()
+    expect(await screen.findByLabelText(/備註與條款/)).toBeTruthy()
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+  })
+
+  it('remembers on the server that the designer dismissed the reminder', async () => {
+    const copied = { ...quote, areaCheck: { sourcePing: 28, items: [ceiling] } }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const body = init?.method === 'DELETE' ? { ...copied, areaCheck: null } : url.includes('/quotes/') ? copied : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+      return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
     fireEvent.click(await screen.findByRole('button', { name: '數量沒問題' }))
     expect(screen.queryByText(/請檢查數量/)).toBeNull()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/quotes/4/area-check', expect.objectContaining({ method: 'DELETE' })))
   })
 })

@@ -14,7 +14,7 @@ func (a *api) confirmedQuoteForClient(ctx context.Context, caseID int64) (*store
 	}
 	for _, quote := range quotes {
 		if quote.Status == store.QuoteConfirmed {
-			quote.Items = store.WithoutCosts(quote.Items)
+			quote = quote.ForClient()
 			quote.ShareToken = ""
 			return &quote, nil
 		}

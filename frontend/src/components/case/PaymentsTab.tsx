@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
 import { billingReadyLabel, billingReadyMilestones, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
@@ -21,6 +21,7 @@ import TapeMeasure from '../TapeMeasure.tsx'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentRecordEditor from './PaymentRecordEditor.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
+import DeletedPayments from './DeletedPayments.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -904,6 +905,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
               editingPaymentId === payment.id ? (
                 <li key={payment.id}>
                   <PaymentRecordEditor
+                    milestone={milestone}
                     payment={payment}
                     onCancel={() => setEditingPaymentId(null)}
                     onError={onError}
@@ -935,6 +937,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
             )}
           </ul>
         )}
+        {(milestone.deletedPayments ?? []).length > 0 && <DeletedPayments payments={milestone.deletedPayments ?? []} />}
         {!paying &&
           reports.map((report) =>
             dismissingId === report.id ? (
@@ -951,6 +954,13 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                   匯款日 {formatDay(report.transferredOn)}
                   {report.note && `・${report.note}`}
                 </span>
+                {report.photoId && (
+                  <div className="photo-grid">
+                    <a href={photoUrl(report.photoId)} target="_blank" rel="noreferrer">
+                      <img src={thumbUrl(photoUrl(report.photoId))} alt="業主附的轉帳截圖" loading="lazy" />
+                    </a>
+                  </div>
+                )}
                 <div className="button-row">
                   <button type="button" className="button button--primary button--small" onClick={() => confirmReport(report)}>
                     確認收款

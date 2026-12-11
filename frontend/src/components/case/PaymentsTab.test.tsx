@@ -639,6 +639,44 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.queryByRole('button', { name: '儲存' })).toBeNull()
   })
 
+  it('deletes a wrongly recorded payment after confirming its effects', async () => {
+    const paid: PaymentMilestone = {
+      ...base, amount: 100000, status: 'paid', requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-03T00:00:00Z', paidAmount: 106000, shareToken: 'tok',
+      payments: [
+        { id: 5, paidOn: '2026-12-02', amount: 40000, receiptNo: '', method: 'cash' },
+        { id: 6, paidOn: '2026-12-03', amount: 66000, receiptNo: '', method: 'transfer' },
+      ],
+    }
+    const calls = stubMilestones([paid], (method, url, milestones) =>
+      method === 'POST' && url.endsWith('/payment-records/6/delete')
+        ? milestones.map((m) => ({
+            ...m, status: 'partial', paidAt: null, paidAmount: 40000, payments: [m.payments![0]],
+            deletedPayments: [{ id: 1, paidOn: '2026-12-03', amount: 66000, receiptNo: '', method: 'transfer', reason: '金額打錯', deletedAt: '2026-12-11T02:00:00Z' }],
+          }))
+        : null,
+    )
+    const fetchMock = vi.mocked(fetch)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '修改 2026/12/3 這筆收款' }))
+    fireEvent.click(screen.getByRole('button', { name: '刪除這筆收款' }))
+    const confirm = screen.getByRole('form', { name: '刪除這筆收款' })
+    expect(within(confirm).getByText(/這期變回「部分收款」/)).toBeInTheDocument()
+    expect(within(confirm).getByText(/月報、帳務 CSV/)).toBeInTheDocument()
+    fireEvent.click(within(confirm).getByRole('button', { name: '取消' }))
+    expect(screen.queryByRole('form', { name: '刪除這筆收款' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '刪除這筆收款' }))
+    fireEvent.change(screen.getByLabelText('刪除原因'), { target: { value: ' 金額打錯 ' } })
+    fireEvent.click(screen.getByRole('button', { name: '確認刪除' }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/payment-records/6/delete'))
+    const body = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/payment-records/6/delete'))?.[1]?.body
+    expect(JSON.parse(String(body))).toEqual({ reason: '金額打錯' })
+    expect(await screen.findByText('已刪除的收款（1 筆）')).toBeInTheDocument()
+    expect(screen.getByText(/金額打錯/)).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: '刪除這筆收款' })).toBeNull()
+  })
+
   it('dismisses a wrong transfer report', async () => {
     const report = { id: 8, amount: 5000, transferredOn: '2026-12-09', accountLast5: '', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z' }
     const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', transferReports: [report] }
@@ -660,6 +698,16 @@ describe('PaymentsTab payment requests', () => {
     await vi.waitFor(() =>
       expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('12/10 回報的匯款 NT$ 5,000，我這邊還沒辦法確認：金額不符'),
     )
+  })
+
+  it('shows the transfer screenshot the client attached', async () => {
+    const report = { id: 9, amount: 5000, transferredOn: '2026-12-09', accountLast5: '', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z', photoId: 42 }
+    const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', transferReports: [report] }
+    stubMilestones([requested], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    const screenshot = await screen.findByAltText('業主附的轉帳截圖')
+    expect(screenshot.closest('a')).toHaveAttribute('href', '/api/photos/42')
   })
 
   it('notes an overpayment on a paid milestone', async () => {

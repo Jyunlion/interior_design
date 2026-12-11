@@ -109,6 +109,12 @@ export type Quote = {
   createdAt: string
   terms: string
   signed: boolean
+  areaCheck?: QuoteAreaCheck | null
+}
+
+export type QuoteAreaCheck = {
+  sourcePing: number
+  items: { trade: string; name: string; unit: string; quantityMilli: number }[]
 }
 
 export type ChangeOrderStatus = 'draft' | 'sent' | 'approved' | 'rejected'
@@ -164,6 +170,21 @@ export type PaymentRecordUpdateInput = {
   receiptNo: string
 }
 
+export type PaymentRecordDeleteInput = {
+  reason: string
+}
+
+export type DeletedPayment = {
+  id: number
+  paidOn: string
+  amount: number
+  receiptNo: string
+  method?: PaymentMethod
+  accountLast5?: string
+  reason: string
+  deletedAt: string
+}
+
 export type MethodTotal = { method: PaymentMethod; amount: number; count: number }
 
 export type TransferReport = {
@@ -174,6 +195,7 @@ export type TransferReport = {
   note: string
   reportedBy: string
   reportedAt: string
+  photoId?: number
 }
 
 export type TransferReportDismissInput = {
@@ -193,6 +215,7 @@ export type TransferReportInput = {
   transferredOn: string
   accountLast5: string
   note: string
+  photoIds: number[]
 }
 
 export type PaymentMilestone = {
@@ -221,6 +244,7 @@ export type PaymentMilestone = {
   trigger?: MilestoneTrigger
   transferReports?: TransferReport[]
   dismissedReport?: DismissedTransferReport
+  deletedPayments?: DeletedPayment[]
 }
 
 export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted'
@@ -416,6 +440,7 @@ export type ClientTodo = {
   token?: string
   transferReported?: boolean
   reportedAmount?: number
+  dismissedReport?: DismissedTransferReport
 }
 
 export type CaseClientTodo = ClientTodo & {
@@ -1131,6 +1156,7 @@ export type ShareMoneyLine = {
   token?: string
   transferReported?: boolean
   reportedAmount?: number
+  dismissedReport?: DismissedTransferReport
   expected?: ShareMoneyExpected
 }
 

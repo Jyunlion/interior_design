@@ -48,6 +48,8 @@ type PaymentMilestone struct {
 	TransferReports []TransferReport `json:"transferReports"`
 
 	DismissedReport *DismissedTransferReport `json:"dismissedReport,omitempty"`
+
+	DeletedPayments []DeletedPayment `json:"deletedPayments,omitempty"`
 }
 
 type MilestonePayment struct {
@@ -149,11 +151,16 @@ func (s *Store) listMilestonesIn(ctx context.Context, scope caseScope, kind Mile
 	if err != nil {
 		return nil, err
 	}
+	dismissed, err := s.recentDismissedReports(ctx, where, args...)
+	if err != nil {
+		return nil, err
+	}
 	tokens, err := paymentShareTokens(ctx, s.db, milestones, scope)
 	if err != nil {
 		return nil, err
 	}
 	attachTransferReports(milestones, reports)
+	attachDismissedReports(milestones, dismissed)
 	for i := range milestones {
 		milestones[i].Adjustments = nonNilAdjustments(adjustments[milestones[i].ID])
 		if recorded := payments[milestones[i].ID]; recorded != nil {
@@ -215,12 +222,11 @@ func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, err
 	if pending := reports[id]; pending != nil {
 		milestone.TransferReports = pending
 	}
-	if milestone.RequestedAt != nil && milestone.PaidAt == nil {
-		milestone.DismissedReport, err = s.recentDismissedReport(ctx, id)
-		if err != nil {
-			return PaymentMilestone{}, err
-		}
+	dismissed, err := s.recentDismissedReports(ctx, `m.id = ?`, id)
+	if err != nil {
+		return PaymentMilestone{}, err
 	}
+	milestone.DismissedReport = dismissed[id]
 	milestone.Adjustments = nonNilAdjustments(adjustments[id])
 	if milestone.RequestedAt != nil {
 		milestone.ShareToken = activeShareToken(ctx, s.db, SharePayment, id)
@@ -660,7 +666,7 @@ func lockPaymentProgress(ctx context.Context, tx *Tx, id int64) (paymentProgress
 	return progress, nil
 }
 
-func listMilestonePayments(ctx context.Context, db *DB, filter string, args ...any) (map[int64][]MilestonePayment, error) {
+func listMilestonePayments(ctx context.Context, db queryer, filter string, args ...any) (map[int64][]MilestonePayment, error) {
 	rows, err := db.QueryContext(ctx,
 		`SELECT p.milestone_id, p.id, p.paid_at, p.amount, p.receipt_no, p.method, p.account_last5
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id

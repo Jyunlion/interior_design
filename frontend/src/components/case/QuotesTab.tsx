@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CreateQuoteInput, Quote, QuoteSource } from '../../api/types.ts'
-import type { CopiedQuoteState } from '../../lib/areaCheck.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -26,11 +25,10 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   const open = quotes?.find((quote) => quote.status !== 'confirmed')
   const hasConfirmed = quotes?.some((quote) => quote.status === 'confirmed') ?? false
 
-  async function handleCreate(copy?: CreateQuoteInput, source?: QuoteSource) {
+  async function handleCreate(copy?: CreateQuoteInput) {
     try {
       const quote = await api.createQuote(caseData.id, copy)
-      const state: CopiedQuoteState | undefined = source ? { copiedFromAreaPing: source.areaPing } : undefined
-      navigate(`/quotes/${quote.id}`, { state })
+      navigate(`/quotes/${quote.id}`)
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -84,7 +82,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   )
 }
 
-type PickSource = (copy: CreateQuoteInput, source: QuoteSource) => void
+type PickSource = (copy: CreateQuoteInput) => void
 
 function QuoteSourcePicker({ caseId, onPick }: { caseId: number; onPick: PickSource }) {
   const [sources, setSources] = useState<QuoteSource[] | null>(null)
@@ -96,7 +94,7 @@ function QuoteSourcePicker({ caseId, onPick }: { caseId: number; onPick: PickSou
       setChosen(source)
       return
     }
-    onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges: false }, source)
+    onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges: false })
   }
 
   async function handleOpen() {
@@ -193,7 +191,7 @@ function QuoteScopeChoice({
       <button
         type="button"
         className="button button--primary"
-        onClick={() => onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges }, source)}
+        onClick={() => onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges })}
       >
         複製成新草稿
       </button>

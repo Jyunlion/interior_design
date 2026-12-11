@@ -110,6 +110,8 @@ func seedEveryBackupTable(tc *testClient) {
 	)
 	milestones := tc.setMilestones(caseID, 30000, 30000)
 	tc.approvedChangeOrder(caseID, "加做書櫃", 1000, 12000)
+	wrong := tc.recordPayment(milestones[0].ID, 3000, "2026-12-01", "R-000")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payment-records/%d/delete", wrong.Payments[0].ID), store.PaymentRecordDeleteInput{Reason: "金額打錯"}, http.StatusOK, nil)
 	tc.recordPayment(milestones[0].ID, 30000, "2026-12-01", "R-001")
 	second := tc.requestPayment(milestones[1].ID)
 	transferPath := "/api/share/" + second.ShareToken + "/transfer"
@@ -117,7 +119,9 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, transferPath, transferInput(10000, tc.clock.In(domain.Taipei).Format(time.DateOnly), "12345"), http.StatusCreated, &transferView)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", transferView.Payment.TransferReports[0].ID),
 		store.PaymentInput{PaidAmount: 10000, PaidOn: tc.clock.In(domain.Taipei).Format(time.DateOnly), Method: store.PaymentMethodTransfer, AccountLast5: "12345"}, http.StatusOK, nil)
-	client.do(http.MethodPost, transferPath, transferInput(5000, tc.clock.In(domain.Taipei).Format(time.DateOnly), ""), http.StatusCreated, nil)
+	screenshot := transferInput(5000, tc.clock.In(domain.Taipei).Format(time.DateOnly), "")
+	screenshot.PhotoIDs = []int64{uploadedPhotoID(client, "/api/share/"+second.ShareToken+"/transfer-photos")}
+	client.do(http.MethodPost, transferPath, screenshot, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 30000}, http.StatusCreated, nil)
 
 	var crewView shareView
@@ -157,6 +161,11 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/repairs", map[string]any{"location": "主臥浴室", "description": "天花板漏水", "name": "王先生"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, nil)
 
+	areaSource := tc.confirmedQuoteVersion(tc.caseWithArea("舊案 30 坪", 30), item("木作", "平釘天花板", "坪", 30000, 3800))
+	if copied := tc.copiedQuote(tc.caseWithArea("新案 20 坪", 20), areaSource.ID); copied.AreaCheck == nil {
+		tc.t.Fatal("seed needs a quote with an area check")
+	}
+
 	archived := tc.caseWithConfirmedQuote(50000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
 }
@@ -177,6 +186,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	sort.Strings(empty)
 	if len(empty) > 0 {
 		t.Fatalf("seed data must cover every backed-up table; empty: %v", empty)
+	}
+	if !anyRowHas(t, tables["payment_transfer_reports"], "photo_id") || !anyRowHas(t, tables["photos"], "transfer_milestone_id") {
+		t.Fatal("seed data must include a transfer report with a screenshot")
 	}
 	for _, excluded := range store.BackupExcludedTables() {
 		if _, ok := tables[excluded]; ok {
@@ -222,4 +234,18 @@ func TestRestoreRejectsTablesAndColumnsThisVersionDoesNotKnow(t *testing.T) {
 	if _, err := target.RestoreTables(context.Background(), unknownColumn, false); !errors.Is(err, store.ErrRestoreIncompatible) {
 		t.Fatalf("unknown column: %v", err)
 	}
+}
+
+func anyRowHas(t *testing.T, rows json.RawMessage, column string) bool {
+	t.Helper()
+	var decoded []map[string]any
+	if err := json.Unmarshal(rows, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range decoded {
+		if row[column] != nil {
+			return true
+		}
+	}
+	return false
 }

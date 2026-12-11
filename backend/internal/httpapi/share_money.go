@@ -24,6 +24,8 @@ type shareMoneyLine struct {
 	TransferReported bool  `json:"transferReported,omitempty"`
 	ReportedAmount   int64 `json:"reportedAmount,omitempty"`
 
+	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
+
 	Expected *shareMoneyExpected `json:"expected,omitempty"`
 }
 
@@ -133,6 +135,7 @@ func moneyLines(milestones []store.PaymentMilestone) []shareMoneyLine {
 			line.Token = milestone.ShareToken
 			line.TransferReported = len(milestone.TransferReports) > 0
 			line.ReportedAmount = pendingReportedAmount(milestone)
+			line.DismissedReport = milestone.DismissedReport
 			if milestone.PaidAmount > 0 {
 				line.PaidAmount = milestone.PaidAmount
 				line.PaidOn = lastPaidOn(milestone)

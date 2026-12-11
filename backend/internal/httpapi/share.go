@@ -236,7 +236,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	switch link.Kind {
 	case store.ShareQuote:
 		quote, err := a.store.GetQuote(ctx, link.TargetID)
-		quote.Items = store.WithoutCosts(quote.Items)
+		quote = quote.ForClient()
 		view.Quote = &quote
 		return view, err
 	case store.ShareChangeOrder:
@@ -570,6 +570,9 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	if photo.CaseID != link.CaseID || photo.ExpenseID != nil {
 		return false
+	}
+	if photo.TransferMilestoneID != nil {
+		return link.Kind == store.SharePayment && *photo.TransferMilestoneID == link.TargetID
 	}
 	switch link.Kind {
 	case store.ShareChangeOrder:

@@ -83,6 +83,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/quotes/{id}":                    a.updateQuote,
 		"POST /api/quotes/{id}/send":              a.sendQuote,
 		"POST /api/quotes/{id}/withdraw":          a.withdrawQuote,
+		"DELETE /api/quotes/{id}/area-check":      a.dismissQuoteAreaCheck,
 		"GET /api/cases/{id}/change-orders":       a.listChangeOrders,
 		"POST /api/cases/{id}/change-orders":      a.createChangeOrder,
 		"GET /api/change-orders/{id}":             a.getChangeOrder,
@@ -100,6 +101,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/payments/{id}/waive-shortfall": a.waiveShortfall,
 		"PUT /api/payments/{id}/receipt-no":       a.setReceiptNo,
 		"PUT /api/payment-records/{id}":           a.updatePaymentRecord,
+		"POST /api/payment-records/{id}/delete":   a.deletePaymentRecord,
 		"POST /api/payments/{id}/receipt-link":    a.receiptLink,
 		"PUT /api/payments/{id}/retention":        a.setRetention,
 		"PUT /api/payments/{id}/trigger":          a.setMilestoneTrigger,
@@ -292,6 +294,15 @@ func (a *api) createQuote(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusCreated, quote, err)
 }
 
+func (a *api) dismissQuoteAreaCheck(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.DismissQuoteAreaCheck(r.Context(), id)
+	respond(w, http.StatusOK, quote, err)
+}
+
 func (a *api) listQuoteSources(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -444,7 +455,16 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		writeStoreError(w, err)
 		return
 	}
-	response.UnbilledAdvances, err = a.store.UnbilledAdvances(r.Context(), caseID)
+	if response.UnbilledAdvances, err = a.store.UnbilledAdvances(r.Context(), caseID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	deleted, err := a.store.DeletedPayments(r.Context(), caseID)
+	if len(deleted) > 0 {
+		response.Milestones = store.WithDeletedPayments(response.Milestones, deleted)
+		response.DesignFees = store.WithDeletedPayments(response.DesignFees, deleted)
+		response.Advances = store.WithDeletedPayments(response.Advances, deleted)
+	}
 	respond(w, http.StatusOK, response, err)
 }
 
@@ -601,6 +621,19 @@ func (a *api) updatePaymentRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	milestone, err := a.store.UpdatePaymentRecord(r.Context(), id, input)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) deletePaymentRecord(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PaymentRecordDeleteInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.DeletePaymentRecord(r.Context(), id, input)
 	respond(w, http.StatusOK, milestone, err)
 }
 

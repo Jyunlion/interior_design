@@ -189,7 +189,7 @@ func (s *Store) SavePunchFixPhoto(ctx context.Context, scope PunchScope, id int6
 	if count >= maxPunchFixUploads {
 		return Photo{}, fmt.Errorf("%w: too many punch fix photos", ErrWrongState)
 	}
-	photo, err := s.savePhoto(ctx, item.CaseID, contentType, data, false)
+	photo, err := s.savePhoto(ctx, item.CaseID, contentType, data, photoOrigin{})
 	if err != nil {
 		return Photo{}, err
 	}

@@ -23,7 +23,7 @@ var (
 )
 
 type Store struct {
-	db     *DB
+	db     conn
 	now    func() time.Time
 	photos blob.Store
 }
@@ -90,6 +90,21 @@ func randomToken() (string, error) {
 		return "", fmt.Errorf("random token: %w", err)
 	}
 	return base64.RawURLEncoding.EncodeToString(buf), nil
+}
+
+func (s *Store) ReadSnapshot(ctx context.Context, read func(*Store) error) error {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return fmt.Errorf("begin read snapshot: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := read(&Store{db: snapshotConn{Tx: tx}, now: s.now, photos: s.photos}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("end read snapshot: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) inTx(ctx context.Context, fn func(*Tx) error) error {

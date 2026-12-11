@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"sort"
 	"strings"
 )
@@ -35,24 +36,62 @@ func BackupExcludedTables() []string {
 }
 
 func (s *Store) DumpTables(ctx context.Context) (map[string]json.RawMessage, error) {
+	dump := map[string]json.RawMessage{}
+	err := s.EachTableDump(ctx, func(name string, rows iter.Seq2[json.RawMessage, error]) error {
+		list := []json.RawMessage{}
+		for row, err := range rows {
+			if err != nil {
+				return err
+			}
+			list = append(list, row)
+		}
+		encoded, err := json.Marshal(list)
+		dump[name] = encoded
+		return err
+	})
+	return dump, err
+}
+
+func (s *Store) EachTableDump(ctx context.Context, visit func(name string, rows iter.Seq2[json.RawMessage, error]) error) error {
 	tables, err := s.backupTables(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	dump := make(map[string]json.RawMessage, len(tables))
+	sort.Slice(tables, func(i, j int) bool { return tables[i].name < tables[j].name })
 	for _, table := range tables {
+		if err := visit(table.name, s.tableRows(ctx, table)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) tableRows(ctx context.Context, table backupTable) iter.Seq2[json.RawMessage, error] {
+	return func(yield func(json.RawMessage, error) bool) {
 		order := "to_jsonb(t)::text"
 		if table.hasID {
 			order = "t.id"
 		}
-		var rows []byte
-		query := fmt.Sprintf(`SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY %s), '[]'::jsonb) FROM %s t`, order, quoteIdent(table.name))
-		if err := s.db.QueryRowContext(ctx, query).Scan(&rows); err != nil {
-			return nil, fmt.Errorf("dump %s: %w", table.name, err)
+		rows, err := s.db.QueryContext(ctx, fmt.Sprintf(`SELECT to_jsonb(t)::text FROM %s t ORDER BY %s`, quoteIdent(table.name), order))
+		if err != nil {
+			yield(nil, fmt.Errorf("dump %s: %w", table.name, err))
+			return
 		}
-		dump[table.name] = rows
+		defer func() { _ = rows.Close() }()
+		var row []byte
+		for rows.Next() {
+			if err := rows.Scan(&row); err != nil {
+				yield(nil, fmt.Errorf("dump %s: %w", table.name, err))
+				return
+			}
+			if !yield(row, nil) {
+				return
+			}
+		}
+		if err := rows.Err(); err != nil {
+			yield(nil, fmt.Errorf("dump %s: %w", table.name, err))
+		}
 	}
-	return dump, nil
 }
 
 func (s *Store) RestoreTables(ctx context.Context, dump map[string]json.RawMessage, commit bool) ([]TableCount, error) {

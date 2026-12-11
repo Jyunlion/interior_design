@@ -40,7 +40,7 @@ export const milestoneTriggerInput = only<MilestoneTriggerInput>({ kind: true, t
 export const careGuideInput = only<CareGuideInput>({ trade: true, tips: true })
 export const crewLeftoverInput = only<CrewLeftoverInput>({ name: true, note: true, photoIds: true, itemKeys: true })
 export const crewUnfinishedResolveInput = only<CrewUnfinishedResolveInput>({ itemKeys: true })
-export const transferReportInput = only<TransferReportInput>({ amount: true, transferredOn: true, accountLast5: true, note: true })
+export const transferReportInput = only<TransferReportInput>({ amount: true, transferredOn: true, accountLast5: true, note: true, photoIds: true })
 export const createQuoteInput = only<CreateQuoteInput>({ copyFromQuoteId: true, includeApprovedChanges: true })
 export const paymentInput = only<PaymentInput>({ paidAmount: true, paidOn: true, receiptNo: true, method: true, accountLast5: true })
 export const paymentRecordUpdateInput = only<PaymentRecordUpdateInput>({ method: true, accountLast5: true, receiptNo: true })
@@ -55,3 +55,5 @@ export const transferReportDismissInput = only<TransferReportDismissInput>({ rea
 import type { PunchDispatchInput, PunchFixInput } from './types.ts'
 export const punchDispatchInput = only<PunchDispatchInput>({ trade: true })
 export const punchFixInput = only<PunchFixInput>({ name: true, note: true, photoIds: true })
+import type { PaymentRecordDeleteInput } from './types.ts'
+export const paymentRecordDeleteInput = only<PaymentRecordDeleteInput>({ reason: true })
