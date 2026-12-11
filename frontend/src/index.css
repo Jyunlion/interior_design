@@ -2090,3 +2090,13 @@ details > summary {
     padding: 6px 10px;
   }
 }
+
+.payment-notice__preview {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-group);
+  color: var(--muted);
+  font-size: 0.875rem;
+}

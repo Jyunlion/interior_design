@@ -6,10 +6,12 @@ import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PaymentNotice from '../components/PaymentNotice.tsx'
+import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { grossMargin, payableMessage, payablesByPayee, type PayeeDues } from '../lib/expenses.ts'
+import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
-import { formatDate } from '../lib/format.ts'
+import { formatDate, todayInTaipei } from '../lib/format.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
@@ -160,6 +162,7 @@ function ReceivablesPage() {
   const [overview, setOverview] = useState<ReceivablesOverview | null>(null)
   const [cases, setCases] = useState<Case[]>([])
   const [error, setError] = useState('')
+  const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
 
   useEffect(() => {
     api
@@ -177,10 +180,11 @@ function ReceivablesPage() {
 
   useEffect(load, [load])
 
-  async function markPaid(ids: number[]) {
+  async function markPaid(dues: PayeeDues) {
     try {
-      await api.markExpensesPaid(ids)
+      await api.markExpensesPaid(dues.items.map((item) => item.expenseId))
       setError('')
+      setJustPaid(paidBatchOf(dues.items, todayInTaipei()))
       load()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -254,6 +258,16 @@ function ReceivablesPage() {
               </ul>
             )}
           </section>
+          {justPaid && (
+            <section className="stack" aria-label="付款通知">
+              <PaymentNotice
+                batch={justPaid}
+                title={`已標記付給${justPaid.payee}，傳付款通知讓師傅知道`}
+                doneLabel="先不用"
+                onDone={() => setJustPaid(null)}
+              />
+            </section>
+          )}
           {overview.payables.length > 0 && (
             <section className="stack" aria-label="應付款">
               <h2 className="section-title">
@@ -281,9 +295,17 @@ function ReceivablesPage() {
                       </li>
                     ))}
                   </ul>
-                  <PayeeActions dues={dues} onPaid={() => markPaid(dues.items.map((item) => item.expenseId))} />
+                  <PayeeActions dues={dues} onPaid={() => markPaid(dues)} />
                 </div>
               ))}
+            </section>
+          )}
+          {overview.recentlyPaid.length > 0 && (
+            <section className="stack" aria-label="最近已付">
+              <h2 className="section-title">
+                最近已付 <span className="muted">30 天內，可傳付款通知</span>
+              </h2>
+              <RecentPayouts paid={overview.recentlyPaid} />
             </section>
           )}
           {overview.margins.length > 0 && (

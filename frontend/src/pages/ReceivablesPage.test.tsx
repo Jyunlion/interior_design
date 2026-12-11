@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, ReceivablesOverview } from '../api/types.ts'
@@ -13,13 +13,14 @@ const overview: ReceivablesOverview = {
   unbilled: 350000,
   spentThisMonth: 129000,
   spentLastMonth: 80000,
-  payables: [{ expenseId: 9, caseId: 1, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03' }],
+  payables: [{ expenseId: 9, caseId: 1, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03', paidOn: '' }],
   margins: [{ caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 200000 }],
   receivables: [
     { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue' },
   ],
   retentionDue: [],
   collections: [],
+  recentlyPaid: [],
 }
 
 function respond(body: unknown) {
@@ -119,7 +120,7 @@ describe('ReceivablesPage', () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         if (String(input).endsWith('/expenses/paid')) {
           paidIds = JSON.parse(String(init?.body)).ids
-          current = { ...overview, payables: [] }
+          current = { ...overview, payables: [], recentlyPaid: [{ ...overview.payables[0], paidOn: '2026-12-11' }] }
           return Promise.resolve(new Response(JSON.stringify({ updated: 1 }), { headers: { 'Content-Type': 'application/json' } }))
         }
         return respond(String(input).includes('/api/cases') ? [] : current)
@@ -135,6 +136,15 @@ describe('ReceivablesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: '應付款' })).toBeNull())
     expect(paidIds).toEqual([9])
+    const notice = screen.getByRole('region', { name: '付款通知' })
+    const line = decodeURIComponent(within(notice).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    expect(line).toMatch(/^https:\/\/line\.me\/R\/share\?text=阿明您好，以下款項已於 \d+\/\d+ 匯出，共 NT\$ 30,000：\n・王宅 水電 NT\$ 30,000（12\/3）\n請查收，謝謝！$/)
+    expect(line).not.toContain('/s/')
+    fireEvent.click(within(notice).getByRole('button', { name: '先不用' }))
+    expect(screen.queryByRole('region', { name: '付款通知' })).toBeNull()
+    const recent = screen.getByRole('region', { name: '最近已付' })
+    fireEvent.click(within(recent).getByRole('button', { name: '傳付款通知' }))
+    expect(decodeURIComponent(within(recent).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('以下款項已於 12/11 匯出')
   })
 
   it('opens the expense form of the picked case', async () => {

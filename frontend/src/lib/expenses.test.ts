@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/types.ts'
-import { budgetByTrade, grossMargin, payableMessage, payablesByPayee, totalsByPayee } from './expenses.ts'
+import { budgetByTrade, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], createdAt: '' }
@@ -70,6 +70,7 @@ describe('grossMargin', () => {
       trade: '水電',
       amount,
       spentOn: '2026-12-03',
+      paidOn: '',
     })
     const groups = payablesByPayee([payable(1, '阿明', '王宅', 30000), payable(2, '建材行', '王宅', 10000), payable(3, '阿明', '林宅', 20000)])
     expect(groups.map((g) => [g.payee, g.total, g.items.length])).toEqual([
@@ -79,5 +80,62 @@ describe('grossMargin', () => {
     expect(payableMessage(groups[0])).toBe(
       '阿明您好，目前還沒付給您的款項整理如下：\n・王宅 水電 12/3（四） NT$ 30,000\n・林宅 水電 12/3（四） NT$ 20,000\n合計 NT$ 50,000，確認沒問題我再安排匯款，謝謝！',
     )
+  })
+
+  const paid = (expenseId: number, payee: string, caseName: string, amount: number, spentOn: string, paidOn: string): Payable => ({
+    expenseId,
+    caseId: expenseId,
+    caseName,
+    payee,
+    trade: '水電',
+    amount,
+    spentOn,
+    paidOn,
+  })
+
+  it('groups paid expenses into payouts per payee and day, newest first', () => {
+    const batches = paidBatches([
+      paid(1, '阿明', '王宅', 30000, '2026-12-01', '2026-12-11'),
+      paid(2, '建材行', '王宅', 8000, '2026-12-02', '2026-12-11'),
+      paid(3, '阿明', '林宅', 15000, '2026-12-05', '2026-12-11'),
+      paid(4, '阿明', '王宅', 9000, '2026-11-20', '2026-11-25'),
+    ])
+    expect(batches.map((b) => [b.payee, b.paidOn, b.total, b.items.length])).toEqual([
+      ['阿明', '2026-12-11', 45000, 2],
+      ['建材行', '2026-12-11', 8000, 1],
+      ['阿明', '2026-11-25', 9000, 1],
+    ])
+    expect(paymentNotice(batches[0])).toBe(
+      '阿明您好，以下款項已於 12/11 匯出，共 NT$ 45,000：\n・王宅 水電 NT$ 30,000（12/1）\n・林宅 水電 NT$ 15,000（12/5）\n請查收，謝謝！',
+    )
+  })
+
+  it('caps a long payment notice and says how many items it covers', () => {
+    const items = Array.from({ length: 10 }, (_, i) => paid(i + 1, '阿明', `案${i + 1}`, 1000, '2026-12-01', ''))
+    const batch = paidBatchOf(items, '2026-12-11')
+    expect(batch.total).toBe(10000)
+    expect(batch.items.every((item) => item.paidOn === '2026-12-11')).toBe(true)
+    const lines = paymentNotice(batch).split('\n')
+    expect(lines).toHaveLength(11)
+    expect(lines[0]).toBe('阿明您好，以下款項已於 12/11 匯出，共 NT$ 10,000：')
+    expect(lines[8]).toBe('・案8 水電 NT$ 1,000（12/1）')
+    expect(lines[9]).toBe('…等 10 筆')
+  })
+
+  it('turns one case expense into a payable for the notice', () => {
+    const payable = expensePayable('王宅', {
+      id: 3,
+      caseId: 7,
+      spentOn: '2026-12-01',
+      payee: '阿明',
+      trade: '',
+      amount: 5000,
+      note: '',
+      paid: true,
+      paidOn: '2026-12-11',
+      photoIds: [],
+      createdAt: '2026-12-01T00:00:00Z',
+    })
+    expect(paymentNotice(paidBatchOf([payable], '2026-12-11'))).toBe('阿明您好，以下款項已於 12/11 匯出，共 NT$ 5,000：\n・王宅 NT$ 5,000（12/1）\n請查收，謝謝！')
   })
 })
