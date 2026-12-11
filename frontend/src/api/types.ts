@@ -1008,7 +1008,7 @@ export type SettlementOverview = {
   latest: SettlementRecord | null
 }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense'
 
 export type SearchHit = {
   id: number
@@ -1021,6 +1021,7 @@ export type SearchHit = {
   parentId: number
   version: number
   status: string
+  amount: number
 }
 
 export type SearchGroup = {

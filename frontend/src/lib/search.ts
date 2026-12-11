@@ -12,6 +12,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   crew: '師傅',
   quote_item: '報價項目',
   selection: '選材',
+  expense: '支出',
 }
 
 const quoteStatusLabels: Record<string, string> = {
@@ -59,6 +60,8 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/quotes/${hit.parentId}`
     case 'selection':
       return `/cases/${hit.caseId}?tab=selections`
+    case 'expense':
+      return `/cases/${hit.caseId}?tab=expenses`
   }
 }
 
