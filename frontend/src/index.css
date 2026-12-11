@@ -3022,3 +3022,25 @@ html {
   font-weight: 600;
   color: var(--ink);
 }
+
+.trade-picks {
+  align-items: center;
+}
+
+.trade-picks__label {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.trade-picks--inherited {
+  padding: 4px 8px;
+  background: var(--tape-soft);
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-control);
+}
+
+.trade-picks--inherited .trade-picks__label {
+  color: var(--ink);
+  font-weight: 700;
+}
