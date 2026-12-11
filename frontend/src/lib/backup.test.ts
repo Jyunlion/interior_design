@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backupReminderText, latestBackupAt } from './backup.ts'
+import { autoBackupWarningText, backupReminderText, latestBackupAt } from './backup.ts'
 
 describe('backupReminderText', () => {
   it('asks for a first backup', () => {
@@ -13,9 +13,25 @@ describe('backupReminderText', () => {
 
 describe('latestBackupAt', () => {
   it('picks the newer of the manual download and the automatic backup', () => {
-    expect(latestBackupAt({ lastExportAt: null, lastAutoBackupAt: null, due: true })).toBeNull()
-    expect(latestBackupAt({ lastExportAt: '2026-11-01T00:00:00Z', lastAutoBackupAt: null, due: false })).toBe('2026-11-01T00:00:00Z')
-    expect(latestBackupAt({ lastExportAt: '2026-11-01T00:00:00Z', lastAutoBackupAt: '2026-12-10T23:00:00Z', due: false })).toBe('2026-12-10T23:00:00Z')
-    expect(latestBackupAt({ lastExportAt: '2026-12-11T01:00:00Z', lastAutoBackupAt: '2026-12-10T23:00:00Z', due: false })).toBe('2026-12-11T01:00:00Z')
+    expect(latestBackupAt({ lastExportAt: null, lastAutoBackupAt: null })).toBeNull()
+    expect(latestBackupAt({ lastExportAt: '2026-11-01T00:00:00Z', lastAutoBackupAt: null })).toBe('2026-11-01T00:00:00Z')
+    expect(latestBackupAt({ lastExportAt: '2026-11-01T00:00:00Z', lastAutoBackupAt: '2026-12-10T23:00:00Z' })).toBe('2026-12-10T23:00:00Z')
+    expect(latestBackupAt({ lastExportAt: '2026-12-11T01:00:00Z', lastAutoBackupAt: '2026-12-10T23:00:00Z' })).toBe('2026-12-11T01:00:00Z')
+  })
+})
+
+describe('autoBackupWarningText', () => {
+  it('stays quiet while automatic backups are healthy', () => {
+    expect(autoBackupWarningText({ autoBackupHealth: 'ok', autoBackupDaysWithoutSuccess: null })).toBe('')
+  })
+
+  it('counts the days without a successful automatic backup', () => {
+    expect(autoBackupWarningText({ autoBackupHealth: 'stale', autoBackupDaysWithoutSuccess: 2 })).toBe('自動備份已經 2 天沒有成功，請檢查排程或先手動下載備份')
+    expect(autoBackupWarningText({ autoBackupHealth: 'failing', autoBackupDaysWithoutSuccess: 1 })).toBe('自動備份已經 1 天沒有成功，請檢查排程或先手動下載備份')
+  })
+
+  it('reports a failure on the same day or before any success', () => {
+    expect(autoBackupWarningText({ autoBackupHealth: 'failing', autoBackupDaysWithoutSuccess: 0 })).toBe('自動備份最近一次失敗，請檢查排程或先手動下載備份')
+    expect(autoBackupWarningText({ autoBackupHealth: 'failing', autoBackupDaysWithoutSuccess: null })).toBe('自動備份最近一次失敗，請檢查排程或先手動下載備份')
   })
 })

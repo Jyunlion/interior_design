@@ -2873,3 +2873,39 @@ html {
   color: var(--ink);
   font-weight: 700;
 }
+
+.payment-history__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.payment-record-editor {
+  margin: 8px 0;
+  padding: 12px;
+  font-size: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
+
+.method-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.method-totals__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}

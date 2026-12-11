@@ -195,5 +195,5 @@ func printSummary(stdout io.Writer, title string, counts []store.TableCount) {
 		_, _ = fmt.Fprintf(stdout, "  另有 %d 個資料表沒有資料\n", emptyTables)
 	}
 	_, _ = fmt.Fprintf(stdout, "照片與文件檔案本身不在備份內：%d 筆紀錄指向照片儲存空間（PHOTO_BUCKET 或 DATA_DIR/uploads），請另外保留或複製這些檔案。\n", files)
-	_, _ = fmt.Fprintf(stdout, "未備份的資料表：%s（登入狀態、登入失敗紀錄與自動備份清單，還原後重新登入即可）\n", strings.Join(store.BackupExcludedTables(), "、"))
+	_, _ = fmt.Fprintf(stdout, "未備份的資料表：%s（登入狀態、登入失敗紀錄與自動備份紀錄，還原後重新登入即可）\n", strings.Join(store.BackupExcludedTables(), "、"))
 }

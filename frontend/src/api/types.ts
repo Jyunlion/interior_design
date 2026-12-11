@@ -158,6 +158,14 @@ export type PaymentInput = {
   accountLast5: string
 }
 
+export type PaymentRecordUpdateInput = {
+  method: PaymentMethod
+  accountLast5: string
+  receiptNo: string
+}
+
+export type MethodTotal = { method: PaymentMethod; amount: number; count: number }
+
 export type TransferReport = {
   id: number
   amount: number
@@ -708,6 +716,7 @@ export type Collection = {
   paidAmount: number
   paidAt: string
   kind?: MilestoneKind
+  method?: PaymentMethod
 }
 
 export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
@@ -730,6 +739,7 @@ export type ReceivablesOverview = {
   receivables: Receivable[]
   retentionDue: RetentionReceivable[]
   collections: Collection[]
+  collectedByMethod?: MethodTotal[]
   recentlyPaid: Payable[]
   unbilledAdvances?: AdvanceDue[]
   billingReady?: BillingReadyMilestone[]
@@ -795,7 +805,18 @@ export type Todo = TodoInput & {
   createdAt: string
 }
 
-export type BackupStatus = { lastExportAt: string | null; lastAutoBackupAt: string | null; due: boolean }
+export type AutoBackupHealth = 'ok' | 'stale' | 'failing'
+
+export type AutoBackupFailure = { at: string; error: string }
+
+export type BackupStatus = {
+  lastExportAt: string | null
+  lastAutoBackupAt: string | null
+  due: boolean
+  autoBackupHealth: AutoBackupHealth
+  autoBackupDaysWithoutSuccess: number | null
+  lastAutoBackupFailure: AutoBackupFailure | null
+}
 
 export type FinishChange = { id: number; caseId: number; fromOn: string; toOn: string; reason: string; changedAt: string }
 
@@ -861,6 +882,7 @@ export type MonthlyReport = {
   cases: ReportCaseCash[]
   receivables: Receivable[]
   retention: RetentionReceivable[]
+  receivedByMethod?: MethodTotal[]
 }
 
 export type WarrantyItemInput = {

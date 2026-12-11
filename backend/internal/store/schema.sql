@@ -578,6 +578,12 @@ UPDATE milestone_payments p SET method = 'transfer', account_last5 = r.account_l
 FROM payment_transfer_reports r
 WHERE r.payment_id = p.id AND p.method = '';
 
+CREATE TABLE IF NOT EXISTS auto_backup_failures (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    failed_at TEXT NOT NULL,
+    error TEXT NOT NULL
+);
+
 ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS statement_first_opened_at TEXT;
 ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS statement_last_opened_at TEXT;
 ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS statement_open_count INTEGER NOT NULL DEFAULT 0;

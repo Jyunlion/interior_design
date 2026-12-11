@@ -132,4 +132,23 @@ describe('StudioPage', () => {
     expect(await screen.findByText('還沒有自動備份')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '下載最近的自動備份' })).toBeNull()
   })
+
+  it('shows the last automatic backup failure and the warning', async () => {
+    stubApi([], {
+      lastExportAt: null,
+      lastAutoBackupAt: '2026-12-08T23:00:00Z',
+      due: false,
+      autoBackupHealth: 'failing',
+      autoBackupDaysWithoutSuccess: 3,
+      lastAutoBackupFailure: { at: '2026-12-11T00:00:00Z', error: 'store auto backup: permission denied' },
+    })
+    render(
+      <MemoryRouter>
+        <StudioPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('自動備份已經 3 天沒有成功，請檢查排程或先手動下載備份')).toBeInTheDocument()
+    expect(screen.getByText('最近一次自動備份失敗：12/11 08:00，原因：store auto backup: permission denied')).toBeInTheDocument()
+  })
 })

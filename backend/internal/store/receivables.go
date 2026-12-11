@@ -40,6 +40,7 @@ type Collection struct {
 	PaidAmount  int64         `json:"paidAmount"`
 	PaidAt      time.Time     `json:"paidAt"`
 	Kind        MilestoneKind `json:"kind"`
+	Method      PaymentMethod `json:"method"`
 }
 
 type AdvanceDue struct {
@@ -83,6 +84,8 @@ type ReceivablesOverview struct {
 	Receivables        []Receivable `json:"receivables"`
 	Collections        []Collection `json:"collections"`
 
+	CollectedByMethod []MethodTotal `json:"collectedByMethod"`
+
 	RetentionDue []RetentionReceivable `json:"retentionDue"`
 	RecentlyPaid []Payable             `json:"recentlyPaid"`
 
@@ -115,9 +118,13 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		return ReceivablesOverview{}, err
 	}
 	overview.Collections = collections
-	for _, c := range collections {
+	methods := make([]PaymentMethod, len(collections))
+	amounts := make([]int64, len(collections))
+	for i, c := range collections {
 		overview.CollectedThisMonth += c.PaidAmount
+		methods[i], amounts[i] = c.Method, c.PaidAmount
 	}
+	overview.CollectedByMethod = totalsByMethod(methods, amounts)
 	overview.CollectedLastMonth, err = s.collectedBetween(ctx, thisMonth.AddDate(0, -1, 0), thisMonth)
 	if err != nil {
 		return ReceivablesOverview{}, err
@@ -231,7 +238,7 @@ func (s *Store) listPendingRetention(ctx context.Context) ([]RetentionReceivable
 
 func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Collection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, p.amount, p.paid_at, m.kind
+		`SELECT m.id, c.id, c.name, m.name, p.amount, p.paid_at, m.kind, p.method
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at DESC, p.id DESC`, formatTime(from), formatTime(to))
@@ -243,7 +250,7 @@ func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Coll
 	for rows.Next() {
 		var c Collection
 		var paidAt sql.NullString
-		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt, &c.Kind); err != nil {
+		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt, &c.Kind, &c.Method); err != nil {
 			return nil, fmt.Errorf("scan collection: %w", err)
 		}
 		if paid := parseTime(paidAt); paid != nil {

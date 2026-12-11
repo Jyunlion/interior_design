@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
 type autoBackupResult struct {
@@ -30,7 +32,6 @@ func (a *api) dailyBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := a.runAutoBackup(r.Context())
 	if err != nil {
-		slog.Error("daily backup", "error", err)
 		writeStoreError(w, err)
 		return
 	}
@@ -38,6 +39,22 @@ func (a *api) dailyBackup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) runAutoBackup(ctx context.Context) (autoBackupResult, error) {
+	result, err := a.saveAutoBackup(ctx)
+	if err != nil {
+		a.reportAutoBackupFailure(ctx, err)
+	}
+	return result, err
+}
+
+func (a *api) reportAutoBackupFailure(ctx context.Context, cause error) {
+	summary := store.AutoBackupErrorSummary(cause)
+	slog.Error("daily backup failed", "event", "auto_backup_failed", "error", summary)
+	if _, err := a.store.RecordAutoBackupFailure(context.WithoutCancel(ctx), summary); err != nil {
+		slog.Error("record daily backup failure", "event", "auto_backup_failure_unrecorded", "error", store.AutoBackupErrorSummary(err))
+	}
+}
+
+func (a *api) saveAutoBackup(ctx context.Context) (autoBackupResult, error) {
 	export, err := a.buildFullExport(ctx)
 	if err != nil {
 		return autoBackupResult{}, err

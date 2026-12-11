@@ -157,6 +157,32 @@ describe('ReceivablesPage', () => {
     expect(within(section).getByText('已收 NT$ 30,000，尚差 NT$ 4,920')).toBeInTheDocument()
   })
 
+  it('splits this month collections by payment method', async () => {
+    const withCollections: ReceivablesOverview = {
+      ...overview,
+      collections: [
+        { milestoneId: 3, caseId: 1, caseName: '王宅', name: '第 1 期', paidAmount: 100000, paidAt: '2026-12-05T02:00:00Z', method: 'transfer' },
+        { milestoneId: 4, caseId: 1, caseName: '王宅', name: '追加', paidAmount: 50000, paidAt: '2026-12-06T02:00:00Z', method: '' },
+      ],
+      collectedByMethod: [
+        { method: 'transfer', amount: 100000, count: 1 },
+        { method: '', amount: 50000, count: 1 },
+      ],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withCollections)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const totals = await screen.findByRole('list', { name: '依付款方式' })
+    const items = within(totals).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual(['匯款 1 筆NT$ 100,000', '未記錄 1 筆NT$ 50,000'])
+  })
+
   it('hides the retention section when nothing is due', async () => {
     vi.stubGlobal(
       'fetch',
