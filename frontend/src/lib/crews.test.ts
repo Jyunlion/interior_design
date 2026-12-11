@@ -5,6 +5,7 @@ import {
   bookingConflicts,
   bookingRange,
   conflictNotice,
+  contactFromAssignment,
   contactPatch,
   contactsByTrade,
   crewAutofill,
@@ -14,7 +15,10 @@ import {
   knownTrades,
   matchesContact,
   mergeCrews,
+  missingFromDirectory,
   parseTrades,
+  payeeOptions,
+  payeeTrade,
   pastDay,
   pastDayRange,
   rescheduleConflictNotice,
@@ -112,5 +116,46 @@ describe('crews', () => {
       expect(assignmentState(work, '2026-12-04')).toBe('unreported')
       expect(assignmentState({ ...work, doneAt: '2026-12-03T10:00:00Z' }, '2026-12-04')).toBe('done')
     })
+  })
+})
+
+describe('crew directory links', () => {
+  const directory: CrewContact[] = [
+    { id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 },
+    { id: 4, name: '冠軍建材', trades: [], phone: '', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 },
+  ]
+
+  it('offers to add a crew whose name and phone are not in the directory', () => {
+    expect(missingFromDirectory(directory, { crewName: ' 阿明 ', crewPhone: '0912-345-678' })).toBe(true)
+    expect(missingFromDirectory(directory, { crewName: '小林', crewPhone: '' })).toBe(false)
+    expect(missingFromDirectory(directory, { crewName: '林師傅', crewPhone: '0933111222' })).toBe(false)
+    expect(missingFromDirectory(directory, { crewName: '', crewPhone: '0912-000-000' })).toBe(false)
+    expect(missingFromDirectory([], { crewName: '阿明', crewPhone: '' })).toBe(true)
+  })
+
+  it('builds a contact from the assignment', () => {
+    expect(contactFromAssignment({ crewName: ' 阿明 ', crewPhone: '0912-345-678 ', trade: ' 水電 ' })).toEqual({
+      name: '阿明',
+      trades: ['水電'],
+      phone: '0912-345-678',
+      lineId: '',
+      note: '',
+    })
+    expect(contactFromAssignment({ crewName: '阿明', crewPhone: '', trade: '' }).trades).toEqual([])
+  })
+
+  it('lists directory crews first with their trades, then past payees', () => {
+    expect(payeeOptions(directory, ['阿明', '小林'])).toEqual([
+      { value: '小林', label: '師傅通訊錄・木作、油漆' },
+      { value: '冠軍建材', label: '師傅通訊錄' },
+      { value: '阿明', label: '' },
+    ])
+  })
+
+  it('fills the expense trade from the directory only when it is empty', () => {
+    expect(payeeTrade(directory, '小林', '')).toBe('木作')
+    expect(payeeTrade(directory, '小林', '油漆')).toBeUndefined()
+    expect(payeeTrade(directory, '小', '')).toBeUndefined()
+    expect(payeeTrade(directory, '冠軍建材', '')).toBeUndefined()
   })
 })
