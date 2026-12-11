@@ -347,6 +347,7 @@ export type ShareView = {
     documents: CaseDocument[]
     todos: ClientTodo[]
     warranty: (Warranty & { months: number; items: (Warranty & { trade: string; months: number; note: string })[] }) | null
+    careGuides?: CareGuide[]
     money: ShareMoney
   }
   acceptance?: {
@@ -941,3 +942,10 @@ export type ShareMoney = {
   paidTotal: number
   remainingTotal: number
 }
+
+export type CareGuideInput = {
+  trade: string
+  tips: string[]
+}
+
+export type CareGuide = CareGuideInput

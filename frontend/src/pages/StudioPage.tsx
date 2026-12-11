@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, fullExportUrl } from '../api/client.ts'
 import type { Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -127,12 +127,19 @@ function StudioPage() {
         <ErrorText message={error} />
         {notice && <p className="notice">{notice}</p>}
         <section className="stack">
+          <h2 className="section-title">保養與使用須知</h2>
+          <p className="hint">業主驗收後，進度連結會依本案工種列出保養方式，避免人為損壞影響保固。已附防水、水電、系統櫃、木作、油漆、地板、磁磚等預設內容，可自行修改。</p>
+          <Link className="button button--secondary button--block" to="/studio/care-guides">
+            編輯保養須知
+          </Link>
+        </section>
+        <section className="stack">
           <h2 className="section-title">備份</h2>
           <a className="button button--secondary button--block" href={fullExportUrl} download onClick={() => setLastBackup(new Date().toISOString())}>
             下載全部資料（JSON）
           </a>
           <p className="muted">{lastBackup ? `上次下載：${formatShortDateTime(lastBackup)}` : '還沒下載過備份'}</p>
-          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫與工作室資料。照片不含在內。建議每月存一份到自己的雲端硬碟；超過 30 天沒備份且有新資料時，首頁會提醒。</p>
+          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫、工作室資料與保養須知。照片不含在內。建議每月存一份到自己的雲端硬碟；超過 30 天沒備份且有新資料時，首頁會提醒。</p>
         </section>
         <CalendarSubscription />
         <section className="stack">

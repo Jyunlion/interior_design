@@ -35,6 +35,7 @@ type shareProgress struct {
 	Repairs       []store.RepairRequest    `json:"repairs"`
 	Todos         []clientTodo             `json:"todos"`
 	Warranty      *shareWarranty           `json:"warranty"`
+	CareGuides    []store.CareGuide        `json:"careGuides"`
 	CanRequest    bool                     `json:"canRequest"`
 	Requests      []store.ClientRequest    `json:"requests"`
 	Money         shareMoney               `json:"money"`
@@ -389,9 +390,31 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	careGuides, err := a.caseCareGuides(ctx, c, warrantyItems, schedule)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: payments, DesignFees: designFees, Advances: advances})
-	return shareProgress{Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
+	return shareProgress{CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems)}, nil
+}
+
+func (a *api) caseCareGuides(ctx context.Context, c store.Case, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) ([]store.CareGuide, error) {
+	if c.Warranty == nil {
+		return []store.CareGuide{}, nil
+	}
+	guides, err := a.store.ListCareGuides(ctx)
+	if err != nil {
+		return nil, err
+	}
+	trades := make([]string, 0, len(warrantyItems)+len(schedule))
+	for _, item := range warrantyItems {
+		trades = append(trades, item.Trade)
+	}
+	for _, item := range schedule {
+		trades = append(trades, item.Trade)
+	}
+	return store.CareGuidesForTrades(guides, trades), nil
 }
 
 func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {

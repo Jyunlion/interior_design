@@ -55,6 +55,8 @@ import type {
   SiteLogPhrase,
   SiteLogPhraseInput,
   Studio,
+  CareGuide,
+  CareGuideInput,
   WarrantyItem,
   WarrantyItemInput,
   CalendarFeed,
@@ -63,6 +65,7 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
 import { advanceBillInput, clientRequestInput, clientRequestReplyInput } from './inputs.ts'
+import { careGuideInput } from './inputs.ts'
 import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -179,6 +182,9 @@ export const api = {
   deleteAdvance: (id: number) => request<void>('DELETE', `/payments/${id}`),
   replacePayments: (caseId: number, milestones: MilestoneInput[]) =>
     request<Payments>('PUT', `/cases/${caseId}/payments`, { milestones }),
+  listCareGuides: () => request<CareGuide[]>('GET', '/care-guides'),
+  replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuide[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
+  resetCareGuides: () => request<CareGuide[]>('DELETE', '/care-guides'),
   listWarrantyItems: (caseId: number) => request<WarrantyItem[]>('GET', `/cases/${caseId}/warranty-items`),
   replaceWarrantyItems: (caseId: number, items: WarrantyItemInput[]) =>
     request<WarrantyItem[]>('PUT', `/cases/${caseId}/warranty-items`, { items: items.map(warrantyItemInput) }),

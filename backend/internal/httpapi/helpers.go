@@ -193,6 +193,14 @@ var messages = map[string]string{
 	"search query is too long": "搜尋文字請在 100 字以內",
 
 	"cash flow days must be between 14 and 120": "預估天數請填 14 到 120 天",
+
+	"care guide trade is required":                   "保養須知請填工種",
+	"care guide trade must be at most 20 characters": "保養須知的工種請在 20 字以內",
+	"care guide tip must be at most 80 characters":   "保養須知每一行請在 80 字以內",
+	"care guide needs at least one tip":              "每個工種至少寫一行保養須知",
+	"care guide has at most 8 tips":                  "每個工種的保養須知最多 8 行",
+	"care guide trade is duplicated":                 "保養須知的工種重複了",
+	"at most 20 care guides":                         "保養須知最多 20 個工種",
 }
 
 func translate(err error, fallback string) string {

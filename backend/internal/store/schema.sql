@@ -491,3 +491,9 @@ CREATE TABLE IF NOT EXISTS settlements (
 ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS reimbursable BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS advance_milestone_id BIGINT REFERENCES payment_milestones(id);
 CREATE INDEX IF NOT EXISTS case_expenses_advance ON case_expenses (advance_milestone_id) WHERE advance_milestone_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS studio_care_guides (
+    id BIGINT PRIMARY KEY CHECK (id = 1),
+    guides TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);

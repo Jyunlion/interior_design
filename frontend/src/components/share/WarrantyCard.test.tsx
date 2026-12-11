@@ -135,8 +135,17 @@ describe('ProgressView warranty card', () => {
     expect(screen.getAllByRole('button', { name: '我要報修' })).toHaveLength(1)
   })
 
-  it('shows no warranty card before acceptance', () => {
-    render(<ProgressView token="abc" progress={{ ...progress, warranty: null, canRepair: false }} onUpdated={() => {}} />)
+  it('shows no warranty card or care guide before acceptance', () => {
+    const careGuides = [{ trade: '泥作/磁磚', tips: ['磁磚縫發黑可用軟毛刷刷洗。'] }]
+    render(<ProgressView token="abc" progress={{ ...progress, careGuides, warranty: null, canRepair: false }} onUpdated={() => {}} />)
     expect(screen.queryByRole('heading', { name: '保固卡' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '保養與使用須知' })).not.toBeInTheDocument()
+  })
+
+  it('shows the care guide after acceptance', () => {
+    const careGuides = [{ trade: '泥作/磁磚', tips: ['磁磚縫發黑可用軟毛刷刷洗。'] }]
+    render(<ProgressView token="abc" progress={{ ...progress, careGuides }} studio={studio} onUpdated={() => {}} />)
+    expect(screen.getByRole('heading', { name: '保養與使用須知' })).toBeInTheDocument()
+    expect(screen.getByText('泥作/磁磚')).toBeInTheDocument()
   })
 })

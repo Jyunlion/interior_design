@@ -2368,3 +2368,24 @@ details > summary {
   align-items: center;
   gap: 6px;
 }
+
+.care-guide h2 {
+  margin: 0;
+}
+
+.care-guide__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.care-guide__trade {
+  border-top: 1px solid var(--rule);
+}
+
+.care-guide__tips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding-left: 1.25em;
+}
