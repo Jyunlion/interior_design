@@ -75,11 +75,12 @@ type queryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
-func loadItemsForCase(ctx context.Context, q queryer, kind ownerKind, ownerTable string, caseID int64) (map[int64][]domain.LineItem, error) {
+func loadItemsForCase(ctx context.Context, q queryer, kind ownerKind, ownerTable string, scope caseScope) (map[int64][]domain.LineItem, error) {
+	where, args := scope.filter("case_id")
 	rows, err := q.QueryContext(ctx,
 		`SELECT owner_id, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost
-		 FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM `+ownerTable+` WHERE case_id = ?)
-		 ORDER BY owner_id, position`, kind, caseID)
+		 FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM `+ownerTable+` WHERE `+where+`)
+		 ORDER BY owner_id, position`, append([]any{kind}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("load items for case: %w", err)
 	}

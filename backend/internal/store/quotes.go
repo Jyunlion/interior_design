@@ -78,20 +78,26 @@ func (s *Store) ListQuotes(ctx context.Context, caseID int64) ([]Quote, error) {
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	items, err := loadItemsForCase(ctx, s.db, ownerQuote, "quotes", caseID)
+	quotes, err := s.listQuotes(ctx, oneCase(caseID))
+	return quotes.of(caseID), err
+}
+
+func (s *Store) listQuotes(ctx context.Context, scope caseScope) (byCase[Quote], error) {
+	items, err := loadItemsForCase(ctx, s.db, ownerQuote, "quotes", scope)
 	if err != nil {
 		return nil, err
 	}
-	tokens, err := activeShareTokensForCase(ctx, s.db, ShareQuote, caseID)
+	tokens, err := activeShareTokensForCase(ctx, s.db, ShareQuote, scope)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE case_id = ? ORDER BY version DESC`, caseID)
+	where, args := scope.filter("case_id")
+	rows, err := s.db.QueryContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE `+where+` ORDER BY version DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list quotes: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	quotes := []Quote{}
+	quotes := byCase[Quote]{}
 	for rows.Next() {
 		quote, err := scanQuote(rows)
 		if err != nil {
@@ -101,7 +107,7 @@ func (s *Store) ListQuotes(ctx context.Context, caseID int64) ([]Quote, error) {
 		if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
 			quote.ShareToken = tokens[quote.ID]
 		}
-		quotes = append(quotes, quote)
+		quotes.add(quote.CaseID, quote)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate quotes: %w", err)

@@ -69,21 +69,28 @@ func (s *Store) ListWarrantyItems(ctx context.Context, caseID int64) ([]Warranty
 	if err != nil {
 		return nil, err
 	}
+	items, err := s.listWarrantyItems(ctx, oneCase(caseID), map[int64]Case{caseID: c})
+	return items.of(caseID), err
+}
+
+func (s *Store) listWarrantyItems(ctx context.Context, scope caseScope, cases map[int64]Case) (byCase[WarrantyItem], error) {
+	where, args := scope.filter("case_id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT trade, months, note FROM case_warranty_items WHERE case_id = ? ORDER BY position, id`, caseID)
+		`SELECT case_id, trade, months, note FROM case_warranty_items WHERE `+where+` ORDER BY position, id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list warranty items: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	now := s.Now()
-	items := []WarrantyItem{}
+	items := byCase[WarrantyItem]{}
 	for rows.Next() {
+		var caseID int64
 		var item WarrantyItem
-		if err := rows.Scan(&item.Trade, &item.Months, &item.Note); err != nil {
+		if err := rows.Scan(&caseID, &item.Trade, &item.Months, &item.Note); err != nil {
 			return nil, fmt.Errorf("scan warranty item: %w", err)
 		}
-		item.Warranty = warrantyFor(c, item.Months, now)
-		items = append(items, item)
+		item.Warranty = warrantyFor(cases[caseID], item.Months, now)
+		items.add(caseID, item)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate warranty items: %w", err)

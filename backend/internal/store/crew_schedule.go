@@ -117,18 +117,24 @@ func (s *Store) ListCaseSchedule(ctx context.Context, caseID int64) ([]CrewAssig
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	assignments, err := s.queryCrewAssignments(ctx, `a.case_id = ?`, caseID)
+	assignments, err := s.listCaseSchedules(ctx, oneCase(caseID))
+	return assignments.of(caseID), err
+}
+
+func (s *Store) listCaseSchedules(ctx context.Context, scope caseScope) (byCase[CrewAssignment], error) {
+	where, args := scope.filter("a.case_id")
+	assignments, err := s.queryCrewAssignments(ctx, where, args...)
 	if err != nil {
 		return nil, err
 	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrew, caseID)
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrew, scope)
 	if err != nil {
 		return nil, err
 	}
 	for i := range assignments {
 		assignments[i].PhotoIDs = nonNilIDs(photos[assignments[i].ID])
 	}
-	return assignments, nil
+	return groupByCase(assignments, func(a CrewAssignment) int64 { return a.CaseID }), nil
 }
 
 func (s *Store) ListScheduleBetween(ctx context.Context, from, to string) ([]CrewAssignment, error) {
