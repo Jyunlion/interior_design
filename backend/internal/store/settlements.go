@@ -140,15 +140,16 @@ func settlementChanges(ctx context.Context, q queryer, caseIDs []int64, inputs m
 
 func settlementPayments(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
 	return eachRow(ctx, q, "settlement payments",
-		`SELECT case_id, kind, name, amount, paid_amount, paid_at, receipt_no, retention_months FROM payment_milestones
-		 WHERE case_id = ANY(?) ORDER BY case_id, position, id`,
+		`SELECT m.case_id, m.kind, m.name, m.amount, m.paid_amount,
+		   COALESCE(m.paid_at, (SELECT MAX(p.paid_at) FROM milestone_payments p WHERE p.milestone_id = m.id)), m.receipt_no, m.retention_months, m.waived_amount
+		 FROM payment_milestones m WHERE m.case_id = ANY(?) ORDER BY m.case_id, m.position, m.id`,
 		[]any{caseIDs},
 		func(row rowScanner) error {
 			var caseID int64
 			var payment domain.SettlementPayment
 			var kind MilestoneKind
 			var paidAt sql.NullString
-			if err := row.Scan(&caseID, &kind, &payment.Name, &payment.Amount, &payment.PaidAmount, &paidAt, &payment.ReceiptNo, &payment.RetentionMonths); err != nil {
+			if err := row.Scan(&caseID, &kind, &payment.Name, &payment.Amount, &payment.PaidAmount, &paidAt, &payment.ReceiptNo, &payment.RetentionMonths, &payment.WaivedAmount); err != nil {
 				return err
 			}
 			payment.PaidOn = taipeiDate(parseTime(paidAt))

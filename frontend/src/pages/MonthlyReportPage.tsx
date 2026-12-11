@@ -5,7 +5,7 @@ import type { MonthlyReport, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { formatDate, todayInTaipei } from '../lib/format.ts'
+import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -281,7 +281,8 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                 <td>
                   {r.caseName}・{r.name}
                   <span className={`report-table__sub${r.status === 'overdue' ? ' text-danger' : ''}`}>
-                    {r.status === 'overdue' ? '逾期' : '已請款'}，{r.daysOutstanding} 天
+                    {r.status === 'overdue' ? '逾期' : r.status === 'partial' ? '部分收款' : '已請款'}，{r.daysOutstanding} 天
+                    {(r.paidAmount ?? 0) > 0 && `，已收 ${formatMoney(r.paidAmount ?? 0)}`}
                   </span>
                 </td>
                 <td className="num">

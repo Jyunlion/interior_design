@@ -25,6 +25,11 @@ function retentionDetail(line: ShareMoneyLine): string {
   return '完工驗收後起算保固期'
 }
 
+function partialDetail(line: ShareMoneyLine): string {
+  const paid = line.paidAmount ?? 0
+  return `已付 ${formatMoney(paid)}・尚待付款 ${formatMoney(Math.max(line.amount - paid, 0))}・付款期限 ${monthDay(line.dueOn ?? '')}`
+}
+
 function lineState(line: ShareMoneyLine): LineState {
   switch (line.status) {
     case 'paid': {
@@ -32,13 +37,18 @@ function lineState(line: ShareMoneyLine): LineState {
       if (line.paidAmount !== undefined && line.paidAmount !== line.amount) {
         parts.push(`實收 ${formatMoney(line.paidAmount)}`)
       }
+      if (line.waivedAmount) {
+        parts.push(`設計師折讓 ${formatMoney(line.waivedAmount)}`)
+      }
       if (line.receiptNo) {
         parts.push(`收據 ${line.receiptNo}`)
       }
       return { badge: 'paid', label: `已付 ${monthDay(line.paidOn ?? '')}`, detail: parts.join('・') }
     }
+    case 'partial':
+      return { badge: 'partial', label: '已付部分', detail: partialDetail(line) }
     case 'overdue':
-      return { badge: 'overdue', label: '已逾期', detail: `付款期限 ${monthDay(line.dueOn ?? '')}` }
+      return { badge: 'overdue', label: '已逾期', detail: line.paidAmount ? partialDetail(line) : `付款期限 ${monthDay(line.dueOn ?? '')}` }
     case 'requested':
       return { badge: 'requested', label: '已請款', detail: `付款期限 ${monthDay(line.dueOn ?? '')}` }
     default:

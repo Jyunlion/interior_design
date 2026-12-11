@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-
-	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type ClientTodoSources struct {
@@ -92,7 +90,6 @@ func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[in
 			if err != nil {
 				return err
 			}
-			milestone.Status = domain.StatusOfPayment(milestone.RequestedAt, milestone.PaidAt, now)
 			source := sources[milestone.CaseID]
 			switch milestone.Kind {
 			case MilestoneDesign:

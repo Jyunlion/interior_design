@@ -110,6 +110,8 @@ var messages = map[string]string{
 	"milestones cannot be replaced after billing has started": "已開始請款，不能整批修改付款節點",
 	"milestone is already paid":                               "這個節點已收款",
 	"milestone is not requested":                              "這筆款項還沒請款，不用撤回",
+	"milestone already has a recorded payment":                "已記錄部分收款，不能撤回請款；差額可以繼續收或設為折讓",
+	"only a partly paid milestone can waive its shortfall":    "只有部分收款的款項可以把差額設為折讓",
 	"paid date must be YYYY-MM-DD":                            "收款日期格式錯誤",
 	"paid amount must be positive":                            "收款金額必須大於 0",
 	"unsupported photo type":                                  "只接受 JPEG、PNG、WebP、HEIC 照片",

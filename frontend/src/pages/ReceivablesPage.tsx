@@ -11,7 +11,7 @@ import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
-import { formatDate, todayInTaipei } from '../lib/format.ts'
+import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
@@ -284,6 +284,11 @@ function ReceivablesPage() {
                             {formatDate(r.requestedAt)} 請款，已 {r.daysOutstanding} 天
                           </span>
                         </span>
+                        {(r.paidAmount ?? 0) > 0 && (
+                          <span className="text-warning">
+                            已收 {formatMoney(r.paidAmount ?? 0)}，尚差 {formatMoney(r.amount)}
+                          </span>
+                        )}
                       </span>
                       <Money amount={r.amount} />
                       <span className="chevron" aria-hidden="true">

@@ -99,4 +99,21 @@ describe('PaymentOverview', () => {
     )
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('shows what was paid and what is still due on a part-paid milestone', () => {
+    const partial: ShareMoney = {
+      ...money,
+      construction: {
+        ...money.construction,
+        lines: [
+          { name: '開工前', amount: 34920, status: 'partial', dueOn: '2026-12-08', paidOn: '2026-12-03', paidAmount: 30000, token: 'pay' },
+          { name: '完工', amount: 50000, status: 'paid', paidOn: '2026-12-05', paidAmount: 48000, waivedAmount: 2000 },
+        ],
+      },
+    }
+    render(<PaymentOverview money={partial} />)
+    expect(screen.getByText('已付部分')).toBeInTheDocument()
+    expect(screen.getByText(`已付 ${formatMoney(30000)}・尚待付款 ${formatMoney(4920)}・付款期限 12/8`)).toBeInTheDocument()
+    expect(screen.getByText(`實收 ${formatMoney(48000)}・設計師折讓 ${formatMoney(2000)}`)).toBeInTheDocument()
+  })
 })

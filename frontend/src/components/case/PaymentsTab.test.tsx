@@ -443,4 +443,35 @@ describe('PaymentsTab payment requests', () => {
     expect(await screen.findByText('開工款')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
   })
+
+  it('keeps a short payment open and can waive the shortfall', async () => {
+    const partial: PaymentMilestone = {
+      ...base, amount: 34920, status: 'partial', requestedAt: '2026-12-01T00:00:00Z', paidAmount: 30000, shareToken: 'tok',
+      payments: [{ id: 1, paidOn: '2026-12-03', amount: 30000, receiptNo: '' }],
+    }
+    const calls = stubMilestones([partial], (_method, url, milestones) =>
+      url.endsWith('/waive-shortfall') ? milestones.map((m) => ({ ...m, status: 'paid', paidAt: '2026-12-06T00:00:00Z', waivedAmount: 4920 })) : null,
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('已收 NT$ 30,000，尚差 NT$ 4,920')).toBeInTheDocument()
+    expect(screen.getByText('部分收款')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '記錄後續收款' }))
+    expect((screen.getByLabelText('收款金額') as HTMLInputElement).value).toBe('4920')
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    fireEvent.click(screen.getByRole('button', { name: '差額折讓／不再收' }))
+    expect(screen.getByText('差額 NT$ 4,920 不再向業主收取，這一期會結清並記為折讓。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '確定折讓' }))
+    expect(await screen.findByText('差額 NT$ 4,920 已折讓不再收')).toBeInTheDocument()
+    expect(calls).toContain('POST /api/payments/21/waive-shortfall')
+  })
+
+  it('notes an overpayment on a paid milestone', async () => {
+    const paid: PaymentMilestone = { ...base, status: 'paid', requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-02T00:00:00Z', paidAmount: 30500, shareToken: 'tok' }
+    stubMilestones([paid], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('溢收 NT$ 500')).toBeInTheDocument()
+  })
 })

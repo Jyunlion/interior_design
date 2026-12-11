@@ -21,6 +21,7 @@ type SettlementPayment struct {
 	PaidOn          string `json:"paidOn"`
 	ReceiptNo       string `json:"receiptNo"`
 	RetentionMonths int    `json:"retentionMonths"`
+	WaivedAmount    int64  `json:"waivedAmount,omitempty"`
 }
 
 func (p SettlementPayment) Paid() bool {
@@ -35,6 +36,7 @@ type Settlement struct {
 	ContractTotal   int64               `json:"contractTotal"`
 	Payments        []SettlementPayment `json:"payments"`
 	PaidTotal       int64               `json:"paidTotal"`
+	WaivedTotal     int64               `json:"waivedTotal,omitempty"`
 	Balance         int64               `json:"balance"`
 	Retention       []SettlementPayment `json:"retention"`
 	RetentionHeld   int64               `json:"retentionHeld"`
@@ -74,19 +76,22 @@ func NewSettlement(quote SettlementQuote, changes []SettlementChange, milestones
 		case milestone.Paid():
 			s.Payments = append(s.Payments, milestone)
 			s.PaidTotal += milestone.PaidAmount
+			s.WaivedTotal += milestone.WaivedAmount
 		case milestone.RetentionMonths > 0:
 			s.Retention = append(s.Retention, milestone)
 			unpaidRetention += milestone.Amount
 		}
 	}
-	s.Balance = s.ContractTotal - s.PaidTotal
+	s.Balance = s.ContractTotal - s.PaidTotal - s.WaivedTotal
 	s.RetentionHeld = HeldRetention(unpaidRetention, s.Balance)
 	s.DueNow = s.Balance - s.RetentionHeld
+	var designWaived int64
 	for _, fee := range s.DesignFees {
 		s.DesignFeeTotal += fee.Amount
 		s.DesignPaidTotal += fee.PaidAmount
+		designWaived += fee.WaivedAmount
 	}
-	s.DesignBalance = s.DesignFeeTotal - s.DesignPaidTotal
+	s.DesignBalance = s.DesignFeeTotal - s.DesignPaidTotal - designWaived
 	return s.WithAdvances(nil, nil)
 }
 
@@ -101,14 +106,16 @@ func (s Settlement) WithAdvances(advances []SettlementAdvance, requests []Settle
 	for _, advance := range s.Advances {
 		s.AdvanceTotal += advance.Amount
 	}
+	var waived int64
 	for _, request := range requests {
+		waived += request.WaivedAmount
 		if request.Paid() {
 			request.RetentionMonths = 0
 			s.AdvancePayments = append(s.AdvancePayments, request)
 			s.AdvancePaidTotal += request.PaidAmount
 		}
 	}
-	s.AdvanceBalance = s.AdvanceTotal - s.AdvancePaidTotal
+	s.AdvanceBalance = s.AdvanceTotal - s.AdvancePaidTotal - waived
 	return s
 }
 
