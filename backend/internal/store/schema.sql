@@ -561,6 +561,9 @@ CREATE INDEX IF NOT EXISTS payment_transfer_reports_milestone ON payment_transfe
 CREATE INDEX IF NOT EXISTS payment_transfer_reports_reported_at ON payment_transfer_reports (reported_at);
 CREATE INDEX IF NOT EXISTS payment_transfer_reports_payment ON payment_transfer_reports (payment_id);
 
+ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS statement_token TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS crew_contacts_statement_token ON crew_contacts (statement_token);
+
 ALTER TABLE milestone_payments ADD COLUMN IF NOT EXISTS method TEXT NOT NULL DEFAULT '';
 ALTER TABLE milestone_payments ADD COLUMN IF NOT EXISTS account_last5 TEXT NOT NULL DEFAULT '';
 UPDATE milestone_payments p SET method = 'transfer', account_last5 = r.account_last5

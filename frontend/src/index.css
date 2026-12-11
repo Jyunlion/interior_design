@@ -2698,6 +2698,43 @@ html {
   background: var(--tape-soft);
 }
 
+.item-row__more {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: 8px 0;
+  border: none;
+  border-top: 1px dashed var(--rule);
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item-row__more-label::after {
+  content: " ▾";
+}
+
+.item-row__more[aria-expanded="true"] .item-row__more-label::after {
+  content: " ▴";
+}
+
+.item-row__more-summary {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.item-row__extras {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .payment-method {
   margin: 0;
   padding: 0;

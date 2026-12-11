@@ -629,6 +629,7 @@ export type CrewContactDetail = {
   paidTotal: number
   unpaidTotal: number
   recentPaid: Payable[]
+  statementToken: string
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
@@ -1089,3 +1090,30 @@ export type CareGuideInput = {
 }
 
 export type CareGuide = CareGuideInput
+
+export type CrewStatementEntry = {
+  spentOn: string
+  trade: string
+  note: string
+  amount: number
+  paid: boolean
+  paidOn: string
+}
+
+export type CrewStatementCase = {
+  caseName: string
+  entries: CrewStatementEntry[]
+  paid: number
+  unpaid: number
+}
+
+export type CrewStatementShare = {
+  kind: 'crew_statement'
+  studio?: Studio
+  statement: {
+    crewName: string
+    cases: CrewStatementCase[]
+    paidTotal: number
+    unpaidTotal: number
+  }
+}
