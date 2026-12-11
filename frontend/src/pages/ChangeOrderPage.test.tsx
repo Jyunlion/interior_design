@@ -65,7 +65,7 @@ describe('ChangeOrderPage new order draft', () => {
         if (init?.method === 'POST') {
           return respond(saved, 201)
         }
-        return respond(String(input).includes('/change-orders/') ? saved : { id: 7, name: '王宅', clientName: '' })
+        return respond(String(input).endsWith('/client-requests') ? [] : String(input).includes('/change-orders/') ? saved : { id: 7, name: '王宅', clientName: '' })
       }),
     )
     const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '12000', brandModel: '', note: '', deduction: false }
@@ -87,6 +87,9 @@ describe('ChangeOrderPage new order draft', () => {
         if (init?.method === 'POST') {
           bodies.push(JSON.parse(String(init.body)))
           return respond({ ...saved, extraDays: 7 }, 201)
+        }
+        if (String(input).endsWith('/client-requests')) {
+          return respond([])
         }
         return respond(String(input).includes('/change-orders/') ? { ...saved, extraDays: 7 } : { id: 7, name: '王宅', clientName: '' })
       }),
@@ -136,5 +139,41 @@ describe('ChangeOrderPage new order draft', () => {
     fireEvent.click(screen.getByRole('button', { name: '清空重寫' }))
     expect(screen.queryByDisplayValue('舊標題')).toBeNull()
     expect(localStorage.getItem('changeOrderDraft:7')).toBeNull()
+  })
+
+  it('tells the client which of their requests the sent change order answers', async () => {
+    const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token' }
+    const request = {
+      id: 3,
+      caseId: 7,
+      location: '主臥',
+      description: '床頭加插座',
+      requester: '王太太',
+      status: 'converted',
+      reply: '',
+      changeOrderId: 9,
+      createdAt: '2026-12-10T02:00:00Z',
+      resolvedAt: null,
+      photoIds: [],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/client-requests')) {
+          return respond([request])
+        }
+        return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    await waitFor(() => expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('王太太您好，您提的「主臥」已整理成變更單 #1'))
   })
 })
