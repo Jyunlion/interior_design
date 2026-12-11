@@ -4,7 +4,7 @@ import type { CrewWorkItem } from '../../api/types.ts'
 import CrewWork from './CrewWork.tsx'
 
 function workItem(fields: Partial<CrewWorkItem>): CrewWorkItem {
-  return { name: '', brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', ...fields }
+  return { key: '', name: '', brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', ...fields }
 }
 
 describe('CrewWork', () => {

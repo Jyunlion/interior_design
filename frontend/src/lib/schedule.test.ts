@@ -13,6 +13,7 @@ const assignment: CrewAssignment = {
   doneAt: null,
   doneBy: '',
   doneNote: '',
+  unfinished: [],
   reschedule: null,
   photoIds: [],
   trade: '水電',

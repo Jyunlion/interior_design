@@ -508,3 +508,5 @@ CREATE TABLE IF NOT EXISTS studio_care_guides (
     guides TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS done_unfinished TEXT NOT NULL DEFAULT '[]';

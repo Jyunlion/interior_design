@@ -16,6 +16,7 @@ const crew: ShareCrew = {
   doneAt: null,
   doneBy: '',
   doneNote: '',
+  unfinished: [],
   photoIds: [],
   drawings: [],
   reschedule: null,
