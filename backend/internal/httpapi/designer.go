@@ -99,6 +99,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/payments/{id}/paid":            a.markPaid,
 		"POST /api/payments/{id}/waive-shortfall": a.waiveShortfall,
 		"PUT /api/payments/{id}/receipt-no":       a.setReceiptNo,
+		"PUT /api/payment-records/{id}":           a.updatePaymentRecord,
 		"POST /api/payments/{id}/receipt-link":    a.receiptLink,
 		"PUT /api/payments/{id}/retention":        a.setRetention,
 		"PUT /api/payments/{id}/trigger":          a.setMilestoneTrigger,
@@ -586,6 +587,19 @@ func (a *api) setReceiptNo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	milestone, err := a.store.SetReceiptNo(r.Context(), id, request.ReceiptNo)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) updatePaymentRecord(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PaymentRecordUpdateInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.UpdatePaymentRecord(r.Context(), id, input)
 	respond(w, http.StatusOK, milestone, err)
 }
 

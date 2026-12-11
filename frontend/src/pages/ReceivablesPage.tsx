@@ -11,6 +11,7 @@ import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
+import { paymentMethodLabel } from '../lib/payments.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 
 function monthLabel(month: string): string {
@@ -417,6 +418,18 @@ function ReceivablesPage() {
           )}
           <section className="stack" aria-label="本月已收">
             <h2 className="section-title">{monthLabel(overview.month)}已收</h2>
+            {(overview.collectedByMethod ?? []).length > 0 && (
+              <ul className="method-totals" aria-label="依付款方式">
+                {(overview.collectedByMethod ?? []).map((total) => (
+                  <li key={total.method || 'unrecorded'} className="method-totals__item">
+                    <span className="muted">
+                      {paymentMethodLabel(total.method)} {total.count} 筆
+                    </span>
+                    <Money amount={total.amount} />
+                  </li>
+                ))}
+              </ul>
+            )}
             {overview.collections.length === 0 ? (
               <p className="empty">這個月還沒有記錄收款。</p>
             ) : (
