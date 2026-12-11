@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
+import { useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignaturePad from './SignaturePad.tsx'
 
@@ -12,11 +13,12 @@ type ConfirmProps = {
   onUpdated: (view: ShareView) => void
   blocker?: string
   requireSignature?: boolean
+  initialName?: string
 }
 
 
-function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false }: ConfirmProps) {
-  const [name, setName] = useState('')
+function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName }: ConfirmProps) {
+  const [name, setName, rememberName] = useSignerName(initialName)
   const [signature, setSignature] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,7 +35,9 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
     }
     setBusy(true)
     try {
-      onUpdated(await onConfirm(name.trim(), signature))
+      const view = await onConfirm(name.trim(), signature)
+      rememberName(name)
+      onUpdated(view)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
