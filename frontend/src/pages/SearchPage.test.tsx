@@ -10,16 +10,17 @@ function jsonResponse(body: unknown, status = 200) {
 
 const found: SearchResults = {
   terms: ['浴室', '漏水'],
+  synonyms: [],
   groups: [
     {
       kind: 'site_log',
       more: false,
-      hits: [{ id: 5, caseId: 2, caseName: '王公館', archived: true, title: '2026-11-20', snippet: '發現主臥浴室漏水', date: '2026-11-20' }],
+      hits: [{ id: 5, caseId: 2, caseName: '王公館', archived: true, title: '2026-11-20', snippet: '發現主臥浴室漏水', date: '2026-11-20', parentId: 0, version: 0, status: '' }],
     },
     {
       kind: 'crew',
       more: true,
-      hits: [{ id: 9, caseId: 0, caseName: '', archived: false, title: '陳師傅', snippet: '專修浴室漏水', date: '2026-12-01' }],
+      hits: [{ id: 9, caseId: 0, caseName: '', archived: false, title: '陳師傅', snippet: '專修浴室漏水', date: '2026-12-01', parentId: 0, version: 0, status: '' }],
     },
   ],
 }
@@ -79,5 +80,40 @@ describe('SearchPage', () => {
     )
     expect(screen.getByLabelText('搜尋所有紀錄')).toHaveValue('浴室')
     expect(await screen.findByRole('region', { name: '施工日誌' })).toBeInTheDocument()
+  })
+
+  it('lists quote items and selections and says which synonyms were also searched', async () => {
+    const withSynonyms: SearchResults = {
+      terms: ['漏水'],
+      synonyms: ['滲水', '漏雨'],
+      groups: [
+        {
+          kind: 'quote_item',
+          more: false,
+          hits: [{ id: 31, caseId: 2, caseName: '王公館', archived: false, title: '陽台防水', snippet: '外牆滲水處理', date: '2026-11-02', parentId: 12, version: 2, status: 'confirmed' }],
+        },
+        {
+          kind: 'selection',
+          more: false,
+          hits: [{ id: 40, caseId: 2, caseName: '王公館', archived: false, title: '客浴 壁磚', snippet: '防漏水收邊', date: '2026-11-03', parentId: 0, version: 0, status: 'draft' }],
+        },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(withSynonyms))))
+    render(
+      <MemoryRouter initialEntries={['/search?q=漏水']}>
+        <SearchPage />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('也找了：滲水、漏雨')).toBeInTheDocument()
+    const quoteItems = screen.getByRole('region', { name: '報價項目' })
+    const quoteLink = within(quoteItems).getByRole('link')
+    expect(quoteLink).toHaveAttribute('href', '/quotes/12')
+    expect(within(quoteLink).getByText(/報價第 2 版・業主已確認/)).toBeInTheDocument()
+    expect(Array.from(quoteLink.querySelectorAll('mark')).map((mark) => mark.textContent)).toEqual(['滲水'])
+    const selections = screen.getByRole('region', { name: '選材' })
+    const selectionLink = within(selections).getByRole('link')
+    expect(selectionLink).toHaveAttribute('href', '/cases/2?tab=selections')
+    expect(within(selectionLink).getByText(/待確認/)).toBeInTheDocument()
   })
 })

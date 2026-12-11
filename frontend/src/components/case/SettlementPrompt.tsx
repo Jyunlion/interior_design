@@ -6,10 +6,16 @@ import type { Case } from '../../api/types.ts'
 function SettlementPrompt({ caseData }: { caseData: Case }) {
   const [needed, setNeeded] = useState(false)
   const eligible = caseData.acceptedAt !== null && caseData.summary.confirmedQuoteTotal > 0
+  const [wasEligible, setWasEligible] = useState(eligible)
+  if (wasEligible !== eligible) {
+    setWasEligible(eligible)
+    if (!eligible) {
+      setNeeded(false)
+    }
+  }
 
   useEffect(() => {
     if (!eligible) {
-      setNeeded(false)
       return
     }
     let active = true

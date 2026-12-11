@@ -5,7 +5,7 @@ import type { SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { highlightParts, searchHitPath, searchKindLabels } from '../lib/search.ts'
+import { highlightParts, searchHitPath, searchHitStatus, searchKindLabels } from '../lib/search.ts'
 
 const searchDelayMs = 300
 
@@ -23,6 +23,9 @@ function hitMeta(group: SearchGroup, hit: SearchHit): string {
   }
   if (group.kind === 'site_log') {
     return hit.caseName
+  }
+  if (group.kind === 'quote_item' || group.kind === 'selection') {
+    return [hit.caseName, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
   return [hit.caseName, hit.date].filter(Boolean).join('・')
 }
@@ -117,7 +120,8 @@ function SearchPage() {
     setSearchParams({}, { replace: true })
   }
 
-  const terms = results?.terms ?? []
+  const synonyms = results?.synonyms ?? []
+  const terms = [...(results?.terms ?? []), ...synonyms]
   return (
     <main className="page page--with-bar">
       <PageHeader title="搜尋" backTo="/" />
@@ -139,7 +143,8 @@ function SearchPage() {
         )}
       </div>
       <ErrorText message={error} />
-      {!trimmed && <p className="hint">搜尋所有案件的施工日誌、變更單、待辦、會議紀錄、業主需求、驗收、報修與師傅。用空白分開多個關鍵字，例如「王公館 浴室」。</p>}
+      {trimmed && synonyms.length > 0 && <p className="hint">也找了：{synonyms.join('、')}</p>}
+      {!trimmed && <p className="hint">搜尋所有案件的施工日誌、報價項目、變更單、選材、待辦、會議紀錄、業主需求、驗收、報修與師傅。用空白分開多個關鍵字，例如「王公館 浴室」；常見同義詞會一起找，例如漏水也會找滲水。</p>}
       {trimmed && loading && !results && (
         <p className="muted" role="status">
           搜尋中…
