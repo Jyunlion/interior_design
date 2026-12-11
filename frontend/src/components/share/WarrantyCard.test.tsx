@@ -93,6 +93,7 @@ describe('ProgressView warranty card', () => {
     siteLogs: [],
     changeOrders: [],
     payments: [],
+    money: { contractReady: false, construction: { lines: [], total: 0, paid: 0, remaining: 0 }, retentionHeld: 0, designFees: { lines: [], total: 0, paid: 0, remaining: 0 }, advances: { lines: [], total: 0, paid: 0, remaining: 0 }, paidTotal: 0, remainingTotal: 0 },
     summary: {
       confirmedQuoteTotal: 0,
       approvedChangeTotal: 0,

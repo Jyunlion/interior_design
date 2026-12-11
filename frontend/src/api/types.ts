@@ -347,6 +347,7 @@ export type ShareView = {
     documents: CaseDocument[]
     todos: ClientTodo[]
     warranty: (Warranty & { months: number; items: (Warranty & { trade: string; months: number; note: string })[] }) | null
+    money: ShareMoney
   }
   acceptance?: {
     items: PunchItem[]
@@ -852,4 +853,35 @@ export type SearchGroup = {
 export type SearchResults = {
   terms: string[]
   groups: SearchGroup[]
+}
+
+export type ShareMoneyLine = {
+  name: string
+  amount: number
+  status: PaymentStatus
+  dueOn?: string
+  paidOn?: string
+  paidAmount?: number
+  receiptNo?: string
+  retention?: boolean
+  retentionDueOn?: string
+  retentionDue?: boolean
+  token?: string
+}
+
+export type ShareMoneySection = {
+  lines: ShareMoneyLine[]
+  total: number
+  paid: number
+  remaining: number
+}
+
+export type ShareMoney = {
+  contractReady: boolean
+  construction: ShareMoneySection
+  retentionHeld: number
+  designFees: ShareMoneySection
+  advances: ShareMoneySection
+  paidTotal: number
+  remainingTotal: number
 }

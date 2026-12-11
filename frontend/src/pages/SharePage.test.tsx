@@ -86,6 +86,7 @@ describe('SharePage', () => {
       siteLogs: [],
       changeOrders: [],
       payments: [],
+      money: { contractReady: false, construction: { lines: [], total: 0, paid: 0, remaining: 0 }, retentionHeld: 0, designFees: { lines: [], total: 0, paid: 0, remaining: 0 }, advances: { lines: [], total: 0, paid: 0, remaining: 0 }, paidTotal: 0, remainingTotal: 0 },
       summary: {
         confirmedQuoteTotal: 0,
         approvedChangeTotal: 0,
@@ -161,6 +162,7 @@ describe('SharePage', () => {
       siteLogs: [],
       changeOrders: [],
       payments: [],
+      money: { contractReady: false, construction: { lines: [], total: 0, paid: 0, remaining: 0 }, retentionHeld: 0, designFees: { lines: [], total: 0, paid: 0, remaining: 0 }, advances: { lines: [], total: 0, paid: 0, remaining: 0 }, paidTotal: 0, remainingTotal: 0 },
       summary: {
         confirmedQuoteTotal: 0,
         approvedChangeTotal: 0,
@@ -295,6 +297,7 @@ describe('SharePage', () => {
         siteLogs: [],
         changeOrders: [],
         payments: [],
+        money: { contractReady: false, construction: { lines: [], total: 0, paid: 0, remaining: 0 }, retentionHeld: 0, designFees: { lines: [{ name: '丈量費', amount: 3000, status: 'paid', paidOn: '2026-11-21', paidAmount: 3000 }], total: 3000, paid: 3000, remaining: 0 }, advances: { lines: [], total: 0, paid: 0, remaining: 0 }, paidTotal: 3000, remainingTotal: 0 },
         summary,
         upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
         schedule: [
