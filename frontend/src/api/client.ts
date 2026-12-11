@@ -76,7 +76,9 @@ import { createQuoteInput } from './inputs.ts'
 import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import { transferReportInput } from './inputs.ts'
+import { crewStatementReplyInput } from './inputs.ts'
 import type { TransferReportInput } from './types.ts'
+import type { CrewStatementReplyInput } from './types.ts'
 import { paymentInput } from './inputs.ts'
 import type { PaymentInput } from './types.ts'
 import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
@@ -342,6 +344,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
   submitClientRequest: (token: string, input: ClientRequestInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
+  replyCrewStatement: (token: string, input: CrewStatementReplyInput) =>
+    request<CrewStatementShare>('POST', `/share/${encodeURIComponent(token)}/statement-reply`, crewStatementReplyInput(input)),
   reportTransfer: (token: string, input: TransferReportInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/transfer`, transferReportInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>

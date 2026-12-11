@@ -266,6 +266,7 @@ describe('SharePage', () => {
           },
         ],
       },
+      latestReply: null,
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(statement))))
     renderShare()
@@ -282,11 +283,71 @@ describe('SharePage', () => {
   })
 
   it('tells the crew when the statement has no payments yet', async () => {
-    const statement: CrewStatementShare = { kind: 'crew_statement', statement: { crewName: '老李', paidTotal: 0, unpaidTotal: 0, cases: [] } }
+    const statement: CrewStatementShare = { kind: 'crew_statement', statement: { crewName: '老李', paidTotal: 0, unpaidTotal: 0, cases: [] }, latestReply: null }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(statement))))
     renderShare()
     expect(await screen.findByText('目前還沒有款項紀錄。')).toBeInTheDocument()
     expect(screen.getByText('師傅對帳單')).toBeInTheDocument()
+  })
+
+  it('lets the crew reply to the statement with a question', async () => {
+    const statement: CrewStatementShare = {
+      kind: 'crew_statement',
+      statement: { crewName: '阿明', paidTotal: 30000, unpaidTotal: 12000, cases: [] },
+      latestReply: null,
+    }
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(
+            jsonResponse({ ...statement, latestReply: { status: 'question', note: '尾款少算 500', by: '明哥', repliedAt: '2026-12-10T06:10:00Z', paidTotal: 30000, unpaidTotal: 12000 } }, 201),
+          )
+        }
+        return Promise.resolve(jsonResponse(statement))
+      }),
+    )
+    renderShare()
+    fireEvent.click(await screen.findByRole('button', { name: '有疑問' }))
+    const form = screen.getByRole('form', { name: '回覆有疑問' })
+    fireEvent.click(within(form).getByRole('button', { name: '送出疑問' }))
+    expect(within(form).getByText('請寫哪裡有疑問')).toBeInTheDocument()
+    expect(within(form).getByLabelText('您的姓名')).toHaveValue('阿明')
+    fireEvent.change(within(form).getByLabelText('疑問說明'), { target: { value: ' 尾款少算 500 ' } })
+    fireEvent.change(within(form).getByLabelText('您的姓名'), { target: { value: '明哥' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送出疑問' }))
+    const reply = await screen.findByRole('status')
+    expect(reply).toHaveTextContent('明哥 12/10 14:10 回覆：有疑問')
+    expect(reply).toHaveTextContent('尾款少算 500')
+    expect(reply).toHaveTextContent('回覆時已付 NT$ 30,000・未付 NT$ 12,000')
+    expect(posted).toEqual([{ status: 'question', note: '尾款少算 500', name: '明哥' }])
+  })
+
+  it('lets the crew confirm the statement is correct', async () => {
+    const statement: CrewStatementShare = {
+      kind: 'crew_statement',
+      statement: { crewName: '阿明', paidTotal: 30000, unpaidTotal: 0, cases: [] },
+      latestReply: { status: 'question', note: '舊問題', by: '阿明', repliedAt: '2026-12-01T06:10:00Z', paidTotal: 20000, unpaidTotal: 10000 },
+    }
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({ ...statement, latestReply: { status: 'ok', note: '', by: '阿明', repliedAt: '2026-12-10T06:10:00Z', paidTotal: 30000, unpaidTotal: 0 } }, 201))
+        }
+        return Promise.resolve(jsonResponse(statement))
+      }),
+    )
+    renderShare()
+    expect(await screen.findByText('舊問題')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '對帳無誤' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出對帳無誤' }))
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('阿明 12/10 14:10 回覆：對帳無誤'))
+    expect(posted).toEqual([{ status: 'ok', note: '', name: '阿明' }])
   })
 
   it('explains an expired link', async () => {

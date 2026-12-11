@@ -21,6 +21,7 @@ const (
 	ActivityCrewLeftoverDone    ActivityKind = "crew_leftover_done"
 	ActivityClientRequest       ActivityKind = "client_request"
 	ActivityTransferReported    ActivityKind = "transfer_reported"
+	ActivityCrewStatementReply  ActivityKind = "crew_statement_reply"
 )
 
 type Activity struct {
@@ -32,6 +33,8 @@ type Activity struct {
 	At       time.Time    `json:"at"`
 	Detail   string       `json:"detail"`
 	SourceID int64        `json:"-"`
+
+	CrewContactID int64 `json:"crewContactId,omitempty"`
 }
 
 const (
@@ -97,6 +100,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          r.reported_by, r.reported_at, r.note, m.id
 		   FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
 		   WHERE r.reported_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '師傅對帳單',
+		          CASE WHEN sr.status = ? THEN '對帳無誤' ELSE '對帳有疑問：' || sr.note END,
+		          sr.replied_by, sr.replied_at, '', sr.crew_contact_id
+		   FROM crew_statement_replies sr
+		   WHERE sr.replied_at > ?
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -111,6 +120,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewReschedule, since,
 		ActivityClientRequest, since,
 		ActivityTransferReported, since,
+		ActivityCrewStatementReply, CrewStatementOK, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -124,6 +134,9 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 			return nil, fmt.Errorf("scan activity: %w", err)
 		}
 		activity.At = mustParseTime(at)
+		if activity.Kind == ActivityCrewStatementReply {
+			activity.CrewContactID = activity.SourceID
+		}
 		activities = append(activities, activity)
 	}
 	if err := rows.Err(); err != nil {

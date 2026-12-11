@@ -630,6 +630,8 @@ export type CrewContactDetail = {
   unpaidTotal: number
   recentPaid: Payable[]
   statementToken: string
+  statementOpens: CrewStatementOpens
+  latestStatementReply: CrewStatementReply | null
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
@@ -661,7 +663,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply'
 
 export type Activity = {
   kind: ActivityKind
@@ -672,6 +674,7 @@ export type Activity = {
   at: string
   detail: string
   nextTrade: NextTradeNotice | null
+  crewContactId?: number
 }
 
 export type Receivable = {
@@ -1124,4 +1127,28 @@ export type CrewStatementShare = {
     paidTotal: number
     unpaidTotal: number
   }
+  latestReply: CrewStatementReply | null
+}
+
+export type CrewStatementReplyStatus = 'ok' | 'question'
+
+export type CrewStatementReplyInput = {
+  status: CrewStatementReplyStatus
+  note: string
+  name: string
+}
+
+export type CrewStatementReply = {
+  status: CrewStatementReplyStatus
+  note: string
+  by: string
+  repliedAt: string
+  paidTotal: number
+  unpaidTotal: number
+}
+
+export type CrewStatementOpens = {
+  firstOpenedAt: string | null
+  lastOpenedAt: string | null
+  openCount: number
 }
