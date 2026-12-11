@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	calendarPastDays   = 60
-	calendarFutureDays = 365
-	calendarUIDDomain  = "@interior-design"
+	calendarPastDays     = 60
+	calendarFutureDays   = 365
+	calendarUIDDomain    = "@interior-design"
+	calendarCacheControl = "private, max-age=900"
 )
 
 var calendarReadsPerIP = limitRule{burst: 20, every: 30 * time.Second}
@@ -38,11 +39,14 @@ func (a *api) getCalendarFeed(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) rotateCalendarFeed(w http.ResponseWriter, r *http.Request) {
 	token, err := a.store.RotateCalendarFeed(r.Context())
+	a.calendarCache.clear()
 	respond(w, http.StatusOK, calendarFeedResponse{Token: token}, err)
 }
 
 func (a *api) disableCalendarFeed(w http.ResponseWriter, r *http.Request) {
-	if err := a.store.DisableCalendarFeed(r.Context()); err != nil {
+	err := a.store.DisableCalendarFeed(r.Context())
+	a.calendarCache.clear()
+	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
@@ -59,32 +63,61 @@ func (a *api) calendarFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, isICS := strings.CutSuffix(r.PathValue("file"), ".ics")
-	matches, err := a.store.CalendarFeedMatches(r.Context(), token)
-	if err != nil {
-		writeStoreError(w, err)
+	if !isICS {
+		writeCalendarNotFound(w)
 		return
 	}
-	if !isICS || !matches {
-		writeError(w, http.StatusNotFound, "calendar_not_found", messages["calendar feed not found"])
+	feed := a.calendarCache.fresh()
+	if feed != nil && !feed.matches(token) {
+		writeCalendarNotFound(w)
 		return
+	}
+	if feed == nil {
+		built, found, err := a.buildCalendarFeed(r, token)
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		if !found {
+			writeCalendarNotFound(w)
+			return
+		}
+		feed = built
+	}
+	w.Header().Set("Cache-Control", calendarCacheControl)
+	w.Header().Set("ETag", feed.etag)
+	if etagMatches(r.Header.Get("If-None-Match"), feed.etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	w.Header().Set("Content-Disposition", `inline; filename="calendar.ics"`)
+	_, _ = w.Write(feed.body)
+}
+
+func writeCalendarNotFound(w http.ResponseWriter) {
+	writeError(w, http.StatusNotFound, "calendar_not_found", messages["calendar feed not found"])
+}
+
+func (a *api) buildCalendarFeed(r *http.Request, token string) (*calendarFeedBody, bool, error) {
+	version := a.dataVersion.current()
+	matches, err := a.store.CalendarFeedMatches(r.Context(), token)
+	if err != nil || !matches {
+		return nil, false, err
 	}
 	now := a.store.Now()
 	today := calendarDay(now.In(domain.Taipei))
 	from, to := today.AddDate(0, 0, -calendarPastDays), today.AddDate(0, 0, calendarFutureDays)
 	entries, err := a.store.CalendarFeedEntries(r.Context(), from.Format(time.DateOnly), to.Format(time.DateOnly))
 	if err != nil {
-		writeStoreError(w, err)
-		return
+		return nil, false, err
 	}
 	studio, err := a.store.GetStudio(r.Context())
 	if err != nil {
-		writeStoreError(w, err)
-		return
+		return nil, false, err
 	}
 	calendar := ical.Calendar{Name: calendarName(studio), TimeZone: "Asia/Taipei", Stamp: now, Events: calendarEvents(entries, from, to)}
-	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
-	w.Header().Set("Content-Disposition", `inline; filename="calendar.ics"`)
-	_, _ = w.Write([]byte(calendar.Encode()))
+	return a.calendarCache.store(token, []byte(calendar.Encode()), version), true, nil
 }
 
 func calendarName(studio store.Studio) string {
