@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, LinkOpen, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
+import type { Case, Expense, LinkOpen, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { paymentMessage, receiptMessage } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
+import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
 import AdjustmentList from '../AdjustmentList.tsx'
 import Money from '../Money.tsx'
@@ -183,6 +184,16 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           ))}
         </ol>
       )}
+      {payments && (payments.advances.length > 0 || payments.unbilledAdvances.length > 0) && (
+        <Advances
+          caseData={caseData}
+          advances={payments.advances}
+          unbilled={payments.unbilledAdvances}
+          findOpen={findOpen}
+          onChanged={refresh}
+          onError={setError}
+        />
+      )}
       {milestones.length > 0 && <p className="hint">業主簽認的變更單會自動加到下一期尚未請款的款項；追減從最後幾期扣除。</p>}
       {milestones.length > 0 && unbilled !== 0 && (
         <p className="notice notice--warning" role="status">
@@ -309,6 +320,101 @@ function DesignFees({ caseData, fees, findOpen, onChanged, onError }: DesignFees
   )
 }
 
+type AdvancesProps = {
+  caseData: Case
+  advances: PaymentMilestone[]
+  unbilled: Expense[]
+  findOpen: FindOpen
+  onChanged: () => void
+  onError: (message: string) => void
+}
+
+function Advances({ caseData, advances, unbilled, findOpen, onChanged, onError }: AdvancesProps) {
+  const [excluded, setExcluded] = useState<Set<number>>(new Set())
+  const [name, setName] = useState('代墊款')
+  const [busy, setBusy] = useState(false)
+  const chosen = unbilled.filter((expense) => !excluded.has(expense.id))
+  const chosenTotal = chosen.reduce((sum, expense) => sum + expense.amount, 0)
+
+  function toggle(id: number) {
+    const next = new Set(excluded)
+    if (next.has(id)) {
+      next.delete(id)
+    } else {
+      next.add(id)
+    }
+    setExcluded(next)
+  }
+
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await action()
+      onError('')
+      onChanged()
+      return true
+    } catch (failure) {
+      onError(errorMessage(failure))
+      return false
+    }
+  }
+
+  async function bill() {
+    setBusy(true)
+    if (await run(() => api.billAdvances(caseData.id, { name: name.trim(), expenseIds: chosen.map((expense) => expense.id) }))) {
+      setExcluded(new Set())
+      setName('代墊款')
+    }
+    setBusy(false)
+  }
+
+  return (
+    <section className="stack" aria-label="代墊款">
+      <h2>代墊款</h2>
+      <p className="hint">幫業主代墊的家電、自選材料，和工程款分開請款，不算進合約金額與毛利。</p>
+      {unbilled.length > 0 && (
+        <div className="card stack">
+          <strong>還沒請款的代墊（{unbilled.length} 筆）</strong>
+          <div className="advance-pick">
+            {unbilled.map((expense) => (
+              <label key={expense.id} className="checkbox">
+                <input type="checkbox" checked={!excluded.has(expense.id)} onChange={() => toggle(expense.id)} />
+                <span>
+                  {[expense.payee, expense.note].filter(Boolean).join(' ')} {formatMoney(expense.amount)}
+                  <small className="muted">（{formatDate(expense.spentOn)}）</small>
+                </span>
+              </label>
+            ))}
+          </div>
+          <label className="field">
+            <span>請款名稱</span>
+            <input className="input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <button type="button" className="button button--primary" disabled={busy || chosen.length === 0} onClick={bill}>
+            建立代墊款請款 {formatMoney(chosenTotal)}
+          </button>
+        </div>
+      )}
+      {advances.length > 0 && (
+        <ol className="group timeline">
+          {advances.map((advance) => (
+            <MilestoneRow
+              key={advance.id}
+              caseData={caseData}
+              milestone={advance}
+              opened={findOpen('payment', advance.id)}
+              onChanged={onChanged}
+              onError={onError}
+              onRequest={() => run(() => api.requestPayment(advance.id))}
+              onDelete={() => run(() => api.deleteAdvance(advance.id))}
+              details={<AdvanceItemList items={advance.advanceItems ?? []} />}
+            />
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}
+
 type RowProps = {
   caseData: Case
   milestone: PaymentMilestone
@@ -318,6 +424,7 @@ type RowProps = {
   onRetention?: (months: number) => Promise<unknown>
   onChanged: () => void
   onError: (message: string) => void
+  details?: ReactNode
 }
 
 const retentionMonthOptions = Array.from({ length: 24 }, (_, i) => i + 1)
@@ -407,7 +514,7 @@ function RetentionSetting({ milestone, editing, setEditing, onRetention, onChang
   )
 }
 
-function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRetention, onChanged, onError }: RowProps) {
+function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRetention, onChanged, onError, details }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
@@ -507,6 +614,7 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
           </div>
         )}
         <AdjustmentList adjustments={milestone.adjustments} />
+        {details}
         {milestone.status === 'paid' && !receiptToken && !editingReceipt && (
           <div className="button-row">
             <button type="button" className="button button--secondary button--small" onClick={() => openReceipt(milestone)}>

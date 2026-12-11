@@ -487,3 +487,7 @@ CREATE TABLE IF NOT EXISTS settlements (
     confirmed_user_agent TEXT NOT NULL DEFAULT '',
     UNIQUE (case_id, version)
 );
+
+ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS reimbursable BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS advance_milestone_id BIGINT REFERENCES payment_milestones(id);
+CREATE INDEX IF NOT EXISTS case_expenses_advance ON case_expenses (advance_milestone_id) WHERE advance_milestone_id IS NOT NULL;

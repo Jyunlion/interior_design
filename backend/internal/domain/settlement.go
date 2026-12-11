@@ -43,6 +43,19 @@ type Settlement struct {
 	DesignFeeTotal  int64               `json:"designFeeTotal"`
 	DesignPaidTotal int64               `json:"designPaidTotal"`
 	DesignBalance   int64               `json:"designBalance"`
+
+	Advances         []SettlementAdvance `json:"advances"`
+	AdvancePayments  []SettlementPayment `json:"advancePayments"`
+	AdvanceTotal     int64               `json:"advanceTotal"`
+	AdvancePaidTotal int64               `json:"advancePaidTotal"`
+	AdvanceBalance   int64               `json:"advanceBalance"`
+}
+
+type SettlementAdvance struct {
+	SpentOn string `json:"spentOn"`
+	Payee   string `json:"payee"`
+	Note    string `json:"note"`
+	Amount  int64  `json:"amount"`
 }
 
 func NewSettlement(quote SettlementQuote, changes []SettlementChange, milestones, designFees []SettlementPayment) Settlement {
@@ -74,6 +87,34 @@ func NewSettlement(quote SettlementQuote, changes []SettlementChange, milestones
 		s.DesignPaidTotal += fee.PaidAmount
 	}
 	s.DesignBalance = s.DesignFeeTotal - s.DesignPaidTotal
+	return s.WithAdvances(nil, nil)
+}
+
+func (s Settlement) WithAdvances(advances []SettlementAdvance, requests []SettlementPayment) Settlement {
+	s.Advances = nonNil(advances)
+	s.AdvancePayments = []SettlementPayment{}
+	s.AdvanceTotal, s.AdvancePaidTotal = 0, 0
+	for _, advance := range s.Advances {
+		s.AdvanceTotal += advance.Amount
+	}
+	for _, request := range requests {
+		if request.Paid() {
+			request.RetentionMonths = 0
+			s.AdvancePayments = append(s.AdvancePayments, request)
+			s.AdvancePaidTotal += request.PaidAmount
+		}
+	}
+	s.AdvanceBalance = s.AdvanceTotal - s.AdvancePaidTotal
+	return s
+}
+
+func (s Settlement) Normalized() Settlement {
+	s.Changes = nonNil(s.Changes)
+	s.Payments = nonNil(s.Payments)
+	s.Retention = nonNil(s.Retention)
+	s.DesignFees = nonNil(s.DesignFees)
+	s.Advances = nonNil(s.Advances)
+	s.AdvancePayments = nonNil(s.AdvancePayments)
 	return s
 }
 

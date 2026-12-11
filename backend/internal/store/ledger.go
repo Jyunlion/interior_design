@@ -27,6 +27,7 @@ type LedgerEntry struct {
 	PaidOn       string `json:"paidOn"`
 	Note         string `json:"note"`
 	ReceiptNo    string `json:"receiptNo"`
+	Advance      bool   `json:"advance"`
 }
 
 func ParseLedgerMonth(month string) (time.Time, error) {
@@ -59,7 +60,7 @@ func (s *Store) Ledger(ctx context.Context, monthStart time.Time) ([]LedgerEntry
 
 func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.paid_at, c.name, c.client_name, m.name, m.paid_amount, m.receipt_no
+		`SELECT m.paid_at, c.name, c.client_name, m.name, m.paid_amount, m.receipt_no, m.kind = 'advance'
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE m.paid_at >= ? AND m.paid_at < ?
 		 ORDER BY m.paid_at, m.id`, formatTime(from), formatTime(to))
@@ -71,7 +72,7 @@ func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerE
 	for rows.Next() {
 		entry := LedgerEntry{Kind: LedgerIncome, Paid: true}
 		var paidAt sql.NullString
-		if err := rows.Scan(&paidAt, &entry.CaseName, &entry.Counterparty, &entry.Item, &entry.Amount, &entry.ReceiptNo); err != nil {
+		if err := rows.Scan(&paidAt, &entry.CaseName, &entry.Counterparty, &entry.Item, &entry.Amount, &entry.ReceiptNo, &entry.Advance); err != nil {
 			return nil, fmt.Errorf("scan ledger income: %w", err)
 		}
 		if paid := parseTime(paidAt); paid != nil {
@@ -88,7 +89,7 @@ func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerE
 
 func (s *Store) ledgerExpenses(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT e.spent_on, c.name, e.payee, e.trade, e.amount, e.paid, COALESCE(e.paid_on, ''), e.note
+		`SELECT e.spent_on, c.name, e.payee, e.trade, e.amount, e.paid, COALESCE(e.paid_on, ''), e.note, e.reimbursable
 		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
 		 WHERE e.spent_on >= ? AND e.spent_on < ?
 		 ORDER BY e.spent_on, e.id`, from.Format(time.DateOnly), to.Format(time.DateOnly))
@@ -100,7 +101,7 @@ func (s *Store) ledgerExpenses(ctx context.Context, from, to time.Time) ([]Ledge
 	for rows.Next() {
 		entry := LedgerEntry{Kind: LedgerExpense}
 		var paid int64
-		if err := rows.Scan(&entry.Date, &entry.CaseName, &entry.Counterparty, &entry.Trade, &entry.Amount, &paid, &entry.PaidOn, &entry.Note); err != nil {
+		if err := rows.Scan(&entry.Date, &entry.CaseName, &entry.Counterparty, &entry.Trade, &entry.Amount, &paid, &entry.PaidOn, &entry.Note, &entry.Advance); err != nil {
 			return nil, fmt.Errorf("scan ledger expense: %w", err)
 		}
 		entry.Paid = paid == 1

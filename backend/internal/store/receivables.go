@@ -18,6 +18,7 @@ type Receivable struct {
 	RequestedAt     time.Time            `json:"requestedAt"`
 	DaysOutstanding int                  `json:"daysOutstanding"`
 	Status          domain.PaymentStatus `json:"status"`
+	Kind            MilestoneKind        `json:"kind"`
 }
 
 type RetentionReceivable struct {
@@ -31,12 +32,20 @@ type RetentionReceivable struct {
 }
 
 type Collection struct {
-	MilestoneID int64     `json:"milestoneId"`
-	CaseID      int64     `json:"caseId"`
-	CaseName    string    `json:"caseName"`
-	Name        string    `json:"name"`
-	PaidAmount  int64     `json:"paidAmount"`
-	PaidAt      time.Time `json:"paidAt"`
+	MilestoneID int64         `json:"milestoneId"`
+	CaseID      int64         `json:"caseId"`
+	CaseName    string        `json:"caseName"`
+	Name        string        `json:"name"`
+	PaidAmount  int64         `json:"paidAmount"`
+	PaidAt      time.Time     `json:"paidAt"`
+	Kind        MilestoneKind `json:"kind"`
+}
+
+type AdvanceDue struct {
+	CaseID   int64  `json:"caseId"`
+	CaseName string `json:"caseName"`
+	Count    int    `json:"count"`
+	Amount   int64  `json:"amount"`
 }
 
 type Payable struct {
@@ -75,6 +84,8 @@ type ReceivablesOverview struct {
 
 	RetentionDue []RetentionReceivable `json:"retentionDue"`
 	RecentlyPaid []Payable             `json:"recentlyPaid"`
+
+	UnbilledAdvances []AdvanceDue `json:"unbilledAdvances"`
 }
 
 func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, error) {
@@ -128,12 +139,15 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
+	if overview.UnbilledAdvances, err = s.listUnbilledAdvances(ctx); err != nil {
+		return ReceivablesOverview{}, err
+	}
 	return overview, nil
 }
 
 func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivable, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount, m.requested_at
+		`SELECT m.id, c.id, c.name, m.name, m.amount, m.requested_at, m.kind
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL
 		 ORDER BY m.requested_at, m.id`)
@@ -145,7 +159,7 @@ func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivabl
 	for rows.Next() {
 		var r Receivable
 		var requestedAt sql.NullString
-		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &requestedAt); err != nil {
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &requestedAt, &r.Kind); err != nil {
 			return nil, fmt.Errorf("scan receivable: %w", err)
 		}
 		requested := parseTime(requestedAt)
@@ -211,7 +225,7 @@ func (s *Store) listPendingRetention(ctx context.Context) ([]RetentionReceivable
 
 func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Collection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.paid_amount, m.paid_at
+		`SELECT m.id, c.id, c.name, m.name, m.paid_amount, m.paid_at, m.kind
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE m.paid_at >= ? AND m.paid_at < ?
 		 ORDER BY m.paid_at DESC, m.id DESC`, formatTime(from), formatTime(to))
@@ -223,7 +237,7 @@ func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Coll
 	for rows.Next() {
 		var c Collection
 		var paidAt sql.NullString
-		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt); err != nil {
+		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt, &c.Kind); err != nil {
 			return nil, fmt.Errorf("scan collection: %w", err)
 		}
 		if paid := parseTime(paidAt); paid != nil {
@@ -348,4 +362,25 @@ func (s *Store) billedByCase(ctx context.Context) (map[int64]int64, error) {
 		return nil, fmt.Errorf("iterate billed: %w", err)
 	}
 	return billed, nil
+}
+
+func (s *Store) listUnbilledAdvances(ctx context.Context) ([]AdvanceDue, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT c.id, c.name, COUNT(*), SUM(e.amount)
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 WHERE c.archived_at IS NULL AND e.reimbursable AND e.advance_milestone_id IS NULL
+		 GROUP BY c.id, c.name ORDER BY MIN(e.spent_on), c.id`)
+	if err != nil {
+		return nil, fmt.Errorf("list unbilled advances: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []AdvanceDue{}
+	for rows.Next() {
+		var due AdvanceDue
+		if err := rows.Scan(&due.CaseID, &due.CaseName, &due.Count, &due.Amount); err != nil {
+			return nil, fmt.Errorf("scan unbilled advance: %w", err)
+		}
+		result = append(result, due)
+	}
+	return result, rows.Err()
 }

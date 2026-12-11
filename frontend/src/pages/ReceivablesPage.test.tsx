@@ -81,6 +81,26 @@ describe('ReceivablesPage', () => {
     expect(screen.getByRole('link', { name: /林宅・保固金/ })).toHaveAttribute('href', '/cases/3?tab=payments')
   })
 
+  it('reminds about advances not yet billed and tags advance receivables', async () => {
+    const withAdvances: ReceivablesOverview = {
+      ...overview,
+      receivables: [{ ...overview.receivables[0], milestoneId: 8, name: '代墊款（冰箱）', amount: 32000, kind: 'advance' }],
+      unbilledAdvances: [{ caseId: 3, caseName: '林宅', count: 2, amount: 38000 }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withAdvances)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '代墊款還沒請' })
+    expect(within(section).getByRole('link', { name: /林宅.*2 筆代墊未請款/ })).toHaveAttribute('href', '/cases/3?tab=payments')
+    expect(within(screen.getByRole('region', { name: '待收款' })).getByText('代墊')).toBeInTheDocument()
+  })
+
   it('hides the retention section when nothing is due', async () => {
     vi.stubGlobal(
       'fetch',
@@ -93,6 +113,7 @@ describe('ReceivablesPage', () => {
     )
     await screen.findByText('王宅・第 2 期')
     expect(screen.queryByRole('region', { name: '保留款可以請款了' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '代墊款還沒請' })).not.toBeInTheDocument()
   })
 
   it('downloads the ledger of the picked month', async () => {

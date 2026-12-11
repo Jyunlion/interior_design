@@ -96,6 +96,23 @@ describe('MonthlyReportPage', () => {
     expect(within(screen.getByLabelText('保留款可請款')).getByText('林宅・保留款')).toBeInTheDocument()
   })
 
+  it('breaks out advances from the cash totals', async () => {
+    const withAdvances: MonthlyReport = {
+      ...report,
+      advanceIn: 32000,
+      advanceOut: 38000,
+      collections: [...report.collections, { milestoneId: 9, caseId: 1, caseName: '王宅', clientName: '', name: '代墊款', paidOn: '2026-11-30', paidAmount: 32000, receiptNo: '', advance: true }],
+      expenses: [...report.expenses, { expenseId: 4, caseId: 1, caseName: '王宅', spentOn: '2026-11-20', paidOn: '2026-11-20', payee: '全國電子', trade: '', amount: 38000, paid: true, advance: true }],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withAdvances), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    const summary = await screen.findByLabelText('月報摘要')
+    expect(within(summary).getByText(/其中代墊款收回/)).toHaveTextContent('NT$ 32,000')
+    expect(within(summary).getByText(/其中幫業主代墊/)).toHaveTextContent('NT$ 38,000')
+    expect(within(screen.getByLabelText('收款明細')).getByText('代墊款收回')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('支出明細')).getByText('代墊（向業主請款）')).toBeInTheDocument()
+  })
+
   it('defaults to the current Taipei month and switches months in the URL', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-30T16:30:00Z'))

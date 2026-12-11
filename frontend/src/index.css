@@ -2100,3 +2100,29 @@ details > summary {
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+.advance-items {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px dashed var(--rule);
+  display: grid;
+  gap: 6px;
+  font-size: 0.9375rem;
+}
+
+.advance-items__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.advance-pick {
+  display: grid;
+  gap: 8px;
+}
+
+.advance-pick .checkbox input {
+  flex-shrink: 0;
+}

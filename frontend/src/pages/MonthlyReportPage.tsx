@@ -41,12 +41,22 @@ function Summary({ report }: { report: MonthlyReport }) {
         <dt>本月收款</dt>
         <dd>
           <Money amount={report.received} />
+          {(report.advanceIn ?? 0) > 0 && (
+            <span className="muted report-summary__note">
+              其中代墊款收回 <Money amount={report.advanceIn ?? 0} />
+            </span>
+          )}
         </dd>
       </div>
       <div>
         <dt>本月支出（依付款日）</dt>
         <dd>
           <Money amount={report.spent} />
+          {(report.advanceOut ?? 0) > 0 && (
+            <span className="muted report-summary__note">
+              其中幫業主代墊 <Money amount={report.advanceOut ?? 0} />
+            </span>
+          )}
         </dd>
       </div>
       <div className="report-summary__total">
@@ -164,6 +174,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                 <td className="date">{shortDate(c.paidOn)}</td>
                 <td>
                   {c.caseName}・{c.name}
+                  {c.advance && <span className="report-table__sub">代墊款收回</span>}
                   {c.clientName && <span className="report-table__sub">{c.clientName}</span>}
                 </td>
                 <td className="report-table__receipt">{c.receiptNo || <span className="muted">未填</span>}</td>
@@ -216,6 +227,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                 <td className="date">{shortDate(e.paidOn)}</td>
                 <td>
                   {e.caseName}・{[e.payee, e.trade].filter(Boolean).join(' ')}
+                  {e.advance && <span className="report-table__sub">代墊（向業主請款）</span>}
                   {e.spentOn !== e.paidOn && <span className="report-table__sub">支出日 {shortDate(e.spentOn)}</span>}
                 </td>
                 <td className="num">

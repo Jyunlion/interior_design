@@ -324,6 +324,10 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	advances, err := a.store.ListAdvances(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	selections, err := a.confirmedSelections(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -363,7 +367,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: visible, Payments: payments, DesignFees: designFees, Case: c})
+	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c})
 	if err != nil {
 		return shareProgress{}, err
 	}

@@ -13,6 +13,27 @@ export function totalsByPayee(expenses: Expense[]): PayeeTotal[] {
   return [...totals.values()].sort((a, b) => b.total - a.total || a.payee.localeCompare(b.payee))
 }
 
+export function costExpenses(expenses: Expense[]): Expense[] {
+  return expenses.filter((expense) => !expense.reimbursable)
+}
+
+export type AdvanceTotals = { total: number; unbilled: number; unbilledCount: number }
+
+export function advanceTotals(expenses: Expense[]): AdvanceTotals {
+  const totals = { total: 0, unbilled: 0, unbilledCount: 0 }
+  for (const expense of expenses) {
+    if (!expense.reimbursable) {
+      continue
+    }
+    totals.total += expense.amount
+    if (expense.advanceId === null) {
+      totals.unbilled += expense.amount
+      totals.unbilledCount++
+    }
+  }
+  return totals
+}
+
 export type Margin = { amount: number; percent: number | null }
 
 export function grossMargin(contractTotal: number, expenseTotal: number): Margin {

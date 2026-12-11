@@ -261,7 +261,7 @@ var caseSummaryColumns = `
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
 	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?),
 	(SELECT COUNT(DISTINCT (s.location, s.item)) FROM material_selections s WHERE s.case_id = cases.id AND s.status = ?),
-	COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = cases.id), 0),
+	COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = cases.id AND NOT e.reimbursable), 0),
 	(SELECT COUNT(*) FROM case_todos t WHERE t.case_id = cases.id AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on < ?),
 	(SELECT COUNT(*) FROM repair_requests r WHERE r.case_id = cases.id AND r.status = ?),
 	` + openedExpr(ShareQuote, "quotes", "q") + `,

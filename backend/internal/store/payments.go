@@ -34,13 +34,16 @@ type PaymentMilestone struct {
 	RetentionMonths int    `json:"retentionMonths"`
 	RetentionDueOn  string `json:"retentionDueOn"`
 	RetentionDue    bool   `json:"retentionDue"`
+
+	Kind         MilestoneKind              `json:"kind"`
+	AdvanceItems []domain.SettlementAdvance `json:"advanceItems,omitempty"`
 }
 
 type RetentionInput struct {
 	RetentionMonths int `json:"retentionMonths"`
 }
 
-const milestoneColumns = `m.id, m.case_id, m.position, m.name, m.amount, m.requested_at, m.paid_at, m.paid_amount, m.receipt_no, m.paid_recorded_at, m.retention_months, c.accepted_at`
+const milestoneColumns = `m.id, m.case_id, m.position, m.name, m.amount, m.requested_at, m.paid_at, m.paid_amount, m.receipt_no, m.paid_recorded_at, m.retention_months, c.accepted_at, m.kind`
 
 const milestoneFrom = ` FROM payment_milestones m JOIN cases c ON c.id = m.case_id`
 
@@ -49,6 +52,7 @@ type MilestoneKind string
 const (
 	MilestoneConstruction MilestoneKind = "construction"
 	MilestoneDesign       MilestoneKind = "design"
+	MilestoneAdvance      MilestoneKind = "advance"
 )
 
 func (s *Store) ListPayments(ctx context.Context, caseID int64) ([]PaymentMilestone, error) {
@@ -98,7 +102,7 @@ func scanMilestone(row interface{ Scan(...any) error }, now time.Time) (PaymentM
 	var milestone PaymentMilestone
 	var requestedAt, paidAt, paidRecordedAt, acceptedAt sql.NullString
 	err := row.Scan(&milestone.ID, &milestone.CaseID, &milestone.Position, &milestone.Name, &milestone.Amount,
-		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo, &paidRecordedAt, &milestone.RetentionMonths, &acceptedAt)
+		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo, &paidRecordedAt, &milestone.RetentionMonths, &acceptedAt, &milestone.Kind)
 	if err != nil {
 		return PaymentMilestone{}, notFoundIfNoRows(err)
 	}
@@ -126,6 +130,13 @@ func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, err
 	milestone.Adjustments = nonNilAdjustments(adjustments[id])
 	if milestone.RequestedAt != nil {
 		milestone.ShareToken = activeShareToken(ctx, s.db, SharePayment, id)
+	}
+	if milestone.Kind == MilestoneAdvance {
+		items, err := advanceItemsByMilestone(ctx, s.db, milestone.CaseID)
+		if err != nil {
+			return PaymentMilestone{}, err
+		}
+		milestone.AdvanceItems = nonNil(items[id])
 	}
 	return milestone, nil
 }

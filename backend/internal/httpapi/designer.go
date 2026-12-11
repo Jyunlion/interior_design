@@ -25,6 +25,9 @@ type paymentsResponse struct {
 	Milestones []store.PaymentMilestone `json:"milestones"`
 	Suggested  []store.MilestoneInput   `json:"suggested"`
 	DesignFees []store.PaymentMilestone `json:"designFees"`
+
+	Advances         []store.PaymentMilestone `json:"advances"`
+	UnbilledAdvances []store.Expense          `json:"unbilledAdvances"`
 }
 
 type markPaidRequest struct {
@@ -93,7 +96,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/cases/{id}/payments":          a.replacePayments,
 		"POST /api/payments/{id}/request":       a.requestPayment,
 		"POST /api/cases/{id}/design-fees":      a.addDesignFee,
-		"DELETE /api/payments/{id}":             a.deleteDesignFee,
+		"POST /api/cases/{id}/advances":         a.billAdvances,
+		"DELETE /api/payments/{id}":             a.deleteMilestone,
 		"POST /api/payments/{id}/paid":          a.markPaid,
 		"PUT /api/payments/{id}/receipt-no":     a.setReceiptNo,
 		"POST /api/payments/{id}/receipt-link":  a.receiptLink,
@@ -416,8 +420,30 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		writeStoreError(w, err)
 		return
 	}
-	designFees, err := a.store.ListDesignFees(r.Context(), caseID)
-	respond(w, http.StatusOK, paymentsResponse{Milestones: milestones, Suggested: suggested, DesignFees: designFees}, err)
+	response := paymentsResponse{Milestones: milestones, Suggested: suggested}
+	if response.DesignFees, err = a.store.ListDesignFees(r.Context(), caseID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if response.Advances, err = a.store.ListAdvances(r.Context(), caseID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	response.UnbilledAdvances, err = a.store.UnbilledAdvances(r.Context(), caseID)
+	respond(w, http.StatusOK, response, err)
+}
+
+func (a *api) billAdvances(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.AdvanceBillInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.BillAdvances(r.Context(), id, input)
+	respond(w, http.StatusCreated, milestone, err)
 }
 
 func (a *api) addDesignFee(w http.ResponseWriter, r *http.Request) {
@@ -433,12 +459,12 @@ func (a *api) addDesignFee(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusCreated, fee, err)
 }
 
-func (a *api) deleteDesignFee(w http.ResponseWriter, r *http.Request) {
+func (a *api) deleteMilestone(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
-	if err := a.store.DeleteDesignFee(r.Context(), id); err != nil {
+	if err := a.store.DeleteMilestone(r.Context(), id); err != nil {
 		writeStoreError(w, err)
 		return
 	}

@@ -56,11 +56,15 @@ func computeSettlement(ctx context.Context, q rowQueryer, caseID int64) (domain.
 	if err != nil {
 		return domain.Settlement{}, false, err
 	}
-	milestones, designFees, err := settlementPayments(ctx, q, caseID)
+	milestones, designFees, advanceRequests, err := settlementPayments(ctx, q, caseID)
 	if err != nil {
 		return domain.Settlement{}, false, err
 	}
-	return domain.NewSettlement(quote, changes, milestones, designFees), true, nil
+	advances, err := settlementAdvances(ctx, q, caseID)
+	if err != nil {
+		return domain.Settlement{}, false, err
+	}
+	return domain.NewSettlement(quote, changes, milestones, designFees).WithAdvances(advances, advanceRequests), true, nil
 }
 
 func settlementChanges(ctx context.Context, q queryer, caseID int64) ([]domain.SettlementChange, error) {
@@ -83,30 +87,32 @@ func settlementChanges(ctx context.Context, q queryer, caseID int64) ([]domain.S
 	return changes, rows.Err()
 }
 
-func settlementPayments(ctx context.Context, q queryer, caseID int64) ([]domain.SettlementPayment, []domain.SettlementPayment, error) {
+func settlementPayments(ctx context.Context, q queryer, caseID int64) (milestones, designFees, advances []domain.SettlementPayment, err error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT kind, name, amount, paid_amount, paid_at, receipt_no, retention_months FROM payment_milestones WHERE case_id = ? ORDER BY position, id`, caseID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("list settlement payments: %w", err)
+		return nil, nil, nil, fmt.Errorf("list settlement payments: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var milestones, designFees []domain.SettlementPayment
 	for rows.Next() {
 		var payment domain.SettlementPayment
 		var kind MilestoneKind
 		var paidAt sql.NullString
 		if err := rows.Scan(&kind, &payment.Name, &payment.Amount, &payment.PaidAmount, &paidAt, &payment.ReceiptNo, &payment.RetentionMonths); err != nil {
-			return nil, nil, fmt.Errorf("scan settlement payment: %w", err)
+			return nil, nil, nil, fmt.Errorf("scan settlement payment: %w", err)
 		}
 		payment.PaidOn = taipeiDate(parseTime(paidAt))
-		if kind == MilestoneDesign {
+		switch kind {
+		case MilestoneDesign:
 			payment.RetentionMonths = 0
 			designFees = append(designFees, payment)
-		} else {
+		case MilestoneAdvance:
+			advances = append(advances, payment)
+		default:
 			milestones = append(milestones, payment)
 		}
 	}
-	return milestones, designFees, rows.Err()
+	return milestones, designFees, advances, rows.Err()
 }
 
 func taipeiDate(t *time.Time) string {
@@ -129,7 +135,7 @@ func decodeSettlement(snapshot string) (domain.Settlement, error) {
 	if err := json.Unmarshal([]byte(snapshot), &settlement); err != nil {
 		return domain.Settlement{}, fmt.Errorf("decode settlement: %w", err)
 	}
-	return settlement, nil
+	return settlement.Normalized(), nil
 }
 
 func sameSettlement(snapshot string, current domain.Settlement) (bool, error) {

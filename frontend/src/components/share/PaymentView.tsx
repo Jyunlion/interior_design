@@ -1,5 +1,6 @@
 import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
 import AdjustmentList from '../AdjustmentList.tsx'
+import AdvanceItemList from '../AdvanceItemList.tsx'
 import BankAccount from '../BankAccount.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -18,6 +19,12 @@ function PaymentView({ payment, caseInfo, studio }: { payment: PaymentMilestone;
           <Money amount={payment.amount} />
         </p>
         <AdjustmentList adjustments={payment.adjustments} />
+        {payment.advanceItems && payment.advanceItems.length > 0 && (
+          <>
+            <p className="muted">以下是設計師幫您代墊的款項：</p>
+            <AdvanceItemList items={payment.advanceItems} />
+          </>
+        )}
         {payment.requestedAt && <p className="muted">請款日 {formatDate(payment.requestedAt)}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
       </div>

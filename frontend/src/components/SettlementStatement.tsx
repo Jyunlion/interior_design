@@ -55,6 +55,25 @@ function DesignFees({ settlement }: { settlement: Settlement }) {
   )
 }
 
+function Advances({ settlement }: { settlement: Settlement }) {
+  const advances = settlement.advances ?? []
+  if (advances.length === 0) {
+    return null
+  }
+  return (
+    <Section title="代墊款（另計，不含在工程款）">
+      {advances.map((advance, index) => (
+        <Row key={index} label={[advance.payee, advance.note].filter(Boolean).join(' ')} note={`${shortDate(advance.spentOn)} 代墊`} amount={advance.amount} />
+      ))}
+      <Row label="代墊款合計" amount={settlement.advanceTotal ?? 0} tone="total" />
+      {(settlement.advancePayments ?? []).map((payment, index) => (
+        <Row key={`paid-${index}`} label={`已收 ${payment.name}`} note={paidNote(payment)} amount={-payment.paidAmount} />
+      ))}
+      <Row label="代墊款尚餘" amount={settlement.advanceBalance ?? 0} tone="total" />
+    </Section>
+  )
+}
+
 function SettlementStatement({ settlement }: { settlement: Settlement }) {
   const { quote } = settlement
   return (
@@ -102,6 +121,7 @@ function SettlementStatement({ settlement }: { settlement: Settlement }) {
         )}
       </Section>
       <DesignFees settlement={settlement} />
+      <Advances settlement={settlement} />
     </div>
   )
 }

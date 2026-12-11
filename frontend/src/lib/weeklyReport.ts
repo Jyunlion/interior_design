@@ -56,6 +56,7 @@ export function todoLine(todo: ClientTodo): string {
       return `・變更單 ${todo.title}${dueNote(todo, '回覆')}`
     case 'payment':
     case 'design_fee':
+    case 'advance':
       return `・${todo.title}${amount}${dueNote(todo, '付款')}`
     case 'selections':
       return `・選材確認（${todo.count ?? 0} 項待選）`

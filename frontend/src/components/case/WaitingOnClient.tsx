@@ -12,6 +12,7 @@ const actions: Record<ClientTodoKind, string> = {
   change_order: '簽變更單',
   payment: '付工程款',
   design_fee: '付設計費',
+  advance: '付代墊款',
   selections: '確認選材',
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
@@ -25,6 +26,7 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string {
       return `/change-orders/${todo.targetId}`
     case 'payment':
     case 'design_fee':
+    case 'advance':
       return `/cases/${caseId}?tab=payments`
     case 'selections':
       return `/cases/${caseId}?tab=selections`

@@ -55,5 +55,7 @@ describe('settlement state', () => {
     expect(message).toContain('工程總價 NT$ 518,000')
     expect(message).toContain('本次尾款 NT$ 13,000')
     expect(message).toContain('保留款 NT$ 25,000')
+    expect(message).not.toContain('代墊款')
+    expect(settlementMessage({ name: '信義區住宅', clientName: '' }, { ...settlement, advanceBalance: 6000 })).toContain('另有代墊款 NT$ 6,000 待收')
   })
 })
