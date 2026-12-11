@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ChangeOrder, PunchItem, Quote, ShareView } from '../api/types.ts'
+import type { ChangeOrder, CrewStatementShare, PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
 
 const quote: Quote = {
@@ -244,6 +244,49 @@ describe('SharePage', () => {
     expect(screen.getByRole('link', { name: '查看變更單 #3' })).toHaveAttribute('href', '/s/co-approved')
     expect(screen.getByText('設計師回覆：樑下高度不夠')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
+  })
+
+  it('shows a crew statement with paid dates, unpaid items and totals', async () => {
+    const statement: CrewStatementShare = {
+      kind: 'crew_statement',
+      studio: { name: '木與光設計', phone: '02-1234-5678', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: 0 },
+      statement: {
+        crewName: '阿明',
+        paidTotal: 30000,
+        unpaidTotal: 12000,
+        cases: [
+          {
+            caseName: '林宅',
+            paid: 30000,
+            unpaid: 12000,
+            entries: [
+              { spentOn: '2026-11-25', trade: '水電', note: '尾款', amount: 12000, paid: false, paidOn: '' },
+              { spentOn: '2026-11-10', trade: '水電', note: '第一期', amount: 30000, paid: true, paidOn: '2026-11-12' },
+            ],
+          },
+        ],
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(statement))))
+    renderShare()
+    expect(await screen.findByRole('heading', { name: '阿明' })).toBeInTheDocument()
+    expect(screen.getByText(/木與光設計・/)).toHaveTextContent('木與光設計・師傅對帳單')
+    const totals = screen.getByRole('list', { name: '合計' })
+    expect(within(totals).getByText('NT$ 30,000')).toBeInTheDocument()
+    expect(within(totals).getByText('NT$ 12,000')).toBeInTheDocument()
+    const lin = screen.getByRole('region', { name: '林宅' })
+    expect(within(lin).getByText('水電・尾款')).toBeInTheDocument()
+    expect(within(lin).getByText('未付')).toBeInTheDocument()
+    expect(within(lin).getByText('已付・2026/11/12')).toBeInTheDocument()
+    expect(screen.getByText(/電話 02-1234-5678/)).toBeInTheDocument()
+  })
+
+  it('tells the crew when the statement has no payments yet', async () => {
+    const statement: CrewStatementShare = { kind: 'crew_statement', statement: { crewName: '老李', paidTotal: 0, unpaidTotal: 0, cases: [] } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(statement))))
+    renderShare()
+    expect(await screen.findByText('目前還沒有款項紀錄。')).toBeInTheDocument()
+    expect(screen.getByText('師傅對帳單')).toBeInTheDocument()
   })
 
   it('explains an expired link', async () => {

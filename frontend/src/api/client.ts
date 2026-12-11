@@ -18,6 +18,7 @@ import type {
   CrewAssignmentInput,
   CrewContact,
   CrewContactDetail,
+  CrewStatementShare,
   CrewContactInput,
   LineDay,
   LineDigest,
@@ -294,6 +295,8 @@ export const api = {
   updateCrewContact: (id: number, input: CrewContactInput) => request<CrewContact>('PUT', `/crew-contacts/${id}`, crewContactInput(input)),
   deleteCrewContact: (id: number) => request<void>('DELETE', `/crew-contacts/${id}`),
   importCrewContacts: () => request<{ imported: number }>('POST', '/crew-contacts/import'),
+  crewStatementLink: (id: number) => request<{ token: string }>('POST', `/crew-contacts/${id}/statement-link`),
+  revokeCrewStatementLink: (id: number) => request<void>('DELETE', `/crew-contacts/${id}/statement-link`),
   listCaseSchedule: (caseId: number) => request<CaseCrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
@@ -315,7 +318,7 @@ export const api = {
   issueSettlement: (caseId: number) => request<SettlementRecord>('POST', `/cases/${caseId}/settlement`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
-  getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),
+  getShare: (token: string) => request<ShareView | CrewStatementShare>('GET', `/share/${encodeURIComponent(token)}`),
   confirmShare: (token: string, name: string, extra: { choices?: number[]; signature?: string } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
   uploadSharePhoto: (token: string, file: File) => {

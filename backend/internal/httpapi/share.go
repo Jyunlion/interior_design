@@ -169,6 +169,9 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	stamp := a.shareCache.stamp()
+	if a.serveCrewStatement(w, r, token, stamp) {
+		return
+	}
 	link, ok := a.resolve(w, r)
 	if !ok {
 		return

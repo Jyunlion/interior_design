@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { ShareView } from '../api/types.ts'
+import type { CrewStatementShare, ShareView } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import AcceptanceView from '../components/share/AcceptanceView.tsx'
 import DocumentView from '../components/share/DocumentView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
 import CrewView from '../components/share/CrewView.tsx'
+import CrewStatementView from '../components/share/CrewStatementView.tsx'
 import ChangeOrderView from '../components/share/ChangeOrderView.tsx'
 import PaymentView from '../components/share/PaymentView.tsx'
 import ProgressView from '../components/share/ProgressView.tsx'
@@ -32,7 +33,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
 
 function SharePage() {
   const token = useParams().token ?? ''
-  const [view, setView] = useState<ShareView | null>(null)
+  const [view, setView] = useState<ShareView | CrewStatementShare | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -42,13 +43,32 @@ function SharePage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [token])
 
-  const scope = view && view.kind !== 'crew' ? signerScope(view.case) : ''
+  const scope = view && view.kind !== 'crew' && view.kind !== 'crew_statement' ? signerScope(view.case) : ''
   const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
 
   if (!view) {
     return (
       <main className="page page--narrow">
         {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+      </main>
+    )
+  }
+
+  if (view.kind === 'crew_statement') {
+    return (
+      <main className="page share-page">
+        <header className="doc-header">
+          <p className="doc-header__kind">
+            {view.studio?.name && `${view.studio.name}・`}
+            師傅對帳單
+          </p>
+          <h1>{view.statement.crewName}</h1>
+        </header>
+        <CrewStatementView statement={view.statement} />
+        {view.studio && <StudioFooter studio={view.studio} />}
+        <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
+          列印／存成 PDF
+        </button>
       </main>
     )
   }
