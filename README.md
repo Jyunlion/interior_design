@@ -191,6 +191,16 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
    最後一行會立刻試跑一次；到 Cloud Scheduler 頁面看到「成功」就完成了。之後改了 `JOB_TOKEN`，要用 `gcloud scheduler jobs update http line-daily-digest --location=us-central1 --update-headers="X-Job-Token=新的值"` 同步更新。
 
+### 查錯誤日誌
+
+後端日誌是 Cloud Logging 能直接解析的 JSON（`severity`、`message`、`httpRequest`）。只記錄 5xx 錯誤（含錯誤原因與 panic 堆疊）與超過 2 秒的慢請求，正常請求不記錄；網址中的分享連結 token、行事曆私密網址會換成 `***`，查詢字串與請求內容一律不記錄。手機或瀏覽器上的畫面錯誤會送到 `POST /api/client-errors`，記成 `message="client error"`（每個 IP 每分鐘最多 5 筆、每頁最多 5 筆）。
+
+在 Cloud Shell 查最近一天的錯誤：
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="interior-design" AND severity>=WARNING' --freshness=1d --limit=50
+```
+
 ## AI 協作
 
 本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本（來源 repo：`Jyunlion/project-template`），Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。執行 `.agents/doctor.sh` 可檢查設定是否完整。
