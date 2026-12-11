@@ -96,7 +96,7 @@ describe('RecentActivity', () => {
     expect(requests).toContain('POST /api/schedule/9/link')
     expect(screen.getByText('傳給下一個工種：木作（阿明）')).toBeInTheDocument()
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain(
-      `阿明您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：${window.location.origin}/s/crew-token`,
+      `阿明師傅您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：${window.location.origin}/s/crew-token`,
     )
     expect(screen.queryAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(0)
   })

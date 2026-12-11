@@ -171,6 +171,9 @@ function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: (paidOn: stri
 }
 
 function readyCondition(ready: BillingReadyMilestone): string {
+  if (ready.triggerKind === 'trade_start') {
+    return `「${ready.trade ?? ''}」已進場`
+  }
   return ready.triggerKind === 'trade_done' ? `「${ready.trade ?? ''}」全部完工` : '業主已驗收'
 }
 
