@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorMessage, fullExportUrl } from '../api/client.ts'
 import type { Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -7,6 +7,7 @@ import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { formatShortDateTime } from '../lib/format.ts'
+import { safeReturnPath } from '../lib/studioProfile.ts'
 import { defaultTargetMarginPercent, rememberTargetMargin } from '../lib/targetMargin.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 
@@ -21,6 +22,7 @@ function StudioPage() {
   const [lastBackup, setLastBackup] = useState<string | null>(null)
   const fields = useFieldError<'taxId' | 'targetMargin'>()
   const navigate = useNavigate()
+  const returnTo = safeReturnPath(useSearchParams()[0].get('return'))
 
   async function logoutEverywhere() {
     try {
@@ -70,6 +72,10 @@ function StudioPage() {
       setStudio(saved)
       rememberTargetMargin(saved.targetMarginPercent)
       setError('')
+      if (returnTo) {
+        navigate(returnTo)
+        return
+      }
       setNotice('已儲存，業主打開的連結與列印的單據會顯示這些資料。')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -80,7 +86,7 @@ function StudioPage() {
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title="工作室資料" backTo="/" />
+      <PageHeader title="工作室資料" backTo={returnTo ?? '/'} />
       <p className="hint">填了才會顯示在報價單、變更單、請款與進度連結的抬頭和頁尾，讓業主知道是誰開的單、怎麼聯絡。</p>
       <form className="stack" onSubmit={handleSubmit}>
         <label className="field">
@@ -180,7 +186,7 @@ function StudioPage() {
         </section>
         <ActionBar status={notice}>
           <button className="button button--primary" type="submit" disabled={busy}>
-            儲存
+            {returnTo ? '儲存並回到剛才的頁面' : '儲存'}
           </button>
         </ActionBar>
       </form>

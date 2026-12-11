@@ -12,11 +12,13 @@ import QuoteMargin from '../components/QuoteMargin.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import ShareActions from '../components/ShareActions.tsx'
+import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
+import { useStudioGate } from '../lib/useStudioGate.ts'
 
 function discountText(amount: number): string {
   return amount > 0 ? String(amount) : ''
@@ -29,6 +31,7 @@ function draftTotal(drafts: DraftItem[], discount: string): number {
 
 function QuotePage() {
   const quoteId = Number(useParams().quoteId)
+  const studioGate = useStudioGate('contact')
   const [quote, setQuote] = useState<Quote | null>(null)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<DraftItem[]>([])
@@ -220,6 +223,7 @@ function QuotePage() {
       ) : (
         quote.terms && <QuoteTerms terms={quote.terms} />
       )}
+      {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
       {quote.status === 'sent' && quote.shareToken && <ShareActions token={quote.shareToken} message={message} />}
       <ActionBar status={notice}>
         <span className="action-bar__total">
@@ -231,7 +235,7 @@ function QuotePage() {
             <button type="button" className="button button--secondary" onClick={save} disabled={!dirty}>
               儲存
             </button>
-            <button type="button" className="button button--primary" onClick={send}>
+            <button type="button" className="button button--primary" onClick={() => studioGate.guard(() => void send())}>
               送給業主確認
             </button>
           </>
