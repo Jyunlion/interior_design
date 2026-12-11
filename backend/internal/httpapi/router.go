@@ -30,6 +30,8 @@ type api struct {
 	shareWrites   *writeLimiter
 	shareUploads  sync.Mutex
 	clientErrors  *writeLimiter
+	dataVersion   *dataVersion
+	calendarCache *calendarFeedCache
 }
 
 type healthResponse struct {
@@ -45,6 +47,8 @@ func NewRouter(cfg Config) http.Handler {
 	a := &api{store: cfg.Store, password: cfg.Password, secureCookies: cfg.SecureCookies, summarizer: summarizer, jobToken: cfg.JobToken}
 	if cfg.Store != nil {
 		a.shareWrites = newWriteLimiter(cfg.Store.Now)
+		a.dataVersion = &dataVersion{}
+		a.calendarCache = newCalendarFeedCache(a.dataVersion, cfg.Store.Now)
 	}
 	a.clientErrors = newWriteLimiter(time.Now)
 	mux := http.NewServeMux()
@@ -59,7 +63,11 @@ func NewRouter(cfg Config) http.Handler {
 	if cfg.StaticDir != "" {
 		mux.Handle("/", spaHandler(cfg.StaticDir))
 	}
-	return withRequestLog(withSecurityHeaders(mux), time.Now)
+	var handler http.Handler = mux
+	if a.dataVersion != nil {
+		handler = withDataVersion(mux, a.dataVersion)
+	}
+	return withRequestLog(withSecurityHeaders(handler), time.Now)
 }
 
 func healthHandler(siteLabel string) http.HandlerFunc {
