@@ -37,7 +37,7 @@ only point here. Keep it short: every line costs context in every session.
 - The frontend predates the shadcn/ui + Tailwind rule and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
 - Involvement default: autonomous <!-- autonomous | involved -->
 - Deploys: `main` → production Cloud Run `interior-design` (`deploy.yml`); `develop` → staging `interior-design-dev` (`deploy-dev.yml`, separate DB `DEV_DATABASE_URL`). These workflow names predate `wf-ci`'s `deploy-staging.yml` / `deploy-production.yml`; keep them.
-- CI (`ci.yml`: backend, frontend, govulncheck/npm audit, Docker build) runs in full on release PRs into `main`; on push to `main` only backend and frontend run again, and `deploy.yml` deploys only after that run passes. Feature PRs into `develop` rely on `wf-verify` full mode, reported in the PR.
+- CI (`ci.yml`: backend, frontend, govulncheck/npm audit, Docker build) runs in full on every PR into `develop` or `main` (docs-only PRs skipped); on push to `main` only backend and frontend run again, and `deploy.yml` deploys only after that run passes. The repo is public since 2026-12-11, so Actions minutes are free: this overrides the core CI/CD line and the "no CI on PRs into develop" parts of `wf-ci` and `wf-ship`. Still run `wf-verify` full mode locally, and merge a feature PR only after its CI is green.
 <!-- ai-workflow:project:end -->
 
 <!-- ai-workflow:core:start -->
