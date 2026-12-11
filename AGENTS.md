@@ -38,6 +38,7 @@ only point here. Keep it short: every line costs context in every session.
 - Involvement default: autonomous <!-- autonomous | involved -->
 - Deploys: `main` → production Cloud Run `interior-design` (`deploy.yml`); `develop` → staging `interior-design-dev` (`deploy-dev.yml`, separate DB `DEV_DATABASE_URL`). These workflow names predate `wf-ci`'s `deploy-staging.yml` / `deploy-production.yml`; keep them.
 - CI (`ci.yml`: backend, frontend, govulncheck/npm audit, Docker build) runs in full on every PR into `develop` or `main` (docs-only PRs skipped); on push to `main` only backend and frontend run again, and `deploy.yml` deploys only after that run passes. The repo is public since 2026-12-11, so Actions minutes are free: this overrides the core CI/CD line and the "no CI on PRs into develop" parts of `wf-ci` and `wf-ship`. Still run `wf-verify` full mode locally, and merge a feature PR only after its CI is green.
+- Branch protection is enforced now that the repo is public, overriding the core "do not rely on branch protection" line: ruleset `protect-develop` blocks deleting and force-pushing `develop`; `protect-main` blocks the same on `main` and requires a PR with the `backend` and `frontend` checks green. Releases still go through a temporary `release/YYYY-MM-DD` head (`wf-release`), since head branches auto-delete on merge. Fork PRs need the owner's approval before Actions run. CodeQL, secret scanning and Dependabot alerts are on: treat their alerts like failing checks.
 <!-- ai-workflow:project:end -->
 
 <!-- ai-workflow:core:start -->

@@ -14,7 +14,7 @@
   - **金流**：報價金額與毛利、請款、收款、支出、記帳匯出。
   - **設計師日常**：案件、報價編輯、施工日誌、照片、待辦、首頁。
   - **後台與基礎設施**：CI、部署、效能、安全、備份、文件。
-- 同時開發的 PR 依完成順序合併進 `develop`。後合併的要先併入最新 `develop`，重跑本機完整檢查（AGENTS.md 指令表的 Test、Lint、Typecheck、Build 與 `npm audit`）再合併。功能 PR 不跑 GitHub CI。
+- 同時開發的 PR 依完成順序合併進 `develop`。後合併的要先併入最新 `develop`，重跑本機完整檢查（AGENTS.md 指令表的 Test、Lint、Typecheck、Build 與 `npm audit`），GitHub CI 也通過後再合併。
 - 共用檔案（`backend/internal/store/schema.sql`、`frontend/src/api/inputs.ts`、`frontend/src/index.css`）只在檔尾追加，減少衝突。
 
 ## 待辦（依類別）
@@ -321,9 +321,9 @@
 | 2026-12-11 | #98 收款記發票／收據號碼 | [#122](https://github.com/Jyunlion/interior_design/pull/122) | 已合併 |
 
 ## 需要你處理
-- 2026-12-11 GitHub Actions 本月已用約 1,801／2,000 分鐘（2027/1/1 重置）。已改成功能 PR 不跑 CI、只有發布 PR 跑完整 CI（見 AGENTS.md Project rules）。下一批待做見上方「待辦（依類別）」。
+- 2026-12-11 repo 已改成公開，GitHub Actions 不再受每月 2,000 分鐘限制，功能 PR 恢復跑完整 CI（PR #129）。下一批待做見上方「待辦（依類別）」。
 - 發布到 `main` 後，正式站第一次打開首頁會出現「資料還沒備份過」的提醒，下載一次備份就會消失。
-- `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
+- 2026-12-11 repo 公開後 ruleset 已生效：`protect-develop` 禁止刪除與 force push，`protect-main` 要求 PR 與 `backend`、`frontend` 檢查通過，不需要升級 GitHub Pro。發布仍用暫時的 `release/<日期>` 分支（PR #22 起的做法）。
 
 ## 提案（未實作）
 - 營業稅（5%）自動計算：報價可選「含稅／未稅」並自動加稅額。會改變合約金額、請款分期與變更單的計算方式，屬金額規則的重大改變，等你決定要不要做、含稅金額是否計入請款。目前以報價條款註明「未含稅」。
