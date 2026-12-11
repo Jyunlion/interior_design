@@ -368,6 +368,15 @@ export type ShareCrew = {
   photoIds: number[]
   drawings: CaseDocument[]
   reschedule: CrewRescheduleRequest | null
+  neighbors: CrewNeighbor[]
+}
+
+export type CrewNeighbor = {
+  trade: string
+  startsOn: string
+  endsOn: string
+  status: 'done' | 'confirmed' | 'pending'
+  previous: boolean
 }
 
 export type CrewDoneInput = {

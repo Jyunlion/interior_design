@@ -2100,3 +2100,57 @@ details > summary {
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+.crew-neighbors__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+
+.crew-neighbors__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'trade badge'
+    'dates badge';
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 12px;
+  min-height: 44px;
+}
+
+.crew-neighbors__item + .crew-neighbors__item {
+  border-top: 1px solid var(--rule);
+}
+
+.crew-neighbors__item--own {
+  background: var(--primary-soft);
+  font-weight: 700;
+}
+
+.crew-neighbors__item--previous .crew-neighbors__trade {
+  font-weight: 700;
+}
+
+.crew-neighbors__trade {
+  grid-area: trade;
+  overflow-wrap: anywhere;
+}
+
+.crew-neighbors__item .badge {
+  grid-area: badge;
+}
+
+.crew-neighbors__dates {
+  grid-area: dates;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.crew-neighbors__previous {
+  margin: 0;
+}
