@@ -10,6 +10,7 @@ const milestone: PaymentMilestone = {
   amount: 400000,
   requestedAt: '2026-12-01T02:00:00Z',
   paidAt: null,
+  paidRecordedAt: null,
   paidAmount: 0,
   receiptNo: '',
   status: 'requested',
