@@ -2985,3 +2985,7 @@ html {
   user-select: all;
   -webkit-user-select: all;
 }
+
+.items-table__deduction {
+  margin-right: 6px;
+}

@@ -3,7 +3,20 @@ import { formatMoney, formatQuantity } from '../lib/format.ts'
 import { groupByTrade, sectionNumber, tradeHeading } from '../lib/items.ts'
 import Money from './Money.tsx'
 
-function ItemsTable({ items, total, discount = 0 }: { items: LineItemView[]; total: number; discount?: number }) {
+function SignedMoney({ amount }: { amount: number }) {
+  return amount < 0 ? <span className="money">減 {formatMoney(-amount)}</span> : <Money amount={amount} />
+}
+
+function totalLabel(total: number, change: boolean): string {
+  if (!change || total === 0) {
+    return '合計'
+  }
+  return total > 0 ? '合計追加' : '合計減少'
+}
+
+type ItemsTableProps = { items: LineItemView[]; total: number; discount?: number; change?: boolean }
+
+function ItemsTable({ items, total, discount = 0, change = false }: ItemsTableProps) {
   const groups = groupByTrade(items)
   const grouped = groups.length > 1
   return (
@@ -23,22 +36,24 @@ function ItemsTable({ items, total, discount = 0 }: { items: LineItemView[]; tot
                 {sectionNumber(groupIndex)}、{tradeHeading(group.trade)}
               </th>
               <td>
-                <Money amount={group.subtotal} />
+                <SignedMoney amount={group.subtotal} />
               </td>
             </tr>
           )}
           {group.items.map((item, index) => (
             <tr key={index}>
               <td>
+                {item.quantityMilli < 0 && <span className="badge badge--warning items-table__deduction">減項</span>}
                 {!grouped && <span className="muted">{item.trade}</span>} {item.name}
                 {item.brandModel && <div className="muted">{item.brandModel}</div>}
                 {item.note && <div className="muted">{item.note}</div>}
               </td>
               <td>
-                {formatQuantity(item.quantityMilli)} {item.unit} × {formatMoney(item.unitPrice)}
+                {item.quantityMilli < 0 ? '減 ' : ''}
+                {formatQuantity(Math.abs(item.quantityMilli))} {item.unit} × {formatMoney(item.unitPrice)}
               </td>
               <td>
-                <Money amount={item.amount} />
+                <SignedMoney amount={item.amount} />
               </td>
             </tr>
           ))}
@@ -62,9 +77,9 @@ function ItemsTable({ items, total, discount = 0 }: { items: LineItemView[]; tot
           </>
         )}
         <tr>
-          <td colSpan={2}>合計</td>
+          <td colSpan={2}>{totalLabel(total, change)}</td>
           <td>
-            <Money amount={total} />
+            {change ? <Money amount={Math.abs(total)} /> : <SignedMoney amount={total} />}
           </td>
         </tr>
       </tfoot>
