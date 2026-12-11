@@ -105,6 +105,7 @@ type shareCrew struct {
 	DoneAt      *time.Time                   `json:"doneAt"`
 	DoneBy      string                       `json:"doneBy"`
 	DoneNote    string                       `json:"doneNote"`
+	Unfinished  []store.CrewUnfinishedItem   `json:"unfinished"`
 	PhotoIDs    []int64                      `json:"photoIds"`
 	Drawings    []store.CaseDocument         `json:"drawings"`
 	Reschedule  *store.CrewRescheduleRequest `json:"reschedule"`
@@ -292,7 +293,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
-		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
+		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work,
 	}, nil
 }

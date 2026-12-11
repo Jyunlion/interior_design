@@ -25,6 +25,7 @@ import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
 import ShareActions from '../ShareActions.tsx'
+import UnfinishedWork from '../UnfinishedWork.tsx'
 
 function emptyInput(): CrewAssignmentInput {
   return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '' }
@@ -389,6 +390,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, save, findOpen 
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} onResolved={setReply} />}
       {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
+      <UnfinishedWork items={assignment.unfinished} title="完工回報" />
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       {assignment.photoIds.length > 0 && (
         <div className="photo-grid">

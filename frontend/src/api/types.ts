@@ -395,6 +395,7 @@ export type ShareCrew = {
   doneAt: string | null
   doneBy: string
   doneNote: string
+  unfinished: CrewUnfinishedItem[]
   photoIds: number[]
   drawings: CaseDocument[]
   reschedule: CrewRescheduleRequest | null
@@ -408,6 +409,7 @@ export type CrewWork = {
 }
 
 export type CrewWorkItem = {
+  key: string
   name: string
   brandModel: string
   unit: string
@@ -429,6 +431,13 @@ export type CrewDoneInput = {
   name: string
   note: string
   photoIds: number[]
+  unfinishedItemKeys?: string[]
+}
+
+export type CrewUnfinishedItem = {
+  key: string
+  name: string
+  changeOrderNumber: number
 }
 
 export type CrewRescheduleInput = {
@@ -578,6 +587,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   doneAt: string | null
   doneBy: string
   doneNote: string
+  unfinished: CrewUnfinishedItem[]
   photoIds: number[]
   reschedule: CrewRescheduleRequest | null
 }
