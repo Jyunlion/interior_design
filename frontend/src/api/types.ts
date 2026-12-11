@@ -603,3 +603,7 @@ export type SiteLogPhraseInput = {
 export type SiteLogPhrase = SiteLogPhraseInput & {
   id: number
 }
+
+export type CalendarFeed = {
+  token: string
+}

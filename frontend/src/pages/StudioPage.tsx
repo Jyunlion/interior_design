@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { api, errorMessage, fullExportUrl } from '../api/client.ts'
 import type { Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { formatShortDateTime } from '../lib/format.ts'
@@ -133,6 +134,7 @@ function StudioPage() {
           <p className="muted">{lastBackup ? `上次下載：${formatShortDateTime(lastBackup)}` : '還沒下載過備份'}</p>
           <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫與工作室資料。照片不含在內。建議每月存一份到自己的雲端硬碟；超過 30 天沒備份且有新資料時，首頁會提醒。</p>
         </section>
+        <CalendarSubscription />
         <section className="stack">
           <h2 className="section-title">登入的裝置</h2>
           <p className="hint">手機遺失或在別人的電腦登入過，可以讓所有裝置（包含這一台）都登出，之後要重新輸入密碼。</p>
