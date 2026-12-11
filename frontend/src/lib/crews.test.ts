@@ -31,7 +31,7 @@ describe('crews', () => {
   })
 
   it('finds the same crew booked on overlapping days', () => {
-    const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [] }
+    const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [] }
     const booked: CrewAssignment[] = [
       { ...base, id: 1, caseName: '林辦公室', crewName: '阿明', startsOn: '2026-12-11', endsOn: '2026-12-13' },
       { ...base, id: 2, caseName: '王宅', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-14' },

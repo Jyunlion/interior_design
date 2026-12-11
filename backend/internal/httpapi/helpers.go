@@ -129,6 +129,7 @@ var messages = map[string]string{
 	"case is already accepted":                                "業主已經簽認驗收",
 	"punch items are still open":                              "還有缺失尚未改善，全部完成後才能簽認驗收",
 	"receipt link needs a recorded payment":                   "記錄收款後才能傳收據給業主",
+	"site rules must be at most 1000 characters":              "工地須知請在 1000 字以內",
 }
 
 func translate(err error, fallback string) string {

@@ -31,6 +31,12 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
           用地圖導航到工地
         </a>
       )}
+      {crew.siteRules && (
+        <section className="notice notice--warning site-rules" aria-label="工地須知">
+          <h2>工地須知</h2>
+          <p className="pre-wrap">{crew.siteRules}</p>
+        </section>
+      )}
       {crew.note && (
         <div className="card">
           <h2>注意事項</h2>

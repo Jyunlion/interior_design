@@ -26,6 +26,7 @@ type CrewAssignment struct {
 	CaseID      int64      `json:"caseId"`
 	CaseName    string     `json:"caseName"`
 	CaseAddress string     `json:"caseAddress"`
+	SiteRules   string     `json:"siteRules"`
 	ConfirmedAt *time.Time `json:"confirmedAt"`
 	ConfirmedBy string     `json:"confirmedBy"`
 	DoneAt      *time.Time `json:"doneAt"`
@@ -40,7 +41,7 @@ const (
 	maxCrewNoteRune = 500
 )
 
-const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note`
+const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note`
 
 const maxScheduleRangeDays = 62
 
@@ -69,7 +70,7 @@ func (input CrewAssignmentInput) normalized() (CrewAssignmentInput, error) {
 func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, error) {
 	var a CrewAssignment
 	var confirmedAt, doneAt sql.NullString
-	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
+	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote)
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
