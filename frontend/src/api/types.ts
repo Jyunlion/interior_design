@@ -333,6 +333,7 @@ export type ShareView = {
     repairs: RepairRequest[]
     documents: CaseDocument[]
     todos: ClientTodo[]
+    warranty: (Warranty & { months: number }) | null
   }
   acceptance?: {
     items: PunchItem[]
