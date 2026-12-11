@@ -18,6 +18,7 @@ const (
 	ActivityMeetingConfirmed    ActivityKind = "meeting_confirmed"
 	ActivityCrewDone            ActivityKind = "crew_done"
 	ActivityCrewReschedule      ActivityKind = "crew_reschedule"
+	ActivityCrewLeftoverDone    ActivityKind = "crew_leftover_done"
 	ActivityClientRequest       ActivityKind = "client_request"
 )
 
@@ -74,6 +75,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.done_at > ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '補完 ' || jsonb_array_length(CAST(r.items AS jsonb)) || ' 項',
+		          r.reported_by, r.reported_at, r.note, a.id
+		   FROM crew_leftover_reports r JOIN crew_assignments a ON a.id = r.crew_assignment_id JOIN cases c ON c.id = a.case_id
+		   WHERE r.reported_at > ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ' || to_char(CAST(a.reschedule_starts_on AS DATE), 'FMMM/FMDD') ||
 		          CASE WHEN a.reschedule_ends_on = a.reschedule_starts_on THEN '' ELSE '～' || to_char(CAST(a.reschedule_ends_on AS DATE), 'FMMM/FMDD') END,
 		          a.reschedule_by, a.reschedule_requested_at, a.reschedule_reason, a.id
@@ -94,6 +100,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityRepairReported, since,
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,
+		ActivityCrewLeftoverDone, since,
 		ActivityCrewReschedule, since,
 		ActivityClientRequest, since,
 		maxActivities)
