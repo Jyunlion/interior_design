@@ -10,6 +10,7 @@ import {
   contactsByTrade,
   crewAutofill,
   crewOptions,
+  crewStatementMessage,
   directoryCrews,
   findCrew,
   knownTrades,
@@ -157,5 +158,13 @@ describe('crew directory links', () => {
     expect(payeeTrade(directory, '小林', '油漆')).toBeUndefined()
     expect(payeeTrade(directory, '小', '')).toBeUndefined()
     expect(payeeTrade(directory, '冠軍建材', '')).toBeUndefined()
+  })
+})
+
+describe('crewStatementMessage', () => {
+  it('greets the crew and puts the link on its own line', () => {
+    expect(crewStatementMessage('阿明', 'https://example.test/s/abc')).toBe(
+      '阿明您好，這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：\nhttps://example.test/s/abc\n有對不上的地方再跟我說，謝謝！',
+    )
   })
 })
