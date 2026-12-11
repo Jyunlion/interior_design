@@ -895,6 +895,7 @@ export type CashFlow = CashFlowTotals & {
   unscheduledCount: number
   unscheduledAmount: number
   uncostedCrews: number
+}
 
 export type ShareMoneyLine = {
   name: string
