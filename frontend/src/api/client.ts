@@ -82,7 +82,7 @@ import type { TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentInput } from './inputs.ts'
 import type { PaymentInput } from './types.ts'
-import { paymentRecordUpdateInput } from './inputs.ts'
+import { paymentRecordDeleteInput, paymentRecordUpdateInput } from './inputs.ts'
 import { markExpensesPaidInput } from './inputs.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
@@ -224,6 +224,8 @@ export const api = {
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),
   updatePaymentRecord: (id: number, input: PaymentRecordUpdateInput) =>
     request<PaymentMilestone>('PUT', `/payment-records/${id}`, paymentRecordUpdateInput(input)),
+  deletePaymentRecord: (id: number, reason: string) =>
+    request<PaymentMilestone>('POST', `/payment-records/${id}/delete`, paymentRecordDeleteInput({ reason })),
   receiptLink: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/receipt-link`),
   setRetention: (id: number, retentionMonths: number) =>
     request<PaymentMilestone>('PUT', `/payments/${id}/retention`, retentionInput({ retentionMonths })),

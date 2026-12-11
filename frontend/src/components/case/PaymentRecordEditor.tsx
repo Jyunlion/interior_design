@@ -3,19 +3,22 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { MilestonePayment, PaymentMethod, PaymentMilestone } from '../../api/types.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
+import PaymentDeleteConfirm from './PaymentDeleteConfirm.tsx'
 
 type Props = {
+  milestone: PaymentMilestone
   payment: MilestonePayment
   onSaved: (milestone: PaymentMilestone) => void
   onCancel: () => void
   onError: (message: string) => void
 }
 
-function PaymentRecordEditor({ payment, onSaved, onCancel, onError }: Props) {
+function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }: Props) {
   const [method, setMethod] = useState<PaymentMethod>(payment.method ?? '')
   const [accountLast5, setAccountLast5] = useState(payment.accountLast5 ?? '')
   const [receiptNo, setReceiptNo] = useState(payment.receiptNo)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   async function save() {
     const last5 = method === 'transfer' ? accountLast5 : ''
@@ -33,6 +36,10 @@ function PaymentRecordEditor({ payment, onSaved, onCancel, onError }: Props) {
     } finally {
       setSaving(false)
     }
+  }
+
+  if (deleting) {
+    return <PaymentDeleteConfirm milestone={milestone} payment={payment} onDeleted={onSaved} onCancel={() => setDeleting(false)} onError={onError} />
   }
 
   return (
@@ -53,6 +60,10 @@ function PaymentRecordEditor({ payment, onSaved, onCancel, onError }: Props) {
           儲存
         </button>
       </div>
+      <p className="hint">金額或日期記錯了？</p>
+      <button type="button" className="button button--danger-text button--small" onClick={() => setDeleting(true)}>
+        刪除這筆收款
+      </button>
     </div>
   )
 }

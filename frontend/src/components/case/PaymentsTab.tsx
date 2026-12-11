@@ -21,6 +21,7 @@ import TapeMeasure from '../TapeMeasure.tsx'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentRecordEditor from './PaymentRecordEditor.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
+import DeletedPayments from './DeletedPayments.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -904,6 +905,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
               editingPaymentId === payment.id ? (
                 <li key={payment.id}>
                   <PaymentRecordEditor
+                    milestone={milestone}
                     payment={payment}
                     onCancel={() => setEditingPaymentId(null)}
                     onError={onError}
@@ -935,6 +937,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
             )}
           </ul>
         )}
+        {(milestone.deletedPayments ?? []).length > 0 && <DeletedPayments payments={milestone.deletedPayments ?? []} />}
         {!paying &&
           reports.map((report) =>
             dismissingId === report.id ? (

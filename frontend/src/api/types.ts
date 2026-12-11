@@ -164,6 +164,21 @@ export type PaymentRecordUpdateInput = {
   receiptNo: string
 }
 
+export type PaymentRecordDeleteInput = {
+  reason: string
+}
+
+export type DeletedPayment = {
+  id: number
+  paidOn: string
+  amount: number
+  receiptNo: string
+  method?: PaymentMethod
+  accountLast5?: string
+  reason: string
+  deletedAt: string
+}
+
 export type MethodTotal = { method: PaymentMethod; amount: number; count: number }
 
 export type TransferReport = {
@@ -223,6 +238,7 @@ export type PaymentMilestone = {
   trigger?: MilestoneTrigger
   transferReports?: TransferReport[]
   dismissedReport?: DismissedTransferReport
+  deletedPayments?: DeletedPayment[]
 }
 
 export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted'
