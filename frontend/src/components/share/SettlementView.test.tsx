@@ -92,9 +92,9 @@ describe('SettlementView', () => {
 
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
     const pad = screen.getByRole('img', { name: '簽名區' })
-    fireEvent.pointerDown(pad, { clientX: 10, clientY: 10 })
-    fireEvent.pointerMove(pad, { clientX: 40, clientY: 20 })
-    fireEvent.pointerUp(pad)
+    fireEvent.pointerDown(pad, { pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(pad, { pointerId: 1, clientX: 40, clientY: 20 })
+    fireEvent.pointerUp(pad, { pointerId: 1 })
     fireEvent.click(screen.getByRole('button', { name: '我確認結算金額' }))
     expect(await screen.findByText(/王大明 已於 .* 確認這份結算單/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '王大明 的簽名' })).toHaveAttribute('src', '/api/share/abc/signature')
