@@ -88,6 +88,16 @@ jobs:
         working-directory: frontend
         run: npm audit --audit-level=high
 
+  workflows:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+      - name: Validate dependabot.yml
+        run: pipx run check-jsonschema==0.40.0 --builtin-schema vendor.dependabot .github/dependabot.yml
+
   docker:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
