@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"sync"
 
 	"github.com/Jyunlion/interior_design/backend/internal/linechat"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -25,6 +26,8 @@ type api struct {
 	secureCookies bool
 	summarizer    linechat.Summarizer
 	jobToken      string
+	shareWrites   *writeLimiter
+	shareUploads  sync.Mutex
 }
 
 type healthResponse struct {
@@ -38,6 +41,9 @@ func NewRouter(cfg Config) http.Handler {
 		summarizer = linechat.PlainSummarizer{}
 	}
 	a := &api{store: cfg.Store, password: cfg.Password, secureCookies: cfg.SecureCookies, summarizer: summarizer, jobToken: cfg.JobToken}
+	if cfg.Store != nil {
+		a.shareWrites = newWriteLimiter(cfg.Store.Now)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", healthHandler(cfg.SiteLabel))
 	if cfg.Store != nil {
