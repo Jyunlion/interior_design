@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { todayInTaipei } from '../../lib/format.ts'
 import type { Case, Expense } from '../../api/types.ts'
 import ExpensesTab from './ExpensesTab.tsx'
 
@@ -50,6 +51,42 @@ describe('ExpensesTab', () => {
     expect(screen.getByRole('img', { name: '阿明 收據 1' }).closest('a')).toHaveAttribute('href', '/api/photos/5')
   })
 
+  it('suggests the matching contact for a near-miss payee and saves it as an alias', async () => {
+    const contact = { id: 3, name: '阿明', trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] as string[], lastWorkedOn: '', caseCount: 0 }
+    const aliasBodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/crew-contacts/3/aliases')) {
+          aliasBodies.push(JSON.parse(String(init?.body)))
+          return Promise.resolve(jsonResponse({ ...contact, aliases: ['水電阿明'] }))
+        }
+        if (url.endsWith('/crew-contacts')) {
+          return Promise.resolve(jsonResponse([contact]))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    const payee = screen.getByLabelText('付給誰') as HTMLInputElement
+    fireEvent.change(payee, { target: { value: '水電阿明' } })
+    expect(await screen.findByText('是不是阿明？')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '改成阿明' }))
+    expect(payee.value).toBe('阿明')
+    expect((screen.getByLabelText('工種（選填）') as HTMLInputElement).value).toBe('水電')
+    expect(screen.queryByText('是不是阿明？')).toBeNull()
+
+    fireEvent.change(payee, { target: { value: '水電阿明' } })
+    fireEvent.click(screen.getByRole('button', { name: '把「水電阿明」設為阿明的別名' }))
+    await vi.waitFor(() => expect(screen.queryByText('是不是阿明？')).toBeNull())
+    expect(aliasBodies).toEqual([{ alias: '水電阿明' }])
+    expect(payee.value).toBe('水電阿明')
+    expect(document.querySelector('#expense-payees option[value="水電阿明"]')?.getAttribute('label')).toBe('阿明的別名')
+  })
+
   it('edits the paid date and clears it when marked unpaid', async () => {
     const expense: Expense = { id: 1, caseId: 7, spentOn: '2026-11-20', payee: '阿明', trade: '水電', amount: 50000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
     const bodies: unknown[] = []
@@ -84,7 +121,8 @@ describe('ExpensesTab', () => {
   })
 
   it('offers a LINE payment notice after marking one expense paid', async () => {
-    let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '', paid: false, paidOn: '', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
+    let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '廚房插座移位與浴室抽風機管線全部重拉，含配電箱更換', paid: false, paidOn: '', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
+    let body: unknown = null
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -92,7 +130,8 @@ describe('ExpensesTab', () => {
           return Promise.resolve(jsonResponse([]))
         }
         if (init?.method === 'PUT') {
-          expense = { ...expense, paid: true, paidOn: '2026-12-11' }
+          body = JSON.parse(String(init.body))
+          expense = { ...expense, paid: true, paidOn: '2026-12-02' }
           return Promise.resolve(jsonResponse(expense))
         }
         return Promise.resolve(jsonResponse([expense]))
@@ -100,8 +139,17 @@ describe('ExpensesTab', () => {
     )
     render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
     fireEvent.click(await screen.findByRole('button', { name: '標記已付' }))
+    const paidOn = screen.getByLabelText(/付款日/) as HTMLInputElement
+    expect(paidOn.value).toBe(todayInTaipei())
+    expect(paidOn.max).toBe(todayInTaipei())
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.queryByLabelText(/付款日/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '標記已付' }))
+    fireEvent.change(screen.getByLabelText(/付款日/), { target: { value: '2026-12-02' } })
+    fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
-    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toMatch(/text=阿明您好，以下款項已於 \d+\/\d+ 匯出，共 NT\$ 30,000：\n・陳宅 水電 NT\$ 30,000（12\/1）\n請查收，謝謝！$/)
+    expect(body).toMatchObject({ paid: true, paidOn: '2026-12-02' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toMatch(/text=阿明師傅您好，以下款項已於 12\/2 匯出，共 NT\$ 30,000：\n・陳宅 水電 廚房插座移位與浴室抽風機管線全部重拉，含… NT\$ 30,000（12\/1）\n請查收，謝謝！$/)
     expect(screen.queryByRole('button', { name: '標記已付' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '先不用' }))
     expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
@@ -117,7 +165,7 @@ describe('ExpensesTab', () => {
 
   it('suggests directory crews first and fills the trade when one is picked', async () => {
     const posted: unknown[] = []
-    const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }]
+    const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
     const past: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '冠軍建材', trade: '', amount: 5000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }]
     vi.stubGlobal(
       'fetch',

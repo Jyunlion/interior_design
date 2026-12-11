@@ -30,11 +30,12 @@ type lineImportRequest struct {
 }
 
 type dailyDigestResponse struct {
-	From      string   `json:"from"`
-	To        string   `json:"to"`
-	Generated int      `json:"generated"`
-	Failed    int      `json:"failed"`
-	Errors    []string `json:"errors"`
+	From      string            `json:"from"`
+	To        string            `json:"to"`
+	Generated int               `json:"generated"`
+	Failed    int               `json:"failed"`
+	Errors    []string          `json:"errors"`
+	Backup    *autoBackupResult `json:"backup"`
 }
 
 func (a *api) registerLineChat(mux *http.ServeMux) {
@@ -152,6 +153,11 @@ func (a *api) dailyDigest(w http.ResponseWriter, r *http.Request) {
 		From:   yesterday.AddDate(0, 0, 1-jobLookbackDays).Format(time.DateOnly),
 		To:     yesterday.Format(time.DateOnly),
 		Errors: []string{},
+	}
+	if backup, err := a.runAutoBackup(r.Context()); err != nil {
+		response.Errors = append(response.Errors, fmt.Sprintf("backup: %v", err))
+	} else {
+		response.Backup = &backup
 	}
 	days, err := a.store.PendingDigestDays(r.Context(), response.From, response.To)
 	if err != nil {

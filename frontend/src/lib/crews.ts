@@ -1,4 +1,5 @@
 import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactAssignment, CrewContactInput } from '../api/types.ts'
+import { crewGreeting } from './greeting.ts'
 import { formatDay, formatDayRange } from './schedule.ts'
 
 export function findCrew(crews: Crew[], name: string, trade: string): Crew | undefined {
@@ -74,6 +75,29 @@ export function parseTrades(text: string): string[] {
   return [...new Set(text.split(/[、,，/／\s]+/).map((trade) => trade.trim()).filter(Boolean))]
 }
 
+export function parseAliases(text: string): string[] {
+  return [...new Set(text.split(/[、,，/／\n]+/).map((alias) => alias.trim().replace(/\s+/g, ' ')).filter(Boolean))]
+}
+
+export function contactNames(contact: Pick<CrewContact, 'name' | 'aliases'>): string[] {
+  return [contact.name, ...contact.aliases]
+}
+
+export function contactForPayee(contacts: CrewContact[], payee: string): CrewContact | undefined {
+  const wanted = payee.trim()
+  return wanted ? contacts.find((contact) => contactNames(contact).includes(wanted)) : undefined
+}
+
+export function importNotice(imported: number, candidates: number): string {
+  if (imported > 0) {
+    return `已從排程匯入 ${imported} 位師傅`
+  }
+  if (candidates > 0) {
+    return '排程裡沒有新的師傅。下面是支出裡還沒加入通訊錄的付款對象，是師傅就按「加入」。'
+  }
+  return '排程和支出裡的付款對象都已經在通訊錄了'
+}
+
 export function telHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, '')}`
 }
@@ -99,7 +123,7 @@ export function matchesContact(contact: CrewContact, query: string): boolean {
   }
   const digits = wanted.replace(/\D/g, '')
   return (
-    [contact.name, contact.lineId, contact.note, ...contact.trades].some((text) => text.toLowerCase().includes(wanted)) ||
+    [...contactNames(contact), contact.lineId, contact.note, ...contact.trades].some((text) => text.toLowerCase().includes(wanted)) ||
     (digits.length >= 3 && contact.phone.replace(/\D/g, '').includes(digits))
   )
 }
@@ -154,18 +178,20 @@ export function missingFromDirectory(contacts: CrewContact[], input: Pick<CrewAs
     return false
   }
   const digits = phoneDigits(input.crewPhone)
-  return !contacts.some((contact) => contact.name.trim() === name || (digits.length >= 6 && phoneDigits(contact.phone) === digits))
+  return !contacts.some((contact) => contactNames(contact).includes(name) || (digits.length >= 6 && phoneDigits(contact.phone) === digits))
 }
 
 export function contactFromAssignment(input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone' | 'trade'>): CrewContactInput {
   const trade = input.trade.trim()
-  return { name: input.crewName.trim(), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '' }
+  return { name: input.crewName.trim(), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '', aliases: [] }
 }
 
 export type PayeeOption = { value: string; label: string }
 
 export function payeeOptions(contacts: CrewContact[], pastPayees: string[]): PayeeOption[] {
-  const directory = contacts.map((contact) => ({ value: contact.name, label: ['師傅通訊錄', contact.trades.join('、')].filter(Boolean).join('・') }))
+  const named = contacts.map((contact) => ({ value: contact.name, label: ['師傅通訊錄', contact.trades.join('、')].filter(Boolean).join('・') }))
+  const aliased = contacts.flatMap((contact) => contact.aliases.map((alias) => ({ value: alias, label: `${contact.name}的別名` })))
+  const directory = [...named, ...aliased]
   const listed = new Set(directory.map((option) => option.value))
   return [...directory, ...pastPayees.filter((payee) => !listed.has(payee)).map((payee) => ({ value: payee, label: '' }))]
 }
@@ -174,6 +200,28 @@ export function payeeTrade(contacts: CrewContact[], payee: string, currentTrade:
   if (currentTrade.trim()) {
     return undefined
   }
-  const contact = contacts.find((entry) => entry.name === payee.trim())
-  return contact?.trades[0]
+  return contactForPayee(contacts, payee)?.trades[0]
+}
+
+export function crewStatementMessage(name: string, link: string): string {
+  return [
+    `${crewGreeting(name, '師傅您好')}，這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：`,
+    link,
+    '有對不上的地方再跟我說，謝謝！',
+  ].join('\n')
+}
+
+export type PayeeMatch = { contact: CrewContact; payee: string }
+
+const minMatchChars = 2
+
+export function payeeContactMatch(contacts: CrewContact[], payee: string): PayeeMatch | undefined {
+  const typed = payee.trim()
+  if (Array.from(typed).length < minMatchChars || contactForPayee(contacts, typed)) {
+    return undefined
+  }
+  const similar = contacts.filter((contact) =>
+    contactNames(contact).some((name) => Array.from(name).length >= minMatchChars && (name.includes(typed) || typed.includes(name))),
+  )
+  return similar.length === 1 ? { contact: similar[0], payee: typed } : undefined
 }

@@ -22,14 +22,14 @@ func TestLedgerCSVForAccountant(t *testing.T) {
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "=王宅", "clientName": "王小姐"}, http.StatusCreated, &home)
 	milestones := tc.setMilestones(home.ID, 300000, 200000)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/payments/%d/receipt-no", milestones[0].ID), receiptNoRequest{ReceiptNo: "AB-12345678"}, http.StatusConflict, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), markPaidRequest{PaidAmount: 300000, PaidOn: "2026-12-01", ReceiptNo: strings.Repeat("號", 31)}, http.StatusBadRequest, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), markPaidRequest{PaidAmount: 300000, PaidOn: "2026-12-01", ReceiptNo: " AB-1234567 "}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-12-01", ReceiptNo: strings.Repeat("號", 31)}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-12-01", ReceiptNo: " AB-1234567 ", Method: store.PaymentMethodTransfer, AccountLast5: "54321"}, http.StatusOK, nil)
 	var corrected store.PaymentMilestone
 	tc.do(http.MethodPut, fmt.Sprintf("/api/payments/%d/receipt-no", milestones[0].ID), receiptNoRequest{ReceiptNo: "AB-12345678"}, http.StatusOK, &corrected)
 	if corrected.ReceiptNo != "AB-12345678" {
 		t.Fatalf("receipt no = %q", corrected.ReceiptNo)
 	}
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[1].ID), markPaidRequest{PaidAmount: 200000, PaidOn: "2026-11-30"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[1].ID), store.PaymentInput{PaidAmount: 200000, PaidOn: "2026-11-30"}, http.StatusOK, nil)
 	expense := func(input store.ExpenseInput) {
 		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/expenses", home.ID), input, http.StatusCreated, nil)
 	}
@@ -60,10 +60,10 @@ func TestLedgerCSVForAccountant(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := [][]string{
-		{"日期", "類型", "案件", "對象", "項目", "工種", "金額", "狀態", "備註", "發票／收據號碼", "付款日"},
-		{"2026-12-01", "收入", "'=王宅", "王小姐", "第 1 期", "", "300000", "已收", "", "AB-12345678", "2026-12-01"},
-		{"2026-12-01", "支出", "'=王宅", "阿明", "", "水電", "80000", "已付", "第一期,工資", "", "2026-12-01"},
-		{"2026-12-05", "支出", "'=王宅", "冠軍建材", "", "", "45000", "未付", "", "", ""},
+		{"日期", "類型", "案件", "對象", "項目", "工種", "金額", "狀態", "備註", "發票／收據號碼", "付款日", "付款方式", "末五碼"},
+		{"2026-12-01", "收入", "'=王宅", "王小姐", "第 1 期", "", "300000", "已收", "", "AB-12345678", "2026-12-01", "匯款", "54321"},
+		{"2026-12-01", "支出", "'=王宅", "阿明", "", "水電", "80000", "已付", "第一期,工資", "", "2026-12-01", "", ""},
+		{"2026-12-05", "支出", "'=王宅", "冠軍建材", "", "", "45000", "未付", "", "", "", "", ""},
 	}
 	if fmt.Sprint(rows) != fmt.Sprint(want) {
 		t.Fatalf("rows =\n%v\nwant\n%v", rows, want)

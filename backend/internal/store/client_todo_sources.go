@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-
-	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type ClientTodoSources struct {
@@ -85,6 +83,14 @@ func (s *Store) batchChangeOrders(ctx context.Context, ids []int64, sources map[
 
 func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	now := s.Now()
+	reports, err := pendingTransferReports(ctx, s.db, `m.case_id = ANY(?)`, ids)
+	if err != nil {
+		return err
+	}
+	dismissed, err := s.recentDismissedReports(ctx, `m.case_id = ANY(?)`, ids)
+	if err != nil {
+		return err
+	}
 	return eachRow(ctx, s.db, "payments",
 		`SELECT `+milestoneColumns+milestoneFrom+` WHERE m.case_id = ANY(?) ORDER BY m.case_id, m.position`, []any{ids},
 		func(row rowScanner) error {
@@ -92,7 +98,10 @@ func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[in
 			if err != nil {
 				return err
 			}
-			milestone.Status = domain.StatusOfPayment(milestone.RequestedAt, milestone.PaidAt, now)
+			if pending := reports[milestone.ID]; pending != nil {
+				milestone.TransferReports = pending
+			}
+			milestone.DismissedReport = dismissed[milestone.ID]
 			source := sources[milestone.CaseID]
 			switch milestone.Kind {
 			case MilestoneDesign:

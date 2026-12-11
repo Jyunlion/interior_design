@@ -6,6 +6,7 @@ import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import BackupReminder from '../components/BackupReminder.tsx'
+import StudioSetupCard from '../components/StudioSetupCard.tsx'
 import DueTodos from '../components/DueTodos.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
@@ -97,6 +98,7 @@ function CaseListPage() {
           )}
         </>
       )}
+      {!archived && !query && stage === 'all' && <StudioSetupCard />}
       {!archived && !query && stage === 'all' && <BackupReminder />}
       {!archived && !query && stage === 'all' && <DueTodos />}
       {!archived && !query && stage === 'all' && <UpcomingCrews />}
@@ -131,7 +133,7 @@ function CaseListPage() {
           </ul>
         </>
       )}
-      <div className="button-row button-row--split">
+      <div className="button-row button-row--split button-row--links">
         {!archived && (
           <button type="button" className="button button--quiet" onClick={() => setSearchParams({ archived: 'true' })}>
             已封存案件
@@ -140,6 +142,11 @@ function CaseListPage() {
         {!archived && (
           <Link className="button button--quiet" to="/studio">
             工作室資料
+          </Link>
+        )}
+        {!archived && (
+          <Link className="button button--quiet" to="/crews">
+            師傅通訊錄
           </Link>
         )}
         <button type="button" className="button button--quiet" onClick={handleLogout}>

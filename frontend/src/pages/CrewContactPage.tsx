@@ -4,12 +4,14 @@ import { api, errorMessage } from '../api/client.ts'
 import type { CrewContactDetail, CrewContactInput } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CopyLineId from '../components/CopyLineId.tsx'
+import CrewAliasSuggestions from '../components/CrewAliasSuggestions.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
+import CrewStatementLink from '../components/CrewStatementLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
-import { assignmentState, pastDayRange, telHref } from '../lib/crews.ts'
+import { assignmentState, contactNames, pastDayRange, telHref } from '../lib/crews.ts'
 import { todayInTaipei } from '../lib/format.ts'
 
 const stateLabels = {
@@ -77,6 +79,7 @@ function CrewContactPage() {
               ))}
             </p>
           )}
+          {contact.aliases.length > 0 && <p className="muted">別名：{contact.aliases.join('、')}</p>}
           <p>{contact.phone || <span className="muted">沒有電話</span>}</p>
           {contact.lineId && <p className="muted">LINE ID：{contact.lineId}</p>}
           {contact.note && <p className="pre-wrap">{contact.note}</p>}
@@ -142,7 +145,7 @@ function CrewContactPage() {
       {detail && detail.payments.length > 0 && (
         <section className="stack" aria-label="付給師傅的款項">
           <h2 className="section-title">付款紀錄</h2>
-          <p className="hint">依各案件支出的「付款對象」是「{detail.contact.name}」計算，只有你看得到。</p>
+          <p className="hint">依各案件支出的「付款對象」是「{contactNames(detail.contact).join('」或「')}」計算，只有你看得到。</p>
           <ul className="group">
             <li className="group__item">
               <div className="row">
@@ -182,6 +185,8 @@ function CrewContactPage() {
           )}
         </section>
       )}
+      {detail && <CrewAliasSuggestions contactId={id} name={detail.contact.name} suggestions={detail.payeeSuggestions} onChanged={load} />}
+      {detail && <CrewStatementLink contactId={id} name={detail.contact.name} token={detail.statementToken} detail={detail} onChanged={load} />}
       <AppNav />
     </main>
   )

@@ -12,7 +12,7 @@ func (tc *testClient) pendingSettlementCase() (int64, store.SettlementRecord) {
 	tc.t.Helper()
 	caseID := tc.caseWithConfirmedQuote(100000)
 	milestones := tc.setMilestones(caseID, 60000, 40000)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), markPaidRequest{PaidAmount: 60000, PaidOn: "2026-11-02"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), store.PaymentInput{PaidAmount: 60000, PaidOn: "2026-11-02"}, http.StatusOK, nil)
 	var record store.SettlementRecord
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &record)
 	return caseID, record

@@ -3,8 +3,6 @@ import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { ShareView, Studio } from '../../api/types.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
-import Money from '../Money.tsx'
-import StatusBadge from '../StatusBadge.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
@@ -15,17 +13,25 @@ import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
+import CareGuideSection from './CareGuideSection.tsx'
+import { ClientDocumentDetail, ClientDocumentList } from './ProgressDocuments.tsx'
+import { useOpenedDocument } from '../../lib/clientDocuments.ts'
 
 type ProgressViewProps = UpdateProps & {
   progress: NonNullable<ShareView['progress']>
   studio?: Studio
+  finishOn?: string
 }
 
-function ProgressView({ token, progress, studio, onUpdated }: ProgressViewProps) {
+function ProgressView({ token, progress, studio, finishOn, onUpdated }: ProgressViewProps) {
   const [reporting, setReporting] = useState(false)
+  const [opened, openDocument, closeDocument] = useOpenedDocument()
   const startReport = () => {
     flushSync(() => setReporting(true))
     document.getElementById('repair-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
+  if (opened) {
+    return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} onClose={closeDocument} />
   }
   return (
     <section className="stack">
@@ -46,6 +52,7 @@ function ProgressView({ token, progress, studio, onUpdated }: ProgressViewProps)
           onReport={startReport}
         />
       )}
+      {progress.warranty && <CareGuideSection guides={progress.careGuides ?? []} />}
       <RepairSection
         token={token}
         repairs={progress.repairs}
@@ -79,26 +86,7 @@ function ProgressView({ token, progress, studio, onUpdated }: ProgressViewProps)
         </>
       )}
       <PaymentOverview money={progress.money} />
-      {progress.changeOrders.length > 0 && (
-        <>
-          <h2>變更紀錄</h2>
-          <ul className="group">
-            {progress.changeOrders.map((order) => (
-              <li key={order.id} className="group__item">
-                <div className="row">
-                  <span className="group__title">
-                    #{order.number} {order.title}
-                  </span>
-                  <Money amount={order.total} />
-                </div>
-                <span>
-                  <StatusBadge status={order.status} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <ClientDocumentList quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
       {progress.selections.length > 0 && (
         <>
           <h2>已確認的選材</h2>

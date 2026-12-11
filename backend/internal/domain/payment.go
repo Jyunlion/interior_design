@@ -40,9 +40,18 @@ type PaymentStatus string
 const (
 	PaymentPending   PaymentStatus = "pending"
 	PaymentRequested PaymentStatus = "requested"
+	PaymentPartial   PaymentStatus = "partial"
 	PaymentOverdue   PaymentStatus = "overdue"
 	PaymentPaid      PaymentStatus = "paid"
 )
+
+func StatusOfMilestone(requestedAt, paidAt *time.Time, paidAmount int64, now time.Time) PaymentStatus {
+	status := StatusOfPayment(requestedAt, paidAt, now)
+	if status == PaymentRequested && paidAmount > 0 {
+		return PaymentPartial
+	}
+	return status
+}
 
 func StatusOfPayment(requestedAt, paidAt *time.Time, now time.Time) PaymentStatus {
 	switch {
@@ -55,4 +64,8 @@ func StatusOfPayment(requestedAt, paidAt *time.Time, now time.Time) PaymentStatu
 	default:
 		return PaymentRequested
 	}
+}
+
+func PaymentDueOn(requestedAt time.Time) time.Time {
+	return calendarDay(requestedAt.In(Taipei)).AddDate(0, 0, PaymentDueDays)
 }

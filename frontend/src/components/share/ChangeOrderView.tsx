@@ -1,18 +1,26 @@
-import { useState, type FormEvent } from 'react'
-import { api, errorMessage, sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
+import { useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { api, errorMessage, sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
 import type { ChangeOrder, ShareView } from '../../api/types.ts'
+import { useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { addDays, formatDay } from '../../lib/schedule.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import PhotoLightbox from './PhotoLightbox.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type ContractBeside = NonNullable<ShareView['contract']>
+
+function changeKindLabel(total: number): string {
+  return total < 0 ? '本變更單減少' : '本變更單追加'
+}
 
 function ContractImpact({ order, contract }: { order: ChangeOrder; contract: ContractBeside }) {
   const after = contract.quoteTotal + contract.otherApprovedChange + order.total
@@ -27,15 +35,13 @@ function ContractImpact({ order, contract }: { order: ChangeOrder; contract: Con
       {contract.otherApprovedChange !== 0 && (
         <div>
           <dt>之前已同意的追加減</dt>
-          <dd>
-            <Money amount={contract.otherApprovedChange} />
-          </dd>
+          <dd className="money">{changeAmountText(contract.otherApprovedChange)}</dd>
         </div>
       )}
       <div>
-        <dt>本變更單</dt>
+        <dt>{changeKindLabel(order.total)}</dt>
         <dd>
-          <Money amount={order.total} />
+          <Money amount={Math.abs(order.total)} />
         </dd>
       </div>
       <div className="figure-list__total">
@@ -60,16 +66,49 @@ function ScheduleImpact({ order, finishOn }: { order: ChangeOrder; finishOn?: st
   )
 }
 
-function ChangeOrderView({ token, order, contract, finishOn, onUpdated }: UpdateProps & { order: ChangeOrder; contract?: ContractBeside; finishOn?: string }) {
-  const [rejecting, setRejecting] = useState(false)
-  const [name, setName] = useState('')
+type ChangeOrderViewProps = UpdateProps & {
+  order: ChangeOrder
+  contract?: ContractBeside
+  finishOn?: string
+  signatureSrc?: string
+  readOnly?: boolean
+}
+
+function ReplyElsewhere({ order }: { order: ChangeOrder }) {
+  return (
+    <div className="notice notice--action stack no-print">
+      <p>這份變更單還在等您回覆。請用設計師在 LINE 傳給您的「變更單簽認連結」同意或不同意。</p>
+      {order.shareToken && (
+        <a className="button button--primary button--small" href={`/s/${order.shareToken}`}>
+          前往回覆
+        </a>
+      )}
+    </div>
+  )
+}
+
+function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatureSrc, readOnly = false }: ChangeOrderViewProps) {
+  const [mode, setMode] = useState<'approve' | 'reject'>('approve')
+  const [name, setName, rememberName] = useSignerName()
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+  const rejectForm = useRef<HTMLFormElement>(null)
+
+  function startReject() {
+    flushSync(() => setMode('reject'))
+    rejectForm.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
 
   async function handleReject(event: FormEvent) {
     event.preventDefault()
+    if (!name.trim()) {
+      setError('請輸入您的姓名')
+      return
+    }
     try {
-      onUpdated(await api.rejectShare(token, name, reason))
+      const view = await api.rejectShare(token, name.trim(), reason)
+      rememberName(name)
+      onUpdated(view)
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -85,31 +124,36 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated }: Update
         <StatusBadge status={order.status} />
       </p>
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
-      <ItemsTable items={order.items} total={order.total} />
+      {order.items.length > 0 && <p className="change-summary">{changeOrderSummary(order.items, order.total)}</p>}
+      <ItemsTable items={order.items} total={order.total} change />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
       <ScheduleImpact order={order} finishOn={finishOn} />
-      <div className="photo-grid">
-        {order.photoIds.map((id) => (
-          <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-            <img src={thumbUrl(sharePhotoUrl(token, id))} alt="現場照片" loading="lazy" />
-          </a>
-        ))}
-      </div>
-      {order.status === 'sent' && (
+      <PhotoLightbox urls={order.photoIds.map((id) => sharePhotoUrl(token, id))} alt="現場照片" />
+      {order.status === 'sent' && readOnly && <ReplyElsewhere order={order} />}
+      {order.status === 'sent' && !readOnly && (
         <>
           {order.replyBy && <p className="notice notice--warning">請於 {formatDay(order.replyBy)}前回覆，以免影響工期</p>}
-          <ConfirmForm
-            label="我同意這份變更"
-            hint={`同意後此變更${order.total >= 0 ? '追加' : '減少'}的金額會計入合約。`}
-            requireSignature
-            onConfirm={(confirmName, signature) => api.confirmShare(token, confirmName, { signature })}
-            onUpdated={onUpdated}
-          />
-          {rejecting ? (
-            <form className="stack card" onSubmit={handleReject}>
+          {mode === 'approve' ? (
+            <>
+              <ConfirmForm
+                label="我同意這份變更"
+                hint={`同意後合約${changeAmountText(order.total)}。`}
+                requireSignature
+                initialName={name}
+                onNameChange={setName}
+                onConfirm={(confirmName, signature) => api.confirmShare(token, confirmName, { signature })}
+                onUpdated={onUpdated}
+              />
+              <button type="button" className="button button--danger-text no-print" onClick={startReject}>
+                我不同意
+              </button>
+            </>
+          ) : (
+            <form ref={rejectForm} className="stack card no-print" onSubmit={handleReject} aria-label="不同意這份變更">
+              <p className="hint">告訴設計師哪裡需要調整，設計師會再和您討論。</p>
               <label className="field">
                 <span>您的姓名</span>
-                <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+                <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
               </label>
               <label className="field">
                 <span>不同意的原因</span>
@@ -119,11 +163,10 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated }: Update
               <button type="submit" className="button button--danger">
                 送出不同意
               </button>
+              <button type="button" className="button button--quiet" onClick={() => setMode('approve')}>
+                改回同意
+              </button>
             </form>
-          ) : (
-            <button type="button" className="button button--danger-text no-print" onClick={() => setRejecting(true)}>
-              我不同意
-            </button>
           )}
         </>
       )}
@@ -134,7 +177,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated }: Update
           {order.rejectReason && `：${order.rejectReason}`}
         </p>
       )}
-      {order.signed && <SignatureImage src={shareSignatureUrl(token)} name={order.decidedBy} />}
+      {order.signed && <SignatureImage src={signatureSrc ?? shareSignatureUrl(token)} name={order.decidedBy} />}
     </section>
   )
 }

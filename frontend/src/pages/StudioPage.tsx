@@ -1,13 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
-import { api, errorMessage, fullExportUrl } from '../api/client.ts'
-import type { Studio } from '../api/types.ts'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { api, errorMessage, fullExportUrl, latestAutoBackupUrl } from '../api/client.ts'
+import type { AutoBackupFailure, Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
+import { safeReturnPath } from '../lib/studioProfile.ts'
 import { defaultTargetMarginPercent, rememberTargetMargin } from '../lib/targetMargin.ts'
+import { useFieldError } from '../lib/useFieldError.ts'
 
 const emptyStudio: Studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: defaultTargetMarginPercent }
 
@@ -18,7 +21,12 @@ function StudioPage() {
   const [busy, setBusy] = useState(false)
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const [lastBackup, setLastBackup] = useState<string | null>(null)
+  const [lastAutoBackup, setLastAutoBackup] = useState<string | null>(null)
+  const [autoBackupWarning, setAutoBackupWarning] = useState('')
+  const [autoBackupFailure, setAutoBackupFailure] = useState<AutoBackupFailure | null>(null)
+  const fields = useFieldError<'taxId' | 'targetMargin'>()
   const navigate = useNavigate()
+  const returnTo = safeReturnPath(useSearchParams()[0].get('return'))
 
   async function logoutEverywhere() {
     try {
@@ -36,31 +44,47 @@ function StudioPage() {
       .catch((failure) => setError(errorMessage(failure)))
     api
       .backupStatus()
-      .then((status) => setLastBackup(status.lastExportAt))
+      .then((status) => {
+        setLastBackup(status.lastExportAt)
+        setLastAutoBackup(status.lastAutoBackupAt)
+        setAutoBackupWarning(autoBackupWarningText(status))
+        setAutoBackupFailure(status.lastAutoBackupFailure ?? null)
+      })
       .catch(() => setLastBackup(null))
   }, [])
 
   function update(patch: Partial<Studio>) {
     setStudio({ ...studio, ...patch })
     setNotice('')
+    if ('taxId' in patch) {
+      fields.clear('taxId')
+    }
+    if ('targetMarginPercent' in patch) {
+      fields.clear('targetMargin')
+    }
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (studio.taxId.trim() && !/^\d{8}$/.test(studio.taxId.trim())) {
-      setError('統一編號是 8 位數字')
+      fields.fail('taxId', '統一編號是 8 位數字')
       return
     }
     if (!Number.isInteger(studio.targetMarginPercent) || studio.targetMarginPercent < 0 || studio.targetMarginPercent > 80) {
-      setError('目標毛利率請填 0 到 80 之間的整數')
+      fields.fail('targetMargin', '目標毛利率請填 0 到 80 之間的整數')
       return
     }
     setBusy(true)
+    setNotice('')
     try {
       const saved = await api.saveStudio(studio)
       setStudio(saved)
       rememberTargetMargin(saved.targetMarginPercent)
       setError('')
+      if (returnTo) {
+        navigate(returnTo)
+        return
+      }
       setNotice('已儲存，業主打開的連結與列印的單據會顯示這些資料。')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -71,7 +95,7 @@ function StudioPage() {
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title="工作室資料" backTo="/" />
+      <PageHeader title="工作室資料" backTo={returnTo ?? '/'} />
       <p className="hint">填了才會顯示在報價單、變更單、請款與進度連結的抬頭和頁尾，讓業主知道是誰開的單、怎麼聯絡。</p>
       <form className="stack" onSubmit={handleSubmit}>
         <label className="field">
@@ -90,7 +114,15 @@ function StudioPage() {
         </div>
         <label className="field">
           <span>統一編號（選填）</span>
-          <input className="input" inputMode="numeric" value={studio.taxId} maxLength={8} onChange={(e) => update({ taxId: e.target.value })} />
+          <input
+            className="input"
+            inputMode="numeric"
+            value={studio.taxId}
+            maxLength={8}
+            {...fields.control('taxId')}
+            onChange={(e) => update({ taxId: e.target.value })}
+          />
+          <ErrorText id={fields.errorId('taxId')} message={fields.message('taxId')} />
         </label>
         <label className="field">
           <span>地址（選填）</span>
@@ -120,19 +152,47 @@ function StudioPage() {
             min={0}
             max={80}
             value={Number.isNaN(studio.targetMarginPercent) ? '' : studio.targetMarginPercent}
+            {...fields.control('targetMargin')}
             onChange={(e) => update({ targetMarginPercent: e.target.value === '' ? Number.NaN : Number(e.target.value) })}
           />
+          <ErrorText id={fields.errorId('targetMargin')} message={fields.message('targetMargin')} />
         </label>
         <p className="hint">報價和變更單的預估毛利低於這個比例時會提醒；填 0 就不提醒。</p>
-        <ErrorText message={error} />
-        {notice && <p className="notice">{notice}</p>}
+        <ErrorText message={error} reveal />
+        <section className="stack">
+          <h2 className="section-title">保養與使用須知</h2>
+          <p className="hint">業主驗收後，進度連結會依本案工種列出保養方式，避免人為損壞影響保固。已附防水、水電、系統櫃、木作、油漆、地板、磁磚等預設內容，可自行修改。</p>
+          <Link className="button button--secondary button--block" to="/studio/care-guides">
+            編輯保養須知
+          </Link>
+        </section>
         <section className="stack">
           <h2 className="section-title">備份</h2>
           <a className="button button--secondary button--block" href={fullExportUrl} download onClick={() => setLastBackup(new Date().toISOString())}>
             下載全部資料（JSON）
           </a>
           <p className="muted">{lastBackup ? `上次下載：${formatShortDateTime(lastBackup)}` : '還沒下載過備份'}</p>
-          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫與工作室資料。照片不含在內。建議每月存一份到自己的雲端硬碟；超過 30 天沒備份且有新資料時，首頁會提醒。</p>
+          {lastAutoBackup ? (
+            <>
+              <p className="muted">最近自動備份：{formatShortDateTime(lastAutoBackup)}</p>
+              <a className="button button--secondary button--block" href={latestAutoBackupUrl} download>
+                下載最近的自動備份
+              </a>
+            </>
+          ) : (
+            <p className="muted">還沒有自動備份</p>
+          )}
+          {autoBackupWarning && (
+            <p className="notice notice--warning" role="status">
+              {autoBackupWarning}
+            </p>
+          )}
+          {autoBackupFailure && (
+            <p className="muted">
+              最近一次自動備份失敗：{formatShortDateTime(autoBackupFailure.at)}，原因：{autoBackupFailure.error}
+            </p>
+          )}
+          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫、工作室資料與保養須知。照片不含在內。設定每日排程後，系統每天自動存一份到雲端並保留 30 天；仍建議偶爾下載一份存到自己的雲端硬碟。超過 30 天沒有任何備份且有新資料時，首頁會提醒；自動備份成功過之後，若 2 天沒有成功或最近一次失敗，首頁也會提醒。</p>
         </section>
         <CalendarSubscription />
         <section className="stack">
@@ -153,9 +213,9 @@ function StudioPage() {
             </button>
           )}
         </section>
-        <ActionBar>
+        <ActionBar status={notice}>
           <button className="button button--primary" type="submit" disabled={busy}>
-            儲存
+            {returnTo ? '儲存並回到剛才的頁面' : '儲存'}
           </button>
         </ActionBar>
       </form>

@@ -27,6 +27,39 @@ describe('RecentActivity', () => {
     expect(screen.getByText('林小姐 確認了 第 1 版報價').closest('a')).toHaveAttribute('href', '/cases/4?tab=quotes')
   })
 
+  it('shows a client transfer report linking to the billing tab', async () => {
+    const activities: Activity[] = [
+      { kind: 'transfer_reported', caseId: 7, caseName: '陳宅', title: '第 1 期 NT$ 30,000（末五碼 12345）', by: '陳先生', at: '2026-12-10T03:00:00Z', detail: '太太帳戶', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('陳先生 回報已匯款 第 1 期 NT$ 30,000（末五碼 12345）')).closest('a')).toHaveAttribute('href', '/cases/7?tab=payments')
+    expect(screen.getByText('備註：太太帳戶')).toBeInTheDocument()
+  })
+
+  it('shows crew statement replies linking to the crew contact', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_statement_reply', caseId: 0, caseName: '師傅對帳單', title: '對帳有疑問：尾款少算 500', by: '阿明', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null, crewContactId: 3 },
+      { kind: 'crew_statement_reply', caseId: 0, caseName: '師傅對帳單', title: '對帳無誤', by: '老李', at: '2026-12-09T03:00:00Z', detail: '', nextTrade: null, crewContactId: 4 },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    const question = await screen.findByText('阿明 對帳有疑問：尾款少算 500')
+    expect(question).toHaveClass('text-danger')
+    expect(question.closest('a')).toHaveAttribute('href', '/crews/3')
+    const ok = screen.getByText('老李 對帳無誤')
+    expect(ok).not.toHaveClass('text-danger')
+    expect(ok.closest('a')).toHaveAttribute('href', '/crews/4')
+  })
+
   it('offers a LINE notice to the next trade after a crew reports done', async () => {
     const activities: Activity[] = [
       {
@@ -63,8 +96,23 @@ describe('RecentActivity', () => {
     expect(requests).toContain('POST /api/schedule/9/link')
     expect(screen.getByText('傳給下一個工種：木作（阿明）')).toBeInTheDocument()
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain(
-      `阿明您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：${window.location.origin}/s/crew-token`,
+      `阿明師傅您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：${window.location.origin}/s/crew-token`,
     )
     expect(screen.queryAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(0)
+  })
+
+  it('shows a crew finishing leftover items with their note', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_leftover_done', caseId: 3, caseName: '王宅', title: '水電補完 2 項', by: '阿德', at: '2026-12-11T03:00:00Z', detail: '插座補好了', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+
+    expect((await screen.findByText('阿德 回報 水電補完 2 項')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
+    expect(screen.getByText('說明：插座補好了')).toBeInTheDocument()
   })
 })

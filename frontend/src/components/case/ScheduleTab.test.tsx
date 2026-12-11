@@ -46,7 +46,7 @@ describe('ScheduleTab', () => {
 
   it('fills name, trade and phone from the crew directory', async () => {
     const posted: unknown[] = []
-    const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }]
+    const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -76,7 +76,7 @@ describe('ScheduleTab', () => {
 
   it('offers to add a new crew to the directory after saving', async () => {
     const created: unknown[] = []
-    let contacts = [{ id: 3, name: '小林', trades: ['木作'], phone: '0933-111-222', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }]
+    let contacts = [{ id: 3, name: '小林', trades: ['木作'], phone: '0933-111-222', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -117,7 +117,7 @@ describe('ScheduleTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '加入師傅通訊錄' }))
     expect(await screen.findByText('已把阿明加入師傅通訊錄')).toBeTruthy()
-    expect(created).toEqual([{ name: '阿明', trades: ['水電'], phone: '0912-345-678', lineId: '', note: '' }])
+    expect(created).toEqual([{ name: '阿明', trades: ['水電'], phone: '0912-345-678', lineId: '', note: '', aliases: [] }])
     expect(screen.getByRole('link', { name: '看資料 ›' })).toHaveAttribute('href', '/crews/8')
   })
 
@@ -149,7 +149,7 @@ describe('ScheduleTab', () => {
 
   it('lets the designer take the dates a crew asked for and reply on LINE', async () => {
     const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2026-12-18', endsOn: '2026-12-20', reason: '前一場延誤' }
-    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule }
+    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule }
     const moved = { ...pending, startsOn: '2026-12-18', endsOn: '2026-12-20', reschedule: null }
     const elsewhere = { ...moved, id: 9, caseId: 2, caseName: '林辦公室', startsOn: '2026-12-19', endsOn: '2026-12-19' }
     const posted: string[] = []
@@ -192,14 +192,14 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: '師傅要求改期' })).toBeNull())
     expect(screen.getByText('已改日期，回覆師傅')).toBeInTheDocument()
     const line = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
-    expect(line).toContain('阿明，好，改到 12/18（五）～12/20（日），請再按連結確認')
+    expect(line).toContain('阿明師傅您好，好，改到 12/18（五）～12/20（日），請再按連結確認')
     expect(line).toContain('/s/crewtoken')
     expect(screen.queryByRole('button', { name: '傳給師傅' })).toBeNull()
   })
 
   it('replies with the kept dates when the designer dismisses a reschedule', async () => {
     const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2099-12-18', endsOn: '2099-12-20', reason: '前一場延誤' }
-    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule }
+    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule }
     const kept = { ...pending, reschedule: null }
     const posted: string[] = []
     vi.stubGlobal(
@@ -232,12 +232,12 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(posted).toEqual(['/api/schedule/4/reschedule/dismiss', '/api/schedule/4/link']))
     expect(await screen.findByText('已維持原日期，回覆師傅')).toBeInTheDocument()
     const line = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
-    expect(line).toContain('阿明，抱歉這次維持原日期 12/14（一）～12/16（三）')
+    expect(line).toContain('阿明師傅您好，抱歉這次維持原日期 12/14（一）～12/16（三）')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('offers to notify the next trade on a row the crew reported done', async () => {
-    const base = { caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneNote: '', photoIds: [], reschedule: null }
+    const base = { caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null }
     const plumbing = {
       ...base,
       id: 4,
@@ -275,4 +275,48 @@ describe('ScheduleTab', () => {
     expect(line).toContain('/s/nexttoken')
     expect(screen.queryAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(0)
   })
+
+  it('shows which work items the crew left unfinished on a done row', async () => {
+    const assignment = { id: 4, caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿德', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-10', note: '', confirmedAt: null, confirmedBy: '', doneAt: '2026-12-10T03:00:00Z', doneBy: '阿德', doneNote: '', unfinished: [{ key: 'quote:3:1', name: '浴室排水', changeOrderNumber: 0 }], photoIds: [], reschedule: null, nextTrade: null }
+    const finished = { ...assignment, id: 5, trade: '木作', unfinished: [] }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? [assignment, finished] : []))))
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const reports = await screen.findAllByRole('region', { name: '完工回報' })
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toHaveTextContent('完工回報：1 項未完成浴室排水')
+  })
+
+  it('lets the designer mark a leftover item as done', async () => {
+    const leftover = [
+      { key: 'quote:3:1', name: '浴室排水', changeOrderNumber: 0 },
+      { key: 'change_order:9:0', name: '廚房加迴路', changeOrderNumber: 2 },
+    ]
+    const assignment = { id: 4, caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿德', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-10', note: '', confirmedAt: null, confirmedBy: '', doneAt: '2026-12-10T03:00:00Z', doneBy: '阿德', doneNote: '', unfinished: leftover, photoIds: [], reschedule: null, nextTrade: null }
+    const posted: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push({ url: String(input), body: JSON.parse(String(init.body)) })
+          return Promise.resolve(jsonResponse({ ...assignment, unfinished: leftover.slice(1) }))
+        }
+        const schedule = posted.length > 0 ? [{ ...assignment, unfinished: leftover.slice(1) }] : [assignment]
+        return Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? schedule : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: '浴室排水改為已完成' }))
+    await vi.waitFor(() => expect(screen.getByRole('region', { name: '完工回報' })).toHaveTextContent('完工回報：1 項未完成廚房加迴路'))
+    expect(posted).toEqual([{ url: '/api/schedule/4/unfinished/resolve', body: { itemKeys: ['quote:3:1'] } }])
+  })
 })
+

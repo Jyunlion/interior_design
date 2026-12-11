@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -81,8 +82,14 @@ func (s *Store) ListMeetings(ctx context.Context, caseID int64) ([]MeetingNote, 
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
+	notes, err := s.listMeetings(ctx, oneCase(caseID))
+	return notes.of(caseID), err
+}
+
+func (s *Store) listMeetings(ctx context.Context, scope caseScope) (byCase[MeetingNote], error) {
+	where, args := scope.filter("case_id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+meetingColumns+` FROM meeting_notes WHERE case_id = ? ORDER BY held_on DESC, id DESC`, caseID)
+		`SELECT `+meetingColumns+` FROM meeting_notes WHERE `+where+` ORDER BY held_on DESC, id DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list meetings: %w", err)
 	}
@@ -98,12 +105,18 @@ func (s *Store) ListMeetings(ctx context.Context, caseID int64) ([]MeetingNote, 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate meetings: %w", err)
 	}
-	for i := range notes {
-		if notes[i].Status == MeetingSent {
-			notes[i].ShareToken = activeShareToken(ctx, s.db, ShareMeeting, notes[i].ID)
+	if slices.ContainsFunc(notes, func(note MeetingNote) bool { return note.Status == MeetingSent }) {
+		tokens, err := activeShareTokensForCase(ctx, s.db, ShareMeeting, scope)
+		if err != nil {
+			return nil, err
+		}
+		for i := range notes {
+			if notes[i].Status == MeetingSent {
+				notes[i].ShareToken = tokens[notes[i].ID]
+			}
 		}
 	}
-	return notes, nil
+	return groupByCase(notes, func(note MeetingNote) int64 { return note.CaseID }), nil
 }
 
 func (s *Store) GetMeeting(ctx context.Context, id int64) (MeetingNote, error) {

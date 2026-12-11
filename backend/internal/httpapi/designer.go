@@ -28,12 +28,7 @@ type paymentsResponse struct {
 
 	Advances         []store.PaymentMilestone `json:"advances"`
 	UnbilledAdvances []store.Expense          `json:"unbilledAdvances"`
-}
-
-type markPaidRequest struct {
-	PaidAmount int64  `json:"paidAmount"`
-	PaidOn     string `json:"paidOn"`
-	ReceiptNo  string `json:"receiptNo"`
+	TriggerTrades    []string                 `json:"triggerTrades"`
 }
 
 type receiptNoRequest struct {
@@ -46,7 +41,8 @@ type updateCaseRequest struct {
 }
 
 type createQuoteRequest struct {
-	CopyFromQuoteID int64 `json:"copyFromQuoteId"`
+	CopyFromQuoteID        int64 `json:"copyFromQuoteId"`
+	IncludeApprovedChanges bool  `json:"includeApprovedChanges"`
 }
 
 type shareLinkResponse struct {
@@ -55,64 +51,70 @@ type shareLinkResponse struct {
 
 func (a *api) registerDesigner(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases":                        a.listCases,
-		"GET /api/activity":                     a.listActivity,
-		"GET /api/receivables":                  a.receivablesOverview,
-		"GET /api/studio":                       a.getStudio,
-		"GET /api/export":                       a.exportAll,
-		"GET /api/backup-status":                a.backupStatus,
-		"GET /api/ledger.csv":                   a.exportLedger,
-		"GET /api/reports/monthly":              a.monthlyReport,
-		"GET /api/cash-flow":                    a.cashFlow,
-		"POST /api/auth/logout-all":             a.logoutAll,
-		"PUT /api/studio":                       a.saveStudio,
-		"POST /api/cases":                       a.createCase,
-		"GET /api/cases/{id}":                   a.getCase,
-		"PUT /api/cases/{id}":                   a.updateCase,
-		"GET /api/cases/{id}/link-opens":        a.listLinkOpens,
-		"DELETE /api/cases/{id}":                a.deleteCase,
-		"GET /api/cases/{id}/export":            a.exportCase,
-		"GET /api/cases/{id}/finish-changes":    a.listFinishChanges,
-		"GET /api/cases/{id}/photos.zip":        a.exportCasePhotos,
-		"POST /api/cases/{id}/archive":          a.archiveCase,
-		"POST /api/cases/{id}/unarchive":        a.unarchiveCase,
-		"GET /api/catalog":                      a.listCatalog,
-		"POST /api/catalog":                     a.createCatalogItem,
-		"PUT /api/catalog/{id}":                 a.updateCatalogItem,
-		"DELETE /api/catalog/{id}":              a.deleteCatalogItem,
-		"GET /api/cases/{id}/quotes":            a.listQuotes,
-		"POST /api/cases/{id}/quotes":           a.createQuote,
-		"GET /api/cases/{id}/quote-sources":     a.listQuoteSources,
-		"GET /api/quotes/{id}":                  a.getQuote,
-		"PUT /api/quotes/{id}":                  a.updateQuote,
-		"POST /api/quotes/{id}/send":            a.sendQuote,
-		"POST /api/quotes/{id}/withdraw":        a.withdrawQuote,
-		"GET /api/cases/{id}/change-orders":     a.listChangeOrders,
-		"POST /api/cases/{id}/change-orders":    a.createChangeOrder,
-		"GET /api/change-orders/{id}":           a.getChangeOrder,
-		"PUT /api/change-orders/{id}":           a.updateChangeOrder,
-		"POST /api/change-orders/{id}/send":     a.sendChangeOrder,
-		"POST /api/change-orders/{id}/withdraw": a.withdrawChangeOrder,
-		"GET /api/cases/{id}/payments":          a.listPayments,
-		"PUT /api/cases/{id}/payments":          a.replacePayments,
-		"POST /api/payments/{id}/request":       a.requestPayment,
-		"POST /api/cases/{id}/design-fees":      a.addDesignFee,
-		"POST /api/cases/{id}/advances":         a.billAdvances,
-		"DELETE /api/payments/{id}":             a.deleteMilestone,
-		"POST /api/payments/{id}/paid":          a.markPaid,
-		"PUT /api/payments/{id}/receipt-no":     a.setReceiptNo,
-		"POST /api/payments/{id}/receipt-link":  a.receiptLink,
-		"PUT /api/payments/{id}/retention":      a.setRetention,
-		"GET /api/cases/{id}/site-logs":         a.listSiteLogs,
-		"POST /api/cases/{id}/site-logs":        a.createSiteLog,
-		"PUT /api/site-logs/{id}":               a.updateSiteLog,
-		"DELETE /api/site-logs/{id}":            a.deleteSiteLog,
-		"POST /api/cases/{id}/photos":           a.uploadPhoto,
-		"GET /api/photos/{id}":                  a.getPhoto,
-		"GET /api/signatures/{kind}/{id}":       a.getSignature,
-		"POST /api/cases/{id}/progress-link":    a.progressLink,
-		"GET /api/cases/{id}/client-todos":      a.listClientTodos,
-		"DELETE /api/share-links/{token}":       a.revokeShareLink,
+		"GET /api/cases":                          a.listCases,
+		"GET /api/activity":                       a.listActivity,
+		"GET /api/receivables":                    a.receivablesOverview,
+		"GET /api/studio":                         a.getStudio,
+		"GET /api/export":                         a.exportAll,
+		"GET /api/backup-status":                  a.backupStatus,
+		"GET /api/ledger.csv":                     a.exportLedger,
+		"GET /api/reports/monthly":                a.monthlyReport,
+		"GET /api/cash-flow":                      a.cashFlow,
+		"POST /api/auth/logout-all":               a.logoutAll,
+		"PUT /api/studio":                         a.saveStudio,
+		"POST /api/cases":                         a.createCase,
+		"GET /api/cases/{id}":                     a.getCase,
+		"PUT /api/cases/{id}":                     a.updateCase,
+		"GET /api/cases/{id}/link-opens":          a.listLinkOpens,
+		"DELETE /api/cases/{id}":                  a.deleteCase,
+		"GET /api/cases/{id}/export":              a.exportCase,
+		"GET /api/cases/{id}/finish-changes":      a.listFinishChanges,
+		"GET /api/cases/{id}/photos.zip":          a.exportCasePhotos,
+		"POST /api/cases/{id}/archive":            a.archiveCase,
+		"POST /api/cases/{id}/unarchive":          a.unarchiveCase,
+		"GET /api/catalog":                        a.listCatalog,
+		"POST /api/catalog":                       a.createCatalogItem,
+		"PUT /api/catalog/{id}":                   a.updateCatalogItem,
+		"DELETE /api/catalog/{id}":                a.deleteCatalogItem,
+		"GET /api/cases/{id}/quotes":              a.listQuotes,
+		"POST /api/cases/{id}/quotes":             a.createQuote,
+		"GET /api/cases/{id}/quote-sources":       a.listQuoteSources,
+		"GET /api/quotes/{id}":                    a.getQuote,
+		"PUT /api/quotes/{id}":                    a.updateQuote,
+		"POST /api/quotes/{id}/send":              a.sendQuote,
+		"POST /api/quotes/{id}/withdraw":          a.withdrawQuote,
+		"DELETE /api/quotes/{id}/area-check":      a.dismissQuoteAreaCheck,
+		"GET /api/cases/{id}/change-orders":       a.listChangeOrders,
+		"POST /api/cases/{id}/change-orders":      a.createChangeOrder,
+		"GET /api/change-orders/{id}":             a.getChangeOrder,
+		"PUT /api/change-orders/{id}":             a.updateChangeOrder,
+		"POST /api/change-orders/{id}/send":       a.sendChangeOrder,
+		"POST /api/change-orders/{id}/withdraw":   a.withdrawChangeOrder,
+		"GET /api/cases/{id}/payments":            a.listPayments,
+		"PUT /api/cases/{id}/payments":            a.replacePayments,
+		"POST /api/payments/{id}/request":         a.requestPayment,
+		"POST /api/payments/{id}/withdraw":        a.withdrawPaymentRequest,
+		"POST /api/cases/{id}/design-fees":        a.addDesignFee,
+		"POST /api/cases/{id}/advances":           a.billAdvances,
+		"DELETE /api/payments/{id}":               a.deleteMilestone,
+		"POST /api/payments/{id}/paid":            a.markPaid,
+		"POST /api/payments/{id}/waive-shortfall": a.waiveShortfall,
+		"PUT /api/payments/{id}/receipt-no":       a.setReceiptNo,
+		"PUT /api/payment-records/{id}":           a.updatePaymentRecord,
+		"POST /api/payment-records/{id}/delete":   a.deletePaymentRecord,
+		"POST /api/payments/{id}/receipt-link":    a.receiptLink,
+		"PUT /api/payments/{id}/retention":        a.setRetention,
+		"PUT /api/payments/{id}/trigger":          a.setMilestoneTrigger,
+		"GET /api/cases/{id}/site-logs":           a.listSiteLogs,
+		"POST /api/cases/{id}/site-logs":          a.createSiteLog,
+		"PUT /api/site-logs/{id}":                 a.updateSiteLog,
+		"DELETE /api/site-logs/{id}":              a.deleteSiteLog,
+		"POST /api/cases/{id}/photos":             a.uploadPhoto,
+		"GET /api/photos/{id}":                    a.getPhoto,
+		"GET /api/signatures/{kind}/{id}":         a.getSignature,
+		"POST /api/cases/{id}/progress-link":      a.progressLink,
+		"GET /api/cases/{id}/client-todos":        a.listClientTodos,
+		"DELETE /api/share-links/{token}":         a.revokeShareLink,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -120,7 +122,9 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerPunch(mux)
 	a.registerRepairs(mux)
 	a.registerClientRequests(mux)
+	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)
+	a.registerCrewStatementShare(mux)
 	a.registerDocuments(mux)
 	a.registerMeetings(mux)
 	a.registerTodos(mux)
@@ -128,7 +132,9 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerExpenses(mux)
 	a.registerSchedule(mux)
 	a.registerSiteLogPhrases(mux)
+	a.registerQuoteBundles(mux)
 	a.registerWarrantyItems(mux)
+	a.registerCareGuides(mux)
 	a.registerCalendar(mux)
 	a.registerCrewContacts(mux)
 	a.registerSettlements(mux)
@@ -284,8 +290,17 @@ func (a *api) createQuote(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !decodeJSON(w, r, &request) {
 		return
 	}
-	quote, err := a.store.CreateQuote(r.Context(), id, request.CopyFromQuoteID)
+	quote, err := a.store.CreateQuote(r.Context(), id, store.QuoteCopy{FromQuoteID: request.CopyFromQuoteID, WithApprovedChanges: request.IncludeApprovedChanges})
 	respond(w, http.StatusCreated, quote, err)
+}
+
+func (a *api) dismissQuoteAreaCheck(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.DismissQuoteAreaCheck(r.Context(), id)
+	respond(w, http.StatusOK, quote, err)
 }
 
 func (a *api) listQuoteSources(w http.ResponseWriter, r *http.Request) {
@@ -422,7 +437,16 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		writeStoreError(w, err)
 		return
 	}
+	milestones, err = a.store.WithMilestoneTriggers(r.Context(), caseID, milestones)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	response := paymentsResponse{Milestones: milestones, Suggested: suggested}
+	if response.TriggerTrades, err = a.store.ScheduledTrades(r.Context(), caseID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	if response.DesignFees, err = a.store.ListDesignFees(r.Context(), caseID); err != nil {
 		writeStoreError(w, err)
 		return
@@ -431,7 +455,16 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		writeStoreError(w, err)
 		return
 	}
-	response.UnbilledAdvances, err = a.store.UnbilledAdvances(r.Context(), caseID)
+	if response.UnbilledAdvances, err = a.store.UnbilledAdvances(r.Context(), caseID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	deleted, err := a.store.DeletedPayments(r.Context(), caseID)
+	if len(deleted) > 0 {
+		response.Milestones = store.WithDeletedPayments(response.Milestones, deleted)
+		response.DesignFees = store.WithDeletedPayments(response.DesignFees, deleted)
+		response.Advances = store.WithDeletedPayments(response.Advances, deleted)
+	}
 	respond(w, http.StatusOK, response, err)
 }
 
@@ -499,6 +532,15 @@ func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, milestone, err)
 }
 
+func (a *api) withdrawPaymentRequest(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	milestone, err := a.store.WithdrawPaymentRequest(r.Context(), id)
+	respond(w, http.StatusOK, milestone, err)
+}
+
 func (a *api) setRetention(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -512,16 +554,38 @@ func (a *api) setRetention(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, milestone, err)
 }
 
+func (a *api) setMilestoneTrigger(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.MilestoneTriggerInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.SetMilestoneTrigger(r.Context(), id, input)
+	respond(w, http.StatusOK, milestone, err)
+}
+
 func (a *api) markPaid(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
-	var request markPaidRequest
+	var request store.PaymentInput
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	milestone, err := a.store.MarkPaid(r.Context(), id, request.PaidAmount, request.PaidOn, request.ReceiptNo)
+	milestone, err := a.store.MarkPaid(r.Context(), id, request)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) waiveShortfall(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	milestone, err := a.store.WaiveShortfall(r.Context(), id)
 	respond(w, http.StatusOK, milestone, err)
 }
 
@@ -544,6 +608,32 @@ func (a *api) setReceiptNo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	milestone, err := a.store.SetReceiptNo(r.Context(), id, request.ReceiptNo)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) updatePaymentRecord(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PaymentRecordUpdateInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.UpdatePaymentRecord(r.Context(), id, input)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) deletePaymentRecord(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PaymentRecordDeleteInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.DeletePaymentRecord(r.Context(), id, input)
 	respond(w, http.StatusOK, milestone, err)
 }
 

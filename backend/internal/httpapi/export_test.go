@@ -1,14 +1,28 @@
 package httpapi
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
+
+type fullExport struct {
+	ExportedAt   time.Time                  `json:"exportedAt"`
+	Studio       store.Studio               `json:"studio"`
+	Catalog      []store.CatalogItem        `json:"catalog"`
+	QuoteBundles []store.QuoteBundle        `json:"quoteBundles"`
+	CareGuides   []store.CareGuide          `json:"careGuides"`
+	Cases        []caseExport               `json:"cases"`
+	Tables       map[string]json.RawMessage `json:"tables"`
+}
 
 func TestExportCaseAsJSONDownload(t *testing.T) {
 	tc := newTestClient(t)
@@ -68,4 +82,59 @@ func TestExportAllIncludesArchivedCasesStudioAndCatalog(t *testing.T) {
 		t.Fatalf("export = %+v", export)
 	}
 	tc.anonymous().do(http.MethodGet, "/api/export", nil, http.StatusUnauthorized, nil)
+}
+
+type writeHook struct {
+	io.Writer
+	onFirstWrite func()
+}
+
+func (h *writeHook) Write(p []byte) (int, error) {
+	if h.onFirstWrite != nil {
+		h.onFirstWrite()
+		h.onFirstWrite = nil
+	}
+	return h.Writer.Write(p)
+}
+
+func TestFullExportReadsOneSnapshot(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	tc.busyCase()
+	var buffer bytes.Buffer
+	hook := &writeHook{Writer: &buffer, onFirstWrite: func() { tc.newCase("匯出中新增的案件") }}
+
+	if err := (&api{store: tc.store}).writeFullExport(context.Background(), hook, tc.store.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	var export fullExport
+	if err := json.Unmarshal(buffer.Bytes(), &export); err != nil {
+		t.Fatal(err)
+	}
+	var caseRows []map[string]any
+	if err := json.Unmarshal(export.Tables["cases"], &caseRows); err != nil {
+		t.Fatal(err)
+	}
+	if len(export.Cases) != 1 || len(caseRows) != 1 {
+		t.Fatalf("export must come from one snapshot: %d cases, %d case rows", len(export.Cases), len(caseRows))
+	}
+	var cases []store.CaseWithSummary
+	tc.do(http.MethodGet, "/api/cases", nil, http.StatusOK, &cases)
+	if len(cases) != 2 {
+		t.Fatalf("case created during export is saved: %d", len(cases))
+	}
+}
+
+func TestReadSnapshotRejectsWrites(t *testing.T) {
+	tc := newTestClient(t)
+	err := tc.store.ReadSnapshot(context.Background(), func(snapshot *store.Store) error {
+		if err := snapshot.RecordBackup(context.Background()); err == nil || !strings.Contains(err.Error(), "read-only") {
+			t.Fatalf("write in snapshot: %v", err)
+		}
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "end read snapshot") {
+		t.Fatalf("aborted snapshot must report its failed commit: %v", err)
+	}
 }

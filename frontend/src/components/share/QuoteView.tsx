@@ -1,5 +1,5 @@
 import { api, shareSignatureUrl } from '../../api/client.ts'
-import type { ShareView } from '../../api/types.ts'
+import type { Quote } from '../../api/types.ts'
 import ItemsTable from '../ItemsTable.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import QuoteTerms from '../QuoteTerms.tsx'
@@ -8,8 +8,13 @@ import { formatDate, formatDateTime } from '../../lib/format.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
-function QuoteView({ token, view, onUpdated }: UpdateProps & { view: ShareView }) {
-  const quote = view.quote!
+type QuoteViewProps = UpdateProps & {
+  quote: Quote
+  signatureSrc?: string
+  readOnly?: boolean
+}
+
+function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false }: QuoteViewProps) {
   return (
     <section className="stack">
       <p className="row">
@@ -20,7 +25,7 @@ function QuoteView({ token, view, onUpdated }: UpdateProps & { view: ShareView }
       </p>
       <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
       {quote.terms && <QuoteTerms terms={quote.terms} />}
-      {quote.status === 'sent' && (
+      {quote.status === 'sent' && !readOnly && (
         <ConfirmForm
           label="我確認這份報價"
           hint="確認後報價會鎖定，之後若有追加減會另開變更單請您同意。"
@@ -34,7 +39,7 @@ function QuoteView({ token, view, onUpdated }: UpdateProps & { view: ShareView }
           <p className="notice">
             {quote.confirmedBy} 已於 {formatDateTime(quote.confirmedAt)} 確認
           </p>
-          {quote.signed && <SignatureImage src={shareSignatureUrl(token)} name={quote.confirmedBy} />}
+          {quote.signed && <SignatureImage src={signatureSrc ?? shareSignatureUrl(token)} name={quote.confirmedBy} />}
         </>
       )}
     </section>

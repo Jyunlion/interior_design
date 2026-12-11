@@ -282,7 +282,7 @@ func TestChangeOrdersPaymentsAndProgress(t *testing.T) {
 	if withSummary.Summary.OverduePaymentsCount != 1 {
 		t.Fatalf("overdue count = %d", withSummary.Summary.OverduePaymentsCount)
 	}
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first.ID), markPaidRequest{PaidAmount: 224000, PaidOn: "2026-12-09"}, http.StatusOK, &milestone)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first.ID), store.PaymentInput{PaidAmount: 224000, PaidOn: "2026-12-09"}, http.StatusOK, &milestone)
 	if milestone.Status != "paid" {
 		t.Fatalf("status = %s", milestone.Status)
 	}
@@ -300,7 +300,7 @@ func TestChangeOrdersPaymentsAndProgress(t *testing.T) {
 		t.Fatalf("progress view: %+v", view.Progress)
 	}
 	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link.Token, logPhoto.ID), nil, http.StatusOK, nil)
-	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link.Token, photo.ID), nil, http.StatusNotFound, nil)
+	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link.Token, photo.ID), nil, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "林小姐"}, http.StatusBadRequest, nil)
 
 	tc.do(http.MethodDelete, "/api/share-links/"+link.Token, nil, http.StatusNoContent, nil)

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { CrewContactInput } from '../api/types.ts'
-import { parseTrades } from '../lib/crews.ts'
+import { parseAliases, parseTrades } from '../lib/crews.ts'
 
 type Props = {
   initial?: CrewContactInput
@@ -15,12 +15,13 @@ function CrewContactForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const [phone, setPhone] = useState(initial?.phone ?? '')
   const [lineId, setLineId] = useState(initial?.lineId ?? '')
   const [note, setNote] = useState(initial?.note ?? '')
+  const [aliases, setAliases] = useState(initial?.aliases.join('、') ?? '')
   const [busy, setBusy] = useState(false)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
-    await onSubmit({ name, trades: parseTrades(trades), phone, lineId, note })
+    await onSubmit({ name, trades: parseTrades(trades), phone, lineId, note, aliases: parseAliases(aliases) })
     setBusy(false)
   }
 
@@ -46,6 +47,10 @@ function CrewContactForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
           <input className="input" autoCapitalize="off" autoCorrect="off" value={lineId} onChange={(e) => setLineId(e.target.value)} />
         </label>
       </div>
+      <label className="field">
+        <span>別名（支出付款對象這樣寫也算他的）</span>
+        <input className="input" placeholder="例：水電阿明、明哥" value={aliases} onChange={(e) => setAliases(e.target.value)} />
+      </label>
       <label className="field">
         <span>備註（只有你看得到）</span>
         <textarea className="input" rows={2} placeholder="例：週日不接、配合過的案子品質好" value={note} onChange={(e) => setNote(e.target.value)} />

@@ -1,8 +1,13 @@
-import { useState } from 'react'
-import type { CatalogItem } from '../api/types.ts'
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../api/client.ts'
+import type { CatalogItem, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, orderByTrade, type DraftItem } from '../lib/items.ts'
+import { quickUnits } from '../lib/units.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUntouchedBlank, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
+import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
+import ItemActionsMenu from './ItemActionsMenu.tsx'
+import SaveBundleSheet from './SaveBundleSheet.tsx'
 import Money from './Money.tsx'
 
 type Props = {
@@ -10,6 +15,11 @@ type Props = {
   onChange: (items: DraftItem[]) => void
   allowDeduction?: boolean
   areaPing?: number
+  needsCheck?: (item: DraftItem) => boolean
+}
+
+function usedTrades(items: DraftItem[]): string[] {
+  return [...new Set(items.map((item) => item.trade.trim()).filter(Boolean))]
 }
 
 function itemDetail(item: DraftItem): string {
@@ -18,10 +28,78 @@ function itemDetail(item: DraftItem): string {
   return `${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0 }: Props) {
+function hasExtras(item: DraftItem): boolean {
+  return [item.brandModel, item.note, item.unitCost ?? ''].some((value) => value.trim() !== '')
+}
+
+function extrasSummary(item: DraftItem): string {
+  const parts: string[] = []
+  if (item.brandModel.trim()) {
+    parts.push(`規格：${item.brandModel.trim()}`)
+  }
+  if (item.note.trim()) {
+    parts.push(`備註：${item.note.trim()}`)
+  }
+  const cost = Number((item.unitCost ?? '').replace(/[,\s]/g, ''))
+  if ((item.unitCost ?? '').trim()) {
+    parts.push(`成本 ${Number.isNaN(cost) ? (item.unitCost ?? '').trim() : formatMoney(cost)}`)
+  }
+  return parts.join('・')
+}
+
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck }: Props) {
   const [picking, setPicking] = useState(false)
+  const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
+  const [bundleNotice, setBundleNotice] = useState('')
   const [openKey, setOpenKey] = useState<string | null>(() => items.find((item) => !item.name.trim())?.key ?? null)
+  const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
+  const [units, setUnits] = useState<string[]>(() => quickUnits([]))
+  const [inherited, setInherited] = useState<{ key: string; trade: string } | null>(null)
+  const catalogRequested = useRef(false)
+  const revealOpen = useRef(false)
+  const openRowRef = useRef<HTMLLIElement>(null)
+  const doneButtonRef = useRef<HTMLButtonElement>(null)
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const tradeInputRef = useRef<HTMLInputElement>(null)
+  const focusName = useRef(false)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
+
+  useEffect(() => {
+    if (openKey === null || catalogRequested.current) {
+      return
+    }
+    catalogRequested.current = true
+    api
+      .listCatalog('')
+      .then((catalog) => {
+        if (Array.isArray(catalog)) {
+          setUnits(quickUnits(catalog))
+        }
+      })
+      .catch(() => undefined)
+  }, [openKey])
+
+  useEffect(() => {
+    if (openKey === null || !revealOpen.current) {
+      return
+    }
+    revealOpen.current = false
+    openRowRef.current?.scrollIntoView?.({ block: 'nearest' })
+    doneButtonRef.current?.scrollIntoView?.({ block: 'nearest' })
+    if (focusName.current) {
+      focusName.current = false
+      nameInputRef.current?.focus({ preventScroll: true })
+    }
+  }, [openKey])
+
+  function openItem(key: string | null) {
+    revealOpen.current = key !== null
+    if (inherited && key !== inherited.key) {
+      setInherited(null)
+    }
+    setMoreOverride(null)
+    setOpenKey(key)
+  }
 
   function update(key: string, patch: Partial<DraftItem>) {
     onChange(items.map((item) => (item.key === key ? { ...item, ...patch } : item)))
@@ -29,7 +107,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
 
   function remove(key: string) {
     onChange(items.filter((item) => item.key !== key))
-    setOpenKey(null)
+    openItem(null)
   }
 
   function move(index: number, offset: number) {
@@ -45,7 +123,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
 
   function append(item: DraftItem) {
     onChange([...items, item])
-    setOpenKey(item.key)
+    openItem(item.key)
   }
 
   function duplicate(index: number) {
@@ -53,11 +131,64 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     const next = [...items]
     next.splice(index + 1, 0, copy)
     onChange(next)
-    setOpenKey(copy.key)
+    openItem(copy.key)
+  }
+
+  function addBlank() {
+    const trade = items.at(-1)?.trade.trim() ?? ''
+    const item = blankItem(trade)
+    focusName.current = true
+    append(item)
+    setInherited(trade ? { key: item.key, trade } : null)
+  }
+
+  function pickOtherTrade(key: string) {
+    update(key, { trade: '' })
+    tradeInputRef.current?.focus()
   }
 
   function addFromCatalog(item: CatalogItem) {
     append(fromCatalog(item, areaPing))
+  }
+
+  function addBundle(bundle: QuoteBundle, expanded: QuoteBundleItems) {
+    onChange([...items.filter((item) => !isUntouchedBlank(item)), ...toDraftItems(expanded.items)])
+    openItem(null)
+    setSheet('none')
+    const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''
+    setBundleNotice(`已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。點項目改數量。`)
+  }
+
+  function bundleSaved(bundle: QuoteBundle) {
+    setSheet('none')
+    setBundleNotice(`已存成套組「${bundle.name}」（${bundle.items.length} 項），可在項目庫頁管理。`)
+  }
+
+  const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
+  const tradeChoices = usedTrades(items)
+
+  function tradePicks(item: DraftItem) {
+    const current = item.trade.trim()
+    const keptPrevious = inherited?.key === item.key && current !== '' && current === inherited.trade
+    return (
+      <div className={`unit-picks trade-picks${keptPrevious ? ' trade-picks--inherited' : ''}`} role="group" aria-label="換工種">
+        <span className="trade-picks__label">{keptPrevious ? '沿用上一項' : '工種'}</span>
+        {tradeChoices.map((trade) => (
+          <button
+            key={trade}
+            type="button"
+            className={`chip-link${current === trade ? ' chip-link--active' : ''}`}
+            aria-pressed={current === trade}
+            onClick={() => update(item.key, { trade })}
+          >
+            {trade}
+          </button>
+        ))}
+        <button type="button" className="chip-link" onClick={() => pickOtherTrade(item.key)}>
+          其他
+        </button>
+      </div>
+    )
   }
 
   return (
@@ -66,17 +197,26 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
         <ul className="group">
           {items.map((item, index) => {
             const open = openKey === item.key
+            const moreOpen = open && (moreOverride ?? hasExtras(item))
+            const moreId = `item-more-${item.key}`
+            const flagged = needsCheck?.(item) ?? false
+            const showTradePicks = open && tradeChoices.length > 0
             return (
-              <li key={item.key} className={`item-row${item.deduction ? ' item-row--deduction' : ''}${open ? ' item-row--open' : ''}`}>
+              <li
+                key={item.key}
+                ref={open ? openRowRef : undefined}
+                className={`item-row${item.deduction ? ' item-row--deduction' : ''}${open ? ' item-row--open' : ''}${flagged ? ' item-row--check' : ''}`}
+              >
                 <button
                   type="button"
                   className="item-row__summary"
                   aria-expanded={open}
-                  onClick={() => setOpenKey(open ? null : item.key)}
+                  onClick={() => openItem(open ? null : item.key)}
                 >
                   <span className="item-row__name">
                     {item.trade && <span className="badge">{item.trade}</span>} {item.name.trim() || `第 ${index + 1} 項（未命名）`}
                     {item.deduction && <span className="badge badge--warning">減項</span>}
+                    {flagged && <span className="badge badge--warning">請檢查數量</span>}
                   </span>
                   <Money amount={draftAmount(item)} />
                   <span className="item-row__detail">{itemDetail(item)}</span>
@@ -86,63 +226,106 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     <legend className="visually-hidden">第 {index + 1} 項</legend>
                     <label className="field">
                       <span>項目名稱</span>
-                      <input className="input" value={item.name} placeholder="例：客廳造型天花板" onChange={(e) => update(item.key, { name: e.target.value })} />
+                      <input
+                        ref={open ? nameInputRef : undefined}
+                        className="input"
+                        value={item.name}
+                        placeholder="例：客廳造型天花板"
+                        onChange={(e) => update(item.key, { name: e.target.value })}
+                      />
                     </label>
+                    {showTradePicks && tradePicks(item)}
                     <div className="grid-2">
                       <label className="field">
                         <span>數量</span>
                         <input className="input" inputMode="decimal" value={item.quantity} onChange={(e) => update(item.key, { quantity: e.target.value })} />
                       </label>
                       <label className="field">
-                        <span>單價（元）</span>
-                        <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
-                      </label>
-                    </div>
-                    <div className="grid-2">
-                      <label className="field">
-                        <span>工種</span>
-                        <input className="input" value={item.trade} placeholder="木作、水電…" onChange={(e) => update(item.key, { trade: e.target.value })} />
-                      </label>
-                      <label className="field">
                         <span>單位</span>
                         <input className="input" value={item.unit} onChange={(e) => update(item.key, { unit: e.target.value })} />
                       </label>
                     </div>
-                    <label className="field">
-                      <span>品牌／型號／規格</span>
-                      <input className="input" value={item.brandModel} placeholder="避免寫「同級品」" onChange={(e) => update(item.key, { brandModel: e.target.value })} />
-                    </label>
-                    <label className="field">
-                      <span>備註</span>
-                      <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
-                    </label>
-                    <label className="field">
-                      <span>成本單價（元，只有你看得到）</span>
-                      <input className="input" inputMode="numeric" value={item.unitCost ?? ''} placeholder="工班或材料報價" onChange={(e) => update(item.key, { unitCost: e.target.value })} />
-                    </label>
-                    {allowDeduction && (
-                      <label className="checkbox">
-                        <input type="checkbox" checked={item.deduction} onChange={(e) => update(item.key, { deduction: e.target.checked })} />
-                        減項
-                      </label>
-                    )}
-                    <div className="button-row">
-                      <button type="button" className="button button--small" onClick={() => move(index, -1)} aria-label={`第 ${index + 1} 項上移`}>
-                        ↑
-                      </button>
-                      <button type="button" className="button button--small" onClick={() => move(index, 1)} aria-label={`第 ${index + 1} 項下移`}>
-                        ↓
-                      </button>
-                      <button type="button" className="button button--small" onClick={() => duplicate(index)}>
-                        複製一項
-                      </button>
-                      <button type="button" className="button button--small button--danger-text" onClick={() => remove(item.key)}>
-                        刪除
-                      </button>
+                    <div className="unit-picks" role="group" aria-label="常用單位">
+                      {units.map((unit) => (
+                        <button
+                          key={unit}
+                          type="button"
+                          className={`chip-link${item.unit.trim() === unit ? ' chip-link--active' : ''}`}
+                          aria-pressed={item.unit.trim() === unit}
+                          onClick={() => update(item.key, { unit })}
+                        >
+                          {unit}
+                        </button>
+                      ))}
                     </div>
-                    <button type="button" className="button button--secondary" onClick={() => setOpenKey(null)}>
-                      完成這一項
+                    <div className="grid-2">
+                      <div className="item-row__price">
+                        <label className="field">
+                          <span>單價（元）</span>
+                          <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
+                        </label>
+                        {allowDeduction && (
+                          <button
+                            type="button"
+                            className={`chip-link item-row__deduction${item.deduction ? ' chip-link--active' : ''}`}
+                            aria-pressed={item.deduction}
+                            onClick={() => update(item.key, { deduction: !item.deduction })}
+                          >
+                            減項
+                          </button>
+                        )}
+                      </div>
+                      <label className="field">
+                        <span>工種</span>
+                        <input
+                          ref={open ? tradeInputRef : undefined}
+                          className="input"
+                          value={item.trade}
+                          placeholder="木作、水電…"
+                          onChange={(e) => update(item.key, { trade: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      className="item-row__more"
+                      aria-expanded={moreOpen}
+                      aria-controls={moreOpen ? moreId : undefined}
+                      onClick={() => setMoreOverride(!moreOpen)}
+                    >
+                      <span className="item-row__more-label">更多（規格、備註、成本）</span>
+                      {!moreOpen && hasExtras(item) && <span className="item-row__more-summary">{extrasSummary(item)}</span>}
                     </button>
+                    {moreOpen && (
+                      <div id={moreId} className="item-row__extras">
+                        <label className="field">
+                          <span>品牌／型號／規格</span>
+                          <input className="input" value={item.brandModel} placeholder="避免寫「同級品」" onChange={(e) => update(item.key, { brandModel: e.target.value })} />
+                        </label>
+                        <label className="field">
+                          <span>備註</span>
+                          <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
+                        </label>
+                        <label className="field">
+                          <span>成本單價（元，只有你看得到）</span>
+                          <input className="input" inputMode="numeric" value={item.unitCost ?? ''} placeholder="工班或材料報價" onChange={(e) => update(item.key, { unitCost: e.target.value })} />
+                        </label>
+                      </div>
+                    )}
+                    <div className="item-row__finish">
+                      <button ref={doneButtonRef} type="button" className="button button--secondary item-row__done" onClick={() => openItem(null)}>
+                        完成這一項
+                      </button>
+                      <ItemActionsMenu
+                        label={`第 ${index + 1} 項其他動作`}
+                        actions={[
+                          { label: '上移', disabled: index === 0, onSelect: () => move(index, -1) },
+                          { label: '下移', disabled: index === items.length - 1, onSelect: () => move(index, 1) },
+                          { label: '複製一項', onSelect: () => duplicate(index) },
+                          { label: '刪除', danger: true, onSelect: () => remove(item.key) },
+                        ]}
+                      />
+                    </div>
                   </fieldset>
                 )}
               </li>
@@ -154,10 +337,23 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
         <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
           從項目庫加入
         </button>
-        <button type="button" className="button button--secondary" onClick={() => append(blankItem(items.at(-1)?.trade ?? ''))}>
+        <button type="button" className="button button--secondary" onClick={addBlank}>
           新增空白項目
         </button>
       </div>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={() => setSheet('addBundle')}>
+          加入套組
+        </button>
+        <button type="button" className="button button--secondary" disabled={!canSaveBundle} onClick={() => setSheet('saveBundle')}>
+          存成套組
+        </button>
+      </div>
+      {bundleNotice && (
+        <p className="notice" role="status">
+          {bundleNotice}
+        </p>
+      )}
       {!isOrderedByTrade(items) && (
         <button type="button" className="button button--quiet" onClick={() => onChange(orderByTrade(items))}>
           依工種排列（業主看到的順序）
@@ -170,6 +366,8 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
         <p className="hint">從項目庫加入單位是「坪」的項目時，數量先帶案件坪數 {formatQuantity(Math.round(areaPing * 1000))}，記得依實際範圍修改。</p>
       )}
       {picking && <CatalogPicker onPick={addFromCatalog} onClose={() => setPicking(false)} />}
+      {sheet === 'addBundle' && <BundlePicker onPick={addBundle} onClose={() => setSheet('none')} />}
+      {sheet === 'saveBundle' && <SaveBundleSheet items={items} onSaved={bundleSaved} onClose={() => setSheet('none')} />}
     </div>
   )
 }

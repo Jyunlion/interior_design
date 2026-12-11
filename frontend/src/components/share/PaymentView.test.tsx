@@ -1,0 +1,190 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { PaymentMilestone, ShareView } from '../../api/types.ts'
+import PaymentView from './PaymentView.tsx'
+
+const caseInfo = { name: '王宅', address: '', clientName: '王先生' }
+
+const requested: PaymentMilestone = {
+  id: 1,
+  caseId: 1,
+  position: 1,
+  name: '第 2 期',
+  amount: 400000,
+  requestedAt: '2026-12-11T02:00:00Z',
+  dueOn: '2026-12-18',
+  paidAt: null,
+  paidRecordedAt: null,
+  paidAmount: 0,
+  receiptNo: '',
+  status: 'requested',
+  shareToken: 'pay',
+  adjustments: [],
+}
+
+describe('PaymentView', () => {
+  it('explains a transfer report the designer removed', () => {
+    const dismissedReport = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '金額不符', dismissedAt: '2026-12-11T02:00:00Z' }
+    render(<PaymentView payment={{ ...requested, dismissedReport }} caseInfo={caseInfo} />)
+    expect(screen.getByRole('status')).toHaveTextContent('設計師尚未確認您 12/9 回報的 NT$ 30,000：金額不符。如已匯款，請按「重新回報」並附上轉帳截圖')
+  })
+
+  it('asks the client to pay by the due date', () => {
+    render(<PaymentView payment={requested} caseInfo={caseInfo} />)
+    expect(screen.getByText('請於 12/18（五）前付款')).toBeTruthy()
+  })
+
+  it('reminds politely once overdue', () => {
+    render(<PaymentView payment={{ ...requested, status: 'overdue' }} caseInfo={caseInfo} />)
+    expect(screen.getByText('付款期限為 12/18（五），若已匯款請按「我已匯款」告訴設計師，謝謝您')).toBeTruthy()
+  })
+
+  it('drops the deadline once paid', () => {
+    render(
+      <PaymentView
+        payment={{ ...requested, dueOn: undefined, status: 'paid', paidAt: '2026-12-15T02:00:00Z', paidAmount: 400000 }}
+        caseInfo={caseInfo}
+      />,
+    )
+    expect(screen.queryByText(/前付款/)).toBeNull()
+  })
+
+  it('thanks the client for a part payment and shows what is still due with the receipt', () => {
+    render(
+      <PaymentView
+        payment={{ ...requested, status: 'partial', paidAmount: 300000, payments: [{ id: 1, paidOn: '2026-12-15', amount: 300000, receiptNo: 'AB-1' }] }}
+        caseInfo={caseInfo}
+      />,
+    )
+    expect(screen.getByText('已收到您 NT$ 300,000，謝謝您！本期尚待付款 NT$ 100,000。')).toBeTruthy()
+    expect(screen.getByText('部分收款')).toBeTruthy()
+    expect(screen.getByRole('region', { name: '收款收據' })).toHaveTextContent('收款日期 2026/12/15')
+    expect(screen.getByText('（NT$ 300,000）')).toBeTruthy()
+  })
+
+  it('shows how the client paid on the receipt, with the account last 5 digits they gave', () => {
+    const paid = { ...requested, status: 'paid' as const, paidAt: '2026-12-15T02:00:00Z', paidAmount: 400000 }
+    const { unmount } = render(
+      <PaymentView payment={{ ...paid, payments: [{ id: 1, paidOn: '2026-12-15', amount: 400000, receiptNo: '', method: 'transfer', accountLast5: '12345' }] }} caseInfo={caseInfo} />,
+    )
+    expect(screen.getByRole('region', { name: '收款收據' })).toHaveTextContent('付款方式 匯款（末五碼 12345）')
+    unmount()
+    render(
+      <PaymentView
+        payment={{
+          ...paid,
+          payments: [
+            { id: 1, paidOn: '2026-12-14', amount: 100000, receiptNo: '', method: 'cash' },
+            { id: 2, paidOn: '2026-12-15', amount: 300000, receiptNo: '', method: '' },
+          ],
+        }}
+        caseInfo={caseInfo}
+      />,
+    )
+    const history = screen.getByRole('list', { name: '分次收款' })
+    expect(history).toHaveTextContent('2026/12/14 收 NT$ 100,000・現金')
+    expect(history).not.toHaveTextContent('2026/12/15 收 NT$ 300,000・')
+    expect(screen.queryByText(/^付款方式/)).toBeNull()
+  })
+
+  it('calls a requested payment 待付款 instead of 已請款', () => {
+    render(<PaymentView payment={{ ...requested, status: 'overdue' }} caseInfo={caseInfo} />)
+    expect(screen.getByText('待付款')).toBeTruthy()
+    expect(screen.queryByText('已請款')).toBeNull()
+  })
+
+  describe('transfer report', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    const report = { id: 9, amount: 400000, transferredOn: '2026-12-12', accountLast5: '12345', note: '', reportedBy: '王先生', reportedAt: '2026-12-12T03:00:00Z' }
+
+    it('lets the client report a transfer prefilled with what is due', async () => {
+      const reportedView: ShareView = { kind: 'payment', case: caseInfo, payment: { ...requested, transferReports: [report] } }
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        expect(String(input)).toBe('/api/share/pay/transfer')
+        expect(JSON.parse(String(init?.body))).toEqual({ amount: 400000, transferredOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), accountLast5: '12345', note: '', photoIds: [] })
+        return Promise.resolve(new Response(JSON.stringify(reportedView), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      const onUpdated = vi.fn()
+      render(<PaymentView payment={requested} caseInfo={caseInfo} token="pay" onUpdated={onUpdated} />)
+
+      fireEvent.click(screen.getByRole('button', { name: '我已匯款' }))
+      expect(screen.getByLabelText('匯款金額')).toHaveValue('400000')
+      fireEvent.change(screen.getByLabelText('您的帳號末五碼（選填）'), { target: { value: '12-34' } })
+      expect(screen.getByLabelText('您的帳號末五碼（選填）')).toHaveValue('1234')
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('帳號末五碼請填 5 位數字')
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      fireEvent.change(screen.getByLabelText('您的帳號末五碼（選填）'), { target: { value: '12345' } })
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(reportedView))
+    })
+
+    it('lets the client report again with a transfer screenshot after a dismissal', async () => {
+      const dismissedReport = { amount: 400000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '尚未收到這筆款項', dismissedAt: '2026-12-11T02:00:00Z' }
+      const reportedView: ShareView = { kind: 'payment', case: caseInfo, payment: { ...requested, transferReports: [{ ...report, photoId: 7 }] } }
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) === '/api/share/pay/transfer-photos') {
+          expect(init?.body).toBeInstanceOf(FormData)
+          return Promise.resolve(new Response(JSON.stringify({ id: 7 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+        }
+        expect(String(input)).toBe('/api/share/pay/transfer')
+        expect(JSON.parse(String(init?.body))).toMatchObject({ amount: 400000, photoIds: [7] })
+        return Promise.resolve(new Response(JSON.stringify(reportedView), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      const onUpdated = vi.fn()
+      render(<PaymentView payment={{ ...requested, status: 'overdue', dismissedReport }} caseInfo={caseInfo} token="pay" onUpdated={onUpdated} />)
+
+      expect(screen.getByText('付款期限為 12/18（五），若已匯款請按「重新回報」告訴設計師，謝謝您')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: '我已匯款' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '重新回報（可附轉帳截圖）' }))
+      const screenshot = new File(['png'], 'transfer.png', { type: 'image/png' })
+      fireEvent.change(screen.getByLabelText('拍照或選截圖'), { target: { files: [screenshot] } })
+      expect(await screen.findByAltText('轉帳截圖')).toHaveAttribute('src', expect.stringContaining('/api/share/pay/photos/7'))
+      expect(screen.queryByLabelText('拍照或選截圖')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(reportedView))
+    })
+
+    it('shows the reported transfer instead of the deadline', () => {
+      render(<PaymentView payment={{ ...requested, status: 'overdue', transferReports: [report] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
+      expect(screen.getByText('您已回報匯款 NT$ 400,000（等待設計師確認）')).toBeTruthy()
+      expect(screen.queryByText(/付款期限/)).toBeNull()
+      expect(screen.queryByText(/本期尚差/)).toBeNull()
+      expect(screen.queryByRole('button', { name: '我已匯款' })).toBeNull()
+      expect(screen.getByRole('button', { name: '還有另一筆匯款要回報' })).toBeTruthy()
+    })
+
+    it('keeps the deadline and says what is still due after a partial report', () => {
+      render(<PaymentView payment={{ ...requested, transferReports: [{ ...report, amount: 100000 }, { ...report, id: 10, amount: 50000 }] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
+      expect(screen.getByText('您已回報匯款 NT$ 150,000（等待設計師確認）')).toBeTruthy()
+      expect(screen.getByText('本期尚差 NT$ 250,000，請於 12/18（五）前付款')).toBeTruthy()
+    })
+
+    it('counts confirmed part payments and pending reports in what is still due', () => {
+      render(
+        <PaymentView
+          payment={{ ...requested, status: 'overdue', paidAmount: 100000, transferReports: [{ ...report, amount: 150000 }] }}
+          caseInfo={caseInfo}
+          token="pay"
+          onUpdated={vi.fn()}
+        />,
+      )
+      expect(screen.getByText('已收到您 NT$ 100,000，謝謝您！')).toBeTruthy()
+      expect(screen.getByText('您已回報匯款 NT$ 150,000（等待設計師確認）')).toBeTruthy()
+      expect(screen.getByText('本期尚差 NT$ 150,000，付款期限為 12/18（五），方便時再麻煩安排，謝謝您')).toBeTruthy()
+      expect(screen.queryByText(/本期尚待付款/)).toBeNull()
+    })
+
+    it('rejects an amount above what is due', async () => {
+      render(<PaymentView payment={requested} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: '我已匯款' }))
+      fireEvent.change(screen.getByLabelText('匯款金額'), { target: { value: '400001' } })
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('匯款金額請填 1 元到 NT$ 400,000')
+    })
+  })
+})

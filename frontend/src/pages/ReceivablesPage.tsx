@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { Case, ReceivablesOverview } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PayeeContactLink from '../components/PayeeContactLink.tsx'
+import PaidOnField from '../components/PaidOnField.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
+import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
-import { formatDate, todayInTaipei } from '../lib/format.ts'
+import { paymentMethodLabel } from '../lib/payments.ts'
+import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
@@ -115,9 +118,10 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
   )
 }
 
-function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise<void> }) {
+function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: (paidOn: string) => Promise<void> }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [paidOn, setPaidOn] = useState(todayInTaipei)
 
   if (confirming) {
     return (
@@ -125,6 +129,7 @@ function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise
         <p>
           確定已付給{dues.payee}共 <Money amount={dues.total} />（{dues.items.length} 筆）？
         </p>
+        <PaidOnField value={paidOn} onChange={setPaidOn} />
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" onClick={() => setConfirming(false)}>
             取消
@@ -132,10 +137,10 @@ function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise
           <button
             type="button"
             className="button button--primary"
-            disabled={busy}
+            disabled={busy || !validPaidOn(paidOn)}
             onClick={async () => {
               setBusy(true)
-              await onPaid()
+              await onPaid(paidOn)
               setBusy(false)
               setConfirming(false)
             }}
@@ -151,10 +156,55 @@ function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise
       <a className="button button--line button--small" href={lineShareUrl(payableMessage(dues))} target="_blank" rel="noreferrer">
         傳對帳明細給{dues.payee}
       </a>
-      <button type="button" className="button button--secondary button--small" onClick={() => setConfirming(true)}>
+      <button
+        type="button"
+        className="button button--secondary button--small"
+        onClick={() => {
+          setPaidOn(todayInTaipei())
+          setConfirming(true)
+        }}
+      >
         全部標記已付
       </button>
     </div>
+  )
+}
+
+function readyCondition(ready: BillingReadyMilestone): string {
+  if (ready.triggerKind === 'trade_start') {
+    return `「${ready.trade ?? ''}」已進場`
+  }
+  return ready.triggerKind === 'trade_done' ? `「${ready.trade ?? ''}」全部完工` : '業主已驗收'
+}
+
+function BillingReadySection({ ready }: { ready: BillingReadyMilestone[] }) {
+  const total = ready.reduce((sum, r) => sum + r.amount, 0)
+  return (
+    <section className="stack" aria-label="可以請款">
+      <h2 className="section-title">
+        可以請款 <span className="muted">請款條件已達成，共 {formatMoney(total)}</span>
+      </h2>
+      <ul className="group">
+        {ready.map((r) => (
+          <li key={r.milestoneId}>
+            <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+              <span className="group__main">
+                <span className="group__title">
+                  {r.caseName}・{r.name}
+                </span>
+                <span className="muted">
+                  {formatDate(r.metOn)} {readyCondition(r)}，到帳務請款
+                </span>
+              </span>
+              <Money amount={r.amount} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -163,12 +213,17 @@ function ReceivablesPage() {
   const [cases, setCases] = useState<Case[]>([])
   const [error, setError] = useState('')
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
+  const [contacts, setContacts] = useState<CrewContact[] | null>(null)
 
   useEffect(() => {
     api
       .listCases(false)
       .then(setCases)
       .catch(() => setCases([]))
+    api
+      .listCrewContacts()
+      .then((list) => setContacts(Array.isArray(list) ? list : null))
+      .catch(() => setContacts(null))
   }, [])
 
   const load = useCallback(() => {
@@ -180,11 +235,11 @@ function ReceivablesPage() {
 
   useEffect(load, [load])
 
-  async function markPaid(dues: PayeeDues) {
+  async function markPaid(dues: PayeeDues, paidOn: string) {
     try {
-      await api.markExpensesPaid(dues.items.map((item) => item.expenseId))
+      await api.markExpensesPaid({ ids: dues.items.map((item) => item.expenseId), paidOn })
       setError('')
-      setJustPaid(paidBatchOf(dues.items, todayInTaipei()))
+      setJustPaid(paidBatchOf(dues.items, paidOn))
       load()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -211,7 +266,21 @@ function ReceivablesPage() {
               </Link>
             </li>
           </ul>
+          <ul className="group" aria-label="師傅通訊錄">
+            <li>
+              <Link className="group__link" to="/crews">
+                <span className="group__main">
+                  <span className="group__title">師傅通訊錄</span>
+                  <span className="muted">看每位師傅的付款紀錄、傳對帳單</span>
+                </span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          </ul>
           {cases.length > 0 && <QuickExpense cases={cases} />}
+          {(overview.billingReady ?? []).length > 0 && <BillingReadySection ready={overview.billingReady ?? []} />}
           {overview.retentionDue.length > 0 && (
             <section className="stack" aria-label="保留款可以請款了">
               <h2 className="section-title">
@@ -284,6 +353,11 @@ function ReceivablesPage() {
                             {formatDate(r.requestedAt)} 請款，已 {r.daysOutstanding} 天
                           </span>
                         </span>
+                        {(r.paidAmount ?? 0) > 0 && (
+                          <span className="text-warning">
+                            已收 {formatMoney(r.paidAmount ?? 0)}，尚差 {formatMoney(r.amount)}
+                          </span>
+                        )}
                       </span>
                       <Money amount={r.amount} />
                       <span className="chevron" aria-hidden="true">
@@ -313,7 +387,7 @@ function ReceivablesPage() {
               {payablesByPayee(overview.payables).map((dues) => (
                 <div key={dues.payee} className="card stack">
                   <div className="row">
-                    <strong>{dues.payee}</strong>
+                    <PayeeContactLink payee={dues.payee} trades={[...new Set(dues.items.map((item) => item.trade).filter(Boolean))]} contacts={contacts} />
                     <Money amount={dues.total} />
                   </div>
                   <ul className="group">
@@ -332,7 +406,7 @@ function ReceivablesPage() {
                       </li>
                     ))}
                   </ul>
-                  <PayeeActions dues={dues} onPaid={() => markPaid(dues)} />
+                  <PayeeActions dues={dues} onPaid={(paidOn) => markPaid(dues, paidOn)} />
                 </div>
               ))}
             </section>
@@ -376,6 +450,18 @@ function ReceivablesPage() {
           )}
           <section className="stack" aria-label="本月已收">
             <h2 className="section-title">{monthLabel(overview.month)}已收</h2>
+            {(overview.collectedByMethod ?? []).length > 0 && (
+              <ul className="method-totals" aria-label="依付款方式">
+                {(overview.collectedByMethod ?? []).map((total) => (
+                  <li key={total.method || 'unrecorded'} className="method-totals__item">
+                    <span className="muted">
+                      {paymentMethodLabel(total.method)} {total.count} 筆
+                    </span>
+                    <Money amount={total.amount} />
+                  </li>
+                ))}
+              </ul>
+            )}
             {overview.collections.length === 0 ? (
               <p className="empty">這個月還沒有記錄收款。</p>
             ) : (

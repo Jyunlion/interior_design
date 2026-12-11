@@ -1,4 +1,7 @@
 import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
+import { changeAmountText } from '../../lib/clientMessages.ts'
+import { formatMoney } from '../../lib/format.ts'
+import { dismissedReportBrief, remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
 
@@ -32,13 +35,36 @@ function detail(todo: ClientTodo): string {
   return todo.title
 }
 
-function TodoBody({ todo }: { todo: ClientTodo }) {
+function stillDue(todo: ClientTodo): number {
+  return remainingAfterReports(todo.amount ?? 0, todo.reportedAmount, todo.transferReported)
+}
+
+function deadline(todo: ClientTodo): string {
+  if (!todo.transferReported) {
+    return dueText(todo)
+  }
+  const remaining = stillDue(todo)
+  if (remaining <= 0) {
+    return ''
+  }
   const due = dueText(todo)
+  return due ? `尚差 ${formatMoney(remaining)}・${due}` : `尚差 ${formatMoney(remaining)}`
+}
+
+function TodoAmount({ kind, amount }: { kind: ClientTodoKind; amount: number }) {
+  return kind === 'change_order' ? <span className="money">{changeAmountText(amount)}</span> : <Money amount={amount} />
+}
+
+function TodoBody({ todo }: { todo: ClientTodo }) {
+  const due = deadline(todo)
+  const amount = todo.transferReported ? stillDue(todo) || todo.amount : todo.amount
   return (
     <>
       <span className="group__main">
         <span className="group__title">{actions[todo.kind]}</span>
         <span>{detail(todo)}</span>
+        {todo.transferReported && <span className="muted">{transferPendingText(todo.reportedAmount)}</span>}
+        {todo.dismissedReport && <span className="text-warning">{dismissedReportBrief(todo.dismissedReport)}{todo.token && '，可打開重新回報'}</span>}
         {due && (
           <span className={todo.overdue ? 'text-danger' : 'muted'}>
             {due}
@@ -48,7 +74,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
         {!todo.token && <span className="muted">請向設計師索取連結</span>}
       </span>
       <span className="group__aside">
-        {todo.amount ? <Money amount={todo.amount} /> : null}
+        {amount ? <TodoAmount kind={todo.kind} amount={amount} /> : null}
         {todo.token && <span className="chevron" aria-hidden="true">›</span>}
       </span>
     </>

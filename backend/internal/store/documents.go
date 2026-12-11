@@ -122,7 +122,14 @@ func (s *Store) ListDocuments(ctx context.Context, caseID int64) ([]CaseDocument
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	return s.queryDocuments(ctx, `case_id = ?`, caseID)
+	documents, err := s.listDocuments(ctx, oneCase(caseID))
+	return documents.of(caseID), err
+}
+
+func (s *Store) listDocuments(ctx context.Context, scope caseScope) (byCase[CaseDocument], error) {
+	where, args := scope.filter("case_id")
+	documents, err := s.queryDocuments(ctx, where, args...)
+	return groupByCase(documents, func(document CaseDocument) int64 { return document.CaseID }), err
 }
 
 func (s *Store) ListClientDocuments(ctx context.Context, caseID int64) ([]CaseDocument, error) {
@@ -230,7 +237,7 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 }
 
 func (s *Store) OpenDocument(ctx context.Context, document CaseDocument) (io.ReadCloser, int64, error) {
-	reader, size, err := s.photos.Open(ctx, document.fileName)
+	reader, size, err := s.openServableBlob(ctx, document.fileName)
 	if errors.Is(err, blob.ErrNotFound) {
 		return nil, 0, ErrNotFound
 	}

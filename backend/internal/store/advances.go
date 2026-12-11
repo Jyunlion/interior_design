@@ -186,7 +186,7 @@ func (s *Store) DeleteMilestone(ctx context.Context, id int64) error {
 		var kind MilestoneKind
 		var requested, paid bool
 		err := tx.QueryRowContext(ctx,
-			`SELECT case_id, kind, requested_at IS NOT NULL, paid_at IS NOT NULL FROM payment_milestones WHERE id = ? FOR UPDATE`, id).
+			`SELECT case_id, kind, requested_at IS NOT NULL, paid_at IS NOT NULL OR paid_amount > 0 FROM payment_milestones WHERE id = ? FOR UPDATE`, id).
 			Scan(&caseID, &kind, &requested, &paid)
 		if err != nil {
 			return notFoundIfNoRows(err)

@@ -6,6 +6,7 @@ const labels: Record<string, string> = {
   rejected: '業主已退回',
   pending: '未請款',
   requested: '已請款',
+  partial: '部分收款',
   overdue: '逾期未付',
   paid: '已收款',
   open: '處理中',
@@ -16,8 +17,8 @@ const labels: Record<string, string> = {
   replied: '設計師已回覆',
 }
 
-function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge badge--${status}`}>{labels[status] ?? status}</span>
+function StatusBadge({ status, label }: { status: string; label?: string }) {
+  return <span className={`badge badge--${status}`}>{label ?? labels[status] ?? status}</span>
 }
 
 export default StatusBadge

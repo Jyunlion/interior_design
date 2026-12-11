@@ -10,6 +10,9 @@ func (a *api) registerCrewShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/crew-photos", a.limitShareWrite(a.uploadCrewPhoto))
 	mux.HandleFunc("POST /api/share/{token}/done", a.limitShareWrite(a.reportCrewDone))
 	mux.HandleFunc("POST /api/share/{token}/reschedule", a.limitShareWrite(a.requestCrewReschedule))
+	mux.HandleFunc("POST /api/share/{token}/leftover-done", a.limitShareWrite(a.reportCrewLeftoverDone))
+	mux.HandleFunc("POST /api/share/{token}/punch-items/{id}/photos", a.limitShareWrite(a.uploadPunchFixPhoto))
+	mux.HandleFunc("POST /api/share/{token}/punch-items/{id}/fix", a.limitShareWrite(a.reportPunchFix))
 }
 
 func (a *api) crewAssignment(w http.ResponseWriter, r *http.Request) (store.ShareLink, store.CrewAssignment, bool) {
@@ -78,6 +81,23 @@ func (a *api) requestCrewReschedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.store.RequestCrewReschedule(r.Context(), assignment.ID, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) reportCrewLeftoverDone(w http.ResponseWriter, r *http.Request) {
+	link, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	var input store.CrewLeftoverInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if _, err := a.store.ReportCrewLeftoverDone(r.Context(), assignment.ID, input); err != nil {
 		writeStoreError(w, err)
 		return
 	}

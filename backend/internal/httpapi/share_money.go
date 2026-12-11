@@ -14,11 +14,26 @@ type shareMoneyLine struct {
 	DueOn          string               `json:"dueOn,omitempty"`
 	PaidOn         string               `json:"paidOn,omitempty"`
 	PaidAmount     int64                `json:"paidAmount,omitempty"`
+	WaivedAmount   int64                `json:"waivedAmount,omitempty"`
 	ReceiptNo      string               `json:"receiptNo,omitempty"`
 	Retention      bool                 `json:"retention,omitempty"`
 	RetentionDueOn string               `json:"retentionDueOn,omitempty"`
 	RetentionDue   bool                 `json:"retentionDue,omitempty"`
 	Token          string               `json:"token,omitempty"`
+
+	TransferReported bool  `json:"transferReported,omitempty"`
+	ReportedAmount   int64 `json:"reportedAmount,omitempty"`
+
+	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
+
+	Expected *shareMoneyExpected `json:"expected,omitempty"`
+}
+
+type shareMoneyExpected struct {
+	After domain.BillingTriggerKind `json:"after,omitempty"`
+	Trade string                    `json:"trade,omitempty"`
+	Soon  bool                      `json:"soon,omitempty"`
+	On    string                    `json:"on,omitempty"`
 }
 
 type shareMoneySection struct {
@@ -44,11 +59,15 @@ type shareMoneySources struct {
 	Payments   []store.PaymentMilestone
 	DesignFees []store.PaymentMilestone
 	Advances   []store.PaymentMilestone
+	StartOn    string
+	FinishOn   string
+	Today      time.Time
 }
 
 func buildShareMoney(sources shareMoneySources) shareMoney {
 	totals := sources.Totals
 	construction := shareMoneySection{Lines: moneyLines(sources.Payments), Paid: totals.PaidTotal}
+	addExpectedTiming(construction.Lines, sources)
 	var retentionHeld int64
 	if sources.Ready {
 		retentionHeld = domain.HeldRetention(retentionNotYetDue(sources.Payments), totals.Balance)
@@ -61,12 +80,20 @@ func buildShareMoney(sources shareMoneySources) shareMoney {
 	for _, line := range advances.Lines {
 		advances.Total += line.Amount
 	}
-	advances.Remaining = max(advances.Total-advances.Paid, 0)
+	advances.Remaining = max(advances.Total-advances.Paid-waivedTotal(advances.Lines), 0)
 	return shareMoney{
 		ContractReady: sources.Ready, Construction: construction, RetentionHeld: retentionHeld, DesignFees: design, Advances: advances,
 		PaidTotal:      construction.Paid + design.Paid + advances.Paid,
 		RemainingTotal: construction.Remaining + design.Remaining + advances.Remaining,
 	}
+}
+
+func waivedTotal(lines []shareMoneyLine) int64 {
+	var waived int64
+	for _, line := range lines {
+		waived += line.WaivedAmount
+	}
+	return waived
 }
 
 func retentionNotYetDue(milestones []store.PaymentMilestone) int64 {
@@ -101,10 +128,18 @@ func moneyLines(milestones []store.PaymentMilestone) []shareMoneyLine {
 		case domain.PaymentPaid:
 			line.PaidOn = milestone.PaidAt.In(taipei).Format(time.DateOnly)
 			line.PaidAmount = milestone.PaidAmount
+			line.WaivedAmount = milestone.WaivedAmount
 			line.ReceiptNo = milestone.ReceiptNo
-		case domain.PaymentRequested, domain.PaymentOverdue:
+		case domain.PaymentRequested, domain.PaymentPartial, domain.PaymentOverdue:
 			line.DueOn = paymentDueOn(milestone)
 			line.Token = milestone.ShareToken
+			line.TransferReported = len(milestone.TransferReports) > 0
+			line.ReportedAmount = pendingReportedAmount(milestone)
+			line.DismissedReport = milestone.DismissedReport
+			if milestone.PaidAmount > 0 {
+				line.PaidAmount = milestone.PaidAmount
+				line.PaidOn = lastPaidOn(milestone)
+			}
 		default:
 			line.Retention = milestone.RetentionMonths > 0
 			line.RetentionDueOn = milestone.RetentionDueOn
@@ -113,4 +148,38 @@ func moneyLines(milestones []store.PaymentMilestone) []shareMoneyLine {
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+func lastPaidOn(milestone store.PaymentMilestone) string {
+	if len(milestone.Payments) == 0 {
+		return ""
+	}
+	return milestone.Payments[len(milestone.Payments)-1].PaidOn
+}
+
+func addExpectedTiming(lines []shareMoneyLine, sources shareMoneySources) {
+	var plan []int
+	for i, milestone := range sources.Payments {
+		if !domain.RetentionLikeMilestone(milestone.Name, milestone.RetentionMonths) {
+			plan = append(plan, i)
+		}
+	}
+	days, scheduled := domain.ScheduleSpread(sources.StartOn, sources.FinishOn, len(plan))
+	estimates := map[int]string{}
+	today := sources.Today.In(taipei).Format(time.DateOnly)
+	for position, i := range plan {
+		if scheduled && days[position].Format(time.DateOnly) >= today {
+			estimates[i] = days[position].Format(time.DateOnly)
+		}
+	}
+	for i, milestone := range sources.Payments {
+		if milestone.Status != domain.PaymentPending || milestone.RetentionMonths > 0 {
+			continue
+		}
+		if trigger := milestone.Trigger; trigger != nil && trigger.Kind != domain.BillingTriggerNone {
+			lines[i].Expected = &shareMoneyExpected{After: trigger.Kind, Trade: trigger.Trade, Soon: trigger.Ready}
+		} else if on, ok := estimates[i]; ok {
+			lines[i].Expected = &shareMoneyExpected{On: on}
+		}
+	}
 }

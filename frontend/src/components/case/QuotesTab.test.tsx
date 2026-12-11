@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, QuoteSource } from '../../api/types.ts'
 import QuotesTab from './QuotesTab.tsx'
@@ -16,6 +16,13 @@ const source: QuoteSource = {
   total: 150000,
   itemCount: 12,
   createdAt: '2026-11-01T00:00:00Z',
+  approvedChangeOrders: 0,
+  finalTotal: 0,
+  finalItemCount: 0,
+}
+
+function CopiedState() {
+  return <p>報價編輯頁 {String(useLocation().state ?? '')}</p>
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -47,12 +54,42 @@ describe('QuotesTab', () => {
         return Promise.resolve(jsonResponse([source]))
       }
       if (init?.method === 'POST') {
-        expect(JSON.parse(String(init.body))).toEqual({ copyFromQuoteId: 3 })
+        expect(JSON.parse(String(init.body))).toEqual({ copyFromQuoteId: 3, includeApprovedChanges: false })
         return Promise.resolve(jsonResponse({ id: 9 }, 201))
       }
       return Promise.resolve(jsonResponse([]))
     })
     vi.stubGlobal('fetch', fetchMock)
+    render(
+      <MemoryRouter initialEntries={['/cases/7']}>
+        <Routes>
+          <Route path="/cases/7" element={<QuotesTab caseData={caseData} />} />
+          <Route path="/quotes/9" element={<CopiedState />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: '從過去案件複製報價' }))
+    fireEvent.click(await screen.findByRole('button', { name: /林小姐 30 坪/ }))
+    await waitFor(() => expect(screen.getByText('報價編輯頁')).toBeInTheDocument())
+  })
+
+  it('copies the final scope with approved change orders by default', async () => {
+    const withChanges = { ...source, approvedChangeOrders: 2, finalTotal: 162000, finalItemCount: 13 }
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/quote-sources')) {
+          return Promise.resolve(jsonResponse([withChanges]))
+        }
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({ id: 9 }, 201))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
     render(
       <MemoryRouter initialEntries={['/cases/7']}>
         <Routes>
@@ -64,6 +101,41 @@ describe('QuotesTab', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '從過去案件複製報價' }))
     fireEvent.click(await screen.findByRole('button', { name: /林小姐 30 坪/ }))
+    expect(screen.getByRole('radio', { name: /^含已同意變更單的最終項目/ })).toBeChecked()
+    expect(screen.getByText(/已確認報價加上 2 張已同意變更單・13 項/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '換一個案件' }))
+    fireEvent.click(screen.getByRole('button', { name: /林小姐 30 坪/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /^原始報價/ }))
+    fireEvent.click(screen.getByRole('button', { name: '複製成新草稿' }))
     await waitFor(() => expect(screen.getByText('報價編輯頁')).toBeInTheDocument())
+    expect(bodies).toEqual([{ copyFromQuoteId: 3, includeApprovedChanges: false }])
+  })
+
+  it('sends the final scope option when left as default', async () => {
+    const withChanges = { ...source, approvedChangeOrders: 1, finalTotal: 162000, finalItemCount: 13 }
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/quote-sources')) {
+          return Promise.resolve(jsonResponse([withChanges]))
+        }
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({ id: 9 }, 201))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <QuotesTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: '從過去案件複製報價' }))
+    fireEvent.click(await screen.findByRole('button', { name: /林小姐 30 坪/ }))
+    fireEvent.click(screen.getByRole('button', { name: '複製成新草稿' }))
+    await waitFor(() => expect(bodies).toEqual([{ copyFromQuoteId: 3, includeApprovedChanges: true }]))
   })
 })

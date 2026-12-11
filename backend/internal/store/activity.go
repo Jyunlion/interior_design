@@ -18,7 +18,11 @@ const (
 	ActivityMeetingConfirmed    ActivityKind = "meeting_confirmed"
 	ActivityCrewDone            ActivityKind = "crew_done"
 	ActivityCrewReschedule      ActivityKind = "crew_reschedule"
+	ActivityCrewLeftoverDone    ActivityKind = "crew_leftover_done"
 	ActivityClientRequest       ActivityKind = "client_request"
+	ActivityTransferReported    ActivityKind = "transfer_reported"
+	ActivityCrewStatementReply  ActivityKind = "crew_statement_reply"
+	ActivityPunchFixReported    ActivityKind = "punch_fix_reported"
 )
 
 type Activity struct {
@@ -30,6 +34,8 @@ type Activity struct {
 	At       time.Time    `json:"at"`
 	Detail   string       `json:"detail"`
 	SourceID int64        `json:"-"`
+
+	CrewContactID int64 `json:"crewContactId,omitempty"`
 }
 
 const (
@@ -69,9 +75,15 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM meeting_notes m JOIN cases c ON c.id = m.case_id
 		   WHERE m.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '完工', a.done_by, a.done_at, a.done_note, a.id
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '完工' ||
+		          CASE WHEN a.done_unfinished = '[]' THEN '' ELSE '（' || jsonb_array_length(CAST(a.done_unfinished AS jsonb)) || ' 項未完成）' END, a.done_by, a.done_at, a.done_note, a.id
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.done_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '補完 ' || jsonb_array_length(CAST(r.items AS jsonb)) || ' 項',
+		          r.reported_by, r.reported_at, r.note, a.id
+		   FROM crew_leftover_reports r JOIN crew_assignments a ON a.id = r.crew_assignment_id JOIN cases c ON c.id = a.case_id
+		   WHERE r.reported_at > ? AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ' || to_char(CAST(a.reschedule_starts_on AS DATE), 'FMMM/FMDD') ||
 		          CASE WHEN a.reschedule_ends_on = a.reschedule_starts_on THEN '' ELSE '～' || to_char(CAST(a.reschedule_ends_on AS DATE), 'FMMM/FMDD') END,
@@ -83,6 +95,24 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          cr.requester, cr.created_at, cr.description, cr.id
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, m.name || ' NT$ ' || to_char(r.amount, 'FM999,999,999,990') ||
+		          CASE WHEN r.account_last5 = '' THEN '' ELSE '（末五碼 ' || r.account_last5 || '）' END,
+		          r.reported_by, r.reported_at, r.note, m.id
+		   FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
+		   WHERE r.reported_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '師傅對帳單',
+		          CASE WHEN sr.status = ? THEN '對帳無誤' ELSE '對帳有疑問：' || sr.note END,
+		          sr.replied_by, sr.replied_at, '', sr.crew_contact_id
+		   FROM crew_statement_replies sr
+		   WHERE sr.replied_at > ?
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name,
+		          btrim(p.trade) || '缺失已改善：' || CASE WHEN p.location = '' THEN p.description ELSE p.location END,
+		          p.fix_reported_by, p.fix_reported_at, p.fix_note, p.id
+		   FROM punch_items p JOIN cases c ON c.id = p.case_id
+		   WHERE p.fix_reported_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -93,8 +123,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityRepairReported, since,
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,
+		ActivityCrewLeftoverDone, since,
 		ActivityCrewReschedule, since,
 		ActivityClientRequest, since,
+		ActivityTransferReported, since,
+		ActivityCrewStatementReply, CrewStatementOK, since,
+		ActivityPunchFixReported, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -108,6 +142,9 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 			return nil, fmt.Errorf("scan activity: %w", err)
 		}
 		activity.At = mustParseTime(at)
+		if activity.Kind == ActivityCrewStatementReply {
+			activity.CrewContactID = activity.SourceID
+		}
 		activities = append(activities, activity)
 	}
 	if err := rows.Err(); err != nil {

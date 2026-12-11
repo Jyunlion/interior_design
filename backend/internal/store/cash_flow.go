@@ -15,7 +15,6 @@ const (
 	DefaultCashFlowDays = 60
 	minCashFlowDays     = 14
 	maxCashFlowDays     = 120
-	retentionNameMarker = "保固"
 )
 
 type CashFlowDirection string
@@ -31,6 +30,7 @@ const (
 	CashFlowReceivable CashFlowKind = "receivable"
 	CashFlowRetention  CashFlowKind = "retention"
 	CashFlowMilestone  CashFlowKind = "milestone"
+	CashFlowReady      CashFlowKind = "billing_ready"
 	CashFlowPayable    CashFlowKind = "payable"
 	CashFlowCrew       CashFlowKind = "crew"
 )
@@ -187,7 +187,7 @@ func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window c
 	}
 	items := []CashFlowItem{}
 	for _, r := range receivables {
-		due := calendarDate(r.RequestedAt.In(domain.Taipei)).AddDate(0, 0, domain.PaymentDueDays)
+		due := domain.PaymentDueOn(r.RequestedAt)
 		on, ok := window.place(due)
 		if !ok {
 			continue
@@ -234,10 +234,11 @@ type plannedMilestone struct {
 	retentionMonths int
 	startOn         string
 	finishOn        string
+	readyOn         string
 }
 
 func (m plannedMilestone) isRetention() bool {
-	return m.retentionMonths > 0 || strings.Contains(m.name, retentionNameMarker)
+	return domain.RetentionLikeMilestone(m.name, m.retentionMonths)
 }
 
 func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, window cashFlowWindow, flow *CashFlow) ([]CashFlowItem, error) {
@@ -245,11 +246,25 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 	if err != nil {
 		return nil, err
 	}
+	ready, err := s.listBillingReady(ctx)
+	if err != nil {
+		return nil, err
+	}
+	readyOn := make(map[int64]string, len(ready))
+	for _, r := range ready {
+		readyOn[r.MilestoneID] = r.MetOn
+	}
 	items := []CashFlowItem{}
 	for _, caseID := range order {
 		var plan []plannedMilestone
 		for _, m := range byCase[caseID] {
+			m.readyOn = readyOn[m.id]
 			switch {
+			case m.readyOn != "":
+				items = append(items, readyMilestoneReceipt(m, window))
+				if !m.isRetention() {
+					plan = append(plan, m)
+				}
 			case m.kind == MilestoneConstruction && !m.isRetention():
 				plan = append(plan, m)
 			case m.kind != MilestoneConstruction && !m.billed:
@@ -262,20 +277,22 @@ func (s *Store) cashFlowMilestoneEstimates(ctx context.Context, _ time.Time, win
 	return items, nil
 }
 
+func readyMilestoneReceipt(m plannedMilestone, window cashFlowWindow) CashFlowItem {
+	on := window.today.AddDate(0, 0, domain.PaymentDueDays)
+	return CashFlowItem{
+		On: dateString(on), OriginalOn: m.readyOn, Direction: CashIn, Kind: CashFlowReady, Estimated: true,
+		CaseID: m.caseID, CaseName: m.caseName, Label: m.name, Amount: m.amount,
+	}
+}
+
 func estimateMilestoneReceipts(plan []plannedMilestone, window cashFlowWindow, flow *CashFlow) []CashFlowItem {
 	if len(plan) == 0 {
 		return nil
 	}
-	start, startErr := time.Parse(time.DateOnly, plan[0].startOn)
-	finish, finishErr := time.Parse(time.DateOnly, plan[0].finishOn)
-	scheduled := startErr == nil && finishErr == nil && !finish.Before(start)
-	var days []time.Time
-	if scheduled {
-		days = domain.SpreadDays(start, finish, len(plan))
-	}
+	days, scheduled := domain.ScheduleSpread(plan[0].startOn, plan[0].finishOn, len(plan))
 	items := []CashFlowItem{}
 	for i, m := range plan {
-		if m.billed {
+		if m.billed || m.readyOn != "" {
 			continue
 		}
 		if !scheduled {

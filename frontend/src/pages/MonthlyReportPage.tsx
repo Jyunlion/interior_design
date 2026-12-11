@@ -5,7 +5,8 @@ import type { MonthlyReport, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { formatDate, todayInTaipei } from '../lib/format.ts'
+import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { paymentMethodLabel, paymentMethodText } from '../lib/payments.ts'
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -177,7 +178,10 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                   {c.advance && <span className="report-table__sub">代墊款收回</span>}
                   {c.clientName && <span className="report-table__sub">{c.clientName}</span>}
                 </td>
-                <td className="report-table__receipt">{c.receiptNo || <span className="muted">未填</span>}</td>
+                <td className="report-table__receipt">
+                  {c.receiptNo || <span className="muted">未填</span>}
+                  {paymentMethodText(c) && <span className="report-table__sub">{paymentMethodText(c)}</span>}
+                </td>
                 <td className="num">
                   <Amount value={c.paidAmount} />
                 </td>
@@ -186,6 +190,40 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           </tbody>
         </table>
       </ReportSection>
+
+      {(report.receivedByMethod ?? []).length > 0 && (
+        <ReportSection title="收款依付款方式">
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th>付款方式</th>
+                <th className="num">筆數</th>
+                <th className="num">金額</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(report.receivedByMethod ?? []).map((total) => (
+                <tr key={total.method || 'unrecorded'}>
+                  <td>{paymentMethodLabel(total.method)}</td>
+                  <td className="num">{total.count}</td>
+                  <td className="num">
+                    <Amount value={total.amount} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>合計</th>
+                <td className="num">{report.collections.length}</td>
+                <td className="num">
+                  <Amount value={report.received} />
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </ReportSection>
+      )}
 
       <ReportSection title="支出依對象" note="依付款日" empty={report.payees.length === 0 ? '本月沒有付出的支出。' : undefined}>
         <table className="report-table">
@@ -281,7 +319,8 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                 <td>
                   {r.caseName}・{r.name}
                   <span className={`report-table__sub${r.status === 'overdue' ? ' text-danger' : ''}`}>
-                    {r.status === 'overdue' ? '逾期' : '已請款'}，{r.daysOutstanding} 天
+                    {r.status === 'overdue' ? '逾期' : r.status === 'partial' ? '部分收款' : '已請款'}，{r.daysOutstanding} 天
+                    {(r.paidAmount ?? 0) > 0 && `，已收 ${formatMoney(r.paidAmount ?? 0)}`}
                   </span>
                 </td>
                 <td className="num">

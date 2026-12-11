@@ -33,23 +33,39 @@ function definition(container: HTMLElement, term: string): string {
 }
 
 describe('PaymentOverview', () => {
+  it('leads with what is due now, then shows each total once', () => {
+    render(<PaymentOverview money={money} today="2026-12-10" />)
+    const card = screen.getByRole('region', { name: '款項' })
+    expect(within(card).queryByText(/還要付/)).not.toBeInTheDocument()
+    expect(within(card).queryByText(/已付合計/)).not.toBeInTheDocument()
+    expect(within(card).queryByRole('img')).not.toBeInTheDocument()
+    expect(within(card).getAllByText('已付', { selector: 'dt' })).toHaveLength(3)
+
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(card.querySelector('.money-due')).toBe(due)
+    expect(card.firstElementChild?.nextElementSibling).toBe(due)
+    expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(340000))
+    expect(within(due).getByText('請在 2026/12/8 前付款')).toBeInTheDocument()
+    expect(within(due).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/s/pay-overdue', '/s/pay-requested'])
+    expect(within(due).getByText('付款期限 12/8', { selector: '.text-danger' })).toBeInTheDocument()
+    expect(within(due).getByText('設計費')).toBeInTheDocument()
+  })
+
   it('groups milestones with totals, statuses and payment links', () => {
     render(<PaymentOverview money={money} />)
-    const card = screen.getByRole('region', { name: '款項' })
-    expect(definition(card, '已付合計')).toBe(formatMoney(230000))
-    expect(definition(card, '還要付合計')).toBe(formatMoney(342000))
-
     const construction = screen.getByRole('region', { name: '工程款' })
-    expect(definition(construction, '合約與追加減後總額')).toBe(formatMoney(530000))
+    expect(definition(construction, '合約總額（含追加減）')).toBe(formatMoney(530000))
     expect(definition(construction, '已付')).toBe(formatMoney(198000))
-    expect(definition(construction, '還要付')).toBe(formatMoney(282000))
-    expect(within(construction).getByText(/保固期滿後才需支付/)).toHaveTextContent(`保留款 ${formatMoney(50000)} 保固期滿後才需支付，未計入還要付。`)
+    expect(definition(construction, '尚未付')).toBe(formatMoney(282000))
+    expect(within(construction).getByText(/保固期滿後才需支付/)).toHaveTextContent(`保留款 ${formatMoney(50000)} 保固期滿後才需支付，未計入尚未付。`)
     expect(within(construction).getByText('已付 12/1')).toBeInTheDocument()
     expect(within(construction).getByText(`實收 ${formatMoney(198000)}・收據 AB-1`)).toBeInTheDocument()
     expect(within(construction).getByText('已逾期')).toBeInTheDocument()
     expect(within(construction).getByText('付款期限 12/8')).toHaveClass('text-danger')
     expect(within(construction).getByText('付款期限 12/20')).toHaveClass('muted')
     expect(within(construction).getByText('未請款')).toBeInTheDocument()
+    expect(within(construction).getByText('待付款')).toBeInTheDocument()
+    expect(within(construction).queryByText('已請款')).not.toBeInTheDocument()
     expect(within(construction).getByText('保固期滿 2027/12/9 後請款')).toBeInTheDocument()
     const links = within(construction).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/pay-overdue', '/s/pay-requested'])
@@ -90,7 +106,7 @@ describe('PaymentOverview', () => {
     }
     render(<PaymentOverview money={due} />)
     expect(screen.getByText('保固期滿，待設計師請款')).toBeInTheDocument()
-    expect(screen.queryByText(/未計入還要付/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/未計入尚未付/)).not.toBeInTheDocument()
   })
 
   it('renders nothing before any payment exists', () => {
@@ -98,5 +114,111 @@ describe('PaymentOverview', () => {
       <PaymentOverview money={{ contractReady: false, construction: empty, retentionHeld: 0, designFees: empty, advances: empty, paidTotal: 0, remainingTotal: 0 }} />,
     )
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows what was paid and what is still due on a part-paid milestone', () => {
+    const partial: ShareMoney = {
+      ...money,
+      construction: {
+        ...money.construction,
+        lines: [
+          { name: '開工前', amount: 34920, status: 'partial', dueOn: '2026-12-08', paidOn: '2026-12-03', paidAmount: 30000, token: 'pay' },
+          { name: '完工', amount: 50000, status: 'paid', paidOn: '2026-12-05', paidAmount: 48000, waivedAmount: 2000 },
+        ],
+      },
+    }
+    render(<PaymentOverview money={partial} />)
+    expect(screen.getByText('已付部分')).toBeInTheDocument()
+    expect(screen.getByText(`已付 ${formatMoney(30000)}・尚待付款 ${formatMoney(4920)}・付款期限 12/8`)).toBeInTheDocument()
+    expect(screen.getByText(`實收 ${formatMoney(48000)}・設計師折讓 ${formatMoney(2000)}`)).toBeInTheDocument()
+  })
+
+  it('tells the client in the due card that a transfer report was not confirmed', () => {
+    const dismissedReport = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '', dismissedAt: '2026-12-11T02:00:00Z' }
+    const dismissed: ShareMoney = {
+      ...money,
+      designFees: empty,
+      construction: { ...money.construction, lines: [{ name: '開工前', amount: 30000, status: 'requested', dueOn: '2026-12-18', token: 'pay', dismissedReport }] },
+    }
+    render(<PaymentOverview money={dismissed} />)
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(within(due).getByText('設計師尚未確認您 12/9 回報的 NT$ 30,000，可打開重新回報')).toHaveClass('text-warning')
+    expect(within(due).getByRole('link')).toHaveAttribute('href', '/s/pay')
+  })
+
+  it('shows a reported transfer as waiting for the designer', () => {
+    const reported: ShareMoney = {
+      ...money,
+      designFees: empty,
+      construction: {
+        ...money.construction,
+        lines: [{ name: '開工前', amount: 34920, status: 'overdue', dueOn: '2026-12-08', token: 'pay', transferReported: true, reportedAmount: 34920 }],
+      },
+    }
+    render(<PaymentOverview money={reported} />)
+    const construction = screen.getByRole('region', { name: '工程款' })
+    expect(within(construction).getByText(`已回報匯款 ${formatMoney(34920)}，等待設計師確認`)).toHaveClass('muted')
+    expect(within(construction).queryByText(/付款期限/)).not.toBeInTheDocument()
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(within(due).getByText('目前沒有待付款')).toBeInTheDocument()
+    expect(within(due).getByText(`已回報匯款 ${formatMoney(34920)}，等待設計師確認`)).toBeInTheDocument()
+  })
+
+  it('keeps asking for what a partial transfer report leaves unpaid', () => {
+    const reported: ShareMoney = {
+      ...money,
+      designFees: empty,
+      construction: {
+        ...money.construction,
+        lines: [{ name: '開工前', amount: 98700, status: 'requested', dueOn: '2026-12-08', token: 'pay', transferReported: true, reportedAmount: 50000 }],
+      },
+    }
+    render(<PaymentOverview money={reported} />)
+    const detail = `已回報匯款 ${formatMoney(50000)}，等待設計師確認・尚差 ${formatMoney(48700)}・付款期限 12/8`
+    expect(within(screen.getByRole('region', { name: '工程款' })).getByText(detail)).toBeInTheDocument()
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(48700))
+    expect(within(due).getByText('請在 2026/12/8 前付款')).toBeInTheDocument()
+    expect(within(due).getByText(detail)).toBeInTheDocument()
+    expect(within(due).getByRole('link')).toHaveTextContent(formatMoney(48700))
+  })
+
+  it('subtracts part payments from the amount due now', () => {
+    const partial: ShareMoney = {
+      ...money,
+      designFees: empty,
+      construction: { ...money.construction, lines: [{ name: '開工前', amount: 34920, status: 'partial', dueOn: '2026-12-08', paidAmount: 30000, token: 'pay' }] },
+    }
+    render(<PaymentOverview money={partial} />)
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(4920))
+  })
+
+  it('says when unrequested periods are expected without showing a due amount', () => {
+    const planned: ShareMoney = {
+      ...money,
+      designFees: empty,
+      advances: empty,
+      construction: {
+        ...money.construction,
+        lines: [
+          { name: '開工前', amount: 100000, status: 'paid', paidOn: '2026-12-01', paidAmount: 100000 },
+          { name: '木作完成', amount: 100000, status: 'pending', expected: { after: 'trade_done', trade: '木作' } },
+          { name: '油漆進場', amount: 100000, status: 'pending', expected: { after: 'trade_start', trade: '油漆' } },
+          { name: '油漆完成', amount: 100000, status: 'pending', expected: { on: '2027-01-15' } },
+          { name: '驗收', amount: 100000, status: 'pending', expected: { after: 'accepted', soon: true } },
+          { name: '尾款', amount: 100000, status: 'pending', expected: { after: 'accepted' } },
+          { name: '明年尾款', amount: 100000, status: 'pending', expected: { on: '2027-12-25' } },
+          { name: '雜項', amount: 1000, status: 'pending' },
+        ],
+      },
+    }
+    render(<PaymentOverview money={planned} today="2026-12-10" />)
+    const construction = screen.getByRole('region', { name: '工程款' })
+    for (const label of ['木作完工後請款', '油漆進場後請款', '預計 1 月中旬請款', '近期請款', '驗收後請款', '預計 2027 年 12 月下旬請款']) {
+      expect(within(construction).getByText(label)).toBeInTheDocument()
+    }
+    expect(within(construction).getAllByText('未請款')).toHaveLength(7)
+    expect(within(screen.getByRole('region', { name: '這次要付' })).getByText('目前沒有待付款')).toBeInTheDocument()
   })
 })

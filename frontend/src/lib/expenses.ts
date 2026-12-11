@@ -1,5 +1,6 @@
 import type { ChangeOrder, Expense, Payable, Quote } from '../api/types.ts'
-import { formatMoney, lineAmount } from './format.ts'
+import { formatMoney, lineAmount, todayInTaipei } from './format.ts'
+import { crewGreeting } from './greeting.ts'
 import { formatDay } from './schedule.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
@@ -95,9 +96,20 @@ export function payablesByPayee(payables: Payable[]): PayeeDues[] {
   return [...groups.values()].sort((a, b) => b.total - a.total || a.payee.localeCompare(b.payee))
 }
 
+export const payableNoteMaxChars = 20
+
+function shortNote(note: string): string {
+  const chars = Array.from(note.trim().replace(/\s+/g, ' '))
+  return chars.length > payableNoteMaxChars ? `${chars.slice(0, payableNoteMaxChars).join('')}…` : chars.join('')
+}
+
+function payableLabel(item: Payable): string {
+  return [item.caseName, item.trade, shortNote(item.note ?? '')].filter(Boolean).join(' ')
+}
+
 export function payableMessage(dues: PayeeDues): string {
-  const lines = dues.items.map((item) => `・${[item.caseName, item.trade].filter(Boolean).join(' ')} ${formatDay(item.spentOn)} ${formatMoney(item.amount)}`)
-  return [`${dues.payee}您好，目前還沒付給您的款項整理如下：`, ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n')
+  const lines = dues.items.map((item) => `・${payableLabel(item)} ${formatDay(item.spentOn)} ${formatMoney(item.amount)}`)
+  return [`${crewGreeting(dues.payee)}，目前還沒付給您的款項整理如下：`, ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n')
 }
 
 export type PaidBatch = { payee: string; paidOn: string; total: number; items: Payable[] }
@@ -124,6 +136,7 @@ export function expensePayable(caseName: string, expense: Expense): Payable {
     amount: expense.amount,
     spentOn: expense.spentOn,
     paidOn: expense.paidOn,
+    note: expense.note,
   }
 }
 
@@ -145,9 +158,13 @@ function monthDay(isoDate: string): string {
 
 export function paymentNotice(batch: PaidBatch): string {
   const shown = batch.items.slice(0, paymentNoticeMaxLines)
-  const lines = shown.map((item) => `・${[item.caseName, item.trade].filter(Boolean).join(' ')} ${formatMoney(item.amount)}（${monthDay(item.spentOn)}）`)
+  const lines = shown.map((item) => `・${payableLabel(item)} ${formatMoney(item.amount)}（${monthDay(item.spentOn)}）`)
   if (batch.items.length > shown.length) {
     lines.push(`…等 ${batch.items.length} 筆`)
   }
-  return [`${batch.payee}您好，以下款項已於 ${monthDay(batch.paidOn)} 匯出，共 ${formatMoney(batch.total)}：`, ...lines, '請查收，謝謝！'].join('\n')
+  return [`${crewGreeting(batch.payee)}，以下款項已於 ${monthDay(batch.paidOn)} 匯出，共 ${formatMoney(batch.total)}：`, ...lines, '請查收，謝謝！'].join('\n')
+}
+
+export function validPaidOn(value: string, today = todayInTaipei()): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && value <= today
 }

@@ -3,10 +3,12 @@ import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, budgetByTrade, costExpenses, expensePayable, grossMargin, paidBatchOf, totalsByPayee, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
+import { advanceTotals, budgetByTrade, costExpenses, expensePayable, grossMargin, paidBatchOf, totalsByPayee, validPaidOn, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
+import PaidOnField from '../PaidOnField.tsx'
+import PayeeMatchHint from '../PayeeMatchHint.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 
@@ -73,6 +75,8 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const payeeChoices: PayeeChoices = {
     options: payeeOptions(contacts, payees.map((p) => p.payee)),
     tradeOf: (payee, trade) => payeeTrade(contacts, payee, trade),
+    contacts,
+    onAliasAdded: (updated) => setContacts((current) => current.map((contact) => (contact.id === updated.id ? updated : contact))),
   }
   const trades = costs.length > 0 ? budgetByTrade(quotes, changeOrders, costs) : []
 
@@ -236,6 +240,8 @@ const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', t
 type PayeeChoices = {
   options: PayeeOption[]
   tradeOf: (payee: string, trade: string) => string | undefined
+  contacts: CrewContact[]
+  onAliasAdded: (contact: CrewContact) => void
 }
 
 type FormProps = {
@@ -294,6 +300,7 @@ function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onS
           <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => set({ trade: e.target.value })} />
         </label>
       </div>
+      <PayeeMatchHint contacts={payees.contacts} payee={input.payee} onUseName={pickPayee} onAliasAdded={payees.onAliasAdded} />
       <datalist id="expense-payees">
         {payees.options.map((option) => (
           <option key={option.value} value={option.value} label={option.label || undefined} />
@@ -345,11 +352,13 @@ function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onS
 function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expense: Expense; payees: PayeeChoices; run: Run }) {
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState<PaidBatch | null>(null)
+  const [paidOn, setPaidOn] = useState<string | null>(null)
   const caseId = caseData.id
 
-  async function markPaid() {
-    if (await run(() => api.updateExpense(expense.id, { ...expense, paid: true }))) {
-      setNotice(paidBatchOf([expensePayable(caseData.name, expense)], todayInTaipei()))
+  async function markPaid(on: string) {
+    if (await run(() => api.updateExpense(expense.id, { ...expense, paid: true, paidOn: on }))) {
+      setPaidOn(null)
+      setNotice(paidBatchOf([expensePayable(caseData.name, expense)], on))
     }
   }
 
@@ -407,9 +416,22 @@ function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expens
           ))}
         </div>
       )}
+      {!expense.paid && paidOn !== null && (
+        <div className="stack">
+          <PaidOnField value={paidOn} onChange={setPaidOn} />
+          <div className="button-row button-row--split">
+            <button type="button" className="button button--secondary" onClick={() => setPaidOn(null)}>
+              取消
+            </button>
+            <button type="button" className="button button--primary" disabled={!validPaidOn(paidOn)} onClick={() => markPaid(paidOn)}>
+              確定已付
+            </button>
+          </div>
+        </div>
+      )}
       <div className="button-row">
-        {!expense.paid && (
-          <button type="button" className="button button--primary button--small" onClick={markPaid}>
+        {!expense.paid && paidOn === null && (
+          <button type="button" className="button button--primary button--small" onClick={() => setPaidOn(todayInTaipei())}>
             標記已付
           </button>
         )}

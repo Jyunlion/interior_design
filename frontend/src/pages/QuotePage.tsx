@@ -11,11 +11,18 @@ import Money from '../components/Money.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
-import ShareActions from '../components/ShareActions.tsx'
+import SentShareCard from '../components/SentShareCard.tsx'
+import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { formatDateTime, formatMoney, formatShortDateTime, parseMoney } from '../lib/format.ts'
+import WithdrawSent from '../components/WithdrawSent.tsx'
+import { quoteMessage } from '../lib/clientMessages.ts'
+import { areaCheckFor, areaCheckNotice, needsAreaCheck, type AreaCheck } from '../lib/areaCheck.ts'
+import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
+import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
+import { useStudioGate } from '../lib/useStudioGate.ts'
 
 function discountText(amount: number): string {
   return amount > 0 ? String(amount) : ''
@@ -28,6 +35,7 @@ function draftTotal(drafts: DraftItem[], discount: string): number {
 
 function QuotePage() {
   const quoteId = Number(useParams().quoteId)
+  const studioGate = useStudioGate('contact')
   const [quote, setQuote] = useState<Quote | null>(null)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [drafts, setDrafts] = useState<DraftItem[]>([])
@@ -38,6 +46,8 @@ function QuotePage() {
   const [restoredAt, setRestoredAt] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [areaCheck, setAreaCheck] = useState<AreaCheck | null>(null)
+  const findOpen = useLinkOpens(quote?.caseId ?? 0)
 
   useEffect(() => {
     api
@@ -59,7 +69,11 @@ function QuotePage() {
           setDiscount(discountText(loaded.discount))
           setDirty(startBlank)
         }
-        setCaseData(await api.getCase(loaded.caseId))
+        const loadedCase = await api.getCase(loaded.caseId)
+        setCaseData(loadedCase)
+        if (loaded.status === 'draft') {
+          setAreaCheck(areaCheckFor(loaded.areaCheck, loadedCase.areaPing))
+        }
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [quoteId])
@@ -125,6 +139,17 @@ function QuotePage() {
     }
   }
 
+  async function dismissAreaCheck() {
+    const previous = areaCheck
+    setAreaCheck(null)
+    try {
+      await api.dismissQuoteAreaCheck(quoteId)
+    } catch (failure) {
+      setAreaCheck(previous)
+      setError(errorMessage(failure))
+    }
+  }
+
   async function withdraw() {
     try {
       apply(await api.withdrawQuote(quoteId))
@@ -144,24 +169,29 @@ function QuotePage() {
   }
 
   const backTo = `/cases/${quote.caseId}?tab=quotes`
-  const message = `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}，請點連結看明細，確認無誤後按「我確認」：`
+  const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote)
+  const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
+  const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   return (
     <main className="page page--with-bar">
       <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
-      <p className="row">
-        <StatusBadge status={quote.status} />
-        <span className="muted">
-          {quote.confirmedBy
-            ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
-            : quote.status === 'draft'
-              ? `${caseData?.name ?? ''}，點項目即可修改`
-              : '等業主在 LINE 點連結確認'}
-        </span>
-      </p>
+      {awaitingClient ? (
+        <SentShareCard token={quote.shareToken} message={message} opened={openedLabel(findOpen('quote', quote.id))} />
+      ) : (
+        <p className="row">
+          <StatusBadge status={quote.status} />
+          <span className="muted">
+            {quote.confirmedBy
+              ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
+              : quote.status === 'draft'
+                ? `${caseData?.name ?? ''}，點項目即可修改`
+                : '等業主在 LINE 點連結確認'}
+          </span>
+        </p>
+      )}
       {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
-      <ErrorText message={error} />
-      {notice && <p className="notice">{notice}</p>}
+      <ErrorText message={error} reveal />
       {restoredAt && (
         <div className="notice notice--action">
           <span>已還原 {formatShortDateTime(restoredAt)} 還沒儲存的修改。</span>
@@ -170,10 +200,19 @@ function QuotePage() {
           </button>
         </div>
       )}
+      {areaCheck && areaCheckCount > 0 && (
+        <div className="notice notice--action notice--warning" role="status">
+          <span>{areaCheckNotice(areaCheck, areaCheckCount)}</span>
+          <button type="button" className="button button--secondary button--small" onClick={() => void dismissAreaCheck()}>
+            數量沒問題
+          </button>
+        </div>
+      )}
       {quote.status === 'draft' ? (
         <LineItemsEditor
           items={drafts}
           areaPing={caseData?.areaPing ?? 0}
+          needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
           onChange={(next) => {
             setDrafts(next)
             markEdited()
@@ -220,8 +259,9 @@ function QuotePage() {
       ) : (
         quote.terms && <QuoteTerms terms={quote.terms} />
       )}
-      {quote.status === 'sent' && quote.shareToken && <ShareActions token={quote.shareToken} message={message} />}
-      <ActionBar>
+      {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
+      {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
+      <ActionBar status={notice}>
         <span className="action-bar__total">
           總計
           <Money amount={quote.status === 'draft' && dirty ? draftTotal(drafts, discount) : quote.total} />
@@ -231,15 +271,15 @@ function QuotePage() {
             <button type="button" className="button button--secondary" onClick={save} disabled={!dirty}>
               儲存
             </button>
-            <button type="button" className="button button--primary" onClick={send}>
+            <button type="button" className="button button--primary" onClick={() => studioGate.guard(() => void send())}>
               送給業主確認
             </button>
           </>
         )}
-        {quote.status === 'sent' && (
-          <button type="button" className="button button--secondary" onClick={withdraw}>
-            撤回修改
-          </button>
+        {awaitingClient && (
+          <a className="button button--line" href={lineShareUrl(messageWithLink(message, quote.shareToken))} target="_blank" rel="noreferrer">
+            傳到 LINE
+          </a>
         )}
       </ActionBar>
     </main>

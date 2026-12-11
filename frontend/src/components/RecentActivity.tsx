@@ -14,8 +14,12 @@ const verbs: Record<ActivityKind, string> = {
   repair_reported: '回報了',
   meeting_confirmed: '確認了',
   crew_done: '回報',
+  crew_leftover_done: '回報',
   crew_reschedule: '要求',
   client_request: '提出',
+  transfer_reported: '回報已匯款',
+  crew_statement_reply: '',
+  punch_fix_reported: '回報',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -27,8 +31,27 @@ const tabs: Record<ActivityKind, string> = {
   repair_reported: 'punch',
   meeting_confirmed: 'meetings',
   crew_done: 'schedule',
+  crew_leftover_done: 'schedule',
   crew_reschedule: 'schedule',
   client_request: 'changes',
+  transfer_reported: 'payments',
+  crew_statement_reply: '',
+  punch_fix_reported: 'punch',
+}
+
+function activityPath(activity: Activity): string {
+  if (activity.kind === 'crew_statement_reply') {
+    return `/crews/${activity.crewContactId}`
+  }
+  return `/cases/${activity.caseId}?tab=${tabs[activity.kind]}`
+}
+
+function isWarning(activity: Activity): boolean {
+  return (
+    activity.kind === 'change_order_rejected' ||
+    activity.kind === 'crew_reschedule' ||
+    (activity.kind === 'crew_statement_reply' && activity.title !== '對帳無誤')
+  )
 }
 
 const shownCount = 5
@@ -54,12 +77,12 @@ function RecentActivity() {
       <ul className="group">
         {activities.slice(0, shownCount).map((activity) => (
           <li key={`${activity.kind}-${activity.caseId}-${activity.at}`}>
-            <Link className="group__link" to={`/cases/${activity.caseId}?tab=${tabs[activity.kind]}`}>
+            <Link className="group__link" to={activityPath(activity)}>
               <span className="group__main">
-                <span className={activity.kind === 'change_order_rejected' || activity.kind === 'crew_reschedule' ? 'group__title text-danger' : 'group__title'}>
-                  {activity.by} {verbs[activity.kind]} {activity.title}
+                <span className={isWarning(activity) ? 'group__title text-danger' : 'group__title'}>
+                  {[activity.by, verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
                 </span>
-                {activity.detail && <span className="muted">{activity.kind === 'crew_done' || activity.kind === 'client_request' ? '說明' : '原因'}：{activity.detail}</span>}
+                {activity.detail && <span className="muted">{activity.kind === 'crew_done' || activity.kind === 'crew_leftover_done' || activity.kind === 'punch_fix_reported' || activity.kind === 'client_request' ? '說明' : activity.kind === 'transfer_reported' ? '備註' : '原因'}：{activity.detail}</span>}
                 <span className="muted">
                   {activity.caseName}・{formatDateTime(activity.at)}
                 </span>

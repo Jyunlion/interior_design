@@ -62,11 +62,11 @@ func TestProgressShowsPaymentOverview(t *testing.T) {
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
 
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), markPaidRequest{PaidAmount: 200000, PaidOn: "2026-12-01", ReceiptNo: "AB-1"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), store.PaymentInput{PaidAmount: 200000, PaidOn: "2026-12-01", ReceiptNo: "AB-1"}, http.StatusOK, nil)
 	second := tc.requestPayment(ms[1].ID)
 	var survey, fee store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "丈量費", "amount": 3000}, http.StatusCreated, &survey)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", survey.ID), markPaidRequest{PaidAmount: 3000, PaidOn: "2026-11-20"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", survey.ID), store.PaymentInput{PaidAmount: 3000, PaidOn: "2026-11-20"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 60000}, http.StatusCreated, &fee)
 	fee = tc.requestPayment(fee.ID)
 
@@ -148,5 +148,46 @@ func TestShareMoneyBeforeQuoteConfirmed(t *testing.T) {
 	}
 	if money.DesignFees.Lines[0].PaidOn != "2026-12-01" || money.PaidTotal != 3000 || money.RemainingTotal != 0 || len(money.Advances.Lines) != 0 {
 		t.Fatalf("money without quote: %+v", money)
+	}
+}
+
+func TestShareMoneyExpectedTiming(t *testing.T) {
+	requestedAt := time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
+	payments := []store.PaymentMilestone{
+		{Name: "開工", Amount: 100, Status: domain.PaymentRequested, RequestedAt: &requestedAt},
+		{Name: "木作完成", Amount: 100, Status: domain.PaymentPending, Trigger: &store.MilestoneTrigger{Kind: domain.BillingTriggerTradeDone, Trade: "木作"}},
+		{Name: "油漆完成", Amount: 100, Status: domain.PaymentPending, Trigger: &store.MilestoneTrigger{Kind: domain.BillingTriggerNone}},
+		{Name: "驗收", Amount: 100, Status: domain.PaymentPending, Trigger: &store.MilestoneTrigger{Kind: domain.BillingTriggerAccepted, Ready: true}},
+		{Name: "尾款", Amount: 100, Status: domain.PaymentPending},
+		{Name: "保固金", Amount: 50, Status: domain.PaymentPending, RetentionMonths: 12},
+	}
+	sources := shareMoneySources{Ready: true, Payments: payments, StartOn: "2026-12-01", FinishOn: "2027-01-30",
+		Today: time.Date(2026, 12, 10, 16, 30, 0, 0, time.UTC)}
+	summarize := func(money shareMoney) string {
+		parts := []string{}
+		for _, line := range money.Construction.Lines {
+			if line.Expected == nil {
+				parts = append(parts, line.Name+":-")
+				continue
+			}
+			parts = append(parts, fmt.Sprintf("%s:%s/%s/%t/%s", line.Name, line.Expected.After, line.Expected.Trade, line.Expected.Soon, line.Expected.On))
+		}
+		return strings.Join(parts, " ")
+	}
+	want := "開工:- 木作完成:trade_done/木作/false/ 油漆完成://false/2026-12-31 驗收:accepted//true/ 尾款://false/2027-01-30 保固金:-"
+	if got := summarize(buildShareMoney(sources)); got != want {
+		t.Fatalf("expected timing:\n%s\nwant:\n%s", got, want)
+	}
+
+	sources.Today = time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	want = "開工:- 木作完成:trade_done/木作/false/ 油漆完成:- 驗收:accepted//true/ 尾款://false/2027-01-30 保固金:-"
+	if got := summarize(buildShareMoney(sources)); got != want {
+		t.Fatalf("past estimates should be hidden:\n%s\nwant:\n%s", got, want)
+	}
+
+	sources.StartOn = ""
+	want = "開工:- 木作完成:trade_done/木作/false/ 油漆完成:- 驗收:accepted//true/ 尾款:- 保固金:-"
+	if got := summarize(buildShareMoney(sources)); got != want {
+		t.Fatalf("without planned dates:\n%s\nwant:\n%s", got, want)
 	}
 }

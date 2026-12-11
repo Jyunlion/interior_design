@@ -156,7 +156,7 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 		addCaseEvents(window, c)
 	}
 	for _, receivable := range entries.Receivables {
-		dueOn := calendarDay(receivable.RequestedAt.In(domain.Taipei)).AddDate(0, 0, domain.PaymentDueDays)
+		dueOn := domain.PaymentDueOn(receivable.RequestedAt)
 		window.add(ical.Event{
 			UID:         fmt.Sprintf("payment-%d-due", receivable.MilestoneID),
 			Summary:     fmt.Sprintf("請款到期｜%s %s %s", receivable.CaseName, receivable.Name, formatNTD(receivable.Amount)),
@@ -172,6 +172,9 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 			StartsOn:    parseDay(retention.DueOn),
 		})
 	}
+	for _, ready := range entries.BillingReady {
+		window.add(billingReadyEvent(ready))
+	}
 	for _, todo := range entries.Todos {
 		window.add(ical.Event{
 			UID:      fmt.Sprintf("todo-%d", todo.ID),
@@ -180,6 +183,22 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 		})
 	}
 	return window.events
+}
+
+func billingReadyEvent(ready store.BillingReadyMilestone) ical.Event {
+	condition := "業主驗收完成"
+	switch ready.TriggerKind {
+	case domain.BillingTriggerTradeDone:
+		condition = "「" + ready.Trade + "」師傅全部回報完工"
+	case domain.BillingTriggerTradeStart:
+		condition = "「" + ready.Trade + "」師傅已進場"
+	}
+	return ical.Event{
+		UID:         fmt.Sprintf("payment-%d-ready", ready.MilestoneID),
+		Summary:     fmt.Sprintf("可以請款｜%s %s %s", ready.CaseName, ready.Name, formatNTD(ready.Amount)),
+		Description: condition + "，已達請款條件，記得到案件帳務請款。",
+		StartsOn:    parseDay(ready.MetOn),
+	}
 }
 
 func crewEvent(crew store.CrewAssignment) ical.Event {

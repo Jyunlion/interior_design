@@ -1,0 +1,134 @@
+package store
+
+import "context"
+
+type CaseRecords struct {
+	Quotes         []Quote            `json:"quotes"`
+	ChangeOrders   []ChangeOrder      `json:"changeOrders"`
+	Payments       []PaymentMilestone `json:"payments"`
+	SiteLogs       []SiteLog          `json:"siteLogs"`
+	Selections     []Selection        `json:"selections"`
+	Expenses       []Expense          `json:"expenses"`
+	PunchItems     []PunchItem        `json:"punchItems"`
+	Schedule       []CrewAssignment   `json:"schedule"`
+	Todos          []Todo             `json:"todos"`
+	FinishChanges  []FinishChange     `json:"finishChanges"`
+	Signatures     []Signature        `json:"signatures"`
+	Repairs        []RepairRequest    `json:"repairs"`
+	Documents      []CaseDocument     `json:"documents"`
+	Meetings       []MeetingNote      `json:"meetings"`
+	DesignFees     []PaymentMilestone `json:"designFees"`
+	WarrantyItems  []WarrantyItem     `json:"warrantyItems"`
+	ClientRequests []ClientRequest    `json:"clientRequests"`
+	Settlements    []SettlementRecord `json:"settlements"`
+}
+
+type caseRecordSets struct {
+	quotes         byCase[Quote]
+	changeOrders   byCase[ChangeOrder]
+	payments       byCase[PaymentMilestone]
+	siteLogs       byCase[SiteLog]
+	selections     byCase[Selection]
+	expenses       byCase[Expense]
+	punchItems     byCase[PunchItem]
+	schedule       byCase[CrewAssignment]
+	todos          byCase[Todo]
+	finishChanges  byCase[FinishChange]
+	signatures     byCase[Signature]
+	repairs        byCase[RepairRequest]
+	documents      byCase[CaseDocument]
+	meetings       byCase[MeetingNote]
+	designFees     byCase[PaymentMilestone]
+	warrantyItems  byCase[WarrantyItem]
+	clientRequests byCase[ClientRequest]
+	settlements    byCase[SettlementRecord]
+}
+
+func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
+	sets, err := s.loadCaseRecordSets(ctx, oneCase(c.ID), map[int64]Case{c.ID: c})
+	if err != nil {
+		return CaseRecords{}, err
+	}
+	return sets.of(c.ID), nil
+}
+
+func (s *Store) EachCaseExport(ctx context.Context, visit func(CaseWithSummary, CaseRecords) error) error {
+	var cases []CaseWithSummary
+	for _, archived := range []bool{false, true} {
+		listed, err := s.ListCases(ctx, archived)
+		if err != nil {
+			return err
+		}
+		cases = append(cases, listed...)
+	}
+	byID := make(map[int64]Case, len(cases))
+	for _, c := range cases {
+		byID[c.ID] = c.Case
+	}
+	sets, err := s.loadCaseRecordSets(ctx, everyCase, byID)
+	if err != nil {
+		return err
+	}
+	for _, c := range cases {
+		if err := visit(c, sets.of(c.ID)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases map[int64]Case) (caseRecordSets, error) {
+	var sets caseRecordSets
+	loaders := []func() error{
+		func() (err error) { sets.quotes, err = s.listQuotes(ctx, scope); return err },
+		func() (err error) { sets.changeOrders, err = s.listChangeOrders(ctx, scope); return err },
+		func() (err error) {
+			sets.payments, err = s.listMilestonesIn(ctx, scope, MilestoneConstruction)
+			return err
+		},
+		func() (err error) { sets.siteLogs, err = s.listSiteLogs(ctx, scope); return err },
+		func() (err error) { sets.selections, err = s.listSelections(ctx, scope); return err },
+		func() (err error) { sets.expenses, err = s.listExpenses(ctx, scope); return err },
+		func() (err error) { sets.punchItems, err = s.listPunchItems(ctx, scope); return err },
+		func() (err error) { sets.schedule, err = s.listCaseSchedules(ctx, scope); return err },
+		func() (err error) { sets.todos, err = s.listTodos(ctx, scope); return err },
+		func() (err error) { sets.finishChanges, err = s.listFinishChanges(ctx, scope); return err },
+		func() (err error) { sets.signatures, err = s.listCaseSignatures(ctx, scope); return err },
+		func() (err error) { sets.repairs, err = s.listRepairs(ctx, scope); return err },
+		func() (err error) { sets.documents, err = s.listDocuments(ctx, scope); return err },
+		func() (err error) { sets.meetings, err = s.listMeetings(ctx, scope); return err },
+		func() (err error) { sets.designFees, err = s.listMilestonesIn(ctx, scope, MilestoneDesign); return err },
+		func() (err error) { sets.warrantyItems, err = s.listWarrantyItems(ctx, scope, cases); return err },
+		func() (err error) { sets.clientRequests, err = s.listClientRequests(ctx, scope); return err },
+		func() (err error) { sets.settlements, err = s.listSettlements(ctx, scope); return err },
+	}
+	for _, load := range loaders {
+		if err := load(); err != nil {
+			return caseRecordSets{}, err
+		}
+	}
+	return sets, nil
+}
+
+func (sets caseRecordSets) of(caseID int64) CaseRecords {
+	return CaseRecords{
+		Quotes:         sets.quotes.of(caseID),
+		ChangeOrders:   sets.changeOrders.of(caseID),
+		Payments:       sets.payments.of(caseID),
+		SiteLogs:       sets.siteLogs.of(caseID),
+		Selections:     sets.selections.of(caseID),
+		Expenses:       sets.expenses.of(caseID),
+		PunchItems:     sets.punchItems.of(caseID),
+		Schedule:       sets.schedule.of(caseID),
+		Todos:          sets.todos.of(caseID),
+		FinishChanges:  sets.finishChanges.of(caseID),
+		Signatures:     sets.signatures.of(caseID),
+		Repairs:        sets.repairs.of(caseID),
+		Documents:      sets.documents.of(caseID),
+		Meetings:       sets.meetings.of(caseID),
+		DesignFees:     sets.designFees.of(caseID),
+		WarrantyItems:  sets.warrantyItems.of(caseID),
+		ClientRequests: sets.clientRequests.of(caseID),
+		Settlements:    sets.settlements.of(caseID),
+	}
+}

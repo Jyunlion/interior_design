@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -35,9 +36,11 @@ type shareProgress struct {
 	Repairs       []store.RepairRequest    `json:"repairs"`
 	Todos         []clientTodo             `json:"todos"`
 	Warranty      *shareWarranty           `json:"warranty"`
+	CareGuides    []store.CareGuide        `json:"careGuides"`
 	CanRequest    bool                     `json:"canRequest"`
 	Requests      []store.ClientRequest    `json:"requests"`
 	Money         shareMoney               `json:"money"`
+	Quote         *store.Quote             `json:"quote"`
 }
 
 type shareWarranty struct {
@@ -90,6 +93,7 @@ type shareView struct {
 	Meeting     *store.MeetingNote      `json:"meeting,omitempty"`
 	Crew        *shareCrew              `json:"crew,omitempty"`
 	Settlement  *store.SettlementRecord `json:"settlement,omitempty"`
+	Punch       *sharePunch             `json:"punch,omitempty"`
 }
 
 type shareCrew struct {
@@ -104,10 +108,13 @@ type shareCrew struct {
 	DoneAt      *time.Time                   `json:"doneAt"`
 	DoneBy      string                       `json:"doneBy"`
 	DoneNote    string                       `json:"doneNote"`
+	Unfinished  []store.CrewUnfinishedItem   `json:"unfinished"`
 	PhotoIDs    []int64                      `json:"photoIds"`
 	Drawings    []store.CaseDocument         `json:"drawings"`
 	Reschedule  *store.CrewRescheduleRequest `json:"reschedule"`
 	Neighbors   []shareCrewNeighbor          `json:"neighbors"`
+	Work        store.CrewWork               `json:"work"`
+	PunchItems  []sharePunchItem             `json:"punchItems"`
 }
 
 type shareContract struct {
@@ -139,12 +146,17 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
 	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
+	mux.HandleFunc("GET /api/share/{token}/signatures/{kind}/{id}", a.getShareProgressSignature)
 }
 
 func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, bool) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	link, err := a.store.ResolveShareLink(r.Context(), r.PathValue("token"))
+	if err != nil && a.store.WithdrawnShareLink(r.Context(), r.PathValue("token")) {
+		writeError(w, http.StatusGone, "payment_withdrawn", "此請款已撤回，目前不需要付款。如有疑問請聯絡設計師。")
+		return store.ShareLink{}, false
+	}
 	if err != nil {
 		writeError(w, http.StatusNotFound, "link_not_found", "連結已失效，請向設計師索取新連結")
 		return store.ShareLink{}, false
@@ -162,6 +174,9 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	stamp := a.shareCache.stamp()
+	if a.serveCrewStatement(w, r, token, stamp) {
+		return
+	}
 	link, ok := a.resolve(w, r)
 	if !ok {
 		return
@@ -221,7 +236,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	switch link.Kind {
 	case store.ShareQuote:
 		quote, err := a.store.GetQuote(ctx, link.TargetID)
-		quote.Items = store.WithoutCosts(quote.Items)
+		quote = quote.ForClient()
 		view.Quote = &quote
 		return view, err
 	case store.ShareChangeOrder:
@@ -243,6 +258,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareAcceptance:
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
+		for index := range items {
+			items[index] = items[index].WithoutFixReport()
+		}
 		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned}
 		return view, err
 	case store.ShareSelections:
@@ -265,6 +283,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		record, err := a.store.GetSettlement(ctx, link.TargetID)
 		view.Settlement = shareSettlement(record)
 		return view, err
+	case store.SharePunch:
+		view.Case.ClientName = ""
+		view.Punch, err = a.buildPunch(ctx, link)
+		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
@@ -283,11 +305,19 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	work, err := a.store.CrewWorkForTrade(ctx, assignment.CaseID, assignment.Trade)
+	if err != nil {
+		return nil, err
+	}
+	punchItems, err := a.sharePunchItems(ctx, store.PunchScope{CaseID: assignment.CaseID, Trade: assignment.Trade})
+	if err != nil {
+		return nil, err
+	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
-		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
-		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule),
+		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
+		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 	}, nil
 }
 
@@ -353,6 +383,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.ClientTodos = 0
 	summary.OverdueClientTodos = 0
 	summary.OpenClientRequests = 0
+	summary.BillingReady = 0
 	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -389,9 +420,40 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: payments, DesignFees: designFees, Advances: advances})
-	return shareProgress{Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
+	careGuides, err := a.caseCareGuides(ctx, c, warrantyItems, schedule)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	triggered, err := a.store.WithMilestoneTriggers(ctx, caseID, slices.Clone(payments))
+	if err != nil {
+		return shareProgress{}, err
+	}
+	quote, err := a.confirmedQuoteForClient(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: triggered, DesignFees: designFees, Advances: advances,
+		StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()})
+	return shareProgress{Quote: quote, CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems)}, nil
+}
+
+func (a *api) caseCareGuides(ctx context.Context, c store.Case, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) ([]store.CareGuide, error) {
+	if c.Warranty == nil {
+		return []store.CareGuide{}, nil
+	}
+	guides, err := a.store.ListCareGuides(ctx)
+	if err != nil {
+		return nil, err
+	}
+	trades := make([]string, 0, len(warrantyItems)+len(schedule))
+	for _, item := range warrantyItems {
+		trades = append(trades, item.Trade)
+	}
+	for _, item := range schedule {
+		trades = append(trades, item.Trade)
+	}
+	return store.CareGuidesForTrades(guides, trades), nil
 }
 
 func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {
@@ -498,7 +560,7 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	photo, err := a.store.GetPhoto(r.Context(), id)
-	if err != nil || !photoVisible(link, photo) {
+	if err != nil || !a.sharePhotoVisible(r.Context(), link, photo) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到照片")
 		return
 	}
@@ -508,6 +570,9 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	if photo.CaseID != link.CaseID || photo.ExpenseID != nil {
 		return false
+	}
+	if photo.TransferMilestoneID != nil {
+		return link.Kind == store.SharePayment && *photo.TransferMilestoneID == link.TargetID
 	}
 	switch link.Kind {
 	case store.ShareChangeOrder:

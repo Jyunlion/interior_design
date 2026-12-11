@@ -11,21 +11,28 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
-import ShareActions from '../components/ShareActions.tsx'
+import SentShareCard from '../components/SentShareCard.tsx'
+import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import WithdrawSent from '../components/WithdrawSent.tsx'
+import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
-import { formatDateTime, formatMoney, formatShortDateTime } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
+import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
+import { useStudioGate } from '../lib/useStudioGate.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
 function ChangeOrderPage() {
   const params = useParams()
   const navigate = useNavigate()
+  const studioGate = useStudioGate('contact')
   const location = useLocation()
   const [lineDraft] = useState(() => (params.orderId ? null : readChangeOrderDraft(location.state)))
   const [photosPending, setPhotosPending] = useState(0)
@@ -45,6 +52,7 @@ function ChangeOrderPage() {
   const [replyDays, setReplyDays] = useState(restored?.replyDays ?? 0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
 
   useEffect(() => {
     if (orderId === null) {
@@ -167,12 +175,16 @@ function ChangeOrderPage() {
     ? ''
     : origin
       ? convertedRequestMessage(caseData?.clientName ?? '', origin, order)
-      : `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」變更單 #${order.number}「${order.title}」金額 ${formatMoney(order.total)}，請${order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''}點連結確認是否同意：`
+      : changeOrderMessage(caseData ?? { name: '', clientName: '' }, order)
+  const awaitingClient = order?.status === 'sent' && order.shareToken !== ''
 
   return (
     <main className="page page--with-bar">
       <PageHeader title={order ? `變更單 #${order.number}` : '新增變更單'} backTo={backTo} />
-      {order && (
+      {order && awaitingClient && (
+        <SentShareCard token={order.shareToken} message={message} opened={openedLabel(findOpen('change_order', order.id))} />
+      )}
+      {order && !awaitingClient && (
         <p className="row">
           <StatusBadge status={order.status} />
           {order.decidedBy && (
@@ -186,8 +198,7 @@ function ChangeOrderPage() {
       )}
       {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}
       {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
-      <ErrorText message={error} />
-      {notice && <p className="notice">{notice}</p>}
+      <ErrorText message={error} reveal />
       {restored && orderId === null && (
         <div className="notice notice--action">
           <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。</span>
@@ -242,7 +253,7 @@ function ChangeOrderPage() {
             {order.reason && <p className="pre-wrap">{order.reason}</p>}
             {order.extraDays > 0 && <p>工期增加 {order.extraDays} 天</p>}
             {order.status === 'sent' && order.replyBy && <p className="muted">請業主於 {formatDay(order.replyBy)}前回覆</p>}
-            <ItemsTable items={order.items} total={order.total} />
+            <ItemsTable items={order.items} total={order.total} change />
             <div className="photo-grid">
               {order.photoIds.map((id) => (
                 <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
@@ -256,8 +267,9 @@ function ChangeOrderPage() {
       {(editable || order) && (
         <QuoteMargin drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
       )}
-      {order?.status === 'sent' && order.shareToken && <ShareActions token={order.shareToken} message={message} />}
-      <ActionBar>
+      {editable && <StudioGateNotice gate={studioGate} />}
+      {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
+      <ActionBar status={notice}>
         <span className="action-bar__total">
           淨額
           <Money amount={total} />
@@ -267,15 +279,15 @@ function ChangeOrderPage() {
             <button type="button" className="button button--secondary" disabled={photosPending > 0} onClick={save}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={send}>
+            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={() => studioGate.guard(() => void send())}>
               送給業主簽認
             </button>
           </>
         )}
-        {order?.status === 'sent' && (
-          <button type="button" className="button button--secondary" onClick={withdraw}>
-            撤回修改
-          </button>
+        {order && awaitingClient && (
+          <a className="button button--line" href={lineShareUrl(messageWithLink(message, order.shareToken))} target="_blank" rel="noreferrer">
+            傳到 LINE
+          </a>
         )}
       </ActionBar>
     </main>

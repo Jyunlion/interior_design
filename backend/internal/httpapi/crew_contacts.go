@@ -8,12 +8,16 @@ import (
 
 func (a *api) registerCrewContacts(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/crew-contacts":         a.listCrewContacts,
-		"POST /api/crew-contacts":        a.createCrewContact,
-		"POST /api/crew-contacts/import": a.importCrewContacts,
-		"GET /api/crew-contacts/{id}":    a.getCrewContact,
-		"PUT /api/crew-contacts/{id}":    a.updateCrewContact,
-		"DELETE /api/crew-contacts/{id}": a.deleteCrewContact,
+		"GET /api/crew-contacts":               a.listCrewContacts,
+		"POST /api/crew-contacts":              a.createCrewContact,
+		"POST /api/crew-contacts/import":       a.importCrewContacts,
+		"GET /api/crew-contacts/{id}":          a.getCrewContact,
+		"PUT /api/crew-contacts/{id}":          a.updateCrewContact,
+		"DELETE /api/crew-contacts/{id}":       a.deleteCrewContact,
+		"POST /api/crew-contacts/{id}/aliases": a.addCrewAlias,
+
+		"POST /api/crew-contacts/{id}/statement-link":   a.rotateCrewStatementLink,
+		"DELETE /api/crew-contacts/{id}/statement-link": a.revokeCrewStatementLink,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -71,4 +75,17 @@ func (a *api) deleteCrewContact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) addCrewAlias(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewAliasInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	contact, err := a.store.AddCrewAlias(r.Context(), id, input)
+	respond(w, http.StatusOK, contact, err)
 }

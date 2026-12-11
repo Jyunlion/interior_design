@@ -20,6 +20,9 @@ const (
 	ShareMeeting     ShareKind = "meeting"
 	ShareCrew        ShareKind = "crew"
 	ShareSettlement  ShareKind = "settlement"
+	SharePunch       ShareKind = "punch"
+
+	ShareCrewStatement ShareKind = "crew_statement"
 )
 
 type ShareLink struct {
@@ -82,10 +85,11 @@ func activeShareToken(ctx context.Context, q interface {
 	return token
 }
 
-func activeShareTokensForCase(ctx context.Context, q queryer, kind ShareKind, caseID int64) (map[int64]string, error) {
+func activeShareTokensForCase(ctx context.Context, q queryer, kind ShareKind, scope caseScope) (map[int64]string, error) {
+	where, args := scope.filter("case_id")
 	rows, err := q.QueryContext(ctx,
-		`SELECT target_id, token FROM share_links WHERE case_id = ? AND kind = ? AND revoked_at IS NULL ORDER BY created_at`,
-		caseID, kind)
+		`SELECT target_id, token FROM share_links WHERE `+where+` AND kind = ? AND revoked_at IS NULL ORDER BY created_at`,
+		append(args, kind)...)
 	if err != nil {
 		return nil, fmt.Errorf("active share tokens: %w", err)
 	}
@@ -121,6 +125,16 @@ func (s *Store) ResolveShareLink(ctx context.Context, token string) (ShareLink, 
 		return ShareLink{}, notFoundIfNoRows(err)
 	}
 	return link, nil
+}
+
+const revokedWithdrawn = "withdrawn"
+
+func (s *Store) WithdrawnShareLink(ctx context.Context, token string) bool {
+	var withdrawn bool
+	err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM share_links WHERE token = ? AND kind = ? AND revoked_at IS NOT NULL AND revoked_reason = ?)`,
+		token, SharePayment, revokedWithdrawn).Scan(&withdrawn)
+	return err == nil && withdrawn
 }
 
 func (s *Store) RevokeShareLink(ctx context.Context, token string) error {

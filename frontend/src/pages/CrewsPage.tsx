@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewContact, CrewContactInput } from '../api/types.ts'
+import type { CrewContact, CrewContactInput, CrewPayeeSuggestion } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CopyLineId from '../components/CopyLineId.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { contactsByTrade, matchesContact, pastDay, telHref } from '../lib/crews.ts'
+import { contactsByTrade, importNotice, matchesContact, pastDay, telHref } from '../lib/crews.ts'
 import { todayInTaipei } from '../lib/format.ts'
 
 function CrewsPage() {
@@ -16,6 +16,8 @@ function CrewsPage() {
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
   const [notice, setNotice] = useState('')
+  const [candidates, setCandidates] = useState<CrewPayeeSuggestion[]>([])
+  const [addingPayee, setAddingPayee] = useState('')
   const [error, setError] = useState('')
 
   function load() {
@@ -45,13 +47,27 @@ function CrewsPage() {
     setImporting(true)
     try {
       const result = await api.importCrewContacts()
-      setNotice(result.imported > 0 ? `已從排程匯入 ${result.imported} 位師傅` : '排程裡的師傅都已經在通訊錄了')
+      setNotice(importNotice(result.imported, result.payeeCandidates.length))
+      setCandidates(result.payeeCandidates)
       setError('')
       load()
     } catch (failure) {
       setError(errorMessage(failure))
     }
     setImporting(false)
+  }
+
+  async function addPayee(candidate: CrewPayeeSuggestion) {
+    setAddingPayee(candidate.payee)
+    try {
+      await api.createCrewContact({ name: candidate.payee, trades: candidate.trades, phone: '', lineId: '', note: '', aliases: [] })
+      setCandidates((current) => current.filter((entry) => entry.payee !== candidate.payee))
+      setError('')
+      load()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+    setAddingPayee('')
   }
 
   const groups = contactsByTrade((contacts ?? []).filter((contact) => matchesContact(contact, query)))
@@ -73,14 +89,41 @@ function CrewsPage() {
       ) : (
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" disabled={importing} onClick={importFromSchedule}>
-            從排程匯入
+            匯入師傅
           </button>
           <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
             ＋ 新增師傅
           </button>
         </div>
       )}
-      {contacts?.length === 0 && !adding && <p className="empty">通訊錄還是空的。新增常配合的師傅，或按「從排程匯入」把排過的師傅一次帶進來。</p>}
+      {candidates.length > 0 && (
+        <section className="card stack" aria-label="支出裡的付款對象">
+          <h2 className="section-title">
+            支出裡的付款對象 <span className="muted">還沒在通訊錄</span>
+          </h2>
+          <p className="hint">建材行或不是師傅的就略過；如果其實是通訊錄裡某位師傅的另一個叫法，到那位師傅的頁面設為別名。</p>
+          <ul className="group">
+            {candidates.map((candidate) => (
+              <li key={candidate.payee} className="group__item row">
+                <span className="group__main">
+                  <span className="group__title">{candidate.payee}</span>
+                  <span className="muted">{[`${candidate.count} 筆支出`, candidate.trades.join('、')].filter(Boolean).join('・')}</span>
+                </span>
+                <button
+                  type="button"
+                  className="button button--secondary button--small"
+                  disabled={addingPayee !== ''}
+                  aria-label={`把${candidate.payee}加入通訊錄`}
+                  onClick={() => addPayee(candidate)}
+                >
+                  加入
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {contacts?.length === 0 && !adding && <p className="empty">通訊錄還是空的。新增常配合的師傅，或按「匯入師傅」把排過工、付過款的師傅一次帶進來。</p>}
       {contacts && contacts.length > 0 && groups.length === 0 && <p className="empty">找不到「{query.trim()}」。</p>}
       {groups.map((group) => (
         <section key={group.trade} className="stack" aria-label={group.trade}>

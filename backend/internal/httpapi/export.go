@@ -1,8 +1,13 @@
 package httpapi
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"iter"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -10,74 +15,175 @@ import (
 )
 
 type caseExport struct {
-	ExportedAt     time.Time                `json:"exportedAt"`
-	Case           store.CaseWithSummary    `json:"case"`
-	Quotes         []store.Quote            `json:"quotes"`
-	ChangeOrders   []store.ChangeOrder      `json:"changeOrders"`
-	Payments       []store.PaymentMilestone `json:"payments"`
-	SiteLogs       []store.SiteLog          `json:"siteLogs"`
-	Selections     []store.Selection        `json:"selections"`
-	Expenses       []store.Expense          `json:"expenses"`
-	PunchItems     []store.PunchItem        `json:"punchItems"`
-	Schedule       []store.CrewAssignment   `json:"schedule"`
-	Todos          []store.Todo             `json:"todos"`
-	FinishChanges  []store.FinishChange     `json:"finishChanges"`
-	Signatures     []store.Signature        `json:"signatures"`
-	Repairs        []store.RepairRequest    `json:"repairs"`
-	Documents      []store.CaseDocument     `json:"documents"`
-	Meetings       []store.MeetingNote      `json:"meetings"`
-	DesignFees     []store.PaymentMilestone `json:"designFees"`
-	WarrantyItems  []store.WarrantyItem     `json:"warrantyItems"`
-	ClientRequests []store.ClientRequest    `json:"clientRequests"`
-	Settlements    []store.SettlementRecord `json:"settlements"`
-}
-
-type fullExport struct {
-	ExportedAt time.Time           `json:"exportedAt"`
-	Studio     store.Studio        `json:"studio"`
-	Catalog    []store.CatalogItem `json:"catalog"`
-	Cases      []caseExport        `json:"cases"`
+	ExportedAt time.Time             `json:"exportedAt"`
+	Case       store.CaseWithSummary `json:"case"`
+	store.CaseRecords
 }
 
 func (a *api) exportAll(w http.ResponseWriter, r *http.Request) {
-	export, err := a.buildFullExport(r.Context())
+	exportedAt := a.store.Now()
+	response := &lazyExportResponse{w: w, fileName: "interior-design-backup-" + exportedAt.In(taipei).Format("20060102") + ".json"}
+	err := a.writeFullExport(r.Context(), response, exportedAt)
+	if err == nil {
+		err = response.flush()
+	}
 	if err != nil {
-		writeStoreError(w, err)
-		return
+		if !response.started {
+			writeStoreError(w, err)
+			return
+		}
+		slog.Error("stream full export", "error", err)
+		panic(http.ErrAbortHandler)
 	}
 	if err := a.store.RecordBackup(r.Context()); err != nil {
-		writeStoreError(w, err)
-		return
+		slog.Error("record backup", "error", err)
 	}
-	fileName := "interior-design-backup-" + export.ExportedAt.In(taipei).Format("20060102") + ".json"
-	w.Header().Set("Content-Disposition", `attachment; filename="`+fileName+`"`)
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, export)
 }
 
-func (a *api) buildFullExport(ctx context.Context) (fullExport, error) {
-	export := fullExport{ExportedAt: a.store.Now(), Cases: []caseExport{}}
-	var err error
-	if export.Studio, err = a.store.GetStudio(ctx); err != nil {
-		return export, err
+type lazyExportResponse struct {
+	w        http.ResponseWriter
+	fileName string
+	buffered *bufio.Writer
+	started  bool
+}
+
+func (l *lazyExportResponse) Write(p []byte) (int, error) {
+	if !l.started {
+		l.started = true
+		l.w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		l.w.Header().Set("Content-Disposition", `attachment; filename="`+l.fileName+`"`)
+		l.w.Header().Set("Cache-Control", "no-store")
+		l.w.WriteHeader(http.StatusOK)
+		l.buffered = bufio.NewWriterSize(l.w, 64<<10)
 	}
-	if export.Catalog, err = a.store.ListCatalog(ctx, ""); err != nil {
-		return export, err
+	return l.buffered.Write(p)
+}
+
+func (l *lazyExportResponse) flush() error {
+	if l.buffered == nil {
+		return nil
 	}
-	for _, archived := range []bool{false, true} {
-		cases, err := a.store.ListCases(ctx, archived)
-		if err != nil {
-			return export, err
+	return l.buffered.Flush()
+}
+
+func (a *api) writeFullExport(ctx context.Context, w io.Writer, exportedAt time.Time) error {
+	return a.store.ReadSnapshot(ctx, func(snapshot *store.Store) error {
+		return streamFullExport(ctx, snapshot, w, exportedAt)
+	})
+}
+
+func streamFullExport(ctx context.Context, snapshot *store.Store, w io.Writer, exportedAt time.Time) error {
+	studio, err := snapshot.GetStudio(ctx)
+	if err != nil {
+		return err
+	}
+	out := &jsonStream{w: w}
+	out.key("{", "exportedAt", exportedAt)
+	out.key(",", "studio", studio)
+	if err := out.section("catalog", func() (any, error) { return snapshot.ListCatalog(ctx, "") }); err != nil {
+		return err
+	}
+	if err := out.section("quoteBundles", func() (any, error) { return snapshot.ListQuoteBundles(ctx) }); err != nil {
+		return err
+	}
+	if err := out.section("careGuides", func() (any, error) { return snapshot.ListCareGuides(ctx) }); err != nil {
+		return err
+	}
+	if err := streamCaseExports(ctx, snapshot, out, exportedAt); err != nil {
+		return err
+	}
+	if err := streamTables(ctx, snapshot, out); err != nil {
+		return err
+	}
+	out.raw("}\n")
+	return out.err
+}
+
+func streamCaseExports(ctx context.Context, snapshot *store.Store, out *jsonStream, exportedAt time.Time) error {
+	out.raw(`,"cases":[`)
+	first := true
+	err := snapshot.EachCaseExport(ctx, func(c store.CaseWithSummary, records store.CaseRecords) error {
+		if !first {
+			out.raw(",")
 		}
-		for _, c := range cases {
-			one, err := a.buildCaseExport(ctx, c.ID)
+		first = false
+		out.value(caseExport{ExportedAt: exportedAt, Case: c, CaseRecords: records})
+		return out.err
+	})
+	if err != nil {
+		return err
+	}
+	out.raw("]")
+	return out.err
+}
+
+func streamTables(ctx context.Context, snapshot *store.Store, out *jsonStream) error {
+	out.raw(`,"tables":{`)
+	separator := ""
+	err := snapshot.EachTableDump(ctx, func(name string, rows iter.Seq2[json.RawMessage, error]) error {
+		out.raw(separator)
+		separator = ","
+		out.value(name)
+		out.raw(":[")
+		rowSeparator := ""
+		for row, err := range rows {
 			if err != nil {
-				return export, err
+				return err
 			}
-			export.Cases = append(export.Cases, one)
+			out.raw(rowSeparator)
+			rowSeparator = ","
+			out.value(row)
+			if out.err != nil {
+				return out.err
+			}
 		}
+		out.raw("]")
+		return out.err
+	})
+	if err != nil {
+		return err
 	}
-	return export, nil
+	out.raw("}")
+	return out.err
+}
+
+type jsonStream struct {
+	w   io.Writer
+	err error
+}
+
+func (s *jsonStream) raw(text string) {
+	if s.err == nil {
+		_, s.err = io.WriteString(s.w, text)
+	}
+}
+
+func (s *jsonStream) value(v any) {
+	if s.err != nil {
+		return
+	}
+	data, err := json.Marshal(v)
+	if err != nil {
+		s.err = fmt.Errorf("encode export: %w", err)
+		return
+	}
+	_, s.err = s.w.Write(data)
+}
+
+func (s *jsonStream) key(separator, name string, v any) {
+	s.raw(separator)
+	s.value(name)
+	s.raw(":")
+	s.value(v)
+}
+
+func (s *jsonStream) section(name string, load func() (any, error)) error {
+	v, err := load()
+	if err != nil {
+		return err
+	}
+	s.key(",", name, v)
+	return s.err
 }
 
 func (a *api) exportCase(w http.ResponseWriter, r *http.Request) {
@@ -98,63 +204,18 @@ func (a *api) exportCase(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) buildCaseExport(ctx context.Context, id int64) (caseExport, error) {
 	var export caseExport
-	var err error
-	if export.Case, err = a.store.GetCaseWithSummary(ctx, id); err != nil {
-		return export, err
-	}
-	export.ExportedAt = a.store.Now()
-	if export.Quotes, err = a.store.ListQuotes(ctx, id); err != nil {
-		return export, err
-	}
-	if export.ChangeOrders, err = a.store.ListChangeOrders(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Payments, err = a.store.ListPayments(ctx, id); err != nil {
-		return export, err
-	}
-	if export.SiteLogs, err = a.store.ListSiteLogs(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Expenses, err = a.store.ListExpenses(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Selections, err = a.store.ListSelections(ctx, id); err != nil {
-		return export, err
-	}
-	if export.PunchItems, err = a.store.ListPunchItems(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Schedule, err = a.store.ListCaseSchedule(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Todos, err = a.store.ListTodos(ctx, id); err != nil {
-		return export, err
-	}
-	if export.FinishChanges, err = a.store.ListFinishChanges(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Signatures, err = a.store.ListCaseSignatures(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Repairs, err = a.store.ListRepairs(ctx, id); err != nil {
-		return export, err
-	}
-	if export.ClientRequests, err = a.store.ListClientRequests(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Documents, err = a.store.ListDocuments(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Meetings, err = a.store.ListMeetings(ctx, id); err != nil {
-		return export, err
-	}
-	if export.DesignFees, err = a.store.ListDesignFees(ctx, id); err != nil {
-		return export, err
-	}
-	if export.WarrantyItems, err = a.store.ListWarrantyItems(ctx, id); err != nil {
-		return export, err
-	}
-	export.Settlements, err = a.store.ListSettlements(ctx, id)
+	err := a.store.ReadSnapshot(ctx, func(snapshot *store.Store) error {
+		summary, err := snapshot.GetCaseWithSummary(ctx, id)
+		if err != nil {
+			return err
+		}
+		records, err := snapshot.CaseRecords(ctx, summary.Case)
+		if err != nil {
+			return err
+		}
+		export = caseExport{ExportedAt: snapshot.Now(), Case: summary, CaseRecords: records}
+		return nil
+	})
 	return export, err
 }
 

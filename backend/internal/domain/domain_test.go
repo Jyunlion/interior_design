@@ -99,3 +99,36 @@ func TestStatusOfPayment(t *testing.T) {
 		})
 	}
 }
+
+func TestPaymentDueOnIsSevenTaipeiDaysAfterRequest(t *testing.T) {
+	lateEvening := time.Date(2026, 12, 10, 17, 30, 0, 0, time.UTC)
+	if got := PaymentDueOn(lateEvening).Format(time.DateOnly); got != "2026-12-18" {
+		t.Fatalf("due on %s, want 2026-12-18", got)
+	}
+}
+
+func TestStatusOfMilestoneWithPartialPayment(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	recent := now.Add(-48 * time.Hour)
+	old := now.Add(-8 * 24 * time.Hour)
+	paid := now.Add(-time.Hour)
+	cases := []struct {
+		name       string
+		requested  *time.Time
+		paid       *time.Time
+		paidAmount int64
+		want       PaymentStatus
+	}{
+		{"requested nothing paid", &recent, nil, 0, PaymentRequested},
+		{"requested part paid", &recent, nil, 30000, PaymentPartial},
+		{"overdue part paid stays overdue", &old, nil, 30000, PaymentOverdue},
+		{"closed", &old, &paid, 30000, PaymentPaid},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := StatusOfMilestone(tc.requested, tc.paid, tc.paidAmount, now); got != tc.want {
+				t.Fatalf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}

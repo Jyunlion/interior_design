@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { RepairRequest, ShareView } from '../../api/types.ts'
+import { useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -19,7 +20,7 @@ type RepairSectionProps = {
 function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: (view: ShareView) => void; onCancel: () => void }) {
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
-  const [name, setName] = useState('')
+  const [name, setName, rememberName] = useSignerName()
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -37,6 +38,7 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
     }
     setBusy(true)
     try {
+      rememberName(name)
       onUpdated(
         await api.reportRepair(token, {
           location: location.trim(),

@@ -32,6 +32,7 @@ type CrewAssignment struct {
 	DoneAt      *time.Time             `json:"doneAt"`
 	DoneBy      string                 `json:"doneBy"`
 	DoneNote    string                 `json:"doneNote"`
+	Unfinished  []CrewUnfinishedItem   `json:"unfinished"`
 	PhotoIDs    []int64                `json:"photoIds"`
 	Reschedule  *CrewRescheduleRequest `json:"reschedule"`
 	CrewAssignmentInput
@@ -42,7 +43,7 @@ const (
 	maxCrewNoteRune = 500
 )
 
-const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note,
+const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note, a.done_unfinished,
 	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason`
 
 const maxScheduleRangeDays = 62
@@ -73,9 +74,13 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var a CrewAssignment
 	var confirmedAt, doneAt, rescheduleAt sql.NullString
 	var reschedule CrewRescheduleRequest
+	var unfinished string
 	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
-		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote,
+		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
 		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason)
+	if err == nil {
+		a.Unfinished, err = decodeUnfinished(unfinished)
+	}
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
 	if requestedAt := parseTime(rescheduleAt); requestedAt != nil {
@@ -112,18 +117,24 @@ func (s *Store) ListCaseSchedule(ctx context.Context, caseID int64) ([]CrewAssig
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	assignments, err := s.queryCrewAssignments(ctx, `a.case_id = ?`, caseID)
+	assignments, err := s.listCaseSchedules(ctx, oneCase(caseID))
+	return assignments.of(caseID), err
+}
+
+func (s *Store) listCaseSchedules(ctx context.Context, scope caseScope) (byCase[CrewAssignment], error) {
+	where, args := scope.filter("a.case_id")
+	assignments, err := s.queryCrewAssignments(ctx, where, args...)
 	if err != nil {
 		return nil, err
 	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrew, caseID)
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrew, scope)
 	if err != nil {
 		return nil, err
 	}
 	for i := range assignments {
 		assignments[i].PhotoIDs = nonNilIDs(photos[assignments[i].ID])
 	}
-	return assignments, nil
+	return groupByCase(assignments, func(a CrewAssignment) int64 { return a.CaseID }), nil
 }
 
 func (s *Store) ListScheduleBetween(ctx context.Context, from, to string) ([]CrewAssignment, error) {
@@ -263,7 +274,7 @@ func (s *Store) SaveCrewPhoto(ctx context.Context, assignment CrewAssignment, co
 	if count >= MaxCrewPhotos {
 		return Photo{}, fmt.Errorf("%w: too many crew photos", ErrWrongState)
 	}
-	photo, err := s.savePhoto(ctx, assignment.CaseID, contentType, data, false)
+	photo, err := s.savePhoto(ctx, assignment.CaseID, contentType, data, photoOrigin{})
 	if err != nil {
 		return Photo{}, err
 	}
@@ -275,9 +286,10 @@ func (s *Store) SaveCrewPhoto(ctx context.Context, assignment CrewAssignment, co
 }
 
 type CrewDoneInput struct {
-	Name     string  `json:"name"`
-	Note     string  `json:"note"`
-	PhotoIDs []int64 `json:"photoIds"`
+	Name               string   `json:"name"`
+	Note               string   `json:"note"`
+	PhotoIDs           []int64  `json:"photoIds"`
+	UnfinishedItemKeys []string `json:"unfinishedItemKeys"`
 }
 
 func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInput) (CrewAssignment, error) {
@@ -289,7 +301,11 @@ func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInpu
 	if utf8.RuneCountInString(note) > maxCrewNoteRune {
 		return CrewAssignment{}, fmt.Errorf("%w: note is too long", ErrInvalid)
 	}
-	err := s.inTx(ctx, func(tx *Tx) error {
+	unfinished, err := s.unfinishedCrewWork(ctx, id, input.UnfinishedItemKeys)
+	if err != nil {
+		return CrewAssignment{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT id FROM photos WHERE crew_assignment_id = ?`, id)
 		if err != nil {
 			return fmt.Errorf("list crew photos: %w", err)
@@ -316,8 +332,8 @@ func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInpu
 		now := s.timestamp()
 		var caseID int64
 		err = tx.QueryRowContext(ctx,
-			`UPDATE crew_assignments SET done_at = ?, done_by = ?, done_note = ? WHERE id = ? RETURNING case_id`,
-			now, truncateRunes(name, 40), note, id).Scan(&caseID)
+			`UPDATE crew_assignments SET done_at = ?, done_by = ?, done_note = ?, done_unfinished = ? WHERE id = ? RETURNING case_id`,
+			now, truncateRunes(name, 40), note, unfinished, id).Scan(&caseID)
 		if err != nil {
 			return notFoundIfNoRows(err)
 		}

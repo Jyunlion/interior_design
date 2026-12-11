@@ -17,7 +17,7 @@ func TestCaseListSummaryMatchesDetail(t *testing.T) {
 	tc.approvedChangeOrder(caseID, "加做書櫃", 1000, 12000)
 	milestones := tc.setMilestones(caseID, 60000, 52000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", milestones[0].ID), nil, http.StatusOK, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[1].ID), markPaidRequest{PaidAmount: 52000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[1].ID), store.PaymentInput{PaidAmount: 52000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
 	var pending store.ChangeOrder

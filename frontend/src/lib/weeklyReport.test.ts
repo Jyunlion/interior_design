@@ -9,7 +9,7 @@ function log(id: number, logDate: string, summary: string, concealedWork = false
 }
 
 function assignment(id: number, trade: string, startsOn: string, endsOn: string): CrewAssignment {
-  return { id, caseId: 1, caseName: '王宅', caseAddress: '', siteRules: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule: null }
+  return { id, caseId: 1, caseName: '王宅', caseAddress: '', siteRules: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null }
 }
 
 describe('logsThisWeek', () => {
@@ -84,6 +84,17 @@ describe('todoSection', () => {
       '・第 2 期 NT$ 300,000（付款期限 12/8（二）已過）',
       '・選材確認（2 項待選）',
       '・會議紀錄 2026-12-01 廚房討論，請確認',
+    ])
+  })
+
+  it('asks only for what a transfer report leaves unpaid', () => {
+    expect(todoSection([todo('payment', '第 1 期', { amount: 98700, dueOn: '2026-12-18', transferReported: true, reportedAmount: 50000 })])).toEqual([
+      '待您處理（1 項）：',
+      '・第 1 期 尚差 NT$ 48,700（已回報匯款 NT$ 50,000 等待確認），請於 12/18（五）前付款',
+    ])
+    expect(todoSection([todo('payment', '第 1 期', { amount: 98700, dueOn: '2026-12-18', transferReported: true, reportedAmount: 98700 })])).toEqual([
+      '待您處理（1 項）：',
+      '・第 1 期 已回報匯款 NT$ 98,700，等待設計師確認',
     ])
   })
 

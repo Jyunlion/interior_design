@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
-	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 //go:embed schema.sql
@@ -24,7 +23,7 @@ var (
 )
 
 type Store struct {
-	db     *DB
+	db     conn
 	now    func() time.Time
 	photos blob.Store
 }
@@ -33,7 +32,7 @@ func Open(ctx context.Context, databaseURL string, photos blob.Store) (*Store, e
 	if databaseURL == "" {
 		return nil, errors.New("database URL is required")
 	}
-	sqlDB, err := sql.Open("pgx", databaseURL)
+	sqlDB, err := sql.Open("pgx", withQueryCounting(databaseURL))
 	if err != nil {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}
@@ -91,6 +90,21 @@ func randomToken() (string, error) {
 		return "", fmt.Errorf("random token: %w", err)
 	}
 	return base64.RawURLEncoding.EncodeToString(buf), nil
+}
+
+func (s *Store) ReadSnapshot(ctx context.Context, read func(*Store) error) error {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return fmt.Errorf("begin read snapshot: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := read(&Store{db: snapshotConn{Tx: tx}, now: s.now, photos: s.photos}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("end read snapshot: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) inTx(ctx context.Context, fn func(*Tx) error) error {

@@ -13,6 +13,7 @@ const assignment: CrewAssignment = {
   doneAt: null,
   doneBy: '',
   doneNote: '',
+  unfinished: [],
   reschedule: null,
   photoIds: [],
   trade: '水電',
@@ -35,13 +36,13 @@ describe('schedule helpers', () => {
 
   it('writes a LINE message for the crew with date, address and note', () => {
     expect(crewMessage(assignment)).toBe(
-      '阿明您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n地址：台北市信義區松仁路 100 號\n備註：管線重拉\n有問題再跟我說，謝謝！',
+      '阿明師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n地址：台北市信義區松仁路 100 號\n備註：管線重拉\n有問題再跟我說，謝謝！',
     )
     expect(crewMessage({ ...assignment, crewName: '', caseAddress: '', note: '' })).toBe(
       '師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n有問題再跟我說，謝謝！',
     )
     expect(crewMessage({ ...assignment, siteRules: '平日 9:00–17:00 施工\n管理室 02-2700-1234' })).toBe(
-      '阿明您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n地址：台北市信義區松仁路 100 號\n工地須知：\n平日 9:00–17:00 施工\n管理室 02-2700-1234\n備註：管線重拉\n有問題再跟我說，謝謝！',
+      '阿明師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n地址：台北市信義區松仁路 100 號\n工地須知：\n平日 9:00–17:00 施工\n管理室 02-2700-1234\n備註：管線重拉\n有問題再跟我說，謝謝！',
     )
     expect(crewMessage(assignment, 'https://example.test/s/abc')).toContain('備註：管線重拉\n施工圖和確認進場：https://example.test/s/abc\n有問題')
   })
@@ -78,9 +79,9 @@ describe('crew done reports in site logs', () => {
 
 describe('reschedule replies', () => {
   it('tells the crew the new or kept dates with the link', () => {
-    expect(rescheduleReply(assignment, true, 'https://x/s/t')).toBe('阿明，好，改到 12/11（五）～12/13（日），請再按連結確認：https://x/s/t\n有問題再跟我說，謝謝！')
+    expect(rescheduleReply(assignment, true, 'https://x/s/t')).toBe('阿明師傅您好，好，改到 12/11（五）～12/13（日），請再按連結確認：https://x/s/t\n有問題再跟我說，謝謝！')
     expect(rescheduleReply({ ...assignment, crewName: '' }, false, 'https://x/s/t')).toBe(
-      '師傅，抱歉這次維持原日期 12/11（五）～12/13（日），麻煩照原訂時間進場，請再按連結確認：https://x/s/t\n有問題再跟我說，謝謝！',
+      '師傅您好，抱歉這次維持原日期 12/11（五）～12/13（日），麻煩照原訂時間進場，請再按連結確認：https://x/s/t\n有問題再跟我說，謝謝！',
     )
   })
 })
@@ -90,10 +91,11 @@ describe('next trade notice', () => {
 
   it('tells the next crew the previous trade is done and when to come in', () => {
     expect(nextTradeMessage('王宅', notice, 'https://example.test/s/abc')).toBe(
-      '阿明您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：https://example.test/s/abc',
+      '阿明師傅您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：https://example.test/s/abc',
     )
     expect(nextTradeMessage('王宅', { ...notice, crewName: '', startsOn: '2027-01-05' }, 'L')).toBe(
       '師傅您好，王宅的水電已完工（12/10），您的木作可以照 1/5 進場，詳情與施工圖請看連結：L',
     )
+    expect(nextTradeMessage('王宅', { ...notice, crewName: '大同工程行' }, 'L').startsWith('大同工程行您好，')).toBe(true)
   })
 })

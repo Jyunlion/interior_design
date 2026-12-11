@@ -32,9 +32,9 @@ function stubServer(current: Quote) {
   )
 }
 
-function renderPage() {
+function renderPage(state?: unknown) {
   return render(
-    <MemoryRouter initialEntries={['/quotes/4']}>
+    <MemoryRouter initialEntries={[{ pathname: '/quotes/4', state }]}>
       <Routes>
         <Route path="/quotes/:quoteId" element={<QuotePage />} />
       </Routes>
@@ -74,5 +74,178 @@ describe('QuotePage unsaved edits', () => {
     expect(await screen.findByDisplayValue('另一台裝置改過')).toBeTruthy()
     expect(screen.queryByText(/還沒儲存的修改/)).toBeNull()
     await waitFor(() => expect(localStorage.getItem('quoteDraft:4')).toBeNull())
+  })
+})
+
+describe('QuotePage studio profile reminder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  function stubWithStudio(studio: Record<string, unknown>) {
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          return Promise.resolve(new Response(JSON.stringify({ ...quote, status: 'sent', shareToken: 'tok' }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        const body = url.endsWith('/studio') ? studio : url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? quote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return posts
+  }
+
+  it('points to the studio profile before the first quote goes out and remembers sending anyway', async () => {
+    const posts = stubWithStudio({ name: '', phone: '', lineId: '', bankAccount: '' })
+    const first = renderPage()
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('業主連結會顯示工作室名稱與聯絡方式，你還沒填')
+    expect(screen.getByRole('link', { name: '填工作室資料' })).toHaveAttribute('href', '/studio?return=%2F')
+    expect(posts).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '先不填，照樣傳' }))
+    await waitFor(() => expect(posts).toEqual(['/api/quotes/4/send']))
+    first.unmount()
+
+    renderPage()
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('QuotePage awaiting client confirmation', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const sent: Quote = { ...quote, status: 'sent', shareToken: 'tok123', sentAt: '2026-12-10T03:00:00Z' }
+
+  function stubSent(opens: unknown[]) {
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          return Promise.resolve(new Response(JSON.stringify({ ...sent, status: 'draft', shareToken: '' }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        const body = url.endsWith('/link-opens') ? opens : url.includes('/quotes/') ? sent : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return posts
+  }
+
+  it('puts the LINE share first and shows whether the client opened the link', async () => {
+    stubSent([{ kind: 'quote', targetId: 4, firstOpenedAt: '2026-12-10T05:00:00Z', lastOpenedAt: '2026-12-10T05:00:00Z', openCount: 2 }])
+    renderPage()
+    const card = await screen.findByRole('region', { name: '業主連結' })
+    expect(card).toHaveTextContent('等待業主確認')
+    await waitFor(() => expect(card).toHaveTextContent(/業主 .* 已讀，共開了 2 次/))
+    const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
+    expect(lineLinks).toHaveLength(2)
+    expect(lineLinks[1].closest('.action-bar')).not.toBeNull()
+    expect(decodeURIComponent(lineLinks[1].getAttribute('href') ?? '')).toContain('/s/tok123')
+    expect(screen.getByRole('button', { name: '複製連結' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '撤回修改' }).closest('.action-bar')).toBeNull()
+  })
+
+  it('shows the link was not opened yet', async () => {
+    stubSent([])
+    renderPage()
+    const card = await screen.findByRole('region', { name: '業主連結' })
+    expect(card).toHaveTextContent('業主還沒開啟連結')
+  })
+
+  it('asks before withdrawing and explains the client link stops working', async () => {
+    const posts = stubSent([])
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '撤回修改' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('業主手上的連結會失效')
+    fireEvent.click(screen.getByRole('button', { name: '不撤回' }))
+    expect(posts).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '撤回修改' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    await waitFor(() => expect(posts).toEqual(['/api/quotes/4/withdraw']))
+    expect(await screen.findByText('已撤回，舊連結已失效')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: '業主連結' })).toBeNull()
+  })
+})
+
+describe('QuotePage copied from another case', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const ceiling = { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 10000 }
+  const cabinet = { trade: '木作', name: '系統櫃', unit: '尺', quantityMilli: 8000 }
+
+  it('asks to check 坪 quantities when the source case had a different area, also after reopening', async () => {
+    const copied: Quote = {
+      ...quote,
+      items: [...quote.items, { ...cabinet, unitPrice: 6000, brandModel: '', note: '', amount: 48000 }],
+      areaCheck: { sourcePing: 28, items: [ceiling, cabinet] },
+    }
+    stubServer(copied)
+    const first = renderPage()
+    expect(await screen.findByText('舊案 28 坪、本案 30 坪，以坪計的 1 項請檢查數量。')).toBeTruthy()
+    first.unmount()
+
+    renderPage()
+    expect(await screen.findByText('舊案 28 坪、本案 30 坪，以坪計的 1 項請檢查數量。')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /天花板.*請檢查數量/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /系統櫃.*請檢查數量/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
+    fireEvent.change(screen.getByLabelText('數量'), { target: { value: '9.3' } })
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+  })
+
+  it('stays quiet once a saved quantity differs from the copied one', async () => {
+    stubServer({
+      ...quote,
+      items: [{ ...ceiling, quantityMilli: 9300, unitPrice: 3000, brandModel: '', note: '', amount: 27900 }],
+      areaCheck: { sourcePing: 28, items: [ceiling] },
+    })
+    renderPage()
+    expect(await screen.findByLabelText(/備註與條款/)).toBeTruthy()
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+  })
+
+  it('says nothing when the areas match or the quote was not copied', async () => {
+    stubServer({ ...quote, areaCheck: { sourcePing: 30, items: [ceiling] } })
+    const first = renderPage()
+    expect(await screen.findByLabelText(/備註與條款/)).toBeTruthy()
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+    first.unmount()
+
+    stubServer(quote)
+    renderPage()
+    expect(await screen.findByLabelText(/備註與條款/)).toBeTruthy()
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+  })
+
+  it('remembers on the server that the designer dismissed the reminder', async () => {
+    const copied = { ...quote, areaCheck: { sourcePing: 28, items: [ceiling] } }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const body = init?.method === 'DELETE' ? { ...copied, areaCheck: null } : url.includes('/quotes/') ? copied : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+      return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '數量沒問題' }))
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/quotes/4/area-check', expect.objectContaining({ method: 'DELETE' })))
   })
 })

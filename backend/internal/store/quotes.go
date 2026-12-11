@@ -20,30 +20,33 @@ const (
 )
 
 type Quote struct {
-	ID          int64          `json:"id"`
-	CaseID      int64          `json:"caseId"`
-	Version     int64          `json:"version"`
-	Status      QuoteStatus    `json:"status"`
-	Subtotal    int64          `json:"subtotal"`
-	Discount    int64          `json:"discount"`
-	Total       int64          `json:"total"`
-	Items       []LineItemView `json:"items"`
-	SentAt      *time.Time     `json:"sentAt"`
-	ConfirmedAt *time.Time     `json:"confirmedAt"`
-	ConfirmedBy string         `json:"confirmedBy"`
-	ShareToken  string         `json:"shareToken"`
-	CreatedAt   time.Time      `json:"createdAt"`
-	Terms       string         `json:"terms"`
-	Signed      bool           `json:"signed"`
+	ID          int64           `json:"id"`
+	CaseID      int64           `json:"caseId"`
+	Version     int64           `json:"version"`
+	Status      QuoteStatus     `json:"status"`
+	Subtotal    int64           `json:"subtotal"`
+	Discount    int64           `json:"discount"`
+	Total       int64           `json:"total"`
+	Items       []LineItemView  `json:"items"`
+	SentAt      *time.Time      `json:"sentAt"`
+	ConfirmedAt *time.Time      `json:"confirmedAt"`
+	ConfirmedBy string          `json:"confirmedBy"`
+	ShareToken  string          `json:"shareToken"`
+	CreatedAt   time.Time       `json:"createdAt"`
+	Terms       string          `json:"terms"`
+	Signed      bool            `json:"signed"`
+	AreaCheck   *QuoteAreaCheck `json:"areaCheck,omitempty"`
 }
 
-var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, ` + signedExpr(SignQuote, "quotes")
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes")
 
 func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
 	var confirmedAt, sentAt sql.NullString
 	var createdAt string
-	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &quote.Signed)
+	var areaPing sql.NullFloat64
+	var areaItems []byte
+	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed)
 	if err != nil {
 		return Quote{}, err
 	}
@@ -51,6 +54,7 @@ func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	quote.SentAt = parseTime(sentAt)
 	quote.CreatedAt = mustParseTime(createdAt)
 	quote.Subtotal = quote.Total + quote.Discount
+	quote.AreaCheck = parseAreaCheck(areaPing, areaItems)
 	return quote, nil
 }
 
@@ -78,26 +82,47 @@ func (s *Store) ListQuotes(ctx context.Context, caseID int64) ([]Quote, error) {
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM quotes WHERE case_id = ? ORDER BY version DESC`, caseID)
-	if err != nil {
-		return nil, fmt.Errorf("list quotes: %w", err)
-	}
-	ids, err := collectIDs(rows)
+	quotes, err := s.listQuotes(ctx, oneCase(caseID))
+	return quotes.of(caseID), err
+}
+
+func (s *Store) listQuotes(ctx context.Context, scope caseScope) (byCase[Quote], error) {
+	items, err := loadItemsForCase(ctx, s.db, ownerQuote, "quotes", scope)
 	if err != nil {
 		return nil, err
 	}
-	quotes := make([]Quote, 0, len(ids))
-	for _, id := range ids {
-		quote, err := s.loadQuote(ctx, id)
+	tokens, err := activeShareTokensForCase(ctx, s.db, ShareQuote, scope)
+	if err != nil {
+		return nil, err
+	}
+	where, args := scope.filter("case_id")
+	rows, err := s.db.QueryContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE `+where+` ORDER BY version DESC`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list quotes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	quotes := byCase[Quote]{}
+	for rows.Next() {
+		quote, err := scanQuote(rows)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan quote: %w", err)
 		}
-		quotes = append(quotes, quote)
+		quote.Items = viewItems(items[quote.ID])
+		if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
+			quote.ShareToken = tokens[quote.ID]
+		}
+		quotes.add(quote.CaseID, quote)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate quotes: %w", err)
 	}
 	return quotes, nil
 }
 
-func (s *Store) CreateQuote(ctx context.Context, caseID, copyFromQuoteID int64) (Quote, error) {
+func (s *Store) CreateQuote(ctx context.Context, caseID int64, source QuoteCopy) (Quote, error) {
+	if source.WithApprovedChanges && source.FromQuoteID == 0 {
+		return Quote{}, fmt.Errorf("%w: approved changes need a source quote", ErrInvalid)
+	}
 	var id int64
 	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
@@ -119,15 +144,15 @@ func (s *Store) CreateQuote(ctx context.Context, caseID, copyFromQuoteID int64) 
 			return fmt.Errorf("latest quote: %w", err)
 		}
 		now := s.timestamp()
-		items, err := startingItems(ctx, tx, latestID, copyFromQuoteID)
+		items, termsFromQuoteID, err := startingItems(ctx, tx, latestID, source)
 		if err != nil {
 			return err
 		}
-		terms, err := startingTerms(ctx, tx, latestID, copyFromQuoteID)
+		terms, err := startingTerms(ctx, tx, latestID, termsFromQuoteID)
 		if err != nil {
 			return err
 		}
-		discount, err := startingDiscount(ctx, tx, latestID, copyFromQuoteID)
+		discount, err := startingDiscount(ctx, tx, latestID, source.FromQuoteID)
 		if err != nil {
 			return err
 		}
@@ -138,6 +163,13 @@ func (s *Store) CreateQuote(ctx context.Context, caseID, copyFromQuoteID int64) 
 			return fmt.Errorf("insert quote: %w", err)
 		}
 		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
+			return err
+		}
+		areaCheck, err := copiedAreaCheck(ctx, tx, source.FromQuoteID, items)
+		if err != nil {
+			return err
+		}
+		if err := saveAreaCheck(ctx, tx, id, areaCheck); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -327,24 +359,31 @@ func collectIDs(rows *sql.Rows) ([]int64, error) {
 	return ids, rows.Err()
 }
 
-func startingItems(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) ([]domain.LineItem, error) {
-	if copyFromQuoteID == 0 {
+func startingItems(ctx context.Context, tx *Tx, latestID sql.NullInt64, source QuoteCopy) ([]domain.LineItem, int64, error) {
+	if source.FromQuoteID == 0 {
 		if !latestID.Valid {
-			return []domain.LineItem{}, nil
+			return []domain.LineItem{}, 0, nil
 		}
-		return loadItems(ctx, tx, ownerQuote, latestID.Int64)
+		items, err := loadItems(ctx, tx, ownerQuote, latestID.Int64)
+		return items, 0, err
 	}
 	if latestID.Valid {
-		return nil, fmt.Errorf("%w: case already has quotes", ErrWrongState)
+		return nil, 0, fmt.Errorf("%w: case already has quotes", ErrWrongState)
 	}
-	var exists bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM quotes WHERE id = ?)`, copyFromQuoteID).Scan(&exists); err != nil {
-		return nil, fmt.Errorf("find source quote: %w", err)
+	var sourceCaseID int64
+	err := tx.QueryRowContext(ctx, `SELECT case_id FROM quotes WHERE id = ?`, source.FromQuoteID).Scan(&sourceCaseID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, 0, fmt.Errorf("%w: source quote not found", ErrInvalid)
 	}
-	if !exists {
-		return nil, fmt.Errorf("%w: source quote not found", ErrInvalid)
+	if err != nil {
+		return nil, 0, fmt.Errorf("find source quote: %w", err)
 	}
-	return loadItems(ctx, tx, ownerQuote, copyFromQuoteID)
+	if source.WithApprovedChanges {
+		scope, err := loadFinalScope(ctx, tx, sourceCaseID, source.FromQuoteID)
+		return scope.items, scope.quoteID, err
+	}
+	items, err := loadItems(ctx, tx, ownerQuote, source.FromQuoteID)
+	return items, source.FromQuoteID, err
 }
 
 func startingTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {
@@ -377,20 +416,25 @@ type QuoteSource struct {
 	Total     int64       `json:"total"`
 	ItemCount int         `json:"itemCount"`
 	CreatedAt time.Time   `json:"createdAt"`
+
+	ApprovedChangeOrders int   `json:"approvedChangeOrders"`
+	FinalTotal           int64 `json:"finalTotal"`
+	FinalItemCount       int   `json:"finalItemCount"`
 }
 
 const maxQuoteSources = 30
 
 func (s *Store) ListQuoteSources(ctx context.Context, excludeCaseID int64) ([]QuoteSource, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT q.id, q.case_id, c.name, c.area_ping, q.version, q.status, q.total, COUNT(li.id), q.created_at
+		`SELECT q.id, q.case_id, c.name, c.area_ping, q.version, q.status, q.total, COUNT(li.id), q.created_at,
+		   (SELECT COUNT(*) FROM change_orders co WHERE co.case_id = q.case_id AND co.status = ?)
 		 FROM quotes q
 		 JOIN cases c ON c.id = q.case_id
 		 JOIN line_items li ON li.owner_kind = ? AND li.owner_id = q.id
 		 WHERE q.case_id <> ? AND q.version = (SELECT MAX(version) FROM quotes latest WHERE latest.case_id = q.case_id)
 		 GROUP BY q.id, c.id
 		 ORDER BY q.created_at DESC, q.id DESC
-		 LIMIT ?`, ownerQuote, excludeCaseID, maxQuoteSources)
+		 LIMIT ?`, ChangeOrderApproved, ownerQuote, excludeCaseID, maxQuoteSources)
 	if err != nil {
 		return nil, fmt.Errorf("list quote sources: %w", err)
 	}
@@ -400,7 +444,7 @@ func (s *Store) ListQuoteSources(ctx context.Context, excludeCaseID int64) ([]Qu
 		var source QuoteSource
 		var createdAt string
 		if err := rows.Scan(&source.QuoteID, &source.CaseID, &source.CaseName, &source.AreaPing, &source.Version,
-			&source.Status, &source.Total, &source.ItemCount, &createdAt); err != nil {
+			&source.Status, &source.Total, &source.ItemCount, &createdAt, &source.ApprovedChangeOrders); err != nil {
 			return nil, fmt.Errorf("scan quote source: %w", err)
 		}
 		source.CreatedAt = mustParseTime(createdAt)
@@ -409,7 +453,7 @@ func (s *Store) ListQuoteSources(ctx context.Context, excludeCaseID int64) ([]Qu
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate quote sources: %w", err)
 	}
-	return sources, nil
+	return sources, s.addFinalScopes(ctx, sources)
 }
 
 func startingDiscount(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (int64, error) {

@@ -1,0 +1,112 @@
+import { shareProgressSignatureUrl } from '../../api/client.ts'
+import type { ChangeOrder, Quote, ShareView } from '../../api/types.ts'
+import Money from '../Money.tsx'
+import StatusBadge from '../StatusBadge.tsx'
+import { changeAmountText } from '../../lib/clientMessages.ts'
+import { formatDate } from '../../lib/format.ts'
+import { clientDocumentListId, type OpenedDocument } from '../../lib/clientDocuments.ts'
+import ChangeOrderView from './ChangeOrderView.tsx'
+import QuoteView from './QuoteView.tsx'
+
+type Progress = NonNullable<ShareView['progress']>
+
+function contractFor(order: ChangeOrder, summary: Progress['summary']): ShareView['contract'] {
+  if (summary.confirmedQuoteTotal === 0) {
+    return undefined
+  }
+  const other = summary.approvedChangeTotal - (order.status === 'approved' ? order.total : 0)
+  return { quoteTotal: summary.confirmedQuoteTotal, otherApprovedChange: other }
+}
+
+type DocumentListProps = {
+  quote: Quote | null
+  changeOrders: ChangeOrder[]
+  onOpen: (document: OpenedDocument) => void
+}
+
+export function ClientDocumentList({ quote, changeOrders, onOpen }: DocumentListProps) {
+  if (!quote && changeOrders.length === 0) {
+    return null
+  }
+  return (
+    <>
+      <h2 id={clientDocumentListId}>報價與變更紀錄</h2>
+      <ul className="group">
+        {quote && (
+          <li>
+            <button type="button" className="group__link" onClick={() => onOpen({ kind: 'quote' })}>
+              <span className="group__main">
+                <span className="group__title">報價單（第 {quote.version} 版）</span>
+                <span className="muted">{quote.confirmedAt && `${formatDate(quote.confirmedAt)} 確認`}</span>
+              </span>
+              <span className="client-doc__aside">
+                <Money amount={quote.total} />
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </span>
+            </button>
+          </li>
+        )}
+        {changeOrders.map((order) => (
+          <li key={order.id}>
+            <button type="button" className="group__link" onClick={() => onOpen({ kind: 'change', id: order.id })}>
+              <span className="group__main">
+                <span className="group__title">
+                  #{order.number} {order.title}
+                </span>
+                <span>
+                  <StatusBadge status={order.status} />
+                </span>
+              </span>
+              <span className="client-doc__aside">
+                <span className="money">{changeAmountText(order.total)}</span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+type DocumentDetailProps = {
+  token: string
+  progress: Progress
+  opened: OpenedDocument
+  finishOn?: string
+  onClose: () => void
+}
+
+export function ClientDocumentDetail({ token, progress, opened, finishOn, onClose }: DocumentDetailProps) {
+  const order = opened.kind === 'change' ? progress.changeOrders.find((candidate) => candidate.id === opened.id) : undefined
+  const quote = opened.kind === 'quote' ? progress.quote : undefined
+  return (
+    <section className="stack">
+      <button type="button" className="button button--secondary no-print" onClick={onClose}>
+        ‹ 回到施工進度
+      </button>
+      {quote && (
+        <>
+          <h2>報價單</h2>
+          <QuoteView token={token} quote={quote} readOnly signatureSrc={shareProgressSignatureUrl(token, 'quote', quote.id)} onUpdated={() => undefined} />
+        </>
+      )}
+      {order && (
+        <ChangeOrderView
+          token={token}
+          order={order}
+          contract={contractFor(order, progress.summary)}
+          finishOn={finishOn}
+          readOnly
+          signatureSrc={shareProgressSignatureUrl(token, 'change_order', order.id)}
+          onUpdated={() => undefined}
+        />
+      )}
+      {!quote && !order && <p className="empty">找不到這份文件，可能已被設計師撤回。</p>}
+    </section>
+  )
+}

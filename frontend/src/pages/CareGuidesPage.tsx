@@ -1,0 +1,115 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { api, errorMessage } from '../api/client.ts'
+import ActionBar from '../components/ActionBar.tsx'
+import ErrorText from '../components/ErrorText.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import { careGuideDrafts, maxCareGuideTips, parseCareGuides, type CareGuideDraft } from '../lib/careGuides.ts'
+
+function CareGuidesPage() {
+  const [drafts, setDrafts] = useState<CareGuideDraft[] | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    api
+      .listCareGuides()
+      .then((guides) => setDrafts(careGuideDrafts(guides)))
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [])
+
+  function change(next: CareGuideDraft[]) {
+    setDrafts(next)
+    setNotice('')
+  }
+
+  function update(index: number, patch: Partial<CareGuideDraft>) {
+    change((drafts ?? []).map((draft, i) => (i === index ? { ...draft, ...patch } : draft)))
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    const parsed = parseCareGuides(drafts ?? [])
+    if ('error' in parsed) {
+      setError(parsed.error)
+      return
+    }
+    setBusy(true)
+    try {
+      setDrafts(careGuideDrafts(await api.replaceCareGuides(parsed.guides)))
+      setError('')
+      setNotice('已儲存，已驗收案件的進度連結會顯示本案工種的保養須知。')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function restoreDefaults() {
+    setBusy(true)
+    try {
+      setDrafts(careGuideDrafts(await api.resetCareGuides()))
+      setError('')
+      setNotice('已恢復預設內容。')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="page page--with-bar">
+      <PageHeader title="保養與使用須知" backTo="/studio" />
+      <p className="hint">
+        業主簽認驗收後，進度連結會列出本案有施作的工種（取自分項保固與排程）的須知。工種名稱可用「/」寫多個關鍵字，例如「泥作/磁磚」，案件工種包含任一個就會顯示。
+      </p>
+      {drafts === null ? (
+        <>
+          <ErrorText message={error} />
+          {!error && <p className="muted">載入中…</p>}
+        </>
+      ) : (
+        <form className="stack" onSubmit={handleSubmit}>
+          {drafts.length === 0 && <p className="muted">目前沒有任何工種，業主連結不會顯示保養須知。</p>}
+          {drafts.map((draft, index) => (
+            <fieldset className="fieldset stack" key={index}>
+              <legend>{draft.trade.trim() || '新工種'}</legend>
+              <label className="field">
+                <span>工種</span>
+                <input className="input" value={draft.trade} maxLength={20} placeholder="例：冷氣" onChange={(e) => update(index, { trade: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>須知（一行一點，最多 {maxCareGuideTips} 行）</span>
+                <textarea className="input" rows={5} value={draft.text} onChange={(e) => update(index, { text: e.target.value })} />
+              </label>
+              <button
+                type="button"
+                className="button button--danger-text button--small"
+                aria-label={`刪除${draft.trade.trim() || '這個工種'}的保養須知`}
+                onClick={() => change(drafts.filter((_, i) => i !== index))}
+              >
+                刪除這個工種
+              </button>
+            </fieldset>
+          ))}
+          <button type="button" className="button button--quiet" onClick={() => change([...drafts, { trade: '', text: '' }])}>
+            ＋ 新增工種
+          </button>
+          <button type="button" className="button button--secondary button--block" disabled={busy} onClick={restoreDefaults}>
+            恢復預設內容
+          </button>
+          <ErrorText message={error} reveal />
+          <ActionBar status={notice}>
+            <button className="button button--primary" type="submit" disabled={busy}>
+              儲存
+            </button>
+          </ActionBar>
+        </form>
+      )}
+    </main>
+  )
+}
+
+export default CareGuidesPage

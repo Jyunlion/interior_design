@@ -38,6 +38,11 @@ func TestMeetingNoteConfirmedByClient(t *testing.T) {
 	}
 	client.do(http.MethodGet, "/api/share/"+firstToken, nil, http.StatusNotFound, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/meetings/%d/send", note.ID), nil, http.StatusOK, &note)
+	var listed []store.MeetingNote
+	tc.do(http.MethodGet, path, nil, http.StatusOK, &listed)
+	if len(listed) != 1 || listed[0].ShareToken != note.ShareToken || note.ShareToken == firstToken {
+		t.Fatalf("listed after resend: %+v, sent token %q", listed, note.ShareToken)
+	}
 
 	var view shareView
 	client.do(http.MethodGet, "/api/share/"+note.ShareToken, nil, http.StatusOK, &view)

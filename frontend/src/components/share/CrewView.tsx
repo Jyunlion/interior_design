@@ -5,8 +5,10 @@ import { formatDayRange } from '../../lib/schedule.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import CrewDone from './CrewDone.tsx'
 import CrewNeighbors from './CrewNeighbors.tsx'
+import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import DocumentList from './DocumentList.tsx'
+import PunchFixList from './PunchFixList.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
@@ -46,6 +48,10 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
           <p className="pre-wrap">{crew.note}</p>
         </div>
       )}
+      {crew.punchItems && crew.punchItems.length > 0 && (
+        <PunchFixList token={token} items={crew.punchItems} crewName={crew.doneBy || crew.confirmedBy || crew.crewName} onUpdated={onUpdated} />
+      )}
+      <CrewWork trade={crew.trade} work={crew.work} />
       {crew.drawings.length > 0 ? (
         <DocumentList token={token} documents={crew.drawings} heading="施工圖（最新版）" />
       ) : (
@@ -60,6 +66,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
       {!crew.confirmedAt && !crew.doneAt && (
         <ConfirmForm
           label="確認可以進場"
+          initialName={crew.reschedule?.by || crew.crewName}
           hint={crew.reschedule ? '設計師回覆前，如果原本的日期也可以，直接確認即可。' : '日期排不過來請按下方「無法如期進場」；設計師改了日期會再傳一次。'}
           onConfirm={(name) => api.confirmShare(token, name)}
           onUpdated={onUpdated}

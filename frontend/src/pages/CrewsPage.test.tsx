@@ -9,8 +9,8 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-const ming: CrewContact = { id: 1, name: '阿明', trades: ['水電', '冷氣'], phone: '0912-345-678', lineId: 'aming', note: '週日不接', lastWorkedOn: '2026-12-11', caseCount: 2 }
-const chen: CrewContact = { id: 2, name: '陳師傅', trades: [], phone: '', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }
+const ming: CrewContact = { id: 1, name: '阿明', trades: ['水電', '冷氣'], phone: '0912-345-678', lineId: 'aming', note: '週日不接', aliases: [], lastWorkedOn: '2026-12-11', caseCount: 2 }
+const chen: CrewContact = { id: 2, name: '陳師傅', trades: [], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }
 
 describe('CrewsPage', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -24,7 +24,7 @@ describe('CrewsPage', () => {
         requests.push(`${init?.method ?? 'GET'} ${String(input)}`)
         if (String(input).endsWith('/import')) {
           contacts = [ming, chen]
-          return Promise.resolve(jsonResponse({ imported: 2 }))
+          return Promise.resolve(jsonResponse({ imported: 2, payeeCandidates: [] }))
         }
         return Promise.resolve(jsonResponse(contacts))
       }),
@@ -35,7 +35,7 @@ describe('CrewsPage', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByText(/通訊錄還是空的/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '從排程匯入' }))
+    fireEvent.click(screen.getByRole('button', { name: '匯入師傅' }))
     expect(await screen.findByText('已從排程匯入 2 位師傅')).toBeInTheDocument()
     expect(requests).toContain('POST /api/crew-contacts/import')
 
@@ -73,7 +73,50 @@ describe('CrewsPage', () => {
     fireEvent.change(screen.getByLabelText('LINE ID'), { target: { value: 'aming' } })
     fireEvent.click(screen.getByRole('button', { name: '加入通訊錄' }))
     await vi.waitFor(() => expect(posted).toHaveLength(1))
-    expect(posted[0]).toEqual({ name: '阿明', trades: ['水電', '冷氣'], phone: '', lineId: 'aming', note: '' })
+    expect(posted[0]).toEqual({ name: '阿明', trades: ['水電', '冷氣'], phone: '', lineId: 'aming', note: '', aliases: [] })
+  })
+
+  it('offers expense payees that are not in the directory after importing', async () => {
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/import')) {
+          return Promise.resolve(jsonResponse({ imported: 0, payeeCandidates: [{ payee: '水電阿明', count: 2, trades: ['水電'] }] }))
+        }
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse(ming, 201))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <CrewsPage />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '匯入師傅' }))
+    expect(await screen.findByText(/排程裡沒有新的師傅/)).toBeInTheDocument()
+    const payees = screen.getByRole('region', { name: '支出裡的付款對象' })
+    expect(within(payees).getByText('2 筆支出・水電')).toBeInTheDocument()
+    fireEvent.click(within(payees).getByRole('button', { name: '把水電阿明加入通訊錄' }))
+    await vi.waitFor(() => expect(posted).toEqual([{ name: '水電阿明', trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] }]))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: '支出裡的付款對象' })).toBeNull())
+  })
+
+  it('says everyone is imported when the schedule and expenses have no one new', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/import') ? { imported: 0, payeeCandidates: [] } : []))),
+    )
+    render(
+      <MemoryRouter>
+        <CrewsPage />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '匯入師傅' }))
+    expect(await screen.findByText('排程和支出裡的付款對象都已經在通訊錄了')).toBeInTheDocument()
   })
 })
 
@@ -90,7 +133,11 @@ describe('CrewContactPage', () => {
       payments: [{ caseId: 7, caseName: '王宅', paid: 30000, unpaid: 5000 }],
       paidTotal: 30000,
       unpaidTotal: 5000,
-      recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10' }],
+      payeeSuggestions: [],
+      recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10', note: '' }],
+      statementToken: '',
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
     render(
@@ -111,7 +158,138 @@ describe('CrewContactPage', () => {
     expect(within(money).getAllByText('NT$ 5,000').length).toBeGreaterThan(0)
     fireEvent.click(within(money).getByRole('button', { name: '傳付款通知' }))
     expect(decodeURIComponent(within(money).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain(
-      '阿明您好，以下款項已於 12/10 匯出，共 NT$ 30,000：\n・王宅 水電 NT$ 30,000（12/1）',
+      '阿明師傅您好，以下款項已於 12/10 匯出，共 NT$ 30,000：\n・王宅 水電 NT$ 30,000（12/1）',
     )
+  })
+
+  it('creates, sends, renews and revokes the crew statement link', async () => {
+    const requests: string[] = []
+    let token = ''
+    const detail = (): CrewContactDetail => ({
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 30000,
+      unpaidTotal: 0,
+      recentPaid: [],
+      payeeSuggestions: [],
+      statementToken: token,
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        requests.push(`${method} ${String(input)}`)
+        if (String(input).endsWith('/statement-link')) {
+          if (method === 'DELETE') {
+            token = ''
+            return Promise.resolve(new Response(null, { status: 204 }))
+          }
+          token = token ? 'tok2' : 'tok1'
+          return Promise.resolve(jsonResponse({ token }))
+        }
+        return Promise.resolve(jsonResponse(detail()))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '師傅對帳單' })
+    fireEvent.click(within(card).getByRole('button', { name: '產生對帳連結' }))
+    const line = await within(card).findByRole('link', { name: '傳到 LINE' })
+    expect(requests).toContain('POST /api/crew-contacts/1/statement-link')
+    const message = decodeURIComponent(line.getAttribute('href') ?? '')
+    expect(message).toContain('阿明師傅您好，這是您的對帳單')
+    expect(message).toContain(`${window.location.origin}/s/tok1`)
+    expect(within(card).getByRole('link', { name: '預覽師傅畫面' })).toHaveAttribute('href', `${window.location.origin}/s/tok1`)
+
+    fireEvent.click(within(card).getByRole('button', { name: '重新產生連結' }))
+    fireEvent.click(within(card).getByRole('button', { name: '確定重新產生' }))
+    await vi.waitFor(() => expect(within(card).getByRole('link', { name: '預覽師傅畫面' })).toHaveAttribute('href', `${window.location.origin}/s/tok2`))
+
+    fireEvent.click(within(card).getByRole('button', { name: '停用連結' }))
+    expect(await within(card).findByRole('button', { name: '產生對帳連結' })).toBeInTheDocument()
+    expect(requests).toContain('DELETE /api/crew-contacts/1/statement-link')
+  })
+
+  it('shows when the crew opened the statement and their latest reply', async () => {
+    const detail: CrewContactDetail = {
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 30000,
+      unpaidTotal: 17000,
+      recentPaid: [],
+      payeeSuggestions: [],
+      statementToken: 'tok1',
+      statementOpens: { firstOpenedAt: '2026-12-09T01:00:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 2 },
+      latestStatementReply: { status: 'question', note: '尾款少算 500', by: '阿明', repliedAt: '2026-12-10T06:10:00Z', paidTotal: 30000, unpaidTotal: 12000 },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '師傅對帳單' })
+    expect(within(card).getByText('師傅 12/10 14:05 看過')).toBeInTheDocument()
+    expect(within(card).getByText('阿明 12/10 14:10 回覆：對帳有疑問：尾款少算 500')).toBeInTheDocument()
+    expect(within(card).getByText('回覆時已付 NT$ 30,000・未付 NT$ 12,000・之後款項有變動')).toBeInTheDocument()
+  })
+
+  it('warns about an empty statement and suggests payees to set as aliases', async () => {
+    const requests: string[] = []
+    let aliases: string[] = []
+    const detail = (): CrewContactDetail => ({
+      contact: { ...ming, aliases },
+      assignments: [],
+      payments: [],
+      paidTotal: aliases.length > 0 ? 35000 : 0,
+      unpaidTotal: 0,
+      recentPaid: [],
+      payeeSuggestions: aliases.length > 0 ? [] : [{ payee: '水電阿明', count: 2, trades: ['水電'] }],
+      statementToken: '',
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(`${init?.method ?? 'GET'} ${String(input)} ${String(init?.body ?? '')}`.trim())
+        if (String(input).endsWith('/aliases')) {
+          aliases = ['水電阿明']
+          return Promise.resolve(jsonResponse({ ...ming, aliases }))
+        }
+        return Promise.resolve(jsonResponse(detail()))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '師傅對帳單' })
+    expect(within(card).getByText('這張對帳單目前沒有款項')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: '產生對帳連結' })).toBeNull()
+    fireEvent.click(within(card).getByRole('button', { name: '仍要傳對帳單' }))
+    expect(within(card).getByRole('button', { name: '產生對帳連結' })).toBeInTheDocument()
+
+    const suggestions = screen.getByRole('region', { name: '可能是他的付款對象' })
+    expect(within(suggestions).getByText('支出裡有這些付款對象可能是阿明：水電阿明（2 筆）')).toBeInTheDocument()
+    fireEvent.click(within(suggestions).getByRole('button', { name: '把「水電阿明」設為別名' }))
+    await vi.waitFor(() => expect(requests).toContain('POST /api/crew-contacts/1/aliases {"alias":"水電阿明"}'))
+    expect(await screen.findByText('別名：水電阿明')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '可能是他的付款對象' })).toBeNull()
+    expect(screen.queryByText('這張對帳單目前沒有款項')).toBeNull()
   })
 })

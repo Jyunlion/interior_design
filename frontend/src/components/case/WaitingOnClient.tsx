@@ -101,6 +101,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                 <span className="group__title">{actions[todo.kind]}</span>
                 <span>{detail(todo)}</span>
                 {todo.dueOn && <span className={todo.overdue ? 'text-danger' : 'muted'}>{dueText(todo)}</span>}
+                {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
                 <span className={todo.openedAt ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
               </span>
               <span className="group__aside">

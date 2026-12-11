@@ -105,24 +105,30 @@ func (s *Store) ListSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, erro
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerSiteLog, caseID)
+	logs, err := s.listSiteLogs(ctx, oneCase(caseID))
+	return logs.of(caseID), err
+}
+
+func (s *Store) listSiteLogs(ctx context.Context, scope caseScope) (byCase[SiteLog], error) {
+	where, args := scope.filter("case_id")
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerSiteLog, scope)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+siteLogColumns+` FROM site_logs WHERE case_id = ? ORDER BY log_date DESC, id DESC`, caseID)
+		`SELECT `+siteLogColumns+` FROM site_logs WHERE `+where+` ORDER BY log_date DESC, id DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list site logs: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	logs := []SiteLog{}
+	logs := byCase[SiteLog]{}
 	for rows.Next() {
 		log, err := scanSiteLog(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan site log: %w", err)
 		}
 		log.PhotoIDs = nonNilIDs(photos[log.ID])
-		logs = append(logs, log)
+		logs.add(log.CaseID, log)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate site logs: %w", err)

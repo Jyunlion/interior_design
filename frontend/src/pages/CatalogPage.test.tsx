@@ -46,7 +46,10 @@ describe('CatalogPage', () => {
   })
 
   it('updates a price and deletes only after confirming', async () => {
-    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/quote-bundles')) {
+        return Promise.resolve(jsonResponse([]))
+      }
       if (init?.method === 'PUT') {
         return Promise.resolve(jsonResponse({ ...JSON.parse(String(init.body)), id: 1, useCount: 3 }))
       }
@@ -68,5 +71,45 @@ describe('CatalogPage', () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
     await screen.findByText(/項目庫還是空的/)
+  })
+
+  it('views, renames and deletes a quote bundle', async () => {
+    const bundle = {
+      id: 5,
+      name: '浴室翻新',
+      total: 25000,
+      updatedAt: '2026-12-11T00:00:00Z',
+      items: [
+        { trade: '拆除', name: '浴室拆除', unit: '式', quantityMilli: 1000, unitPrice: 18000, brandModel: '', note: '' },
+        { trade: '泥作', name: '壁磚', unit: '坪', quantityMilli: 2000, unitPrice: 3500, brandModel: '冠軍', note: '' },
+      ],
+    }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes('/quote-bundles')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (init?.method === 'PUT') {
+        return Promise.resolve(jsonResponse({ ...bundle, ...JSON.parse(String(init.body)) }))
+      }
+      if (init?.method === 'DELETE') {
+        return Promise.resolve(jsonResponse(null, 204))
+      }
+      return Promise.resolve(jsonResponse([bundle]))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    fireEvent.click(await screen.findByText('報價套組（1）'))
+    fireEvent.click(screen.getByRole('button', { name: /浴室翻新/ }))
+    expect(screen.getByText('2 坪 × NT$ 3,500')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('套組名稱'), { target: { value: '浴室全室翻新' } })
+    fireEvent.click(screen.getByRole('button', { name: '改名' }))
+    expect(await screen.findByText('浴室全室翻新')).toBeTruthy()
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ name: '浴室全室翻新' })
+
+    fireEvent.click(screen.getByRole('button', { name: '刪除套組' }))
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
+    expect(await screen.findByText('報價套組（0）')).toBeTruthy()
   })
 })

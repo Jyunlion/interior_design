@@ -1,0 +1,201 @@
+package main
+
+import (
+	"bufio"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+const usage = `用法：restore [--dry-run] <備份檔.json 或 .json.gz>
+
+把「下載全部資料備份」的 JSON（或每日自動備份的 .json.gz）還原到 DATABASE_URL 指定的空白資料庫。
+  --dry-run  只檢查不寫入；有 DATABASE_URL 時會在交易內完整試還原後復原
+`
+
+var tableLabels = map[string]string{
+	"cases":                      "案件",
+	"quotes":                     "報價單",
+	"line_items":                 "報價／追加減項目",
+	"change_orders":              "追加減單",
+	"payment_milestones":         "付款節點",
+	"milestone_payments":         "收款紀錄",
+	"deleted_milestone_payments": "已刪除的收款",
+	"payment_adjustments":        "追加減入帳",
+	"site_logs":                  "施工日誌",
+	"photos":                     "照片紀錄",
+	"case_documents":             "文件紀錄",
+	"catalog_items":              "項目庫",
+	"studio_profile":             "工作室資料",
+	"crew_contacts":              "師傅通訊錄",
+	"crew_assignments":           "排程",
+	"share_links":                "分享連結",
+	"line_messages":              "LINE 對話",
+	"line_digests":               "LINE 摘要",
+	"case_expenses":              "支出",
+	"material_selections":        "選材",
+	"punch_items":                "缺失",
+	"punch_dispatches":           "缺失派給師傅",
+	"case_todos":                 "待辦",
+	"meeting_notes":              "會議紀錄",
+	"signatures":                 "簽名",
+	"repair_requests":            "報修",
+	"client_requests":            "業主需求",
+	"settlements":                "結算",
+	"case_warranty_items":        "分項保固",
+	"case_finish_changes":        "完工日異動",
+	"crew_leftover_reports":      "師傅補做回報",
+	"quote_bundles":              "報價組合",
+	"studio_care_guides":         "保養須知",
+	"site_log_phrases":           "日誌常用片語",
+	"calendar_feed":              "行事曆訂閱",
+	"backup_log":                 "備份紀錄",
+}
+
+type backupFile struct {
+	Tables map[string]json.RawMessage `json:"tables"`
+}
+
+func main() {
+	os.Exit(run(context.Background(), os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+}
+
+func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("restore", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { _, _ = fmt.Fprint(stderr, usage) }
+	dryRun := flags.Bool("dry-run", false, "validate without writing")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if flags.NArg() != 1 {
+		flags.Usage()
+		return 2
+	}
+	if err := restore(ctx, flags.Arg(0), getenv("DATABASE_URL"), *dryRun, stdout); err != nil {
+		_, _ = fmt.Fprintln(stderr, "還原失敗："+describe(err))
+		return 1
+	}
+	return 0
+}
+
+func restore(ctx context.Context, path, databaseURL string, dryRun bool, stdout io.Writer) error {
+	backup, err := readBackup(path)
+	if err != nil {
+		return err
+	}
+	if databaseURL == "" {
+		if !dryRun {
+			return errMissingDatabase
+		}
+		counts, err := store.CountDump(backup.Tables)
+		if err != nil {
+			return err
+		}
+		printSummary(stdout, "備份檔格式正確（未連線資料庫，只檢查檔案）", counts)
+		return nil
+	}
+	target, err := store.Open(ctx, databaseURL, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = target.Close() }()
+	counts, err := target.RestoreTables(ctx, backup.Tables, !dryRun)
+	if err != nil {
+		return err
+	}
+	title := "還原完成"
+	if dryRun {
+		title = "試還原成功，資料庫未變更（--dry-run）"
+	}
+	printSummary(stdout, title, counts)
+	return nil
+}
+
+func readBackup(path string) (backupFile, error) {
+	file, err := os.Open(filepath.Clean(path))
+	if err != nil {
+		return backupFile{}, err
+	}
+	defer func() { _ = file.Close() }()
+	content, err := backupReader(file)
+	if err != nil {
+		return backupFile{}, fmt.Errorf("%w: %w", errInvalidFile, err)
+	}
+	var backup backupFile
+	if err := json.NewDecoder(content).Decode(&backup); err != nil {
+		return backupFile{}, fmt.Errorf("%w: %w", errInvalidFile, err)
+	}
+	if backup.Tables == nil {
+		return backupFile{}, errLegacyBackup
+	}
+	return backup, nil
+}
+
+func backupReader(file io.Reader) (io.Reader, error) {
+	buffered := bufio.NewReader(file)
+	magic, err := buffered.Peek(2)
+	if err != nil || magic[0] != 0x1f || magic[1] != 0x8b {
+		return buffered, nil
+	}
+	return gzip.NewReader(buffered)
+}
+
+var (
+	errInvalidFile     = errors.New("invalid backup file")
+	errLegacyBackup    = errors.New("legacy backup without tables")
+	errMissingDatabase = errors.New("missing DATABASE_URL")
+)
+
+func describe(err error) string {
+	switch {
+	case errors.Is(err, errLegacyBackup):
+		return "這是舊版備份檔（沒有 tables 區塊），無法自動還原；請用新版程式重新下載備份"
+	case errors.Is(err, errInvalidFile):
+		return "檔案不是正確的備份 JSON（" + err.Error() + "）"
+	case errors.Is(err, store.ErrRestoreTargetNotEmpty):
+		return "目標資料庫已有資料，為了安全只能還原到空白資料庫（" + err.Error() + "）"
+	case errors.Is(err, store.ErrRestoreIncompatible):
+		return "備份檔與這版程式的資料表不相符，請改用較新的程式（" + err.Error() + "）"
+	case errors.Is(err, errMissingDatabase):
+		return "請設定 DATABASE_URL 指向要還原的空白資料庫，或加上 --dry-run 只檢查檔案"
+	default:
+		return err.Error()
+	}
+}
+
+func printSummary(stdout io.Writer, title string, counts []store.TableCount) {
+	_, _ = fmt.Fprintln(stdout, title)
+	files, emptyTables := 0, 0
+	for _, count := range counts {
+		if count.Table == "photos" || count.Table == "case_documents" {
+			files += count.Rows
+		}
+		if count.Rows == 0 {
+			emptyTables++
+			continue
+		}
+		label := tableLabels[count.Table]
+		if label == "" {
+			label = count.Table
+		}
+		_, _ = fmt.Fprintf(stdout, "  %s（%s）：%d 筆\n", label, count.Table, count.Rows)
+	}
+	if emptyTables > 0 {
+		_, _ = fmt.Fprintf(stdout, "  另有 %d 個資料表沒有資料\n", emptyTables)
+	}
+	_, _ = fmt.Fprintf(stdout, "照片與文件檔案本身不在備份內：%d 筆紀錄指向照片儲存空間（PHOTO_BUCKET 或 DATA_DIR/uploads），請另外保留或複製這些檔案。\n", files)
+	_, _ = fmt.Fprintf(stdout, "未備份的資料表：%s（登入狀態、登入失敗紀錄與自動備份紀錄，還原後重新登入即可）\n", strings.Join(store.BackupExcludedTables(), "、"))
+}
