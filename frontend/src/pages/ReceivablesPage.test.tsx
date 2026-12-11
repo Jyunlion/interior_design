@@ -18,6 +18,7 @@ const overview: ReceivablesOverview = {
   receivables: [
     { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue' },
   ],
+  retentionDue: [],
   collections: [],
 }
 
@@ -58,6 +59,39 @@ describe('ReceivablesPage', () => {
     expect(new URL(statement.getAttribute('href') ?? '').searchParams.get('text')).toContain('阿明您好，目前還沒付給您的款項')
     expect(screen.getByText('NT$ 21,000')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /王宅.*毛利率 80%/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
+  })
+
+  it('lists retention that can be requested now', async () => {
+    const withRetention: ReceivablesOverview = {
+      ...overview,
+      retentionDue: [{ milestoneId: 6, caseId: 3, caseName: '林宅', name: '保固金', amount: 50000, retentionMonths: 12, dueOn: '2027-12-01' }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withRetention)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '保留款可以請款了' })
+    expect(section).toHaveTextContent('驗收後 12 個月，2027/12/1 起可請款')
+    expect(screen.getByRole('link', { name: /林宅・保固金/ })).toHaveAttribute('href', '/cases/3?tab=payments')
+  })
+
+  it('hides the retention section when nothing is due', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : overview)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    await screen.findByText('王宅・第 2 期')
+    expect(screen.queryByRole('region', { name: '保留款可以請款了' })).not.toBeInTheDocument()
   })
 
   it('downloads the ledger of the picked month', async () => {

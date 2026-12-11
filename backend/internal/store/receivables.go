@@ -20,6 +20,16 @@ type Receivable struct {
 	Status          domain.PaymentStatus `json:"status"`
 }
 
+type RetentionReceivable struct {
+	MilestoneID     int64  `json:"milestoneId"`
+	CaseID          int64  `json:"caseId"`
+	CaseName        string `json:"caseName"`
+	Name            string `json:"name"`
+	Amount          int64  `json:"amount"`
+	RetentionMonths int    `json:"retentionMonths"`
+	DueOn           string `json:"dueOn"`
+}
+
 type Collection struct {
 	MilestoneID int64     `json:"milestoneId"`
 	CaseID      int64     `json:"caseId"`
@@ -59,6 +69,8 @@ type ReceivablesOverview struct {
 	Margins            []CaseMargin `json:"margins"`
 	Receivables        []Receivable `json:"receivables"`
 	Collections        []Collection `json:"collections"`
+
+	RetentionDue []RetentionReceivable `json:"retentionDue"`
 }
 
 func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, error) {
@@ -76,6 +88,9 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		if r.Status == domain.PaymentOverdue {
 			overview.Overdue += r.Amount
 		}
+	}
+	if overview.RetentionDue, err = s.listRetentionDue(ctx, now); err != nil {
+		return ReceivablesOverview{}, err
 	}
 	collections, err := s.listCollections(ctx, thisMonth, thisMonth.AddDate(0, 1, 0))
 	if err != nil {
@@ -137,6 +152,37 @@ func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivabl
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate receivables: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Store) listRetentionDue(ctx context.Context, now time.Time) ([]RetentionReceivable, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT m.id, c.id, c.name, m.name, m.amount, m.retention_months, c.accepted_at
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE c.archived_at IS NULL AND c.accepted_at IS NOT NULL AND m.kind = ? AND m.retention_months > 0
+		   AND m.requested_at IS NULL AND m.paid_at IS NULL
+		 ORDER BY c.accepted_at, m.position, m.id`, MilestoneConstruction)
+	if err != nil {
+		return nil, fmt.Errorf("list retention due: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []RetentionReceivable{}
+	for rows.Next() {
+		var r RetentionReceivable
+		var acceptedAt sql.NullString
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.RetentionMonths, &acceptedAt); err != nil {
+			return nil, fmt.Errorf("scan retention due: %w", err)
+		}
+		accepted := parseTime(acceptedAt)
+		if accepted == nil || !domain.RetentionIsDue(*accepted, r.RetentionMonths, now) {
+			continue
+		}
+		r.DueOn = domain.RetentionDueOn(*accepted, r.RetentionMonths).Format(time.DateOnly)
+		result = append(result, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate retention due: %w", err)
 	}
 	return result, nil
 }

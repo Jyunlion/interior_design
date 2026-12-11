@@ -424,3 +424,4 @@ ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_by TEXT NOT NUL
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_starts_on TEXT NOT NULL DEFAULT '';
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_ends_on TEXT NOT NULL DEFAULT '';
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS retention_months INTEGER NOT NULL DEFAULT 0;

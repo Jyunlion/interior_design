@@ -93,11 +93,10 @@ func (r kindPrefixedRow) Scan(dest ...any) error {
 func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	now := s.Now()
 	return eachRow(ctx, s.db, "payments",
-		`SELECT kind, id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no, paid_recorded_at
-		 FROM payment_milestones WHERE case_id = ANY(?) ORDER BY case_id, position`, []any{ids},
+		`SELECT m.kind, `+milestoneColumns+milestoneFrom+` WHERE m.case_id = ANY(?) ORDER BY m.case_id, m.position`, []any{ids},
 		func(row rowScanner) error {
 			var kind MilestoneKind
-			milestone, err := scanMilestone(kindPrefixedRow{row: row, kind: &kind})
+			milestone, err := scanMilestone(kindPrefixedRow{row: row, kind: &kind}, now)
 			if err != nil {
 				return err
 			}

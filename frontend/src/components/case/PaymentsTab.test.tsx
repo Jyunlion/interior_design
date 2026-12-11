@@ -215,4 +215,57 @@ describe('PaymentsTab milestone editor', () => {
     expect(await screen.findByText('業主 12/3 14:30 已開啟收據')).toBeInTheDocument()
     expect(screen.getByText('業主還沒開啟收據')).toBeInTheDocument()
   })
+
+  it('holds a pending construction milestone as retention until N months after acceptance', async () => {
+    const retention: PaymentMilestone = {
+      id: 6, caseId: 4, position: 1, name: '保固金', amount: 5000, requestedAt: null, paidAt: null, paidRecordedAt: null,
+      paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [],
+    }
+    let milestone = retention
+    let body: unknown = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT' && url.endsWith('/payments/6/retention')) {
+          body = JSON.parse(String(init.body))
+          milestone = { ...retention, retentionMonths: 6, retentionDueOn: '' }
+          return Promise.resolve(jsonResponse(milestone))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [milestone], suggested: [], designFees: [] }))
+      }),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '設為保留款' }))
+    fireEvent.change(screen.getByLabelText('驗收後幾個月可以請這筆保留款'), { target: { value: '6' } })
+    fireEvent.click(screen.getByRole('button', { name: '設為保留款' }))
+    expect(await screen.findByText('保留款，驗收後 6 個月可請款')).toBeInTheDocument()
+    expect(body).toEqual({ retentionMonths: 6 })
+  })
+
+  it('shows when an accepted case can request its retention', async () => {
+    const milestone: PaymentMilestone = {
+      id: 6, caseId: 4, position: 1, name: '保固金', amount: 5000, requestedAt: null, paidAt: null, paidRecordedAt: null,
+      paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [], retentionMonths: 12,
+    }
+    const responses = [
+      { ...milestone, retentionDueOn: '2027-12-01', retentionDue: false },
+      { ...milestone, retentionDueOn: '2027-12-01', retentionDue: true },
+    ]
+    for (const current of responses) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL) =>
+          Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : { milestones: [current], suggested: [], designFees: [] })),
+        ),
+      )
+      const { unmount } = render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+      expect(await screen.findByText(current.retentionDue ? '保留款可以請款了' : '保留款，2027/12/1 起可請款')).toBeInTheDocument()
+      unmount()
+    }
+  })
 })

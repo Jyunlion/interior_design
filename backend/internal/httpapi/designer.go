@@ -96,6 +96,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/payments/{id}/paid":          a.markPaid,
 		"PUT /api/payments/{id}/receipt-no":     a.setReceiptNo,
 		"POST /api/payments/{id}/receipt-link":  a.receiptLink,
+		"PUT /api/payments/{id}/retention":      a.setRetention,
 		"GET /api/cases/{id}/site-logs":         a.listSiteLogs,
 		"POST /api/cases/{id}/site-logs":        a.createSiteLog,
 		"PUT /api/site-logs/{id}":               a.updateSiteLog,
@@ -461,6 +462,19 @@ func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	milestone, err := a.store.RequestPayment(r.Context(), id)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) setRetention(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.RetentionInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.SetRetention(r.Context(), id, input.RetentionMonths)
 	respond(w, http.StatusOK, milestone, err)
 }
 

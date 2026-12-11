@@ -16,6 +16,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.overduePaymentsCount > 0) {
     flags.push({ label: `逾期未付 ${summary.overduePaymentsCount} 筆`, tone: 'danger' })
   }
+  if (summary.retentionDue) {
+    flags.push({ label: summary.retentionDue > 1 ? `保留款可以請款了（${summary.retentionDue} 筆）` : '保留款可以請款了', tone: 'attention' })
+  }
   if (summary.pendingChangeTotal !== 0) {
     const late = summary.changeWaitingDays !== null && summary.changeWaitingDays >= followUpDays
     const waiting = late ? `，已 ${summary.changeWaitingDays} 天` : ''
