@@ -40,3 +40,19 @@ func TestSnippetShowsContextAroundFirstMatch(t *testing.T) {
 		t.Fatalf("case-insensitive = %s", got)
 	}
 }
+
+func TestExpandSearchTermAddsSynonymsOfWholeTerm(t *testing.T) {
+	cases := map[string]string{
+		"漏水":       "漏水|滲水|漏雨",
+		"滲水":       "滲水|漏水|漏雨",
+		"系統家具":     "系統家具|系統櫃|系統傢俱",
+		"SILICONE": "SILICONE|矽利康|矽力康",
+		"浴室漏水":     "浴室漏水",
+		"王公館":      "王公館",
+	}
+	for term, want := range cases {
+		if got := strings.Join(store.ExpandSearchTerm(term), "|"); got != want {
+			t.Errorf("ExpandSearchTerm(%s) = %s, want %s", term, got, want)
+		}
+	}
+}
