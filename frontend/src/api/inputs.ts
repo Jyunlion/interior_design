@@ -1,4 +1,5 @@
 import type { CatalogInput, CrewAssignmentInput, CrewDoneInput, CrewRescheduleInput, ExpenseInput, MeetingInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SiteLogPhraseInput, TodoInput, WarrantyItemInput } from './types.ts'
+import type { ClientErrorInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
@@ -19,3 +20,4 @@ export const siteLogPhraseInput = only<SiteLogPhraseInput>({ trade: true, phrase
 export const crewRescheduleInput = only<CrewRescheduleInput>({ name: true, startsOn: true, endsOn: true, reason: true })
 export const retentionInput = only<RetentionInput>({ retentionMonths: true })
 export const warrantyItemInput = only<WarrantyItemInput>({ trade: true, months: true, note: true })
+export const clientErrorInput = only<ClientErrorInput>({ kind: true, message: true, stack: true, url: true })

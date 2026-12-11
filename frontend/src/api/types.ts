@@ -613,3 +613,12 @@ export type WarrantyItemInput = {
 export type WarrantyItem = WarrantyItemInput & {
   warranty: Warranty | null
 }
+
+export type ClientErrorKind = 'error' | 'rejection' | 'render'
+
+export type ClientErrorInput = {
+  kind: ClientErrorKind
+  message: string
+  stack: string
+  url: string
+}
