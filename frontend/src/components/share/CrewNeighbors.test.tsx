@@ -41,10 +41,19 @@ describe('CrewNeighbors', () => {
     expect(items.map((item) => item.textContent)).toEqual([
       '拆除12/1（二）～12/3（四）已完工',
       '水電12/10（四）～12/12（六）已完工',
-      '木作12/14（一）～12/18（五）你的工程',
+      '木作12/14（一）～12/18（五）你的工程未確認',
       '油漆12/21（一）～12/23（三）已確認進場',
     ])
     expect(items[2]).toHaveAttribute('aria-current', 'true')
+    expect(within(items[2]).getByText('未確認')).toHaveClass('badge--warning')
+  })
+
+  it('shows the confirm and done status of the crew own row', () => {
+    const { rerender } = render(<CrewNeighbors crew={{ ...crew, confirmedAt: '2026-12-10T02:00:00Z' }} today="2026-12-11" />)
+    const own = () => screen.getByRole('listitem', { current: true })
+    expect(own().textContent).toBe('木作12/14（一）～12/18（五）你的工程已確認進場')
+    rerender(<CrewNeighbors crew={{ ...crew, confirmedAt: '2026-12-10T02:00:00Z', doneAt: '2026-12-18T09:00:00Z' }} today="2026-12-19" />)
+    expect(own().textContent).toBe('木作12/14（一）～12/18（五）你的工程已完工')
   })
 
   it('warns when the previous trade is not finished yet', () => {
