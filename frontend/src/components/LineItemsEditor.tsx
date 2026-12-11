@@ -15,6 +15,11 @@ type Props = {
   onChange: (items: DraftItem[]) => void
   allowDeduction?: boolean
   areaPing?: number
+  needsCheck?: (item: DraftItem) => boolean
+}
+
+function usedTrades(items: DraftItem[]): string[] {
+  return [...new Set(items.map((item) => item.trade.trim()).filter(Boolean))]
 }
 
 function itemDetail(item: DraftItem): string {
@@ -42,17 +47,21 @@ function extrasSummary(item: DraftItem): string {
   return parts.join('・')
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0 }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck }: Props) {
   const [picking, setPicking] = useState(false)
   const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
   const [bundleNotice, setBundleNotice] = useState('')
   const [openKey, setOpenKey] = useState<string | null>(() => items.find((item) => !item.name.trim())?.key ?? null)
   const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
   const [units, setUnits] = useState<string[]>(() => quickUnits([]))
+  const [inherited, setInherited] = useState<{ key: string; trade: string } | null>(null)
   const catalogRequested = useRef(false)
   const revealOpen = useRef(false)
   const openRowRef = useRef<HTMLLIElement>(null)
   const doneButtonRef = useRef<HTMLButtonElement>(null)
+  const nameInputRef = useRef<HTMLInputElement>(null)
+  const tradeInputRef = useRef<HTMLInputElement>(null)
+  const focusName = useRef(false)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
 
   useEffect(() => {
@@ -77,10 +86,17 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     revealOpen.current = false
     openRowRef.current?.scrollIntoView?.({ block: 'nearest' })
     doneButtonRef.current?.scrollIntoView?.({ block: 'nearest' })
+    if (focusName.current) {
+      focusName.current = false
+      nameInputRef.current?.focus({ preventScroll: true })
+    }
   }, [openKey])
 
   function openItem(key: string | null) {
     revealOpen.current = key !== null
+    if (inherited && key !== inherited.key) {
+      setInherited(null)
+    }
     setMoreOverride(null)
     setOpenKey(key)
   }
@@ -118,6 +134,19 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     openItem(copy.key)
   }
 
+  function addBlank() {
+    const trade = items.at(-1)?.trade.trim() ?? ''
+    const item = blankItem(trade)
+    focusName.current = true
+    append(item)
+    setInherited(trade ? { key: item.key, trade } : null)
+  }
+
+  function pickOtherTrade(key: string) {
+    update(key, { trade: '' })
+    tradeInputRef.current?.focus()
+  }
+
   function addFromCatalog(item: CatalogItem) {
     append(fromCatalog(item, areaPing))
   }
@@ -136,6 +165,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   }
 
   const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
+  const tradeChoices = usedTrades(items)
 
   return (
     <div className="items-editor">
@@ -145,8 +175,14 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
             const open = openKey === item.key
             const moreOpen = open && (moreOverride ?? hasExtras(item))
             const moreId = `item-more-${item.key}`
+            const flagged = needsCheck?.(item) ?? false
+            const showTradePicks = open && inherited?.key === item.key
             return (
-              <li key={item.key} ref={open ? openRowRef : undefined} className={`item-row${item.deduction ? ' item-row--deduction' : ''}${open ? ' item-row--open' : ''}`}>
+              <li
+                key={item.key}
+                ref={open ? openRowRef : undefined}
+                className={`item-row${item.deduction ? ' item-row--deduction' : ''}${open ? ' item-row--open' : ''}${flagged ? ' item-row--check' : ''}`}
+              >
                 <button
                   type="button"
                   className="item-row__summary"
@@ -156,6 +192,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                   <span className="item-row__name">
                     {item.trade && <span className="badge">{item.trade}</span>} {item.name.trim() || `第 ${index + 1} 項（未命名）`}
                     {item.deduction && <span className="badge badge--warning">減項</span>}
+                    {flagged && <span className="badge badge--warning">請檢查數量</span>}
                   </span>
                   <Money amount={draftAmount(item)} />
                   <span className="item-row__detail">{itemDetail(item)}</span>
@@ -165,8 +202,37 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     <legend className="visually-hidden">第 {index + 1} 項</legend>
                     <label className="field">
                       <span>項目名稱</span>
-                      <input className="input" value={item.name} placeholder="例：客廳造型天花板" onChange={(e) => update(item.key, { name: e.target.value })} />
+                      <input
+                        ref={open ? nameInputRef : undefined}
+                        className="input"
+                        value={item.name}
+                        placeholder="例：客廳造型天花板"
+                        onChange={(e) => update(item.key, { name: e.target.value })}
+                      />
                     </label>
+                    {showTradePicks && (
+                      <div className="trade-inherit">
+                        <p className="trade-inherit__current">
+                          {item.trade.trim() ? `工種：${item.trade.trim()}${item.trade.trim() === inherited?.trade ? '（沿用上一項）' : ''}` : '工種：未填'}
+                        </p>
+                        <div className="unit-picks" role="group" aria-label="換工種">
+                          {tradeChoices.map((trade) => (
+                            <button
+                              key={trade}
+                              type="button"
+                              className={`chip-link${item.trade.trim() === trade ? ' chip-link--active' : ''}`}
+                              aria-pressed={item.trade.trim() === trade}
+                              onClick={() => update(item.key, { trade })}
+                            >
+                              {trade}
+                            </button>
+                          ))}
+                          <button type="button" className="chip-link" onClick={() => pickOtherTrade(item.key)}>
+                            其他
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     <div className="grid-2">
                       <label className="field">
                         <span>數量</span>
@@ -209,7 +275,13 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                       </div>
                       <label className="field">
                         <span>工種</span>
-                        <input className="input" value={item.trade} placeholder="木作、水電…" onChange={(e) => update(item.key, { trade: e.target.value })} />
+                        <input
+                          ref={open ? tradeInputRef : undefined}
+                          className="input"
+                          value={item.trade}
+                          placeholder="木作、水電…"
+                          onChange={(e) => update(item.key, { trade: e.target.value })}
+                        />
                       </label>
                     </div>
                     <button
@@ -263,7 +335,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
         <button type="button" className="button button--secondary" onClick={() => setPicking(true)}>
           從項目庫加入
         </button>
-        <button type="button" className="button button--secondary" onClick={() => append(blankItem(items.at(-1)?.trade ?? ''))}>
+        <button type="button" className="button button--secondary" onClick={addBlank}>
           新增空白項目
         </button>
       </div>
