@@ -182,3 +182,27 @@ func TestRecordingAPaymentDirectlyHandlesPendingReports(t *testing.T) {
 	}
 	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", report.ID), store.PaymentInput{PaidAmount: 10000, PaidOn: "2026-12-09"}, http.StatusConflict, nil)
 }
+
+func TestPartialTransferReportLeavesRemainingDue(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
+	caseID, milestones := tc.requestedMilestoneFor("陳先生", 30000, 20000)
+	client := tc.anonymous()
+
+	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
+	client.do(http.MethodPost, "/api/share/"+milestones[0].ShareToken+"/transfer", transferInput(10000, "2026-12-10", ""), http.StatusCreated, nil)
+	client.do(http.MethodPost, "/api/share/"+milestones[0].ShareToken+"/transfer", transferInput(5000, "2026-12-10", ""), http.StatusCreated, nil)
+
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
+	var view shareView
+	client.do(http.MethodGet, "/api/share/"+progress.Token, nil, http.StatusOK, &view)
+	todo := view.Progress.Todos[0]
+	if !todo.TransferReported || todo.ReportedAmount != 15000 || todo.Amount != 30000 || !todo.Overdue {
+		t.Fatalf("payment todo = %+v", todo)
+	}
+	if line := view.Progress.Money.Construction.Lines[0]; !line.TransferReported || line.ReportedAmount != 15000 {
+		t.Fatalf("money line = %+v", line)
+	}
+}

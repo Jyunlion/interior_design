@@ -72,8 +72,32 @@ export function monthDayInTaipei(iso: string): string {
   return `${part('month')}/${part('day')}`
 }
 
-export function transferReportedText(report: Pick<TransferReport, 'amount' | 'reportedAt'>): string {
-  return `您已於 ${monthDayInTaipei(report.reportedAt)} 回報匯款 ${formatMoney(report.amount)}，設計師確認後會傳收據給您`
+export function reportedTransferTotal(milestone: Pick<PaymentMilestone, 'transferReports'>): number {
+  return (milestone.transferReports ?? []).reduce((sum, report) => sum + report.amount, 0)
+}
+
+export function transferPendingText(amount: number | undefined): string {
+  return amount ? `已回報匯款 ${formatMoney(amount)}，等待設計師確認` : '已回報匯款，等待設計師確認'
+}
+
+export function remainingAfterReports(outstanding: number, reported: number | undefined, transferReported: boolean | undefined): number {
+  if (!transferReported) {
+    return outstanding
+  }
+  return reported === undefined ? 0 : Math.max(outstanding - reported, 0)
+}
+
+export function remainingDueText(milestone: Pick<PaymentMilestone, 'status' | 'dueOn'>, remaining: number): string {
+  if (remaining <= 0) {
+    return ''
+  }
+  const still = `本期尚差 ${formatMoney(remaining)}`
+  if (!milestone.dueOn) {
+    return still
+  }
+  return milestone.status === 'overdue'
+    ? `${still}，付款期限為 ${formatDay(milestone.dueOn)}，方便時再麻煩安排，謝謝您`
+    : `${still}，請於 ${formatDay(milestone.dueOn)}前付款`
 }
 
 export function transferReportSummary(report: TransferReport): string {
@@ -83,7 +107,7 @@ export function transferReportSummary(report: TransferReport): string {
 
 export function suggestedTransferAmount(milestone: Pick<PaymentMilestone, 'amount' | 'paidAmount' | 'status' | 'transferReports'>): number {
   const shortfall = paymentShortfall(milestone)
-  const reported = (milestone.transferReports ?? []).reduce((sum, report) => sum + report.amount, 0)
+  const reported = reportedTransferTotal(milestone)
   return shortfall - reported > 0 ? shortfall - reported : shortfall
 }
 

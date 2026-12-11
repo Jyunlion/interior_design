@@ -1,5 +1,6 @@
 import type { ShareMoney, ShareMoneyExpected, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { formatMoney, todayInTaipei } from '../../lib/format.ts'
+import { remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
 
 function monthDay(isoDate: string): string {
@@ -58,11 +59,23 @@ function partialDetail(line: ShareMoneyLine): string {
   return `已付 ${formatMoney(paid)}・尚待付款 ${formatMoney(Math.max(line.amount - paid, 0))}・付款期限 ${monthDay(line.dueOn ?? '')}`
 }
 
-const transferReportedDetail = '已回報匯款，等待設計師確認'
+function outstanding(line: ShareMoneyLine): number {
+  return Math.max(line.amount - (line.paidAmount ?? 0), 0)
+}
+
+function stillDue(line: ShareMoneyLine): number {
+  return remainingAfterReports(outstanding(line), line.reportedAmount, line.transferReported)
+}
+
+function transferReportedDetail(line: ShareMoneyLine): string {
+  const pending = transferPendingText(line.reportedAmount)
+  const remaining = stillDue(line)
+  return remaining > 0 ? `${pending}・尚差 ${formatMoney(remaining)}・付款期限 ${monthDay(line.dueOn ?? '')}` : pending
+}
 
 function lineState(line: ShareMoneyLine, today: string): LineState {
   const state = baseLineState(line, today)
-  return line.transferReported && line.status !== 'paid' ? { ...state, detail: transferReportedDetail } : state
+  return line.transferReported && line.status !== 'paid' ? { ...state, detail: transferReportedDetail(line) } : state
 }
 
 function baseLineState(line: ShareMoneyLine, today: string): LineState {
@@ -162,12 +175,9 @@ function Totals({ section, totalLabel }: { section: ShareMoneySection; totalLabe
 
 const billedStatuses = new Set(['requested', 'partial', 'overdue'])
 
-function outstanding(line: ShareMoneyLine): number {
-  return Math.max(line.amount - (line.paidAmount ?? 0), 0)
-}
-
 function DueLine({ line }: { line: ShareMoneyLine }) {
-  const detail = line.transferReported ? transferReportedDetail : `付款期限 ${monthDay(line.dueOn ?? '')}`
+  const detail = line.transferReported ? transferReportedDetail(line) : `付款期限 ${monthDay(line.dueOn ?? '')}`
+  const shown = stillDue(line) || outstanding(line)
   const body = (
     <>
       <span className="group__main">
@@ -176,7 +186,7 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
         {line.token && <span className="muted">查看請款單與匯款資訊</span>}
       </span>
       <span className="group__aside">
-        <Money amount={outstanding(line)} />
+        <Money amount={shown} />
         {line.token && (
           <span className="chevron" aria-hidden="true">
             ›
@@ -190,8 +200,8 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
 
 function DueNow({ money }: { money: ShareMoney }) {
   const billed = [...money.construction.lines, ...money.designFees.lines, ...money.advances.lines].filter((line) => billedStatuses.has(line.status))
-  const due = billed.filter((line) => !line.transferReported)
-  const total = due.reduce((sum, line) => sum + outstanding(line), 0)
+  const due = billed.filter((line) => stillDue(line) > 0)
+  const total = due.reduce((sum, line) => sum + stillDue(line), 0)
   const firstDue = due.map((line) => line.dueOn ?? '').filter(Boolean).sort()[0]
   return (
     <section className="money-due stack" aria-labelledby="money-due-title">
