@@ -48,6 +48,8 @@ type PaymentMilestone struct {
 	TransferReports []TransferReport `json:"transferReports"`
 
 	DismissedReport *DismissedTransferReport `json:"dismissedReport,omitempty"`
+
+	DeletedPayments []DeletedPayment `json:"deletedPayments,omitempty"`
 }
 
 type MilestonePayment struct {
