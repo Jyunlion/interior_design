@@ -378,7 +378,7 @@ describe('SharePage', () => {
 
   it('shows the crew their arrival, drawings and a confirm button', async () => {
     const drawing = { id: 9, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing' as const, version: 3, contentType: 'application/pdf', size: 1024, note: '', clientVisible: false, createdAt: '2026-12-09T02:00:00Z', latest: true }
-    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '先拉總開關', siteRules: '管理室 02-2700-1234\n電梯要先登記', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], drawings: [drawing], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [{ name: '總開關箱', brandModel: '', unit: '組', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '' }] } }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '先拉總開關', siteRules: '管理室 02-2700-1234\n電梯要先登記', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [drawing], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [{ name: '總開關箱', brandModel: '', unit: '組', key: 'quote:1:0', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '' }] } }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '台中市西區民生路 1 號', clientName: '' }, crew }
     const confirmed: ShareView = { ...view, crew: { ...crew, confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明' } }
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(init?.method === 'POST' ? confirmed : view)))
@@ -399,7 +399,7 @@ describe('SharePage', () => {
   })
 
   it('lets the crew ask for new dates instead of confirming', async () => {
-    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] } }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] } }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
     const reschedule = { requestedAt: '2026-12-10T02:00:00Z', by: '阿明', startsOn: '2027-01-05', endsOn: '2027-01-07', reason: '前一場延誤' }
     const requested: ShareView = { ...view, crew: { ...crew, reschedule } }
@@ -432,7 +432,7 @@ describe('SharePage', () => {
   })
 
   it('lets the crew report the work done with a note', async () => {
-    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明', doneAt: null, doneBy: '', doneNote: '', photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] } }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] } }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
     const done: ShareView = { ...view, crew: { ...crew, doneAt: '2026-12-16T09:00:00Z', doneBy: '阿明', doneNote: '管線已試壓' } }
     const bodies: unknown[] = []
@@ -455,7 +455,49 @@ describe('SharePage', () => {
     expect(await screen.findByText(/阿明 已於 .* 回報完工/)).toBeInTheDocument()
     expect(screen.getByText('管線已試壓')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '無法如期進場' })).toBeNull()
-    expect(bodies[0]).toEqual({ name: '阿明', note: '管線已試壓', photoIds: [] })
+    expect(bodies[0]).toEqual({ name: '阿明', note: '管線已試壓', photoIds: [], unfinishedItemKeys: [] })
+  })
+
+  it('lets the crew uncheck work items that are not finished yet', async () => {
+    const item = { brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '' }
+    const items = [
+      { ...item, key: 'quote:3:0', name: '總開關箱' },
+      { ...item, key: 'quote:3:1', name: '浴室排水' },
+      { ...item, key: 'change_order:8:0', name: '取消陽台插座', quantityMilli: -1000, changeOrderNumber: 1, changeOrderTitle: '取消插座' },
+      { ...item, key: 'change_order:9:0', name: '廚房加迴路', changeOrderNumber: 2, changeOrderTitle: '加迴路' },
+    ]
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items } }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+    const unfinished = [
+      { key: 'quote:3:1', name: '浴室排水', changeOrderNumber: 0 },
+      { key: 'change_order:9:0', name: '廚房加迴路', changeOrderNumber: 2 },
+    ]
+    const done: ShareView = { ...view, crew: { ...crew, doneAt: '2026-12-16T09:00:00Z', doneBy: '阿明', unfinished } }
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse(done))
+        }
+        return Promise.resolve(jsonResponse(view))
+      }),
+    )
+    renderShare()
+
+    const checklist = await screen.findByRole('group', { name: '施工項目做完了嗎？' })
+    const boxes = within(checklist).getAllByRole('checkbox')
+    expect(boxes).toHaveLength(3)
+    expect(within(checklist).queryByText('取消陽台插座')).toBeNull()
+    boxes.forEach((box) => expect(box).toBeChecked())
+    fireEvent.click(within(checklist).getByLabelText('廚房加迴路（變更單 #2）'))
+    fireEvent.click(within(checklist).getByLabelText('浴室排水'))
+    fireEvent.click(screen.getByRole('button', { name: '回報完工' }))
+
+    const report = await screen.findByRole('region', { name: '完工回報' })
+    expect(report).toHaveTextContent('完工回報：2 項未完成浴室排水廚房加迴路（變更單 #2）')
+    expect(bodies[0]).toEqual({ name: '阿明', note: '', photoIds: [], unfinishedItemKeys: ['quote:3:1', 'change_order:9:0'] })
   })
 
   it('opens the latest version of a shared drawing', async () => {
