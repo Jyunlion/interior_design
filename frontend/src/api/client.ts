@@ -190,6 +190,7 @@ export const api = {
     request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount }),
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
+  dismissQuoteAreaCheck: (id: number) => request<Quote>('DELETE', `/quotes/${id}/area-check`),
 
   listChangeOrders: (caseId: number) => request<ChangeOrder[]>('GET', `/cases/${caseId}/change-orders`),
   createChangeOrder: (caseId: number, input: ChangeOrderInput) =>

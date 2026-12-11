@@ -20,30 +20,33 @@ const (
 )
 
 type Quote struct {
-	ID          int64          `json:"id"`
-	CaseID      int64          `json:"caseId"`
-	Version     int64          `json:"version"`
-	Status      QuoteStatus    `json:"status"`
-	Subtotal    int64          `json:"subtotal"`
-	Discount    int64          `json:"discount"`
-	Total       int64          `json:"total"`
-	Items       []LineItemView `json:"items"`
-	SentAt      *time.Time     `json:"sentAt"`
-	ConfirmedAt *time.Time     `json:"confirmedAt"`
-	ConfirmedBy string         `json:"confirmedBy"`
-	ShareToken  string         `json:"shareToken"`
-	CreatedAt   time.Time      `json:"createdAt"`
-	Terms       string         `json:"terms"`
-	Signed      bool           `json:"signed"`
+	ID          int64           `json:"id"`
+	CaseID      int64           `json:"caseId"`
+	Version     int64           `json:"version"`
+	Status      QuoteStatus     `json:"status"`
+	Subtotal    int64           `json:"subtotal"`
+	Discount    int64           `json:"discount"`
+	Total       int64           `json:"total"`
+	Items       []LineItemView  `json:"items"`
+	SentAt      *time.Time      `json:"sentAt"`
+	ConfirmedAt *time.Time      `json:"confirmedAt"`
+	ConfirmedBy string          `json:"confirmedBy"`
+	ShareToken  string          `json:"shareToken"`
+	CreatedAt   time.Time       `json:"createdAt"`
+	Terms       string          `json:"terms"`
+	Signed      bool            `json:"signed"`
+	AreaCheck   *QuoteAreaCheck `json:"areaCheck,omitempty"`
 }
 
-var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, ` + signedExpr(SignQuote, "quotes")
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes")
 
 func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
 	var confirmedAt, sentAt sql.NullString
 	var createdAt string
-	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &quote.Signed)
+	var areaPing sql.NullFloat64
+	var areaItems []byte
+	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed)
 	if err != nil {
 		return Quote{}, err
 	}
@@ -51,6 +54,7 @@ func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	quote.SentAt = parseTime(sentAt)
 	quote.CreatedAt = mustParseTime(createdAt)
 	quote.Subtotal = quote.Total + quote.Discount
+	quote.AreaCheck = parseAreaCheck(areaPing, areaItems)
 	return quote, nil
 }
 
@@ -159,6 +163,13 @@ func (s *Store) CreateQuote(ctx context.Context, caseID int64, source QuoteCopy)
 			return fmt.Errorf("insert quote: %w", err)
 		}
 		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
+			return err
+		}
+		areaCheck, err := copiedAreaCheck(ctx, tx, source.FromQuoteID, items)
+		if err != nil {
+			return err
+		}
+		if err := saveAreaCheck(ctx, tx, id, areaCheck); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)

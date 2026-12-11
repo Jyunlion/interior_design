@@ -22,7 +22,7 @@ const source: QuoteSource = {
 }
 
 function CopiedState() {
-  return <p>報價編輯頁 {JSON.stringify(useLocation().state)}</p>
+  return <p>報價編輯頁 {String(useLocation().state ?? '')}</p>
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -71,7 +71,7 @@ describe('QuotesTab', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '從過去案件複製報價' }))
     fireEvent.click(await screen.findByRole('button', { name: /林小姐 30 坪/ }))
-    await waitFor(() => expect(screen.getByText('報價編輯頁 {"copiedFromAreaPing":30}')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('報價編輯頁')).toBeInTheDocument())
   })
 
   it('copies the final scope with approved change orders by default', async () => {
