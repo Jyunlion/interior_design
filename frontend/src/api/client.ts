@@ -56,6 +56,8 @@ import type {
   CalendarFeed,
 } from './types.ts'
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
+import type { ClientRequest, ClientRequestInput } from './types.ts'
+import { clientRequestInput, clientRequestReplyInput } from './inputs.ts'
 import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -188,6 +190,10 @@ export const api = {
   deleteSiteLogPhrase: (id: number) => request<void>('DELETE', `/site-log-phrases/${id}`),
   listRepairs: (caseId: number) => request<RepairRequest[]>('GET', `/cases/${caseId}/repairs`),
   setRepairHandled: (id: number, handled: boolean) => request<RepairRequest>('POST', `/repairs/${id}/${handled ? 'handled' : 'reopen'}`),
+  listClientRequests: (caseId: number) => request<ClientRequest[]>('GET', `/cases/${caseId}/client-requests`),
+  convertClientRequest: (id: number) => request<ClientRequest>('POST', `/client-requests/${id}/convert`),
+  declineClientRequest: (id: number, reply: string) =>
+    request<ClientRequest>('POST', `/client-requests/${id}/decline`, clientRequestReplyInput({ reply })),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)
@@ -286,6 +292,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reschedule`, crewRescheduleInput(input)),
   reportRepair: (token: string, input: RepairInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
+  submitClientRequest: (token: string, input: ClientRequestInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }

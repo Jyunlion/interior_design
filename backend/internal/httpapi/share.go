@@ -34,6 +34,8 @@ type shareProgress struct {
 	Repairs       []store.RepairRequest    `json:"repairs"`
 	Todos         []clientTodo             `json:"todos"`
 	Warranty      *shareWarranty           `json:"warranty"`
+	CanRequest    bool                     `json:"canRequest"`
+	Requests      []store.ClientRequest    `json:"requests"`
 }
 
 type shareWarranty struct {
@@ -299,6 +301,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.DesignPaidTotal = 0
 	summary.ClientTodos = 0
 	summary.OverdueClientTodos = 0
+	summary.OpenClientRequests = 0
 	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -327,7 +330,11 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
+	requests, err := a.store.ListClientRequests(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	return shareProgress{CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems)}, nil
 }
 

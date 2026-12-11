@@ -24,7 +24,6 @@ func TestClientReportsRepairAfterAcceptance(t *testing.T) {
 	if view.Progress.CanRepair {
 		t.Fatal("repair allowed before acceptance")
 	}
-	client.uploadPhotoTo(photosPath, http.StatusConflict, nil)
 	client.do(http.MethodPost, repairsPath, map[string]any{"description": "漏水", "name": "王先生"}, http.StatusConflict, nil)
 
 	var acceptance shareLinkResponse

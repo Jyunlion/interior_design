@@ -1976,4 +1976,17 @@ details > summary {
 
 .photo-upload--waiting .photo-upload__status {
   background: var(--tape-soft);
+.badge--received {
+  background: var(--tape);
+  color: var(--ink);
+}
+
+.badge--converted {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.badge--replied {
+  background: var(--primary-soft);
+  color: var(--primary);
 }

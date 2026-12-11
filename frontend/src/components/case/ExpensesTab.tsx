@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, ChangeOrder, Expense, ExpenseInput, Quote } from '../../api/types.ts'
+import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
+import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
 import { budgetByTrade, grossMargin, totalsByPayee, type TradeBudget } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -17,6 +18,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const [adding, setAdding] = useState(Boolean(prefill))
   const [quotes, setQuotes] = useState<Quote[]>([])
   const [changeOrders, setChangeOrders] = useState<ChangeOrder[]>([])
+  const [contacts, setContacts] = useState<CrewContact[]>([])
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -28,6 +30,10 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
       .listChangeOrders(caseData.id)
       .then(setChangeOrders)
       .catch(() => setChangeOrders([]))
+    api
+      .listCrewContacts()
+      .then(setContacts)
+      .catch(() => setContacts([]))
   }, [caseData.id])
 
   const load = useCallback(() => {
@@ -60,6 +66,10 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const unpaidTotal = expenses.filter((e) => !e.paid).reduce((sum, e) => sum + e.amount, 0)
   const margin = grossMargin(contractTotal, expenseTotal)
   const payees = totalsByPayee(expenses)
+  const payeeChoices: PayeeChoices = {
+    options: payeeOptions(contacts, payees.map((p) => p.payee)),
+    tradeOf: (payee, trade) => payeeTrade(contacts, payee, trade),
+  }
   const trades = expenses.length > 0 ? budgetByTrade(quotes, changeOrders, expenses) : []
 
   return (
@@ -112,7 +122,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
         <ExpenseForm
           caseId={caseData.id}
           initial={prefill && { ...emptyInput(), ...prefill }}
-          payees={payees.map((p) => p.payee)}
+          payees={payeeChoices}
           submitLabel="記下支出"
           onCancel={() => setAdding(false)}
           onSubmit={async (input) => {
@@ -149,7 +159,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
       {expenses.length > 0 && (
         <ul className="group" aria-label="支出明細">
           {expenses.map((expense) => (
-            <ExpenseRow key={expense.id} caseId={caseData.id} expense={expense} payees={payees.map((p) => p.payee)} run={run} />
+            <ExpenseRow key={expense.id} caseId={caseData.id} expense={expense} payees={payeeChoices} run={run} />
           ))}
         </ul>
       )}
@@ -205,10 +215,15 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
 
 const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, photoIds: [] })
 
+type PayeeChoices = {
+  options: PayeeOption[]
+  tradeOf: (payee: string, trade: string) => string | undefined
+}
+
 type FormProps = {
   caseId: number
   initial?: ExpenseInput
-  payees: string[]
+  payees: PayeeChoices
   submitLabel: string
   onSubmit: (input: ExpenseInput) => Promise<void>
   onCancel: () => void
@@ -222,6 +237,11 @@ function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel 
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
   const parsed = parseMoney(amount)
   const validAmount = parsed !== null && parsed > 0 ? parsed : null
+
+  function pickPayee(payee: string) {
+    const trade = payees.tradeOf(payee, input.trade)
+    set(trade ? { payee, trade } : { payee })
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -248,7 +268,7 @@ function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel 
       <div className="grid-2">
         <label className="field">
           <span>付給誰</span>
-          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} onChange={(e) => set({ payee: e.target.value })} />
+          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} onChange={(e) => pickPayee(e.target.value)} />
         </label>
         <label className="field">
           <span>工種（選填）</span>
@@ -256,8 +276,8 @@ function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel 
         </label>
       </div>
       <datalist id="expense-payees">
-        {payees.map((payee) => (
-          <option key={payee} value={payee} />
+        {payees.options.map((option) => (
+          <option key={option.value} value={option.value} label={option.label || undefined} />
         ))}
       </datalist>
       <label className="field">
@@ -285,7 +305,7 @@ function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel 
   )
 }
 
-function ExpenseRow({ caseId, expense, payees, run }: { caseId: number; expense: Expense; payees: string[]; run: Run }) {
+function ExpenseRow({ caseId, expense, payees, run }: { caseId: number; expense: Expense; payees: PayeeChoices; run: Run }) {
   const [editing, setEditing] = useState(false)
 
   if (editing) {

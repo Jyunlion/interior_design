@@ -1,0 +1,166 @@
+import { useState, type FormEvent } from 'react'
+import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import type { ChangeOrder, ClientRequest, ShareView } from '../../api/types.ts'
+import { formatDate } from '../../lib/format.ts'
+import ErrorText from '../ErrorText.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
+import StatusBadge from '../StatusBadge.tsx'
+
+const maxDescription = 500
+const maxPhotos = 5
+
+type ClientRequestSectionProps = {
+  token: string
+  requests: ClientRequest[]
+  changeOrders: ChangeOrder[]
+  canRequest: boolean
+  onUpdated: (view: ShareView) => void
+}
+
+function RequestForm({ token, onUpdated, onCancel }: { token: string; onUpdated: (view: ShareView) => void; onCancel: () => void }) {
+  const [location, setLocation] = useState('')
+  const [description, setDescription] = useState('')
+  const [name, setName] = useState('')
+  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!description.trim()) {
+      setError('請說明想調整的地方')
+      return
+    }
+    if (!name.trim()) {
+      setError('請輸入您的姓名')
+      return
+    }
+    setBusy(true)
+    try {
+      onUpdated(await api.submitClientRequest(token, { location: location.trim(), description: description.trim(), name: name.trim(), photoIds }))
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack card no-print" onSubmit={handleSubmit}>
+      <label className="field">
+        <span>位置（選填）</span>
+        <input className="input" value={location} maxLength={50} onChange={(e) => setLocation(e.target.value)} placeholder="例如：主臥" />
+      </label>
+      <label className="field">
+        <span>想追加或修改什麼</span>
+        <textarea
+          className="input"
+          rows={4}
+          value={description}
+          maxLength={maxDescription}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="例如：床頭兩側想各加一組插座"
+        />
+      </label>
+      <span className="hint">
+        {description.length}/{maxDescription} 字
+      </span>
+      <PhotoUploader
+        upload={(file) => api.uploadSharePhoto(token, file)}
+        srcFor={(id) => sharePhotoUrl(token, id)}
+        photoIds={photoIds}
+        onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
+        disabled={photoIds.length >= maxPhotos}
+        addLabel="拍照或選照片（最多 5 張）"
+        alt="想調整的位置照片"
+      />
+      <label className="field">
+        <span>您的姓名</span>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+      </label>
+      <ErrorText message={error} />
+      <button type="submit" className="button button--primary" disabled={busy}>
+        送給設計師
+      </button>
+      <button type="button" className="button button--quiet" onClick={onCancel}>
+        取消
+      </button>
+    </form>
+  )
+}
+
+function RequestOutcome({ request, changeOrders }: { request: ClientRequest; changeOrders: ChangeOrder[] }) {
+  if (request.status === 'declined') {
+    return <p className="pre-wrap">設計師回覆：{request.reply}</p>
+  }
+  if (request.status === 'converted') {
+    const order = changeOrders.find((candidate) => candidate.id === request.changeOrderId)
+    if (order?.shareToken) {
+      return (
+        <a className="button button--secondary button--small" href={`/s/${order.shareToken}`}>
+          查看變更單 #{order.number}
+        </a>
+      )
+    }
+    return <p className="muted">設計師正在整理變更單，完成後會傳連結給您確認。</p>
+  }
+  return <p className="muted">設計師已收到，會再跟您確認。</p>
+}
+
+function ClientRequestSection({ token, requests, changeOrders, canRequest, onUpdated }: ClientRequestSectionProps) {
+  const [writing, setWriting] = useState(false)
+  if (!canRequest && requests.length === 0) {
+    return null
+  }
+  return (
+    <>
+      <h2>想追加或修改</h2>
+      {canRequest && writing && (
+        <RequestForm
+          token={token}
+          onCancel={() => setWriting(false)}
+          onUpdated={(view) => {
+            setWriting(false)
+            onUpdated(view)
+          }}
+        />
+      )}
+      {canRequest && !writing && (
+        <div className="stack no-print">
+          <p className="hint">施工中想加插座、改櫃子？拍照說明送出，設計師會評估後回覆或開變更單給您確認。</p>
+          <button type="button" className="button button--secondary" onClick={() => setWriting(true)}>
+            我想調整
+          </button>
+        </div>
+      )}
+      {requests.length > 0 && (
+        <ul className="group">
+          {requests.map((request) => (
+            <li key={request.id} className="group__item">
+              <div className="row">
+                <span className="group__title">{request.location || '想調整'}</span>
+                <StatusBadge status={request.status === 'declined' ? 'replied' : request.status} />
+              </div>
+              <p className="pre-wrap">{request.description}</p>
+              <span className="muted">
+                {request.requester} {formatDate(request.createdAt)} 提出
+              </span>
+              <RequestOutcome request={request} changeOrders={changeOrders} />
+              {request.photoIds.length > 0 && (
+                <div className="photo-grid">
+                  {request.photoIds.map((id) => (
+                    <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt="想調整的位置照片" loading="lazy" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+export default ClientRequestSection

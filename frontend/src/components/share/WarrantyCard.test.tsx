@@ -116,6 +116,8 @@ describe('ProgressView warranty card', () => {
     documents: [],
     designFees: [],
     repairs: [],
+    canRequest: false,
+    requests: [],
     todos: [],
     warranty: active,
   }
