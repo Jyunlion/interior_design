@@ -71,6 +71,8 @@ import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
+import { createQuoteInput } from './inputs.ts'
+import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import { transferReportInput } from './inputs.ts'
 import type { TransferReportInput } from './types.ts'
@@ -170,8 +172,8 @@ export const api = {
   quoteBundleItems: (id: number) => request<QuoteBundleItems>('GET', `/quote-bundles/${id}/items`),
 
   listQuotes: (caseId: number) => request<Quote[]>('GET', `/cases/${caseId}/quotes`),
-  createQuote: (caseId: number, copyFromQuoteId?: number) =>
-    request<Quote>('POST', `/cases/${caseId}/quotes`, copyFromQuoteId ? { copyFromQuoteId } : undefined),
+  createQuote: (caseId: number, copy?: CreateQuoteInput) =>
+    request<Quote>('POST', `/cases/${caseId}/quotes`, copy ? createQuoteInput(copy) : undefined),
   listQuoteSources: (caseId: number) => request<QuoteSource[]>('GET', `/cases/${caseId}/quote-sources`),
   getQuote: (id: number) => request<Quote>('GET', `/quotes/${id}`),
   updateQuote: (id: number, items: LineItem[], terms: string, discount: number) =>

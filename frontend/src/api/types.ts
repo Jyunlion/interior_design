@@ -555,6 +555,14 @@ export type QuoteSource = {
   total: number
   itemCount: number
   createdAt: string
+  approvedChangeOrders: number
+  finalTotal: number
+  finalItemCount: number
+}
+
+export type CreateQuoteInput = {
+  copyFromQuoteId: number
+  includeApprovedChanges: boolean
 }
 
 export type CrewAssignmentInput = {
