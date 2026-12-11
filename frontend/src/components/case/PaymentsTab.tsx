@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMilestone, Payments } from '../../api/types.ts'
@@ -24,23 +24,31 @@ function toDrafts(inputs: MilestoneInput[]): DraftMilestone[] {
 }
 
 
+const requestCooldownMs = 800
+
 function PaymentsTab({ caseData, onChanged }: Props) {
   const [payments, setPayments] = useState<Payments | null>(null)
   const [drafts, setDrafts] = useState<DraftMilestone[]>([])
   const [error, setError] = useState('')
+  const [requesting, setRequesting] = useState(false)
+  const requestingRef = useRef(false)
   const findOpen = useLinkOpens(caseData.id)
 
-  const load = useCallback(() => {
-    api
-      .listPayments(caseData.id)
-      .then((result) => {
-        setPayments(result)
-        setDrafts(toDrafts(result.milestones.length > 0 ? result.milestones : result.suggested))
-      })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
+  const load = useCallback(
+    () =>
+      api
+        .listPayments(caseData.id)
+        .then((result) => {
+          setPayments(result)
+          setDrafts(toDrafts(result.milestones.length > 0 ? result.milestones : result.suggested))
+        })
+        .catch((failure) => setError(errorMessage(failure))),
+    [caseData.id],
+  )
 
-  useEffect(load, [load])
+  useEffect(() => {
+    void load()
+  }, [load])
 
   const milestones = payments?.milestones ?? []
   const billingStarted = milestones.some((m) => m.requestedAt !== null)
@@ -50,7 +58,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
   const unbilled = caseData.summary.contractTotal - milestoneTotal
   const refresh = () => {
-    load()
+    void load()
     onChanged()
   }
 
@@ -74,12 +82,24 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     }
   }
 
-  async function requestPayment(milestone: PaymentMilestone) {
+  async function requestPayment(id: number) {
+    if (requestingRef.current) {
+      return
+    }
+    requestingRef.current = true
+    setRequesting(true)
     try {
-      await api.requestPayment(milestone.id)
-      refresh()
+      await api.requestPayment(id)
+      setError('')
+      onChanged()
+      await load()
     } catch (failure) {
       setError(errorMessage(failure))
+    } finally {
+      window.setTimeout(() => {
+        requestingRef.current = false
+        setRequesting(false)
+      }, requestCooldownMs)
     }
   }
 
@@ -107,6 +127,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           caseData={caseData}
           fees={payments.designFees}
           findOpen={findOpen}
+          requesting={requesting}
+          onRequest={requestPayment}
           onChanged={refresh}
           onError={setError}
         />
@@ -124,7 +146,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {billingReady.map((milestone) => (
         <div key={milestone.id} className="notice notice--action" role="status">
           <span>{billingReadyLabel(milestone)}</span>
-          <button type="button" className="button button--primary button--small" onClick={() => requestPayment(milestone)}>
+          <button type="button" className="button button--primary button--small" disabled={requesting} onClick={() => requestPayment(milestone.id)}>
             請款 {formatMoney(milestone.amount)}
           </button>
         </div>
@@ -202,6 +224,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           advances={payments.advances}
           unbilled={payments.unbilledAdvances}
           findOpen={findOpen}
+          requesting={requesting}
+          onRequest={requestPayment}
           onChanged={refresh}
           onError={setError}
         />
@@ -214,7 +238,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       )}
       {nextPending && (
         <ActionBar>
-          <button type="button" className="button button--primary" onClick={() => requestPayment(nextPending)}>
+          <button type="button" className="button button--primary" disabled={requesting} onClick={() => requestPayment(nextPending.id)}>
             請款：{nextPending.name} {formatMoney(nextPending.amount)}
           </button>
         </ActionBar>
@@ -227,13 +251,15 @@ type DesignFeesProps = {
   caseData: Case
   fees: PaymentMilestone[]
   findOpen: FindOpen
+  requesting: boolean
+  onRequest: (id: number) => void
   onChanged: () => void
   onError: (message: string) => void
 }
 
 const designFeeNames = ['丈量費', '設計費訂金', '設計費第二期', '設計費尾款']
 
-function DesignFees({ caseData, fees, findOpen, onChanged, onError }: DesignFeesProps) {
+function DesignFees({ caseData, fees, findOpen, requesting, onRequest, onChanged, onError }: DesignFeesProps) {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
@@ -322,7 +348,8 @@ function DesignFees({ caseData, fees, findOpen, onChanged, onError }: DesignFees
               opened={findOpen('payment', fee.id)}
               onChanged={onChanged}
               onError={onError}
-              onRequest={() => run(() => api.requestPayment(fee.id))}
+              requesting={requesting}
+              onRequest={() => onRequest(fee.id)}
               onDelete={() => run(() => api.deleteDesignFee(fee.id))}
             />
           ))}
@@ -337,11 +364,13 @@ type AdvancesProps = {
   advances: PaymentMilestone[]
   unbilled: Expense[]
   findOpen: FindOpen
+  requesting: boolean
+  onRequest: (id: number) => void
   onChanged: () => void
   onError: (message: string) => void
 }
 
-function Advances({ caseData, advances, unbilled, findOpen, onChanged, onError }: AdvancesProps) {
+function Advances({ caseData, advances, unbilled, findOpen, requesting, onRequest, onChanged, onError }: AdvancesProps) {
   const [excluded, setExcluded] = useState<Set<number>>(new Set())
   const [name, setName] = useState('代墊款')
   const [busy, setBusy] = useState(false)
@@ -416,7 +445,8 @@ function Advances({ caseData, advances, unbilled, findOpen, onChanged, onError }
               opened={findOpen('payment', advance.id)}
               onChanged={onChanged}
               onError={onError}
-              onRequest={() => run(() => api.requestPayment(advance.id))}
+              requesting={requesting}
+              onRequest={() => onRequest(advance.id)}
               onDelete={() => run(() => api.deleteAdvance(advance.id))}
               details={<AdvanceItemList items={advance.advanceItems ?? []} />}
             />
@@ -431,6 +461,7 @@ type RowProps = {
   caseData: Case
   milestone: PaymentMilestone
   opened: LinkOpen | undefined
+  requesting?: boolean
   onRequest?: () => void
   onDelete?: () => void
   onRetention?: (months: number) => Promise<unknown>
@@ -620,7 +651,7 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
   )
 }
 
-function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details }: RowProps) {
+function MilestoneRow({ caseData, milestone, opened, requesting = false, onRequest, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
@@ -629,6 +660,7 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
   const [receiptToken, setReceiptToken] = useState('')
   const [editingRetention, setEditingRetention] = useState(false)
   const [editingTrigger, setEditingTrigger] = useState(false)
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
   const canTrigger = onTrigger && milestone.status === 'pending' && !milestone.retentionMonths && !editingRetention
 
   async function handlePaid() {
@@ -647,6 +679,17 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
     setPaying(false)
     await openReceipt(paid)
     onChanged()
+  }
+
+  async function handleWithdraw() {
+    try {
+      await api.withdrawPaymentRequest(milestone.id)
+      setConfirmingWithdraw(false)
+      onError('')
+      onChanged()
+    } catch (failure) {
+      onError(errorMessage(failure))
+    }
   }
 
   async function handleReceiptNo() {
@@ -684,7 +727,9 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
           <span className="muted">
             {milestone.paidAt
               ? `${formatDate(milestone.paidAt)} 收 ${formatMoney(milestone.paidAmount)}`
-              : milestone.requestedAt && `${formatDate(milestone.requestedAt)} 請款`}
+              : milestone.requestedAt
+                ? `${formatDate(milestone.requestedAt)} 請款`
+                : milestone.withdrawnAt && `${formatDate(milestone.withdrawnAt)} 撤回請款`}
           </span>
         </div>
         {onRetention && milestone.status === 'pending' && !paying && (
@@ -745,10 +790,10 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
         {milestone.status === 'paid' && receiptToken && (
           <ShareActions token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" />
         )}
-        {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && (
+        {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && !confirmingWithdraw && (
           <div className="button-row">
             {onRequest && milestone.status === 'pending' && (
-              <button type="button" className="button button--primary button--small" onClick={onRequest}>
+              <button type="button" className="button button--primary button--small" disabled={requesting} onClick={onRequest}>
                 請款
               </button>
             )}
@@ -770,6 +815,24 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
                 刪除
               </button>
             )}
+            {awaiting && !milestone.paidAt && (
+              <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingWithdraw(true)}>
+                撤回請款
+              </button>
+            )}
+          </div>
+        )}
+        {confirmingWithdraw && (
+          <div className="stack">
+            <p className="notice notice--warning">撤回後業主的請款連結會失效，打開時顯示「此請款已撤回」。</p>
+            <div className="button-row button-row--split">
+              <button type="button" className="button button--secondary" onClick={() => setConfirmingWithdraw(false)}>
+                不撤回
+              </button>
+              <button type="button" className="button button--danger" onClick={handleWithdraw}>
+                確定撤回
+              </button>
+            </div>
           </div>
         )}
         {paying && (

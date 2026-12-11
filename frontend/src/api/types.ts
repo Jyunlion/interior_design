@@ -155,6 +155,7 @@ export type PaymentMilestone = {
   requestedAt: string | null
   paidAt: string | null
   paidRecordedAt: string | null
+  withdrawnAt?: string | null
   paidAmount: number
   receiptNo: string
   status: PaymentStatus

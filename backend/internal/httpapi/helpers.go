@@ -109,6 +109,7 @@ var messages = map[string]string{
 	"concealed work needs at least one photo":                 "隱蔽工程請至少上傳一張照片",
 	"milestones cannot be replaced after billing has started": "已開始請款，不能整批修改付款節點",
 	"milestone is already paid":                               "這個節點已收款",
+	"milestone is not requested":                              "這筆款項還沒請款，不用撤回",
 	"paid date must be YYYY-MM-DD":                            "收款日期格式錯誤",
 	"paid amount must be positive":                            "收款金額必須大於 0",
 	"unsupported photo type":                                  "只接受 JPEG、PNG、WebP、HEIC 照片",

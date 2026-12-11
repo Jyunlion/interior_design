@@ -97,6 +97,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/payments":          a.listPayments,
 		"PUT /api/cases/{id}/payments":          a.replacePayments,
 		"POST /api/payments/{id}/request":       a.requestPayment,
+		"POST /api/payments/{id}/withdraw":      a.withdrawPaymentRequest,
 		"POST /api/cases/{id}/design-fees":      a.addDesignFee,
 		"POST /api/cases/{id}/advances":         a.billAdvances,
 		"DELETE /api/payments/{id}":             a.deleteMilestone,
@@ -509,6 +510,15 @@ func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	milestone, err := a.store.RequestPayment(r.Context(), id)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) withdrawPaymentRequest(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	milestone, err := a.store.WithdrawPaymentRequest(r.Context(), id)
 	respond(w, http.StatusOK, milestone, err)
 }
 
