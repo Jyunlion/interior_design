@@ -37,8 +37,14 @@ func (a *api) exportLedger(w http.ResponseWriter, r *http.Request) {
 
 func ledgerRow(entry store.LedgerEntry) []string {
 	kind, status := "收入", "已收"
+	if entry.Advance {
+		kind = "代墊款收回"
+	}
 	if entry.Kind == store.LedgerExpense {
 		kind, status = "支出", "已付"
+		if entry.Advance {
+			kind = "代墊支出"
+		}
 		if !entry.Paid {
 			status = "未付"
 		}

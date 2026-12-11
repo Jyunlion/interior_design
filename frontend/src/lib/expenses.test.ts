@@ -3,7 +3,7 @@ import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/
 import { budgetByTrade, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
-  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], createdAt: '' }
+  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
 }
 
 describe('totalsByPayee', () => {
@@ -134,6 +134,8 @@ describe('grossMargin', () => {
       paid: true,
       paidOn: '2026-12-11',
       photoIds: [],
+      reimbursable: false,
+      advanceId: null,
       createdAt: '2026-12-01T00:00:00Z',
     })
     expect(paymentNotice(paidBatchOf([payable], '2026-12-11'))).toBe('阿明您好，以下款項已於 12/11 匯出，共 NT$ 5,000：\n・王宅 NT$ 5,000（12/1）\n請查收，謝謝！')

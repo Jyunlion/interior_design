@@ -28,5 +28,6 @@ export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, s
   const greeting = caseData.clientName ? `${caseData.clientName}您好` : '您好'
   const due = settlement.dueNow >= 0 ? `本次尾款 ${formatMoney(settlement.dueNow)}` : `溢收 ${formatMoney(-settlement.dueNow)}`
   const retention = settlement.retentionHeld > 0 ? `（保留款 ${formatMoney(settlement.retentionHeld)} 日後再收）` : ''
-  return `${greeting}，「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`
+  const advance = (settlement.advanceBalance ?? 0) > 0 ? `；另有代墊款 ${formatMoney(settlement.advanceBalance ?? 0)} 待收` : ''
+  return `${greeting}，「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}${advance}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`
 }

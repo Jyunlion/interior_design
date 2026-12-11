@@ -16,6 +16,7 @@ const (
 	todoChangeOrder clientTodoKind = "change_order"
 	todoPayment     clientTodoKind = "payment"
 	todoDesignFee   clientTodoKind = "design_fee"
+	todoAdvance     clientTodoKind = "advance"
 	todoSelections  clientTodoKind = "selections"
 	todoMeeting     clientTodoKind = "meeting"
 	todoAcceptance  clientTodoKind = "acceptance"
@@ -91,6 +92,7 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	}
 	todos = append(todos, paymentTodos(todoPayment, sources.Payments)...)
 	todos = append(todos, paymentTodos(todoDesignFee, sources.DesignFees)...)
+	todos = append(todos, paymentTodos(todoAdvance, sources.Advances)...)
 	todos = append(todos, selectionsTodo(sources)...)
 	for i := len(sources.Meetings) - 1; i >= 0; i-- {
 		note := sources.Meetings[i]
@@ -170,5 +172,9 @@ func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, 
 	if err != nil {
 		return nil, err
 	}
-	return a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: orders, Payments: payments, DesignFees: designFees, Case: c})
+	advances, err := a.store.ListAdvances(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	return a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: orders, Payments: payments, DesignFees: designFees, Advances: advances, Case: c})
 }

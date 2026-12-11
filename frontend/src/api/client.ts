@@ -59,8 +59,8 @@ import type {
   SearchResults,
 } from './types.ts'
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
-import type { ClientRequest, ClientRequestInput } from './types.ts'
-import { clientRequestInput, clientRequestReplyInput } from './inputs.ts'
+import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
+import { advanceBillInput, clientRequestInput, clientRequestReplyInput } from './inputs.ts'
 import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -172,6 +172,8 @@ export const api = {
   addDesignFee: (caseId: number, input: MilestoneInput) =>
     request<PaymentMilestone>('POST', `/cases/${caseId}/design-fees`, { name: input.name, amount: input.amount }),
   deleteDesignFee: (id: number) => request<void>('DELETE', `/payments/${id}`),
+  billAdvances: (caseId: number, input: AdvanceBillInput) => request<PaymentMilestone>('POST', `/cases/${caseId}/advances`, advanceBillInput(input)),
+  deleteAdvance: (id: number) => request<void>('DELETE', `/payments/${id}`),
   replacePayments: (caseId: number, milestones: MilestoneInput[]) =>
     request<Payments>('PUT', `/cases/${caseId}/payments`, { milestones }),
   listWarrantyItems: (caseId: number) => request<WarrantyItem[]>('GET', `/cases/${caseId}/warranty-items`),

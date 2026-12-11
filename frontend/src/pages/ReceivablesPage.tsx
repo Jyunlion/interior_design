@@ -226,6 +226,29 @@ function ReceivablesPage() {
               </ul>
             </section>
           )}
+          {(overview.unbilledAdvances ?? []).length > 0 && (
+            <section className="stack" aria-label="代墊款還沒請">
+              <h2 className="section-title">
+                代墊款還沒請 <span className="muted">幫業主墊的錢，記得請回來</span>
+              </h2>
+              <ul className="group">
+                {(overview.unbilledAdvances ?? []).map((a) => (
+                  <li key={a.caseId}>
+                    <Link className="group__link" to={`/cases/${a.caseId}?tab=payments`}>
+                      <span className="group__main">
+                        <span className="group__title">{a.caseName}</span>
+                        <span className="muted">{a.count} 筆代墊未請款</span>
+                      </span>
+                      <Money amount={a.amount} />
+                      <span className="chevron" aria-hidden="true">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="stack" aria-label="待收款">
             <h2 className="section-title">
               待收款 <span className="muted">請款越久越上面</span>
@@ -243,6 +266,7 @@ function ReceivablesPage() {
                         </span>
                         <span className="row">
                           <StatusBadge status={r.status} />
+                          {r.kind === 'advance' && <span className="badge">代墊</span>}
                           <span className="muted">
                             {formatDate(r.requestedAt)} 請款，已 {r.daysOutstanding} 天
                           </span>
@@ -350,7 +374,9 @@ function ReceivablesPage() {
                         <span className="group__title">
                           {c.caseName}・{c.name}
                         </span>
-                        <span className="muted">{formatDate(c.paidAt)} 收款</span>
+                        <span className="muted">
+                          {formatDate(c.paidAt)} 收款{c.kind === 'advance' && '（代墊款）'}
+                        </span>
                       </span>
                       <Money amount={c.paidAmount} />
                       <span className="chevron" aria-hidden="true">

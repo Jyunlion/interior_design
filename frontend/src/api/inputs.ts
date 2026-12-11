@@ -1,4 +1,4 @@
-import type { CatalogInput, CrewAssignmentInput, CrewContactInput, CrewDoneInput, CrewRescheduleInput, ExpenseInput, MeetingInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SiteLogPhraseInput, TodoInput, WarrantyItemInput } from './types.ts'
+import type { AdvanceBillInput, CatalogInput, CrewAssignmentInput, CrewContactInput, CrewDoneInput, CrewRescheduleInput, ExpenseInput, MeetingInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SiteLogPhraseInput, TodoInput, WarrantyItemInput } from './types.ts'
 import type { ClientErrorInput } from './types.ts'
 import type { ClientRequestInput, ClientRequestReplyInput } from './types.ts'
 
@@ -11,7 +11,7 @@ function only<T extends object>(fields: Fields<T>) {
 export const catalogInput = only<CatalogInput>({ trade: true, name: true, unit: true, unitPrice: true, brandModel: true, unitCost: true })
 export const punchItemInput = only<PunchItemInput>({ location: true, description: true, trade: true, photoIds: true })
 export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, photoIds: true })
-export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true })
+export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true, reimbursable: true })
 export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true })
 export const todoInput = only<TodoInput>({ title: true, dueOn: true })
 export const repairInput = only<RepairInput>({ location: true, description: true, name: true, photoIds: true })
@@ -25,3 +25,4 @@ export const warrantyItemInput = only<WarrantyItemInput>({ trade: true, months: 
 export const clientErrorInput = only<ClientErrorInput>({ kind: true, message: true, stack: true, url: true })
 export const clientRequestInput = only<ClientRequestInput>({ location: true, description: true, name: true, photoIds: true })
 export const clientRequestReplyInput = only<ClientRequestReplyInput>({ reply: true })
+export const advanceBillInput = only<AdvanceBillInput>({ name: true, expenseIds: true })

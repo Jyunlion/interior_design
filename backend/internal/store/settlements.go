@@ -54,6 +54,8 @@ type settlementInputs struct {
 	changes    []domain.SettlementChange
 	milestones []domain.SettlementPayment
 	designFees []domain.SettlementPayment
+	requests   []domain.SettlementPayment
+	advances   []domain.SettlementAdvance
 }
 
 func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[int64]computedSettlement, error) {
@@ -61,7 +63,7 @@ func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[in
 	for _, id := range caseIDs {
 		inputs[id] = &settlementInputs{}
 	}
-	loaders := []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementQuotes, settlementChanges, settlementPayments}
+	loaders := []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementQuotes, settlementChanges, settlementPayments, settlementAdvances}
 	for _, load := range loaders {
 		if err := load(ctx, q, caseIDs, inputs); err != nil {
 			return nil, err
@@ -73,7 +75,7 @@ func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[in
 			computed[id] = computedSettlement{settlement: domain.NewSettlement(domain.SettlementQuote{}, nil, nil, nil)}
 			continue
 		}
-		computed[id] = computedSettlement{settlement: domain.NewSettlement(*in.quote, in.changes, in.milestones, in.designFees), ready: true}
+		computed[id] = computedSettlement{settlement: domain.NewSettlement(*in.quote, in.changes, in.milestones, in.designFees).WithAdvances(in.advances, in.requests), ready: true}
 	}
 	return computed, nil
 }
@@ -126,10 +128,13 @@ func settlementPayments(ctx context.Context, q queryer, caseIDs []int64, inputs 
 			}
 			payment.PaidOn = taipeiDate(parseTime(paidAt))
 			in := inputs[caseID]
-			if kind == MilestoneDesign {
+			switch kind {
+			case MilestoneDesign:
 				payment.RetentionMonths = 0
 				in.designFees = append(in.designFees, payment)
-			} else {
+			case MilestoneAdvance:
+				in.requests = append(in.requests, payment)
+			default:
 				in.milestones = append(in.milestones, payment)
 			}
 			return nil
@@ -156,7 +161,7 @@ func decodeSettlement(snapshot string) (domain.Settlement, error) {
 	if err := json.Unmarshal([]byte(snapshot), &settlement); err != nil {
 		return domain.Settlement{}, fmt.Errorf("decode settlement: %w", err)
 	}
-	return settlement, nil
+	return settlement.Normalized(), nil
 }
 
 func sameSettlement(snapshot string, current domain.Settlement) (bool, error) {

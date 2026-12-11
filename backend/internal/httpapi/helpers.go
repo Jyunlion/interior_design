@@ -182,6 +182,14 @@ var messages = map[string]string{
 
 	"only a declined client request can be reopened": "只有「不處理」的需求可以改回待回覆",
 
+	"advance request name is too long":                  "代墊款請款名稱請在 40 字以內",
+	"choose the advances to bill":                       "請選擇要請款的代墊款",
+	"too many advance requests":                         "代墊款請款最多 50 筆",
+	"only unbilled advances of this case can be billed": "只能請這個案子還沒請過的代墊款",
+	"a paid advance request cannot be deleted":          "已收款的代墊款不能刪除",
+	"a billed advance cannot be deleted":                "這筆代墊款已請款，請先刪除那筆代墊款請款",
+	"a billed advance cannot change its amount":         "這筆代墊款已請款，金額與代墊設定不能改；請先刪除那筆代墊款請款",
+
 	"search query is too long": "搜尋文字請在 100 字以內",
 }
 

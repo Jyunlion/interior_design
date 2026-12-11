@@ -162,7 +162,15 @@ export type PaymentMilestone = {
   retentionMonths?: number
   retentionDueOn?: string
   retentionDue?: boolean
+  kind?: MilestoneKind
+  advanceItems?: AdvanceItem[]
 }
+
+export type MilestoneKind = 'construction' | 'design' | 'advance'
+
+export type AdvanceItem = { spentOn: string; payee: string; note: string; amount: number }
+
+export type AdvanceBillInput = { name: string; expenseIds: number[] }
 
 export type RetentionInput = {
   retentionMonths: number
@@ -181,6 +189,8 @@ export type Payments = {
   milestones: PaymentMilestone[]
   suggested: MilestoneInput[]
   designFees: PaymentMilestone[]
+  advances: PaymentMilestone[]
+  unbilledAdvances: Expense[]
 }
 
 export type SiteLog = {
@@ -295,7 +305,7 @@ export type DocumentUpload = {
 
 export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement'
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'selections' | 'meeting' | 'acceptance' | 'settlement'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement'
 
 export type ClientTodo = {
   kind: ClientTodoKind
@@ -557,6 +567,7 @@ export type Receivable = {
   requestedAt: string
   daysOutstanding: number
   status: PaymentStatus
+  kind?: MilestoneKind
 }
 
 export type RetentionReceivable = {
@@ -576,7 +587,10 @@ export type Collection = {
   name: string
   paidAmount: number
   paidAt: string
+  kind?: MilestoneKind
 }
+
+export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
 
 export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string }
 
@@ -597,6 +611,7 @@ export type ReceivablesOverview = {
   retentionDue: RetentionReceivable[]
   collections: Collection[]
   recentlyPaid: Payable[]
+  unbilledAdvances?: AdvanceDue[]
 }
 
 export type SelectionInput = {
@@ -625,11 +640,13 @@ export type ExpenseInput = {
   paid: boolean
   paidOn: string
   photoIds: number[]
+  reimbursable: boolean
 }
 
 export type Expense = ExpenseInput & {
   id: number
   caseId: number
+  advanceId: number | null
   createdAt: string
 }
 
@@ -668,6 +685,7 @@ export type ReportCollection = {
   paidOn: string
   paidAmount: number
   receiptNo: string
+  advance?: boolean
 }
 
 export type ReportExpense = {
@@ -680,6 +698,7 @@ export type ReportExpense = {
   trade: string
   amount: number
   paid: boolean
+  advance?: boolean
 }
 
 export type ReportPayeeTotal = { payee: string; trade: string; amount: number; count: number }
@@ -699,6 +718,8 @@ export type MonthlyReport = {
   outstanding: number
   overdue: number
   retentionDue: number
+  advanceIn?: number
+  advanceOut?: number
   collections: ReportCollection[]
   expenses: ReportExpense[]
   unpaidExpenses: ReportExpense[]
@@ -783,6 +804,11 @@ export type Settlement = {
   designFeeTotal: number
   designPaidTotal: number
   designBalance: number
+  advances?: AdvanceItem[]
+  advancePayments?: SettlementPayment[]
+  advanceTotal?: number
+  advancePaidTotal?: number
+  advanceBalance?: number
 }
 
 export type SettlementRecord = {

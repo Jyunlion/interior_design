@@ -21,6 +21,7 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 	todoChangeOrder: store.ShareChangeOrder,
 	todoPayment:     store.SharePayment,
 	todoDesignFee:   store.SharePayment,
+	todoAdvance:     store.SharePayment,
 	todoSelections:  store.ShareSelections,
 	todoMeeting:     store.ShareMeeting,
 	todoAcceptance:  store.ShareAcceptance,

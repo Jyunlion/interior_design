@@ -88,6 +88,7 @@ describe('SettlementView', () => {
     expect(screen.getByText('2026/11/02 收款・發票／收據 AB-1')).toBeInTheDocument()
     expect(screen.getByText('NT$ 305,000')).toBeInTheDocument()
     expect(screen.getByText('設計費（另計，不含在工程款）')).toBeInTheDocument()
+    expect(screen.queryByText('代墊款（另計，不含在工程款）')).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
     const pad = screen.getByRole('img', { name: '簽名區' })
@@ -103,5 +104,25 @@ describe('SettlementView', () => {
     renderShare(vi.fn(() => Promise.resolve(jsonResponse(view({ changed: true })))))
     expect(await screen.findByText('結算單內容已有更新，請等設計師傳送新版連結後再確認。')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我確認結算金額' })).not.toBeInTheDocument()
+  })
+
+  it('lists advances in their own section, apart from construction totals', async () => {
+    const withAdvances: Settlement = {
+      ...settlement,
+      advances: [
+        { spentOn: '2026-11-20', payee: '全國電子', note: '冰箱', amount: 32000 },
+        { spentOn: '2026-12-01', payee: '燈飾店', note: '', amount: 6000 },
+      ],
+      advancePayments: [{ name: '代墊款', amount: 32000, paidAmount: 32000, paidOn: '2026-12-01', receiptNo: '', retentionMonths: 0 }],
+      advanceTotal: 38000,
+      advancePaidTotal: 32000,
+      advanceBalance: 6000,
+    }
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse({ ...view(), settlement: { ...record, settlement: withAdvances } }))))
+    expect(await screen.findByText('代墊款（另計，不含在工程款）')).toBeInTheDocument()
+    expect(screen.getByText('全國電子 冰箱')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 38,000')).toBeInTheDocument()
+    expect(screen.getByText('已收 代墊款')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 518,000')).toBeInTheDocument()
   })
 })

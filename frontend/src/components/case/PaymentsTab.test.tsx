@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Case, PaymentMilestone } from '../../api/types.ts'
+import type { Case, Expense, PaymentMilestone } from '../../api/types.ts'
 import PaymentsTab from './PaymentsTab.tsx'
 
 const caseData = { id: 4, name: '王宅', clientName: '王小姐', summary: { contractTotal: 100000, paidTotal: 0 } } as Case
@@ -19,7 +19,7 @@ describe('PaymentsTab milestone editor', () => {
       vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
         if (init?.method === 'PUT') {
           saved = JSON.parse(String(init.body))
-          return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [] }))
+          return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
         }
         return Promise.resolve(
           jsonResponse({
@@ -30,6 +30,8 @@ describe('PaymentsTab milestone editor', () => {
               { name: '完工', amount: 30000 },
             ],
             designFees: [],
+            advances: [],
+            unbilledAdvances: [],
           }),
         )
       }),
@@ -74,7 +76,7 @@ describe('PaymentsTab milestone editor', () => {
         if (url.endsWith('/link-opens')) {
           return Promise.resolve(jsonResponse([]))
         }
-        return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: fees }))
+        return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: fees, advances: [], unbilledAdvances: [] }))
       }),
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
@@ -114,7 +116,7 @@ describe('PaymentsTab milestone editor', () => {
         if (url.endsWith('/link-opens')) {
           return Promise.resolve(jsonResponse([]))
         }
-        return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: fees }))
+        return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: fees, advances: [], unbilledAdvances: [] }))
       }),
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
@@ -150,7 +152,7 @@ describe('PaymentsTab milestone editor', () => {
         if (url.endsWith('/link-opens')) {
           return Promise.resolve(jsonResponse([]))
         }
-        return Promise.resolve(jsonResponse({ milestones: [paid], suggested: [], designFees: [] }))
+        return Promise.resolve(jsonResponse({ milestones: [paid], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
       }),
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
@@ -180,7 +182,7 @@ describe('PaymentsTab milestone editor', () => {
         if (url.endsWith('/link-opens')) {
           return Promise.resolve(jsonResponse([]))
         }
-        return Promise.resolve(jsonResponse({ milestones: [paid], suggested: [], designFees: [] }))
+        return Promise.resolve(jsonResponse({ milestones: [paid], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
       }),
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
@@ -207,7 +209,7 @@ describe('PaymentsTab milestone editor', () => {
         if (url.endsWith('/link-opens')) {
           return Promise.resolve(jsonResponse(opens))
         }
-        return Promise.resolve(jsonResponse({ milestones: [paid, unopened], suggested: [], designFees: [] }))
+        return Promise.resolve(jsonResponse({ milestones: [paid, unopened], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
       }),
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
@@ -235,7 +237,7 @@ describe('PaymentsTab milestone editor', () => {
         if (url.endsWith('/link-opens')) {
           return Promise.resolve(jsonResponse([]))
         }
-        return Promise.resolve(jsonResponse({ milestones: [milestone], suggested: [], designFees: [] }))
+        return Promise.resolve(jsonResponse({ milestones: [milestone], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
       }),
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
@@ -260,12 +262,45 @@ describe('PaymentsTab milestone editor', () => {
       vi.stubGlobal(
         'fetch',
         vi.fn((input: RequestInfo | URL) =>
-          Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : { milestones: [current], suggested: [], designFees: [] })),
+          Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : { milestones: [current], suggested: [], designFees: [], advances: [], unbilledAdvances: [] })),
         ),
       )
       const { unmount } = render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
       expect(await screen.findByText(current.retentionDue ? '保留款可以請款了' : '保留款，2027/12/1 起可請款')).toBeInTheDocument()
       unmount()
     }
+  })
+
+  it('bills chosen advances as a separate request and lists their items', async () => {
+    const fridge: Expense = { id: 11, caseId: 4, spentOn: '2026-11-20', payee: '全國電子', trade: '', amount: 32000, note: '冰箱', paid: true, paidOn: '2026-11-20', photoIds: [3], reimbursable: true, advanceId: null, createdAt: '' }
+    const lamp: Expense = { ...fridge, id: 12, payee: '燈飾店', note: '', amount: 6000 }
+    let unbilled = [fridge, lamp]
+    let advances: PaymentMilestone[] = []
+    let billed: unknown = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        if (init?.method === 'POST' && String(input).endsWith('/advances')) {
+          billed = JSON.parse(String(init.body))
+          const advance: PaymentMilestone = { id: 30, caseId: 4, position: 0, name: '代墊款', amount: 32000, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [], kind: 'advance', advanceItems: [{ spentOn: '2026-11-20', payee: '全國電子', note: '冰箱', amount: 32000 }] }
+          advances = [advance]
+          unbilled = [lamp]
+          return Promise.resolve(jsonResponse(advance, 201))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [], advances, unbilledAdvances: unbilled }))
+      }),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByRole('button', { name: '建立代墊款請款 NT$ 38,000' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: /燈飾店/ }))
+    fireEvent.click(screen.getByRole('button', { name: '建立代墊款請款 NT$ 32,000' }))
+    await vi.waitFor(() => expect(billed).toEqual({ name: '代墊款', expenseIds: [11] }))
+    const items = await screen.findByRole('list', { name: '代墊明細' })
+    expect(items).toHaveTextContent('全國電子 冰箱')
+    expect(screen.getByRole('button', { name: '建立代墊款請款 NT$ 6,000' })).toBeInTheDocument()
   })
 })

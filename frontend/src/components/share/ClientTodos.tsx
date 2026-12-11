@@ -7,6 +7,7 @@ const actions: Record<ClientTodoKind, string> = {
   change_order: '簽核變更單',
   payment: '工程款請款',
   design_fee: '設計費請款',
+  advance: '代墊款請款',
   selections: '確認選材',
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',

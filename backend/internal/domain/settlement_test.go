@@ -53,3 +53,33 @@ func TestSettlementRetentionNeverExceedsBalance(t *testing.T) {
 		t.Fatal("lists must not be nil")
 	}
 }
+
+func TestSettlementAdvancesStaySeparateFromConstruction(t *testing.T) {
+	base := NewSettlement(SettlementQuote{Total: 100000}, nil, []SettlementPayment{
+		{Name: "全款", Amount: 100000, PaidAmount: 60000, PaidOn: "2026-11-01"},
+	}, nil)
+	s := base.WithAdvances([]SettlementAdvance{
+		{SpentOn: "2026-10-03", Payee: "全國電子", Note: "冰箱", Amount: 32000},
+		{SpentOn: "2026-10-09", Payee: "冠軍建材", Note: "業主自選磁磚", Amount: 18000},
+	}, []SettlementPayment{
+		{Name: "代墊款", Amount: 32000, PaidAmount: 32000, PaidOn: "2026-10-20"},
+		{Name: "代墊款（二）", Amount: 18000},
+	})
+	if s.AdvanceTotal != 50000 || s.AdvancePaidTotal != 32000 || s.AdvanceBalance != 18000 || len(s.AdvancePayments) != 1 {
+		t.Fatalf("advances = %d/%d/%d (%d)", s.AdvanceTotal, s.AdvancePaidTotal, s.AdvanceBalance, len(s.AdvancePayments))
+	}
+	if s.ContractTotal != base.ContractTotal || s.PaidTotal != base.PaidTotal || s.DueNow != base.DueNow {
+		t.Fatalf("advances changed construction totals: %+v", s)
+	}
+}
+
+func TestSettlementWithoutAdvancesHasEmptySection(t *testing.T) {
+	s := NewSettlement(SettlementQuote{Total: 1000}, nil, nil, nil)
+	if s.Advances == nil || s.AdvancePayments == nil || s.AdvanceTotal != 0 {
+		t.Fatalf("empty advances = %+v", s)
+	}
+	old := Settlement{}.Normalized()
+	if old.Advances == nil || old.AdvancePayments == nil || old.Changes == nil {
+		t.Fatalf("normalized = %+v", old)
+	}
+}

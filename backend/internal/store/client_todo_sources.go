@@ -14,6 +14,7 @@ type ClientTodoSources struct {
 	ChangeOrders    []ChangeOrder
 	Payments        []PaymentMilestone
 	DesignFees      []PaymentMilestone
+	Advances        []PaymentMilestone
 	Selections      []Selection
 	SelectionsToken string
 	Meetings        []MeetingNote
@@ -82,30 +83,23 @@ func (s *Store) batchChangeOrders(ctx context.Context, ids []int64, sources map[
 		})
 }
 
-type kindPrefixedRow struct {
-	row  rowScanner
-	kind *MilestoneKind
-}
-
-func (r kindPrefixedRow) Scan(dest ...any) error {
-	return r.row.Scan(append([]any{r.kind}, dest...)...)
-}
-
 func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	now := s.Now()
 	return eachRow(ctx, s.db, "payments",
-		`SELECT m.kind, `+milestoneColumns+milestoneFrom+` WHERE m.case_id = ANY(?) ORDER BY m.case_id, m.position`, []any{ids},
+		`SELECT `+milestoneColumns+milestoneFrom+` WHERE m.case_id = ANY(?) ORDER BY m.case_id, m.position`, []any{ids},
 		func(row rowScanner) error {
-			var kind MilestoneKind
-			milestone, err := scanMilestone(kindPrefixedRow{row: row, kind: &kind}, now)
+			milestone, err := scanMilestone(row, now)
 			if err != nil {
 				return err
 			}
 			milestone.Status = domain.StatusOfPayment(milestone.RequestedAt, milestone.PaidAt, now)
 			source := sources[milestone.CaseID]
-			if kind == MilestoneDesign {
+			switch milestone.Kind {
+			case MilestoneDesign:
 				source.DesignFees = append(source.DesignFees, milestone)
-			} else {
+			case MilestoneAdvance:
+				source.Advances = append(source.Advances, milestone)
+			default:
 				source.Payments = append(source.Payments, milestone)
 			}
 			return nil
