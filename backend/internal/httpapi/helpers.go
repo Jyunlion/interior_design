@@ -191,6 +191,8 @@ var messages = map[string]string{
 	"a billed advance cannot change its amount":         "這筆代墊款已請款，金額與代墊設定不能改；請先刪除那筆代墊款請款",
 
 	"search query is too long": "搜尋文字請在 100 字以內",
+
+	"cash flow days must be between 14 and 120": "預估天數請填 14 到 120 天",
 }
 
 func translate(err error, fallback string) string {

@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import type { CashFlowItem, CashFlowWeek } from '../api/types.ts'
+import {
+  firstShortfall,
+  itemLink,
+  itemNote,
+  loadOpeningBalance,
+  lowestBalance,
+  openingBalanceKey,
+  openingBalanceOf,
+  saveOpeningBalance,
+  weekBalances,
+  weekLabel,
+} from './cashFlow.ts'
+
+const item = (overrides: Partial<CashFlowItem>): CashFlowItem => ({
+  on: '2026-12-09',
+  originalOn: '2026-12-09',
+  direction: 'in',
+  kind: 'receivable',
+  estimated: false,
+  overdue: false,
+  caseId: 1,
+  caseName: '林宅',
+  label: '第 1 期',
+  amount: 100000,
+  ...overrides,
+})
+
+const weeks: CashFlowWeek[] = [
+  { start: '2026-12-07', end: '2026-12-13', confirmedIn: 100000, estimatedIn: 0, confirmedOut: 30000, estimatedOut: 0, items: [item({})] },
+  {
+    start: '2026-12-14',
+    end: '2026-12-20',
+    confirmedIn: 0,
+    estimatedIn: 50000,
+    confirmedOut: 0,
+    estimatedOut: 150000,
+    items: [item({ kind: 'milestone', estimated: true }), item({ kind: 'crew', direction: 'out', estimated: true })],
+  },
+  { start: '2026-12-21', end: '2026-12-27', confirmedIn: 80000, estimatedIn: 0, confirmedOut: 0, estimatedOut: 0, items: [] },
+]
+
+describe('weekBalances', () => {
+  it('runs the balance from the opening amount, with or without estimates', () => {
+    const all = weekBalances(weeks, 0, 'all')
+    expect(all.map((row) => row.balance)).toEqual([70000, -30000, 50000])
+    expect(all[1].net).toBe(-100000)
+    expect(firstShortfall(all)?.week.start).toBe('2026-12-14')
+    expect(lowestBalance(all)).toBe(-30000)
+
+    const confirmed = weekBalances(weeks, 0, 'confirmed')
+    expect(confirmed.map((row) => row.balance)).toEqual([70000, 70000, 150000])
+    expect(confirmed[1].items).toEqual([])
+    expect(firstShortfall(confirmed)).toBeNull()
+
+    expect(firstShortfall(weekBalances(weeks, 40000, 'all'))).toBeNull()
+  })
+})
+
+describe('labels', () => {
+  it('formats weeks and explains each line', () => {
+    expect(weekLabel(weeks[0])).toBe('12/7–12/13')
+    expect(itemNote(item({ overdue: true, originalOn: '2026-12-07' }))).toBe('逾期（原應 12/7 收）')
+    expect(itemNote(item({ kind: 'payable', direction: 'out', originalOn: '2026-11-30' }))).toBe('11/30 的支出還沒付')
+    expect(itemNote(item({ kind: 'milestone', estimated: true, originalOn: '2026-11-01', on: '2026-12-16' }))).toBe('預計 11/1 該請款，今天請款約一週後收')
+    expect(itemNote(item({ kind: 'milestone', estimated: true, originalOn: '2027-01-30', on: '2027-02-06' }))).toBe('預計 1/30 請款，約一週後收')
+    expect(itemNote(item({ kind: 'crew', direction: 'out', estimated: true, originalOn: '2026-12-16', on: '2026-12-16' }))).toBe('12/16 完工後付')
+    expect(itemNote(item({ kind: 'retention' }))).toBe('保留款到期')
+    expect(itemLink({ caseId: 3, kind: 'payable' })).toBe('/cases/3?tab=expenses')
+    expect(itemLink({ caseId: 3, kind: 'crew' })).toBe('/cases/3?tab=schedule')
+    expect(itemLink({ caseId: 3, kind: 'retention' })).toBe('/cases/3?tab=payments')
+  })
+})
+
+describe('opening balance', () => {
+  afterEach(() => localStorage.clear())
+
+  it('keeps the balance on this device only and accepts negatives', () => {
+    expect(loadOpeningBalance()).toBe('')
+    saveOpeningBalance(' 120,000 ')
+    expect(localStorage.getItem(openingBalanceKey)).toBe('120,000')
+    expect(openingBalanceOf(loadOpeningBalance())).toBe(120000)
+    expect(openingBalanceOf('-5000')).toBe(-5000)
+    expect(openingBalanceOf('')).toBe(0)
+    expect(openingBalanceOf('abc')).toBeNull()
+    saveOpeningBalance('')
+    expect(localStorage.getItem(openingBalanceKey)).toBeNull()
+  })
+})
