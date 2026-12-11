@@ -41,23 +41,7 @@ func (a *api) listClientTodos(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designerClientTodo, error) {
-	c, err := a.store.GetCase(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	orders, err := a.store.ListChangeOrders(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	payments, err := a.store.ListPayments(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	designFees, err := a.store.ListDesignFees(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{orders: orders, payments: payments, designFees: designFees, caseInfo: c})
+	todos, err := a.caseClientTodos(ctx, caseID)
 	if err != nil {
 		return nil, err
 	}

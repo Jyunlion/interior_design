@@ -68,7 +68,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
 
   useEffect(() => {
     api
-      .listClientTodos(caseData.id)
+      .clientTodos(caseData.id)
       .then((loaded) => {
         setTodos(loaded)
         setError('')

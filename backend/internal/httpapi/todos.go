@@ -8,14 +8,13 @@ import (
 
 func (a *api) registerTodos(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/todos/due":               a.listDueTodos,
-		"GET /api/cases/{id}/todos":        a.listTodos,
-		"POST /api/cases/{id}/todos":       a.createTodo,
-		"PUT /api/todos/{id}":              a.updateTodo,
-		"POST /api/todos/{id}/done":        a.markTodoDone,
-		"POST /api/todos/{id}/reopen":      a.reopenTodo,
-		"DELETE /api/todos/{id}":           a.deleteTodo,
-		"GET /api/cases/{id}/client-todos": a.listClientTodos,
+		"GET /api/todos/due":          a.listDueTodos,
+		"GET /api/cases/{id}/todos":   a.listTodos,
+		"POST /api/cases/{id}/todos":  a.createTodo,
+		"PUT /api/todos/{id}":         a.updateTodo,
+		"POST /api/todos/{id}/done":   a.markTodoDone,
+		"POST /api/todos/{id}/reopen": a.reopenTodo,
+		"DELETE /api/todos/{id}":      a.deleteTodo,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

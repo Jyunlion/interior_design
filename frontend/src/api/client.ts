@@ -1,5 +1,4 @@
 import type {
-  ClientTodo,
   CrewDoneInput,
   BackupStatus,
   FinishChange,
@@ -217,13 +216,12 @@ export const api = {
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
   listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
   listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),
-  listClientTodos: (caseId: number) => request<CaseClientTodo[]>('GET', `/cases/${caseId}/client-todos`),
   createTodo: (caseId: number, input: TodoInput) => request<Todo>('POST', `/cases/${caseId}/todos`, todoInput(input)),
   updateTodo: (id: number, input: TodoInput) => request<Todo>('PUT', `/todos/${id}`, todoInput(input)),
   setTodoDone: (id: number, done: boolean) => request<Todo>('POST', `/todos/${id}/${done ? 'done' : 'reopen'}`),
   deleteTodo: (id: number) => request<void>('DELETE', `/todos/${id}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
-  clientTodos: (caseId: number) => request<ClientTodo[]>('GET', `/cases/${caseId}/client-todos`),
+  clientTodos: (caseId: number) => request<CaseClientTodo[]>('GET', `/cases/${caseId}/client-todos`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),

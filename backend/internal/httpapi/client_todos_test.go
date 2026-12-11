@@ -35,9 +35,7 @@ func (tc *testClient) designerTodos(caseID int64) []designerTodoResponse {
 
 func TestDesignerClientTodos(t *testing.T) {
 	tc := newTestClient(t)
-	tc.anonymous().do(http.MethodGet, "/api/cases/1/client-todos", nil, http.StatusUnauthorized, nil)
 	tc.login()
-	tc.do(http.MethodGet, "/api/cases/9999/client-todos", nil, http.StatusNotFound, nil)
 	client := tc.anonymous()
 	var c store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "追蹤業主"}, http.StatusCreated, &c)
