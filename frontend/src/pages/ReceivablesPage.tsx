@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { Case, ReceivablesOverview } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, ReceivablesOverview } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -158,6 +158,41 @@ function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise
   )
 }
 
+function readyCondition(ready: BillingReadyMilestone): string {
+  return ready.triggerKind === 'trade_done' ? `「${ready.trade ?? ''}」全部完工` : '業主已驗收'
+}
+
+function BillingReadySection({ ready }: { ready: BillingReadyMilestone[] }) {
+  const total = ready.reduce((sum, r) => sum + r.amount, 0)
+  return (
+    <section className="stack" aria-label="可以請款">
+      <h2 className="section-title">
+        可以請款 <span className="muted">請款條件已達成，共 {formatMoney(total)}</span>
+      </h2>
+      <ul className="group">
+        {ready.map((r) => (
+          <li key={r.milestoneId}>
+            <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+              <span className="group__main">
+                <span className="group__title">
+                  {r.caseName}・{r.name}
+                </span>
+                <span className="muted">
+                  {formatDate(r.metOn)} {readyCondition(r)}，到帳務請款
+                </span>
+              </span>
+              <Money amount={r.amount} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function ReceivablesPage() {
   const [overview, setOverview] = useState<ReceivablesOverview | null>(null)
   const [cases, setCases] = useState<Case[]>([])
@@ -212,6 +247,7 @@ function ReceivablesPage() {
             </li>
           </ul>
           {cases.length > 0 && <QuickExpense cases={cases} />}
+          {(overview.billingReady ?? []).length > 0 && <BillingReadySection ready={overview.billingReady ?? []} />}
           {overview.retentionDue.length > 0 && (
             <section className="stack" aria-label="保留款可以請款了">
               <h2 className="section-title">

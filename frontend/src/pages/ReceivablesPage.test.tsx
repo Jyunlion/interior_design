@@ -81,6 +81,43 @@ describe('ReceivablesPage', () => {
     expect(screen.getByRole('link', { name: /林宅・保固金/ })).toHaveAttribute('href', '/cases/3?tab=payments')
   })
 
+  it('lists milestones whose billing condition is met with their total', async () => {
+    const withReady: ReceivablesOverview = {
+      ...overview,
+      billingReady: [
+        { milestoneId: 11, caseId: 3, caseName: '林宅', name: '第 2 期', amount: 300000, metOn: '2026-12-10', triggerKind: 'trade_done', trade: '木作' },
+        { milestoneId: 12, caseId: 4, caseName: '陳宅', name: '尾款', amount: 120000, metOn: '2026-12-11', triggerKind: 'accepted' },
+      ],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withReady)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '可以請款' })
+    expect(section).toHaveTextContent('請款條件已達成，共 NT$ 420,000')
+    expect(within(section).getByRole('link', { name: /林宅・第 2 期.*2026\/12\/10 「木作」全部完工/ })).toHaveAttribute('href', '/cases/3?tab=payments')
+    expect(within(section).getByRole('link', { name: /陳宅・尾款.*業主已驗收/ })).toHaveAttribute('href', '/cases/4?tab=payments')
+  })
+
+  it('hides the billing-ready section when nothing is ready', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : { ...overview, billingReady: [] })),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('region', { name: '待收款' })
+    expect(screen.queryByRole('region', { name: '可以請款' })).not.toBeInTheDocument()
+  })
+
   it('reminds about advances not yet billed and tags advance receivables', async () => {
     const withAdvances: ReceivablesOverview = {
       ...overview,

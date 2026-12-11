@@ -163,3 +163,99 @@ func TestBillingTriggerValidation(t *testing.T) {
 		t.Fatalf("trade trigger before any report: %+v", set.Trigger)
 	}
 }
+
+func cashFlowItemsOf(flow store.CashFlow, kind store.CashFlowKind) []store.CashFlowItem {
+	items := []store.CashFlowItem{}
+	for _, week := range flow.Weeks {
+		for _, item := range week.Items {
+			if item.Kind == kind {
+				items = append(items, item)
+			}
+		}
+	}
+	return items
+}
+
+func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.costedCase("2026-12-07", "2027-01-31")
+	ms := tc.setMilestones(caseID, 300000, 300000, 300000, 100000)
+	tc.scheduleTrade(caseID, "木作", "2026-12-14")
+	tc.setTrigger(ms[1].ID, domain.BillingTriggerAccepted, "", http.StatusOK)
+	tc.setTrigger(ms[2].ID, domain.BillingTriggerTradeDone, "木作", http.StatusOK)
+	feed := calendarPath(tc.calendarFeedToken(http.MethodPost))
+	calendar := tc.anonymous()
+	if _, body := calendar.getCalendar(feed, "", http.StatusOK); strings.Contains(body, "可以請款") {
+		t.Fatalf("calendar lists a milestone before its condition is met: %s", body)
+	}
+
+	tc.acceptCase(caseID)
+	overview := tc.receivables()
+	if len(overview.BillingReady) != 1 {
+		t.Fatalf("billing ready = %+v, want only the accepted milestone", overview.BillingReady)
+	}
+	if got := overview.BillingReady[0]; got.MilestoneID != ms[1].ID || got.CaseID != caseID || got.CaseName != "林宅" ||
+		got.Name != "第 2 期" || got.Amount != 300000 || got.MetOn != "2026-12-01" || got.TriggerKind != domain.BillingTriggerAccepted {
+		t.Fatalf("billing ready entry = %+v", got)
+	}
+	_, body := calendar.getCalendar(feed, "", http.StatusOK)
+	for _, want := range []string{
+		fmt.Sprintf("UID:payment-%d-ready@interior-design", ms[1].ID),
+		"SUMMARY:可以請款｜林宅 第 2 期 NT$300\\,000",
+		"DTSTART;VALUE=DATE:20261201",
+		"業主驗收完成",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("calendar missing %q:\n%s", want, body)
+		}
+	}
+	flow := tc.cashFlow("", http.StatusOK)
+	ready := cashFlowItemsOf(flow, store.CashFlowReady)
+	if len(ready) != 1 || ready[0].On != "2026-12-08" || ready[0].OriginalOn != "2026-12-01" || !ready[0].Estimated || ready[0].Amount != 300000 {
+		t.Fatalf("ready cash flow items = %+v", ready)
+	}
+	estimated := cashFlowItemsOf(flow, store.CashFlowMilestone)
+	if len(estimated) != 2 || estimated[0].OriginalOn != "2026-12-07" || estimated[1].Label != "第 3 期" || estimated[1].OriginalOn != "2027-01-13" || flow.UnscheduledCount != 0 {
+		t.Fatalf("other milestones = %+v, unscheduled %d", estimated, flow.UnscheduledCount)
+	}
+
+	tc.requestPayment(ms[1].ID)
+	if overview := tc.receivables(); len(overview.BillingReady) != 0 {
+		t.Fatalf("requested milestone still ready: %+v", overview.BillingReady)
+	}
+	if _, body := calendar.getCalendar(feed, "", http.StatusOK); strings.Contains(body, "可以請款") {
+		t.Fatalf("calendar still lists a requested milestone: %s", body)
+	}
+	if ready := cashFlowItemsOf(tc.cashFlow("", http.StatusOK), store.CashFlowReady); len(ready) != 0 {
+		t.Fatalf("requested milestone still forecast as ready: %+v", ready)
+	}
+}
+
+func TestTradeDoneReadyMilestoneAppearsInCalendarOnTheLastReport(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(600000)
+	ms := tc.setMilestones(caseID, 300000, 300000)
+	carpentry := tc.scheduleTrade(caseID, "木作", "2026-12-02")
+	tc.setTrigger(ms[1].ID, domain.BillingTriggerTradeDone, "木作", http.StatusOK)
+	feed := calendarPath(tc.calendarFeedToken(http.MethodPost))
+	calendar := tc.anonymous()
+	calendar.getCalendar(feed, "", http.StatusOK)
+
+	*tc.clock = time.Date(2026, 12, 9, 17, 0, 0, 0, time.UTC)
+	tc.reportCrewDone(carpentry)
+	_, body := calendar.getCalendar(feed, "", http.StatusOK)
+	for _, want := range []string{"SUMMARY:可以請款｜追加減測試 第 2 期 NT$300\\,000", "DTSTART;VALUE=DATE:20261210", "「木作」師傅全部回報完工"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("calendar missing %q:\n%s", want, body)
+		}
+	}
+	flow := tc.cashFlow("", http.StatusOK)
+	if ready := cashFlowItemsOf(flow, store.CashFlowReady); len(ready) != 1 || ready[0].On != "2026-12-17" || ready[0].OriginalOn != "2026-12-10" {
+		t.Fatalf("ready cash flow items = %+v", ready)
+	}
+	if flow.UnscheduledCount != 1 || flow.UnscheduledAmount != 300000 {
+		t.Fatalf("unscheduled = %d / %d, want only the first milestone", flow.UnscheduledCount, flow.UnscheduledAmount)
+	}
+}
