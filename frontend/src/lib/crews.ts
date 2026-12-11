@@ -177,3 +177,11 @@ export function payeeTrade(contacts: CrewContact[], payee: string, currentTrade:
   const contact = contacts.find((entry) => entry.name === payee.trim())
   return contact?.trades[0]
 }
+
+export function crewStatementMessage(name: string, link: string): string {
+  return [
+    `${name}您好，這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：`,
+    link,
+    '有對不上的地方再跟我說，謝謝！',
+  ].join('\n')
+}

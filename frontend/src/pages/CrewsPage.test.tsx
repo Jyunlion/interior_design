@@ -91,6 +91,7 @@ describe('CrewContactPage', () => {
       paidTotal: 30000,
       unpaidTotal: 5000,
       recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10' }],
+      statementToken: '',
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
     render(
@@ -113,5 +114,58 @@ describe('CrewContactPage', () => {
     expect(decodeURIComponent(within(money).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain(
       '阿明您好，以下款項已於 12/10 匯出，共 NT$ 30,000：\n・王宅 水電 NT$ 30,000（12/1）',
     )
+  })
+
+  it('creates, sends, renews and revokes the crew statement link', async () => {
+    const requests: string[] = []
+    let token = ''
+    const detail = (): CrewContactDetail => ({
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 0,
+      unpaidTotal: 0,
+      recentPaid: [],
+      statementToken: token,
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        requests.push(`${method} ${String(input)}`)
+        if (String(input).endsWith('/statement-link')) {
+          if (method === 'DELETE') {
+            token = ''
+            return Promise.resolve(new Response(null, { status: 204 }))
+          }
+          token = token ? 'tok2' : 'tok1'
+          return Promise.resolve(jsonResponse({ token }))
+        }
+        return Promise.resolve(jsonResponse(detail()))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '師傅對帳單' })
+    fireEvent.click(within(card).getByRole('button', { name: '產生對帳連結' }))
+    const line = await within(card).findByRole('link', { name: '傳到 LINE' })
+    expect(requests).toContain('POST /api/crew-contacts/1/statement-link')
+    const message = decodeURIComponent(line.getAttribute('href') ?? '')
+    expect(message).toContain('阿明您好，這是您的對帳單')
+    expect(message).toContain(`${window.location.origin}/s/tok1`)
+    expect(within(card).getByRole('link', { name: '預覽師傅畫面' })).toHaveAttribute('href', `${window.location.origin}/s/tok1`)
+
+    fireEvent.click(within(card).getByRole('button', { name: '重新產生連結' }))
+    fireEvent.click(within(card).getByRole('button', { name: '確定重新產生' }))
+    await vi.waitFor(() => expect(within(card).getByRole('link', { name: '預覽師傅畫面' })).toHaveAttribute('href', `${window.location.origin}/s/tok2`))
+
+    fireEvent.click(within(card).getByRole('button', { name: '停用連結' }))
+    expect(await within(card).findByRole('button', { name: '產生對帳連結' })).toBeInTheDocument()
+    expect(requests).toContain('DELETE /api/crew-contacts/1/statement-link')
   })
 })
