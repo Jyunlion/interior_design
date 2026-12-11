@@ -75,6 +75,8 @@ type MonthlyReport struct {
 	Cases          []ReportCaseCash      `json:"cases"`
 	Receivables    []Receivable          `json:"receivables"`
 	Retention      []RetentionReceivable `json:"retention"`
+
+	ReceivedByMethod []MethodTotal `json:"receivedByMethod"`
 }
 
 func CurrentReportMonth(now time.Time) string {
@@ -136,7 +138,10 @@ func (r *MonthlyReport) summarize() {
 		cases[id] = c
 		return c
 	}
-	for _, c := range r.Collections {
+	methods := make([]PaymentMethod, len(r.Collections))
+	amounts := make([]int64, len(r.Collections))
+	for i, c := range r.Collections {
+		methods[i], amounts[i] = c.Method, c.PaidAmount
 		r.Received += c.PaidAmount
 		if c.Advance {
 			r.AdvanceIn += c.PaidAmount
@@ -162,6 +167,7 @@ func (r *MonthlyReport) summarize() {
 		payees[key].Count++
 	}
 	r.Net = r.Received - r.Spent
+	r.ReceivedByMethod = totalsByMethod(methods, amounts)
 	for _, p := range payees {
 		r.Payees = append(r.Payees, *p)
 	}

@@ -501,17 +501,68 @@ func newPaymentRecord(input PaymentInput) (paymentRecord, error) {
 	if input.PaidAmount <= 0 {
 		return paymentRecord{}, fmt.Errorf("%w: paid amount must be positive", ErrInvalid)
 	}
-	if !input.Method.valid() {
-		return paymentRecord{}, fmt.Errorf("%w: unknown payment method", ErrInvalid)
-	}
-	last5 := strings.TrimSpace(input.AccountLast5)
-	if last5 != "" && input.Method != PaymentMethodTransfer {
-		return paymentRecord{}, fmt.Errorf("%w: account last 5 digits only apply to transfers", ErrInvalid)
-	}
-	if last5 != "" && !isFiveDigits(last5) {
-		return paymentRecord{}, fmt.Errorf("%w: account last 5 digits must be 5 digits", ErrInvalid)
+	last5, err := normalizePaymentMethod(input.Method, input.AccountLast5)
+	if err != nil {
+		return paymentRecord{}, err
 	}
 	return paymentRecord{amount: input.PaidAmount, paidAt: formatTime(paidDate), receiptNo: receiptNo, method: input.Method, accountLast5: last5}, nil
+}
+
+func normalizePaymentMethod(method PaymentMethod, accountLast5 string) (string, error) {
+	if !method.valid() {
+		return "", fmt.Errorf("%w: unknown payment method", ErrInvalid)
+	}
+	last5 := strings.TrimSpace(accountLast5)
+	if last5 != "" && method != PaymentMethodTransfer {
+		return "", fmt.Errorf("%w: account last 5 digits only apply to transfers", ErrInvalid)
+	}
+	if last5 != "" && !isFiveDigits(last5) {
+		return "", fmt.Errorf("%w: account last 5 digits must be 5 digits", ErrInvalid)
+	}
+	return last5, nil
+}
+
+type PaymentRecordUpdateInput struct {
+	Method       PaymentMethod `json:"method"`
+	AccountLast5 string        `json:"accountLast5"`
+	ReceiptNo    string        `json:"receiptNo"`
+}
+
+func (s *Store) UpdatePaymentRecord(ctx context.Context, paymentID int64, input PaymentRecordUpdateInput) (PaymentMilestone, error) {
+	receiptNo, err := normalizeReceiptNo(input.ReceiptNo)
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	last5, err := normalizePaymentMethod(input.Method, input.AccountLast5)
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	var milestoneID int64
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := tx.QueryRowContext(ctx, `SELECT milestone_id FROM milestone_payments WHERE id = ?`, paymentID).Scan(&milestoneID); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		progress, err := lockPaymentProgress(ctx, tx, milestoneID)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE milestone_payments SET method = ?, account_last5 = ?, receipt_no = ? WHERE id = ?`,
+			input.Method, last5, receiptNo, paymentID); err != nil {
+			return fmt.Errorf("update payment record: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE payment_milestones SET receipt_no = ? WHERE id = ?
+			   AND ? = (SELECT id FROM milestone_payments WHERE milestone_id = ? ORDER BY paid_at DESC, id DESC LIMIT 1)`,
+			receiptNo, milestoneID, paymentID, milestoneID); err != nil {
+			return fmt.Errorf("sync milestone receipt number: %w", err)
+		}
+		return touchCase(ctx, tx, progress.caseID, s.timestamp())
+	})
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	return s.GetPayment(ctx, milestoneID)
 }
 
 func (s *Store) recordPayment(ctx context.Context, tx *Tx, id int64, payment paymentRecord) (int64, error) {

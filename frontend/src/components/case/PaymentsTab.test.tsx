@@ -463,7 +463,7 @@ describe('PaymentsTab payment requests', () => {
         if (url.endsWith('/link-opens')) {
           return Promise.resolve(jsonResponse([]))
         }
-        if (method === 'POST') {
+        if (method !== 'GET') {
           const next = respond(method, url, milestones)
           if (next) {
             milestones = next
@@ -603,6 +603,40 @@ describe('PaymentsTab payment requests', () => {
     await vi.waitFor(() => expect(calls).toContain('POST /api/payments/21/paid'))
     const body = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/paid'))?.[1]?.body
     expect(JSON.parse(String(body))).toMatchObject({ paidAmount: 30000, method: 'cash', accountLast5: '' })
+  })
+
+  it('corrects the method, last 5 digits and receipt number of a recorded payment', async () => {
+    const partial: PaymentMilestone = {
+      ...base, status: 'partial', requestedAt: '2026-12-01T00:00:00Z', paidAmount: 10000, shareToken: 'tok',
+      payments: [{ id: 5, paidOn: '2026-12-03', amount: 10000, receiptNo: '', method: '' }],
+    }
+    const calls = stubMilestones([partial], (method, url, milestones) =>
+      method === 'PUT' && url.endsWith('/payment-records/5')
+        ? milestones.map((m) => ({ ...m, receiptNo: 'AB-1', payments: [{ id: 5, paidOn: '2026-12-03', amount: 10000, receiptNo: 'AB-1', method: 'transfer', accountLast5: '12345' }] }))
+        : null,
+    )
+    const fetchMock = vi.mocked(fetch)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText(/未記錄付款方式/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^修改 .* 這筆收款$/ }))
+    expect(screen.getByText(/金額與收款日已出現在給業主的收據上/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '記錄後續收款' })).not.toBeNull()
+    expect(screen.queryByLabelText('帳號末五碼（選填）')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '匯款' }))
+    fireEvent.change(screen.getByLabelText('帳號末五碼（選填）'), { target: { value: '123' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('帳號末五碼要填 5 個數字，或留空')).toBeInTheDocument()
+    expect(calls.some((call) => call.startsWith('PUT'))).toBe(false)
+
+    fireEvent.change(screen.getByLabelText('帳號末五碼（選填）'), { target: { value: '12345' } })
+    fireEvent.change(screen.getByRole('textbox', { name: '發票／收據號碼（選填）' }), { target: { value: ' AB-1 ' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(calls).toContain('PUT /api/payment-records/5'))
+    const body = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/payment-records/5'))?.[1]?.body
+    expect(JSON.parse(String(body))).toEqual({ method: 'transfer', accountLast5: '12345', receiptNo: 'AB-1' })
+    expect(await screen.findByText(/匯款（末五碼 12345）/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '儲存' })).toBeNull()
   })
 
   it('dismisses a wrong transfer report', async () => {

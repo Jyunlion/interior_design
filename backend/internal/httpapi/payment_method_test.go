@@ -3,6 +3,8 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,5 +80,73 @@ func TestRecordingTransferReportDefaultsToTransfer(t *testing.T) {
 		store.PaymentInput{PaidAmount: 30000, PaidOn: today}, http.StatusOK, &recorded)
 	if len(recorded.Payments) != 1 || recorded.Payments[0].Method != store.PaymentMethodTransfer || recorded.Payments[0].AccountLast5 != "" {
 		t.Fatalf("recorded payments = %+v", recorded.Payments)
+	}
+}
+
+func TestPaymentRecordMethodCanBeCorrected(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	var home store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "陳宅", "clientName": "陳先生"}, http.StatusCreated, &home)
+	milestone := tc.setMilestones(home.ID, 100000)[0]
+	paidPath := fmt.Sprintf("/api/payments/%d/paid", milestone.ID)
+	tc.do(http.MethodPost, paidPath, store.PaymentInput{PaidAmount: 40000, PaidOn: "2026-12-01", ReceiptNo: "AB-1"}, http.StatusOK, nil)
+	var paid store.PaymentMilestone
+	tc.do(http.MethodPost, paidPath, store.PaymentInput{PaidAmount: 60000, PaidOn: "2026-12-02", Method: store.PaymentMethodCash, ReceiptNo: "AB-2"}, http.StatusOK, &paid)
+	first, last := paid.Payments[0], paid.Payments[1]
+
+	firstPath := fmt.Sprintf("/api/payment-records/%d", first.ID)
+	rejected := []store.PaymentRecordUpdateInput{
+		{Method: "credit"},
+		{Method: store.PaymentMethodCash, AccountLast5: "12345"},
+		{Method: store.PaymentMethodTransfer, AccountLast5: "1234"},
+		{Method: store.PaymentMethodTransfer, ReceiptNo: strings.Repeat("號", 31)},
+	}
+	for _, input := range rejected {
+		tc.do(http.MethodPut, firstPath, input, http.StatusBadRequest, nil)
+	}
+	tc.do(http.MethodPut, "/api/payment-records/999999", store.PaymentRecordUpdateInput{}, http.StatusNotFound, nil)
+	tc.do(http.MethodPut, firstPath, map[string]any{"method": "cash", "paidAmount": 1}, http.StatusBadRequest, nil)
+
+	var corrected store.PaymentMilestone
+	tc.do(http.MethodPut, firstPath, store.PaymentRecordUpdateInput{Method: store.PaymentMethodTransfer, AccountLast5: " 54321 ", ReceiptNo: " AB-1a "}, http.StatusOK, &corrected)
+	if got := corrected.Payments[0]; got.Method != store.PaymentMethodTransfer || got.AccountLast5 != "54321" || got.ReceiptNo != "AB-1a" ||
+		got.Amount != 40000 || got.PaidOn != "2026-12-01" {
+		t.Fatalf("corrected first payment = %+v", got)
+	}
+	if corrected.ReceiptNo != "AB-2" || corrected.PaidAmount != 100000 || corrected.Status != domain.PaymentPaid {
+		t.Fatalf("milestone after correcting an earlier payment = %+v", corrected)
+	}
+
+	tc.do(http.MethodPut, fmt.Sprintf("/api/payment-records/%d", last.ID), store.PaymentRecordUpdateInput{Method: store.PaymentMethodCheck, ReceiptNo: "AB-9"}, http.StatusOK, &corrected)
+	if got := corrected.Payments[1]; got.Method != store.PaymentMethodCheck || got.ReceiptNo != "AB-9" || corrected.ReceiptNo != "AB-9" {
+		t.Fatalf("corrected latest payment = %+v, milestone receipt %q", got, corrected.ReceiptNo)
+	}
+
+	report := tc.monthlyReport("2026-12")
+	wantTotals := []store.MethodTotal{{Method: store.PaymentMethodTransfer, Amount: 40000, Count: 1}, {Method: store.PaymentMethodCheck, Amount: 60000, Count: 1}}
+	if !reflect.DeepEqual(report.ReceivedByMethod, wantTotals) {
+		t.Fatalf("report totals by method = %+v", report.ReceivedByMethod)
+	}
+}
+
+func TestCollectedThisMonthIsSplitByMethod(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	var home store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "陳宅", "clientName": "陳先生"}, http.StatusCreated, &home)
+	milestones := tc.setMilestones(home.ID, 30000, 20000, 10000)
+	today := tc.clock.In(domain.Taipei).Format(time.DateOnly)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), store.PaymentInput{PaidAmount: 30000, PaidOn: today}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[1].ID), store.PaymentInput{PaidAmount: 20000, PaidOn: today, Method: store.PaymentMethodCash}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[2].ID), store.PaymentInput{PaidAmount: 10000, PaidOn: today, Method: store.PaymentMethodCash}, http.StatusOK, nil)
+
+	overview := tc.receivables()
+	want := []store.MethodTotal{{Method: store.PaymentMethodCash, Amount: 30000, Count: 2}, {Method: store.PaymentMethodUnrecorded, Amount: 30000, Count: 1}}
+	if !reflect.DeepEqual(overview.CollectedByMethod, want) {
+		t.Fatalf("collected by method = %+v", overview.CollectedByMethod)
+	}
+	if overview.Collections[0].Method != store.PaymentMethodCash {
+		t.Fatalf("collections = %+v", overview.Collections)
 	}
 }

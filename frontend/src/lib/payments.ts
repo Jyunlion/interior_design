@@ -94,6 +94,10 @@ export const paymentMethods: { value: Exclude<PaymentMethod, ''>; label: string 
   { value: 'other', label: '其他' },
 ]
 
+export function paymentMethodLabel(method: PaymentMethod | undefined): string {
+  return paymentMethods.find((option) => option.value === method)?.label ?? '未記錄'
+}
+
 export function paymentMethodText(payment: { method?: PaymentMethod; accountLast5?: string }): string {
   const label = paymentMethods.find((method) => method.value === payment.method)?.label ?? ''
   if (label === '' || !payment.accountLast5) {

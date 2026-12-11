@@ -6,7 +6,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
-import { paymentMethodText } from '../lib/payments.ts'
+import { paymentMethodLabel, paymentMethodText } from '../lib/payments.ts'
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -190,6 +190,40 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           </tbody>
         </table>
       </ReportSection>
+
+      {(report.receivedByMethod ?? []).length > 0 && (
+        <ReportSection title="收款依付款方式">
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th>付款方式</th>
+                <th className="num">筆數</th>
+                <th className="num">金額</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(report.receivedByMethod ?? []).map((total) => (
+                <tr key={total.method || 'unrecorded'}>
+                  <td>{paymentMethodLabel(total.method)}</td>
+                  <td className="num">{total.count}</td>
+                  <td className="num">
+                    <Amount value={total.amount} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>合計</th>
+                <td className="num">{report.collections.length}</td>
+                <td className="num">
+                  <Amount value={report.received} />
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </ReportSection>
+      )}
 
       <ReportSection title="支出依對象" note="依付款日" empty={report.payees.length === 0 ? '本月沒有付出的支出。' : undefined}>
         <table className="report-table">
