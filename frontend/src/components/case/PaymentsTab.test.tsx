@@ -321,7 +321,7 @@ describe('PaymentsTab milestone editor', () => {
     expect(body).toEqual({ retentionMonths: 6 })
   })
 
-  it('ties a milestone to a trade finishing and offers to request it once met', async () => {
+  it('ties a milestone to a trade starting and offers to request it once met', async () => {
     const base: PaymentMilestone = {
       id: 8, caseId: 4, position: 1, name: '木作完成', amount: 30000, requestedAt: null, paidAt: null, paidRecordedAt: null,
       paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [],
@@ -337,7 +337,7 @@ describe('PaymentsTab milestone editor', () => {
         calls.push(`${method} ${url}`)
         if (method === 'PUT' && url.endsWith('/payments/8/trigger')) {
           triggerBody = JSON.parse(String(init?.body))
-          milestone = { ...base, trigger: { kind: 'trade_done', trade: '木作', metOn: '2026-12-03', ready: true } }
+          milestone = { ...base, trigger: { kind: 'trade_start', trade: '木作', metOn: '2026-12-03', ready: true } }
           return Promise.resolve(jsonResponse(milestone))
         }
         if (method === 'POST' && url.endsWith('/payments/8/request')) {
@@ -354,17 +354,17 @@ describe('PaymentsTab milestone editor', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '設定請款時機' }))
     const select = screen.getByLabelText('什麼時候可以請這期')
-    expect(Array.from((select as HTMLSelectElement).options).map((o) => o.text)).toEqual(['不設定，自己決定', '水電完工', '木作完工', '驗收完成'])
-    fireEvent.change(select, { target: { value: 'trade:木作' } })
+    expect(Array.from((select as HTMLSelectElement).options).map((o) => o.text)).toEqual(['不設定，自己決定', '水電進場', '水電完工', '木作進場', '木作完工', '驗收完成'])
+    fireEvent.change(select, { target: { value: 'trade_start:木作' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存請款時機' }))
-    expect(await screen.findByText('可以請款：木作完成（木作完工 12/3）')).toBeInTheDocument()
-    expect(triggerBody).toEqual({ kind: 'trade_done', trade: '木作' })
-    expect(screen.getByText('請款時機：木作完工，12/3 已達成')).toBeInTheDocument()
+    expect(await screen.findByText('可以請款：木作完成（木作進場 12/3）')).toBeInTheDocument()
+    expect(triggerBody).toEqual({ kind: 'trade_start', trade: '木作' })
+    expect(screen.getByText('請款時機：木作進場，12/3 已達成')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '請款 NT$ 30,000' }))
     await vi.waitFor(() => expect(calls).toContain('POST /api/payments/8/request'))
     await vi.waitFor(() => expect(screen.queryByText(/^可以請款：/)).toBeNull())
-    expect(await screen.findByText('請款時機：木作完工')).toBeInTheDocument()
+    expect(await screen.findByText('請款時機：木作進場')).toBeInTheDocument()
   })
 
   it('does not offer a billing trigger on retention milestones', async () => {

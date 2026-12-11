@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TransferReport } from '../../api/types.ts'
+import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
 import { billingReadyLabel, billingReadyMilestones, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
@@ -664,28 +664,34 @@ type TriggerProps = {
 }
 
 const acceptedChoice = 'accepted'
-const tradeChoicePrefix = 'trade:'
+const tradeTriggerKinds: TradeTriggerKind[] = ['trade_start', 'trade_done']
+
+function tradeChoice(kind: TradeTriggerKind, trade: string): string {
+  return `${kind}:${trade}`
+}
 
 function triggerChoice(trigger: MilestoneTrigger | undefined): string {
   if (!trigger || trigger.kind === '') {
     return ''
   }
-  return trigger.kind === 'accepted' ? acceptedChoice : `${tradeChoicePrefix}${trigger.trade ?? ''}`
+  return trigger.kind === 'accepted' ? acceptedChoice : tradeChoice(trigger.kind, trigger.trade ?? '')
 }
 
 function triggerInput(choice: string): MilestoneTriggerInput {
   if (choice === acceptedChoice) {
     return { kind: 'accepted', trade: '' }
   }
-  if (choice.startsWith(tradeChoicePrefix)) {
-    return { kind: 'trade_done', trade: choice.slice(tradeChoicePrefix.length) }
+  const kind = tradeTriggerKinds.find((candidate) => choice.startsWith(`${candidate}:`))
+  if (kind) {
+    return { kind, trade: choice.slice(kind.length + 1) }
   }
   return { kind: '', trade: '' }
 }
 
 function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onChanged, onError }: TriggerProps) {
   const [choice, setChoice] = useState(triggerChoice(trigger))
-  const tradeOptions = trigger?.kind === 'trade_done' && trigger.trade && !trades.includes(trigger.trade) ? [...trades, trigger.trade] : trades
+  const savedTrade = trigger?.kind === 'trade_start' || trigger?.kind === 'trade_done' ? trigger.trade : undefined
+  const tradeOptions = savedTrade && !trades.includes(savedTrade) ? [...trades, savedTrade] : trades
 
   async function save() {
     try {
@@ -705,15 +711,17 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
           <span>什麼時候可以請這期</span>
           <select className="input" value={choice} onChange={(e) => setChoice(e.target.value)}>
             <option value="">不設定，自己決定</option>
-            {tradeOptions.map((trade) => (
-              <option key={trade} value={`${tradeChoicePrefix}${trade}`}>
-                {triggerName({ kind: 'trade_done', trade })}
-              </option>
-            ))}
+            {tradeOptions.flatMap((trade) =>
+              tradeTriggerKinds.map((kind) => (
+                <option key={tradeChoice(kind, trade)} value={tradeChoice(kind, trade)}>
+                  {triggerName({ kind, trade })}
+                </option>
+              )),
+            )}
             <option value={acceptedChoice}>驗收完成</option>
           </select>
         </label>
-        {trades.length === 0 && <p className="hint">在「排程」排好師傅工種後，就能選「某工種完工」。</p>}
+        {trades.length === 0 && <p className="hint">在「排程」排好師傅工種後，就能選「某工種進場」或「某工種完工」。</p>}
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" onClick={() => setEditing(false)}>
             取消

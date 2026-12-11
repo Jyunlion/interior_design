@@ -263,3 +263,42 @@ func TestTradeDoneReadyMilestoneAppearsInCalendarOnTheLastReport(t *testing.T) {
 		t.Fatalf("unscheduled = %d / %d, want only the first milestone", flow.UnscheduledCount, flow.UnscheduledAmount)
 	}
 }
+
+func TestTradeStartMilestoneBecomesReadyOnTheFirstCrewStartDate(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(600000)
+	ms := tc.setMilestones(caseID, 300000, 300000)
+	tc.scheduleTrade(caseID, "木作", "2026-12-20")
+	tc.scheduleTrade(caseID, "木作", "2026-12-08")
+	tc.setTrigger(ms[1].ID, domain.BillingTriggerTradeStart, "油漆", http.StatusBadRequest)
+	set := tc.setTrigger(ms[1].ID, domain.BillingTriggerTradeStart, " 木作 ", http.StatusOK)
+	if set.Trigger == nil || set.Trigger.Kind != domain.BillingTriggerTradeStart || set.Trigger.Trade != "木作" || set.Trigger.Ready || set.Trigger.MetOn != "" {
+		t.Fatalf("trigger before the crew starts: %+v", set.Trigger)
+	}
+	feed := calendarPath(tc.calendarFeedToken(http.MethodPost))
+	calendar := tc.anonymous()
+	if overview := tc.receivables(); len(overview.BillingReady) != 0 {
+		t.Fatalf("billing ready before start = %+v", overview.BillingReady)
+	}
+
+	*tc.clock = time.Date(2026, 12, 7, 16, 30, 0, 0, time.UTC)
+	payments := tc.milestones(caseID)
+	if trigger := payments[1].Trigger; trigger == nil || !trigger.Ready || trigger.MetOn != "2026-12-08" {
+		t.Fatalf("trigger on the start day = %+v", trigger)
+	}
+	overview := tc.receivables()
+	if len(overview.BillingReady) != 1 || overview.BillingReady[0].TriggerKind != domain.BillingTriggerTradeStart ||
+		overview.BillingReady[0].Trade != "木作" || overview.BillingReady[0].MetOn != "2026-12-08" {
+		t.Fatalf("billing ready = %+v", overview.BillingReady)
+	}
+	_, body := calendar.getCalendar(feed, "", http.StatusOK)
+	for _, want := range []string{"DTSTART;VALUE=DATE:20261208", "「木作」師傅已進場"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("calendar missing %q:\n%s", want, body)
+		}
+	}
+	if ready := cashFlowItemsOf(tc.cashFlow("", http.StatusOK), store.CashFlowReady); len(ready) != 1 || ready[0].OriginalOn != "2026-12-08" {
+		t.Fatalf("ready cash flow items = %+v", ready)
+	}
+}

@@ -27,6 +27,9 @@ function expectedLabel(expected: ShareMoneyExpected | undefined, today: string):
   if (expected.soon) {
     return '近期請款'
   }
+  if (expected.after === 'trade_start') {
+    return `${expected.trade ?? ''}進場後請款`
+  }
   if (expected.after === 'trade_done') {
     return `${expected.trade ?? ''}完工後請款`
   }
