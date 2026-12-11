@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, formatDayRange } from './schedule.ts'
+import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, formatDayRange, rescheduleReply } from './schedule.ts'
 
 const assignment: CrewAssignment = {
   id: 1,
@@ -73,5 +73,14 @@ describe('crew done reports in site logs', () => {
     expect(once).toBe('泥作：貼磚\n水電：管線已試壓 明天封板')
     expect(addCrewReport(once, done)).toBe(once)
     expect(addCrewReport('', { ...done, doneNote: '' })).toBe('水電：完工')
+  })
+})
+
+describe('reschedule replies', () => {
+  it('tells the crew the new or kept dates with the link', () => {
+    expect(rescheduleReply(assignment, true, 'https://x/s/t')).toBe('阿明，好，改到 12/11（五）～12/13（日），請再按連結確認：https://x/s/t\n有問題再跟我說，謝謝！')
+    expect(rescheduleReply({ ...assignment, crewName: '' }, false, 'https://x/s/t')).toBe(
+      '師傅，抱歉這次維持原日期 12/11（五）～12/13（日），麻煩照原訂時間進場，請再按連結確認：https://x/s/t\n有問題再跟我說，謝謝！',
+    )
   })
 })
