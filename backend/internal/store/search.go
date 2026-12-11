@@ -23,6 +23,8 @@ const (
 	SearchPunch         SearchKind = "punch"
 	SearchRepair        SearchKind = "repair"
 	SearchCrew          SearchKind = "crew"
+	SearchQuoteItem     SearchKind = "quote_item"
+	SearchSelection     SearchKind = "selection"
 )
 
 const (
@@ -42,6 +44,9 @@ type SearchHit struct {
 	Title    string `json:"title"`
 	Snippet  string `json:"snippet"`
 	Date     string `json:"date"`
+	ParentID int64  `json:"parentId"`
+	Version  int64  `json:"version"`
+	Status   string `json:"status"`
 }
 
 type SearchGroup struct {
@@ -51,19 +56,24 @@ type SearchGroup struct {
 }
 
 type SearchResults struct {
-	Terms  []string      `json:"terms"`
-	Groups []SearchGroup `json:"groups"`
+	Terms    []string      `json:"terms"`
+	Synonyms []string      `json:"synonyms"`
+	Groups   []SearchGroup `json:"groups"`
 }
 
 type searchSource struct {
-	kind   SearchKind
-	from   string
-	extra  string
-	id     string
-	title  string
-	body   string
-	sortAt string
-	cased  bool
+	kind    SearchKind
+	from    string
+	extra   string
+	id      string
+	title   string
+	body    string
+	sortAt  string
+	cased   bool
+	parent  string
+	version string
+	status  string
+	order   string
 }
 
 const digitsOf = `regexp_replace(%s, '[^0-9]', '', 'g')`
@@ -85,6 +95,20 @@ var searchSources = []searchSource{
 		body: `concat_ws(E'\n', o.reason, o.reject_reason, (SELECT string_agg(li.name, E'\n' ORDER BY li.position) FROM line_items li
 		         WHERE li.owner_kind = '` + string(ownerChangeOrder) + `' AND li.owner_id = o.id))`,
 		sortAt: `o.created_at`,
+	},
+	{
+		kind: SearchQuoteItem, id: `li.id`, title: `li.name`, cased: true,
+		from: `line_items li JOIN quotes q ON li.owner_kind = '` + string(ownerQuote) + `' AND q.id = li.owner_id JOIN cases c ON c.id = q.case_id
+		       WHERE q.version = (SELECT MAX(v.version) FROM quotes v WHERE v.case_id = q.case_id)
+		          OR q.version = (SELECT MAX(v.version) FROM quotes v WHERE v.case_id = q.case_id AND v.status = '` + string(QuoteConfirmed) + `')`,
+		body:   `concat_ws(E'\n', li.brand_model, li.note, li.trade)`,
+		sortAt: `q.created_at`, parent: `q.id`, version: `q.version`, status: `q.status`, order: `version DESC, id`,
+	},
+	{
+		kind: SearchSelection, from: `material_selections s JOIN cases c ON c.id = s.case_id`, id: `s.id`, cased: true,
+		title:  `concat_ws(' ', NULLIF(s.location, ''), s.item)`,
+		body:   `concat_ws(E'\n', s.spec, s.note)`,
+		sortAt: `s.created_at`, status: `s.status`,
 	},
 	{
 		kind: SearchTodo, from: `case_todos t JOIN cases c ON c.id = t.case_id`, id: `t.id`, title: `t.title`, cased: true,
@@ -140,29 +164,46 @@ func likePattern(term string) string {
 	return "%" + escaped + "%"
 }
 
-func (src searchSource) query(termCount int) string {
+func orDefault(expr, fallback string) string {
+	if expr == "" {
+		return fallback
+	}
+	return expr
+}
+
+func (src searchSource) query(groups [][]string) (string, []any) {
 	caseColumns := `CAST(0 AS BIGINT) AS case_id, '' AS case_name, false AS archived`
 	if src.cased {
 		caseColumns = `c.id AS case_id, c.name AS case_name, c.archived_at IS NOT NULL AS archived`
 	}
-	extra := src.extra
-	if extra == "" {
-		extra = `''`
+	all := make([]string, len(groups))
+	some := []string{}
+	allArgs := []any{}
+	someArgs := []any{}
+	for i, group := range groups {
+		alternatives := make([]string, len(group))
+		for j, word := range group {
+			alternatives[j] = `(own || E'\n' || case_name) ILIKE ? ESCAPE '\'`
+			some = append(some, `own ILIKE ? ESCAPE '\'`)
+			allArgs = append(allArgs, likePattern(word))
+			someArgs = append(someArgs, likePattern(word))
+		}
+		all[i] = `(` + strings.Join(alternatives, " OR ") + `)`
 	}
-	all := make([]string, termCount)
-	some := make([]string, termCount)
-	for i := range termCount {
-		all[i] = `(own || E'\n' || case_name) ILIKE ? ESCAPE '\'`
-		some[i] = `own ILIKE ? ESCAPE '\'`
-	}
-	return `SELECT id, case_id, case_name, archived, title, body, sort_at FROM (
+	sql := `SELECT id, case_id, case_name, archived, title, body, sort_at, parent_id, version, status FROM (
 	          SELECT ` + src.id + ` AS id, ` + caseColumns + `, ` + src.title + ` AS title, ` + src.body + ` AS body,
-	                 concat_ws(E'\n', ` + src.title + `, ` + src.body + `, ` + extra + `) AS own, ` + src.sortAt + ` AS sort_at
+	                 concat_ws(E'\n', ` + src.title + `, ` + src.body + `, ` + orDefault(src.extra, `''`) + `) AS own, ` + src.sortAt + ` AS sort_at,
+	                 ` + orDefault(src.parent, `CAST(0 AS BIGINT)`) + ` AS parent_id, ` + orDefault(src.version, `CAST(0 AS BIGINT)`) + ` AS version,
+	                 ` + orDefault(src.status, `''`) + ` AS status
 	          FROM ` + src.from + `
 	        ) hit
 	        WHERE ` + strings.Join(all, " AND ") + ` AND (` + strings.Join(some, " OR ") + `)
-	        ORDER BY sort_at DESC, id DESC
+	        ORDER BY sort_at DESC, ` + orDefault(src.order, `id DESC`) + `
 	        LIMIT ?`
+	args := make([]any, 0, len(allArgs)+len(someArgs)+1)
+	args = append(args, allArgs...)
+	args = append(args, someArgs...)
+	return sql, append(args, searchHitsPerKind+1)
 }
 
 func (s *Store) Search(ctx context.Context, query string) (SearchResults, error) {
@@ -170,19 +211,28 @@ func (s *Store) Search(ctx context.Context, query string) (SearchResults, error)
 	if err != nil {
 		return SearchResults{}, err
 	}
-	results := SearchResults{Terms: terms, Groups: []SearchGroup{}}
+	results := SearchResults{Terms: terms, Synonyms: []string{}, Groups: []SearchGroup{}}
 	if len(terms) == 0 {
 		return results, nil
 	}
-	patterns := make([]any, 0, 2*len(terms)+1)
-	for range 2 {
-		for _, term := range terms {
-			patterns = append(patterns, likePattern(term))
+	groups := make([][]string, len(terms))
+	words := []string{}
+	seen := map[string]bool{}
+	for _, term := range terms {
+		seen[strings.ToLower(term)] = true
+	}
+	for i, term := range terms {
+		groups[i] = ExpandSearchTerm(term)
+		words = append(words, groups[i]...)
+		for _, synonym := range groups[i][1:] {
+			if key := strings.ToLower(synonym); !seen[key] {
+				seen[key] = true
+				results.Synonyms = append(results.Synonyms, synonym)
+			}
 		}
 	}
-	patterns = append(patterns, searchHitsPerKind+1)
 	for _, src := range searchSources {
-		group, err := s.searchSource(ctx, src, terms, patterns)
+		group, err := s.searchSource(ctx, src, groups, words)
 		if err != nil {
 			return SearchResults{}, err
 		}
@@ -193,8 +243,9 @@ func (s *Store) Search(ctx context.Context, query string) (SearchResults, error)
 	return results, nil
 }
 
-func (s *Store) searchSource(ctx context.Context, src searchSource, terms []string, args []any) (SearchGroup, error) {
-	rows, err := s.db.QueryContext(ctx, src.query(len(terms)), args...)
+func (s *Store) searchSource(ctx context.Context, src searchSource, groups [][]string, words []string) (SearchGroup, error) {
+	sql, args := src.query(groups)
+	rows, err := s.db.QueryContext(ctx, sql, args...)
 	if err != nil {
 		return SearchGroup{}, fmt.Errorf("search %s: %w", src.kind, err)
 	}
@@ -203,14 +254,14 @@ func (s *Store) searchSource(ctx context.Context, src searchSource, terms []stri
 	for rows.Next() {
 		var hit SearchHit
 		var body, sortAt string
-		if err := rows.Scan(&hit.ID, &hit.CaseID, &hit.CaseName, &hit.Archived, &hit.Title, &body, &sortAt); err != nil {
+		if err := rows.Scan(&hit.ID, &hit.CaseID, &hit.CaseName, &hit.Archived, &hit.Title, &body, &sortAt, &hit.ParentID, &hit.Version, &hit.Status); err != nil {
 			return SearchGroup{}, fmt.Errorf("scan %s hit: %w", src.kind, err)
 		}
 		if len(group.Hits) == searchHitsPerKind {
 			group.More = true
 			break
 		}
-		hit.Snippet = Snippet(body, terms)
+		hit.Snippet = Snippet(body, words)
 		hit.Date = searchDate(sortAt)
 		group.Hits = append(group.Hits, hit)
 	}
