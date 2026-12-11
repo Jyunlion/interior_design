@@ -72,3 +72,38 @@ func dateOnlyIn(t time.Time) time.Time {
 	local := t.In(taipei)
 	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 }
+
+func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummary) error {
+	plain := make([]store.Case, len(cases))
+	for i, c := range cases {
+		plain[i] = c.Case
+	}
+	sources, err := a.store.ClientTodoSourcesForCases(ctx, plain)
+	if err != nil {
+		return err
+	}
+	today := a.todayInTaipei()
+	for i := range cases {
+		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(buildClientTodos(today, *sources[cases[i].ID]))
+	}
+	return nil
+}
+
+func countTodos(todos []clientTodo) (total, overdue int) {
+	for _, todo := range todos {
+		if todo.Overdue {
+			overdue++
+		}
+	}
+	return len(todos), overdue
+}
+
+func (a *api) caseWithSummary(ctx context.Context, id int64) (store.CaseWithSummary, error) {
+	c, err := a.store.GetCaseWithSummary(ctx, id)
+	if err != nil {
+		return c, err
+	}
+	cases := []store.CaseWithSummary{c}
+	err = a.countClientTodos(ctx, cases)
+	return cases[0], err
+}

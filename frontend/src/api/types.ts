@@ -59,6 +59,8 @@ export type CaseSummary = {
   designPaidTotal?: number
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
+  clientTodos?: number
+  overdueClientTodos?: number
 }
 
 export type Case = CaseInput & {
