@@ -10,6 +10,9 @@ type RepairSectionProps = {
   token: string
   repairs: RepairRequest[]
   canRepair: boolean
+  reporting: boolean
+  promptElsewhere?: boolean
+  onReportingChange: (reporting: boolean) => void
   onUpdated: (view: ShareView) => void
 }
 
@@ -33,7 +36,14 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
     }
     setBusy(true)
     try {
-      onUpdated(await api.reportRepair(token, { location: location.trim(), description: description.trim(), name: name.trim(), photoIds }))
+      onUpdated(
+        await api.reportRepair(token, {
+          location: location.trim(),
+          description: description.trim(),
+          name: name.trim(),
+          photoIds,
+        }),
+      )
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -49,7 +59,13 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
       </label>
       <label className="field">
         <span>發生什麼狀況</span>
-        <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="例如：洗手台下方漏水，櫃子底板濕了" />
+        <textarea
+          className="input"
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="例如：洗手台下方漏水，櫃子底板濕了"
+        />
       </label>
       <PhotoUploader
         upload={(file) => api.uploadSharePhoto(token, file)}
@@ -75,32 +91,33 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
   )
 }
 
-function RepairSection({ token, repairs, canRepair, onUpdated }: RepairSectionProps) {
-  const [reporting, setReporting] = useState(false)
-  if (!canRepair && repairs.length === 0) {
+function RepairSection({ token, repairs, canRepair, reporting, promptElsewhere = false, onReportingChange: setReporting, onUpdated }: RepairSectionProps) {
+  const showForm = canRepair && reporting
+  const showPrompt = canRepair && !reporting && !promptElsewhere
+  if (!showForm && !showPrompt && repairs.length === 0) {
     return null
   }
   return (
     <>
-      <h2>保固報修</h2>
-      {canRepair &&
-        (reporting ? (
-          <RepairForm
-            token={token}
-            onCancel={() => setReporting(false)}
-            onUpdated={(view) => {
-              setReporting(false)
-              onUpdated(view)
-            }}
-          />
-        ) : (
-          <div className="stack no-print">
-            <p className="hint">家裡有東西要修？拍照說明，設計師會收到通知並與您聯絡。</p>
-            <button type="button" className="button button--secondary" onClick={() => setReporting(true)}>
-              我要報修
-            </button>
-          </div>
-        ))}
+      <h2 id="repair-section">保固報修</h2>
+      {showForm && (
+        <RepairForm
+          token={token}
+          onCancel={() => setReporting(false)}
+          onUpdated={(view) => {
+            setReporting(false)
+            onUpdated(view)
+          }}
+        />
+      )}
+      {showPrompt && (
+        <div className="stack no-print">
+          <p className="hint">家裡有東西要修？拍照說明，設計師會收到通知並與您聯絡。</p>
+          <button type="button" className="button button--secondary" onClick={() => setReporting(true)}>
+            我要報修
+          </button>
+        </div>
+      )}
       {repairs.length > 0 && (
         <ul className="group">
           {repairs.map((repair) => (

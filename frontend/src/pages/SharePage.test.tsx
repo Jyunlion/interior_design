@@ -110,6 +110,7 @@ describe('SharePage', () => {
       designFees: [],
       repairs: [],
       todos: [],
+      warranty: null,
     }
     const view: ShareView = { kind: 'progress', case: sentView.case, progress }
     const reported: ShareView = {
@@ -229,6 +230,7 @@ describe('SharePage', () => {
         designFees: [{ id: 9, caseId: 1, position: 0, name: '丈量費', amount: 3000, requestedAt: '2026-11-20T02:00:00Z', paidAt: '2026-11-21T02:00:00Z', paidRecordedAt: null, paidAmount: 3000, receiptNo: '', status: 'paid', shareToken: '', adjustments: [] }],
         repairs: [],
         todos: [],
+        warranty: null,
         selections: [
           {
             id: 1,
