@@ -15,6 +15,9 @@ import type {
   Crew,
   CrewAssignment,
   CrewAssignmentInput,
+  CrewContact,
+  CrewContactDetail,
+  CrewContactInput,
   LineDay,
   LineDigest,
   LineImportResult,
@@ -51,7 +54,7 @@ import type {
   WarrantyItemInput,
   CalendarFeed,
 } from './types.ts'
-import { catalogInput, crewAssignmentInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
+import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -221,6 +224,12 @@ export const api = {
   listSchedule: (from: string, to: string) =>
     request<CrewAssignment[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   listCrews: () => request<Crew[]>('GET', '/crews'),
+  listCrewContacts: () => request<CrewContact[]>('GET', '/crew-contacts'),
+  getCrewContact: (id: number) => request<CrewContactDetail>('GET', `/crew-contacts/${id}`),
+  createCrewContact: (input: CrewContactInput) => request<CrewContact>('POST', '/crew-contacts', crewContactInput(input)),
+  updateCrewContact: (id: number, input: CrewContactInput) => request<CrewContact>('PUT', `/crew-contacts/${id}`, crewContactInput(input)),
+  deleteCrewContact: (id: number) => request<void>('DELETE', `/crew-contacts/${id}`),
+  importCrewContacts: () => request<{ imported: number }>('POST', '/crew-contacts/import'),
   listCaseSchedule: (caseId: number) => request<CrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),

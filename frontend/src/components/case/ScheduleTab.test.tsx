@@ -44,6 +44,36 @@ describe('ScheduleTab', () => {
     expect(posted[0]).toMatchObject({ trade: '水電', crewName: '阿明', crewPhone: '0912-345-678' })
   })
 
+  it('fills name, trade and phone from the crew directory', async () => {
+    const posted: unknown[] = []
+    const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({}, 201))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/crew-contacts') ? contacts : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const picker = await screen.findByLabelText('從師傅通訊錄選')
+    expect(screen.getAllByRole('option', { name: '小林・0933-111-222' })).toHaveLength(2)
+    fireEvent.change(picker, { target: { value: '3|油漆' } })
+    expect((screen.getByLabelText('工種') as HTMLInputElement).value).toBe('油漆')
+    expect((screen.getByLabelText('師傅') as HTMLInputElement).value).toBe('小林')
+    expect((screen.getByLabelText('師傅電話（選填）') as HTMLInputElement).value).toBe('0933-111-222')
+
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ trade: '油漆', crewName: '小林', crewPhone: '0933-111-222' })
+  })
+
   it('warns when the crew is already booked elsewhere on those days', async () => {
     const elsewhere = { id: 9, caseId: 2, caseName: '林辦公室', caseAddress: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-11', endsOn: '2026-12-13', note: '' }
     vi.stubGlobal(
@@ -87,6 +117,9 @@ describe('ScheduleTab', () => {
         }
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
+        }
+        if (url.endsWith('/crew-contacts')) {
+          return Promise.resolve(jsonResponse([]))
         }
         if (url.includes('/schedule?from=')) {
           scheduleQueries.push(url)
@@ -132,6 +165,9 @@ describe('ScheduleTab', () => {
         }
         if (url.endsWith('/crews')) {
           return Promise.resolve(jsonResponse(crews))
+        }
+        if (url.endsWith('/crew-contacts')) {
+          return Promise.resolve(jsonResponse([]))
         }
         if (url.includes('/schedule?from=')) {
           return Promise.resolve(jsonResponse([pending]))
