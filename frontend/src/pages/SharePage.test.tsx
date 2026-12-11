@@ -72,9 +72,9 @@ describe('SharePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('請在框內簽名')
 
     const pad = screen.getByRole('img', { name: '簽名區' })
-    fireEvent.pointerDown(pad, { clientX: 10, clientY: 10 })
-    fireEvent.pointerMove(pad, { clientX: 40, clientY: 20 })
-    fireEvent.pointerUp(pad)
+    fireEvent.pointerDown(pad, { pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(pad, { pointerId: 1, clientX: 40, clientY: 20 })
+    fireEvent.pointerUp(pad, { pointerId: 1 })
     fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
     expect(await screen.findByText(/王大明 已於/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '王大明 的簽名' })).toHaveAttribute('src', '/api/share/abc/signature')
