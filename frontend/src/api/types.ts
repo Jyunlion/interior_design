@@ -146,7 +146,17 @@ export type ChangeOrderInput = {
 
 export type PaymentStatus = 'pending' | 'requested' | 'partial' | 'overdue' | 'paid'
 
-export type MilestonePayment = { id: number; paidOn: string; amount: number; receiptNo: string; accountLast5?: string }
+export type PaymentMethod = '' | 'transfer' | 'cash' | 'check' | 'other'
+
+export type MilestonePayment = { id: number; paidOn: string; amount: number; receiptNo: string; method?: PaymentMethod; accountLast5?: string }
+
+export type PaymentInput = {
+  paidAmount: number
+  paidOn: string
+  receiptNo: string
+  method: PaymentMethod
+  accountLast5: string
+}
 
 export type TransferReport = {
   id: number
@@ -805,6 +815,8 @@ export type ReportCollection = {
   paidAmount: number
   receiptNo: string
   advance?: boolean
+  method?: PaymentMethod
+  accountLast5?: string
 }
 
 export type ReportExpense = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentShortfall, receiptMessage, suggestedTransferAmount, transferReportedText, transferReportSummary } from './payments.ts'
+import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferReportedText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -141,5 +141,15 @@ describe('transfer reports', () => {
     expect(suggestedTransferAmount({ ...milestone, transferReports: [] })).toBe(50000)
     expect(suggestedTransferAmount({ ...milestone, transferReports: [report] })).toBe(20000)
     expect(suggestedTransferAmount({ ...milestone, transferReports: [{ ...report, amount: 50000 }] })).toBe(50000)
+  })
+})
+
+describe('paymentMethodText', () => {
+  it('names the method and adds the account last 5 digits only when given', () => {
+    expect(paymentMethodText({ method: 'transfer', accountLast5: '12345' })).toBe('匯款（末五碼 12345）')
+    expect(paymentMethodText({ method: 'transfer' })).toBe('匯款')
+    expect(paymentMethodText({ method: 'check' })).toBe('支票')
+    expect(paymentMethodText({ method: '' })).toBe('')
+    expect(paymentMethodText({})).toBe('')
   })
 })

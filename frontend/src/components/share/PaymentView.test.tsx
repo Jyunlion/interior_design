@@ -56,6 +56,31 @@ describe('PaymentView', () => {
     expect(screen.getByText('（NT$ 300,000）')).toBeTruthy()
   })
 
+  it('shows how the client paid on the receipt, with the account last 5 digits they gave', () => {
+    const paid = { ...requested, status: 'paid' as const, paidAt: '2026-12-15T02:00:00Z', paidAmount: 400000 }
+    const { unmount } = render(
+      <PaymentView payment={{ ...paid, payments: [{ id: 1, paidOn: '2026-12-15', amount: 400000, receiptNo: '', method: 'transfer', accountLast5: '12345' }] }} caseInfo={caseInfo} />,
+    )
+    expect(screen.getByRole('region', { name: '收款收據' })).toHaveTextContent('付款方式 匯款（末五碼 12345）')
+    unmount()
+    render(
+      <PaymentView
+        payment={{
+          ...paid,
+          payments: [
+            { id: 1, paidOn: '2026-12-14', amount: 100000, receiptNo: '', method: 'cash' },
+            { id: 2, paidOn: '2026-12-15', amount: 300000, receiptNo: '', method: '' },
+          ],
+        }}
+        caseInfo={caseInfo}
+      />,
+    )
+    const history = screen.getByRole('list', { name: '分次收款' })
+    expect(history).toHaveTextContent('2026/12/14 收 NT$ 100,000・現金')
+    expect(history).not.toHaveTextContent('2026/12/15 收 NT$ 300,000・')
+    expect(screen.queryByText(/^付款方式/)).toBeNull()
+  })
+
   it('calls a requested payment 待付款 instead of 已請款', () => {
     render(<PaymentView payment={{ ...requested, status: 'overdue' }} caseInfo={caseInfo} />)
     expect(screen.getByText('待付款')).toBeTruthy()

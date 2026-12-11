@@ -79,13 +79,13 @@ func TestClientReportsTransferAndDesignerRecordsIt(t *testing.T) {
 
 	var recorded store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", report.ID),
-		markPaidRequest{PaidAmount: 30000, PaidOn: "2026-12-10", ReceiptNo: "R-1"}, http.StatusOK, &recorded)
+		store.PaymentInput{PaidAmount: 30000, PaidOn: "2026-12-10", ReceiptNo: "R-1", AccountLast5: "12345"}, http.StatusOK, &recorded)
 	if recorded.Status != domain.PaymentPaid || len(recorded.TransferReports) != 0 || len(recorded.Payments) != 1 ||
-		recorded.Payments[0].AccountLast5 != "12345" || recorded.Payments[0].ReceiptNo != "R-1" {
+		recorded.Payments[0].AccountLast5 != "12345" || recorded.Payments[0].Method != store.PaymentMethodTransfer || recorded.Payments[0].ReceiptNo != "R-1" {
 		t.Fatalf("recorded = %+v", recorded)
 	}
 	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", report.ID),
-		markPaidRequest{PaidAmount: 30000, PaidOn: "2026-12-10"}, http.StatusConflict, nil)
+		store.PaymentInput{PaidAmount: 30000, PaidOn: "2026-12-10"}, http.StatusConflict, nil)
 	client.do(http.MethodPost, transferPath, transferInput(1, "2026-12-10", ""), http.StatusConflict, nil)
 }
 
@@ -154,7 +154,7 @@ func TestPartialRecordKeepsOtherReportsUntilClosed(t *testing.T) {
 	first, second := view.Payment.TransferReports[0], view.Payment.TransferReports[1]
 
 	var partial store.PaymentMilestone
-	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", first.ID), markPaidRequest{PaidAmount: 10000, PaidOn: "2026-12-09"}, http.StatusOK, &partial)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", first.ID), store.PaymentInput{PaidAmount: 10000, PaidOn: "2026-12-09"}, http.StatusOK, &partial)
 	if partial.Status != domain.PaymentPartial || len(partial.TransferReports) != 1 || partial.TransferReports[0].ID != second.ID {
 		t.Fatalf("partial = %+v", partial)
 	}
@@ -180,5 +180,5 @@ func TestRecordingAPaymentDirectlyHandlesPendingReports(t *testing.T) {
 	if partial.Status != domain.PaymentPartial || len(partial.TransferReports) != 0 {
 		t.Fatalf("partial = %+v", partial)
 	}
-	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", report.ID), markPaidRequest{PaidAmount: 10000, PaidOn: "2026-12-09"}, http.StatusConflict, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", report.ID), store.PaymentInput{PaidAmount: 10000, PaidOn: "2026-12-09"}, http.StatusConflict, nil)
 }

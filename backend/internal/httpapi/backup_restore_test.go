@@ -113,7 +113,7 @@ func seedEveryBackupTable(tc *testClient) {
 	var transferView shareView
 	client.do(http.MethodPost, transferPath, transferInput(10000, tc.clock.In(domain.Taipei).Format(time.DateOnly), "12345"), http.StatusCreated, &transferView)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", transferView.Payment.TransferReports[0].ID),
-		markPaidRequest{PaidAmount: 10000, PaidOn: tc.clock.In(domain.Taipei).Format(time.DateOnly)}, http.StatusOK, nil)
+		store.PaymentInput{PaidAmount: 10000, PaidOn: tc.clock.In(domain.Taipei).Format(time.DateOnly), Method: store.PaymentMethodTransfer, AccountLast5: "12345"}, http.StatusOK, nil)
 	client.do(http.MethodPost, transferPath, transferInput(5000, tc.clock.In(domain.Taipei).Format(time.DateOnly), ""), http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 30000}, http.StatusCreated, nil)
 

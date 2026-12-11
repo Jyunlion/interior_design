@@ -38,11 +38,11 @@ func (a *api) recordTransferReport(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var request markPaidRequest
+	var request store.PaymentInput
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	milestone, err := a.store.RecordTransferReport(r.Context(), id, request.PaidAmount, request.PaidOn, request.ReceiptNo)
+	milestone, err := a.store.RecordTransferReport(r.Context(), id, request)
 	respond(w, http.StatusOK, milestone, err)
 }
 

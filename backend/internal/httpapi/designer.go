@@ -31,12 +31,6 @@ type paymentsResponse struct {
 	TriggerTrades    []string                 `json:"triggerTrades"`
 }
 
-type markPaidRequest struct {
-	PaidAmount int64  `json:"paidAmount"`
-	PaidOn     string `json:"paidOn"`
-	ReceiptNo  string `json:"receiptNo"`
-}
-
 type receiptNoRequest struct {
 	ReceiptNo string `json:"receiptNo"`
 }
@@ -556,11 +550,11 @@ func (a *api) markPaid(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var request markPaidRequest
+	var request store.PaymentInput
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	milestone, err := a.store.MarkPaid(r.Context(), id, request.PaidAmount, request.PaidOn, request.ReceiptNo)
+	milestone, err := a.store.MarkPaid(r.Context(), id, request)
 	respond(w, http.StatusOK, milestone, err)
 }
 

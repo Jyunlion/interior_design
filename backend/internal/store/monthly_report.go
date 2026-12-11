@@ -20,6 +20,9 @@ type ReportCollection struct {
 	PaidAmount  int64  `json:"paidAmount"`
 	ReceiptNo   string `json:"receiptNo"`
 	Advance     bool   `json:"advance"`
+
+	Method       PaymentMethod `json:"method"`
+	AccountLast5 string        `json:"accountLast5"`
 }
 
 type ReportExpense struct {
@@ -187,7 +190,7 @@ func (r *MonthlyReport) summarize() {
 
 func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]ReportCollection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, c.client_name, m.name, p.paid_at, p.amount, p.receipt_no, m.kind = 'advance'
+		`SELECT m.id, c.id, c.name, c.client_name, m.name, p.paid_at, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(from), formatTime(to))
@@ -199,7 +202,7 @@ func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]Re
 	for rows.Next() {
 		var c ReportCollection
 		var paidAt sql.NullString
-		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.ClientName, &c.Name, &paidAt, &c.PaidAmount, &c.ReceiptNo, &c.Advance); err != nil {
+		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.ClientName, &c.Name, &paidAt, &c.PaidAmount, &c.ReceiptNo, &c.Advance, &c.Method, &c.AccountLast5); err != nil {
 			return nil, fmt.Errorf("scan report collection: %w", err)
 		}
 		if paid := parseTime(paidAt); paid != nil {

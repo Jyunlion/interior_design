@@ -77,6 +77,8 @@ import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import { transferReportInput } from './inputs.ts'
 import type { TransferReportInput } from './types.ts'
+import { paymentInput } from './inputs.ts'
+import type { PaymentInput } from './types.ts'
 import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -206,11 +208,10 @@ export const api = {
     request<WarrantyItem[]>('PUT', `/cases/${caseId}/warranty-items`, { items: items.map(warrantyItemInput) }),
   requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),
   withdrawPaymentRequest: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/withdraw`),
-  markPaid: (id: number, paidAmount: number, paidOn: string, receiptNo = '') =>
-    request<PaymentMilestone>('POST', `/payments/${id}/paid`, { paidAmount, paidOn, receiptNo }),
+  markPaid: (id: number, input: PaymentInput) => request<PaymentMilestone>('POST', `/payments/${id}/paid`, paymentInput(input)),
   waiveShortfall: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/waive-shortfall`),
-  recordTransferReport: (id: number, paidAmount: number, paidOn: string, receiptNo = '') =>
-    request<PaymentMilestone>('POST', `/transfer-reports/${id}/record`, { paidAmount, paidOn, receiptNo }),
+  recordTransferReport: (id: number, input: PaymentInput) =>
+    request<PaymentMilestone>('POST', `/transfer-reports/${id}/record`, paymentInput(input)),
   dismissTransferReport: (id: number) => request<PaymentMilestone>('POST', `/transfer-reports/${id}/dismiss`),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),
   receiptLink: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/receipt-link`),

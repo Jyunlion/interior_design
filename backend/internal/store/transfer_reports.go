@@ -141,8 +141,11 @@ func (s *Store) DismissTransferReport(ctx context.Context, id int64) (PaymentMil
 	return s.GetPayment(ctx, milestoneID)
 }
 
-func (s *Store) RecordTransferReport(ctx context.Context, id int64, paidAmount int64, paidOn string, receiptNo string) (PaymentMilestone, error) {
-	payment, err := newPaymentRecord(paidAmount, paidOn, receiptNo)
+func (s *Store) RecordTransferReport(ctx context.Context, id int64, input PaymentInput) (PaymentMilestone, error) {
+	if input.Method == PaymentMethodUnrecorded {
+		input.Method = PaymentMethodTransfer
+	}
+	payment, err := newPaymentRecord(input)
 	if err != nil {
 		return PaymentMilestone{}, err
 	}

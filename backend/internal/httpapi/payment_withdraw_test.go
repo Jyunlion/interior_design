@@ -71,7 +71,7 @@ func TestWithdrawPaymentRequest(t *testing.T) {
 	tc.anonymous().do(http.MethodGet, "/api/share/"+requested.ShareToken, nil, http.StatusGone, nil)
 	tc.anonymous().do(http.MethodGet, "/api/share/"+again.ShareToken, nil, http.StatusOK, nil)
 
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first), markPaidRequest{PaidAmount: 300000, PaidOn: "2026-12-02"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-12-02"}, http.StatusOK, nil)
 	var refused errorResponse
 	tc.do(http.MethodPost, withdraw(first), nil, http.StatusConflict, &refused)
 	if refused.Message != "這個節點已收款" {

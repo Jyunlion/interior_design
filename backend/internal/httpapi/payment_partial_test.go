@@ -16,7 +16,7 @@ import (
 func (tc *testClient) recordPayment(id, amount int64, paidOn, receiptNo string) store.PaymentMilestone {
 	tc.t.Helper()
 	var milestone store.PaymentMilestone
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", id), markPaidRequest{PaidAmount: amount, PaidOn: paidOn, ReceiptNo: receiptNo}, http.StatusOK, &milestone)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", id), store.PaymentInput{PaidAmount: amount, PaidOn: paidOn, ReceiptNo: receiptNo}, http.StatusOK, &milestone)
 	return milestone
 }
 
@@ -92,7 +92,7 @@ func TestPartialPaymentKeepsShortfallReceivable(t *testing.T) {
 	if got := paid.PaidAt.In(domain.Taipei).Format(time.DateOnly); got != "2026-12-05" {
 		t.Fatalf("paidAt = %s, want 2026-12-05", got)
 	}
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestone.ID), markPaidRequest{PaidAmount: 1, PaidOn: "2026-12-06"}, http.StatusConflict, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestone.ID), store.PaymentInput{PaidAmount: 1, PaidOn: "2026-12-06"}, http.StatusConflict, nil)
 
 	overview = tc.receivables()
 	if overview.Outstanding != 0 || overview.CollectedThisMonth != 34920 || len(overview.Collections) != 2 {

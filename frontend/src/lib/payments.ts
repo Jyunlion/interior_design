@@ -1,4 +1,4 @@
-import type { Case, MilestonePayment, PaymentMilestone, TransferReport } from '../api/types.ts'
+import type { Case, MilestonePayment, PaymentMethod, PaymentMilestone, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatDate, formatMoney } from './format.ts'
 import { formatDay } from './schedule.ts'
@@ -85,4 +85,19 @@ export function suggestedTransferAmount(milestone: Pick<PaymentMilestone, 'amoun
   const shortfall = paymentShortfall(milestone)
   const reported = (milestone.transferReports ?? []).reduce((sum, report) => sum + report.amount, 0)
   return shortfall - reported > 0 ? shortfall - reported : shortfall
+}
+
+export const paymentMethods: { value: Exclude<PaymentMethod, ''>; label: string }[] = [
+  { value: 'transfer', label: '匯款' },
+  { value: 'cash', label: '現金' },
+  { value: 'check', label: '支票' },
+  { value: 'other', label: '其他' },
+]
+
+export function paymentMethodText(payment: { method?: PaymentMethod; accountLast5?: string }): string {
+  const label = paymentMethods.find((method) => method.value === payment.method)?.label ?? ''
+  if (label === '' || !payment.accountLast5) {
+    return label
+  }
+  return `${label}（末五碼 ${payment.accountLast5}）`
 }

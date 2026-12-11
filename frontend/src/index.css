@@ -2769,3 +2769,14 @@ html {
   flex-direction: column;
   gap: 10px;
 }
+
+.payment-method {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.payment-method legend {
+  margin-bottom: 4px;
+  padding: 0;
+}

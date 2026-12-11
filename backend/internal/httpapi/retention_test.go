@@ -51,7 +51,7 @@ func TestRetentionMilestoneBecomesDueMonthsAfterAcceptance(t *testing.T) {
 		t.Fatalf("retention after replacing the plan: %d/%d, want 0/12", ms[0].RetentionMonths, ms[1].RetentionMonths)
 	}
 
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), markPaidRequest{PaidAmount: 950000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), store.PaymentInput{PaidAmount: 950000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
 	tc.acceptCase(caseID)
 	payments := tc.milestones(caseID)
 	if payments[1].RetentionDueOn != "2027-12-01" || payments[1].RetentionDue {

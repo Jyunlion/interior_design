@@ -534,7 +534,7 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.getByText('部分收款')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '記錄後續收款' }))
-    expect((screen.getByLabelText('收款金額') as HTMLInputElement).value).toBe('4920')
+    expect((screen.getByLabelText('金額') as HTMLInputElement).value).toBe('4920')
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     fireEvent.click(screen.getByRole('button', { name: '差額折讓／不再收' }))
     expect(screen.getByText('差額 NT$ 4,920 不再向業主收取，這一期會結清並記為折讓。')).toBeInTheDocument()
@@ -551,7 +551,7 @@ describe('PaymentsTab payment requests', () => {
       if (url.endsWith('/transfer-reports/7/record')) {
         return milestones.map((m) => ({
           ...m, status: 'paid', paidAt: '2026-12-09T00:00:00Z', paidAmount: 30000, transferReports: [],
-          payments: [{ id: 1, paidOn: '2026-12-09', amount: 30000, receiptNo: '', accountLast5: '12345' }],
+          payments: [{ id: 1, paidOn: '2026-12-09', amount: 30000, receiptNo: '', method: 'transfer', accountLast5: '12345' }],
         }))
       }
       return null
@@ -563,8 +563,10 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.getByText(/用太太的帳戶/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
-    expect((screen.getByLabelText('收款金額') as HTMLInputElement).value).toBe('30000')
-    expect((screen.getByLabelText('收款日期') as HTMLInputElement).value).toBe('2026-12-09')
+    expect((screen.getByLabelText('金額') as HTMLInputElement).value).toBe('30000')
+    expect((screen.getByLabelText('收款日') as HTMLInputElement).value).toBe('2026-12-09')
+    expect(screen.getByRole('button', { name: '匯款' })).toHaveAttribute('aria-pressed', 'true')
+    expect((screen.getByLabelText('帳號末五碼（選填）') as HTMLInputElement).value).toBe('12345')
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
     fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
@@ -574,8 +576,33 @@ describe('PaymentsTab payment requests', () => {
         bodies.push(String(init?.body))
       }
     }
-    expect(JSON.parse(bodies[0])).toEqual({ paidAmount: 30000, paidOn: '2026-12-09', receiptNo: '' })
+    expect(JSON.parse(bodies[0])).toEqual({ paidAmount: 30000, paidOn: '2026-12-09', receiptNo: '', method: 'transfer', accountLast5: '12345' })
     expect(calls).not.toContain('POST /api/payments/21/paid')
+    expect(await screen.findByText(/匯款（末五碼 12345）/)).toBeInTheDocument()
+  })
+
+  it('records the payment method and only asks transfers for the account last 5 digits', async () => {
+    const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok' }
+    const calls = stubMilestones([requested], (_method, url, milestones) =>
+      url.endsWith('/paid') ? milestones.map((m) => ({ ...m, status: 'paid', paidAt: '2026-12-09T00:00:00Z', paidAmount: 30000 })) : null,
+    )
+    const fetchMock = vi.mocked(fetch)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '記錄收款' }))
+    expect(screen.getByRole('button', { name: '匯款' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText('帳號末五碼（選填）'), { target: { value: '12a3' } })
+    expect((screen.getByLabelText('帳號末五碼（選填）') as HTMLInputElement).value).toBe('123')
+    fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
+    expect(await screen.findByText('帳號末五碼要填 5 個數字，或留空')).toBeInTheDocument()
+    expect(calls).not.toContain('POST /api/payments/21/paid')
+
+    fireEvent.click(screen.getByRole('button', { name: '現金' }))
+    expect(screen.queryByLabelText('帳號末五碼（選填）')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/payments/21/paid'))
+    const body = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/paid'))?.[1]?.body
+    expect(JSON.parse(String(body))).toMatchObject({ paidAmount: 30000, method: 'cash', accountLast5: '' })
   })
 
   it('dismisses a wrong transfer report', async () => {

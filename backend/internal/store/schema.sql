@@ -571,3 +571,9 @@ CREATE TABLE IF NOT EXISTS auto_backups (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS auto_backups_created_at ON auto_backups (created_at);
+
+ALTER TABLE milestone_payments ADD COLUMN IF NOT EXISTS method TEXT NOT NULL DEFAULT '';
+ALTER TABLE milestone_payments ADD COLUMN IF NOT EXISTS account_last5 TEXT NOT NULL DEFAULT '';
+UPDATE milestone_payments p SET method = 'transfer', account_last5 = r.account_last5
+FROM payment_transfer_reports r
+WHERE r.payment_id = p.id AND p.method = '';

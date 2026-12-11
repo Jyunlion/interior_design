@@ -27,7 +27,7 @@ func TestPaymentLinkShowsDueDateUntilPaid(t *testing.T) {
 	if view.Payment == nil || view.Payment.DueOn != "2026-12-08" {
 		t.Fatalf("share payment: %+v", view.Payment)
 	}
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", fee.ID), markPaidRequest{PaidAmount: 3000, PaidOn: "2026-12-02"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", fee.ID), store.PaymentInput{PaidAmount: 3000, PaidOn: "2026-12-02"}, http.StatusOK, nil)
 	var paidView shareView
 	tc.anonymous().do(http.MethodGet, "/api/share/"+fee.ShareToken, nil, http.StatusOK, &paidView)
 	if paidView.Payment.DueOn != "" {
