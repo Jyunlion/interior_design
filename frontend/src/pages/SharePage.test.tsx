@@ -191,13 +191,15 @@ describe('SharePage', () => {
     }
     const base = { caseId: 1, requester: '王太太', reply: '', createdAt: '2026-12-10T02:00:00Z', resolvedAt: null, photoIds: [] }
     const order = { id: 9, number: 2, title: '主臥', status: 'sent', total: 3000, shareToken: 'co-token' } as ChangeOrder
+    const approved = { id: 10, number: 3, title: '玄關', status: 'approved', total: 2000, shareToken: 'co-approved' } as ChangeOrder
     const submitted: ShareView = {
       kind: 'progress',
       case: sentView.case,
       progress: {
         ...progress,
-        changeOrders: [order],
+        changeOrders: [order, approved],
         requests: [
+          { ...base, id: 4, location: '玄關', description: '加掛勾', status: 'converted', changeOrderId: 10 },
           { ...base, id: 3, location: '', description: '鞋櫃改到頂', status: 'received', changeOrderId: null },
           { ...base, id: 2, location: '主臥', description: '加插座', status: 'converted', changeOrderId: 9 },
           { ...base, id: 1, location: '', description: '天花板降低', status: 'declined', changeOrderId: null, reply: '樑下高度不夠' },
@@ -221,7 +223,10 @@ describe('SharePage', () => {
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王太太' } })
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
     expect(await screen.findByText('設計師已收到，會再跟您確認。')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '查看變更單 #2' })).toHaveAttribute('href', '/s/co-token')
+    expect(screen.getByRole('link', { name: '查看並簽認變更單 #2' })).toHaveAttribute('href', '/s/co-token')
+    expect(screen.getByText('等您簽認')).toBeInTheDocument()
+    expect(screen.getByText('您已同意')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '查看變更單 #3' })).toHaveAttribute('href', '/s/co-approved')
     expect(screen.getByText('設計師回覆：樑下高度不夠')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
   })

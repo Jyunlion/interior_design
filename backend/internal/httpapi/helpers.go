@@ -175,6 +175,8 @@ var messages = map[string]string{
 
 	"expense paid date must be YYYY-MM-DD":      "請選擇付款日",
 	"expense paid date cannot be in the future": "付款日不能晚於今天",
+
+	"only a declined client request can be reopened": "只有「不處理」的需求可以改回待回覆",
 }
 
 func translate(err error, fallback string) string {

@@ -1990,3 +1990,19 @@ details > summary {
   background: var(--primary-soft);
   color: var(--primary);
 }
+
+.request-outcome {
+  margin: 0;
+}
+
+.request-outcome--awaiting strong {
+  color: var(--primary);
+}
+
+.request-outcome--approved strong {
+  color: var(--ok);
+}
+
+.request-outcome--rejected strong {
+  color: var(--danger);
+}

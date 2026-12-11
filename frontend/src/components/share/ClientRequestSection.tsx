@@ -1,10 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest, ShareView } from '../../api/types.ts'
+import { clientRequestOutcome } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+
+const outcomeText = {
+  awaiting: '等您簽認',
+  approved: '您已同意',
+  rejected: '您已退回',
+}
 
 const maxDescription = 500
 const maxPhotos = 5
@@ -97,11 +104,17 @@ function RequestOutcome({ request, changeOrders }: { request: ClientRequest; cha
   }
   if (request.status === 'converted') {
     const order = changeOrders.find((candidate) => candidate.id === request.changeOrderId)
-    if (order?.shareToken) {
+    const outcome = clientRequestOutcome(order)
+    if (order?.shareToken && outcome !== 'drafting') {
       return (
-        <a className="button button--secondary button--small" href={`/s/${order.shareToken}`}>
-          查看變更單 #{order.number}
-        </a>
+        <div className="stack">
+          <p className={`request-outcome request-outcome--${outcome}`}>
+            已整理成變更單 #{order.number}：<strong>{outcomeText[outcome]}</strong>
+          </p>
+          <a className={`button button--small ${outcome === 'awaiting' ? 'button--primary' : 'button--secondary'}`} href={`/s/${order.shareToken}`}>
+            {outcome === 'awaiting' ? `查看並簽認變更單 #${order.number}` : `查看變更單 #${order.number}`}
+          </a>
+        </div>
       )
     }
     return <p className="muted">設計師正在整理變更單，完成後會傳連結給您確認。</p>

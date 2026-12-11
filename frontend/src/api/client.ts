@@ -194,6 +194,7 @@ export const api = {
   convertClientRequest: (id: number) => request<ClientRequest>('POST', `/client-requests/${id}/convert`),
   declineClientRequest: (id: number, reply: string) =>
     request<ClientRequest>('POST', `/client-requests/${id}/decline`, clientRequestReplyInput({ reply })),
+  reopenClientRequest: (id: number) => request<ClientRequest>('POST', `/client-requests/${id}/reopen`),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)
