@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -14,6 +16,8 @@ const (
 	MaxPendingTransferReports = 3
 	maxTransferNoteRunes      = 200
 	maxTransferAgeDays        = 366
+	maxDismissReasonRunes     = 100
+	DismissNoticeDays         = 14
 	transferReportRecorded    = "recorded"
 	transferReportDismissed   = "dismissed"
 	defaultTransferReporter   = "業主"
@@ -34,6 +38,18 @@ type TransferReport struct {
 	Note          string    `json:"note"`
 	ReportedBy    string    `json:"reportedBy"`
 	ReportedAt    time.Time `json:"reportedAt"`
+}
+
+type TransferReportDismissInput struct {
+	Reason string `json:"reason"`
+}
+
+type DismissedTransferReport struct {
+	Amount        int64     `json:"amount"`
+	TransferredOn string    `json:"transferredOn"`
+	ReportedAt    time.Time `json:"reportedAt"`
+	Reason        string    `json:"reason"`
+	DismissedAt   time.Time `json:"dismissedAt"`
 }
 
 func (s *Store) normalizeTransferReport(input TransferReportInput) (TransferReportInput, error) {
@@ -120,7 +136,11 @@ func (s *Store) ReportTransfer(ctx context.Context, milestoneID int64, input Tra
 	})
 }
 
-func (s *Store) DismissTransferReport(ctx context.Context, id int64) (PaymentMilestone, error) {
+func (s *Store) DismissTransferReport(ctx context.Context, id int64, input TransferReportDismissInput) (PaymentMilestone, error) {
+	reason := strings.TrimSpace(input.Reason)
+	if utf8.RuneCountInString(reason) > maxDismissReasonRunes {
+		return PaymentMilestone{}, fmt.Errorf("%w: dismiss reason is too long", ErrInvalid)
+	}
 	var milestoneID int64
 	err := s.inTx(ctx, func(tx *Tx) error {
 		var err error
@@ -130,7 +150,8 @@ func (s *Store) DismissTransferReport(ctx context.Context, id int64) (PaymentMil
 		}
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE payment_transfer_reports SET resolution = ?, resolved_at = ? WHERE id = ?`, transferReportDismissed, now, id); err != nil {
+			`UPDATE payment_transfer_reports SET resolution = ?, resolved_at = ?, dismiss_reason = ? WHERE id = ?`,
+			transferReportDismissed, now, reason, id); err != nil {
 			return fmt.Errorf("dismiss transfer report: %w", err)
 		}
 		return touchMilestoneCase(ctx, tx, milestoneID, now)
@@ -241,4 +262,28 @@ func attachTransferReports(milestones []PaymentMilestone, reports map[int64][]Tr
 			milestones[i].TransferReports = pending
 		}
 	}
+}
+
+func (s *Store) recentDismissedReport(ctx context.Context, milestoneID int64) (*DismissedTransferReport, error) {
+	since := formatTime(s.Now().AddDate(0, 0, -DismissNoticeDays))
+	var report DismissedTransferReport
+	var reportedAt, dismissedAt string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT r.amount, r.transferred_on, r.reported_at, r.dismiss_reason, r.resolved_at
+		 FROM payment_transfer_reports r
+		 WHERE r.milestone_id = ? AND r.resolution = ? AND r.resolved_at >= ?
+		   AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports n WHERE n.milestone_id = r.milestone_id AND n.id > r.id)
+		   AND NOT EXISTS (SELECT 1 FROM milestone_payments p WHERE p.milestone_id = r.milestone_id AND p.recorded_at > r.resolved_at)
+		 ORDER BY r.resolved_at DESC, r.id DESC LIMIT 1`,
+		milestoneID, transferReportDismissed, since).
+		Scan(&report.Amount, &report.TransferredOn, &reportedAt, &report.Reason, &dismissedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("recent dismissed transfer report: %w", err)
+	}
+	report.ReportedAt = mustParseTime(reportedAt)
+	report.DismissedAt = mustParseTime(dismissedAt)
+	return &report, nil
 }

@@ -7,7 +7,7 @@ import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } fro
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type SplitPreset, splitByPercents, splitPresets, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, transferReportSummary } from '../../lib/payments.ts'
+import { dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, transferReportSummary } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -20,6 +20,7 @@ import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentRecordEditor from './PaymentRecordEditor.tsx'
+import DismissReportForm from './DismissReportForm.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -768,6 +769,8 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
   const [confirmingWaive, setConfirmingWaive] = useState(false)
   const [fromReport, setFromReport] = useState<TransferReport | null>(null)
+  const [dismissingId, setDismissingId] = useState<number | null>(null)
+  const [dismissed, setDismissed] = useState<PaymentMilestone | null>(null)
   const canTrigger = onTrigger && milestone.status === 'pending' && !milestone.retentionMonths && !editingRetention
 
   async function handlePaid() {
@@ -816,9 +819,10 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
     setAccountLast5('')
   }
 
-  async function dismissReport(report: TransferReport) {
+  async function dismissReport(report: TransferReport, reason: string) {
     try {
-      await api.dismissTransferReport(report.id)
+      setDismissed(await api.dismissTransferReport(report.id, reason))
+      setDismissingId(null)
       onError('')
       onChanged()
     } catch (failure) {
@@ -932,23 +936,44 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
           </ul>
         )}
         {!paying &&
-          reports.map((report) => (
-            <div key={report.id} className="transfer-report stack" aria-label="業主匯款回報">
-              <strong>{transferReportSummary(report)}</strong>
-              <span className="muted">
-                匯款日 {formatDay(report.transferredOn)}
-                {report.note && `・${report.note}`}
-              </span>
-              <div className="button-row">
-                <button type="button" className="button button--primary button--small" onClick={() => confirmReport(report)}>
-                  確認收款
-                </button>
-                <button type="button" className="button button--danger-text button--small" onClick={() => dismissReport(report)}>
-                  回報有誤，刪除
-                </button>
+          reports.map((report) =>
+            dismissingId === report.id ? (
+              <DismissReportForm
+                key={report.id}
+                report={report}
+                onCancel={() => setDismissingId(null)}
+                onDismiss={(reason) => dismissReport(report, reason)}
+              />
+            ) : (
+              <div key={report.id} className="transfer-report stack" aria-label="業主匯款回報">
+                <strong>{transferReportSummary(report)}</strong>
+                <span className="muted">
+                  匯款日 {formatDay(report.transferredOn)}
+                  {report.note && `・${report.note}`}
+                </span>
+                <div className="button-row">
+                  <button type="button" className="button button--primary button--small" onClick={() => confirmReport(report)}>
+                    確認收款
+                  </button>
+                  <button type="button" className="button button--danger-text button--small" onClick={() => setDismissingId(report.id)}>
+                    回報有誤，刪除
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            ),
+          )}
+        {dismissed?.dismissedReport && dismissed.shareToken && (
+          <div className="stack">
+            <ShareActions
+              token={dismissed.shareToken}
+              message={dismissedReportMessage(caseData, dismissed, dismissed.dismissedReport)}
+              title="回報已刪除，傳 LINE 告訴業主"
+            />
+            <button type="button" className="button button--quiet button--small" onClick={() => setDismissed(null)}>
+              不用通知
+            </button>
+          </div>
+        )}
         {onRetention && milestone.status === 'pending' && !paying && (
           <RetentionSetting
             milestone={milestone}
@@ -1098,7 +1123,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
             </div>
           </div>
         )}
-        {milestone.shareToken && awaiting && !receiptToken && <ShareActions token={milestone.shareToken} message={message} title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'} />}
+        {milestone.shareToken && awaiting && !receiptToken && !dismissed?.dismissedReport && <ShareActions token={milestone.shareToken} message={message} title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'} />}
       </div>
     </li>
   )

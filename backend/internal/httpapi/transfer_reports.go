@@ -51,6 +51,10 @@ func (a *api) dismissTransferReport(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	milestone, err := a.store.DismissTransferReport(r.Context(), id)
+	var input store.TransferReportDismissInput
+	if r.ContentLength != 0 && !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.DismissTransferReport(r.Context(), id, input)
 	respond(w, http.StatusOK, milestone, err)
 }

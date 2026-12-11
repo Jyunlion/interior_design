@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Expense, PaymentMilestone } from '../../api/types.ts'
 import { skipGate } from '../../lib/studioProfile.ts'
@@ -643,12 +643,23 @@ describe('PaymentsTab payment requests', () => {
     const report = { id: 8, amount: 5000, transferredOn: '2026-12-09', accountLast5: '', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z' }
     const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', transferReports: [report] }
     const calls = stubMilestones([requested], (_method, url, milestones) =>
-      url.endsWith('/transfer-reports/8/dismiss') ? milestones.map((m) => ({ ...m, transferReports: [] })) : null,
+      url.endsWith('/transfer-reports/8/dismiss')
+        ? milestones.map((m) => ({ ...m, transferReports: [], dismissedReport: { amount: 5000, transferredOn: '2026-12-09', reportedAt: report.reportedAt, reason: '金額不符', dismissedAt: '2026-12-11T02:00:00Z' } }))
+        : null,
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
     fireEvent.click(await screen.findByRole('button', { name: '回報有誤，刪除' }))
+    const form = screen.getByRole('form', { name: '刪除匯款回報' })
+    fireEvent.click(within(form).getByRole('button', { name: '金額不符' }))
+    expect(within(form).getByLabelText('刪除原因')).toHaveValue('金額不符')
+    fireEvent.click(within(form).getByRole('button', { name: '刪除回報' }))
     await vi.waitFor(() => expect(calls).toContain('POST /api/transfer-reports/8/dismiss'))
+    const body = vi.mocked(fetch).mock.calls.find(([input]) => String(input).endsWith('/transfer-reports/8/dismiss'))?.[1]?.body
+    expect(JSON.parse(String(body))).toEqual({ reason: '金額不符' })
+    await vi.waitFor(() =>
+      expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('12/10 回報的匯款 NT$ 5,000，我這邊還沒辦法確認：金額不符'),
+    )
   })
 
   it('notes an overpayment on a paid milestone', async () => {

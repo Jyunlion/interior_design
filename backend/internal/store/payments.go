@@ -46,6 +46,8 @@ type PaymentMilestone struct {
 	Trigger *MilestoneTrigger `json:"trigger,omitempty"`
 
 	TransferReports []TransferReport `json:"transferReports"`
+
+	DismissedReport *DismissedTransferReport `json:"dismissedReport,omitempty"`
 }
 
 type MilestonePayment struct {
@@ -212,6 +214,12 @@ func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, err
 	}
 	if pending := reports[id]; pending != nil {
 		milestone.TransferReports = pending
+	}
+	if milestone.RequestedAt != nil && milestone.PaidAt == nil {
+		milestone.DismissedReport, err = s.recentDismissedReport(ctx, id)
+		if err != nil {
+			return PaymentMilestone{}, err
+		}
 	}
 	milestone.Adjustments = nonNilAdjustments(adjustments[id])
 	if milestone.RequestedAt != nil {

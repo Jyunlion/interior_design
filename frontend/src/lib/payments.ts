@@ -1,4 +1,4 @@
-import type { Case, MilestonePayment, PaymentMethod, PaymentMilestone, TransferReport } from '../api/types.ts'
+import type { Case, DismissedTransferReport, MilestonePayment, PaymentMethod, PaymentMilestone, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatDate, formatMoney } from './format.ts'
 import { formatDay } from './schedule.ts'
@@ -128,4 +128,18 @@ export function paymentMethodText(payment: { method?: PaymentMethod; accountLast
     return label
   }
   return `${label}（末五碼 ${payment.accountLast5}）`
+}
+
+export const dismissReasons = ['尚未收到這筆款項', '金額不符', '重複回報']
+
+export const maxDismissReasonLength = 100
+
+export function dismissedReportNotice(report: DismissedTransferReport): string {
+  const reason = report.reason ? `：${report.reason}` : ''
+  return `設計師尚未確認您 ${monthDayInTaipei(report.reportedAt)} 回報的 ${formatMoney(report.amount)}${reason}。如已匯款請 LINE 聯絡設計師`
+}
+
+export function dismissedReportMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: Pick<PaymentMilestone, 'name'>, report: DismissedTransferReport): string {
+  const reason = report.reason ? `：${report.reason}` : ''
+  return `${clientGreeting(caseData)}，「${caseData.name}」${paymentLabel(milestone.name)}您 ${monthDayInTaipei(report.reportedAt)} 回報的匯款 ${formatMoney(report.amount)}，我這邊還沒辦法確認${reason}。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：`
 }

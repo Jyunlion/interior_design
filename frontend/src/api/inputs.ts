@@ -50,3 +50,5 @@ import type { CrewAliasInput } from './types.ts'
 export const crewAliasInput = only<CrewAliasInput>({ alias: true })
 import type { MarkExpensesPaidInput } from './types.ts'
 export const markExpensesPaidInput = only<MarkExpensesPaidInput>({ ids: true, paidOn: true })
+import type { TransferReportDismissInput } from './types.ts'
+export const transferReportDismissInput = only<TransferReportDismissInput>({ reason: true })

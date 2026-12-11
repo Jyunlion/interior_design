@@ -206,3 +206,71 @@ func TestPartialTransferReportLeavesRemainingDue(t *testing.T) {
 		t.Fatalf("money line = %+v", line)
 	}
 }
+
+func TestDismissedReportNoticeOnClientPaymentLink(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
+	_, milestones := tc.requestedMilestoneFor("周小姐", 30000)
+	client := tc.anonymous()
+	sharePath := "/api/share/" + milestones[0].ShareToken
+	var view shareView
+	client.do(http.MethodPost, sharePath+"/transfer", transferInput(30000, "2026-12-01", ""), http.StatusCreated, &view)
+	report := view.Payment.TransferReports[0]
+
+	*tc.clock = time.Date(2026, 12, 2, 2, 0, 0, 0, time.UTC)
+	dismissPath := fmt.Sprintf("/api/transfer-reports/%d/dismiss", report.ID)
+	tc.do(http.MethodPost, dismissPath, store.TransferReportDismissInput{Reason: strings.Repeat("字", 101)}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPost, dismissPath, map[string]any{"reason": "x", "extra": 1}, http.StatusBadRequest, nil)
+	var dismissed store.PaymentMilestone
+	tc.do(http.MethodPost, dismissPath, store.TransferReportDismissInput{Reason: "  尚未收到這筆款項 "}, http.StatusOK, &dismissed)
+	notice := dismissed.DismissedReport
+	if notice == nil || notice.Reason != "尚未收到這筆款項" || notice.Amount != 30000 || !notice.ReportedAt.Equal(time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)) {
+		t.Fatalf("dismissed notice = %+v", notice)
+	}
+
+	view = shareView{}
+	client.do(http.MethodGet, sharePath, nil, http.StatusOK, &view)
+	if view.Payment.DismissedReport == nil || len(view.Payment.TransferReports) != 0 {
+		t.Fatalf("client view = %+v", view.Payment)
+	}
+
+	*tc.clock = time.Date(2026, 12, 17, 2, 0, 0, 0, time.UTC)
+	view = shareView{}
+	client.do(http.MethodGet, sharePath, nil, http.StatusOK, &view)
+	if view.Payment.DismissedReport != nil {
+		t.Fatalf("notice after %d days = %+v", store.DismissNoticeDays, view.Payment.DismissedReport)
+	}
+
+	client.do(http.MethodPost, sharePath+"/transfer", transferInput(10000, "2026-12-17", ""), http.StatusCreated, &view)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/dismiss", view.Payment.TransferReports[0].ID), nil, http.StatusOK, &dismissed)
+	if dismissed.DismissedReport == nil || dismissed.DismissedReport.Reason != "" || dismissed.DismissedReport.Amount != 10000 {
+		t.Fatalf("dismiss without reason = %+v", dismissed.DismissedReport)
+	}
+	*tc.clock = time.Date(2026, 12, 17, 3, 0, 0, 0, time.UTC)
+	view = shareView{}
+	client.do(http.MethodPost, sharePath+"/transfer", transferInput(10000, "2026-12-17", ""), http.StatusCreated, &view)
+	if view.Payment.DismissedReport != nil {
+		t.Fatalf("notice after a new report = %+v", view.Payment.DismissedReport)
+	}
+}
+
+func TestDismissedReportNoticeEndsWithPayment(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
+	_, milestones := tc.requestedMilestoneFor("吳先生", 30000)
+	client := tc.anonymous()
+	sharePath := "/api/share/" + milestones[0].ShareToken
+	var view shareView
+	client.do(http.MethodPost, sharePath+"/transfer", transferInput(30000, "2026-12-01", ""), http.StatusCreated, &view)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/dismiss", view.Payment.TransferReports[0].ID), store.TransferReportDismissInput{Reason: "金額不符"}, http.StatusOK, nil)
+
+	*tc.clock = time.Date(2026, 12, 2, 2, 0, 0, 0, time.UTC)
+	tc.recordPayment(milestones[0].ID, 10000, "2026-12-02", "")
+	view = shareView{}
+	client.do(http.MethodGet, sharePath, nil, http.StatusOK, &view)
+	if view.Payment.DismissedReport != nil {
+		t.Fatalf("notice after payment = %+v", view.Payment.DismissedReport)
+	}
+}

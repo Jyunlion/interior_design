@@ -76,7 +76,7 @@ import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
 import { createQuoteInput } from './inputs.ts'
 import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
-import { transferReportInput } from './inputs.ts'
+import { transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
 import type { TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
@@ -219,7 +219,8 @@ export const api = {
   waiveShortfall: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/waive-shortfall`),
   recordTransferReport: (id: number, input: PaymentInput) =>
     request<PaymentMilestone>('POST', `/transfer-reports/${id}/record`, paymentInput(input)),
-  dismissTransferReport: (id: number) => request<PaymentMilestone>('POST', `/transfer-reports/${id}/dismiss`),
+  dismissTransferReport: (id: number, reason: string) =>
+    request<PaymentMilestone>('POST', `/transfer-reports/${id}/dismiss`, transferReportDismissInput({ reason })),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),
   updatePaymentRecord: (id: number, input: PaymentRecordUpdateInput) =>
     request<PaymentMilestone>('PUT', `/payment-records/${id}`, paymentRecordUpdateInput(input)),
