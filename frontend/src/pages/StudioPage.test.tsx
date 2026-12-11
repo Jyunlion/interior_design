@@ -19,13 +19,13 @@ function json(value: unknown) {
   return Promise.resolve(new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 }
 
-function stubApi(saved: unknown[]) {
+function stubApi(saved: unknown[], backupStatus: unknown = { lastExportAt: null, lastAutoBackupAt: null, due: false }) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.endsWith('/backup-status')) {
-        return json({ lastExportAt: null })
+        return json(backupStatus)
       }
       if (url.includes('/calendar')) {
         return json({ token: '' })
@@ -106,5 +106,30 @@ describe('StudioPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存並回到剛才的頁面' }))
     expect(await screen.findByText('報價頁')).toBeInTheDocument()
     expect(saved).toEqual([expect.objectContaining({ phone: '0912345678' })])
+  })
+
+  it('shows the latest automatic backup with a download link', async () => {
+    stubApi([], { lastExportAt: '2026-11-20T02:30:00Z', lastAutoBackupAt: '2026-12-10T23:00:00Z', due: false })
+    render(
+      <MemoryRouter>
+        <StudioPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('最近自動備份：12/11 07:00')).toBeInTheDocument()
+    expect(screen.getByText('上次下載：11/20 10:30')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '下載最近的自動備份' })).toHaveAttribute('href', '/api/backups/latest')
+  })
+
+  it('says there is no automatic backup yet', async () => {
+    stubApi([])
+    render(
+      <MemoryRouter>
+        <StudioPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('還沒有自動備份')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '下載最近的自動備份' })).toBeNull()
   })
 })

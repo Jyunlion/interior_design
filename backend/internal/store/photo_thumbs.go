@@ -29,7 +29,7 @@ func thumbName(fileName string) string {
 }
 
 func (s *Store) OpenPhotoThumb(ctx context.Context, photo Photo) (io.ReadCloser, int64, error) {
-	reader, size, err := s.photos.Open(ctx, thumbName(photo.fileName))
+	reader, size, err := s.openServableBlob(ctx, thumbName(photo.fileName))
 	if err == nil {
 		return reader, size, nil
 	}

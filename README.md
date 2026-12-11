@@ -12,7 +12,7 @@
 
 | 階段 | 功能 | 說明 |
 |------|------|------|
-| 第一版 | 工作室資料 | 工作室名稱、電話、LINE ID、統編、地址，顯示在業主連結的抬頭與頁尾（含列印）；報價目標毛利率只有設計師看得到；匯款帳號只顯示在未付款的請款通知；同頁可下載全部資料備份（JSON，不含照片檔案，可用 `backend/cmd/restore` 還原到空白資料庫），超過 30 天沒備份且有新資料時首頁會提醒 |
+| 第一版 | 工作室資料 | 工作室名稱、電話、LINE ID、統編、地址，顯示在業主連結的抬頭與頁尾（含列印）；報價目標毛利率只有設計師看得到；匯款帳號只顯示在未付款的請款通知；同頁可下載全部資料備份（JSON，不含照片檔案，可用 `backend/cmd/restore` 還原到空白資料庫）；設定每日排程後每天自動存一份壓縮備份到照片儲存空間的 `backups/`（保留 30 天，同頁顯示最近自動備份時間並可下載），超過 30 天沒有手動或自動備份且有新資料時首頁會提醒 |
 | 第一版 | 案件 | 業主、地址、坪數、預計開工與完工日（業主報價與進度連結會看到；超過還沒驗收會在案件列表提醒；之後調整完工日要寫原因，留下工期調整紀錄，業主進度連結也看得到）、是否需室內裝修許可與許可進度（尚未送審、審查中、已取得施工許可、已取得合格證明；施工中未取得許可、完工待竣工查驗會提醒）、合約與收款摘要；案件待辦（可設今天／明天／下週到期，一鍵加入開工前、完工前常用清單，首頁列出到期與逾期的）；可封存（隱藏、可還原），封存後才能永久刪除；可下載整個案件的資料（JSON）與照片（zip，依類別與日期整理，不含支出收據）留存 |
 | 第一版 | 手機報價與項目庫 | 常用工項與單價存成項目庫（報價送出時自動學習，也可手動新增、改價），新案可複製舊案報價，常一起出現的項目可存成報價套組（例如浴室翻新）一次加入，現場用手機快速出報價，可給優惠折讓（抹零），業主用連結確認並手寫簽名；明細依工種分段並列小計；項目可記成本單價（項目庫會記住），報價頁與變更單頁顯示預估毛利，低於目標毛利率（預設 20%，可在工作室資料調整）提醒，成本不會出現在業主連結 |
 | 第一版 | 變更單 | 追加減項目與金額，可註明工期增加幾天與請業主幾天內回覆（過期首頁紅字提醒），業主用連結手寫簽名同意（同時看到原報價、同意後的合約金額與延後的完工日，同意後預計完工日自動展延並留紀錄），確認後不可修改；報價或變更單等太久會在首頁提醒；報價、變更單、請款連結會顯示業主第一次開啟的時間（「已讀未確認」），設計師自己預覽不算；開啟次數以「來看幾次」計，同一連結 10 分鐘內重複開啟或重新整理只算一次（減少資料庫寫入），但記錄收款後業主再打開仍會立刻算作「已開啟收據」 |
@@ -83,7 +83,7 @@
 | `DIGEST_MODEL` | Gemini：`gemini-3.5-flash-lite`；Claude：`claude-haiku-5-5` | LINE 對話整理用的模型 |
 | `PHOTO_PREFIX` | （無） | 照片物件名稱前綴；測試站用 `dev/`，和正式照片分開 |
 | `SITE_LABEL` | （無） | 有設定時每頁頂端顯示提示條、分頁標題加上標記（測試站用「測試站」） |
-| `JOB_TOKEN` | （無） | 每日排程呼叫 `/api/jobs/daily-digest` 用的密語；沒設定時排程 API 關閉 |
+| `JOB_TOKEN` | （無） | 每日排程呼叫 `/api/jobs/daily-digest`、`/api/jobs/daily-backup` 用的密語；沒設定時排程 API 關閉 |
 
 本機開發指令見 [AGENTS.md](AGENTS.md)。也可以用根目錄的 `Dockerfile` 建置映像：`docker build -t interior-design .`。
 
@@ -160,9 +160,31 @@ rm key.json
 
 備份：Neon 免費方案可還原到 1 天內任一時間點；要自己留一份，可在電腦上執行 `pg_dump "<DATABASE_URL>" > backup.sql`。照片在 Cloud Storage，可用 `gcloud storage cp -r gs://<專案ID>-photos ./photos` 下載。
 
+每日自動備份：
+
+- 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD.json.gz`（台灣日期，同一天重跑會覆蓋），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料」按「下載最近的自動備份」能下載。
+- 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。兩個都設也沒關係，同一天只留一份。
+- 免費額度估算：壓縮後一個案件約 3～40 KB（簽名圖、LINE 對話占最多），50 個案件約 0.2～2 MB，30 份約 6～60 MB；Cloud Storage 免費層（US 區域）5 GB、每月 5,000 次寫入，每天 1 次寫入、1 次刪除遠低於額度。
+- 還沒設定 LINE 每日整理的排程時，在 Cloud Shell 執行（`JOB_TOKEN` 換成 GitHub secret 的值；Cloud Scheduler 每個帳單帳戶每月 3 個工作免費）：
+
+  ```bash
+  export JOB_TOKEN=GitHub_secret_JOB_TOKEN的值
+  URL=$(gcloud run services describe interior-design --region us-central1 --format 'value(status.url)')
+  gcloud services enable cloudscheduler.googleapis.com
+  gcloud scheduler jobs create http daily-backup \
+    --location=us-central1 \
+    --schedule="0 3 * * *" --time-zone="Asia/Taipei" \
+    --uri="$URL/api/jobs/daily-backup" --http-method=POST \
+    --headers="X-Job-Token=$JOB_TOKEN" \
+    --attempt-deadline=300s
+  gcloud scheduler jobs run daily-backup --location=us-central1
+  ```
+
+- 自動備份檔可直接還原：`go run ./cmd/restore --dry-run interior-design-backup-YYYYMMDD.json.gz`（還原工具會自動解壓縮）。
+
 從「下載全部資料備份」的 JSON 還原（`backend/cmd/restore`）：
 
-- 備份涵蓋：`tables` 區塊是資料庫每張資料表的完整內容（保留 id 與關聯、分享連結 token、簽名圖、LINE 對話等），另附給人看的整理版（工作室、項目庫、各案件）。不含：登入狀態（`sessions`）、登入失敗紀錄（`login_failures`），以及照片與文件「檔案本身」；照片／文件只有紀錄，檔案要另外保留 bucket 或 `DATA_DIR/uploads`（用同一個 `PHOTO_BUCKET`／`PHOTO_PREFIX` 就能接回）。
+- 備份涵蓋：`tables` 區塊是資料庫每張資料表的完整內容（保留 id 與關聯、分享連結 token、簽名圖、LINE 對話等），另附給人看的整理版（工作室、項目庫、各案件）。不含：登入狀態（`sessions`）、登入失敗紀錄（`login_failures`）、自動備份清單（`auto_backups`），以及照片與文件「檔案本身」；照片／文件只有紀錄，檔案要另外保留 bucket 或 `DATA_DIR/uploads`（用同一個 `PHOTO_BUCKET`／`PHOTO_PREFIX` 就能接回）。
 - 只能還原到空白資料庫（已有任何資料就拒絕，預設的日誌常用片語除外），整個還原在同一個交易內，完成後把 id 序號接續到最大值。
 - 先檢查：`cd backend && go run ./cmd/restore --dry-run backup.json`（沒設 `DATABASE_URL` 只檢查檔案；有設則在交易內試還原後復原）。
 - 還原：`DATABASE_URL=<新的空白資料庫> go run ./cmd/restore backup.json`，結束會列出各資料表筆數。舊版備份檔（沒有 `tables`）無法還原，請重新下載。

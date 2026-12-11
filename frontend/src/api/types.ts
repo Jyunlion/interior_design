@@ -781,7 +781,7 @@ export type Todo = TodoInput & {
   createdAt: string
 }
 
-export type BackupStatus = { lastExportAt: string | null; due: boolean }
+export type BackupStatus = { lastExportAt: string | null; lastAutoBackupAt: string | null; due: boolean }
 
 export type FinishChange = { id: number; caseId: number; fromOn: string; toOn: string; reason: string; changedAt: string }
 

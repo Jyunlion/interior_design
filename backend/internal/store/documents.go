@@ -230,7 +230,7 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 }
 
 func (s *Store) OpenDocument(ctx context.Context, document CaseDocument) (io.ReadCloser, int64, error) {
-	reader, size, err := s.photos.Open(ctx, document.fileName)
+	reader, size, err := s.openServableBlob(ctx, document.fileName)
 	if errors.Is(err, blob.ErrNotFound) {
 		return nil, 0, ErrNotFound
 	}

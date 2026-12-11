@@ -176,7 +176,7 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 }
 
 func (s *Store) OpenPhoto(ctx context.Context, photo Photo) (io.ReadCloser, int64, error) {
-	reader, size, err := s.photos.Open(ctx, photo.fileName)
+	reader, size, err := s.openServableBlob(ctx, photo.fileName)
 	if errors.Is(err, blob.ErrNotFound) {
 		return nil, 0, ErrNotFound
 	}

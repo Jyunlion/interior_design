@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { api, errorMessage, fullExportUrl } from '../api/client.ts'
+import { api, errorMessage, fullExportUrl, latestAutoBackupUrl } from '../api/client.ts'
 import type { Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CalendarSubscription from '../components/CalendarSubscription.tsx'
@@ -20,6 +20,7 @@ function StudioPage() {
   const [busy, setBusy] = useState(false)
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const [lastBackup, setLastBackup] = useState<string | null>(null)
+  const [lastAutoBackup, setLastAutoBackup] = useState<string | null>(null)
   const fields = useFieldError<'taxId' | 'targetMargin'>()
   const navigate = useNavigate()
   const returnTo = safeReturnPath(useSearchParams()[0].get('return'))
@@ -40,7 +41,10 @@ function StudioPage() {
       .catch((failure) => setError(errorMessage(failure)))
     api
       .backupStatus()
-      .then((status) => setLastBackup(status.lastExportAt))
+      .then((status) => {
+        setLastBackup(status.lastExportAt)
+        setLastAutoBackup(status.lastAutoBackupAt)
+      })
       .catch(() => setLastBackup(null))
   }, [])
 
@@ -163,7 +167,17 @@ function StudioPage() {
             下載全部資料（JSON）
           </a>
           <p className="muted">{lastBackup ? `上次下載：${formatShortDateTime(lastBackup)}` : '還沒下載過備份'}</p>
-          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫、工作室資料與保養須知。照片不含在內。建議每月存一份到自己的雲端硬碟；超過 30 天沒備份且有新資料時，首頁會提醒。</p>
+          {lastAutoBackup ? (
+            <>
+              <p className="muted">最近自動備份：{formatShortDateTime(lastAutoBackup)}</p>
+              <a className="button button--secondary button--block" href={latestAutoBackupUrl} download>
+                下載最近的自動備份
+              </a>
+            </>
+          ) : (
+            <p className="muted">還沒有自動備份</p>
+          )}
+          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫、工作室資料與保養須知。照片不含在內。設定每日排程後，系統每天自動存一份到雲端並保留 30 天；仍建議偶爾下載一份存到自己的雲端硬碟。超過 30 天沒有任何備份且有新資料時，首頁會提醒。</p>
         </section>
         <CalendarSubscription />
         <section className="stack">
