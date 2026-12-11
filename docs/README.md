@@ -11,7 +11,7 @@
 | [docs/autopilot.md](autopilot.md) | 你、AI | 自主開發紀錄：產品願景、開發方式（類別與並行規則）、待辦、需求清單、重大決策、每輪 PR、需要你處理的事、未實作的提案 |
 | [docs/plans/](plans/README.md) | 你、AI | 較大變更的實作計畫與決策紀錄，附索引 |
 | `docs/research-updates.md` | 你、AI | 每週研究更新的產品建議（每週一的排程會用 PR 建立與更新，第一次執行前還不存在） |
-| `docs/user-feedback.md` | 你、AI | 模擬使用者測試的紀錄：使用者角色、每輪試用發現的問題與願望、哪些轉成需求（第一次測試前還不存在） |
+| [docs/user-feedback.md](user-feedback.md) | 你、AI | 模擬使用者測試的紀錄：使用者角色、每輪試用發現的問題與願望、哪些轉成需求 |
 | [.agents/skills/](../.agents/skills/) | AI | 工作流程技能（計畫、驗證、審查、文件、說明、交付、發布、自主開發、設計、CI、每週研究、使用者測試、新專案初始化），用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 的 `scripts/bootstrap.sh` 同步 |
 
 repo 外的研究文件：[設計師流程研究](https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5)、[競品系統比較](https://claude.ai/artifact/CMBqPfjDUtpqxb53Z75Rmw)。
