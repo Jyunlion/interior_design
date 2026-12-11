@@ -2986,6 +2986,24 @@ html {
   -webkit-user-select: all;
 }
 
+.item-row--check:not(.item-row--open) {
+  box-shadow: inset 4px 0 0 var(--tape);
+}
+
+.trade-inherit {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--tape-soft);
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-control);
+}
+
+.trade-inherit__current {
+  margin: 0;
+  font-weight: 700;
+}
+
 .items-table__deduction {
   margin-right: 6px;
 }

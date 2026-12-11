@@ -66,19 +66,15 @@ func (a *api) deleteExpense(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-type markExpensesPaidRequest struct {
-	IDs []int64 `json:"ids"`
-}
-
 type markExpensesPaidResponse struct {
 	Updated int64 `json:"updated"`
 }
 
 func (a *api) markExpensesPaid(w http.ResponseWriter, r *http.Request) {
-	var request markExpensesPaidRequest
-	if !decodeJSON(w, r, &request) {
+	var input store.MarkExpensesPaidInput
+	if !decodeJSON(w, r, &input) {
 		return
 	}
-	updated, err := a.store.MarkExpensesPaid(r.Context(), request.IDs)
+	updated, err := a.store.MarkExpensesPaid(r.Context(), input)
 	respond(w, http.StatusOK, markExpensesPaidResponse{Updated: updated}, err)
 }
