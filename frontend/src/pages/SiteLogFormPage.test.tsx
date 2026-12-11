@@ -108,4 +108,37 @@ describe('SiteLogFormPage new log draft', () => {
     expect(screen.queryByText(/還沒儲存的內容/)).toBeNull()
     expect(localStorage.getItem('siteLogDraft:7')).toBeNull()
   })
+
+  it('brings a crew done report of that day into a new log', async () => {
+    const report = {
+      id: 3, caseId: 7, caseName: '王宅', caseAddress: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-07', endsOn: '2026-12-08', note: '',
+      confirmedAt: null, confirmedBy: '', doneAt: '2026-12-08T09:00:00Z', doneBy: '阿明', doneNote: '管線已試壓', photoIds: [41, 42],
+    }
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse(log, 201))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/schedule') ? [report] : []))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
+        <Routes>
+          <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-08' } })
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 水電（阿明）完工・2 張照片' }))
+    expect(screen.getByLabelText('今日施工內容')).toHaveValue('水電：管線已試壓')
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await screen.findByText('案件頁')
+    expect(bodies[0]).toMatchObject({ logDate: '2026-12-08', summary: '水電：管線已試壓', photoIds: [41, 42] })
+    localStorage.clear()
+  })
 })

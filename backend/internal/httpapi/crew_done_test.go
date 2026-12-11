@@ -53,6 +53,15 @@ func TestCrewReportsDoneWithPhotosThroughTheirLink(t *testing.T) {
 		t.Fatalf("activity: %+v", activity)
 	}
 
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", c.ID), map[string]any{"logDate": "2026-12-14", "summary": "水電：管線已試壓", "photoIds": []int64{kept["id"]}}, http.StatusCreated, nil)
+	client.fetch(fmt.Sprintf("/api/share/%s/photos/%d", progress.Token, kept["id"]))
+	client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", link.Token, kept["id"]), nil, http.StatusOK, nil)
+	var progressView shareView
+	client.do(http.MethodGet, "/api/share/"+progress.Token, nil, http.StatusOK, &progressView)
+	if len(progressView.Progress.SiteLogs) != 1 || len(progressView.Progress.SiteLogs[0].PhotoIDs) != 1 {
+		t.Fatalf("site log with crew photo: %+v", progressView.Progress.SiteLogs)
+	}
+
 	for range store.MaxCrewPhotos - 1 {
 		client.uploadPhotoTo("/api/share/"+link.Token+"/crew-photos", http.StatusCreated, nil)
 	}
