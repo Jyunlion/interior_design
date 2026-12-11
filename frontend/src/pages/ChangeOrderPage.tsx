@@ -26,6 +26,7 @@ function ChangeOrderPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [lineDraft] = useState(() => (params.orderId ? null : readChangeOrderDraft(location.state)))
+  const [photosPending, setPhotosPending] = useState(0)
   const [orderId, setOrderId] = useState<number | null>(params.orderId ? Number(params.orderId) : null)
   const [order, setOrder] = useState<ChangeOrder | null>(null)
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
@@ -213,7 +214,7 @@ function ChangeOrderPage() {
           <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction />
           <h2>現場照片</h2>
           <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
-          {caseId > 0 && <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} />}
+          {caseId > 0 && <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} />}
         </div>
       ) : (
         order && (
@@ -244,10 +245,10 @@ function ChangeOrderPage() {
         </span>
         {editable && (
           <>
-            <button type="button" className="button button--secondary" onClick={save}>
+            <button type="button" className="button button--secondary" disabled={photosPending > 0} onClick={save}>
               儲存
             </button>
-            <button type="button" className="button button--primary" onClick={send}>
+            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={send}>
               送給業主簽認
             </button>
           </>

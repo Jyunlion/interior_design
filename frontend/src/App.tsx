@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 import RequireLogin from './components/RequireLogin.tsx'
 import SiteBanner from './components/SiteBanner.tsx'
+import OfflineBanner from './components/OfflineBanner.tsx'
 import CaseDetailPage from './pages/CaseDetailPage.tsx'
 import CaseFormPage from './pages/CaseFormPage.tsx'
 import CaseListPage from './pages/CaseListPage.tsx'
@@ -21,7 +22,10 @@ import SiteLogFormPage from './pages/SiteLogFormPage.tsx'
 function App() {
   return (
     <BrowserRouter>
-      <SiteBanner />
+      <div className="top-banners">
+        <SiteBanner />
+        <OfflineBanner />
+      </div>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/s/:token" element={<SharePage />} />

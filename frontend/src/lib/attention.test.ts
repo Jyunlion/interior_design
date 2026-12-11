@@ -91,6 +91,12 @@ describe('caseFlags', () => {
     expect(needsAttention(c)).toBe(true)
   })
 
+  it('flags change requests the client is waiting on', () => {
+    const c: Case = { ...base, summary: { ...base.summary, openClientRequests: 2 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['業主想調整 2 項'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
   it('asks for a follow-up when a quote waits three days or more', () => {
     const waiting = (days: number): Case => ({ ...base, summary: { ...base.summary, quoteWaitingDays: days } })
     expect(caseFlags(waiting(2))).toEqual([])

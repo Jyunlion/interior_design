@@ -55,6 +55,9 @@ import type {
   WarrantyItemInput,
   CalendarFeed,
 } from './types.ts'
+import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
+import type { ClientRequest, ClientRequestInput } from './types.ts'
+import { clientRequestInput, clientRequestReplyInput } from './inputs.ts'
 import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -66,6 +69,22 @@ export class ApiError extends Error {
     this.status = status
     this.code = code
   }
+
+  get retryable(): boolean {
+    return isRetryableStatus(this.status)
+  }
+}
+
+export function isRetryableError(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.retryable
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`/api${path}`, init)
+  } catch {
+    throw new ApiError(0, 'network', networkErrorMessage)
+  }
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -76,14 +95,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     init.headers = { 'Content-Type': 'application/json' }
     init.body = JSON.stringify(body)
   }
-  const response = await fetch(`/api${path}`, init)
+  const response = await send(path, init)
   if (response.status === 204) {
     return undefined as T
   }
   const data: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     const failure = (data ?? {}) as { error?: string; message?: string }
-    throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? '連線失敗，請稍後再試')
+    const fallback = response.status >= 500 ? networkErrorMessage : '連線失敗，請稍後再試'
+    throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? fallback)
   }
   return data as T
 }
@@ -92,7 +112,7 @@ export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     return error.message
   }
-  return '連線失敗，請檢查網路'
+  return networkErrorMessage
 }
 
 export const api = {
@@ -170,6 +190,10 @@ export const api = {
   deleteSiteLogPhrase: (id: number) => request<void>('DELETE', `/site-log-phrases/${id}`),
   listRepairs: (caseId: number) => request<RepairRequest[]>('GET', `/cases/${caseId}/repairs`),
   setRepairHandled: (id: number, handled: boolean) => request<RepairRequest>('POST', `/repairs/${id}/${handled ? 'handled' : 'reopen'}`),
+  listClientRequests: (caseId: number) => request<ClientRequest[]>('GET', `/cases/${caseId}/client-requests`),
+  convertClientRequest: (id: number) => request<ClientRequest>('POST', `/client-requests/${id}/convert`),
+  declineClientRequest: (id: number, reply: string) =>
+    request<ClientRequest>('POST', `/client-requests/${id}/decline`, clientRequestReplyInput({ reply })),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)
@@ -268,6 +292,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reschedule`, crewRescheduleInput(input)),
   reportRepair: (token: string, input: RepairInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
+  submitClientRequest: (token: string, input: ClientRequestInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }

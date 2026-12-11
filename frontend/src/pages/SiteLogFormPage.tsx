@@ -28,6 +28,7 @@ function SiteLogFormPage() {
   const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [photosPending, setPhotosPending] = useState(0)
   const [schedule, setSchedule] = useState<CrewAssignment[]>([])
   const [loading, setLoading] = useState(logId !== null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -185,7 +186,7 @@ function SiteLogFormPage() {
             隱蔽工程（水電配管、防水等封板前）
           </label>
           <p className="hint">師傅在 LINE 傳來的照片，存到手機後從這裡加入。隱蔽工程封板後就看不到，一定要留照片。</p>
-          <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} />
+          <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} />
           <ErrorText message={error} />
           {logId !== null &&
             (confirmingDelete ? (
@@ -206,7 +207,7 @@ function SiteLogFormPage() {
               </button>
             ))}
           <ActionBar>
-            <button className="button button--primary" type="submit" disabled={busy}>
+            <button className="button button--primary" type="submit" disabled={busy || photosPending > 0}>
               儲存日誌
             </button>
           </ActionBar>

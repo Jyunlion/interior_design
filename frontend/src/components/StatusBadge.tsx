@@ -10,6 +10,10 @@ const labels: Record<string, string> = {
   paid: '已收款',
   open: '處理中',
   handled: '已處理',
+  received: '已收到',
+  converted: '已轉變更單',
+  declined: '不處理',
+  replied: '設計師已回覆',
 }
 
 function StatusBadge({ status }: { status: string }) {

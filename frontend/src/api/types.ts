@@ -61,6 +61,7 @@ export type CaseSummary = {
   changeWaitingDays: number | null
   clientTodos?: number
   overdueClientTodos?: number
+  openClientRequests?: number
 }
 
 export type Case = CaseInput & {
@@ -331,6 +332,8 @@ export type ShareView = {
     finishChanges: FinishChange[]
     canRepair: boolean
     repairs: RepairRequest[]
+    canRequest: boolean
+    requests: ClientRequest[]
     documents: CaseDocument[]
     todos: ClientTodo[]
     warranty: (Warranty & { months: number; items: (Warranty & { trade: string; months: number; note: string })[] }) | null
@@ -522,7 +525,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   reschedule: CrewRescheduleRequest | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_reschedule'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_reschedule' | 'client_request'
 
 export type Activity = {
   kind: ActivityKind
@@ -714,4 +717,31 @@ export type ClientErrorInput = {
   message: string
   stack: string
   url: string
+}
+
+export type ClientRequestStatus = 'received' | 'converted' | 'declined'
+
+export type ClientRequestInput = {
+  location: string
+  description: string
+  name: string
+  photoIds: number[]
+}
+
+export type ClientRequestReplyInput = {
+  reply: string
+}
+
+export type ClientRequest = {
+  id: number
+  caseId: number
+  location: string
+  description: string
+  requester: string
+  status: ClientRequestStatus
+  reply: string
+  changeOrderId: number | null
+  createdAt: string
+  resolvedAt: string | null
+  photoIds: number[]
 }

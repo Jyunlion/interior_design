@@ -15,6 +15,7 @@ function CrewDone({ token, crew, onUpdated }: Props) {
   const [name, setName] = useState(crew.confirmedBy || crew.crewName)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [photosPending, setPhotosPending] = useState(0)
 
   if (crew.doneAt) {
     return (
@@ -58,6 +59,7 @@ function CrewDone({ token, crew, onUpdated }: Props) {
       <h2>完工回報</h2>
       <p className="hint">做完了拍幾張照片回報，設計師會收到通知；不用另外 LINE 傳照片。</p>
       <PhotoUploader
+        onPendingChange={setPhotosPending}
         upload={(file) => api.uploadCrewPhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
@@ -75,7 +77,7 @@ function CrewDone({ token, crew, onUpdated }: Props) {
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       </label>
       <ErrorText message={error} />
-      <button type="submit" className="button button--primary" disabled={busy}>
+      <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>
         回報完工
       </button>
     </form>

@@ -23,6 +23,7 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [photosPending, setPhotosPending] = useState(0)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -68,6 +69,7 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
         />
       </label>
       <PhotoUploader
+        onPendingChange={setPhotosPending}
         upload={(file) => api.uploadSharePhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
@@ -81,7 +83,7 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       </label>
       <ErrorText message={error} />
-      <button type="submit" className="button button--primary" disabled={busy}>
+      <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>
         送出報修
       </button>
       <button type="button" className="button button--quiet" onClick={onCancel}>

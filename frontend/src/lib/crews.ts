@@ -1,4 +1,4 @@
-import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactAssignment } from '../api/types.ts'
+import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactAssignment, CrewContactInput } from '../api/types.ts'
 import { formatDay, formatDayRange } from './schedule.ts'
 
 export function findCrew(crews: Crew[], name: string, trade: string): Crew | undefined {
@@ -142,4 +142,38 @@ export function assignmentState(assignment: CrewContactAssignment, today: string
     return 'done'
   }
   return assignment.endsOn >= today ? 'scheduled' : 'unreported'
+}
+
+function phoneDigits(phone: string): string {
+  return phone.replace(/\D/g, '')
+}
+
+export function missingFromDirectory(contacts: CrewContact[], input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone'>): boolean {
+  const name = input.crewName.trim()
+  if (!name) {
+    return false
+  }
+  const digits = phoneDigits(input.crewPhone)
+  return !contacts.some((contact) => contact.name.trim() === name || (digits.length >= 6 && phoneDigits(contact.phone) === digits))
+}
+
+export function contactFromAssignment(input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone' | 'trade'>): CrewContactInput {
+  const trade = input.trade.trim()
+  return { name: input.crewName.trim(), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '' }
+}
+
+export type PayeeOption = { value: string; label: string }
+
+export function payeeOptions(contacts: CrewContact[], pastPayees: string[]): PayeeOption[] {
+  const directory = contacts.map((contact) => ({ value: contact.name, label: ['師傅通訊錄', contact.trades.join('、')].filter(Boolean).join('・') }))
+  const listed = new Set(directory.map((option) => option.value))
+  return [...directory, ...pastPayees.filter((payee) => !listed.has(payee)).map((payee) => ({ value: payee, label: '' }))]
+}
+
+export function payeeTrade(contacts: CrewContact[], payee: string, currentTrade: string): string | undefined {
+  if (currentTrade.trim()) {
+    return undefined
+  }
+  const contact = contacts.find((entry) => entry.name === payee.trim())
+  return contact?.trades[0]
 }
