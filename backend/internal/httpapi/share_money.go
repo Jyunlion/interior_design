@@ -22,6 +22,15 @@ type shareMoneyLine struct {
 	Token          string               `json:"token,omitempty"`
 
 	TransferReported bool `json:"transferReported,omitempty"`
+
+	Expected *shareMoneyExpected `json:"expected,omitempty"`
+}
+
+type shareMoneyExpected struct {
+	After domain.BillingTriggerKind `json:"after,omitempty"`
+	Trade string                    `json:"trade,omitempty"`
+	Soon  bool                      `json:"soon,omitempty"`
+	On    string                    `json:"on,omitempty"`
 }
 
 type shareMoneySection struct {
@@ -47,11 +56,15 @@ type shareMoneySources struct {
 	Payments   []store.PaymentMilestone
 	DesignFees []store.PaymentMilestone
 	Advances   []store.PaymentMilestone
+	StartOn    string
+	FinishOn   string
+	Today      time.Time
 }
 
 func buildShareMoney(sources shareMoneySources) shareMoney {
 	totals := sources.Totals
 	construction := shareMoneySection{Lines: moneyLines(sources.Payments), Paid: totals.PaidTotal}
+	addExpectedTiming(construction.Lines, sources)
 	var retentionHeld int64
 	if sources.Ready {
 		retentionHeld = domain.HeldRetention(retentionNotYetDue(sources.Payments), totals.Balance)
@@ -137,4 +150,31 @@ func lastPaidOn(milestone store.PaymentMilestone) string {
 		return ""
 	}
 	return milestone.Payments[len(milestone.Payments)-1].PaidOn
+}
+
+func addExpectedTiming(lines []shareMoneyLine, sources shareMoneySources) {
+	var plan []int
+	for i, milestone := range sources.Payments {
+		if !domain.RetentionLikeMilestone(milestone.Name, milestone.RetentionMonths) {
+			plan = append(plan, i)
+		}
+	}
+	days, scheduled := domain.ScheduleSpread(sources.StartOn, sources.FinishOn, len(plan))
+	estimates := map[int]string{}
+	today := sources.Today.In(taipei).Format(time.DateOnly)
+	for position, i := range plan {
+		if scheduled && days[position].Format(time.DateOnly) >= today {
+			estimates[i] = days[position].Format(time.DateOnly)
+		}
+	}
+	for i, milestone := range sources.Payments {
+		if milestone.Status != domain.PaymentPending || milestone.RetentionMonths > 0 {
+			continue
+		}
+		if trigger := milestone.Trigger; trigger != nil && trigger.Kind != domain.BillingTriggerNone {
+			lines[i].Expected = &shareMoneyExpected{After: trigger.Kind, Trade: trigger.Trade, Soon: trigger.Ready}
+		} else if on, ok := estimates[i]; ok {
+			lines[i].Expected = &shareMoneyExpected{On: on}
+		}
+	}
 }

@@ -1030,6 +1030,14 @@ export type ShareMoneyLine = {
   retentionDue?: boolean
   token?: string
   transferReported?: boolean
+  expected?: ShareMoneyExpected
+}
+
+export type ShareMoneyExpected = {
+  after?: 'trade_done' | 'accepted'
+  trade?: string
+  soon?: boolean
+  on?: string
 }
 
 export type ShareMoneySection = {
