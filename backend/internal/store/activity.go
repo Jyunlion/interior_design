@@ -17,6 +17,7 @@ const (
 	ActivityRepairReported      ActivityKind = "repair_reported"
 	ActivityMeetingConfirmed    ActivityKind = "meeting_confirmed"
 	ActivityCrewDone            ActivityKind = "crew_done"
+	ActivityCrewReschedule      ActivityKind = "crew_reschedule"
 )
 
 type Activity struct {
@@ -69,6 +70,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '完工', a.done_by, a.done_at, a.done_note
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.done_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ' || to_char(CAST(a.reschedule_starts_on AS DATE), 'FMMM/FMDD') ||
+		          CASE WHEN a.reschedule_ends_on = a.reschedule_starts_on THEN '' ELSE '～' || to_char(CAST(a.reschedule_ends_on AS DATE), 'FMMM/FMDD') END,
+		          a.reschedule_by, a.reschedule_requested_at, a.reschedule_reason
+		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
+		   WHERE a.reschedule_requested_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -79,6 +86,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityRepairReported, since,
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,
+		ActivityCrewReschedule, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

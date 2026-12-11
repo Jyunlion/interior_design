@@ -137,6 +137,13 @@ var messages = map[string]string{
 	"too many share writes":                                   "操作太頻繁，請稍後再試",
 	"too many pending client photos":                          "今天上傳但還沒送出的照片太多了，請先送出報修，或直接 LINE 聯絡設計師",
 	"too many client photos":                                  "這個案件的報修照片已達上限，請直接 LINE 聯絡設計師",
+	"crew already reported done":                              "已經回報完工，不能再改期；有問題請直接 LINE 設計師",
+	"reschedule reason is required":                           "請寫無法如期進場的原因",
+	"reschedule reason is too long":                           "原因請在 300 字以內",
+	"proposed start date must be YYYY-MM-DD":                  "請選擇可以進場的新日期",
+	"proposed start date is in the past":                      "新的進場日期不能早於今天",
+	"proposed dates are unchanged":                            "新日期和原本一樣，可以直接按「確認可以進場」",
+	"no reschedule request":                                   "師傅沒有提出改期，或已經處理過了",
 }
 
 func translate(err error, fallback string) string {

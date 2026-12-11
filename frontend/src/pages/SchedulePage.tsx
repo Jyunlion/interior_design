@@ -73,6 +73,7 @@ function SchedulePage() {
                       {crew.crewName && `・${crew.crewName}`}
                     </span>
                     <span className="muted">{crew.caseName}</span>
+                    {crew.reschedule && <span className="text-danger">師傅要求改期</span>}
                   </span>
                   <span className="chevron" aria-hidden="true">
                     ›

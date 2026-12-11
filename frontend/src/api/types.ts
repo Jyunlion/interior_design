@@ -345,12 +345,28 @@ export type ShareCrew = {
   doneNote: string
   photoIds: number[]
   drawings: CaseDocument[]
+  reschedule: CrewRescheduleRequest | null
 }
 
 export type CrewDoneInput = {
   name: string
   note: string
   photoIds: number[]
+}
+
+export type CrewRescheduleInput = {
+  name: string
+  startsOn: string
+  endsOn: string
+  reason: string
+}
+
+export type CrewRescheduleRequest = {
+  requestedAt: string
+  by: string
+  startsOn: string
+  endsOn: string
+  reason: string
 }
 
 export type Studio = {
@@ -446,9 +462,10 @@ export type CrewAssignment = CrewAssignmentInput & {
   doneBy: string
   doneNote: string
   photoIds: number[]
+  reschedule: CrewRescheduleRequest | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_reschedule'
 
 export type Activity = {
   kind: ActivityKind
