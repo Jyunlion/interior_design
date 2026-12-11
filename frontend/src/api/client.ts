@@ -198,6 +198,7 @@ export const api = {
   replaceWarrantyItems: (caseId: number, items: WarrantyItemInput[]) =>
     request<WarrantyItem[]>('PUT', `/cases/${caseId}/warranty-items`, { items: items.map(warrantyItemInput) }),
   requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),
+  withdrawPaymentRequest: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/withdraw`),
   markPaid: (id: number, paidAmount: number, paidOn: string, receiptNo = '') =>
     request<PaymentMilestone>('POST', `/payments/${id}/paid`, { paidAmount, paidOn, receiptNo }),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),

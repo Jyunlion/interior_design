@@ -366,3 +366,81 @@ describe('PaymentsTab milestone editor', () => {
     expect(screen.getByRole('button', { name: '建立代墊款請款 NT$ 6,000' })).toBeInTheDocument()
   })
 })
+
+describe('PaymentsTab payment requests', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const base: PaymentMilestone = {
+    id: 21, caseId: 4, position: 0, name: '開工款', amount: 30000, requestedAt: null, paidAt: null, paidRecordedAt: null,
+    paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [],
+  }
+
+  function stubMilestones(initial: PaymentMilestone[], respond: (method: string, url: string, milestones: PaymentMilestone[]) => PaymentMilestone[] | null) {
+    let milestones = initial
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        calls.push(`${method} ${url}`)
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        if (method === 'POST') {
+          const next = respond(method, url, milestones)
+          if (next) {
+            milestones = next
+          }
+          const id = Number(url.split('/payments/')[1]?.split('/')[0])
+          return Promise.resolve(jsonResponse(milestones.find((m) => m.id === id)))
+        }
+        return Promise.resolve(jsonResponse({ milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: [] }))
+      }),
+    )
+    return calls
+  }
+
+  it('requests only one milestone when the sticky request button is double-tapped', async () => {
+    const second: PaymentMilestone = { ...base, id: 22, position: 1, name: '中期款' }
+    const calls = stubMilestones([base, second], (_method, url, milestones) =>
+      milestones.map((m) => (url.endsWith(`/payments/${m.id}/request`) ? { ...m, status: 'requested', requestedAt: '2026-12-11T00:00:00Z', shareToken: `tok${m.id}` } : m)),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    const first = await screen.findByRole('button', { name: /^請款：開工款/ })
+    fireEvent.click(first)
+    fireEvent.click(first)
+    const next = await screen.findByRole('button', { name: /^請款：中期款/ })
+    fireEvent.click(next)
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual(['POST /api/payments/21/request'])
+    expect(next).toBeDisabled()
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: /^請款：中期款/ })).toBeEnabled(), { timeout: 2000 })
+  })
+
+  it('withdraws a request that has no payment yet after confirming', async () => {
+    const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-11T00:00:00Z', shareToken: 'tok' }
+    const calls = stubMilestones([requested], (_method, url, milestones) =>
+      url.endsWith('/withdraw') ? milestones.map((m) => ({ ...m, status: 'pending', requestedAt: null, shareToken: '', withdrawnAt: '2026-12-11T03:00:00Z' })) : null,
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '撤回請款' }))
+    expect(screen.getByText('撤回後業主的請款連結會失效，打開時顯示「此請款已撤回」。')).toBeInTheDocument()
+    expect(calls.some((call) => call.startsWith('POST'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    expect(await screen.findByText('2026/12/11 撤回請款')).toBeInTheDocument()
+    expect(calls).toContain('POST /api/payments/21/withdraw')
+    expect(screen.queryByText('請款通知連結')).toBeNull()
+    expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
+  })
+
+  it('does not offer withdrawal once a payment is recorded', async () => {
+    const paid: PaymentMilestone = { ...base, status: 'paid', requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-02T00:00:00Z', paidAmount: 30000, shareToken: 'tok' }
+    stubMilestones([paid], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('開工款')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
+  })
+})

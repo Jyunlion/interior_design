@@ -148,6 +148,10 @@ func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, 
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	link, err := a.store.ResolveShareLink(r.Context(), r.PathValue("token"))
+	if err != nil && a.store.WithdrawnShareLink(r.Context(), r.PathValue("token")) {
+		writeError(w, http.StatusGone, "payment_withdrawn", "此請款已撤回，目前不需要付款。如有疑問請聯絡設計師。")
+		return store.ShareLink{}, false
+	}
 	if err != nil {
 		writeError(w, http.StatusNotFound, "link_not_found", "連結已失效，請向設計師索取新連結")
 		return store.ShareLink{}, false
