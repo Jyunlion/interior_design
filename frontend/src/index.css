@@ -1918,3 +1918,18 @@ details > summary {
   font-size: 0.875rem;
   line-height: 1.6;
 }
+
+.badge--received {
+  background: var(--tape);
+  color: var(--ink);
+}
+
+.badge--converted {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.badge--replied {
+  background: var(--primary-soft);
+  color: var(--primary);
+}

@@ -161,19 +161,8 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		var number int64
-		if err := tx.QueryRowContext(ctx,
-			`SELECT COALESCE(MAX(number), 0) + 1 FROM change_orders WHERE case_id = ?`, caseID).Scan(&number); err != nil {
-			return fmt.Errorf("next change order number: %w", err)
-		}
 		now := s.timestamp()
-		err := tx.QueryRowContext(ctx,
-			`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at, extra_days, reply_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now, input.ExtraDays, input.ReplyDays).Scan(&id)
-		if err != nil {
-			return fmt.Errorf("insert change order: %w", err)
-		}
-		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
+		if id, err = insertChangeOrder(ctx, tx, caseID, input, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -182,6 +171,21 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 		return ChangeOrder{}, err
 	}
 	return s.loadChangeOrder(ctx, id)
+}
+
+func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOrderInput, now string) (int64, error) {
+	var number, id int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(number), 0) + 1 FROM change_orders WHERE case_id = ?`, caseID).Scan(&number); err != nil {
+		return 0, fmt.Errorf("next change order number: %w", err)
+	}
+	err := tx.QueryRowContext(ctx,
+		`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at, extra_days, reply_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now, input.ExtraDays, input.ReplyDays).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert change order: %w", err)
+	}
+	return id, writeChangeOrderDetails(ctx, tx, caseID, id, input)
 }
 
 func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrderInput) (ChangeOrder, error) {

@@ -45,13 +45,13 @@ func (a *api) setRepairHandled(w http.ResponseWriter, r *http.Request, handled b
 	respond(w, http.StatusOK, repair, err)
 }
 
-func (a *api) repairLink(w http.ResponseWriter, r *http.Request) (store.ShareLink, bool) {
+func (a *api) progressLinkFor(w http.ResponseWriter, r *http.Request, allowed func(store.Case) bool, refusal string) (store.ShareLink, bool) {
 	link, ok := a.resolve(w, r)
 	if !ok {
 		return store.ShareLink{}, false
 	}
 	if link.Kind != store.ShareProgress {
-		writeError(w, http.StatusBadRequest, "not_repairable", "這個連結不能報修")
+		writeError(w, http.StatusBadRequest, "not_repairable", "這個連結不能回報")
 		return store.ShareLink{}, false
 	}
 	c, err := a.store.GetCase(r.Context(), link.CaseID)
@@ -59,15 +59,19 @@ func (a *api) repairLink(w http.ResponseWriter, r *http.Request) (store.ShareLin
 		writeStoreError(w, err)
 		return store.ShareLink{}, false
 	}
-	if !c.CanReportRepair() {
-		writeError(w, http.StatusConflict, "not_repairable", "完工驗收後才能在這裡報修")
+	if !allowed(c) {
+		writeError(w, http.StatusConflict, "not_repairable", refusal)
 		return store.ShareLink{}, false
 	}
 	return link, true
 }
 
+func anyClientReport(store.Case) bool {
+	return true
+}
+
 func (a *api) uploadSharePhoto(w http.ResponseWriter, r *http.Request) {
-	link, ok := a.repairLink(w, r)
+	link, ok := a.progressLinkFor(w, r, anyClientReport, "")
 	if !ok {
 		return
 	}
@@ -89,7 +93,7 @@ func (a *api) uploadSharePhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) reportRepair(w http.ResponseWriter, r *http.Request) {
-	link, ok := a.repairLink(w, r)
+	link, ok := a.progressLinkFor(w, r, store.Case.CanReportRepair, "完工驗收後才能在這裡報修")
 	if !ok {
 		return
 	}
