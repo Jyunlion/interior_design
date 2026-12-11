@@ -90,6 +90,7 @@ describe('CrewContactPage', () => {
       payments: [{ caseId: 7, caseName: '王宅', paid: 30000, unpaid: 5000 }],
       paidTotal: 30000,
       unpaidTotal: 5000,
+      recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10' }],
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
     render(
@@ -108,5 +109,9 @@ describe('CrewContactPage', () => {
     const money = screen.getByRole('region', { name: '付給師傅的款項' })
     expect(within(money).getAllByText('NT$ 30,000').length).toBeGreaterThan(0)
     expect(within(money).getAllByText('NT$ 5,000').length).toBeGreaterThan(0)
+    fireEvent.click(within(money).getByRole('button', { name: '傳付款通知' }))
+    expect(decodeURIComponent(within(money).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain(
+      '阿明您好，以下款項已於 12/10 匯出，共 NT$ 30,000：\n・王宅 水電 NT$ 30,000（12/1）',
+    )
   })
 })

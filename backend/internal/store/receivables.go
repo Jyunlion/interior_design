@@ -47,7 +47,10 @@ type Payable struct {
 	Trade     string `json:"trade"`
 	Amount    int64  `json:"amount"`
 	SpentOn   string `json:"spentOn"`
+	PaidOn    string `json:"paidOn"`
 }
+
+const recentPaidDays = 30
 
 type CaseMargin struct {
 	CaseID        int64  `json:"caseId"`
@@ -71,6 +74,7 @@ type ReceivablesOverview struct {
 	Collections        []Collection `json:"collections"`
 
 	RetentionDue []RetentionReceivable `json:"retentionDue"`
+	RecentlyPaid []Payable             `json:"recentlyPaid"`
 }
 
 func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, error) {
@@ -115,6 +119,9 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		return ReceivablesOverview{}, err
 	}
 	if overview.Payables, err = s.listPayables(ctx); err != nil {
+		return ReceivablesOverview{}, err
+	}
+	if overview.RecentlyPaid, err = s.listRecentlyPaid(ctx, now, ""); err != nil {
 		return ReceivablesOverview{}, err
 	}
 	overview.Margins, err = s.caseMargins(ctx)
@@ -253,11 +260,24 @@ func (s *Store) spentBetween(ctx context.Context, from, to time.Time) (int64, er
 }
 
 func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on
+	return s.queryPayables(ctx,
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, ''
 		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
 		 WHERE e.paid = 0
 		 ORDER BY e.spent_on, e.id`)
+}
+
+func (s *Store) listRecentlyPaid(ctx context.Context, now time.Time, payee string) ([]Payable, error) {
+	since := now.In(domain.Taipei).AddDate(0, 0, -recentPaidDays).Format(time.DateOnly)
+	return s.queryPayables(ctx,
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 WHERE e.paid = 1 AND e.paid_on >= ? AND (? = '' OR e.payee = ?)
+		 ORDER BY e.paid_on DESC, e.payee, e.spent_on, e.id`, since, payee, payee)
+}
+
+func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([]Payable, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list payables: %w", err)
 	}
@@ -265,7 +285,7 @@ func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
 	payables := []Payable{}
 	for rows.Next() {
 		var p Payable
-		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn); err != nil {
+		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn); err != nil {
 			return nil, fmt.Errorf("scan payable: %w", err)
 		}
 		payables = append(payables, p)

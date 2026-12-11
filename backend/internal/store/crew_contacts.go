@@ -65,6 +65,7 @@ type CrewContactDetail struct {
 	Payments    []CrewCasePayment       `json:"payments"`
 	PaidTotal   int64                   `json:"paidTotal"`
 	UnpaidTotal int64                   `json:"unpaidTotal"`
+	RecentPaid  []Payable               `json:"recentPaid"`
 }
 
 type CrewImportResult struct {
@@ -280,6 +281,9 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 	for _, payment := range detail.Payments {
 		detail.PaidTotal += payment.Paid
 		detail.UnpaidTotal += payment.Unpaid
+	}
+	if detail.RecentPaid, err = s.listRecentlyPaid(ctx, s.Now(), contact.Name); err != nil {
+		return CrewContactDetail{}, err
 	}
 	return detail, nil
 }

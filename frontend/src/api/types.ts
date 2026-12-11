@@ -508,6 +508,7 @@ export type CrewContactDetail = {
   payments: CrewCasePayment[]
   paidTotal: number
   unpaidTotal: number
+  recentPaid: Payable[]
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
@@ -567,7 +568,7 @@ export type Collection = {
   paidAt: string
 }
 
-export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string }
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string }
 
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; expenseTotal: number }
 
@@ -585,6 +586,7 @@ export type ReceivablesOverview = {
   receivables: Receivable[]
   retentionDue: RetentionReceivable[]
   collections: Collection[]
+  recentlyPaid: Payable[]
 }
 
 export type SelectionInput = {

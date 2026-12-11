@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { budgetByTrade, grossMargin, totalsByPayee, type TradeBudget } from '../../lib/expenses.ts'
+import { budgetByTrade, expensePayable, grossMargin, paidBatchOf, totalsByPayee, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
+import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: Pick<ExpenseInput, 'payee' | 'trade'> }
@@ -159,7 +160,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
       {expenses.length > 0 && (
         <ul className="group" aria-label="支出明細">
           {expenses.map((expense) => (
-            <ExpenseRow key={expense.id} caseId={caseData.id} expense={expense} payees={payeeChoices} run={run} />
+            <ExpenseRow key={expense.id} caseData={caseData} expense={expense} payees={payeeChoices} run={run} />
           ))}
         </ul>
       )}
@@ -312,8 +313,16 @@ function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel 
   )
 }
 
-function ExpenseRow({ caseId, expense, payees, run }: { caseId: number; expense: Expense; payees: PayeeChoices; run: Run }) {
+function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expense: Expense; payees: PayeeChoices; run: Run }) {
   const [editing, setEditing] = useState(false)
+  const [notice, setNotice] = useState<PaidBatch | null>(null)
+  const caseId = caseData.id
+
+  async function markPaid() {
+    if (await run(() => api.updateExpense(expense.id, { ...expense, paid: true }))) {
+      setNotice(paidBatchOf([expensePayable(caseData.name, expense)], todayInTaipei()))
+    }
+  }
 
   if (editing) {
     return (
@@ -364,7 +373,7 @@ function ExpenseRow({ caseId, expense, payees, run }: { caseId: number; expense:
       )}
       <div className="button-row">
         {!expense.paid && (
-          <button type="button" className="button button--primary button--small" onClick={() => run(() => api.updateExpense(expense.id, { ...expense, paid: true }))}>
+          <button type="button" className="button button--primary button--small" onClick={markPaid}>
             標記已付
           </button>
         )}
@@ -375,6 +384,7 @@ function ExpenseRow({ caseId, expense, payees, run }: { caseId: number; expense:
           刪除
         </button>
       </div>
+      {notice && <PaymentNotice batch={notice} title={`已付給${notice.payee}，傳付款通知讓師傅知道`} doneLabel="先不用" onDone={() => setNotice(null)} />}
     </li>
   )
 }

@@ -8,6 +8,7 @@ import CrewContactForm from '../components/CrewContactForm.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import RecentPayouts from '../components/RecentPayouts.tsx'
 import { assignmentState, pastDayRange, telHref } from '../lib/crews.ts'
 import { todayInTaipei } from '../lib/format.ts'
 
@@ -171,6 +172,14 @@ function CrewContactPage() {
               </li>
             ))}
           </ul>
+          {detail.recentPaid.length > 0 && (
+            <>
+              <h3 className="section-title">
+                最近付款 <span className="muted">30 天內，可傳付款通知</span>
+              </h3>
+              <RecentPayouts paid={detail.recentPaid} showPayee={false} />
+            </>
+          )}
         </section>
       )}
       <AppNav />

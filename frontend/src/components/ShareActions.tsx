@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { copyText, lineShareUrl, shareUrl } from '../lib/share.ts'
 
 type Props = {
-  token: string
+  token?: string
   message: string
   title?: string
   onRevoke?: () => void
@@ -11,8 +11,8 @@ type Props = {
 
 function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面' }: Props) {
   const [copied, setCopied] = useState(false)
-  const url = shareUrl(token)
-  const fullMessage = message.includes(url) ? message : `${message}\n${url}`
+  const url = token ? shareUrl(token) : ''
+  const fullMessage = !url || message.includes(url) ? message : `${message}\n${url}`
 
   async function handleCopy() {
     setCopied(await copyText(fullMessage))
@@ -28,9 +28,11 @@ function ShareActions({ token, message, title = '連結已產生，傳給業主'
         <button type="button" className="button button--secondary button--small" onClick={handleCopy}>
           {copied ? '已複製' : '複製文字'}
         </button>
-        <a className="button button--secondary button--small" href={url} target="_blank" rel="noreferrer">
-          {previewLabel}
-        </a>
+        {url && (
+          <a className="button button--secondary button--small" href={url} target="_blank" rel="noreferrer">
+            {previewLabel}
+          </a>
+        )}
       </div>
       {onRevoke && (
         <button type="button" className="button button--danger-text button--small" onClick={onRevoke}>

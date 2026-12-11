@@ -1976,6 +1976,9 @@ details > summary {
 
 .photo-upload--waiting .photo-upload__status {
   background: var(--tape-soft);
+  color: var(--ink);
+}
+
 .badge--received {
   background: var(--tape);
   color: var(--ink);
@@ -1989,4 +1992,14 @@ details > summary {
 .badge--replied {
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+.payment-notice__preview {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-group);
+  color: var(--muted);
+  font-size: 0.875rem;
 }

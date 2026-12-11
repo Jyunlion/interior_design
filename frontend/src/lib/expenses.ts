@@ -78,3 +78,55 @@ export function payableMessage(dues: PayeeDues): string {
   const lines = dues.items.map((item) => `・${[item.caseName, item.trade].filter(Boolean).join(' ')} ${formatDay(item.spentOn)} ${formatMoney(item.amount)}`)
   return [`${dues.payee}您好，目前還沒付給您的款項整理如下：`, ...lines, `合計 ${formatMoney(dues.total)}，確認沒問題我再安排匯款，謝謝！`].join('\n')
 }
+
+export type PaidBatch = { payee: string; paidOn: string; total: number; items: Payable[] }
+
+export function paidBatches(paid: Payable[]): PaidBatch[] {
+  const groups = new Map<string, PaidBatch>()
+  for (const item of paid) {
+    const key = `${item.paidOn}\u0000${item.payee}`
+    const group = groups.get(key) ?? { payee: item.payee, paidOn: item.paidOn, total: 0, items: [] }
+    group.total += item.amount
+    group.items.push(item)
+    groups.set(key, group)
+  }
+  return [...groups.values()].sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.total - a.total || a.payee.localeCompare(b.payee))
+}
+
+export function expensePayable(caseName: string, expense: Expense): Payable {
+  return {
+    expenseId: expense.id,
+    caseId: expense.caseId,
+    caseName,
+    payee: expense.payee,
+    trade: expense.trade,
+    amount: expense.amount,
+    spentOn: expense.spentOn,
+    paidOn: expense.paidOn,
+  }
+}
+
+export function paidBatchOf(items: Payable[], paidOn: string): PaidBatch {
+  return {
+    payee: items[0]?.payee ?? '',
+    paidOn,
+    total: items.reduce((sum, item) => sum + item.amount, 0),
+    items: items.map((item) => ({ ...item, paidOn })),
+  }
+}
+
+export const paymentNoticeMaxLines = 8
+
+function monthDay(isoDate: string): string {
+  const [, month, day] = isoDate.split('-').map(Number)
+  return `${month}/${day}`
+}
+
+export function paymentNotice(batch: PaidBatch): string {
+  const shown = batch.items.slice(0, paymentNoticeMaxLines)
+  const lines = shown.map((item) => `・${[item.caseName, item.trade].filter(Boolean).join(' ')} ${formatMoney(item.amount)}（${monthDay(item.spentOn)}）`)
+  if (batch.items.length > shown.length) {
+    lines.push(`…等 ${batch.items.length} 筆`)
+  }
+  return [`${batch.payee}您好，以下款項已於 ${monthDay(batch.paidOn)} 匯出，共 ${formatMoney(batch.total)}：`, ...lines, '請查收，謝謝！'].join('\n')
+}
