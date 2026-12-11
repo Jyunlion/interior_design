@@ -18,6 +18,7 @@ import { formatDateTime, formatMoney, formatShortDateTime } from '../lib/format.
 import { formatDay } from '../lib/schedule.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
+import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -27,6 +28,7 @@ function ChangeOrderPage() {
   const location = useLocation()
   const [lineDraft] = useState(() => (params.orderId ? null : readChangeOrderDraft(location.state)))
   const [photosPending, setPhotosPending] = useState(0)
+  const [uploaderRound, setUploaderRound] = useState(0)
   const [orderId, setOrderId] = useState<number | null>(params.orderId ? Number(params.orderId) : null)
   const [order, setOrder] = useState<ChangeOrder | null>(null)
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
@@ -69,6 +71,7 @@ function ChangeOrderPage() {
       saveLocalChangeOrder(caseId, { title, reason, drafts, photoIds, extraDays, replyDays })
     } else {
       clearLocalChangeOrder(caseId)
+      void clearPendingPhotos(`changeOrder:${caseId}`)
     }
   }, [startsNew, caseId, orderId, title, reason, drafts, photoIds, extraDays, replyDays])
 
@@ -80,6 +83,7 @@ function ChangeOrderPage() {
     setPhotoIds([])
     setExtraDays('')
     setReplyDays(0)
+    void clearPendingPhotos(`changeOrder:${caseId}`).then(() => setUploaderRound((round) => round + 1))
   }
 
   useEffect(() => {
@@ -214,7 +218,16 @@ function ChangeOrderPage() {
           <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction />
           <h2>現場照片</h2>
           <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
-          {caseId > 0 && <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} />}
+          {caseId > 0 && (
+            <PhotoUploader
+              key={uploaderRound}
+              caseId={caseId}
+              photoIds={photoIds}
+              onChange={setPhotoIds}
+              onPendingChange={setPhotosPending}
+              persistKey={startsNew && orderId === null ? `changeOrder:${caseId}` : undefined}
+            />
+          )}
         </div>
       ) : (
         order && (
