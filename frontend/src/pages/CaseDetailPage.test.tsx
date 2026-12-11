@@ -76,4 +76,30 @@ describe('CaseDetailPage', () => {
     expect(paymentsTab).toHaveAttribute('aria-selected', 'true')
     expect(scrolled).toEqual([container.querySelector('.tabs-anchor')])
   })
+
+  it.each([
+    [0, '追加減 NT$ 12,000'],
+    [3000, '追加減（含待簽） NT$ 15,000'],
+  ])('only mentions pending change orders when some are waiting (pending %i)', async (pending, text) => {
+    const withChanges = {
+      ...caseData,
+      summary: { ...caseData.summary, confirmedQuoteTotal: 100000, contractTotal: 112000, approvedChangeTotal: 12000, pendingChangeTotal: pending, changeOrderPercent: 12 },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? withChanges : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const line = await screen.findByText(/^追加減/)
+    expect(line.textContent?.startsWith(text)).toBe(true)
+  })
 })

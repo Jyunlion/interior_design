@@ -32,9 +32,9 @@ function stubServer(current: Quote) {
   )
 }
 
-function renderPage() {
+function renderPage(state?: unknown) {
   return render(
-    <MemoryRouter initialEntries={['/quotes/4']}>
+    <MemoryRouter initialEntries={[{ pathname: '/quotes/4', state }]}>
       <Routes>
         <Route path="/quotes/:quoteId" element={<QuotePage />} />
       </Routes>
@@ -178,5 +178,47 @@ describe('QuotePage awaiting client confirmation', () => {
     await waitFor(() => expect(posts).toEqual(['/api/quotes/4/withdraw']))
     expect(await screen.findByText('已撤回，舊連結已失效')).toBeTruthy()
     expect(screen.queryByRole('region', { name: '業主連結' })).toBeNull()
+  })
+})
+
+describe('QuotePage copied from another case', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('asks to check 坪 quantities when the source case had a different area', async () => {
+    const copied = {
+      ...quote,
+      items: [...quote.items, { trade: '木作', name: '系統櫃', unit: '尺', quantityMilli: 8000, unitPrice: 6000, brandModel: '', note: '', amount: 48000 }],
+    }
+    stubServer(copied)
+    renderPage({ copiedFromAreaPing: 28 })
+    expect(await screen.findByText('舊案 28 坪、本案 30 坪，以坪計的 1 項請檢查數量。')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /天花板.*請檢查數量/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /系統櫃.*請檢查數量/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
+    fireEvent.change(screen.getByLabelText('數量'), { target: { value: '9.3' } })
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+  })
+
+  it('says nothing when the areas match or the quote was not copied', async () => {
+    stubServer(quote)
+    const first = renderPage({ copiedFromAreaPing: 30 })
+    expect(await screen.findByLabelText(/備註與條款/)).toBeTruthy()
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+    first.unmount()
+
+    renderPage()
+    expect(await screen.findByLabelText(/備註與條款/)).toBeTruthy()
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
+  })
+
+  it('lets the designer dismiss the reminder', async () => {
+    stubServer(quote)
+    renderPage({ copiedFromAreaPing: 28 })
+    fireEvent.click(await screen.findByRole('button', { name: '數量沒問題' }))
+    expect(screen.queryByText(/請檢查數量/)).toBeNull()
   })
 })
