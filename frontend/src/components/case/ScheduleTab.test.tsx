@@ -69,4 +69,37 @@ describe('ScheduleTab', () => {
     fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿華' } })
     await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
+
+  it('lets the designer take the dates a crew asked for', async () => {
+    const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2026-12-18', endsOn: '2026-12-20', reason: '前一場延誤' }
+    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule }
+    const posted: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posted.push(url)
+          return Promise.resolve(jsonResponse({ ...pending, reschedule: null }))
+        }
+        if (url.endsWith('/crews')) {
+          return Promise.resolve(jsonResponse(crews))
+        }
+        return Promise.resolve(jsonResponse(posted.length > 0 ? [{ ...pending, reschedule: null }] : [pending]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const request = await screen.findByRole('region', { name: '師傅要求改期' })
+    expect(request).toHaveTextContent('12/18（五）～12/20（日）')
+    expect(request).toHaveTextContent('原因：前一場延誤')
+    expect(screen.getByRole('button', { name: '維持原日期' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '改成師傅提的日期' }))
+    await vi.waitFor(() => expect(posted).toEqual(['/api/schedule/4/reschedule/accept']))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: '師傅要求改期' })).toBeNull())
+  })
 })
+

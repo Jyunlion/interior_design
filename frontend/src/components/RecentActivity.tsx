@@ -13,6 +13,7 @@ const verbs: Record<ActivityKind, string> = {
   repair_reported: '回報了',
   meeting_confirmed: '確認了',
   crew_done: '回報',
+  crew_reschedule: '要求',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -24,6 +25,7 @@ const tabs: Record<ActivityKind, string> = {
   repair_reported: 'punch',
   meeting_confirmed: 'meetings',
   crew_done: 'schedule',
+  crew_reschedule: 'schedule',
 }
 
 const shownCount = 5
@@ -51,7 +53,7 @@ function RecentActivity() {
           <li key={`${activity.kind}-${activity.caseId}-${activity.at}`}>
             <Link className="group__link" to={`/cases/${activity.caseId}?tab=${tabs[activity.kind]}`}>
               <span className="group__main">
-                <span className={activity.kind === 'change_order_rejected' ? 'group__title text-danger' : 'group__title'}>
+                <span className={activity.kind === 'change_order_rejected' || activity.kind === 'crew_reschedule' ? 'group__title text-danger' : 'group__title'}>
                   {activity.by} {verbs[activity.kind]} {activity.title}
                 </span>
                 {activity.detail && <span className="muted">{activity.kind === 'crew_done' ? '說明' : '原因'}：{activity.detail}</span>}

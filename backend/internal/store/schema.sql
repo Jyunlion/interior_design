@@ -416,3 +416,9 @@ $$;
 CREATE UNIQUE INDEX IF NOT EXISTS site_log_phrases_unique ON site_log_phrases (trade, phrase);
 
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS site_rules TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_requested_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_starts_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_ends_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS reschedule_reason TEXT NOT NULL DEFAULT '';

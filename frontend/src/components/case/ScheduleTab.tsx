@@ -257,6 +257,7 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
+      {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} />}
       {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       {assignment.photoIds.length > 0 && (
@@ -302,6 +303,41 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
         />
       )}
     </li>
+  )
+}
+
+function RescheduleRequest({ assignment, run }: { assignment: CrewAssignment; run: RowProps['run'] }) {
+  const [busy, setBusy] = useState(false)
+  const request = assignment.reschedule
+  if (!request) {
+    return null
+  }
+
+  async function resolve(accept: boolean) {
+    setBusy(true)
+    await run(() => api.resolveCrewReschedule(assignment.id, accept))
+    setBusy(false)
+  }
+
+  return (
+    <section className="notice notice--warning stack" aria-label="師傅要求改期">
+      <p>
+        <span className="badge badge--overdue">師傅要求改期</span> {request.by} {formatShortDateTime(request.requestedAt)}
+      </p>
+      <p>
+        想改到 <strong>{formatDayRange(request.startsOn, request.endsOn)}</strong>
+      </p>
+      <p className="pre-wrap">原因：{request.reason}</p>
+      <div className="button-row">
+        <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => resolve(true)}>
+          改成師傅提的日期
+        </button>
+        <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => resolve(false)}>
+          維持原日期
+        </button>
+      </div>
+      <p className="hint">改日期後師傅要重新確認進場，記得再按「傳給師傅」。</p>
+    </section>
   )
 }
 

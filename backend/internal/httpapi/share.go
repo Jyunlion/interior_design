@@ -59,19 +59,20 @@ type shareView struct {
 }
 
 type shareCrew struct {
-	Trade       string               `json:"trade"`
-	CrewName    string               `json:"crewName"`
-	StartsOn    string               `json:"startsOn"`
-	EndsOn      string               `json:"endsOn"`
-	Note        string               `json:"note"`
-	SiteRules   string               `json:"siteRules"`
-	ConfirmedAt *time.Time           `json:"confirmedAt"`
-	ConfirmedBy string               `json:"confirmedBy"`
-	DoneAt      *time.Time           `json:"doneAt"`
-	DoneBy      string               `json:"doneBy"`
-	DoneNote    string               `json:"doneNote"`
-	PhotoIDs    []int64              `json:"photoIds"`
-	Drawings    []store.CaseDocument `json:"drawings"`
+	Trade       string                       `json:"trade"`
+	CrewName    string                       `json:"crewName"`
+	StartsOn    string                       `json:"startsOn"`
+	EndsOn      string                       `json:"endsOn"`
+	Note        string                       `json:"note"`
+	SiteRules   string                       `json:"siteRules"`
+	ConfirmedAt *time.Time                   `json:"confirmedAt"`
+	ConfirmedBy string                       `json:"confirmedBy"`
+	DoneAt      *time.Time                   `json:"doneAt"`
+	DoneBy      string                       `json:"doneBy"`
+	DoneNote    string                       `json:"doneNote"`
+	PhotoIDs    []int64                      `json:"photoIds"`
+	Drawings    []store.CaseDocument         `json:"drawings"`
+	Reschedule  *store.CrewRescheduleRequest `json:"reschedule"`
 }
 
 type shareContract struct {
@@ -208,6 +209,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
+		Reschedule: assignment.Reschedule,
 	}, nil
 }
 
