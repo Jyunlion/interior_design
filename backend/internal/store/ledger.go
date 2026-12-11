@@ -25,6 +25,7 @@ type LedgerEntry struct {
 	Amount       int64  `json:"amount"`
 	Paid         bool   `json:"paid"`
 	Note         string `json:"note"`
+	ReceiptNo    string `json:"receiptNo"`
 }
 
 func ParseLedgerMonth(month string) (time.Time, error) {
@@ -57,7 +58,7 @@ func (s *Store) Ledger(ctx context.Context, monthStart time.Time) ([]LedgerEntry
 
 func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.paid_at, c.name, c.client_name, m.name, m.paid_amount
+		`SELECT m.paid_at, c.name, c.client_name, m.name, m.paid_amount, m.receipt_no
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE m.paid_at >= ? AND m.paid_at < ?
 		 ORDER BY m.paid_at, m.id`, formatTime(from), formatTime(to))
@@ -69,7 +70,7 @@ func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerE
 	for rows.Next() {
 		entry := LedgerEntry{Kind: LedgerIncome, Paid: true}
 		var paidAt sql.NullString
-		if err := rows.Scan(&paidAt, &entry.CaseName, &entry.Counterparty, &entry.Item, &entry.Amount); err != nil {
+		if err := rows.Scan(&paidAt, &entry.CaseName, &entry.Counterparty, &entry.Item, &entry.Amount, &entry.ReceiptNo); err != nil {
 			return nil, fmt.Errorf("scan ledger income: %w", err)
 		}
 		if paid := parseTime(paidAt); paid != nil {
