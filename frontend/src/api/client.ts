@@ -25,6 +25,8 @@ import type {
   LineMessage,
   MilestoneInput,
   PaymentMilestone,
+  SettlementOverview,
+  SettlementRecord,
   Payments,
   CaseDocument,
   LinkOpen,
@@ -271,6 +273,8 @@ export const api = {
   deleteTodo: (id: number) => request<void>('DELETE', `/todos/${id}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   clientTodos: (caseId: number) => request<CaseClientTodo[]>('GET', `/cases/${caseId}/client-todos`),
+  getSettlement: (caseId: number) => request<SettlementOverview>('GET', `/cases/${caseId}/settlement`),
+  issueSettlement: (caseId: number) => request<SettlementRecord>('POST', `/cases/${caseId}/settlement`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),
@@ -320,7 +324,7 @@ export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
 }
 
-export type SignatureKind = 'quote' | 'change_order' | 'acceptance'
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement'
 
 export function signatureUrl(kind: SignatureKind, id: number): string {
   return `/api/signatures/${kind}/${id}`

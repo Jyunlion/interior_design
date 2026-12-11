@@ -1,0 +1,107 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Settlement, SettlementRecord, ShareView } from '../../api/types.ts'
+import SharePage from '../../pages/SharePage.tsx'
+
+const settlement: Settlement = {
+  quote: { version: 2, subtotal: 520000, discount: 20000, total: 500000 },
+  changes: [
+    { number: 1, title: '追加層板', total: 30000, decidedOn: '2026-11-10' },
+    { number: 2, title: '取消壁紙', total: -12000, decidedOn: '2026-11-12' },
+  ],
+  addedTotal: 30000,
+  deductedTotal: -12000,
+  contractTotal: 518000,
+  payments: [{ name: '開工款', amount: 200000, paidAmount: 200000, paidOn: '2026-11-02', receiptNo: 'AB-1', retentionMonths: 0 }],
+  paidTotal: 200000,
+  balance: 318000,
+  retention: [{ name: '保固金', amount: 13000, paidAmount: 0, paidOn: '', receiptNo: '', retentionMonths: 12 }],
+  retentionHeld: 13000,
+  dueNow: 305000,
+  designFees: [{ name: '設計費', amount: 60000, paidAmount: 60000, paidOn: '2026-10-01', receiptNo: '', retentionMonths: 0 }],
+  designFeeTotal: 60000,
+  designPaidTotal: 60000,
+  designBalance: 0,
+}
+
+const record: SettlementRecord = {
+  id: 5,
+  caseId: 1,
+  version: 1,
+  settlement,
+  issuedAt: '2026-12-01T02:00:00Z',
+  confirmedAt: null,
+  confirmedBy: '',
+  signed: false,
+  superseded: false,
+  changed: false,
+  shareToken: '',
+}
+
+function view(patch: Partial<SettlementRecord> = {}): ShareView {
+  return { kind: 'settlement', case: { name: '王先生 信義區住宅', address: '', clientName: '王先生' }, settlement: { ...record, ...patch } }
+}
+
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+}
+
+function renderShare(fetchMock: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal('fetch', fetchMock)
+  render(
+    <MemoryRouter initialEntries={['/s/abc']}>
+      <Routes>
+        <Route path="/s/:token" element={<SharePage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('SettlementView', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the contract, change orders, payments and balance and lets the client sign', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      scale: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+    } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,c2ln')
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/confirm')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明', signature: 'data:image/png;base64,c2ln' })
+        return Promise.resolve(jsonResponse(view({ confirmedAt: '2026-12-02T03:00:00Z', confirmedBy: '王大明', signed: true })))
+      }
+      return Promise.resolve(jsonResponse(view()))
+    })
+    renderShare(fetchMock)
+
+    expect(await screen.findByText('完工結算單')).toBeInTheDocument()
+    expect(screen.getByText('優惠折扣')).toBeInTheDocument()
+    expect(screen.getByText('變更單 #1 追加層板')).toBeInTheDocument()
+    expect(screen.getAllByText('+NT$ 30,000')).toHaveLength(2)
+    expect(screen.getAllByText('-NT$ 12,000')).toHaveLength(2)
+    expect(screen.getByText('NT$ 518,000')).toBeInTheDocument()
+    expect(screen.getByText('2026/11/02 收款・發票／收據 AB-1')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 305,000')).toBeInTheDocument()
+    expect(screen.getByText('設計費（另計，不含在工程款）')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
+    const pad = screen.getByRole('img', { name: '簽名區' })
+    fireEvent.pointerDown(pad, { clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(pad, { clientX: 40, clientY: 20 })
+    fireEvent.pointerUp(pad)
+    fireEvent.click(screen.getByRole('button', { name: '我確認結算金額' }))
+    expect(await screen.findByText(/王大明 已於 .* 確認這份結算單/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '王大明 的簽名' })).toHaveAttribute('src', '/api/share/abc/signature')
+  })
+
+  it('holds confirmation while the designer updates the numbers', async () => {
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse(view({ changed: true })))))
+    expect(await screen.findByText('結算單內容已有更新，請等設計師傳送新版連結後再確認。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我確認結算金額' })).not.toBeInTheDocument()
+  })
+})

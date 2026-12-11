@@ -19,6 +19,7 @@ const (
 	ShareDocument    ShareKind = "document"
 	ShareMeeting     ShareKind = "meeting"
 	ShareCrew        ShareKind = "crew"
+	ShareSettlement  ShareKind = "settlement"
 )
 
 type ShareLink struct {

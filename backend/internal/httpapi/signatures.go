@@ -11,6 +11,7 @@ var signatureKinds = map[string]store.SignatureKind{
 	string(store.SignQuote):       store.SignQuote,
 	string(store.SignChangeOrder): store.SignChangeOrder,
 	string(store.SignAcceptance):  store.SignAcceptance,
+	string(store.SignSettlement):  store.SignSettlement,
 }
 
 func (a *api) getSignature(w http.ResponseWriter, r *http.Request) {
@@ -38,6 +39,8 @@ func (a *api) getShareSignature(w http.ResponseWriter, r *http.Request) {
 		a.serveSignature(w, r, store.SignChangeOrder, link.TargetID)
 	case store.ShareAcceptance:
 		a.serveSignature(w, r, store.SignAcceptance, link.CaseID)
+	case store.ShareSettlement:
+		a.serveSignature(w, r, store.SignSettlement, link.TargetID)
 	default:
 		writeError(w, http.StatusNotFound, "not_found", "找不到簽名")
 	}
