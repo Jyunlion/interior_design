@@ -1,6 +1,6 @@
+import type { QuoteAreaCheck } from '../api/types.ts'
+import { formatQuantity } from './format.ts'
 import { areaUnits, type DraftItem } from './items.ts'
-
-export type CopiedQuoteState = { copiedFromAreaPing: number }
 
 export type AreaCheck = {
   sourcePing: number
@@ -8,28 +8,25 @@ export type AreaCheck = {
   copied: Set<string>
 }
 
-function isAreaItem(item: DraftItem): boolean {
+function isAreaItem(item: Pick<DraftItem, 'unit' | 'deduction'>): boolean {
   return !item.deduction && areaUnits.includes(item.unit.trim())
 }
 
-function fingerprint(item: DraftItem): string {
+function fingerprint(item: Pick<DraftItem, 'trade' | 'name' | 'unit' | 'quantity'>): string {
   return [item.trade.trim(), item.name.trim(), item.unit.trim(), item.quantity.trim()].join('\u0000')
 }
 
-export function copiedAreaPing(state: unknown): number {
-  if (typeof state !== 'object' || state === null) {
-    return 0
-  }
-  const value = (state as Partial<CopiedQuoteState>).copiedFromAreaPing
-  return typeof value === 'number' && value > 0 ? value : 0
-}
-
-export function areaCheckFor(sourcePing: number, targetPing: number, drafts: DraftItem[]): AreaCheck | null {
-  if (sourcePing <= 0 || targetPing <= 0 || sourcePing === targetPing) {
+export function areaCheckFor(stored: QuoteAreaCheck | null | undefined, targetPing: number): AreaCheck | null {
+  if (!stored || stored.sourcePing <= 0 || targetPing <= 0 || stored.sourcePing === targetPing) {
     return null
   }
-  const copied = new Set(drafts.filter(isAreaItem).map(fingerprint))
-  return copied.size > 0 ? { sourcePing, targetPing, copied } : null
+  const copied = new Set(
+    stored.items
+      .map((item) => ({ ...item, quantity: formatQuantity(item.quantityMilli), deduction: false }))
+      .filter(isAreaItem)
+      .map(fingerprint),
+  )
+  return copied.size > 0 ? { sourcePing: stored.sourcePing, targetPing, copied } : null
 }
 
 export function needsAreaCheck(check: AreaCheck | null, item: DraftItem): boolean {

@@ -85,7 +85,7 @@ describe('LineItemsEditor', () => {
     const tiles = { ...blankItem('泥作'), name: '浴室壁磚' }
     render(<Harness initial={[tiles, cabinet]} />)
     fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
-    expect(screen.getByText('工種：系統櫃（沿用上一項）')).toBeInTheDocument()
+    expect(screen.getByText('沿用上一項')).toBeInTheDocument()
     expect(screen.getByLabelText('項目名稱')).toHaveFocus()
     const picks = within(screen.getByRole('group', { name: '換工種' }))
     expect(picks.getAllByRole('button').map((button) => button.textContent)).toEqual(['泥作', '系統櫃', '其他'])
@@ -93,7 +93,7 @@ describe('LineItemsEditor', () => {
 
     fireEvent.click(picks.getByRole('button', { name: '泥作' }))
     expect(screen.getByLabelText('工種')).toHaveValue('泥作')
-    expect(screen.getByText('工種：泥作')).toBeInTheDocument()
+    expect(screen.queryByText('沿用上一項')).not.toBeInTheDocument()
 
     fireEvent.click(picks.getByRole('button', { name: '其他' }))
     expect(screen.getByLabelText('工種')).toHaveValue('')
@@ -101,6 +101,31 @@ describe('LineItemsEditor', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
     fireEvent.click(screen.getByRole('button', { name: /衣櫃/ }))
+    expect(screen.queryByText(/沿用上一項/)).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '換工種' })).toBeInTheDocument()
+  })
+
+  it('offers the quote trades as quick changes on any open item', () => {
+    const cabinet = { ...blankItem('系統櫃'), name: '衣櫃' }
+    const tiles = { ...blankItem('泥作'), name: '浴室壁磚' }
+    render(<Harness initial={[tiles, cabinet]} />)
+    fireEvent.click(screen.getByRole('button', { name: /浴室壁磚/ }))
+    const picks = within(screen.getByRole('group', { name: '換工種' }))
+    expect(picks.getAllByRole('button').map((button) => button.textContent)).toEqual(['泥作', '系統櫃', '其他'])
+    expect(picks.getByRole('button', { name: '泥作' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(picks.getByRole('button', { name: '系統櫃' }))
+    expect(screen.getByLabelText('工種')).toHaveValue('系統櫃')
+    expect(screen.getByRole('button', { name: /系統櫃.*浴室壁磚/ })).toBeInTheDocument()
+
+    fireEvent.click(picks.getByRole('button', { name: '其他' }))
+    expect(screen.getByLabelText('工種')).toHaveValue('')
+    expect(screen.getByLabelText('工種')).toHaveFocus()
+  })
+
+  it('hides the trade quick changes until some item has a trade', () => {
+    render(<Harness initial={[{ ...blankItem(''), name: '天花板' }]} />)
+    fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
     expect(screen.queryByRole('group', { name: '換工種' })).not.toBeInTheDocument()
   })
 

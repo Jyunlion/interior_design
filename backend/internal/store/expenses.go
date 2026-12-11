@@ -108,16 +108,16 @@ func (s *Store) ListExpenses(ctx context.Context, caseID int64) ([]Expense, erro
 
 func (s *Store) listExpenses(ctx context.Context, scope caseScope) (byCase[Expense], error) {
 	where, args := scope.filter("case_id")
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerExpense, scope)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+expenseColumns+` FROM case_expenses WHERE `+where+` ORDER BY spent_on DESC, id DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list expenses: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerExpense, scope)
-	if err != nil {
-		return nil, err
-	}
 	expenses := byCase[Expense]{}
 	for rows.Next() {
 		expense, err := scanExpense(rows)

@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -55,15 +55,12 @@ func (a *api) reportAutoBackupFailure(ctx context.Context, cause error) {
 }
 
 func (a *api) saveAutoBackup(ctx context.Context) (autoBackupResult, error) {
-	export, err := a.buildFullExport(ctx)
+	exportedAt := a.store.Now()
+	data, err := a.gzipFullExport(ctx, exportedAt)
 	if err != nil {
 		return autoBackupResult{}, err
 	}
-	data, err := gzipJSON(export)
-	if err != nil {
-		return autoBackupResult{}, err
-	}
-	fileName := "interior-design-backup-" + export.ExportedAt.In(taipei).Format("20060102") + ".json.gz"
+	fileName := "interior-design-backup-" + exportedAt.In(taipei).Format("20060102") + ".json.gz"
 	saved, err := a.store.SaveAutoBackup(ctx, fileName, data)
 	if err != nil {
 		return autoBackupResult{}, err
@@ -76,11 +73,11 @@ func (a *api) saveAutoBackup(ctx context.Context) (autoBackupResult, error) {
 	return autoBackupResult{FileName: saved.FileName, SizeBytes: saved.SizeBytes, Pruned: pruned}, nil
 }
 
-func gzipJSON(value any) ([]byte, error) {
+func (a *api) gzipFullExport(ctx context.Context, exportedAt time.Time) ([]byte, error) {
 	var buffer bytes.Buffer
 	writer := gzip.NewWriter(&buffer)
-	if err := json.NewEncoder(writer).Encode(value); err != nil {
-		return nil, fmt.Errorf("encode backup: %w", err)
+	if err := a.writeFullExport(ctx, writer, exportedAt); err != nil {
+		return nil, err
 	}
 	if err := writer.Close(); err != nil {
 		return nil, fmt.Errorf("compress backup: %w", err)

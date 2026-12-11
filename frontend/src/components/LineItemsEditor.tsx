@@ -167,6 +167,30 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
   const tradeChoices = usedTrades(items)
 
+  function tradePicks(item: DraftItem) {
+    const current = item.trade.trim()
+    const keptPrevious = inherited?.key === item.key && current !== '' && current === inherited.trade
+    return (
+      <div className={`unit-picks trade-picks${keptPrevious ? ' trade-picks--inherited' : ''}`} role="group" aria-label="換工種">
+        <span className="trade-picks__label">{keptPrevious ? '沿用上一項' : '工種'}</span>
+        {tradeChoices.map((trade) => (
+          <button
+            key={trade}
+            type="button"
+            className={`chip-link${current === trade ? ' chip-link--active' : ''}`}
+            aria-pressed={current === trade}
+            onClick={() => update(item.key, { trade })}
+          >
+            {trade}
+          </button>
+        ))}
+        <button type="button" className="chip-link" onClick={() => pickOtherTrade(item.key)}>
+          其他
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div className="items-editor">
       {items.length > 0 && (
@@ -176,7 +200,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
             const moreOpen = open && (moreOverride ?? hasExtras(item))
             const moreId = `item-more-${item.key}`
             const flagged = needsCheck?.(item) ?? false
-            const showTradePicks = open && inherited?.key === item.key
+            const showTradePicks = open && tradeChoices.length > 0
             return (
               <li
                 key={item.key}
@@ -210,29 +234,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         onChange={(e) => update(item.key, { name: e.target.value })}
                       />
                     </label>
-                    {showTradePicks && (
-                      <div className="trade-inherit">
-                        <p className="trade-inherit__current">
-                          {item.trade.trim() ? `工種：${item.trade.trim()}${item.trade.trim() === inherited?.trade ? '（沿用上一項）' : ''}` : '工種：未填'}
-                        </p>
-                        <div className="unit-picks" role="group" aria-label="換工種">
-                          {tradeChoices.map((trade) => (
-                            <button
-                              key={trade}
-                              type="button"
-                              className={`chip-link${item.trade.trim() === trade ? ' chip-link--active' : ''}`}
-                              aria-pressed={item.trade.trim() === trade}
-                              onClick={() => update(item.key, { trade })}
-                            >
-                              {trade}
-                            </button>
-                          ))}
-                          <button type="button" className="chip-link" onClick={() => pickOtherTrade(item.key)}>
-                            其他
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                    {showTradePicks && tradePicks(item)}
                     <div className="grid-2">
                       <label className="field">
                         <span>數量</span>

@@ -83,6 +83,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/quotes/{id}":                    a.updateQuote,
 		"POST /api/quotes/{id}/send":              a.sendQuote,
 		"POST /api/quotes/{id}/withdraw":          a.withdrawQuote,
+		"DELETE /api/quotes/{id}/area-check":      a.dismissQuoteAreaCheck,
 		"GET /api/cases/{id}/change-orders":       a.listChangeOrders,
 		"POST /api/cases/{id}/change-orders":      a.createChangeOrder,
 		"GET /api/change-orders/{id}":             a.getChangeOrder,
@@ -291,6 +292,15 @@ func (a *api) createQuote(w http.ResponseWriter, r *http.Request) {
 	}
 	quote, err := a.store.CreateQuote(r.Context(), id, store.QuoteCopy{FromQuoteID: request.CopyFromQuoteID, WithApprovedChanges: request.IncludeApprovedChanges})
 	respond(w, http.StatusCreated, quote, err)
+}
+
+func (a *api) dismissQuoteAreaCheck(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.DismissQuoteAreaCheck(r.Context(), id)
+	respond(w, http.StatusOK, quote, err)
 }
 
 func (a *api) listQuoteSources(w http.ResponseWriter, r *http.Request) {

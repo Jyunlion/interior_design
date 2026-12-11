@@ -52,20 +52,29 @@ func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
 	return sets.of(c.ID), nil
 }
 
-func (s *Store) AllCaseRecords(ctx context.Context, cases []Case) (map[int64]CaseRecords, error) {
+func (s *Store) EachCaseExport(ctx context.Context, visit func(CaseWithSummary, CaseRecords) error) error {
+	var cases []CaseWithSummary
+	for _, archived := range []bool{false, true} {
+		listed, err := s.ListCases(ctx, archived)
+		if err != nil {
+			return err
+		}
+		cases = append(cases, listed...)
+	}
 	byID := make(map[int64]Case, len(cases))
 	for _, c := range cases {
-		byID[c.ID] = c
+		byID[c.ID] = c.Case
 	}
 	sets, err := s.loadCaseRecordSets(ctx, everyCase, byID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	records := make(map[int64]CaseRecords, len(cases))
 	for _, c := range cases {
-		records[c.ID] = sets.of(c.ID)
+		if err := visit(c, sets.of(c.ID)); err != nil {
+			return err
+		}
 	}
-	return records, nil
+	return nil
 }
 
 func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases map[int64]Case) (caseRecordSets, error) {

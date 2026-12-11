@@ -3,12 +3,35 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strconv"
 	"strings"
 )
 
+type conn interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error)
+	Close() error
+}
+
+var ErrReadSnapshot = errors.New("write attempted inside a read snapshot")
+
 type DB struct {
 	*sql.DB
+}
+
+type snapshotConn struct {
+	*Tx
+}
+
+func (snapshotConn) BeginTx(context.Context, *sql.TxOptions) (*Tx, error) {
+	return nil, ErrReadSnapshot
+}
+
+func (snapshotConn) Close() error {
+	return nil
 }
 
 type Tx struct {
