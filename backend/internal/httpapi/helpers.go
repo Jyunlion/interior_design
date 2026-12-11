@@ -134,6 +134,9 @@ var messages = map[string]string{
 	"phrase already exists":                                   "這句常用句已經有了",
 	"too many phrases":                                        "常用句最多 300 句，請先刪掉不用的",
 	"site rules must be at most 1000 characters":              "工地須知請在 1000 字以內",
+	"too many share writes":                                   "操作太頻繁，請稍後再試",
+	"too many pending client photos":                          "今天上傳但還沒送出的照片太多了，請先送出報修，或直接 LINE 聯絡設計師",
+	"too many client photos":                                  "這個案件的報修照片已達上限，請直接 LINE 聯絡設計師",
 }
 
 func translate(err error, fallback string) string {

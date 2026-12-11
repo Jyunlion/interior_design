@@ -99,8 +99,8 @@ type rejectRequest struct {
 
 func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/share/{token}", a.getShare)
-	mux.HandleFunc("POST /api/share/{token}/confirm", a.confirmShare)
-	mux.HandleFunc("POST /api/share/{token}/reject", a.rejectShare)
+	mux.HandleFunc("POST /api/share/{token}/confirm", a.limitShareWrite(a.confirmShare))
+	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
 	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
 }
