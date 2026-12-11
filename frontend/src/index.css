@@ -1606,3 +1606,20 @@ details > summary {
 .phrases__add .input {
   min-width: 0;
 }
+
+.client-todos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.client-todos h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.client-todos .group {
+  border-left: 4px solid var(--tape);
+}
