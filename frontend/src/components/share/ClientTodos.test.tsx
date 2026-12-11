@@ -32,4 +32,12 @@ describe('ClientTodos', () => {
     expect(within(section).getByText('確認會議紀錄').closest('a')).toBeNull()
     expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
   })
+  it('links an issued settlement to its confirmation page', () => {
+    render(<ClientTodos todos={[{ kind: 'settlement', title: '結算單 第 1 版', amount: 40000, overdue: false, token: 'st1' }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveAttribute('href', '/s/st1')
+    expect(link).toHaveTextContent('確認結算單')
+    expect(link).toHaveTextContent('結算單 第 1 版')
+    expect(link).toHaveTextContent('NT$ 40,000')
+  })
 })

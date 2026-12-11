@@ -95,6 +95,7 @@ describe('todoSection', () => {
     expect(lines[4]).toBe('・設計費第 4 期 NT$ 10,000')
     expect(lines[5]).toBe('・…等 6 項')
     expect(todoSection([todo('acceptance', '完工驗收簽名')])).toEqual(['待您處理（1 項）：', '・完工驗收簽名'])
+    expect(todoSection([todo('settlement', '結算單 第 2 版', { amount: 40000 })])).toEqual(['待您處理（1 項）：', '・結算單 第 2 版 NT$ 40,000，請確認'])
     expect(todoSection([])).toEqual([])
   })
 })

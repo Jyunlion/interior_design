@@ -32,81 +32,108 @@ type SettlementOverview struct {
 	Latest  *SettlementRecord `json:"latest"`
 }
 
-type rowQueryer interface {
-	queryer
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
-
 var settlementColumns = `id, case_id, version, snapshot, issued_at, confirmed_at, confirmed_by, ` + signedExpr(SignSettlement, "settlements") +
 	`, EXISTS (SELECT 1 FROM settlements newer WHERE newer.case_id = settlements.case_id AND newer.version > settlements.version)`
 
-func computeSettlement(ctx context.Context, q rowQueryer, caseID int64) (domain.Settlement, bool, error) {
-	var quote domain.SettlementQuote
-	err := q.QueryRowContext(ctx,
-		`SELECT version, total, discount FROM quotes WHERE case_id = ? AND status = ? ORDER BY version DESC LIMIT 1`, caseID, QuoteConfirmed).
-		Scan(&quote.Version, &quote.Total, &quote.Discount)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.NewSettlement(quote, nil, nil, nil), false, nil
-	}
-	if err != nil {
-		return domain.Settlement{}, false, fmt.Errorf("load settlement quote: %w", err)
-	}
-	quote.Subtotal = quote.Total + quote.Discount
-	changes, err := settlementChanges(ctx, q, caseID)
+func computeSettlement(ctx context.Context, q queryer, caseID int64) (domain.Settlement, bool, error) {
+	computed, err := computeSettlements(ctx, q, []int64{caseID})
 	if err != nil {
 		return domain.Settlement{}, false, err
 	}
-	milestones, designFees, err := settlementPayments(ctx, q, caseID)
-	if err != nil {
-		return domain.Settlement{}, false, err
-	}
-	return domain.NewSettlement(quote, changes, milestones, designFees), true, nil
+	one := computed[caseID]
+	return one.settlement, one.ready, nil
 }
 
-func settlementChanges(ctx context.Context, q queryer, caseID int64) ([]domain.SettlementChange, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT number, title, total, decided_at FROM change_orders WHERE case_id = ? AND status = ? ORDER BY number`, caseID, ChangeOrderApproved)
-	if err != nil {
-		return nil, fmt.Errorf("list settlement changes: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	changes := []domain.SettlementChange{}
-	for rows.Next() {
-		var change domain.SettlementChange
-		var decidedAt sql.NullString
-		if err := rows.Scan(&change.Number, &change.Title, &change.Total, &decidedAt); err != nil {
-			return nil, fmt.Errorf("scan settlement change: %w", err)
-		}
-		change.DecidedOn = taipeiDate(parseTime(decidedAt))
-		changes = append(changes, change)
-	}
-	return changes, rows.Err()
+type computedSettlement struct {
+	settlement domain.Settlement
+	ready      bool
 }
 
-func settlementPayments(ctx context.Context, q queryer, caseID int64) ([]domain.SettlementPayment, []domain.SettlementPayment, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT kind, name, amount, paid_amount, paid_at, receipt_no, retention_months FROM payment_milestones WHERE case_id = ? ORDER BY position, id`, caseID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("list settlement payments: %w", err)
+type settlementInputs struct {
+	quote      *domain.SettlementQuote
+	changes    []domain.SettlementChange
+	milestones []domain.SettlementPayment
+	designFees []domain.SettlementPayment
+}
+
+func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[int64]computedSettlement, error) {
+	inputs := make(map[int64]*settlementInputs, len(caseIDs))
+	for _, id := range caseIDs {
+		inputs[id] = &settlementInputs{}
 	}
-	defer func() { _ = rows.Close() }()
-	var milestones, designFees []domain.SettlementPayment
-	for rows.Next() {
-		var payment domain.SettlementPayment
-		var kind MilestoneKind
-		var paidAt sql.NullString
-		if err := rows.Scan(&kind, &payment.Name, &payment.Amount, &payment.PaidAmount, &paidAt, &payment.ReceiptNo, &payment.RetentionMonths); err != nil {
-			return nil, nil, fmt.Errorf("scan settlement payment: %w", err)
-		}
-		payment.PaidOn = taipeiDate(parseTime(paidAt))
-		if kind == MilestoneDesign {
-			payment.RetentionMonths = 0
-			designFees = append(designFees, payment)
-		} else {
-			milestones = append(milestones, payment)
+	loaders := []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementQuotes, settlementChanges, settlementPayments}
+	for _, load := range loaders {
+		if err := load(ctx, q, caseIDs, inputs); err != nil {
+			return nil, err
 		}
 	}
-	return milestones, designFees, rows.Err()
+	computed := make(map[int64]computedSettlement, len(caseIDs))
+	for id, in := range inputs {
+		if in.quote == nil {
+			computed[id] = computedSettlement{settlement: domain.NewSettlement(domain.SettlementQuote{}, nil, nil, nil)}
+			continue
+		}
+		computed[id] = computedSettlement{settlement: domain.NewSettlement(*in.quote, in.changes, in.milestones, in.designFees), ready: true}
+	}
+	return computed, nil
+}
+
+func settlementQuotes(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
+	return eachRow(ctx, q, "settlement quotes",
+		`SELECT DISTINCT ON (case_id) case_id, version, total, discount FROM quotes WHERE case_id = ANY(?) AND status = ? ORDER BY case_id, version DESC`,
+		[]any{caseIDs, QuoteConfirmed},
+		func(row rowScanner) error {
+			var caseID int64
+			var quote domain.SettlementQuote
+			if err := row.Scan(&caseID, &quote.Version, &quote.Total, &quote.Discount); err != nil {
+				return err
+			}
+			quote.Subtotal = quote.Total + quote.Discount
+			inputs[caseID].quote = &quote
+			return nil
+		})
+}
+
+func settlementChanges(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
+	return eachRow(ctx, q, "settlement changes",
+		`SELECT case_id, number, title, total, decided_at FROM change_orders WHERE case_id = ANY(?) AND status = ? ORDER BY case_id, number`,
+		[]any{caseIDs, ChangeOrderApproved},
+		func(row rowScanner) error {
+			var caseID int64
+			var change domain.SettlementChange
+			var decidedAt sql.NullString
+			if err := row.Scan(&caseID, &change.Number, &change.Title, &change.Total, &decidedAt); err != nil {
+				return err
+			}
+			change.DecidedOn = taipeiDate(parseTime(decidedAt))
+			inputs[caseID].changes = append(inputs[caseID].changes, change)
+			return nil
+		})
+}
+
+func settlementPayments(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
+	return eachRow(ctx, q, "settlement payments",
+		`SELECT case_id, kind, name, amount, paid_amount, paid_at, receipt_no, retention_months FROM payment_milestones
+		 WHERE case_id = ANY(?) ORDER BY case_id, position, id`,
+		[]any{caseIDs},
+		func(row rowScanner) error {
+			var caseID int64
+			var payment domain.SettlementPayment
+			var kind MilestoneKind
+			var paidAt sql.NullString
+			if err := row.Scan(&caseID, &kind, &payment.Name, &payment.Amount, &payment.PaidAmount, &paidAt, &payment.ReceiptNo, &payment.RetentionMonths); err != nil {
+				return err
+			}
+			payment.PaidOn = taipeiDate(parseTime(paidAt))
+			in := inputs[caseID]
+			if kind == MilestoneDesign {
+				payment.RetentionMonths = 0
+				in.designFees = append(in.designFees, payment)
+			} else {
+				in.milestones = append(in.milestones, payment)
+			}
+			return nil
+		})
 }
 
 func taipeiDate(t *time.Time) string {

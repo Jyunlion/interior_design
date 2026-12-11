@@ -15,6 +15,7 @@ const actions: Record<ClientTodoKind, string> = {
   selections: '確認選材',
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
+  settlement: '確認結算單',
 }
 
 function clientTodoPath(caseId: number, todo: CaseClientTodo): string {
@@ -32,6 +33,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string {
       return `/cases/${caseId}?tab=meetings`
     case 'acceptance':
       return `/cases/${caseId}?tab=punch`
+    case 'settlement':
+      return `/cases/${caseId}/settlement`
   }
 }
 
