@@ -2549,3 +2549,22 @@ html {
   justify-content: space-between;
   gap: 8px;
 }
+
+.unit-picks {
+  display: flex;
+  gap: 8px;
+  margin-top: -2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.unit-picks .chip-link {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.item-row__form {
+  min-width: 0;
+}
