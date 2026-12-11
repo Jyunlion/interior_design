@@ -560,3 +560,6 @@ CREATE TABLE IF NOT EXISTS payment_transfer_reports (
 CREATE INDEX IF NOT EXISTS payment_transfer_reports_milestone ON payment_transfer_reports (milestone_id, reported_at);
 CREATE INDEX IF NOT EXISTS payment_transfer_reports_reported_at ON payment_transfer_reports (reported_at);
 CREATE INDEX IF NOT EXISTS payment_transfer_reports_payment ON payment_transfer_reports (payment_id);
+
+ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS statement_token TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS crew_contacts_statement_token ON crew_contacts (statement_token);

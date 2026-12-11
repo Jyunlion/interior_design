@@ -22,11 +22,31 @@ function itemDetail(item: DraftItem): string {
   return `${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
+function hasExtras(item: DraftItem): boolean {
+  return [item.brandModel, item.note, item.unitCost ?? ''].some((value) => value.trim() !== '')
+}
+
+function extrasSummary(item: DraftItem): string {
+  const parts: string[] = []
+  if (item.brandModel.trim()) {
+    parts.push(`規格：${item.brandModel.trim()}`)
+  }
+  if (item.note.trim()) {
+    parts.push(`備註：${item.note.trim()}`)
+  }
+  const cost = Number((item.unitCost ?? '').replace(/[,\s]/g, ''))
+  if ((item.unitCost ?? '').trim()) {
+    parts.push(`成本 ${Number.isNaN(cost) ? (item.unitCost ?? '').trim() : formatMoney(cost)}`)
+  }
+  return parts.join('・')
+}
+
 function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0 }: Props) {
   const [picking, setPicking] = useState(false)
   const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
   const [bundleNotice, setBundleNotice] = useState('')
   const [openKey, setOpenKey] = useState<string | null>(() => items.find((item) => !item.name.trim())?.key ?? null)
+  const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
   const [units, setUnits] = useState<string[]>(() => quickUnits([]))
   const catalogRequested = useRef(false)
   const revealOpen = useRef(false)
@@ -60,6 +80,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
 
   function openItem(key: string | null) {
     revealOpen.current = key !== null
+    setMoreOverride(null)
     setOpenKey(key)
   }
 
@@ -69,7 +90,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
 
   function remove(key: string) {
     onChange(items.filter((item) => item.key !== key))
-    setOpenKey(null)
+    openItem(null)
   }
 
   function move(index: number, offset: number) {
@@ -102,7 +123,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
 
   function addBundle(bundle: QuoteBundle, expanded: QuoteBundleItems) {
     onChange([...items.filter((item) => !isUntouchedBlank(item)), ...toDraftItems(expanded.items)])
-    setOpenKey(null)
+    openItem(null)
     setSheet('none')
     const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''
     setBundleNotice(`已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。點項目改數量。`)
@@ -121,6 +142,8 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
         <ul className="group">
           {items.map((item, index) => {
             const open = openKey === item.key
+            const moreOpen = open && (moreOverride ?? hasExtras(item))
+            const moreId = `item-more-${item.key}`
             return (
               <li key={item.key} ref={open ? openRowRef : undefined} className={`item-row${item.deduction ? ' item-row--deduction' : ''}${open ? ' item-row--open' : ''}`}>
                 <button
@@ -176,18 +199,32 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         <input className="input" value={item.trade} placeholder="木作、水電…" onChange={(e) => update(item.key, { trade: e.target.value })} />
                       </label>
                     </div>
-                    <label className="field">
-                      <span>品牌／型號／規格</span>
-                      <input className="input" value={item.brandModel} placeholder="避免寫「同級品」" onChange={(e) => update(item.key, { brandModel: e.target.value })} />
-                    </label>
-                    <label className="field">
-                      <span>備註</span>
-                      <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
-                    </label>
-                    <label className="field">
-                      <span>成本單價（元，只有你看得到）</span>
-                      <input className="input" inputMode="numeric" value={item.unitCost ?? ''} placeholder="工班或材料報價" onChange={(e) => update(item.key, { unitCost: e.target.value })} />
-                    </label>
+                    <button
+                      type="button"
+                      className="item-row__more"
+                      aria-expanded={moreOpen}
+                      aria-controls={moreOpen ? moreId : undefined}
+                      onClick={() => setMoreOverride(!moreOpen)}
+                    >
+                      <span className="item-row__more-label">更多（規格、備註、成本）</span>
+                      {!moreOpen && hasExtras(item) && <span className="item-row__more-summary">{extrasSummary(item)}</span>}
+                    </button>
+                    {moreOpen && (
+                      <div id={moreId} className="item-row__extras">
+                        <label className="field">
+                          <span>品牌／型號／規格</span>
+                          <input className="input" value={item.brandModel} placeholder="避免寫「同級品」" onChange={(e) => update(item.key, { brandModel: e.target.value })} />
+                        </label>
+                        <label className="field">
+                          <span>備註</span>
+                          <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
+                        </label>
+                        <label className="field">
+                          <span>成本單價（元，只有你看得到）</span>
+                          <input className="input" inputMode="numeric" value={item.unitCost ?? ''} placeholder="工班或材料報價" onChange={(e) => update(item.key, { unitCost: e.target.value })} />
+                        </label>
+                      </div>
+                    )}
                     {allowDeduction && (
                       <label className="checkbox">
                         <input type="checkbox" checked={item.deduction} onChange={(e) => update(item.key, { deduction: e.target.checked })} />

@@ -5,6 +5,7 @@ import type { CrewContactDetail, CrewContactInput } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CopyLineId from '../components/CopyLineId.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
+import CrewStatementLink from '../components/CrewStatementLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -182,6 +183,7 @@ function CrewContactPage() {
           )}
         </section>
       )}
+      {detail && <CrewStatementLink contactId={id} name={detail.contact.name} token={detail.statementToken} onChanged={load} />}
       <AppNav />
     </main>
   )
