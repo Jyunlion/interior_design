@@ -60,6 +60,72 @@ describe('PaymentsTab milestone editor', () => {
     )
   })
 
+  it('applies a preset split, takes a percentage and warns when the quote terms differ', async () => {
+    let saved: unknown = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          saved = JSON.parse(String(init.body))
+          return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
+        }
+        if (url.endsWith('/quotes')) {
+          return Promise.resolve(
+            jsonResponse([
+              { id: 1, version: 1, status: 'confirmed', terms: '付款：簽約 50%、完工 50%' },
+              { id: 2, version: 2, status: 'confirmed', terms: '1. 未含 5% 營業稅\n2. 簽約 30%、木作進場 40%、完工驗收 30%' },
+            ]),
+          )
+        }
+        return Promise.resolve(
+          jsonResponse({
+            milestones: [],
+            suggested: [
+              { name: '開工前', amount: 20000 },
+              { name: '完成 1/3', amount: 20000 },
+              { name: '完成 2/3', amount: 20000 },
+              { name: '完工', amount: 20000 },
+              { name: '驗收點交', amount: 15000 },
+              { name: '保固金', amount: 5000 },
+            ],
+            designFees: [],
+            advances: [],
+            unbilledAdvances: [],
+          }),
+        )
+      }),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('報價條款寫的分期是 30/40/30，和付款節點不同，業主兩邊都看得到。')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '6 期 內政部範本' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '3 期 30/40/30' }))
+    expect(screen.getByRole('button', { name: '3 期 30/40/30' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(/報價條款寫的分期/)).toBeNull()
+    expect(screen.getByLabelText('第 2 期名稱')).toHaveValue('木作進場')
+    expect(screen.getByLabelText('第 2 期金額')).toHaveValue('40000')
+    expect(screen.getByText(/剛好等於合約/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('第 3 期比例'), { target: { value: '25' } })
+    expect(screen.getByLabelText('第 3 期金額')).toHaveValue('25000')
+    expect(screen.getByText(/還差 NT\$ 5,000/)).toBeInTheDocument()
+    expect(screen.getByText('報價條款寫的分期是 30/40/30，和付款節點不同，業主兩邊都看得到。')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('第 3 期金額'), { target: { value: '30000' } })
+    expect(screen.getByLabelText('第 3 期比例')).toHaveValue('30')
+
+    fireEvent.click(screen.getByRole('button', { name: '儲存節點' }))
+    await vi.waitFor(() =>
+      expect(saved).toEqual({
+        milestones: [
+          { name: '簽約', amount: 30000 },
+          { name: '木作進場', amount: 40000 },
+          { name: '完工驗收', amount: 30000 },
+        ],
+      }),
+    )
+  })
+
   it('adds a design fee and requests it on its own', async () => {
     const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
     let fees: PaymentMilestone[] = []
