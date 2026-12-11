@@ -293,7 +293,7 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement'
 
 export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'selections' | 'meeting' | 'acceptance'
 
@@ -350,6 +350,7 @@ export type ShareView = {
   crew?: ShareCrew
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
+  settlement?: SettlementRecord
 }
 
 export type ShareCrew = {
@@ -746,4 +747,51 @@ export type ClientRequest = {
   createdAt: string
   resolvedAt: string | null
   photoIds: number[]
+}
+
+export type SettlementPayment = {
+  name: string
+  amount: number
+  paidAmount: number
+  paidOn: string
+  receiptNo: string
+  retentionMonths: number
+}
+
+export type Settlement = {
+  quote: { version: number; subtotal: number; discount: number; total: number }
+  changes: { number: number; title: string; total: number; decidedOn: string }[]
+  addedTotal: number
+  deductedTotal: number
+  contractTotal: number
+  payments: SettlementPayment[]
+  paidTotal: number
+  balance: number
+  retention: SettlementPayment[]
+  retentionHeld: number
+  dueNow: number
+  designFees: SettlementPayment[]
+  designFeeTotal: number
+  designPaidTotal: number
+  designBalance: number
+}
+
+export type SettlementRecord = {
+  id: number
+  caseId: number
+  version: number
+  settlement: Settlement
+  issuedAt: string
+  confirmedAt: string | null
+  confirmedBy: string
+  signed: boolean
+  superseded: boolean
+  changed: boolean
+  shareToken: string
+}
+
+export type SettlementOverview = {
+  ready: boolean
+  current: Settlement
+  latest: SettlementRecord | null
 }

@@ -1976,7 +1976,6 @@ details > summary {
 
 .photo-upload--waiting .photo-upload__status {
   background: var(--tape-soft);
-  color: var(--ink);
 }
 
 .badge--received {
@@ -1992,6 +1991,88 @@ details > summary {
 .badge--replied {
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+.statement {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.statement__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  break-inside: avoid;
+}
+
+.statement__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.statement__rows {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+}
+
+.statement__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.statement__row:first-child {
+  border-top: none;
+}
+
+.statement__row dt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.statement__row dt small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.statement__row dd {
+  margin: 0;
+}
+
+.statement__row--total dt {
+  font-weight: 700;
+}
+
+.statement__row--due {
+  background: var(--paper);
+  border-radius: 0 0 14px 14px;
+}
+
+.statement__row--due dt {
+  font-weight: 700;
+}
+
+.statement__row--due .money {
+  color: var(--primary);
+  font-size: 1.375rem;
+}
+
+@media print {
+  .statement__rows,
+  .statement__row--due {
+    border-radius: 0;
+  }
+
+  .statement__row {
+    padding: 6px 10px;
+  }
 }
 
 .payment-notice__preview {

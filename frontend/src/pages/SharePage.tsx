@@ -12,6 +12,7 @@ import PaymentView from '../components/share/PaymentView.tsx'
 import ProgressView from '../components/share/ProgressView.tsx'
 import QuoteView from '../components/share/QuoteView.tsx'
 import SelectionsView from '../components/share/SelectionsView.tsx'
+import SettlementView from '../components/share/SettlementView.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { planRange } from '../lib/plannedDates.ts'
 
@@ -25,6 +26,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   document: '圖面與文件',
   meeting: '會議紀錄',
   crew: '進場通知',
+  settlement: '完工結算單',
 }
 
 function SharePage() {
@@ -73,6 +75,9 @@ function SharePage() {
       {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
       {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} onUpdated={setView} />}
       {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} onUpdated={setView} />}
+      {view.kind === 'settlement' && view.settlement && (
+        <SettlementView token={token} record={view.settlement} studio={view.studio} onUpdated={setView} />
+      )}
       {view.studio && <StudioFooter studio={view.studio} />}
       <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
         列印／存成 PDF

@@ -1,0 +1,55 @@
+package domain
+
+import "testing"
+
+func TestSettlementAddsChangesToDiscountedQuote(t *testing.T) {
+	quote := SettlementQuote{Version: 2, Subtotal: 520000, Discount: 20000, Total: 500000}
+	changes := []SettlementChange{
+		{Number: 1, Title: "追加層板", Total: 30000},
+		{Number: 2, Title: "取消壁紙", Total: -12000},
+		{Number: 3, Title: "追加插座", Total: 4500},
+	}
+	milestones := []SettlementPayment{
+		{Name: "開工", Amount: 200000, PaidAmount: 200000, PaidOn: "2026-10-01", ReceiptNo: "AB-1"},
+		{Name: "完工", Amount: 297500, PaidAmount: 290000, PaidOn: "2026-11-30"},
+		{Name: "尾款", Amount: 0},
+		{Name: "保固金", Amount: 25000, RetentionMonths: 12},
+	}
+	fees := []SettlementPayment{
+		{Name: "丈量費", Amount: 3000, PaidAmount: 3000, PaidOn: "2026-09-01"},
+		{Name: "設計費", Amount: 60000},
+	}
+	s := NewSettlement(quote, changes, milestones, fees)
+	if s.AddedTotal != 34500 || s.DeductedTotal != -12000 || s.ContractTotal != 522500 {
+		t.Fatalf("added/deducted/contract = %d/%d/%d", s.AddedTotal, s.DeductedTotal, s.ContractTotal)
+	}
+	if s.PaidTotal != 490000 || len(s.Payments) != 2 || s.Balance != 32500 {
+		t.Fatalf("paid/payments/balance = %d/%d/%d", s.PaidTotal, len(s.Payments), s.Balance)
+	}
+	if s.RetentionHeld != 25000 || s.DueNow != 7500 || len(s.Retention) != 1 {
+		t.Fatalf("retention/dueNow = %d/%d (%d)", s.RetentionHeld, s.DueNow, len(s.Retention))
+	}
+	if s.DesignFeeTotal != 63000 || s.DesignPaidTotal != 3000 || s.DesignBalance != 60000 {
+		t.Fatalf("design fees = %d/%d/%d", s.DesignFeeTotal, s.DesignPaidTotal, s.DesignBalance)
+	}
+}
+
+func TestSettlementRetentionNeverExceedsBalance(t *testing.T) {
+	s := NewSettlement(SettlementQuote{Total: 100000}, nil, []SettlementPayment{
+		{Name: "全款", Amount: 95000, PaidAmount: 98000, PaidOn: "2026-11-01"},
+		{Name: "保固金", Amount: 5000, RetentionMonths: 6},
+	}, nil)
+	if s.Balance != 2000 || s.RetentionHeld != 2000 || s.DueNow != 0 {
+		t.Fatalf("balance/retention/dueNow = %d/%d/%d", s.Balance, s.RetentionHeld, s.DueNow)
+	}
+	over := NewSettlement(SettlementQuote{Total: 100000}, nil, []SettlementPayment{
+		{Name: "全款", Amount: 100000, PaidAmount: 101000, PaidOn: "2026-11-01"},
+		{Name: "保固金", Amount: 5000, RetentionMonths: 6},
+	}, nil)
+	if over.Balance != -1000 || over.RetentionHeld != 0 || over.DueNow != -1000 {
+		t.Fatalf("overpaid balance/retention/dueNow = %d/%d/%d", over.Balance, over.RetentionHeld, over.DueNow)
+	}
+	if over.Changes == nil || over.DesignFees == nil {
+		t.Fatal("lists must not be nil")
+	}
+}
