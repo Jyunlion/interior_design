@@ -88,6 +88,7 @@ type shareView struct {
 	Document    *store.CaseDocument     `json:"document,omitempty"`
 	Meeting     *store.MeetingNote      `json:"meeting,omitempty"`
 	Crew        *shareCrew              `json:"crew,omitempty"`
+	Settlement  *store.SettlementRecord `json:"settlement,omitempty"`
 }
 
 type shareCrew struct {
@@ -209,7 +210,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return shareView{}, err
 	}
 	studio = studio.ForClients()
-	if link.Kind != store.SharePayment {
+	if link.Kind != store.SharePayment && link.Kind != store.ShareSettlement {
 		studio = studio.WithoutBankAccount()
 	}
 	if !studio.IsEmpty() {
@@ -257,6 +258,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareCrew:
 		view.Case.ClientName = ""
 		view.Crew, err = a.buildCrew(ctx, link)
+		return view, err
+	case store.ShareSettlement:
+		record, err := a.store.GetSettlement(ctx, link.TargetID)
+		view.Settlement = shareSettlement(record)
 		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
@@ -433,6 +438,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		_, err = a.store.ConfirmMeeting(r.Context(), link.TargetID, by)
 	case store.ShareCrew:
 		_, err = a.store.ConfirmCrewAssignment(r.Context(), link.TargetID, by)
+	case store.ShareSettlement:
+		err = a.store.ConfirmSettlement(r.Context(), link.TargetID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return

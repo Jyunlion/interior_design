@@ -175,6 +175,10 @@ var messages = map[string]string{
 
 	"expense paid date must be YYYY-MM-DD":      "請選擇付款日",
 	"expense paid date cannot be in the future": "付款日不能晚於今天",
+
+	"settlement needs a confirmed quote":       "業主確認報價後才能產生結算單",
+	"settlement is already confirmed":          "業主已確認這份結算單",
+	"settlement has changed since it was sent": "結算單內容已更新，請等設計師傳新版連結後再確認",
 }
 
 func translate(err error, fallback string) string {
