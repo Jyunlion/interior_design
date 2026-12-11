@@ -24,6 +24,7 @@ const crew: ShareCrew = {
     { trade: '水電', startsOn: '2026-12-10', endsOn: '2026-12-12', status: 'done', previous: true },
     { trade: '油漆', startsOn: '2026-12-21', endsOn: '2026-12-23', status: 'confirmed', previous: false },
   ],
+  work: { hasConfirmedQuote: false, items: [] },
 }
 
 function neighbor(status: CrewNeighbor['status']): CrewNeighbor {
