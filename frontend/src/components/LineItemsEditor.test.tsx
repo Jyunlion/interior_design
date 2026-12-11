@@ -74,4 +74,58 @@ describe('LineItemsEditor', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('合計').textContent).toContain('NT$ 8,800')
   })
+
+  it('adds a whole bundle, dropping the untouched blank row and noting refreshed prices', async () => {
+    const bundle = {
+      id: 7,
+      name: '浴室翻新',
+      total: 21500,
+      updatedAt: '2026-12-11T00:00:00Z',
+      items: [
+        { trade: '拆除', name: '浴室拆除', unit: '式', quantityMilli: 1000, unitPrice: 18000, brandModel: '', note: '' },
+        { trade: '泥作', name: '壁磚', unit: '坪', quantityMilli: 2000, unitPrice: 1750, brandModel: '', note: '' },
+      ],
+    }
+    const expanded = { items: [bundle.items[0], { ...bundle.items[1], unitPrice: 2000, unitCost: 1500 }], refreshed: 1 }
+    const fetchMock = vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(
+        new Response(JSON.stringify(String(input).endsWith('/items') ? expanded : [bundle]), { headers: { 'Content-Type': 'application/json' } }),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: '加入套組' }))
+    fireEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /浴室翻新/ }))
+    expect(await screen.findByText('已加入「浴室翻新」2 項，其中 1 項單價已更新為項目庫最新價。點項目改數量。')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText(/未命名/)).not.toBeInTheDocument()
+    expect(screen.getByText('合計').textContent).toContain('NT$ 22,000')
+    expect(String(fetchMock.mock.calls[1][0])).toContain('/api/quote-bundles/7/items')
+  })
+
+  it('saves the chosen items as a bundle without deductions', async () => {
+    const named = (trade: string, name: string, deduction = false): DraftItem => ({ ...blankItem(trade), name, unitPrice: '1000', quantity: '2', deduction })
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body))
+      return Promise.resolve(
+        new Response(JSON.stringify({ ...body, id: 3, total: 2000, updatedAt: '2026-12-11T00:00:00Z' }), { status: 201, headers: { 'Content-Type': 'application/json' } }),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Harness initial={[named('拆除', '拆地磚'), named('木作', '天花板'), named('木作', '退掉的櫃子', true)]} />)
+    fireEvent.click(screen.getByRole('button', { name: '存成套組' }))
+    const sheet = within(screen.getByRole('dialog'))
+    expect(sheet.queryByText(/退掉的櫃子/)).not.toBeInTheDocument()
+    expect(sheet.getByText(/減項和沒有名稱的項目不會存（1 項）/)).toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('checkbox', { name: /天花板/ }))
+    fireEvent.change(sheet.getByLabelText('套組名稱'), { target: { value: ' 地坪 ' } })
+    fireEvent.click(sheet.getByRole('button', { name: '存成套組（1 項）' }))
+    expect(await screen.findByText('已存成套組「地坪」（1 項），可在項目庫頁管理。')).toBeInTheDocument()
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain('/api/quote-bundles')
+    expect(JSON.parse(String(init?.body))).toEqual({
+      name: '地坪',
+      items: [{ trade: '拆除', name: '拆地磚', unit: '式', quantityMilli: 2000, unitPrice: 1000, brandModel: '', note: '' }],
+    })
+  })
 })

@@ -1,6 +1,7 @@
 import type { AdvanceBillInput, CatalogInput, CrewAssignmentInput, CrewContactInput, CrewDoneInput, CrewRescheduleInput, ExpenseInput, MeetingInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SiteLogPhraseInput, TodoInput, WarrantyItemInput } from './types.ts'
 import type { ClientErrorInput } from './types.ts'
 import type { ClientRequestInput, ClientRequestReplyInput } from './types.ts'
+import type { QuoteBundleInput, QuoteBundleNameInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
@@ -26,3 +27,5 @@ export const clientErrorInput = only<ClientErrorInput>({ kind: true, message: tr
 export const clientRequestInput = only<ClientRequestInput>({ location: true, description: true, name: true, photoIds: true })
 export const clientRequestReplyInput = only<ClientRequestReplyInput>({ reply: true })
 export const advanceBillInput = only<AdvanceBillInput>({ name: true, expenseIds: true })
+export const quoteBundleInput = only<QuoteBundleInput>({ name: true, items: true })
+export const quoteBundleNameInput = only<QuoteBundleNameInput>({ name: true })

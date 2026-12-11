@@ -941,3 +941,25 @@ export type ShareMoney = {
   paidTotal: number
   remainingTotal: number
 }
+
+export type QuoteBundleInput = {
+  name: string
+  items: LineItem[]
+}
+
+export type QuoteBundleNameInput = {
+  name: string
+}
+
+export type QuoteBundle = {
+  id: number
+  name: string
+  items: LineItem[]
+  total: number
+  updatedAt: string
+}
+
+export type QuoteBundleItems = {
+  items: LineItem[]
+  refreshed: number
+}

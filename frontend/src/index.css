@@ -2368,3 +2368,43 @@ details > summary {
   align-items: center;
   gap: 6px;
 }
+
+.sheet__header--title {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.bundle-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 14px;
+}
+
+.bundle-detail__items {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bundle-detail__items li {
+  display: flex;
+  flex-direction: column;
+}
+
+.bundle-detail__rename {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.bundle-detail__rename .field {
+  flex: 1;
+}
