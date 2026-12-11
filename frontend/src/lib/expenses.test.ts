@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/types.ts'
-import { budgetByTrade, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee } from './expenses.ts'
+import { budgetByTrade, crewGreeting, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
@@ -71,6 +71,7 @@ describe('grossMargin', () => {
       amount,
       spentOn: '2026-12-03',
       paidOn: '',
+      note: '',
     })
     const groups = payablesByPayee([payable(1, '阿明', '王宅', 30000), payable(2, '建材行', '王宅', 10000), payable(3, '阿明', '林宅', 20000)])
     expect(groups.map((g) => [g.payee, g.total, g.items.length])).toEqual([
@@ -78,7 +79,7 @@ describe('grossMargin', () => {
       ['建材行', 10000, 1],
     ])
     expect(payableMessage(groups[0])).toBe(
-      '阿明您好，目前還沒付給您的款項整理如下：\n・王宅 水電 12/3（四） NT$ 30,000\n・林宅 水電 12/3（四） NT$ 20,000\n合計 NT$ 50,000，確認沒問題我再安排匯款，謝謝！',
+      '阿明師傅您好，目前還沒付給您的款項整理如下：\n・王宅 水電 12/3（四） NT$ 30,000\n・林宅 水電 12/3（四） NT$ 20,000\n合計 NT$ 50,000，確認沒問題我再安排匯款，謝謝！',
     )
   })
 
@@ -91,6 +92,7 @@ describe('grossMargin', () => {
     amount,
     spentOn,
     paidOn,
+    note: '',
   })
 
   it('groups paid expenses into payouts per payee and day, newest first', () => {
@@ -106,7 +108,7 @@ describe('grossMargin', () => {
       ['阿明', '2026-11-25', 9000, 1],
     ])
     expect(paymentNotice(batches[0])).toBe(
-      '阿明您好，以下款項已於 12/11 匯出，共 NT$ 45,000：\n・王宅 水電 NT$ 30,000（12/1）\n・林宅 水電 NT$ 15,000（12/5）\n請查收，謝謝！',
+      '阿明師傅您好，以下款項已於 12/11 匯出，共 NT$ 45,000：\n・王宅 水電 NT$ 30,000（12/1）\n・林宅 水電 NT$ 15,000（12/5）\n請查收，謝謝！',
     )
   })
 
@@ -117,7 +119,7 @@ describe('grossMargin', () => {
     expect(batch.items.every((item) => item.paidOn === '2026-12-11')).toBe(true)
     const lines = paymentNotice(batch).split('\n')
     expect(lines).toHaveLength(11)
-    expect(lines[0]).toBe('阿明您好，以下款項已於 12/11 匯出，共 NT$ 10,000：')
+    expect(lines[0]).toBe('阿明師傅您好，以下款項已於 12/11 匯出，共 NT$ 10,000：')
     expect(lines[8]).toBe('・案8 水電 NT$ 1,000（12/1）')
     expect(lines[9]).toBe('…等 10 筆')
   })
@@ -138,6 +140,44 @@ describe('grossMargin', () => {
       advanceId: null,
       createdAt: '2026-12-01T00:00:00Z',
     })
-    expect(paymentNotice(paidBatchOf([payable], '2026-12-11'))).toBe('阿明您好，以下款項已於 12/11 匯出，共 NT$ 5,000：\n・王宅 NT$ 5,000（12/1）\n請查收，謝謝！')
+    expect(paymentNotice(paidBatchOf([payable], '2026-12-11'))).toBe('阿明師傅您好，以下款項已於 12/11 匯出，共 NT$ 5,000：\n・王宅 NT$ 5,000（12/1）\n請查收，謝謝！')
+  })
+
+  it('greets crews as 師傅 unless the name already says so or is a shop', () => {
+    expect(crewGreeting('水電阿明')).toBe('水電阿明師傅您好')
+    expect(crewGreeting('阿明師傅')).toBe('阿明師傅您好')
+    expect(crewGreeting('冠軍建材行')).toBe('冠軍建材行您好')
+    expect(crewGreeting('大同工程有限公司')).toBe('大同工程有限公司您好')
+    expect(crewGreeting('阿明 0912')).toBe('您好')
+    expect(crewGreeting('阿明(水電)')).toBe('您好')
+    expect(crewGreeting('  ')).toBe('您好')
+  })
+
+  it('tells same-day lines apart by their note', () => {
+    const item = (expenseId: number, note: string, amount: number): Payable => ({
+      expenseId,
+      caseId: 1,
+      caseName: '林公館',
+      payee: '阿明',
+      trade: '水電',
+      amount,
+      spentOn: '2026-12-11',
+      paidOn: '',
+      note,
+    })
+    const dues = payablesByPayee([item(1, '廚房插座移位', 12000), item(2, '浴室抽風機管線重拉，另含主臥\n配電箱更換與測試', 8000)])[0]
+    expect(payableMessage(dues)).toBe(
+      '阿明師傅您好，目前還沒付給您的款項整理如下：\n・林公館 水電 廚房插座移位 12/11（五） NT$ 12,000\n・林公館 水電 浴室抽風機管線重拉，另含主臥 配電箱更換… 12/11（五） NT$ 8,000\n合計 NT$ 20,000，確認沒問題我再安排匯款，謝謝！',
+    )
+    expect(paymentNotice(paidBatchOf(dues.items, '2026-12-12'))).toBe(
+      '阿明師傅您好，以下款項已於 12/12 匯出，共 NT$ 20,000：\n・林公館 水電 廚房插座移位 NT$ 12,000（12/11）\n・林公館 水電 浴室抽風機管線重拉，另含主臥 配電箱更換… NT$ 8,000（12/11）\n請查收，謝謝！',
+    )
+  })
+
+  it('accepts paid dates up to today only', () => {
+    expect(validPaidOn('2026-12-10', '2026-12-11')).toBe(true)
+    expect(validPaidOn('2026-12-11', '2026-12-11')).toBe(true)
+    expect(validPaidOn('2026-12-12', '2026-12-11')).toBe(false)
+    expect(validPaidOn('', '2026-12-11')).toBe(false)
   })
 })

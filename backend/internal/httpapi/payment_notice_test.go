@@ -26,7 +26,7 @@ func TestRecentlyPaidExpensesForPaymentNotice(t *testing.T) {
 	add(home, store.ExpenseInput{SpentOn: "2026-10-01", Payee: "阿明", Amount: 9000, Paid: true, PaidOn: "2026-11-10"})
 	add(home, store.ExpenseInput{SpentOn: "2026-11-20", Payee: "建材行", Amount: 7000, Paid: true, PaidOn: "2026-11-11"})
 
-	tc.do(http.MethodPost, "/api/expenses/paid", markExpensesPaidRequest{IDs: []int64{first.ID, second.ID}}, http.StatusOK, nil)
+	tc.do(http.MethodPost, "/api/expenses/paid", store.MarkExpensesPaidInput{IDs: []int64{first.ID, second.ID}}, http.StatusOK, nil)
 
 	var overview store.ReceivablesOverview
 	tc.do(http.MethodGet, "/api/receivables", nil, http.StatusOK, &overview)

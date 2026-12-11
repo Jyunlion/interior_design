@@ -46,3 +46,5 @@ export const paymentInput = only<PaymentInput>({ paidAmount: true, paidOn: true,
 export const paymentRecordUpdateInput = only<PaymentRecordUpdateInput>({ method: true, accountLast5: true, receiptNo: true })
 export const crewStatementReplyInput = only<CrewStatementReplyInput>({ status: true, note: true, name: true })
 import type { CrewStatementReplyInput } from './types.ts'
+import type { MarkExpensesPaidInput } from './types.ts'
+export const markExpensesPaidInput = only<MarkExpensesPaidInput>({ ids: true, paidOn: true })

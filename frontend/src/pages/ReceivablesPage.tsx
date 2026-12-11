@@ -6,10 +6,11 @@ import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PaidOnField from '../components/PaidOnField.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
+import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
@@ -116,9 +117,10 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
   )
 }
 
-function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise<void> }) {
+function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: (paidOn: string) => Promise<void> }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [paidOn, setPaidOn] = useState(todayInTaipei)
 
   if (confirming) {
     return (
@@ -126,6 +128,7 @@ function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise
         <p>
           確定已付給{dues.payee}共 <Money amount={dues.total} />（{dues.items.length} 筆）？
         </p>
+        <PaidOnField value={paidOn} onChange={setPaidOn} />
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" onClick={() => setConfirming(false)}>
             取消
@@ -133,10 +136,10 @@ function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise
           <button
             type="button"
             className="button button--primary"
-            disabled={busy}
+            disabled={busy || !validPaidOn(paidOn)}
             onClick={async () => {
               setBusy(true)
-              await onPaid()
+              await onPaid(paidOn)
               setBusy(false)
               setConfirming(false)
             }}
@@ -152,7 +155,14 @@ function PayeeActions({ dues, onPaid }: { dues: PayeeDues; onPaid: () => Promise
       <a className="button button--line button--small" href={lineShareUrl(payableMessage(dues))} target="_blank" rel="noreferrer">
         傳對帳明細給{dues.payee}
       </a>
-      <button type="button" className="button button--secondary button--small" onClick={() => setConfirming(true)}>
+      <button
+        type="button"
+        className="button button--secondary button--small"
+        onClick={() => {
+          setPaidOn(todayInTaipei())
+          setConfirming(true)
+        }}
+      >
         全部標記已付
       </button>
     </div>
@@ -216,11 +226,11 @@ function ReceivablesPage() {
 
   useEffect(load, [load])
 
-  async function markPaid(dues: PayeeDues) {
+  async function markPaid(dues: PayeeDues, paidOn: string) {
     try {
-      await api.markExpensesPaid(dues.items.map((item) => item.expenseId))
+      await api.markExpensesPaid({ ids: dues.items.map((item) => item.expenseId), paidOn })
       setError('')
-      setJustPaid(paidBatchOf(dues.items, todayInTaipei()))
+      setJustPaid(paidBatchOf(dues.items, paidOn))
       load()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -374,7 +384,7 @@ function ReceivablesPage() {
                       </li>
                     ))}
                   </ul>
-                  <PayeeActions dues={dues} onPaid={() => markPaid(dues)} />
+                  <PayeeActions dues={dues} onPaid={(paidOn) => markPaid(dues, paidOn)} />
                 </div>
               ))}
             </section>
