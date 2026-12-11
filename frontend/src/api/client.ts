@@ -349,6 +349,8 @@ export const api = {
 
 export const fullExportUrl = '/api/export'
 
+export const latestAutoBackupUrl = '/api/backups/latest'
+
 export function ledgerExportUrl(month: string): string {
   return `/api/ledger.csv?month=${encodeURIComponent(month)}`
 }

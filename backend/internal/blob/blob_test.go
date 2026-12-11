@@ -42,6 +42,25 @@ func TestDir(t *testing.T) {
 	exercise(t, dir)
 }
 
+func TestDirCreatesNestedFolders(t *testing.T) {
+	ctx := context.Background()
+	dir, err := NewDir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dir.Put(ctx, "backups/one.json.gz", "application/gzip", []byte("backup")); err != nil {
+		t.Fatalf("put nested: %v", err)
+	}
+	reader, size, err := dir.Open(ctx, "backups/one.json.gz")
+	if err != nil || size != int64(len("backup")) {
+		t.Fatalf("open nested: %v size %d", err, size)
+	}
+	_ = reader.Close()
+	if err := dir.Put(ctx, "../escape.txt", "text/plain", []byte("x")); err == nil {
+		t.Fatal("names outside the folder must be refused")
+	}
+}
+
 type fakeGCS struct {
 	mu      sync.Mutex
 	objects map[string][]byte

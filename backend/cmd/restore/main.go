@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,9 +16,9 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-const usage = `用法：restore [--dry-run] <備份檔.json>
+const usage = `用法：restore [--dry-run] <備份檔.json 或 .json.gz>
 
-把「下載全部資料備份」的 JSON 還原到 DATABASE_URL 指定的空白資料庫。
+把「下載全部資料備份」的 JSON（或每日自動備份的 .json.gz）還原到 DATABASE_URL 指定的空白資料庫。
   --dry-run  只檢查不寫入；有 DATABASE_URL 時會在交易內完整試還原後復原
 `
 
@@ -126,14 +128,27 @@ func readBackup(path string) (backupFile, error) {
 		return backupFile{}, err
 	}
 	defer func() { _ = file.Close() }()
+	content, err := backupReader(file)
+	if err != nil {
+		return backupFile{}, fmt.Errorf("%w: %w", errInvalidFile, err)
+	}
 	var backup backupFile
-	if err := json.NewDecoder(file).Decode(&backup); err != nil {
+	if err := json.NewDecoder(content).Decode(&backup); err != nil {
 		return backupFile{}, fmt.Errorf("%w: %w", errInvalidFile, err)
 	}
 	if backup.Tables == nil {
 		return backupFile{}, errLegacyBackup
 	}
 	return backup, nil
+}
+
+func backupReader(file io.Reader) (io.Reader, error) {
+	buffered := bufio.NewReader(file)
+	magic, err := buffered.Peek(2)
+	if err != nil || magic[0] != 0x1f || magic[1] != 0x8b {
+		return buffered, nil
+	}
+	return gzip.NewReader(buffered)
 }
 
 var (
@@ -180,5 +195,5 @@ func printSummary(stdout io.Writer, title string, counts []store.TableCount) {
 		_, _ = fmt.Fprintf(stdout, "  另有 %d 個資料表沒有資料\n", emptyTables)
 	}
 	_, _ = fmt.Fprintf(stdout, "照片與文件檔案本身不在備份內：%d 筆紀錄指向照片儲存空間（PHOTO_BUCKET 或 DATA_DIR/uploads），請另外保留或複製這些檔案。\n", files)
-	_, _ = fmt.Fprintf(stdout, "未備份的資料表：%s（登入狀態與登入失敗紀錄，還原後重新登入即可）\n", strings.Join(store.BackupExcludedTables(), "、"))
+	_, _ = fmt.Fprintf(stdout, "未備份的資料表：%s（登入狀態、登入失敗紀錄與自動備份清單，還原後重新登入即可）\n", strings.Join(store.BackupExcludedTables(), "、"))
 }

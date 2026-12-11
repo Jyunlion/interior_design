@@ -61,6 +61,7 @@ func NewRouter(cfg Config) http.Handler {
 		a.registerDesigner(mux)
 		a.registerShare(mux)
 		a.registerLineChat(mux)
+		a.registerAutoBackup(mux)
 	}
 	if cfg.StaticDir != "" {
 		mux.Handle("/", spaHandler(cfg.StaticDir))

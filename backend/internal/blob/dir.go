@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 )
 
 type Dir struct {
@@ -26,6 +27,11 @@ func (d *Dir) Put(_ context.Context, name, _ string, data []byte) error {
 		return fmt.Errorf("open blob dir: %w", err)
 	}
 	defer func() { _ = root.Close() }()
+	if parent := path.Dir(name); parent != "." {
+		if err := root.MkdirAll(parent, 0o750); err != nil {
+			return fmt.Errorf("create blob folder: %w", err)
+		}
+	}
 	file, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("create blob: %w", err)
