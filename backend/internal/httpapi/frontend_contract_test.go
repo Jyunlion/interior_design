@@ -14,21 +14,23 @@ import (
 )
 
 var frontendInputTypes = map[string]any{
-	"CatalogInput":        store.CatalogInput{},
-	"PunchItemInput":      store.PunchItemInput{},
-	"SelectionInput":      store.SelectionInput{},
-	"ExpenseInput":        store.ExpenseInput{},
-	"CrewAssignmentInput": store.CrewAssignmentInput{},
-	"TodoInput":           store.TodoInput{},
-	"RepairInput":         store.RepairInput{},
-	"MeetingInput":        store.MeetingInput{},
-	"CrewDoneInput":       store.CrewDoneInput{},
-	"SiteLogPhraseInput":  store.SiteLogPhraseInput{},
-	"CrewRescheduleInput": store.CrewRescheduleInput{},
-	"RetentionInput":      store.RetentionInput{},
-	"CrewContactInput":    store.CrewContactInput{},
-	"WarrantyItemInput":   store.WarrantyItemInput{},
-	"ClientErrorInput":    ClientErrorInput{},
+	"CatalogInput":            store.CatalogInput{},
+	"PunchItemInput":          store.PunchItemInput{},
+	"SelectionInput":          store.SelectionInput{},
+	"ExpenseInput":            store.ExpenseInput{},
+	"CrewAssignmentInput":     store.CrewAssignmentInput{},
+	"TodoInput":               store.TodoInput{},
+	"RepairInput":             store.RepairInput{},
+	"MeetingInput":            store.MeetingInput{},
+	"CrewDoneInput":           store.CrewDoneInput{},
+	"SiteLogPhraseInput":      store.SiteLogPhraseInput{},
+	"CrewRescheduleInput":     store.CrewRescheduleInput{},
+	"RetentionInput":          store.RetentionInput{},
+	"CrewContactInput":        store.CrewContactInput{},
+	"WarrantyItemInput":       store.WarrantyItemInput{},
+	"ClientErrorInput":        ClientErrorInput{},
+	"ClientRequestInput":      store.ClientRequestInput{},
+	"ClientRequestReplyInput": store.ClientRequestReplyInput{},
 }
 
 var (

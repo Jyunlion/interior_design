@@ -14,6 +14,7 @@ const verbs: Record<ActivityKind, string> = {
   meeting_confirmed: '確認了',
   crew_done: '回報',
   crew_reschedule: '要求',
+  client_request: '提出',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -26,6 +27,7 @@ const tabs: Record<ActivityKind, string> = {
   meeting_confirmed: 'meetings',
   crew_done: 'schedule',
   crew_reschedule: 'schedule',
+  client_request: 'changes',
 }
 
 const shownCount = 5
@@ -56,7 +58,7 @@ function RecentActivity() {
                 <span className={activity.kind === 'change_order_rejected' || activity.kind === 'crew_reschedule' ? 'group__title text-danger' : 'group__title'}>
                   {activity.by} {verbs[activity.kind]} {activity.title}
                 </span>
-                {activity.detail && <span className="muted">{activity.kind === 'crew_done' ? '說明' : '原因'}：{activity.detail}</span>}
+                {activity.detail && <span className="muted">{activity.kind === 'crew_done' || activity.kind === 'client_request' ? '說明' : '原因'}：{activity.detail}</span>}
                 <span className="muted">
                   {activity.caseName}・{formatDateTime(activity.at)}
                 </span>

@@ -165,6 +165,13 @@ var messages = map[string]string{
 	"too many crew contacts":      "通訊錄最多 500 位師傅",
 
 	"month is in the future": "還沒到的月份不能產生月報",
+
+	"client request description is required": "請說明想調整的地方",
+	"client request text is too long":        "說明請在 500 字以內，位置請在 50 字以內",
+	"too many open client requests":          "目前還有很多調整需求尚未回覆，請直接 LINE 聯絡設計師",
+	"client request is already resolved":     "這筆需求已經處理過了",
+	"client request reply is required":       "請填寫給業主的回覆",
+	"client request reply is too long":       "回覆請在 200 字以內",
 }
 
 func translate(err error, fallback string) string {

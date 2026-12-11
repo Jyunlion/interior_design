@@ -8,6 +8,7 @@ import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
 import { runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
+import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
 import DocumentList from './DocumentList.tsx'
 import RepairSection from './RepairSection.tsx'
@@ -30,6 +31,13 @@ function ProgressView({ token, progress, studio, onUpdated }: ProgressViewProps)
   return (
     <section className="stack">
       <ClientTodos todos={progress.todos} />
+      <ClientRequestSection
+        token={token}
+        requests={progress.requests}
+        changeOrders={progress.changeOrders}
+        canRequest={progress.canRequest}
+        onUpdated={onUpdated}
+      />
       {progress.warranty && (
         <WarrantyCard
           warranty={progress.warranty}

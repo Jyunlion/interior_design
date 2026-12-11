@@ -138,7 +138,7 @@ func (s *Store) CreateRepair(ctx context.Context, caseID int64, input RepairInpu
 		if err != nil {
 			return fmt.Errorf("insert repair: %w", err)
 		}
-		if err := attachClientPhotos(ctx, tx, caseID, input.PhotoIDs, id); err != nil {
+		if err := attachUnclaimedClientPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerRepair, id); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -147,21 +147,6 @@ func (s *Store) CreateRepair(ctx context.Context, caseID int64, input RepairInpu
 		return RepairRequest{}, err
 	}
 	return s.GetRepair(ctx, id)
-}
-
-func attachClientPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, repairID int64) error {
-	for _, photoID := range photoIDs {
-		result, err := tx.ExecContext(ctx,
-			`UPDATE photos SET repair_request_id = ? WHERE id = ? AND case_id = ? AND client_upload AND repair_request_id IS NULL`,
-			repairID, photoID, caseID)
-		if err != nil {
-			return fmt.Errorf("attach repair photo: %w", err)
-		}
-		if affected, _ := result.RowsAffected(); affected == 0 {
-			return fmt.Errorf("%w: photo %d does not belong to this case", ErrInvalid, photoID)
-		}
-	}
-	return nil
 }
 
 func (s *Store) SetRepairHandled(ctx context.Context, id int64, handled bool) (RepairRequest, error) {

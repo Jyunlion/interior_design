@@ -50,16 +50,18 @@ const (
 	photoOwnerExpense
 	photoOwnerRepair
 	photoOwnerCrew
+	photoOwnerClientRequest
 )
 
 var photoOwnerColumns = map[photoOwner]string{
-	photoOwnerSiteLog:     "site_log_id",
-	photoOwnerChangeOrder: "change_order_id",
-	photoOwnerPunchItem:   "punch_item_id",
-	photoOwnerSelection:   "selection_id",
-	photoOwnerExpense:     "expense_id",
-	photoOwnerRepair:      "repair_request_id",
-	photoOwnerCrew:        "crew_assignment_id",
+	photoOwnerSiteLog:       "site_log_id",
+	photoOwnerChangeOrder:   "change_order_id",
+	photoOwnerPunchItem:     "punch_item_id",
+	photoOwnerSelection:     "selection_id",
+	photoOwnerExpense:       "expense_id",
+	photoOwnerRepair:        "repair_request_id",
+	photoOwnerCrew:          "crew_assignment_id",
+	photoOwnerClientRequest: "client_request_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -82,7 +84,7 @@ func (s *Store) checkClientPhotoRoom(ctx context.Context, caseID int64) error {
 	since := formatTime(s.Now().Add(-pendingClientWindow))
 	var total, pending int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*), COUNT(*) FILTER (WHERE repair_request_id IS NULL AND created_at > ?) FROM photos WHERE case_id = ? AND client_upload`,
+		`SELECT COUNT(*), COUNT(*) FILTER (WHERE repair_request_id IS NULL AND client_request_id IS NULL AND created_at > ?) FROM photos WHERE case_id = ? AND client_upload`,
 		since, caseID).Scan(&total, &pending)
 	if err != nil {
 		return fmt.Errorf("count client photos: %w", err)
