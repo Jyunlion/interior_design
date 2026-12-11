@@ -414,3 +414,5 @@ BEGIN
 END
 $$;
 CREATE UNIQUE INDEX IF NOT EXISTS site_log_phrases_unique ON site_log_phrases (trade, phrase);
+
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS site_rules TEXT NOT NULL DEFAULT '';

@@ -132,6 +132,7 @@ var messages = map[string]string{
 	"phrase is too long":                                      "常用句最多 60 字、工種最多 20 字",
 	"phrase already exists":                                   "這句常用句已經有了",
 	"too many phrases":                                        "常用句最多 300 句，請先刪掉不用的",
+	"site rules must be at most 1000 characters":              "工地須知請在 1000 字以內",
 }
 
 func translate(err error, fallback string) string {
