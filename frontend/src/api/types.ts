@@ -547,3 +547,12 @@ export type Todo = TodoInput & {
 export type BackupStatus = { lastExportAt: string | null; due: boolean }
 
 export type FinishChange = { id: number; caseId: number; fromOn: string; toOn: string; reason: string; changedAt: string }
+
+export type SiteLogPhraseInput = {
+  trade: string
+  phrase: string
+}
+
+export type SiteLogPhrase = SiteLogPhraseInput & {
+  id: number
+}

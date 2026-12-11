@@ -27,6 +27,16 @@ func Open(t *testing.T) *store.Store {
 
 func OpenWithPhotos(t *testing.T, photos blob.Store) *store.Store {
 	t.Helper()
+	dataStore, err := store.Open(context.Background(), SchemaURL(t), photos)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = dataStore.Close() })
+	return dataStore
+}
+
+func SchemaURL(t *testing.T) string {
+	t.Helper()
 	baseURL := os.Getenv(databaseURLEnv)
 	if baseURL == "" {
 		t.Skipf("%s is not set; skipping PostgreSQL-backed test", databaseURLEnv)
@@ -37,17 +47,11 @@ func OpenWithPhotos(t *testing.T, photos blob.Store) *store.Store {
 		t.Fatalf("open admin connection: %v", err)
 	}
 	t.Cleanup(func() { _ = admin.Close() })
-	ctx := context.Background()
-	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schemaName); err != nil {
+	if _, err := admin.ExecContext(context.Background(), "CREATE SCHEMA "+schemaName); err != nil {
 		t.Fatalf("create schema: %v", err)
 	}
 	t.Cleanup(func() { _, _ = admin.ExecContext(context.Background(), "DROP SCHEMA "+schemaName+" CASCADE") })
-	dataStore, err := store.Open(ctx, withSearchPath(t, baseURL, schemaName), photos)
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(func() { _ = dataStore.Close() })
-	return dataStore
+	return withSearchPath(t, baseURL, schemaName)
 }
 
 func withSearchPath(t *testing.T, rawURL, schemaName string) string {

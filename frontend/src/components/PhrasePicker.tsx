@@ -1,0 +1,159 @@
+import { useEffect, useState, type KeyboardEvent } from 'react'
+import { api, errorMessage } from '../api/client.ts'
+import type { SiteLogPhrase } from '../api/types.ts'
+import { groupPhrases, pickTrade, tradeLabel } from '../lib/phrases.ts'
+import ErrorText from './ErrorText.tsx'
+
+type Props = {
+  preferredTrades: string[]
+  onPick: (phrase: string) => void
+}
+
+function PhrasePicker({ preferredTrades, onPick }: Props) {
+  const [phrases, setPhrases] = useState<SiteLogPhrase[] | null>(null)
+  const [chosenTrade, setChosenTrade] = useState<string | null>(null)
+  const [managing, setManaging] = useState(false)
+  const [newTrade, setNewTrade] = useState('')
+  const [newPhrase, setNewPhrase] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api
+      .listSiteLogPhrases()
+      .then(setPhrases)
+      .catch(() => setPhrases(null))
+  }, [])
+
+  if (phrases === null) {
+    return null
+  }
+  const groups = groupPhrases(phrases)
+  const trade = pickTrade(groups, chosenTrade, preferredTrades)
+  const shown = groups.find((group) => group.trade === trade)?.phrases ?? []
+
+  function startManaging() {
+    setManaging(true)
+    setNewTrade(trade ?? '')
+    setError('')
+  }
+
+  async function addPhrase() {
+    if (busy) {
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const added = await api.createSiteLogPhrase({ trade: newTrade, phrase: newPhrase })
+      setPhrases((current) => [...(current ?? []), added])
+      setChosenTrade(added.trade)
+      setNewTrade(added.trade)
+      setNewPhrase('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removePhrase(phrase: SiteLogPhrase) {
+    setError('')
+    try {
+      await api.deleteSiteLogPhrase(phrase.id)
+      setPhrases((current) => (current ?? []).filter((candidate) => candidate.id !== phrase.id))
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  function addOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      void addPhrase()
+    }
+  }
+
+  return (
+    <section className="phrases stack" aria-label="常用句">
+      <div className="phrases__head">
+        <span className="hint">{managing ? '管理常用句：點 × 刪除，或在下面新增' : '常用句，點一下加到內容：'}</span>
+        <button type="button" className="button button--quiet button--small" onClick={() => (managing ? setManaging(false) : startManaging())}>
+          {managing ? '完成' : '管理'}
+        </button>
+      </div>
+      {groups.length > 0 && (
+        <div className="phrases__trades" role="group" aria-label="常用句工種">
+          {groups.map((group) => (
+            <button
+              key={group.trade}
+              type="button"
+              className={`chip-link${group.trade === trade ? ' chip-link--active' : ''}`}
+              aria-pressed={group.trade === trade}
+              onClick={() => {
+                setChosenTrade(group.trade)
+                setNewTrade(group.trade)
+              }}
+            >
+              {tradeLabel(group.trade)}
+            </button>
+          ))}
+        </div>
+      )}
+      {groups.length === 0 && !managing && <p className="hint">還沒有常用句，按「管理」新增，例如「水電配管完成」。</p>}
+      {shown.length > 0 && (
+        <div className="chip-row">
+          {shown.map((phrase) =>
+            managing ? (
+              <button
+                key={phrase.id}
+                type="button"
+                className="chip-link phrases__remove"
+                aria-label={`刪除常用句：${phrase.phrase}`}
+                onClick={() => void removePhrase(phrase)}
+              >
+                {phrase.phrase} <span aria-hidden="true">×</span>
+              </button>
+            ) : (
+              <button key={phrase.id} type="button" className="chip-link" onClick={() => onPick(phrase.phrase)}>
+                ＋ {phrase.phrase}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+      {managing && (
+        <div className="phrases__add">
+          <input
+            className="input phrases__trade-input"
+            list="phrase-trades"
+            aria-label="常用句的工種"
+            placeholder="工種"
+            value={newTrade}
+            onChange={(e) => setNewTrade(e.target.value)}
+            onKeyDown={addOnEnter}
+          />
+          <datalist id="phrase-trades">
+            {groups.filter((group) => group.trade).map((group) => (
+              <option key={group.trade} value={group.trade} />
+            ))}
+          </datalist>
+          <input
+            className="input"
+            aria-label="新增常用句"
+            placeholder="例：冷氣排水管完成"
+            value={newPhrase}
+            onChange={(e) => setNewPhrase(e.target.value)}
+            onKeyDown={addOnEnter}
+          />
+          <button type="button" className="button button--secondary" disabled={busy || !newPhrase.trim()} onClick={() => void addPhrase()}>
+            新增
+          </button>
+        </div>
+      )}
+      <ErrorText message={error} />
+    </section>
+  )
+}
+
+export default PhrasePicker

@@ -6,9 +6,11 @@ import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
+import PhrasePicker from '../components/PhrasePicker.tsx'
 import { readSiteLogDraft } from '../lib/drafts.ts'
 import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/localDrafts.ts'
+import { appendPhrase } from '../lib/phrases.ts'
 import { addCrewReport, addTradeLine, crewLabel, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
 
 function SiteLogFormPage() {
@@ -177,6 +179,7 @@ function SiteLogFormPage() {
               onChange={(e) => setSummary(e.target.value)}
             />
           </label>
+          <PhrasePicker preferredTrades={crews.map((crew) => crew.trade)} onPick={(phrase) => setSummary((current) => appendPhrase(current, phrase))} />
           <label className="checkbox">
             <input type="checkbox" checked={concealedWork} onChange={(e) => setConcealedWork(e.target.checked)} />
             隱蔽工程（水電配管、防水等封板前）

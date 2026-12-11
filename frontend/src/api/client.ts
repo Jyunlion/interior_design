@@ -42,9 +42,11 @@ import type {
   TodoInput,
   SiteLog,
   SiteLogInput,
+  SiteLogPhrase,
+  SiteLogPhraseInput,
   Studio,
 } from './types.ts'
-import { catalogInput, crewAssignmentInput, crewDoneInput, expenseInput, meetingInput, punchItemInput, repairInput, selectionInput, todoInput } from './inputs.ts'
+import { catalogInput, crewAssignmentInput, crewDoneInput, expenseInput, meetingInput, punchItemInput, repairInput, selectionInput, siteLogPhraseInput, todoInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -144,6 +146,9 @@ export const api = {
   createSiteLog: (caseId: number, input: SiteLogInput) => request<SiteLog>('POST', `/cases/${caseId}/site-logs`, input),
   updateSiteLog: (id: number, input: SiteLogInput) => request<SiteLog>('PUT', `/site-logs/${id}`, input),
   deleteSiteLog: (id: number) => request<void>('DELETE', `/site-logs/${id}`),
+  listSiteLogPhrases: () => request<SiteLogPhrase[]>('GET', '/site-log-phrases'),
+  createSiteLogPhrase: (input: SiteLogPhraseInput) => request<SiteLogPhrase>('POST', '/site-log-phrases', siteLogPhraseInput(input)),
+  deleteSiteLogPhrase: (id: number) => request<void>('DELETE', `/site-log-phrases/${id}`),
   listRepairs: (caseId: number) => request<RepairRequest[]>('GET', `/cases/${caseId}/repairs`),
   setRepairHandled: (id: number, handled: boolean) => request<RepairRequest>('POST', `/repairs/${id}/${handled ? 'handled' : 'reopen'}`),
   uploadPhoto: (caseId: number, file: File) => {
