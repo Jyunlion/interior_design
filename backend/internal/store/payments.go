@@ -17,18 +17,19 @@ type MilestoneInput struct {
 }
 
 type PaymentMilestone struct {
-	ID          int64                `json:"id"`
-	CaseID      int64                `json:"caseId"`
-	Position    int64                `json:"position"`
-	Name        string               `json:"name"`
-	Amount      int64                `json:"amount"`
-	RequestedAt *time.Time           `json:"requestedAt"`
-	PaidAt      *time.Time           `json:"paidAt"`
-	PaidAmount  int64                `json:"paidAmount"`
-	ReceiptNo   string               `json:"receiptNo"`
-	Status      domain.PaymentStatus `json:"status"`
-	ShareToken  string               `json:"shareToken"`
-	Adjustments []PaymentAdjustment  `json:"adjustments"`
+	ID             int64                `json:"id"`
+	CaseID         int64                `json:"caseId"`
+	Position       int64                `json:"position"`
+	Name           string               `json:"name"`
+	Amount         int64                `json:"amount"`
+	RequestedAt    *time.Time           `json:"requestedAt"`
+	PaidAt         *time.Time           `json:"paidAt"`
+	PaidRecordedAt *time.Time           `json:"paidRecordedAt"`
+	PaidAmount     int64                `json:"paidAmount"`
+	ReceiptNo      string               `json:"receiptNo"`
+	Status         domain.PaymentStatus `json:"status"`
+	ShareToken     string               `json:"shareToken"`
+	Adjustments    []PaymentAdjustment  `json:"adjustments"`
 }
 
 type MilestoneKind string
@@ -48,7 +49,7 @@ func (s *Store) ListDesignFees(ctx context.Context, caseID int64) ([]PaymentMile
 
 func (s *Store) listMilestones(ctx context.Context, caseID int64, kind MilestoneKind) ([]PaymentMilestone, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no
+		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no, paid_recorded_at
 		 FROM payment_milestones WHERE case_id = ? AND kind = ? ORDER BY position`, caseID, kind)
 	if err != nil {
 		return nil, fmt.Errorf("list payments: %w", err)
@@ -84,20 +85,21 @@ func (s *Store) listMilestones(ctx context.Context, caseID int64, kind Milestone
 
 func scanMilestone(row interface{ Scan(...any) error }) (PaymentMilestone, error) {
 	var milestone PaymentMilestone
-	var requestedAt, paidAt sql.NullString
+	var requestedAt, paidAt, paidRecordedAt sql.NullString
 	err := row.Scan(&milestone.ID, &milestone.CaseID, &milestone.Position, &milestone.Name, &milestone.Amount,
-		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo)
+		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo, &paidRecordedAt)
 	if err != nil {
 		return PaymentMilestone{}, notFoundIfNoRows(err)
 	}
 	milestone.RequestedAt = parseTime(requestedAt)
 	milestone.PaidAt = parseTime(paidAt)
+	milestone.PaidRecordedAt = parseTime(paidRecordedAt)
 	return milestone, nil
 }
 
 func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, error) {
 	row := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no FROM payment_milestones WHERE id = ?`, id)
+		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no, paid_recorded_at FROM payment_milestones WHERE id = ?`, id)
 	milestone, err := scanMilestone(row)
 	if err != nil {
 		return PaymentMilestone{}, err
@@ -269,8 +271,8 @@ func (s *Store) MarkPaid(ctx context.Context, id int64, paidAmount int64, paidOn
 			requestedAt = sql.NullString{String: formatTime(paidDate), Valid: true}
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE payment_milestones SET paid_at = ?, paid_amount = ?, receipt_no = ?, requested_at = COALESCE(requested_at, ?) WHERE id = ?`,
-			formatTime(paidDate), paidAmount, receiptNo, requestedAt, id)
+			`UPDATE payment_milestones SET paid_at = ?, paid_amount = ?, receipt_no = ?, requested_at = COALESCE(requested_at, ?), paid_recorded_at = ? WHERE id = ?`,
+			formatTime(paidDate), paidAmount, receiptNo, requestedAt, now, id)
 		if err != nil {
 			return fmt.Errorf("mark paid: %w", err)
 		}

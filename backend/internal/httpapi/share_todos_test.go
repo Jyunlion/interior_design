@@ -129,3 +129,40 @@ func TestProgressListsClientTodos(t *testing.T) {
 		t.Fatalf("todos after everything is done: %+v", todos)
 	}
 }
+
+func TestDesignerSeesClientTodos(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	var c store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "週報待辦"}, http.StatusCreated, &c)
+	path := fmt.Sprintf("/api/cases/%d/client-todos", c.ID)
+	tc.anonymous().do(http.MethodGet, path, nil, http.StatusUnauthorized, nil)
+	tc.do(http.MethodGet, "/api/cases/999999/client-todos", nil, http.StatusNotFound, nil)
+	var todos []clientTodo
+	tc.do(http.MethodGet, path, nil, http.StatusOK, &todos)
+	if todos == nil || len(todos) != 0 {
+		t.Fatalf("new case todos: %+v", todos)
+	}
+
+	var order store.ChangeOrder
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", c.ID), map[string]any{
+		"title": "追加插座", "replyDays": 3, "items": []map[string]any{item("水電", "插座", "個", 2000, 1500)},
+	}, http.StatusCreated, &order)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", c.ID), map[string]any{
+		"title": "還在估價", "items": []map[string]any{item("木作", "層板", "式", 1000, 8000)},
+	}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	milestones := tc.setMilestones(c.ID, 300000, 200000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", milestones[0].ID), nil, http.StatusOK, nil)
+
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", c.ID), nil, http.StatusOK, &progress)
+	tc.do(http.MethodGet, path, nil, http.StatusOK, &todos)
+	want := "change_order|#1 追加插座|3000|2026-12-04|false|0|true\npayment|第 1 期|300000|2026-12-08|false|0|true"
+	if got := todoSummary(todos); got != want {
+		t.Fatalf("designer todos:\n%s\nwant:\n%s", got, want)
+	}
+	if got := todoSummary(tc.progressTodos(progress.Token)); got != want {
+		t.Fatalf("progress todos differ from designer todos:\n%s", got)
+	}
+}

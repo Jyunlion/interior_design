@@ -7,9 +7,9 @@ import (
 )
 
 func (a *api) registerCrewShare(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/share/{token}/crew-photos", a.uploadCrewPhoto)
-	mux.HandleFunc("POST /api/share/{token}/done", a.reportCrewDone)
-	mux.HandleFunc("POST /api/share/{token}/reschedule", a.requestCrewReschedule)
+	mux.HandleFunc("POST /api/share/{token}/crew-photos", a.limitShareWrite(a.uploadCrewPhoto))
+	mux.HandleFunc("POST /api/share/{token}/done", a.limitShareWrite(a.reportCrewDone))
+	mux.HandleFunc("POST /api/share/{token}/reschedule", a.limitShareWrite(a.requestCrewReschedule))
 }
 
 func (a *api) crewAssignment(w http.ResponseWriter, r *http.Request) (store.ShareLink, store.CrewAssignment, bool) {
@@ -41,7 +41,9 @@ func (a *api) uploadCrewPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = file.Close() }()
+	a.shareUploads.Lock()
 	photo, err := a.store.SaveCrewPhoto(r.Context(), assignment, header.Header.Get("Content-Type"), file)
+	a.shareUploads.Unlock()
 	if err != nil {
 		writeStoreError(w, err)
 		return
