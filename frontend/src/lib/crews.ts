@@ -1,4 +1,5 @@
 import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactAssignment, CrewContactInput } from '../api/types.ts'
+import { crewGreeting } from './greeting.ts'
 import { formatDay, formatDayRange } from './schedule.ts'
 
 export function findCrew(crews: Crew[], name: string, trade: string): Crew | undefined {
@@ -188,7 +189,9 @@ export function contactFromAssignment(input: Pick<CrewAssignmentInput, 'crewName
 export type PayeeOption = { value: string; label: string }
 
 export function payeeOptions(contacts: CrewContact[], pastPayees: string[]): PayeeOption[] {
-  const directory = contacts.map((contact) => ({ value: contact.name, label: ['師傅通訊錄', contact.trades.join('、')].filter(Boolean).join('・') }))
+  const named = contacts.map((contact) => ({ value: contact.name, label: ['師傅通訊錄', contact.trades.join('、')].filter(Boolean).join('・') }))
+  const aliased = contacts.flatMap((contact) => contact.aliases.map((alias) => ({ value: alias, label: `${contact.name}的別名` })))
+  const directory = [...named, ...aliased]
   const listed = new Set(directory.map((option) => option.value))
   return [...directory, ...pastPayees.filter((payee) => !listed.has(payee)).map((payee) => ({ value: payee, label: '' }))]
 }
@@ -202,8 +205,23 @@ export function payeeTrade(contacts: CrewContact[], payee: string, currentTrade:
 
 export function crewStatementMessage(name: string, link: string): string {
   return [
-    `${name}您好，這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：`,
+    `${crewGreeting(name, '師傅您好')}，這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：`,
     link,
     '有對不上的地方再跟我說，謝謝！',
   ].join('\n')
+}
+
+export type PayeeMatch = { contact: CrewContact; payee: string }
+
+const minMatchChars = 2
+
+export function payeeContactMatch(contacts: CrewContact[], payee: string): PayeeMatch | undefined {
+  const typed = payee.trim()
+  if (Array.from(typed).length < minMatchChars || contactForPayee(contacts, typed)) {
+    return undefined
+  }
+  const similar = contacts.filter((contact) =>
+    contactNames(contact).some((name) => Array.from(name).length >= minMatchChars && (name.includes(typed) || typed.includes(name))),
+  )
+  return similar.length === 1 ? { contact: similar[0], payee: typed } : undefined
 }

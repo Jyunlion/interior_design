@@ -21,6 +21,7 @@ import {
   mergeCrews,
   missingFromDirectory,
   parseTrades,
+  payeeContactMatch,
   payeeOptions,
   payeeTrade,
   pastDay,
@@ -174,8 +175,21 @@ describe('crew directory links', () => {
     expect(payeeOptions(directory, ['阿明', '小林'])).toEqual([
       { value: '小林', label: '師傅通訊錄・木作、油漆' },
       { value: '冠軍建材', label: '師傅通訊錄' },
+      { value: '木作小林', label: '小林的別名' },
       { value: '阿明', label: '' },
     ])
+  })
+
+  it('suggests the one contact whose name or alias overlaps the typed payee', () => {
+    const contacts: CrewContact[] = [...directory, { id: 5, name: '阿明', trades: ['水電'], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
+    expect(payeeContactMatch(contacts, ' 水電阿明 ')).toEqual({ contact: contacts[2], payee: '水電阿明' })
+    expect(payeeContactMatch(contacts, '冠軍')?.contact.name).toBe('冠軍建材')
+    expect(payeeContactMatch(contacts, '木作小林師傅')?.contact.name).toBe('小林')
+    expect(payeeContactMatch(contacts, '阿明')).toBeUndefined()
+    expect(payeeContactMatch(contacts, '木作小林')).toBeUndefined()
+    expect(payeeContactMatch(contacts, '明')).toBeUndefined()
+    expect(payeeContactMatch(contacts, '大同油漆')).toBeUndefined()
+    expect(payeeContactMatch([...contacts, { ...contacts[2], id: 6, name: '水電阿明哥' }], '水電阿明')).toBeUndefined()
   })
 
   it('fills the expense trade from the directory only when it is empty', () => {
@@ -189,7 +203,8 @@ describe('crew directory links', () => {
 describe('crewStatementMessage', () => {
   it('greets the crew and puts the link on its own line', () => {
     expect(crewStatementMessage('阿明', 'https://example.test/s/abc')).toBe(
-      '阿明您好，這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：\nhttps://example.test/s/abc\n有對不上的地方再跟我說，謝謝！',
+      '阿明師傅您好，這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：\nhttps://example.test/s/abc\n有對不上的地方再跟我說，謝謝！',
     )
+    expect(crewStatementMessage('冠軍建材行', 'L').startsWith('冠軍建材行您好，')).toBe(true)
   })
 })
