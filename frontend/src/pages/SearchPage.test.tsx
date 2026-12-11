@@ -15,12 +15,12 @@ const found: SearchResults = {
     {
       kind: 'site_log',
       more: false,
-      hits: [{ id: 5, caseId: 2, caseName: '王公館', archived: true, title: '2026-11-20', snippet: '發現主臥浴室漏水', date: '2026-11-20', parentId: 0, version: 0, status: '' }],
+      hits: [{ id: 5, caseId: 2, caseName: '王公館', archived: true, title: '2026-11-20', snippet: '發現主臥浴室漏水', date: '2026-11-20', parentId: 0, version: 0, status: '', amount: 0 }],
     },
     {
       kind: 'crew',
       more: true,
-      hits: [{ id: 9, caseId: 0, caseName: '', archived: false, title: '陳師傅', snippet: '專修浴室漏水', date: '2026-12-01', parentId: 0, version: 0, status: '' }],
+      hits: [{ id: 9, caseId: 0, caseName: '', archived: false, title: '陳師傅', snippet: '專修浴室漏水', date: '2026-12-01', parentId: 0, version: 0, status: '', amount: 0 }],
     },
   ],
 }
@@ -90,12 +90,12 @@ describe('SearchPage', () => {
         {
           kind: 'quote_item',
           more: false,
-          hits: [{ id: 31, caseId: 2, caseName: '王公館', archived: false, title: '陽台防水', snippet: '外牆滲水處理', date: '2026-11-02', parentId: 12, version: 2, status: 'confirmed' }],
+          hits: [{ id: 31, caseId: 2, caseName: '王公館', archived: false, title: '陽台防水', snippet: '外牆滲水處理', date: '2026-11-02', parentId: 12, version: 2, status: 'confirmed', amount: 0 }],
         },
         {
           kind: 'selection',
           more: false,
-          hits: [{ id: 40, caseId: 2, caseName: '王公館', archived: false, title: '客浴 壁磚', snippet: '防漏水收邊', date: '2026-11-03', parentId: 0, version: 0, status: 'draft' }],
+          hits: [{ id: 40, caseId: 2, caseName: '王公館', archived: false, title: '客浴 壁磚', snippet: '防漏水收邊', date: '2026-11-03', parentId: 0, version: 0, status: 'draft', amount: 0 }],
         },
       ],
     }
@@ -115,5 +115,30 @@ describe('SearchPage', () => {
     const selectionLink = within(selections).getByRole('link')
     expect(selectionLink).toHaveAttribute('href', '/cases/2?tab=selections')
     expect(within(selectionLink).getByText(/待確認/)).toBeInTheDocument()
+  })
+
+  it('lists expenses with their case, date and amount and opens the expenses tab', async () => {
+    const expenses: SearchResults = {
+      terms: ['林小姐', '阿明'],
+      synonyms: [],
+      groups: [
+        {
+          kind: 'expense',
+          more: false,
+          hits: [{ id: 51, caseId: 4, caseName: '林公館', archived: false, title: '王大明', snippet: '水電', date: '2026-12-03', parentId: 0, version: 0, status: '', amount: 12000 }],
+        },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(expenses))))
+    render(
+      <MemoryRouter initialEntries={['/search?q=林小姐 阿明']}>
+        <SearchPage />
+      </MemoryRouter>,
+    )
+    const group = await screen.findByRole('region', { name: '支出' })
+    const link = within(group).getByRole('link')
+    expect(link).toHaveAttribute('href', '/cases/4?tab=expenses')
+    expect(within(link).getByText('王大明')).toBeInTheDocument()
+    expect(within(link).getByText('林公館・2026-12-03・NT$ 12,000')).toBeInTheDocument()
   })
 })

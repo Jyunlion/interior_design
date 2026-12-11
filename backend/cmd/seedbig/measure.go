@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -120,6 +121,8 @@ func benchPaths(caseID, quoteID int64, progressToken, calendarToken string) []st
 		"/api/reports/monthly?month=" + month,
 		"/api/cash-flow?days=60",
 		"/api/search?q=" + "水電",
+		"/api/search?q=" + url.QueryEscape("王12先生 水電"),
+		"/api/search?q=" + url.QueryEscape("師傅3"),
 		"/api/schedule?from=" + time.Now().AddDate(0, 0, -7).Format(time.DateOnly) + "&to=" + time.Now().AddDate(0, 0, 35).Format(time.DateOnly),
 		"/api/calendar/" + calendarToken + ".ics",
 		"/api/export",
