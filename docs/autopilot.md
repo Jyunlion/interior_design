@@ -303,7 +303,7 @@
 | 2026-12-11 | #98 收款記發票／收據號碼 | [#122](https://github.com/Jyunlion/interior_design/pull/122) | 已合併 |
 
 ## 需要你處理
-- 2026-12-11 GitHub Actions 本月已用約 1,801／2,000 分鐘（2027/1/1 重置）。省用量的 CI 改動放在分支 `ci/reduce-actions-minutes`，還沒開 PR（開 PR 會再跑一次 CI）；下次開發時先合併它。下一批待做：#99 業主進度連結「待您處理」、#100 已收款一鍵傳收據。
+- 2026-12-11 GitHub Actions 本月已用約 1,801／2,000 分鐘（2027/1/1 重置）。已改成功能 PR 不跑 CI、只有發布 PR 跑完整 CI（見 AGENTS.md Project rules）。下一批待做：#99 業主進度連結「待您處理」、#100 已收款一鍵傳收據。
 - 發布到 `main` 後，正式站第一次打開首頁會出現「資料還沒備份過」的提醒，下載一次備份就會消失。
 - `develop` 在發布 PR #19 合併後被自動刪除：私人 repo 在 GitHub Free 方案下 ruleset 不會執行（API 回「Upgrade to GitHub Pro」），所以 protect-develop、protect-main（含必要檢查）都沒有作用。已改成發布 PR 從暫時的 `release/<日期>` 分支開（PR #22）。若要真正保護 `main`，需升級 GitHub Pro 或改用舊版 Branch protection rules（同樣需要 Pro），屬付費決定，請你自行評估。
 
