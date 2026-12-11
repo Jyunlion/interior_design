@@ -5,11 +5,15 @@ import BankAccount from '../BankAccount.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
+import TransferReport from './TransferReport.tsx'
 import { formatDate, formatMoney } from '../../lib/format.ts'
-import { paymentDueText, paymentShortfall } from '../../lib/payments.ts'
+import { paymentDueText, paymentShortfall, transferReportedText } from '../../lib/payments.ts'
 
-function PaymentView({ payment, caseInfo, studio }: { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio }) {
-  const dueText = paymentDueText(payment)
+type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void }
+
+function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentViewProps) {
+  const reported = (payment.transferReports ?? []).length > 0
+  const dueText = reported ? '' : paymentDueText(payment)
   const shortfall = paymentShortfall(payment)
   const partlyPaid = payment.status !== 'paid' && payment.paidAmount > 0
   const badge = partlyPaid ? 'partial' : payment.status === 'overdue' ? 'requested' : payment.status
@@ -18,7 +22,7 @@ function PaymentView({ payment, caseInfo, studio }: { payment: PaymentMilestone;
       <div className="card stack">
         <div className="row">
           <strong>{payment.name}</strong>
-          <StatusBadge status={badge} />
+          <StatusBadge status={badge} label={badge === 'requested' ? '待付款' : undefined} />
         </div>
         <p className="share-page__amount">
           <Money amount={payment.amount} />
@@ -36,11 +40,17 @@ function PaymentView({ payment, caseInfo, studio }: { payment: PaymentMilestone;
             已收到您 {formatMoney(payment.paidAmount)}，謝謝您！本期尚待付款 {formatMoney(shortfall)}。
           </p>
         )}
+        {(payment.transferReports ?? []).map((report) => (
+          <p key={report.id} className="notice">
+            {transferReportedText(report)}
+          </p>
+        ))}
         {dueText && <p className={payment.status === 'overdue' ? 'notice notice--warning' : 'notice'}>{dueText}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
       </div>
       {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
       {payment.status !== 'paid' && <BankAccount studio={studio} />}
+      {token && onUpdated && <TransferReport token={token} payment={payment} onUpdated={onUpdated} />}
     </section>
   )
 }

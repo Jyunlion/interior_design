@@ -2584,3 +2584,10 @@ html {
   list-style: none;
   font-size: 0.875rem;
 }
+
+.transfer-report {
+  padding: 0.75rem;
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-control);
+  background: var(--tape-soft);
+}

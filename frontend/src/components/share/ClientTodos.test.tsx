@@ -32,6 +32,12 @@ describe('ClientTodos', () => {
     expect(within(section).getByText('確認會議紀錄').closest('a')).toBeNull()
     expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
   })
+  it('shows a reported transfer as waiting for the designer instead of a deadline', () => {
+    render(<ClientTodos todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-08', overdue: false, token: 'p1', transferReported: true }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveTextContent('已回報匯款，等待設計師確認')
+    expect(link).not.toHaveTextContent('付款期限')
+  })
   it('links an issued settlement to its confirmation page', () => {
     render(<ClientTodos todos={[{ kind: 'settlement', title: '結算單 第 1 版', amount: 40000, overdue: false, token: 'st1' }]} />)
     const link = screen.getByRole('link')

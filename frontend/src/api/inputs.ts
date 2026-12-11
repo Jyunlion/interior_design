@@ -5,6 +5,7 @@ import type { QuoteBundleInput, QuoteBundleNameInput } from './types.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import type { CareGuideInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
+import type { TransferReportInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
@@ -36,3 +37,4 @@ export const milestoneTriggerInput = only<MilestoneTriggerInput>({ kind: true, t
 export const careGuideInput = only<CareGuideInput>({ trade: true, tips: true })
 export const crewLeftoverInput = only<CrewLeftoverInput>({ name: true, note: true, photoIds: true, itemKeys: true })
 export const crewUnfinishedResolveInput = only<CrewUnfinishedResolveInput>({ itemKeys: true })
+export const transferReportInput = only<TransferReportInput>({ amount: true, transferredOn: true, accountLast5: true, note: true })

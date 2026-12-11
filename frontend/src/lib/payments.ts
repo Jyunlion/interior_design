@@ -1,4 +1,4 @@
-import type { Case, MilestonePayment, PaymentMilestone } from '../api/types.ts'
+import type { Case, MilestonePayment, PaymentMilestone, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatDate, formatMoney } from './format.ts'
 import { formatDay } from './schedule.ts'
@@ -12,7 +12,7 @@ export function paymentDueText(milestone: Pick<PaymentMilestone, 'status' | 'due
     return ''
   }
   return milestone.status === 'overdue'
-    ? `付款期限為 ${formatDay(milestone.dueOn)}，若已匯款請告知設計師，謝謝您`
+    ? `付款期限為 ${formatDay(milestone.dueOn)}，若已匯款請按「我已匯款」告訴設計師，謝謝您`
     : `請於 ${formatDay(milestone.dueOn)}前付款`
 }
 
@@ -64,4 +64,25 @@ export function receiptMessage(caseData: Pick<Case, 'name' | 'clientName'>, mile
   const shortfall = paymentShortfall(milestone)
   const rest = shortfall > 0 ? `本期尚待付款 ${formatMoney(shortfall)}，` : ''
   return `${greeting}，${received}，謝謝您！${rest}收款收據${number}請看連結：`
+}
+
+export function monthDayInTaipei(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric' }).formatToParts(new Date(iso))
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? '')
+  return `${part('month')}/${part('day')}`
+}
+
+export function transferReportedText(report: Pick<TransferReport, 'amount' | 'reportedAt'>): string {
+  return `您已於 ${monthDayInTaipei(report.reportedAt)} 回報匯款 ${formatMoney(report.amount)}，設計師確認後會傳收據給您`
+}
+
+export function transferReportSummary(report: TransferReport): string {
+  const last5 = report.accountLast5 ? `（末五碼 ${report.accountLast5}）` : ''
+  return `${report.reportedBy} ${monthDayInTaipei(report.reportedAt)} 回報已匯款 ${formatMoney(report.amount)}${last5}`
+}
+
+export function suggestedTransferAmount(milestone: Pick<PaymentMilestone, 'amount' | 'paidAmount' | 'status' | 'transferReports'>): number {
+  const shortfall = paymentShortfall(milestone)
+  const reported = (milestone.transferReports ?? []).reduce((sum, report) => sum + report.amount, 0)
+  return shortfall - reported > 0 ? shortfall - reported : shortfall
 }

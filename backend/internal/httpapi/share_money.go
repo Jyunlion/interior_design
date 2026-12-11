@@ -20,6 +20,8 @@ type shareMoneyLine struct {
 	RetentionDueOn string               `json:"retentionDueOn,omitempty"`
 	RetentionDue   bool                 `json:"retentionDue,omitempty"`
 	Token          string               `json:"token,omitempty"`
+
+	TransferReported bool `json:"transferReported,omitempty"`
 }
 
 type shareMoneySection struct {
@@ -115,6 +117,7 @@ func moneyLines(milestones []store.PaymentMilestone) []shareMoneyLine {
 		case domain.PaymentRequested, domain.PaymentPartial, domain.PaymentOverdue:
 			line.DueOn = paymentDueOn(milestone)
 			line.Token = milestone.ShareToken
+			line.TransferReported = len(milestone.TransferReports) > 0
 			if milestone.PaidAmount > 0 {
 				line.PaidAmount = milestone.PaidAmount
 				line.PaidOn = lastPaidOn(milestone)

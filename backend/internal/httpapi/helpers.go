@@ -221,6 +221,17 @@ var messages = map[string]string{
 	"care guide has at most 8 tips":                  "每個工種的保養須知最多 8 行",
 	"care guide trade is duplicated":                 "保養須知的工種重複了",
 	"at most 20 care guides":                         "保養須知最多 20 個工種",
+
+	"transfer date must be YYYY-MM-DD":               "請選擇匯款日期",
+	"transfer date cannot be in the future":          "匯款日期不能晚於今天",
+	"transfer date is too old":                       "匯款日期超過一年，請確認日期",
+	"account last 5 digits must be 5 digits":         "帳號末五碼請填 5 位數字",
+	"transfer note is too long":                      "備註請在 200 字以內",
+	"transfer amount must not exceed the amount due": "匯款金額請填 1 元到本期尚待付款的金額",
+	"payment is not awaiting a transfer":             "這筆款項目前不需要付款",
+	"too many pending transfer reports":              "您已回報 3 筆匯款，請等設計師確認後再回報",
+	"transfer report is already handled":             "這筆匯款回報已經處理過了",
+	"client has reported a transfer":                 "業主已回報匯款，請先確認收款或刪除回報後再撤回",
 }
 
 func translate(err error, fallback string) string {

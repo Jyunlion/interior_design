@@ -403,7 +403,7 @@ describe('PaymentsTab payment requests', () => {
             milestones = next
           }
           const id = Number(url.split('/payments/')[1]?.split('/')[0])
-          return Promise.resolve(jsonResponse(milestones.find((m) => m.id === id)))
+          return Promise.resolve(jsonResponse(milestones.find((m) => m.id === id) ?? milestones[0]))
         }
         return Promise.resolve(jsonResponse({ milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: [] }))
       }),
@@ -475,6 +475,53 @@ describe('PaymentsTab payment requests', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定折讓' }))
     expect(await screen.findByText('差額 NT$ 4,920 已折讓不再收')).toBeInTheDocument()
     expect(calls).toContain('POST /api/payments/21/waive-shortfall')
+  })
+
+  it('confirms a client transfer report through the prefilled payment form or dismisses it', async () => {
+    const report = { id: 7, amount: 30000, transferredOn: '2026-12-09', accountLast5: '12345', note: '用太太的帳戶', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z' }
+    const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', transferReports: [report] }
+    const bodies: string[] = []
+    const calls = stubMilestones([requested], (_method, url, milestones) => {
+      if (url.endsWith('/transfer-reports/7/record')) {
+        return milestones.map((m) => ({
+          ...m, status: 'paid', paidAt: '2026-12-09T00:00:00Z', paidAmount: 30000, transferReports: [],
+          payments: [{ id: 1, paidOn: '2026-12-09', amount: 30000, receiptNo: '', accountLast5: '12345' }],
+        }))
+      }
+      return null
+    })
+    const fetchMock = vi.mocked(fetch)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('王小姐 12/10 回報已匯款 NT$ 30,000（末五碼 12345）')).toBeInTheDocument()
+    expect(screen.getByText(/用太太的帳戶/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
+    expect((screen.getByLabelText('收款金額') as HTMLInputElement).value).toBe('30000')
+    expect((screen.getByLabelText('收款日期') as HTMLInputElement).value).toBe('2026-12-09')
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
+    fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/transfer-reports/7/record'))
+    for (const [input, init] of fetchMock.mock.calls) {
+      if (String(input).endsWith('/record')) {
+        bodies.push(String(init?.body))
+      }
+    }
+    expect(JSON.parse(bodies[0])).toEqual({ paidAmount: 30000, paidOn: '2026-12-09', receiptNo: '' })
+    expect(calls).not.toContain('POST /api/payments/21/paid')
+  })
+
+  it('dismisses a wrong transfer report', async () => {
+    const report = { id: 8, amount: 5000, transferredOn: '2026-12-09', accountLast5: '', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z' }
+    const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', transferReports: [report] }
+    const calls = stubMilestones([requested], (_method, url, milestones) =>
+      url.endsWith('/transfer-reports/8/dismiss') ? milestones.map((m) => ({ ...m, transferReports: [] })) : null,
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '回報有誤，刪除' }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/transfer-reports/8/dismiss'))
   })
 
   it('notes an overpayment on a paid milestone', async () => {

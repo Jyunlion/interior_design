@@ -17,8 +17,8 @@ const labels: Record<string, string> = {
   replied: '設計師已回覆',
 }
 
-function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge badge--${status}`}>{labels[status] ?? status}</span>
+function StatusBadge({ status, label }: { status: string; label?: string }) {
+  return <span className={`badge badge--${status}`}>{label ?? labels[status] ?? status}</span>
 }
 
 export default StatusBadge

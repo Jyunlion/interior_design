@@ -20,6 +20,7 @@ const (
 	ActivityCrewReschedule      ActivityKind = "crew_reschedule"
 	ActivityCrewLeftoverDone    ActivityKind = "crew_leftover_done"
 	ActivityClientRequest       ActivityKind = "client_request"
+	ActivityTransferReported    ActivityKind = "transfer_reported"
 )
 
 type Activity struct {
@@ -90,6 +91,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          cr.requester, cr.created_at, cr.description, cr.id
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, m.name || ' NT$ ' || to_char(r.amount, 'FM999,999,999,990') ||
+		          CASE WHEN r.account_last5 = '' THEN '' ELSE '（末五碼 ' || r.account_last5 || '）' END,
+		          r.reported_by, r.reported_at, r.note, m.id
+		   FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id JOIN cases c ON c.id = m.case_id
+		   WHERE r.reported_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -103,6 +110,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewLeftoverDone, since,
 		ActivityCrewReschedule, since,
 		ActivityClientRequest, since,
+		ActivityTransferReported, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

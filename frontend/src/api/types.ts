@@ -146,7 +146,24 @@ export type ChangeOrderInput = {
 
 export type PaymentStatus = 'pending' | 'requested' | 'partial' | 'overdue' | 'paid'
 
-export type MilestonePayment = { id: number; paidOn: string; amount: number; receiptNo: string }
+export type MilestonePayment = { id: number; paidOn: string; amount: number; receiptNo: string; accountLast5?: string }
+
+export type TransferReport = {
+  id: number
+  amount: number
+  transferredOn: string
+  accountLast5: string
+  note: string
+  reportedBy: string
+  reportedAt: string
+}
+
+export type TransferReportInput = {
+  amount: number
+  transferredOn: string
+  accountLast5: string
+  note: string
+}
 
 export type PaymentMilestone = {
   id: number
@@ -172,6 +189,7 @@ export type PaymentMilestone = {
   kind?: MilestoneKind
   advanceItems?: AdvanceItem[]
   trigger?: MilestoneTrigger
+  transferReports?: TransferReport[]
 }
 
 export type BillingTriggerKind = '' | 'trade_done' | 'accepted'
@@ -338,6 +356,7 @@ export type ClientTodo = {
   overdue: boolean
   count?: number
   token?: string
+  transferReported?: boolean
 }
 
 export type CaseClientTodo = ClientTodo & {
@@ -621,7 +640,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported'
 
 export type Activity = {
   kind: ActivityKind
@@ -988,6 +1007,7 @@ export type ShareMoneyLine = {
   retentionDueOn?: string
   retentionDue?: boolean
   token?: string
+  transferReported?: boolean
 }
 
 export type ShareMoneySection = {

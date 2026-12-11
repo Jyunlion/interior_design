@@ -33,7 +33,7 @@ function detail(todo: ClientTodo): string {
 }
 
 function TodoBody({ todo }: { todo: ClientTodo }) {
-  const due = dueText(todo)
+  const due = todo.transferReported ? '' : dueText(todo)
   return (
     <>
       <span className="group__main">
@@ -45,6 +45,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
             {todo.overdue && '・已逾期'}
           </span>
         )}
+        {todo.transferReported && <span className="muted">已回報匯款，等待設計師確認</span>}
         {!todo.token && <span className="muted">請向設計師索取連結</span>}
       </span>
       <span className="group__aside">
