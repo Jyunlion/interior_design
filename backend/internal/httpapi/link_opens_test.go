@@ -33,6 +33,7 @@ func TestClientOpensAreRecordedButDesignerPreviewsAreNot(t *testing.T) {
 
 	client := tc.anonymous()
 	client.do(http.MethodGet, "/api/share/"+quote.ShareToken, nil, http.StatusOK, nil)
+	*tc.clock = tc.clock.Add(store.LinkVisitWindow)
 	client.do(http.MethodGet, "/api/share/"+quote.ShareToken, nil, http.StatusOK, nil)
 	client.do(http.MethodGet, linkOpensPath, nil, http.StatusUnauthorized, nil)
 	tc.do(http.MethodGet, linkOpensPath, nil, http.StatusOK, &opens)
