@@ -1,0 +1,112 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CrewContact, CrewContactDetail } from '../api/types.ts'
+import CrewContactPage from './CrewContactPage.tsx'
+import CrewsPage from './CrewsPage.tsx'
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+const ming: CrewContact = { id: 1, name: '阿明', trades: ['水電', '冷氣'], phone: '0912-345-678', lineId: 'aming', note: '週日不接', lastWorkedOn: '2026-12-11', caseCount: 2 }
+const chen: CrewContact = { id: 2, name: '陳師傅', trades: [], phone: '', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }
+
+describe('CrewsPage', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('groups crews by trade with call and LINE actions, and imports from the schedule', async () => {
+    const requests: string[] = []
+    let contacts: CrewContact[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(`${init?.method ?? 'GET'} ${String(input)}`)
+        if (String(input).endsWith('/import')) {
+          contacts = [ming, chen]
+          return Promise.resolve(jsonResponse({ imported: 2 }))
+        }
+        return Promise.resolve(jsonResponse(contacts))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <CrewsPage />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/通訊錄還是空的/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '從排程匯入' }))
+    expect(await screen.findByText('已從排程匯入 2 位師傅')).toBeInTheDocument()
+    expect(requests).toContain('POST /api/crew-contacts/import')
+
+    const plumbing = await screen.findByRole('region', { name: '水電' })
+    expect(within(plumbing).getByRole('link', { name: '撥打給阿明' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(within(plumbing).getByRole('button', { name: '複製阿明的 LINE ID' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '冷氣' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '未分類' })).getByText('尚未排過工')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('搜尋師傅'), { target: { value: '陳' } })
+    expect(screen.queryByRole('region', { name: '水電' })).toBeNull()
+    expect(screen.getByRole('region', { name: '未分類' })).toBeInTheDocument()
+  })
+
+  it('creates a crew with trades split from one field', async () => {
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse(ming, 201))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <CrewsPage />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增師傅' }))
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '水電、冷氣' } })
+    fireEvent.change(screen.getByLabelText('LINE ID'), { target: { value: 'aming' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入通訊錄' }))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toEqual({ name: '阿明', trades: ['水電', '冷氣'], phone: '', lineId: 'aming', note: '' })
+  })
+})
+
+describe('CrewContactPage', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows past work and money paid to the crew', async () => {
+    const detail: CrewContactDetail = {
+      contact: ming,
+      assignments: [
+        { id: 5, caseId: 8, caseName: '林辦公室', trade: '冷氣', startsOn: '2099-12-11', endsOn: '2099-12-11', doneAt: null },
+        { id: 4, caseId: 7, caseName: '王宅', trade: '水電', startsOn: '2026-11-01', endsOn: '2026-11-03', doneAt: '2026-11-03T09:00:00Z' },
+      ],
+      payments: [{ caseId: 7, caseName: '王宅', paid: 30000, unpaid: 5000 }],
+      paidTotal: 30000,
+      unpaidTotal: 5000,
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { name: '阿明' })).toBeInTheDocument()
+    expect(screen.getByText('週日不接')).toBeInTheDocument()
+    const history = screen.getByRole('region', { name: '合作過的案件' })
+    expect(within(history).getByText('排程中')).toBeInTheDocument()
+    expect(within(history).getByText('已完工')).toBeInTheDocument()
+    expect(within(history).getByRole('link', { name: /王宅/ })).toHaveAttribute('href', '/cases/7?tab=schedule')
+    const money = screen.getByRole('region', { name: '付給師傅的款項' })
+    expect(within(money).getAllByText('NT$ 30,000').length).toBeGreaterThan(0)
+    expect(within(money).getAllByText('NT$ 5,000').length).toBeGreaterThan(0)
+  })
+})

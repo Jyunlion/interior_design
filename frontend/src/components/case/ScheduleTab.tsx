@@ -1,8 +1,21 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, Crew, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
-import { type Booking, bookingConflicts, bookingRange, conflictNotice, crewAutofill, crewOptions, knownTrades, rescheduleConflictNotice } from '../../lib/crews.ts'
+import type { Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact } from '../../api/types.ts'
+import {
+  type Booking,
+  bookingConflicts,
+  bookingRange,
+  conflictNotice,
+  contactPatch,
+  contactsByTrade,
+  crewAutofill,
+  crewOptions,
+  directoryCrews,
+  knownTrades,
+  mergeCrews,
+  rescheduleConflictNotice,
+} from '../../lib/crews.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply } from '../../lib/schedule.ts'
@@ -16,7 +29,8 @@ function emptyInput(): CrewAssignmentInput {
 
 function ScheduleTab({ caseData }: { caseData: Case }) {
   const [assignments, setAssignments] = useState<CrewAssignment[] | null>(null)
-  const [crews, setCrews] = useState<Crew[]>([])
+  const [pastCrews, setPastCrews] = useState<Crew[]>([])
+  const [contacts, setContacts] = useState<CrewContact[]>([])
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseData.id)
 
@@ -27,8 +41,12 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
       .catch((failure) => setError(errorMessage(failure)))
     api
       .listCrews()
-      .then(setCrews)
-      .catch(() => setCrews([]))
+      .then(setPastCrews)
+      .catch(() => setPastCrews([]))
+    api
+      .listCrewContacts()
+      .then(setContacts)
+      .catch(() => setContacts([]))
   }, [caseData.id])
 
   useEffect(load, [load])
@@ -46,11 +64,12 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
   }
 
   const today = todayInTaipei()
+  const crews = mergeCrews(directoryCrews(contacts), pastCrews)
 
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <AssignmentForm crews={crews} submitLabel="加入排程" onSubmit={(input) => run(() => api.createCrewAssignment(caseData.id, input))} />
+      <AssignmentForm crews={crews} contacts={contacts} submitLabel="加入排程" onSubmit={(input) => run(() => api.createCrewAssignment(caseData.id, input))} />
       {assignments?.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
       {assignments && assignments.length > 0 && (
         <ul className="group">
@@ -59,6 +78,7 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
               key={assignment.id}
               assignment={assignment}
               crews={crews}
+              contacts={contacts}
               past={assignment.endsOn < today}
               run={run}
               findOpen={findOpen}
@@ -99,6 +119,7 @@ function useBookingConflicts(booking: Booking, excludeId?: number): CrewAssignme
 
 type FormProps = {
   crews: Crew[]
+  contacts: CrewContact[]
   editingId?: number
   initial?: CrewAssignmentInput
   submitLabel: string
@@ -106,7 +127,7 @@ type FormProps = {
   onCancel?: () => void
 }
 
-function AssignmentForm({ crews, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
   const [busy, setBusy] = useState(false)
@@ -123,8 +144,37 @@ function AssignmentForm({ crews, editingId, initial, submitLabel, onSubmit, onCa
     }
   }
 
+  function pickContact(value: string) {
+    const [id, trade] = value.split('|')
+    const contact = contacts.find((entry) => String(entry.id) === id)
+    if (contact) {
+      set(contactPatch(input, contact, trade ?? ''))
+    }
+  }
+
   return (
     <form className="card stack" onSubmit={handleSubmit}>
+      {contacts.length > 0 ? (
+        <label className="field">
+          <span>從師傅通訊錄選</span>
+          <select className="input" value="" onChange={(e) => pickContact(e.target.value)}>
+            <option value="">選擇師傅，自動填入工種與電話</option>
+            {contactsByTrade(contacts).map((group) => (
+              <optgroup key={group.trade} label={group.trade}>
+                {group.contacts.map((contact) => (
+                  <option key={`${group.trade}-${contact.id}`} value={`${contact.id}|${group.trade}`}>
+                    {[contact.name, contact.phone].filter(Boolean).join('・')}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <Link className="button button--quiet button--small" to="/crews">
+          建立師傅通訊錄，排程時直接選 ›
+        </Link>
+      )}
       <div className="grid-2">
         <label className="field">
           <span>工種</span>
@@ -197,6 +247,7 @@ function AssignmentForm({ crews, editingId, initial, submitLabel, onSubmit, onCa
 type RowProps = {
   assignment: CrewAssignment
   crews: Crew[]
+  contacts: CrewContact[]
   past: boolean
   run: (action: () => Promise<unknown>) => Promise<boolean>
   findOpen: FindOpen
@@ -223,7 +274,7 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
+function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [reply, setReply] = useState<RescheduleReply | null>(null)
@@ -234,6 +285,7 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
       <li className="group__item">
         <AssignmentForm
           crews={crews}
+          contacts={contacts}
           editingId={assignment.id}
           initial={assignment}
           submitLabel="儲存"

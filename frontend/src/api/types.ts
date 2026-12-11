@@ -468,6 +468,45 @@ export type Crew = {
   lastSeen: string
 }
 
+export type CrewContactInput = {
+  name: string
+  trades: string[]
+  phone: string
+  lineId: string
+  note: string
+}
+
+export type CrewContact = CrewContactInput & {
+  id: number
+  lastWorkedOn: string
+  caseCount: number
+}
+
+export type CrewContactAssignment = {
+  id: number
+  caseId: number
+  caseName: string
+  trade: string
+  startsOn: string
+  endsOn: string
+  doneAt: string | null
+}
+
+export type CrewCasePayment = {
+  caseId: number
+  caseName: string
+  paid: number
+  unpaid: number
+}
+
+export type CrewContactDetail = {
+  contact: CrewContact
+  assignments: CrewContactAssignment[]
+  payments: CrewCasePayment[]
+  paidTotal: number
+  unpaidTotal: number
+}
+
 export type CrewAssignment = CrewAssignmentInput & {
   id: number
   caseId: number
