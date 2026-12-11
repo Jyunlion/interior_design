@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CrewAssignment, SiteLog } from '../api/types.ts'
-import { comingUp, logsThisWeek, weeklyReport } from './weeklyReport.ts'
+import type { ClientTodo, CrewAssignment, SiteLog } from '../api/types.ts'
+import { comingUp, logsThisWeek, todoSection, weeklyReport } from './weeklyReport.ts'
 
 const today = '2026-12-10'
 
@@ -9,7 +9,7 @@ function log(id: number, logDate: string, summary: string, concealedWork = false
 }
 
 function assignment(id: number, trade: string, startsOn: string, endsOn: string): CrewAssignment {
-  return { id, caseId: 1, caseName: '王宅', caseAddress: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [] }
+  return { id, caseId: 1, caseName: '王宅', caseAddress: '', siteRules: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule: null }
 }
 
 describe('logsThisWeek', () => {
@@ -61,5 +61,58 @@ describe('weeklyReport', () => {
     expect(report({ finishOn: '2027-02-28' })).toContain('\n\n預計 2027/2/28 完工。\n\n有問題隨時跟我說')
     expect(report({ finishOn: '2026-12-01' })).not.toContain('完工')
     expect(report({ finishOn: '2027-02-28', acceptedAt: '2026-12-09T02:00:00Z' })).not.toContain('完工')
+  })
+})
+
+function todo(kind: ClientTodo['kind'], title: string, extra: Partial<ClientTodo> = {}): ClientTodo {
+  return { kind, title, overdue: false, ...extra }
+}
+
+describe('todoSection', () => {
+  it('words each kind of open item for the client', () => {
+    const todos = [
+      todo('quote', '報價單 第 2 版', { amount: 500000 }),
+      todo('change_order', '#2 追加插座', { amount: 3000, dueOn: '2026-12-15' }),
+      todo('payment', '第 2 期', { amount: 300000, dueOn: '2026-12-08', overdue: true }),
+      todo('selections', '選材確認', { count: 2 }),
+      todo('meeting', '2026-12-01 廚房討論'),
+    ]
+    expect(todoSection(todos)).toEqual([
+      '待您處理（5 項）：',
+      '・報價單 第 2 版 NT$ 500,000，請確認',
+      '・變更單 #2 追加插座，請於 12/15（二）前回覆',
+      '・第 2 期 NT$ 300,000（付款期限 12/8（二）已過）',
+      '・選材確認（2 項待選）',
+      '・會議紀錄 2026-12-01 廚房討論，請確認',
+    ])
+  })
+
+  it('caps the list and counts the rest', () => {
+    const todos = [1, 2, 3, 4, 5, 6].map((n) => todo('design_fee', `設計費第 ${n} 期`, { amount: 10000 }))
+    const lines = todoSection(todos)
+    expect(lines).toHaveLength(6)
+    expect(lines[0]).toBe('待您處理（6 項）：')
+    expect(lines[4]).toBe('・設計費第 4 期 NT$ 10,000')
+    expect(lines[5]).toBe('・…等 6 項')
+    expect(todoSection([todo('acceptance', '完工驗收簽名')])).toEqual(['待您處理（1 項）：', '・完工驗收簽名'])
+    expect(todoSection([todo('settlement', '結算單 第 2 版', { amount: 40000 })])).toEqual(['待您處理（1 項）：', '・結算單 第 2 版 NT$ 40,000，請確認'])
+    expect(todoSection([])).toEqual([])
+  })
+})
+
+describe('weeklyReport with client items', () => {
+  it('lists open items before the sign-off and points to the progress link', () => {
+    const report = weeklyReport({ name: '王宅', clientName: '' }, [], [], today, {
+      todos: [todo('change_order', '#2 追加插座', { dueOn: '2026-12-15' })],
+      progressUrl: 'https://example.com/s/abc',
+    })
+    expect(report).toContain(
+      ['・本週沒有施工', '', '待您處理（1 項）：', '・變更單 #2 追加插座，請於 12/15（二）前回覆', '請點連結查看與確認：https://example.com/s/abc', '', '有問題隨時跟我說，謝謝！'].join('\n'),
+    )
+  })
+
+  it('still shares the progress link when nothing is waiting on the client', () => {
+    const report = weeklyReport({ name: '王宅', clientName: '' }, [], [], today, { todos: [], progressUrl: 'https://example.com/s/abc' })
+    expect(report).toContain('\n\n完整進度與照片：https://example.com/s/abc\n\n有問題')
   })
 })

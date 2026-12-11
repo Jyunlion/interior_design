@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { Activity, ActivityKind } from '../api/types.ts'
 import { formatDateTime } from '../lib/format.ts'
+import NextTradeNotify from './NextTradeNotify.tsx'
 
 const verbs: Record<ActivityKind, string> = {
   quote_confirmed: '確認了',
@@ -13,6 +14,8 @@ const verbs: Record<ActivityKind, string> = {
   repair_reported: '回報了',
   meeting_confirmed: '確認了',
   crew_done: '回報',
+  crew_reschedule: '要求',
+  client_request: '提出',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -24,6 +27,8 @@ const tabs: Record<ActivityKind, string> = {
   repair_reported: 'punch',
   meeting_confirmed: 'meetings',
   crew_done: 'schedule',
+  crew_reschedule: 'schedule',
+  client_request: 'changes',
 }
 
 const shownCount = 5
@@ -51,10 +56,10 @@ function RecentActivity() {
           <li key={`${activity.kind}-${activity.caseId}-${activity.at}`}>
             <Link className="group__link" to={`/cases/${activity.caseId}?tab=${tabs[activity.kind]}`}>
               <span className="group__main">
-                <span className={activity.kind === 'change_order_rejected' ? 'group__title text-danger' : 'group__title'}>
+                <span className={activity.kind === 'change_order_rejected' || activity.kind === 'crew_reschedule' ? 'group__title text-danger' : 'group__title'}>
                   {activity.by} {verbs[activity.kind]} {activity.title}
                 </span>
-                {activity.detail && <span className="muted">{activity.kind === 'crew_done' ? '說明' : '原因'}：{activity.detail}</span>}
+                {activity.detail && <span className="muted">{activity.kind === 'crew_done' || activity.kind === 'client_request' ? '說明' : '原因'}：{activity.detail}</span>}
                 <span className="muted">
                   {activity.caseName}・{formatDateTime(activity.at)}
                 </span>
@@ -63,6 +68,11 @@ function RecentActivity() {
                 ›
               </span>
             </Link>
+            {activity.nextTrade && (
+              <div className="activity-next">
+                <NextTradeNotify caseName={activity.caseName} notice={activity.nextTrade} />
+              </div>
+            )}
           </li>
         ))}
       </ul>

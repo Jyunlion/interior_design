@@ -1,0 +1,86 @@
+import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
+import { formatDay } from '../../lib/schedule.ts'
+import Money from '../Money.tsx'
+
+const actions: Record<ClientTodoKind, string> = {
+  quote: '確認報價',
+  change_order: '簽核變更單',
+  payment: '工程款請款',
+  design_fee: '設計費請款',
+  advance: '代墊款請款',
+  selections: '確認選材',
+  meeting: '確認會議紀錄',
+  acceptance: '完工驗收簽名',
+  settlement: '確認結算單',
+}
+
+function dueText(todo: ClientTodo): string {
+  if (!todo.dueOn) {
+    return ''
+  }
+  const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
+  return `${label} ${formatDay(todo.dueOn)}`
+}
+
+function detail(todo: ClientTodo): string {
+  if (todo.kind === 'selections') {
+    return `${todo.count ?? 0} 項待選`
+  }
+  if (todo.kind === 'acceptance') {
+    return '缺失都已改善，請確認後簽名'
+  }
+  return todo.title
+}
+
+function TodoBody({ todo }: { todo: ClientTodo }) {
+  const due = dueText(todo)
+  return (
+    <>
+      <span className="group__main">
+        <span className="group__title">{actions[todo.kind]}</span>
+        <span>{detail(todo)}</span>
+        {due && (
+          <span className={todo.overdue ? 'text-danger' : 'muted'}>
+            {due}
+            {todo.overdue && '・已逾期'}
+          </span>
+        )}
+        {!todo.token && <span className="muted">請向設計師索取連結</span>}
+      </span>
+      <span className="group__aside">
+        {todo.amount ? <Money amount={todo.amount} /> : null}
+        {todo.token && <span className="chevron" aria-hidden="true">›</span>}
+      </span>
+    </>
+  )
+}
+
+function ClientTodos({ todos }: { todos: ClientTodo[] }) {
+  if (todos.length === 0) {
+    return null
+  }
+  return (
+    <section className="client-todos" aria-labelledby="client-todos-title">
+      <h2 id="client-todos-title">
+        待您處理 <span className="badge badge--attention">{todos.length}</span>
+      </h2>
+      <ul className="group">
+        {todos.map((todo, index) => (
+          <li key={`${todo.kind}-${todo.token ?? index}`}>
+            {todo.token ? (
+              <a className="group__link" href={`/s/${todo.token}`}>
+                <TodoBody todo={todo} />
+              </a>
+            ) : (
+              <div className="group__link">
+                <TodoBody todo={todo} />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export default ClientTodos

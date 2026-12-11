@@ -1,13 +1,29 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, Crew, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
-import { bookingConflicts, bookingRange, conflictNotice, crewAutofill, crewOptions, knownTrades } from '../../lib/crews.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput } from '../../api/types.ts'
+import {
+  type Booking,
+  bookingConflicts,
+  bookingRange,
+  conflictNotice,
+  contactFromAssignment,
+  contactPatch,
+  contactsByTrade,
+  crewAutofill,
+  crewOptions,
+  directoryCrews,
+  knownTrades,
+  mergeCrews,
+  missingFromDirectory,
+  rescheduleConflictNotice,
+} from '../../lib/crews.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { addDays, crewMessage, formatDayRange } from '../../lib/schedule.ts'
+import { addDays, crewMessage, formatDayRange, rescheduleReply } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import NextTradeNotify from '../NextTradeNotify.tsx'
 import ShareActions from '../ShareActions.tsx'
 
 function emptyInput(): CrewAssignmentInput {
@@ -15,9 +31,11 @@ function emptyInput(): CrewAssignmentInput {
 }
 
 function ScheduleTab({ caseData }: { caseData: Case }) {
-  const [assignments, setAssignments] = useState<CrewAssignment[] | null>(null)
-  const [crews, setCrews] = useState<Crew[]>([])
+  const [assignments, setAssignments] = useState<CaseCrewAssignment[] | null>(null)
+  const [pastCrews, setPastCrews] = useState<Crew[]>([])
+  const [contacts, setContacts] = useState<CrewContact[]>([])
   const [error, setError] = useState('')
+  const [offer, setOffer] = useState<CrewContactInput | null>(null)
   const findOpen = useLinkOpens(caseData.id)
 
   const load = useCallback(() => {
@@ -27,8 +45,12 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
       .catch((failure) => setError(errorMessage(failure)))
     api
       .listCrews()
-      .then(setCrews)
-      .catch(() => setCrews([]))
+      .then(setPastCrews)
+      .catch(() => setPastCrews([]))
+    api
+      .listCrewContacts()
+      .then(setContacts)
+      .catch(() => setContacts([]))
   }, [caseData.id])
 
   useEffect(load, [load])
@@ -45,12 +67,27 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
     }
   }
 
+  async function save(input: CrewAssignmentInput, action: () => Promise<unknown>): Promise<boolean> {
+    const saved = await run(action)
+    if (saved) {
+      setOffer(missingFromDirectory(contacts, input) ? contactFromAssignment(input) : null)
+    }
+    return saved
+  }
+
   const today = todayInTaipei()
+  const crews = mergeCrews(directoryCrews(contacts), pastCrews)
 
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <AssignmentForm crews={crews} submitLabel="加入排程" onSubmit={(input) => run(() => api.createCrewAssignment(caseData.id, input))} />
+      <AssignmentForm
+        crews={crews}
+        contacts={contacts}
+        submitLabel="加入排程"
+        onSubmit={(input) => save(input, () => api.createCrewAssignment(caseData.id, input))}
+      />
+      {offer && <DirectoryOffer key={offer.name} contact={offer} onAdded={load} onDismiss={() => setOffer(null)} />}
       {assignments?.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
       {assignments && assignments.length > 0 && (
         <ul className="group">
@@ -59,8 +96,10 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
               key={assignment.id}
               assignment={assignment}
               crews={crews}
+              contacts={contacts}
               past={assignment.endsOn < today}
               run={run}
+              save={save}
               findOpen={findOpen}
             />
           ))}
@@ -70,9 +109,9 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
   )
 }
 
-function useBookingConflicts(input: CrewAssignmentInput, excludeId?: number): CrewAssignment[] {
+function useBookingConflicts(booking: Booking, excludeId?: number): CrewAssignment[] {
   const [nearby, setNearby] = useState<CrewAssignment[]>([])
-  const { crewName, startsOn, endsOn } = input
+  const { crewName, startsOn, endsOn } = booking
   const range = bookingRange({ crewName, startsOn, endsOn })
   const from = range?.from
   const to = range && range.to > addDays(range.from, 62) ? addDays(range.from, 62) : range?.to
@@ -99,6 +138,7 @@ function useBookingConflicts(input: CrewAssignmentInput, excludeId?: number): Cr
 
 type FormProps = {
   crews: Crew[]
+  contacts: CrewContact[]
   editingId?: number
   initial?: CrewAssignmentInput
   submitLabel: string
@@ -106,7 +146,7 @@ type FormProps = {
   onCancel?: () => void
 }
 
-function AssignmentForm({ crews, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
   const [busy, setBusy] = useState(false)
@@ -123,8 +163,37 @@ function AssignmentForm({ crews, editingId, initial, submitLabel, onSubmit, onCa
     }
   }
 
+  function pickContact(value: string) {
+    const [id, trade] = value.split('|')
+    const contact = contacts.find((entry) => String(entry.id) === id)
+    if (contact) {
+      set(contactPatch(input, contact, trade ?? ''))
+    }
+  }
+
   return (
     <form className="card stack" onSubmit={handleSubmit}>
+      {contacts.length > 0 ? (
+        <label className="field">
+          <span>從師傅通訊錄選</span>
+          <select className="input" value="" onChange={(e) => pickContact(e.target.value)}>
+            <option value="">選擇師傅，自動填入工種與電話</option>
+            {contactsByTrade(contacts).map((group) => (
+              <optgroup key={group.trade} label={group.trade}>
+                {group.contacts.map((contact) => (
+                  <option key={`${group.trade}-${contact.id}`} value={`${contact.id}|${group.trade}`}>
+                    {[contact.name, contact.phone].filter(Boolean).join('・')}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <Link className="button button--quiet button--small" to="/crews">
+          建立師傅通訊錄，排程時直接選 ›
+        </Link>
+      )}
       <div className="grid-2">
         <label className="field">
           <span>工種</span>
@@ -194,11 +263,68 @@ function AssignmentForm({ crews, editingId, initial, submitLabel, onSubmit, onCa
   )
 }
 
+type OfferProps = {
+  contact: CrewContactInput
+  onAdded: () => void
+  onDismiss: () => void
+}
+
+function DirectoryOffer({ contact, onAdded, onDismiss }: OfferProps) {
+  const [added, setAdded] = useState<CrewContact | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function add() {
+    setBusy(true)
+    try {
+      setAdded(await api.createCrewContact(contact))
+      setError('')
+      onAdded()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+    setBusy(false)
+  }
+
+  if (added) {
+    return (
+      <p className="notice notice--action" role="status">
+        <span>已把{added.name}加入師傅通訊錄</span>
+        <Link className="button button--quiet button--small" to={`/crews/${added.id}`}>
+          看資料 ›
+        </Link>
+      </p>
+    )
+  }
+
+  const detail = [contact.trades.join('、'), contact.phone].filter(Boolean).join('・')
+  return (
+    <section className="notice stack" aria-label="加入師傅通訊錄">
+      <p>
+        {contact.name}
+        {detail && <span className="muted">（{detail}）</span>}
+        還不在師傅通訊錄，加進去下次排程、記工資直接選，名字才對得起來。
+      </p>
+      <ErrorText message={error} />
+      <div className="button-row">
+        <button type="button" className="button button--primary button--small" disabled={busy} onClick={add}>
+          加入師傅通訊錄
+        </button>
+        <button type="button" className="button button--quiet button--small" onClick={onDismiss}>
+          不用
+        </button>
+      </div>
+    </section>
+  )
+}
+
 type RowProps = {
-  assignment: CrewAssignment
+  assignment: CaseCrewAssignment
   crews: Crew[]
+  contacts: CrewContact[]
   past: boolean
   run: (action: () => Promise<unknown>) => Promise<boolean>
+  save: (input: CrewAssignmentInput, action: () => Promise<unknown>) => Promise<boolean>
   findOpen: FindOpen
 }
 
@@ -221,9 +347,12 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
   return open ? `${openedLabel(open, '師傅')}，還沒確認進場` : ''
 }
 
-function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
+type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
+
+function AssignmentRow({ assignment, crews, contacts, past, run, save, findOpen }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
+  const [reply, setReply] = useState<RescheduleReply | null>(null)
   const status = crewStatus(assignment, findOpen, past)
 
   if (editing) {
@@ -231,12 +360,13 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
       <li className="group__item">
         <AssignmentForm
           crews={crews}
+          contacts={contacts}
           editingId={assignment.id}
           initial={assignment}
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            const saved = await run(() => api.updateCrewAssignment(assignment.id, input))
+            const saved = await save(input, () => api.updateCrewAssignment(assignment.id, input))
             if (saved) {
               setEditing(false)
             }
@@ -257,6 +387,7 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
+      {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} onResolved={setReply} />}
       {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       {assignment.photoIds.length > 0 && (
@@ -269,7 +400,7 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
         </div>
       )}
       <div className="button-row">
-        {!past && !linkToken && (
+        {!past && !linkToken && !reply && (
           <button
             type="button"
             className="button button--line button--small"
@@ -293,7 +424,16 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
           刪除
         </button>
       </div>
-      {linkToken && (
+      {assignment.nextTrade && <NextTradeNotify caseName={assignment.caseName} notice={assignment.nextTrade} />}
+      {reply && (
+        <ShareActions
+          token={reply.token}
+          title={reply.accepted ? '已改日期，回覆師傅' : '已維持原日期，回覆師傅'}
+          previewLabel="預覽師傅畫面"
+          message={rescheduleReply(reply.assignment, reply.accepted, shareUrl(reply.token))}
+        />
+      )}
+      {linkToken && !reply && (
         <ShareActions
           token={linkToken}
           title="連結已產生，傳給師傅"
@@ -302,6 +442,60 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
         />
       )}
     </li>
+  )
+}
+
+type RescheduleProps = {
+  assignment: CrewAssignment
+  run: RowProps['run']
+  onResolved: (reply: RescheduleReply) => void
+}
+
+function RescheduleRequest({ assignment, run, onResolved }: RescheduleProps) {
+  const [busy, setBusy] = useState(false)
+  const request = assignment.reschedule
+  const conflicts = useBookingConflicts(
+    { crewName: assignment.crewName, startsOn: request?.startsOn ?? '', endsOn: request?.endsOn ?? '' },
+    assignment.id,
+  )
+  if (!request) {
+    return null
+  }
+
+  async function resolve(accept: boolean) {
+    setBusy(true)
+    await run(async () => {
+      const resolved = await api.resolveCrewReschedule(assignment.id, accept)
+      const link = await api.crewAssignmentLink(assignment.id)
+      onResolved({ accepted: accept, assignment: resolved, token: link.token })
+    })
+    setBusy(false)
+  }
+
+  return (
+    <section className="notice notice--warning stack" aria-label="師傅要求改期">
+      <p>
+        <span className="badge badge--overdue">師傅要求改期</span> {request.by} {formatShortDateTime(request.requestedAt)}
+      </p>
+      <p>
+        想改到 <strong>{formatDayRange(request.startsOn, request.endsOn)}</strong>
+      </p>
+      <p className="pre-wrap">原因：{request.reason}</p>
+      {conflicts.length > 0 && (
+        <p className="notice notice--danger" role="alert">
+          {rescheduleConflictNotice(assignment.crewName, conflicts)}
+        </p>
+      )}
+      <div className="button-row">
+        <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => resolve(true)}>
+          改成師傅提的日期
+        </button>
+        <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => resolve(false)}>
+          維持原日期
+        </button>
+      </div>
+      <p className="hint">按下後會產生回覆訊息，一鍵傳 LINE 請師傅再確認。</p>
+    </section>
   )
 }
 

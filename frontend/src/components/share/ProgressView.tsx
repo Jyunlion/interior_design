@@ -1,23 +1,60 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
-import type { ShareView } from '../../api/types.ts'
+import { useState } from 'react'
+import { flushSync } from 'react-dom'
+import type { ShareView, Studio } from '../../api/types.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
-import TapeMeasure from '../TapeMeasure.tsx'
-import { runningTotals, todayInTaipei } from '../../lib/format.ts'
+import { todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
+import ClientRequestSection from './ClientRequestSection.tsx'
+import ClientTodos from './ClientTodos.tsx'
 import DocumentList from './DocumentList.tsx'
+import PaymentOverview from './PaymentOverview.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import WarrantyCard from './WarrantyCard.tsx'
 
-type ProgressViewProps = UpdateProps & { progress: NonNullable<ShareView['progress']> }
+type ProgressViewProps = UpdateProps & {
+  progress: NonNullable<ShareView['progress']>
+  studio?: Studio
+}
 
-function ProgressView({ token, progress, onUpdated }: ProgressViewProps) {
-  const shownStatus = (status: string) => (status === 'overdue' ? 'requested' : status)
+function ProgressView({ token, progress, studio, onUpdated }: ProgressViewProps) {
+  const [reporting, setReporting] = useState(false)
+  const startReport = () => {
+    flushSync(() => setReporting(true))
+    document.getElementById('repair-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
   return (
     <section className="stack">
-      <RepairSection token={token} repairs={progress.repairs} canRepair={progress.canRepair} onUpdated={onUpdated} />
+      <ClientTodos todos={progress.todos} />
+      <ClientRequestSection
+        token={token}
+        requests={progress.requests}
+        changeOrders={progress.changeOrders}
+        canRequest={progress.canRequest}
+        onUpdated={onUpdated}
+      />
+      {progress.warranty && (
+        <WarrantyCard
+          warranty={progress.warranty}
+          trades={progress.schedule.map((item) => item.trade)}
+          studio={studio}
+          canRepair={progress.canRepair}
+          onReport={startReport}
+        />
+      )}
+      <RepairSection
+        token={token}
+        repairs={progress.repairs}
+        canRepair={progress.canRepair}
+        reporting={reporting}
+        promptElsewhere={progress.warranty !== null}
+        onReportingChange={setReporting}
+        onUpdated={onUpdated}
+      />
       {progress.upcoming.length > 0 && (
         <>
           <h2>接下來兩週進場</h2>
@@ -41,44 +78,7 @@ function ProgressView({ token, progress, onUpdated }: ProgressViewProps) {
           <FinishChangeList changes={progress.finishChanges} />
         </>
       )}
-      <h2>付款進度</h2>
-      <TapeMeasure
-        total={progress.summary.contractTotal}
-        filled={progress.summary.paidTotal}
-        label="已付"
-        marks={runningTotals(progress.payments.slice(0, -1).map((payment) => payment.amount))}
-      />
-      <ol className="group timeline">
-        {progress.payments.map((payment) => (
-          <li key={payment.id} className={`timeline__step timeline__step--${payment.status === 'paid' ? 'paid' : 'pending'}`}>
-            <div className="group__item">
-              <div className="row">
-                <span>
-                  {payment.name} <StatusBadge status={shownStatus(payment.status)} />
-                </span>
-                <Money amount={payment.amount} />
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-      {progress.designFees.length > 0 && (
-        <>
-          <h2>設計費</h2>
-          <ul className="group">
-            {progress.designFees.map((fee) => (
-              <li key={fee.id} className="group__item">
-                <div className="row">
-                  <span>
-                    {fee.name} <StatusBadge status={shownStatus(fee.status)} />
-                  </span>
-                  <Money amount={fee.amount} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <PaymentOverview money={progress.money} />
       {progress.changeOrders.length > 0 && (
         <>
           <h2>變更紀錄</h2>

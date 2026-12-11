@@ -1,0 +1,160 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { SearchGroup, SearchHit, SearchResults } from '../api/types.ts'
+import AppNav from '../components/AppNav.tsx'
+import ErrorText from '../components/ErrorText.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import { highlightParts, searchHitPath, searchHitStatus, searchKindLabels } from '../lib/search.ts'
+
+const searchDelayMs = 300
+
+function Highlighted({ text, terms }: { text: string; terms: string[] }) {
+  return (
+    <>
+      {highlightParts(text, terms).map((part, index) => (part.match ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>))}
+    </>
+  )
+}
+
+function hitMeta(group: SearchGroup, hit: SearchHit): string {
+  if (group.kind === 'crew' || group.kind === 'case') {
+    return ''
+  }
+  if (group.kind === 'site_log') {
+    return hit.caseName
+  }
+  if (group.kind === 'quote_item' || group.kind === 'selection') {
+    return [hit.caseName, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
+  }
+  return [hit.caseName, hit.date].filter(Boolean).join('・')
+}
+
+function hitTitle(group: SearchGroup, hit: SearchHit): string {
+  if (hit.title) {
+    return hit.title
+  }
+  return searchKindLabels[group.kind]
+}
+
+function SearchGroupList({ group, terms }: { group: SearchGroup; terms: string[] }) {
+  const label = searchKindLabels[group.kind]
+  return (
+    <section className="stack" aria-label={label}>
+      <h2 className="section-title">
+        {label} <span className="muted">{group.more ? `前 ${group.hits.length} 筆` : `${group.hits.length} 筆`}</span>
+      </h2>
+      <ul className="group search-hits">
+        {group.hits.map((hit) => {
+          const meta = hitMeta(group, hit)
+          return (
+            <li key={hit.id}>
+              <Link className="group__link" to={searchHitPath(group.kind, hit)}>
+                <span className="group__main">
+                  <span className="group__title">
+                    <Highlighted text={hitTitle(group, hit)} terms={terms} />
+                    {hit.archived && <span className="badge search-hits__badge">已封存</span>}
+                  </span>
+                  {hit.snippet && (
+                    <span className="search-hits__snippet">
+                      <Highlighted text={hit.snippet} terms={terms} />
+                    </span>
+                  )}
+                  {meta && (
+                    <span className="muted">
+                      <Highlighted text={meta} terms={terms} />
+                    </span>
+                  )}
+                </span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+      {group.more && <p className="hint">只列出最近 {group.hits.length} 筆，加上更多關鍵字可以縮小範圍。</p>}
+    </section>
+  )
+}
+
+type Answer = { query: string; results: SearchResults | null; error: string }
+
+function SearchPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [query, setQuery] = useState(searchParams.get('q') ?? '')
+  const [answer, setAnswer] = useState<Answer | null>(null)
+  const latest = useRef('')
+  const trimmed = query.trim()
+
+  useEffect(() => {
+    latest.current = trimmed
+    if (!trimmed) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setSearchParams({ q: trimmed }, { replace: true })
+      api
+        .search(trimmed)
+        .then((found) => {
+          if (latest.current === trimmed) {
+            setAnswer({ query: trimmed, results: found, error: '' })
+          }
+        })
+        .catch((failure) => {
+          if (latest.current === trimmed) {
+            setAnswer((previous) => ({ query: trimmed, results: previous?.results ?? null, error: errorMessage(failure) }))
+          }
+        })
+    }, searchDelayMs)
+    return () => window.clearTimeout(timer)
+  }, [trimmed, setSearchParams])
+
+  const loading = trimmed !== '' && answer?.query !== trimmed
+  const results = trimmed ? answer?.results ?? null : null
+  const error = trimmed && answer?.query === trimmed ? answer.error : ''
+
+  function clear() {
+    setQuery('')
+    setSearchParams({}, { replace: true })
+  }
+
+  const synonyms = results?.synonyms ?? []
+  const terms = [...(results?.terms ?? []), ...synonyms]
+  return (
+    <main className="page page--with-bar">
+      <PageHeader title="搜尋" backTo="/" />
+      <div className="search-box">
+        <input
+          className="input"
+          type="search"
+          enterKeyHint="search"
+          aria-label="搜尋所有紀錄"
+          placeholder="例如：浴室 漏水"
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {query && (
+          <button type="button" className="button button--quiet button--small" onClick={clear}>
+            清除
+          </button>
+        )}
+      </div>
+      <ErrorText message={error} />
+      {trimmed && synonyms.length > 0 && <p className="hint">也找了：{synonyms.join('、')}</p>}
+      {!trimmed && <p className="hint">搜尋所有案件的施工日誌、報價項目、變更單、選材、待辦、會議紀錄、業主需求、驗收、報修與師傅。用空白分開多個關鍵字，例如「王公館 浴室」；常見同義詞會一起找，例如漏水也會找滲水。</p>}
+      {trimmed && loading && !results && (
+        <p className="muted" role="status">
+          搜尋中…
+        </p>
+      )}
+      {trimmed && results && results.groups.length === 0 && !loading && <p className="empty">找不到符合「{trimmed}」的紀錄。</p>}
+      {trimmed && results?.groups.map((group) => <SearchGroupList key={group.kind} group={group} terms={terms} />)}
+      <AppNav />
+    </main>
+  )
+}
+
+export default SearchPage

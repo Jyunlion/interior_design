@@ -123,6 +123,7 @@ type FormProps = {
 function SelectionForm({ caseId, initial = emptyInput, submitLabel, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState<SelectionInput>(initial)
   const [busy, setBusy] = useState(false)
+  const [photosPending, setPhotosPending] = useState(0)
   const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
 
   async function handleSubmit(event: FormEvent) {
@@ -152,12 +153,12 @@ function SelectionForm({ caseId, initial = emptyInput, submitLabel, onSubmit, on
         <span>備註（選填）</span>
         <input className="input" placeholder="例：貼法 1/3 錯縫、填縫劑淺灰" value={input.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
-      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} />
+      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} onPendingChange={setPhotosPending} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消
         </button>
-        <button type="submit" className="button button--primary" disabled={busy || !input.item.trim() || !input.spec.trim()}>
+        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || !input.item.trim() || !input.spec.trim()}>
           {submitLabel}
         </button>
       </div>

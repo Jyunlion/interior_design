@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/applog"
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
 	"github.com/Jyunlion/interior_design/backend/internal/httpapi"
 	"github.com/Jyunlion/interior_design/backend/internal/linechat"
@@ -23,6 +24,7 @@ const (
 )
 
 func main() {
+	slog.SetDefault(applog.New(os.Stdout))
 	if err := run(); err != nil {
 		slog.Error("server stopped", "error", err)
 		os.Exit(1)

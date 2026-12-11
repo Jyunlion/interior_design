@@ -1,6 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import type { Crew, CrewAssignment, CrewAssignmentInput } from '../api/types.ts'
-import { bookingConflicts, bookingRange, conflictNotice, crewAutofill, crewOptions, findCrew, knownTrades } from './crews.ts'
+import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact } from '../api/types.ts'
+import {
+  assignmentState,
+  bookingConflicts,
+  bookingRange,
+  conflictNotice,
+  contactFromAssignment,
+  contactPatch,
+  contactsByTrade,
+  crewAutofill,
+  crewOptions,
+  directoryCrews,
+  findCrew,
+  knownTrades,
+  matchesContact,
+  mergeCrews,
+  missingFromDirectory,
+  parseTrades,
+  payeeOptions,
+  payeeTrade,
+  pastDay,
+  pastDayRange,
+  rescheduleConflictNotice,
+  telHref,
+} from './crews.ts'
 
 const crews: Crew[] = [
   { name: '阿明', trade: '水電', phone: '0912-345-678', lastSeen: '2026-12-11' },
@@ -31,7 +54,7 @@ describe('crews', () => {
   })
 
   it('finds the same crew booked on overlapping days', () => {
-    const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [] }
+    const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule: null }
     const booked: CrewAssignment[] = [
       { ...base, id: 1, caseName: '林辦公室', crewName: '阿明', startsOn: '2026-12-11', endsOn: '2026-12-13' },
       { ...base, id: 2, caseName: '王宅', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-14' },
@@ -42,5 +65,97 @@ describe('crews', () => {
     expect(bookingConflicts(booked, { crewName: '', startsOn: '2026-12-12', endsOn: '' })).toEqual([])
     expect(bookingRange({ crewName: '阿明', startsOn: '2026-12-12', endsOn: '2026-12-01' })).toEqual({ from: '2026-12-12', to: '2026-12-12' })
     expect(conflictNotice('阿明', [booked[0]])).toBe('阿明這段時間也排在：林辦公室 12/11（五）～12/13（日）。確定師傅排得過來再送出。')
+    expect(rescheduleConflictNotice(' 阿明', [booked[0], booked[1]])).toBe('撞期：阿明新日期也排在 林辦公室 12/11（五）～12/13（日）、王宅 12/14（一）。先跟師傅確認排得過來再採用。')
+  })
+
+  describe('directory', () => {
+    const contact = (id: number, name: string, trades: string[], phone = '', lastWorkedOn = ''): CrewContact => ({ id, name, trades, phone, lineId: '', note: '', lastWorkedOn, caseCount: 0 })
+    const ming = contact(1, '阿明', ['水電', '冷氣'], '0912-345-678', '2026-12-11')
+    const chen = contact(2, '陳師傅', ['泥作'])
+    const lin = contact(3, '小林', [])
+
+    it('parses trades typed with any separator', () => {
+      expect(parseTrades(' 水電、冷氣,木作，水電 / 油漆 ')).toEqual(['水電', '冷氣', '木作', '油漆'])
+      expect(parseTrades('  ')).toEqual([])
+      expect(telHref('0912-345 678')).toBe('tel:0912345678')
+    })
+
+    it('groups contacts by trade with untagged ones last', () => {
+      expect(contactsByTrade([lin, ming, chen]).map((group) => [group.trade, group.contacts.map((c) => c.name)])).toEqual([
+        ['水電', ['阿明']],
+        ['冷氣', ['阿明']],
+        ['泥作', ['陳師傅']],
+        ['未分類', ['小林']],
+      ])
+    })
+
+    it('searches name, trade and phone digits', () => {
+      expect(matchesContact(ming, '冷')).toBe(true)
+      expect(matchesContact(ming, '345678')).toBe(true)
+      expect(matchesContact(ming, '09')).toBe(false)
+      expect(matchesContact(chen, '')).toBe(true)
+    })
+
+    it('lists directory crews before past ones and drops duplicates', () => {
+      const merged = mergeCrews(directoryCrews([ming, lin]), crews)
+      expect(merged.map((crew) => `${crew.name}/${crew.trade}`)).toEqual(['阿明/水電', '阿明/冷氣', '小林/', '陳師傅/泥作'])
+    })
+
+    it('fills the picked trade, name and phone', () => {
+      expect(contactPatch(blank, ming, '冷氣')).toEqual({ crewName: '阿明', crewPhone: '0912-345-678', trade: '冷氣' })
+      expect(contactPatch({ ...blank, trade: '拆除', crewPhone: '02' }, lin, '未分類')).toEqual({ crewName: '小林', crewPhone: '' })
+      expect(contactPatch(blank, chen, '')).toEqual({ crewName: '陳師傅', crewPhone: '', trade: '泥作' })
+    })
+
+    it('labels past work', () => {
+      expect(pastDay('2026-03-02', '2026-12-11')).toBe('3/2（一）')
+      expect(pastDay('2025-03-02', '2026-12-11')).toBe('2025/3/2')
+      expect(pastDayRange('2025-12-30', '2026-01-02', '2026-12-11')).toBe('2025/12/30～1/2（五）')
+      const work = { id: 1, caseId: 1, caseName: '王宅', trade: '水電', startsOn: '2026-12-01', endsOn: '2026-12-03', doneAt: null }
+      expect(assignmentState(work, '2026-12-03')).toBe('scheduled')
+      expect(assignmentState(work, '2026-12-04')).toBe('unreported')
+      expect(assignmentState({ ...work, doneAt: '2026-12-03T10:00:00Z' }, '2026-12-04')).toBe('done')
+    })
+  })
+})
+
+describe('crew directory links', () => {
+  const directory: CrewContact[] = [
+    { id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 },
+    { id: 4, name: '冠軍建材', trades: [], phone: '', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 },
+  ]
+
+  it('offers to add a crew whose name and phone are not in the directory', () => {
+    expect(missingFromDirectory(directory, { crewName: ' 阿明 ', crewPhone: '0912-345-678' })).toBe(true)
+    expect(missingFromDirectory(directory, { crewName: '小林', crewPhone: '' })).toBe(false)
+    expect(missingFromDirectory(directory, { crewName: '林師傅', crewPhone: '0933111222' })).toBe(false)
+    expect(missingFromDirectory(directory, { crewName: '', crewPhone: '0912-000-000' })).toBe(false)
+    expect(missingFromDirectory([], { crewName: '阿明', crewPhone: '' })).toBe(true)
+  })
+
+  it('builds a contact from the assignment', () => {
+    expect(contactFromAssignment({ crewName: ' 阿明 ', crewPhone: '0912-345-678 ', trade: ' 水電 ' })).toEqual({
+      name: '阿明',
+      trades: ['水電'],
+      phone: '0912-345-678',
+      lineId: '',
+      note: '',
+    })
+    expect(contactFromAssignment({ crewName: '阿明', crewPhone: '', trade: '' }).trades).toEqual([])
+  })
+
+  it('lists directory crews first with their trades, then past payees', () => {
+    expect(payeeOptions(directory, ['阿明', '小林'])).toEqual([
+      { value: '小林', label: '師傅通訊錄・木作、油漆' },
+      { value: '冠軍建材', label: '師傅通訊錄' },
+      { value: '阿明', label: '' },
+    ])
+  })
+
+  it('fills the expense trade from the directory only when it is empty', () => {
+    expect(payeeTrade(directory, '小林', '')).toBe('木作')
+    expect(payeeTrade(directory, '小林', '油漆')).toBeUndefined()
+    expect(payeeTrade(directory, '小', '')).toBeUndefined()
+    expect(payeeTrade(directory, '冠軍建材', '')).toBeUndefined()
   })
 })

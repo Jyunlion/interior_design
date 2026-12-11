@@ -142,3 +142,65 @@ describe('SiteLogFormPage new log draft', () => {
     localStorage.clear()
   })
 })
+
+describe('SiteLogFormPage phrases', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const defaults = [
+    { id: 1, trade: '泥作', phrase: '泥作打底' },
+    { id: 2, trade: '清潔', phrase: '現場清潔完成' },
+  ]
+
+  function renderWithPhrases(onWrite: (method: string, url: string, body: unknown) => Response) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method && init.method !== 'GET') {
+          return Promise.resolve(onWrite(init.method, url, init.body ? JSON.parse(String(init.body)) : null))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/site-log-phrases') ? defaults : []))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
+        <Routes>
+          <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('appends a tapped phrase on a new line', async () => {
+    renderWithPhrases(() => jsonResponse(null, 204))
+    fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '拆除完成' } })
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 泥作打底' }))
+    expect(screen.getByLabelText('今日施工內容')).toHaveValue('拆除完成\n泥作打底')
+    fireEvent.click(screen.getByRole('button', { name: '清潔' }))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 現場清潔完成' }))
+    expect(screen.getByLabelText('今日施工內容')).toHaveValue('拆除完成\n泥作打底\n現場清潔完成')
+  })
+
+  it('adds and deletes phrases in manage mode', async () => {
+    const writes: { method: string; url: string; body: unknown }[] = []
+    renderWithPhrases((method, url, body) => {
+      writes.push({ method, url, body })
+      return method === 'POST' ? jsonResponse({ id: 9, trade: '泥作', phrase: '貼磚完成' }, 201) : jsonResponse(null, 204)
+    })
+    fireEvent.click(await screen.findByRole('button', { name: '管理' }))
+    expect(screen.getByLabelText('常用句的工種')).toHaveValue('泥作')
+    fireEvent.change(screen.getByLabelText('新增常用句'), { target: { value: '貼磚完成' } })
+    fireEvent.keyDown(screen.getByLabelText('新增常用句'), { key: 'Enter' })
+    await screen.findByRole('button', { name: '刪除常用句：貼磚完成' })
+    expect(writes[0]).toEqual({ method: 'POST', url: '/api/site-log-phrases', body: { trade: '泥作', phrase: '貼磚完成' } })
+    fireEvent.click(screen.getByRole('button', { name: '刪除常用句：泥作打底' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: '刪除常用句：泥作打底' })).toBeNull())
+    expect(writes[1]).toMatchObject({ method: 'DELETE', url: '/api/site-log-phrases/1' })
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(screen.getByRole('button', { name: '＋ 貼磚完成' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '儲存日誌' })).toBeTruthy()
+  })
+})

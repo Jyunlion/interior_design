@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type ExpenseInput struct {
@@ -16,13 +18,17 @@ type ExpenseInput struct {
 	Amount   int64   `json:"amount"`
 	Note     string  `json:"note"`
 	Paid     bool    `json:"paid"`
+	PaidOn   string  `json:"paidOn"`
 	PhotoIDs []int64 `json:"photoIds"`
+
+	Reimbursable bool `json:"reimbursable"`
 }
 
 type Expense struct {
 	ID     int64 `json:"id"`
 	CaseID int64 `json:"caseId"`
 	ExpenseInput
+	AdvanceID *int64    `json:"advanceId"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -40,20 +46,53 @@ func (input ExpenseInput) normalized() (ExpenseInput, error) {
 	if input.Amount <= 0 {
 		return input, fmt.Errorf("%w: expense amount must be positive", ErrInvalid)
 	}
+	input.PaidOn = strings.TrimSpace(input.PaidOn)
+	if !input.Paid {
+		input.PaidOn = ""
+		return input, nil
+	}
+	if input.PaidOn != "" {
+		if _, err := time.Parse(time.DateOnly, input.PaidOn); err != nil {
+			return input, fmt.Errorf("%w: expense paid date must be YYYY-MM-DD", ErrInvalid)
+		}
+	}
 	return input, nil
 }
 
-const expenseColumns = `id, case_id, spent_on, payee, trade, amount, note, paid, created_at`
+func (input ExpenseInput) checkPaidOn(today string) error {
+	if input.PaidOn > today {
+		return fmt.Errorf("%w: expense paid date cannot be in the future", ErrInvalid)
+	}
+	return nil
+}
+
+func (s *Store) today() string {
+	return s.Now().In(domain.Taipei).Format(time.DateOnly)
+}
+
+func nullableDate(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
+}
+
+const expenseColumns = `id, case_id, spent_on, payee, trade, amount, note, paid, COALESCE(paid_on, ''), created_at, reimbursable, advance_milestone_id`
 
 func scanExpense(row interface{ Scan(...any) error }) (Expense, error) {
 	var expense Expense
 	var createdAt string
 	var paid int
-	err := row.Scan(&expense.ID, &expense.CaseID, &expense.SpentOn, &expense.Payee, &expense.Trade, &expense.Amount, &expense.Note, &paid, &createdAt)
+	var advanceID sql.NullInt64
+	err := row.Scan(&expense.ID, &expense.CaseID, &expense.SpentOn, &expense.Payee, &expense.Trade, &expense.Amount, &expense.Note, &paid, &expense.PaidOn, &createdAt,
+		&expense.Reimbursable, &advanceID)
 	if err != nil {
 		return Expense{}, err
 	}
 	expense.Paid = paid == 1
+	if advanceID.Valid {
+		expense.AdvanceID = &advanceID.Int64
+	}
 	expense.CreatedAt = mustParseTime(createdAt)
 	expense.PhotoIDs = []int64{}
 	return expense, nil
@@ -105,6 +144,13 @@ func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseIn
 	if err != nil {
 		return Expense{}, err
 	}
+	today := s.today()
+	if err := input.checkPaidOn(today); err != nil {
+		return Expense{}, err
+	}
+	if input.Paid && input.PaidOn == "" {
+		input.PaidOn = today
+	}
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
@@ -112,8 +158,8 @@ func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseIn
 		}
 		now := s.timestamp()
 		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, paid, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), now).Scan(&id); err != nil {
+			`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, paid, paid_on, created_at, reimbursable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), nullableDate(input.PaidOn), now, input.Reimbursable).Scan(&id); err != nil {
 			return fmt.Errorf("insert expense: %w", err)
 		}
 		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerExpense, id); err != nil {
@@ -132,14 +178,25 @@ func (s *Store) UpdateExpense(ctx context.Context, id int64, input ExpenseInput)
 	if err != nil {
 		return Expense{}, err
 	}
+	today := s.today()
+	if err := input.checkPaidOn(today); err != nil {
+		return Expense{}, err
+	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		caseID, err := expenseCase(ctx, tx, id)
 		if err != nil {
 			return err
 		}
+		if err := checkBilledAdvanceUnchanged(ctx, tx, id, input); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE case_expenses SET spent_on = ?, payee = ?, trade = ?, amount = ?, note = ?, paid = ? WHERE id = ?`,
-			input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), id); err != nil {
+			`UPDATE case_expenses SET spent_on = ?, payee = ?, trade = ?, amount = ?, note = ?, paid = ?,
+			 paid_on = CASE WHEN ? = 1 THEN COALESCE(CAST(? AS TEXT), paid_on, CAST(? AS TEXT)) END,
+			 reimbursable = ?
+			 WHERE id = ?`,
+			input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid),
+			boolToInt(input.Paid), nullableDate(input.PaidOn), today, input.Reimbursable, id); err != nil {
 			return fmt.Errorf("update expense: %w", err)
 		}
 		if err := detachExpensePhotos(ctx, tx, id); err != nil {
@@ -162,6 +219,13 @@ func (s *Store) DeleteExpense(ctx context.Context, id int64) error {
 		if err != nil {
 			return err
 		}
+		var billed bool
+		if err := tx.QueryRowContext(ctx, `SELECT advance_milestone_id IS NOT NULL FROM case_expenses WHERE id = ?`, id).Scan(&billed); err != nil {
+			return fmt.Errorf("check billed advance: %w", err)
+		}
+		if billed {
+			return fmt.Errorf("%w: a billed advance cannot be deleted", ErrWrongState)
+		}
 		if err := detachExpensePhotos(ctx, tx, id); err != nil {
 			return err
 		}
@@ -180,6 +244,19 @@ func expenseCase(ctx context.Context, tx *Tx, id int64) (int64, error) {
 	return caseID, nil
 }
 
+func checkBilledAdvanceUnchanged(ctx context.Context, tx *Tx, id int64, input ExpenseInput) error {
+	var billed bool
+	var amount int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT advance_milestone_id IS NOT NULL, amount FROM case_expenses WHERE id = ?`, id).Scan(&billed, &amount); err != nil {
+		return fmt.Errorf("check billed advance: %w", err)
+	}
+	if billed && (amount != input.Amount || !input.Reimbursable) {
+		return fmt.Errorf("%w: a billed advance cannot change its amount", ErrWrongState)
+	}
+	return nil
+}
+
 func detachExpensePhotos(ctx context.Context, tx *Tx, id int64) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE photos SET expense_id = NULL WHERE expense_id = ?`, id); err != nil {
 		return fmt.Errorf("detach expense photos: %w", err)
@@ -196,10 +273,11 @@ func (s *Store) MarkExpensesPaid(ctx context.Context, ids []int64) (int64, error
 	var updated int64
 	err := s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
+		today := s.today()
 		touched := map[int64]bool{}
 		for _, id := range ids {
 			var caseID int64
-			err := tx.QueryRowContext(ctx, `UPDATE case_expenses SET paid = 1 WHERE id = ? AND paid = 0 RETURNING case_id`, id).Scan(&caseID)
+			err := tx.QueryRowContext(ctx, `UPDATE case_expenses SET paid = 1, paid_on = ? WHERE id = ? AND paid = 0 RETURNING case_id`, today, id).Scan(&caseID)
 			if errors.Is(err, sql.ErrNoRows) {
 				continue
 			}

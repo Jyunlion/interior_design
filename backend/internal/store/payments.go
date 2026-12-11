@@ -17,25 +17,42 @@ type MilestoneInput struct {
 }
 
 type PaymentMilestone struct {
-	ID          int64                `json:"id"`
-	CaseID      int64                `json:"caseId"`
-	Position    int64                `json:"position"`
-	Name        string               `json:"name"`
-	Amount      int64                `json:"amount"`
-	RequestedAt *time.Time           `json:"requestedAt"`
-	PaidAt      *time.Time           `json:"paidAt"`
-	PaidAmount  int64                `json:"paidAmount"`
-	ReceiptNo   string               `json:"receiptNo"`
-	Status      domain.PaymentStatus `json:"status"`
-	ShareToken  string               `json:"shareToken"`
-	Adjustments []PaymentAdjustment  `json:"adjustments"`
+	ID             int64                `json:"id"`
+	CaseID         int64                `json:"caseId"`
+	Position       int64                `json:"position"`
+	Name           string               `json:"name"`
+	Amount         int64                `json:"amount"`
+	RequestedAt    *time.Time           `json:"requestedAt"`
+	PaidAt         *time.Time           `json:"paidAt"`
+	PaidRecordedAt *time.Time           `json:"paidRecordedAt"`
+	PaidAmount     int64                `json:"paidAmount"`
+	ReceiptNo      string               `json:"receiptNo"`
+	Status         domain.PaymentStatus `json:"status"`
+	ShareToken     string               `json:"shareToken"`
+	Adjustments    []PaymentAdjustment  `json:"adjustments"`
+
+	RetentionMonths int    `json:"retentionMonths"`
+	RetentionDueOn  string `json:"retentionDueOn"`
+	RetentionDue    bool   `json:"retentionDue"`
+
+	Kind         MilestoneKind              `json:"kind"`
+	AdvanceItems []domain.SettlementAdvance `json:"advanceItems,omitempty"`
 }
+
+type RetentionInput struct {
+	RetentionMonths int `json:"retentionMonths"`
+}
+
+const milestoneColumns = `m.id, m.case_id, m.position, m.name, m.amount, m.requested_at, m.paid_at, m.paid_amount, m.receipt_no, m.paid_recorded_at, m.retention_months, c.accepted_at, m.kind`
+
+const milestoneFrom = ` FROM payment_milestones m JOIN cases c ON c.id = m.case_id`
 
 type MilestoneKind string
 
 const (
 	MilestoneConstruction MilestoneKind = "construction"
 	MilestoneDesign       MilestoneKind = "design"
+	MilestoneAdvance      MilestoneKind = "advance"
 )
 
 func (s *Store) ListPayments(ctx context.Context, caseID int64) ([]PaymentMilestone, error) {
@@ -48,14 +65,14 @@ func (s *Store) ListDesignFees(ctx context.Context, caseID int64) ([]PaymentMile
 
 func (s *Store) listMilestones(ctx context.Context, caseID int64, kind MilestoneKind) ([]PaymentMilestone, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no
-		 FROM payment_milestones WHERE case_id = ? AND kind = ? ORDER BY position`, caseID, kind)
+		`SELECT `+milestoneColumns+milestoneFrom+` WHERE m.case_id = ? AND m.kind = ? ORDER BY m.position`, caseID, kind)
 	if err != nil {
 		return nil, fmt.Errorf("list payments: %w", err)
 	}
 	milestones := []PaymentMilestone{}
+	now := s.Now()
 	for rows.Next() {
-		milestone, err := scanMilestone(rows)
+		milestone, err := scanMilestone(rows, now)
 		if err != nil {
 			_ = rows.Close()
 			return nil, err
@@ -71,7 +88,6 @@ func (s *Store) listMilestones(ctx context.Context, caseID int64, kind Milestone
 	if err != nil {
 		return nil, err
 	}
-	now := s.Now()
 	for i := range milestones {
 		milestones[i].Adjustments = nonNilAdjustments(adjustments[milestones[i].ID])
 		milestones[i].Status = domain.StatusOfPayment(milestones[i].RequestedAt, milestones[i].PaidAt, now)
@@ -82,23 +98,27 @@ func (s *Store) listMilestones(ctx context.Context, caseID int64, kind Milestone
 	return milestones, nil
 }
 
-func scanMilestone(row interface{ Scan(...any) error }) (PaymentMilestone, error) {
+func scanMilestone(row interface{ Scan(...any) error }, now time.Time) (PaymentMilestone, error) {
 	var milestone PaymentMilestone
-	var requestedAt, paidAt sql.NullString
+	var requestedAt, paidAt, paidRecordedAt, acceptedAt sql.NullString
 	err := row.Scan(&milestone.ID, &milestone.CaseID, &milestone.Position, &milestone.Name, &milestone.Amount,
-		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo)
+		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo, &paidRecordedAt, &milestone.RetentionMonths, &acceptedAt, &milestone.Kind)
 	if err != nil {
 		return PaymentMilestone{}, notFoundIfNoRows(err)
 	}
 	milestone.RequestedAt = parseTime(requestedAt)
 	milestone.PaidAt = parseTime(paidAt)
+	milestone.PaidRecordedAt = parseTime(paidRecordedAt)
+	if accepted := parseTime(acceptedAt); accepted != nil && milestone.RetentionMonths > 0 {
+		milestone.RetentionDueOn = domain.RetentionDueOn(*accepted, milestone.RetentionMonths).Format(time.DateOnly)
+		milestone.RetentionDue = !requestedAt.Valid && !paidAt.Valid && domain.RetentionIsDue(*accepted, milestone.RetentionMonths, now)
+	}
 	return milestone, nil
 }
 
 func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, error) {
-	row := s.db.QueryRowContext(ctx,
-		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no FROM payment_milestones WHERE id = ?`, id)
-	milestone, err := scanMilestone(row)
+	row := s.db.QueryRowContext(ctx, `SELECT `+milestoneColumns+milestoneFrom+` WHERE m.id = ?`, id)
+	milestone, err := scanMilestone(row, s.Now())
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
@@ -110,6 +130,13 @@ func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, err
 	milestone.Adjustments = nonNilAdjustments(adjustments[id])
 	if milestone.RequestedAt != nil {
 		milestone.ShareToken = activeShareToken(ctx, s.db, SharePayment, id)
+	}
+	if milestone.Kind == MilestoneAdvance {
+		items, err := advanceItemsByMilestone(ctx, s.db, milestone.CaseID)
+		if err != nil {
+			return PaymentMilestone{}, err
+		}
+		milestone.AdvanceItems = nonNil(items[id])
 	}
 	return milestone, nil
 }
@@ -146,13 +173,17 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		if started > 0 {
 			return fmt.Errorf("%w: milestones cannot be replaced after billing has started", ErrWrongState)
 		}
+		retention, err := retentionByName(ctx, tx, caseID)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM payment_milestones WHERE case_id = ? AND kind = ?`, caseID, MilestoneConstruction); err != nil {
 			return fmt.Errorf("clear milestones: %w", err)
 		}
 		for position, input := range inputs {
 			_, err := tx.ExecContext(ctx,
-				`INSERT INTO payment_milestones (case_id, position, name, amount) VALUES (?, ?, ?, ?)`,
-				caseID, position, input.Name, input.Amount)
+				`INSERT INTO payment_milestones (case_id, position, name, amount, retention_months) VALUES (?, ?, ?, ?, ?)`,
+				caseID, position, input.Name, input.Amount, retention[input.Name])
 			if err != nil {
 				return fmt.Errorf("insert milestone: %w", err)
 			}
@@ -163,6 +194,58 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		return nil, err
 	}
 	return s.ListPayments(ctx, caseID)
+}
+
+func retentionByName(ctx context.Context, tx *Tx, caseID int64) (map[string]int, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT name, retention_months FROM payment_milestones WHERE case_id = ? AND kind = ? AND retention_months > 0`, caseID, MilestoneConstruction)
+	if err != nil {
+		return nil, fmt.Errorf("list retention milestones: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := map[string]int{}
+	for rows.Next() {
+		var name string
+		var months int
+		if err := rows.Scan(&name, &months); err != nil {
+			return nil, fmt.Errorf("scan retention milestone: %w", err)
+		}
+		result[name] = months
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate retention milestones: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Store) SetRetention(ctx context.Context, id int64, months int) (PaymentMilestone, error) {
+	if months < 0 || months > domain.MaxRetentionMonths {
+		return PaymentMilestone{}, fmt.Errorf("%w: retention months must be between 1 and 24", ErrInvalid)
+	}
+	err := s.inTx(ctx, func(tx *Tx) error {
+		var caseID int64
+		var kind MilestoneKind
+		var requestedAt sql.NullString
+		err := tx.QueryRowContext(ctx,
+			`SELECT case_id, kind, requested_at FROM payment_milestones WHERE id = ? FOR UPDATE`, id).Scan(&caseID, &kind, &requestedAt)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if kind != MilestoneConstruction {
+			return fmt.Errorf("%w: only construction milestones can be held as retention", ErrInvalid)
+		}
+		if requestedAt.Valid {
+			return fmt.Errorf("%w: retention can only change before the milestone is requested", ErrWrongState)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET retention_months = ? WHERE id = ?`, months, id); err != nil {
+			return fmt.Errorf("set retention: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	return s.GetPayment(ctx, id)
 }
 
 func (s *Store) RequestPayment(ctx context.Context, id int64) (PaymentMilestone, error) {
@@ -184,6 +267,24 @@ func (s *Store) RequestPayment(ctx context.Context, id int64) (PaymentMilestone,
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	return s.GetPayment(ctx, id)
+}
+
+func (s *Store) ReceiptLink(ctx context.Context, id int64) (PaymentMilestone, error) {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		caseID, _, paid, err := paymentState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if !paid {
+			return fmt.Errorf("%w: receipt link needs a recorded payment", ErrWrongState)
+		}
+		_, err = ensureShareLink(ctx, tx, caseID, SharePayment, id, s.timestamp())
+		return err
 	})
 	if err != nil {
 		return PaymentMilestone{}, err
@@ -251,8 +352,8 @@ func (s *Store) MarkPaid(ctx context.Context, id int64, paidAmount int64, paidOn
 			requestedAt = sql.NullString{String: formatTime(paidDate), Valid: true}
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE payment_milestones SET paid_at = ?, paid_amount = ?, receipt_no = ?, requested_at = COALESCE(requested_at, ?) WHERE id = ?`,
-			formatTime(paidDate), paidAmount, receiptNo, requestedAt, id)
+			`UPDATE payment_milestones SET paid_at = ?, paid_amount = ?, receipt_no = ?, requested_at = COALESCE(requested_at, ?), paid_recorded_at = ? WHERE id = ?`,
+			formatTime(paidDate), paidAmount, receiptNo, requestedAt, now, id)
 		if err != nil {
 			return fmt.Errorf("mark paid: %w", err)
 		}

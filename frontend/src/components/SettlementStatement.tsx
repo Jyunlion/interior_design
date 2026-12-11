@@ -1,0 +1,129 @@
+import type { ReactNode } from 'react'
+import type { Settlement, SettlementPayment } from '../api/types.ts'
+import { formatMoney } from '../lib/format.ts'
+
+type RowProps = { label: ReactNode; note?: string; amount: number; signed?: boolean; tone?: 'total' | 'due' }
+
+function signedMoney(amount: number): string {
+  return amount > 0 ? `+${formatMoney(amount)}` : formatMoney(amount)
+}
+
+function Row({ label, note, amount, signed = false, tone }: RowProps) {
+  return (
+    <div className={`statement__row${tone ? ` statement__row--${tone}` : ''}`}>
+      <dt>
+        <span>{label}</span>
+        {note && <small>{note}</small>}
+      </dt>
+      <dd>
+        <span className="money">{signed ? signedMoney(amount) : formatMoney(amount)}</span>
+      </dd>
+    </div>
+  )
+}
+
+function shortDate(date: string): string {
+  return date.replaceAll('-', '/')
+}
+
+function paidNote(payment: SettlementPayment): string {
+  return [payment.paidOn && `${shortDate(payment.paidOn)} 收款`, payment.receiptNo && `發票／收據 ${payment.receiptNo}`].filter(Boolean).join('・')
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="statement__section">
+      <h2 className="statement__title">{title}</h2>
+      <dl className="statement__rows">{children}</dl>
+    </section>
+  )
+}
+
+function DesignFees({ settlement }: { settlement: Settlement }) {
+  if (settlement.designFees.length === 0) {
+    return null
+  }
+  return (
+    <Section title="設計費（另計，不含在工程款）">
+      {settlement.designFees.map((fee, index) => (
+        <Row key={index} label={fee.name} note={fee.paidOn ? paidNote(fee) : '尚未收款'} amount={fee.amount} />
+      ))}
+      <Row label="設計費合計" amount={settlement.designFeeTotal} tone="total" />
+      <Row label="已收設計費" amount={settlement.designPaidTotal} />
+      <Row label="設計費尚餘" amount={settlement.designBalance} tone="total" />
+    </Section>
+  )
+}
+
+function Advances({ settlement }: { settlement: Settlement }) {
+  const advances = settlement.advances ?? []
+  if (advances.length === 0) {
+    return null
+  }
+  return (
+    <Section title="代墊款（另計，不含在工程款）">
+      {advances.map((advance, index) => (
+        <Row key={index} label={[advance.payee, advance.note].filter(Boolean).join(' ')} note={`${shortDate(advance.spentOn)} 代墊`} amount={advance.amount} />
+      ))}
+      <Row label="代墊款合計" amount={settlement.advanceTotal ?? 0} tone="total" />
+      {(settlement.advancePayments ?? []).map((payment, index) => (
+        <Row key={`paid-${index}`} label={`已收 ${payment.name}`} note={paidNote(payment)} amount={-payment.paidAmount} />
+      ))}
+      <Row label="代墊款尚餘" amount={settlement.advanceBalance ?? 0} tone="total" />
+    </Section>
+  )
+}
+
+function SettlementStatement({ settlement }: { settlement: Settlement }) {
+  const { quote } = settlement
+  return (
+    <div className="statement">
+      <Section title="一、工程合約">
+        <Row label={`報價第 ${quote.version} 版小計`} amount={quote.subtotal} />
+        {quote.discount > 0 && <Row label="優惠折扣" amount={-quote.discount} />}
+        <Row label="合約金額" amount={quote.total} tone="total" />
+      </Section>
+      <Section title="二、追加減">
+        {settlement.changes.length === 0 && <Row label="無追加減" amount={0} />}
+        {settlement.changes.map((change) => (
+          <Row
+            key={change.number}
+            label={`變更單 #${change.number} ${change.title}`}
+            note={change.decidedOn && `${shortDate(change.decidedOn)} 簽認`}
+            amount={change.total}
+            signed
+          />
+        ))}
+        {settlement.addedTotal !== 0 && <Row label="追加合計" amount={settlement.addedTotal} signed />}
+        {settlement.deductedTotal !== 0 && <Row label="追減合計" amount={settlement.deductedTotal} signed />}
+        <Row label="結算工程總價" note="合約金額＋追加減" amount={settlement.contractTotal} tone="total" />
+      </Section>
+      <Section title="三、已收工程款">
+        {settlement.payments.length === 0 && <Row label="尚未收款" amount={0} />}
+        {settlement.payments.map((payment, index) => (
+          <Row key={index} label={payment.name} note={paidNote(payment)} amount={payment.paidAmount} />
+        ))}
+        <Row label="已收合計" amount={settlement.paidTotal} tone="total" />
+      </Section>
+      <Section title="四、尾款">
+        <Row label="結算工程總價 − 已收" amount={settlement.balance} />
+        {settlement.retentionHeld > 0 && (
+          <Row
+            label="其中保留款，日後再收"
+            note={settlement.retention.map((r) => `${r.name}：驗收後 ${r.retentionMonths} 個月`).join('、')}
+            amount={-settlement.retentionHeld}
+          />
+        )}
+        {settlement.dueNow >= 0 ? (
+          <Row label="本次應付尾款" amount={settlement.dueNow} tone="due" />
+        ) : (
+          <Row label="溢收金額" note="多收的款項會再與您確認退還或抵扣方式" amount={-settlement.dueNow} tone="due" />
+        )}
+      </Section>
+      <DesignFees settlement={settlement} />
+      <Advances settlement={settlement} />
+    </div>
+  )
+}
+
+export default SettlementStatement

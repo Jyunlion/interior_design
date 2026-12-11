@@ -1,0 +1,102 @@
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { ShareMoney } from '../../api/types.ts'
+import { formatMoney } from '../../lib/format.ts'
+import PaymentOverview from './PaymentOverview.tsx'
+
+const empty = { lines: [], total: 0, paid: 0, remaining: 0 }
+
+const money: ShareMoney = {
+  contractReady: true,
+  construction: {
+    lines: [
+      { name: '開工前', amount: 200000, status: 'paid', paidOn: '2026-12-01', paidAmount: 198000, receiptNo: 'AB-1' },
+      { name: '完成 1/3', amount: 150000, status: 'overdue', dueOn: '2026-12-08', token: 'pay-overdue' },
+      { name: '完工', amount: 130000, status: 'requested', dueOn: '2026-12-20', token: 'pay-requested' },
+      { name: '驗收點交', amount: 0, status: 'pending' },
+      { name: '保固金', amount: 50000, status: 'pending', retention: true, retentionDueOn: '2027-12-09' },
+    ],
+    total: 530000,
+    paid: 198000,
+    remaining: 282000,
+  },
+  retentionHeld: 50000,
+  designFees: { lines: [{ name: '設計費', amount: 60000, status: 'requested', dueOn: '2026-12-08' }], total: 60000, paid: 0, remaining: 60000 },
+  advances: { lines: [{ name: '代墊款', amount: 32000, status: 'paid', paidOn: '2026-12-05', paidAmount: 32000 }], total: 32000, paid: 32000, remaining: 0 },
+  paidTotal: 230000,
+  remainingTotal: 342000,
+}
+
+function definition(container: HTMLElement, term: string): string {
+  const dt = within(container).getByText(term, { selector: 'dt' })
+  return dt.nextElementSibling?.textContent ?? ''
+}
+
+describe('PaymentOverview', () => {
+  it('groups milestones with totals, statuses and payment links', () => {
+    render(<PaymentOverview money={money} />)
+    const card = screen.getByRole('region', { name: '款項' })
+    expect(definition(card, '已付合計')).toBe(formatMoney(230000))
+    expect(definition(card, '還要付合計')).toBe(formatMoney(342000))
+
+    const construction = screen.getByRole('region', { name: '工程款' })
+    expect(definition(construction, '合約與追加減後總額')).toBe(formatMoney(530000))
+    expect(definition(construction, '已付')).toBe(formatMoney(198000))
+    expect(definition(construction, '還要付')).toBe(formatMoney(282000))
+    expect(within(construction).getByText(/保固期滿後才需支付/)).toHaveTextContent(`保留款 ${formatMoney(50000)} 保固期滿後才需支付，未計入還要付。`)
+    expect(within(construction).getByText('已付 12/1')).toBeInTheDocument()
+    expect(within(construction).getByText(`實收 ${formatMoney(198000)}・收據 AB-1`)).toBeInTheDocument()
+    expect(within(construction).getByText('已逾期')).toBeInTheDocument()
+    expect(within(construction).getByText('付款期限 12/8')).toHaveClass('text-danger')
+    expect(within(construction).getByText('付款期限 12/20')).toHaveClass('muted')
+    expect(within(construction).getByText('未請款')).toBeInTheDocument()
+    expect(within(construction).getByText('保固期滿 2027/12/9 後請款')).toBeInTheDocument()
+    const links = within(construction).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/pay-overdue', '/s/pay-requested'])
+    expect(links[0]).toHaveTextContent('完成 1/3')
+
+    const design = screen.getByRole('region', { name: '設計費' })
+    expect(definition(design, '總額')).toBe(formatMoney(60000))
+    expect(within(design).queryByRole('link')).not.toBeInTheDocument()
+    const advances = screen.getByRole('region', { name: '代墊款' })
+    expect(within(advances).getByText('已付 12/5')).toBeInTheDocument()
+    expect(within(advances).queryByText(/收據/)).not.toBeInTheDocument()
+  })
+
+  it('waits for the confirmed quote before showing the contract total', () => {
+    render(
+      <PaymentOverview
+        money={{
+          ...money,
+          contractReady: false,
+          construction: empty,
+          retentionHeld: 0,
+          advances: empty,
+          paidTotal: 0,
+          remainingTotal: 60000,
+        }}
+      />,
+    )
+    expect(screen.queryByRole('region', { name: '工程款' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '代墊款' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '設計費' })).toBeInTheDocument()
+  })
+
+  it('says retention is due once the warranty period ends', () => {
+    const due: ShareMoney = {
+      ...money,
+      retentionHeld: 0,
+      construction: { ...money.construction, lines: [{ name: '保固金', amount: 50000, status: 'pending', retention: true, retentionDue: true, retentionDueOn: '2027-12-09' }] },
+    }
+    render(<PaymentOverview money={due} />)
+    expect(screen.getByText('保固期滿，待設計師請款')).toBeInTheDocument()
+    expect(screen.queryByText(/未計入還要付/)).not.toBeInTheDocument()
+  })
+
+  it('renders nothing before any payment exists', () => {
+    const { container } = render(
+      <PaymentOverview money={{ contractReady: false, construction: empty, retentionHeld: 0, designFees: empty, advances: empty, paidTotal: 0, remainingTotal: 0 }} />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+})

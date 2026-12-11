@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { CrewContactDetail, CrewContactInput } from '../api/types.ts'
+import AppNav from '../components/AppNav.tsx'
+import CopyLineId from '../components/CopyLineId.tsx'
+import CrewContactForm from '../components/CrewContactForm.tsx'
+import ErrorText from '../components/ErrorText.tsx'
+import Money from '../components/Money.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import RecentPayouts from '../components/RecentPayouts.tsx'
+import { assignmentState, pastDayRange, telHref } from '../lib/crews.ts'
+import { todayInTaipei } from '../lib/format.ts'
+
+const stateLabels = {
+  done: { text: '已完工', badge: 'badge--confirmed' },
+  scheduled: { text: '排程中', badge: 'badge--sent' },
+  unreported: { text: '未回報完工', badge: 'badge--warning' },
+}
+
+function CrewContactPage() {
+  const { crewId } = useParams()
+  const id = Number(crewId)
+  const navigate = useNavigate()
+  const [detail, setDetail] = useState<CrewContactDetail | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [error, setError] = useState('')
+  const today = todayInTaipei()
+
+  const load = useCallback(() => {
+    api
+      .getCrewContact(id)
+      .then(setDetail)
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [id])
+
+  useEffect(load, [load])
+
+  async function save(input: CrewContactInput): Promise<boolean> {
+    try {
+      await api.updateCrewContact(id, input)
+      setEditing(false)
+      setError('')
+      load()
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  async function remove() {
+    try {
+      await api.deleteCrewContact(id)
+      navigate('/crews')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  const contact = detail?.contact
+
+  return (
+    <main className="page page--with-bar">
+      <PageHeader title={contact?.name ?? '師傅'} backTo="/crews" />
+      <ErrorText message={error} />
+      {contact && editing && <CrewContactForm initial={contact} submitLabel="儲存" onSubmit={save} onCancel={() => setEditing(false)} />}
+      {contact && !editing && (
+        <section className="card stack" aria-label="聯絡資料">
+          {contact.trades.length > 0 && (
+            <p className="chip-row">
+              {contact.trades.map((trade) => (
+                <span key={trade} className="badge">
+                  {trade}
+                </span>
+              ))}
+            </p>
+          )}
+          <p>{contact.phone || <span className="muted">沒有電話</span>}</p>
+          {contact.lineId && <p className="muted">LINE ID：{contact.lineId}</p>}
+          {contact.note && <p className="pre-wrap">{contact.note}</p>}
+          <div className="button-row">
+            {contact.phone && (
+              <a className="button button--primary button--small" href={telHref(contact.phone)}>
+                撥打
+              </a>
+            )}
+            {contact.lineId && <CopyLineId lineId={contact.lineId} name={contact.name} />}
+            <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
+              編輯
+            </button>
+            {!confirmingDelete && (
+              <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingDelete(true)}>
+                刪除
+              </button>
+            )}
+          </div>
+          {confirmingDelete && (
+            <div className="notice notice--warning stack">
+              <p>從通訊錄刪除{contact.name}？過去的排程和支出不會受影響。</p>
+              <div className="button-row">
+                <button type="button" className="button button--secondary button--small" onClick={() => setConfirmingDelete(false)}>
+                  取消
+                </button>
+                <button type="button" className="button button--danger button--small" onClick={remove}>
+                  確定刪除
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      {detail && (
+        <section className="stack" aria-label="合作過的案件">
+          <h2 className="section-title">
+            合作過的排程 <span className="muted">{detail.assignments.length} 筆</span>
+          </h2>
+          {detail.assignments.length === 0 && <p className="empty">還沒有排過工。排程時用名字或電話對到這位師傅。</p>}
+          {detail.assignments.length > 0 && (
+            <ul className="group">
+              {detail.assignments.map((assignment) => {
+                const state = stateLabels[assignmentState(assignment, today)]
+                return (
+                  <li key={assignment.id}>
+                    <Link className="group__link" to={`/cases/${assignment.caseId}?tab=schedule`}>
+                      <span className="group__main">
+                        <span className="group__title">{assignment.caseName}</span>
+                        <span className="muted">
+                          {assignment.trade}・{pastDayRange(assignment.startsOn, assignment.endsOn, today)}
+                        </span>
+                      </span>
+                      <span className={`badge ${state.badge}`}>{state.text}</span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+      {detail && detail.payments.length > 0 && (
+        <section className="stack" aria-label="付給師傅的款項">
+          <h2 className="section-title">付款紀錄</h2>
+          <p className="hint">依各案件支出的「付款對象」是「{detail.contact.name}」計算，只有你看得到。</p>
+          <ul className="group">
+            <li className="group__item">
+              <div className="row">
+                <span className="group__title">已付合計</span>
+                <Money amount={detail.paidTotal} />
+              </div>
+              {detail.unpaidTotal > 0 && (
+                <div className="row">
+                  <span className="text-danger">未付</span>
+                  <Money amount={detail.unpaidTotal} className="text-danger" />
+                </div>
+              )}
+            </li>
+            {detail.payments.map((payment) => (
+              <li key={payment.caseId}>
+                <Link className="group__link" to={`/cases/${payment.caseId}?tab=expenses`}>
+                  <span className="group__main">
+                    <span className="group__title">{payment.caseName}</span>
+                    {payment.unpaid > 0 && (
+                      <span className="text-danger">
+                        未付 <Money amount={payment.unpaid} />
+                      </span>
+                    )}
+                  </span>
+                  <Money amount={payment.paid} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {detail.recentPaid.length > 0 && (
+            <>
+              <h3 className="section-title">
+                最近付款 <span className="muted">30 天內，可傳付款通知</span>
+              </h3>
+              <RecentPayouts paid={detail.recentPaid} showPayee={false} />
+            </>
+          )}
+        </section>
+      )}
+      <AppNav />
+    </main>
+  )
+}
+
+export default CrewContactPage

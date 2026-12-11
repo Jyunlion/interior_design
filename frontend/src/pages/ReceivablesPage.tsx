@@ -6,10 +6,12 @@ import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PaymentNotice from '../components/PaymentNotice.tsx'
+import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { grossMargin, payableMessage, payablesByPayee, type PayeeDues } from '../lib/expenses.ts'
+import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
-import { formatDate } from '../lib/format.ts'
+import { formatDate, todayInTaipei } from '../lib/format.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
@@ -36,7 +38,10 @@ function LedgerExport({ currentMonth }: { currentMonth: string }) {
           下載收支 CSV
         </a>
       </div>
-      <p className="hint">每一筆收款與支出（含還沒付的），Excel 可直接開啟，報營業稅或交給記帳士都方便。</p>
+      <Link className={`button button--secondary${valid ? '' : ' is-disabled'}`} to={valid ? `/money/report?month=${month}` : '/money/report'}>
+        看月報（可列印／存 PDF）
+      </Link>
+      <p className="hint">CSV 列出每一筆收款與支出（含還沒付的），Excel 可直接開啟；月報整理收款、支出、各案毛利與期末應收，可直接列印給記帳士。</p>
     </section>
   )
 }
@@ -157,6 +162,7 @@ function ReceivablesPage() {
   const [overview, setOverview] = useState<ReceivablesOverview | null>(null)
   const [cases, setCases] = useState<Case[]>([])
   const [error, setError] = useState('')
+  const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
 
   useEffect(() => {
     api
@@ -174,10 +180,11 @@ function ReceivablesPage() {
 
   useEffect(load, [load])
 
-  async function markPaid(ids: number[]) {
+  async function markPaid(dues: PayeeDues) {
     try {
-      await api.markExpensesPaid(ids)
+      await api.markExpensesPaid(dues.items.map((item) => item.expenseId))
       setError('')
+      setJustPaid(paidBatchOf(dues.items, todayInTaipei()))
       load()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -191,7 +198,70 @@ function ReceivablesPage() {
       {overview && (
         <>
           <Figures overview={overview} />
+          <ul className="group" aria-label="現金流預估">
+            <li>
+              <Link className="group__link" to="/money/cash-flow">
+                <span className="group__main">
+                  <span className="group__title">未來 60 天現金流</span>
+                  <span className="muted">每週預計收多少、付多少，提早知道哪週會缺錢</span>
+                </span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          </ul>
           {cases.length > 0 && <QuickExpense cases={cases} />}
+          {overview.retentionDue.length > 0 && (
+            <section className="stack" aria-label="保留款可以請款了">
+              <h2 className="section-title">
+                保留款可以請款了 <span className="muted">驗收後約定的月數已到</span>
+              </h2>
+              <ul className="group">
+                {overview.retentionDue.map((r) => (
+                  <li key={r.milestoneId}>
+                    <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+                      <span className="group__main">
+                        <span className="group__title">
+                          {r.caseName}・{r.name}
+                        </span>
+                        <span className="muted">
+                          驗收後 {r.retentionMonths} 個月，{formatDate(r.dueOn)} 起可請款
+                        </span>
+                      </span>
+                      <Money amount={r.amount} />
+                      <span className="chevron" aria-hidden="true">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {(overview.unbilledAdvances ?? []).length > 0 && (
+            <section className="stack" aria-label="代墊款還沒請">
+              <h2 className="section-title">
+                代墊款還沒請 <span className="muted">幫業主墊的錢，記得請回來</span>
+              </h2>
+              <ul className="group">
+                {(overview.unbilledAdvances ?? []).map((a) => (
+                  <li key={a.caseId}>
+                    <Link className="group__link" to={`/cases/${a.caseId}?tab=payments`}>
+                      <span className="group__main">
+                        <span className="group__title">{a.caseName}</span>
+                        <span className="muted">{a.count} 筆代墊未請款</span>
+                      </span>
+                      <Money amount={a.amount} />
+                      <span className="chevron" aria-hidden="true">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="stack" aria-label="待收款">
             <h2 className="section-title">
               待收款 <span className="muted">請款越久越上面</span>
@@ -209,6 +279,7 @@ function ReceivablesPage() {
                         </span>
                         <span className="row">
                           <StatusBadge status={r.status} />
+                          {r.kind === 'advance' && <span className="badge">代墊</span>}
                           <span className="muted">
                             {formatDate(r.requestedAt)} 請款，已 {r.daysOutstanding} 天
                           </span>
@@ -224,6 +295,16 @@ function ReceivablesPage() {
               </ul>
             )}
           </section>
+          {justPaid && (
+            <section className="stack" aria-label="付款通知">
+              <PaymentNotice
+                batch={justPaid}
+                title={`已標記付給${justPaid.payee}，傳付款通知讓師傅知道`}
+                doneLabel="先不用"
+                onDone={() => setJustPaid(null)}
+              />
+            </section>
+          )}
           {overview.payables.length > 0 && (
             <section className="stack" aria-label="應付款">
               <h2 className="section-title">
@@ -251,9 +332,17 @@ function ReceivablesPage() {
                       </li>
                     ))}
                   </ul>
-                  <PayeeActions dues={dues} onPaid={() => markPaid(dues.items.map((item) => item.expenseId))} />
+                  <PayeeActions dues={dues} onPaid={() => markPaid(dues)} />
                 </div>
               ))}
+            </section>
+          )}
+          {overview.recentlyPaid.length > 0 && (
+            <section className="stack" aria-label="最近已付">
+              <h2 className="section-title">
+                最近已付 <span className="muted">30 天內，可傳付款通知</span>
+              </h2>
+              <RecentPayouts paid={overview.recentlyPaid} />
             </section>
           )}
           {overview.margins.length > 0 && (
@@ -298,7 +387,9 @@ function ReceivablesPage() {
                         <span className="group__title">
                           {c.caseName}・{c.name}
                         </span>
-                        <span className="muted">{formatDate(c.paidAt)} 收款</span>
+                        <span className="muted">
+                          {formatDate(c.paidAt)} 收款{c.kind === 'advance' && '（代墊款）'}
+                        </span>
                       </span>
                       <Money amount={c.paidAmount} />
                       <span className="chevron" aria-hidden="true">

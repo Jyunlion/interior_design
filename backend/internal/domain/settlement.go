@@ -1,0 +1,130 @@
+package domain
+
+type SettlementQuote struct {
+	Version  int64 `json:"version"`
+	Subtotal int64 `json:"subtotal"`
+	Discount int64 `json:"discount"`
+	Total    int64 `json:"total"`
+}
+
+type SettlementChange struct {
+	Number    int64  `json:"number"`
+	Title     string `json:"title"`
+	Total     int64  `json:"total"`
+	DecidedOn string `json:"decidedOn"`
+}
+
+type SettlementPayment struct {
+	Name            string `json:"name"`
+	Amount          int64  `json:"amount"`
+	PaidAmount      int64  `json:"paidAmount"`
+	PaidOn          string `json:"paidOn"`
+	ReceiptNo       string `json:"receiptNo"`
+	RetentionMonths int    `json:"retentionMonths"`
+}
+
+func (p SettlementPayment) Paid() bool {
+	return p.PaidOn != ""
+}
+
+type Settlement struct {
+	Quote           SettlementQuote     `json:"quote"`
+	Changes         []SettlementChange  `json:"changes"`
+	AddedTotal      int64               `json:"addedTotal"`
+	DeductedTotal   int64               `json:"deductedTotal"`
+	ContractTotal   int64               `json:"contractTotal"`
+	Payments        []SettlementPayment `json:"payments"`
+	PaidTotal       int64               `json:"paidTotal"`
+	Balance         int64               `json:"balance"`
+	Retention       []SettlementPayment `json:"retention"`
+	RetentionHeld   int64               `json:"retentionHeld"`
+	DueNow          int64               `json:"dueNow"`
+	DesignFees      []SettlementPayment `json:"designFees"`
+	DesignFeeTotal  int64               `json:"designFeeTotal"`
+	DesignPaidTotal int64               `json:"designPaidTotal"`
+	DesignBalance   int64               `json:"designBalance"`
+
+	Advances         []SettlementAdvance `json:"advances"`
+	AdvancePayments  []SettlementPayment `json:"advancePayments"`
+	AdvanceTotal     int64               `json:"advanceTotal"`
+	AdvancePaidTotal int64               `json:"advancePaidTotal"`
+	AdvanceBalance   int64               `json:"advanceBalance"`
+}
+
+type SettlementAdvance struct {
+	SpentOn string `json:"spentOn"`
+	Payee   string `json:"payee"`
+	Note    string `json:"note"`
+	Amount  int64  `json:"amount"`
+}
+
+func NewSettlement(quote SettlementQuote, changes []SettlementChange, milestones, designFees []SettlementPayment) Settlement {
+	s := Settlement{Quote: quote, Changes: nonNil(changes), Payments: []SettlementPayment{}, Retention: []SettlementPayment{}, DesignFees: nonNil(designFees)}
+	for _, change := range s.Changes {
+		if change.Total > 0 {
+			s.AddedTotal += change.Total
+		} else {
+			s.DeductedTotal += change.Total
+		}
+	}
+	s.ContractTotal = quote.Total + s.AddedTotal + s.DeductedTotal
+	var unpaidRetention int64
+	for _, milestone := range milestones {
+		switch {
+		case milestone.Paid():
+			s.Payments = append(s.Payments, milestone)
+			s.PaidTotal += milestone.PaidAmount
+		case milestone.RetentionMonths > 0:
+			s.Retention = append(s.Retention, milestone)
+			unpaidRetention += milestone.Amount
+		}
+	}
+	s.Balance = s.ContractTotal - s.PaidTotal
+	s.RetentionHeld = HeldRetention(unpaidRetention, s.Balance)
+	s.DueNow = s.Balance - s.RetentionHeld
+	for _, fee := range s.DesignFees {
+		s.DesignFeeTotal += fee.Amount
+		s.DesignPaidTotal += fee.PaidAmount
+	}
+	s.DesignBalance = s.DesignFeeTotal - s.DesignPaidTotal
+	return s.WithAdvances(nil, nil)
+}
+
+func HeldRetention(unpaidRetention, balance int64) int64 {
+	return min(unpaidRetention, max(balance, 0))
+}
+
+func (s Settlement) WithAdvances(advances []SettlementAdvance, requests []SettlementPayment) Settlement {
+	s.Advances = nonNil(advances)
+	s.AdvancePayments = []SettlementPayment{}
+	s.AdvanceTotal, s.AdvancePaidTotal = 0, 0
+	for _, advance := range s.Advances {
+		s.AdvanceTotal += advance.Amount
+	}
+	for _, request := range requests {
+		if request.Paid() {
+			request.RetentionMonths = 0
+			s.AdvancePayments = append(s.AdvancePayments, request)
+			s.AdvancePaidTotal += request.PaidAmount
+		}
+	}
+	s.AdvanceBalance = s.AdvanceTotal - s.AdvancePaidTotal
+	return s
+}
+
+func (s Settlement) Normalized() Settlement {
+	s.Changes = nonNil(s.Changes)
+	s.Payments = nonNil(s.Payments)
+	s.Retention = nonNil(s.Retention)
+	s.DesignFees = nonNil(s.DesignFees)
+	s.Advances = nonNil(s.Advances)
+	s.AdvancePayments = nonNil(s.AdvancePayments)
+	return s
+}
+
+func nonNil[T any](items []T) []T {
+	if items == nil {
+		return []T{}
+	}
+	return items
+}

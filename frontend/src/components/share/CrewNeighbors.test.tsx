@@ -1,0 +1,66 @@
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { CrewNeighbor, ShareCrew } from '../../api/types.ts'
+import { neighborState } from '../../lib/crewNeighbors.ts'
+import CrewNeighbors from './CrewNeighbors.tsx'
+
+const crew: ShareCrew = {
+  trade: '木作',
+  crewName: '李小華',
+  startsOn: '2026-12-14',
+  endsOn: '2026-12-18',
+  note: '',
+  siteRules: '',
+  confirmedAt: null,
+  confirmedBy: '',
+  doneAt: null,
+  doneBy: '',
+  doneNote: '',
+  photoIds: [],
+  drawings: [],
+  reschedule: null,
+  neighbors: [
+    { trade: '拆除', startsOn: '2026-12-01', endsOn: '2026-12-03', status: 'done', previous: false },
+    { trade: '水電', startsOn: '2026-12-10', endsOn: '2026-12-12', status: 'done', previous: true },
+    { trade: '油漆', startsOn: '2026-12-21', endsOn: '2026-12-23', status: 'confirmed', previous: false },
+  ],
+}
+
+function neighbor(status: CrewNeighbor['status']): CrewNeighbor {
+  return { trade: '水電', startsOn: '2026-12-10', endsOn: '2026-12-12', status, previous: false }
+}
+
+describe('CrewNeighbors', () => {
+  it('lists the case trades around this one and highlights the previous trade', () => {
+    render(<CrewNeighbors crew={crew} today="2026-12-13" />)
+    const section = screen.getByRole('region', { name: '本案工程進度' })
+    expect(within(section).getByText('前一個工種：水電 12/10（四）～12/12（六） 已完工')).toBeInTheDocument()
+    const items = within(section).getAllByRole('listitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      '拆除12/1（二）～12/3（四）已完工',
+      '水電12/10（四）～12/12（六）已完工',
+      '木作12/14（一）～12/18（五）你的工程',
+      '油漆12/21（一）～12/23（三）已確認進場',
+    ])
+    expect(items[2]).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('warns when the previous trade is not finished yet', () => {
+    const unfinished = { ...crew, neighbors: [{ ...crew.neighbors[1], status: 'confirmed' as const }] }
+    render(<CrewNeighbors crew={unfinished} today="2026-12-11" />)
+    expect(screen.getByText('前一個工種：水電 12/10（四）～12/12（六） 進行中')).toHaveClass('notice--warning')
+  })
+
+  it('renders nothing without other trades', () => {
+    const { container } = render(<CrewNeighbors crew={{ ...crew, neighbors: [] }} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('derives the status from the report and today', () => {
+    expect(neighborState(neighbor('done'), '2026-12-20').text).toBe('已完工')
+    expect(neighborState(neighbor('confirmed'), '2026-12-20').text).toBe('未回報完工')
+    expect(neighborState(neighbor('pending'), '2026-12-10').text).toBe('進行中')
+    expect(neighborState(neighbor('confirmed'), '2026-12-01').text).toBe('已確認進場')
+    expect(neighborState(neighbor('pending'), '2026-12-01').text).toBe('未確認')
+  })
+})

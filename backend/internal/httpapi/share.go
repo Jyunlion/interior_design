@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -31,6 +33,38 @@ type shareProgress struct {
 	CanRepair     bool                     `json:"canRepair"`
 	Documents     []store.CaseDocument     `json:"documents"`
 	Repairs       []store.RepairRequest    `json:"repairs"`
+	Todos         []clientTodo             `json:"todos"`
+	Warranty      *shareWarranty           `json:"warranty"`
+	CanRequest    bool                     `json:"canRequest"`
+	Requests      []store.ClientRequest    `json:"requests"`
+	Money         shareMoney               `json:"money"`
+}
+
+type shareWarranty struct {
+	domain.Warranty
+	Months int                 `json:"months"`
+	Items  []shareWarrantyItem `json:"items"`
+}
+
+type shareWarrantyItem struct {
+	domain.Warranty
+	Trade  string `json:"trade"`
+	Months int    `json:"months"`
+	Note   string `json:"note"`
+}
+
+func warrantyCard(c store.Case, items []store.WarrantyItem) *shareWarranty {
+	if c.Warranty == nil {
+		return nil
+	}
+	card := &shareWarranty{Warranty: *c.Warranty, Months: c.WarrantyMonths, Items: []shareWarrantyItem{}}
+	for _, item := range items {
+		if item.Warranty == nil {
+			continue
+		}
+		card.Items = append(card.Items, shareWarrantyItem{Warranty: *item.Warranty, Trade: item.Trade, Months: item.Months, Note: item.Note})
+	}
+	return card
 }
 
 type shareScheduleItem struct {
@@ -55,21 +89,25 @@ type shareView struct {
 	Document    *store.CaseDocument     `json:"document,omitempty"`
 	Meeting     *store.MeetingNote      `json:"meeting,omitempty"`
 	Crew        *shareCrew              `json:"crew,omitempty"`
+	Settlement  *store.SettlementRecord `json:"settlement,omitempty"`
 }
 
 type shareCrew struct {
-	Trade       string               `json:"trade"`
-	CrewName    string               `json:"crewName"`
-	StartsOn    string               `json:"startsOn"`
-	EndsOn      string               `json:"endsOn"`
-	Note        string               `json:"note"`
-	ConfirmedAt *time.Time           `json:"confirmedAt"`
-	ConfirmedBy string               `json:"confirmedBy"`
-	DoneAt      *time.Time           `json:"doneAt"`
-	DoneBy      string               `json:"doneBy"`
-	DoneNote    string               `json:"doneNote"`
-	PhotoIDs    []int64              `json:"photoIds"`
-	Drawings    []store.CaseDocument `json:"drawings"`
+	Trade       string                       `json:"trade"`
+	CrewName    string                       `json:"crewName"`
+	StartsOn    string                       `json:"startsOn"`
+	EndsOn      string                       `json:"endsOn"`
+	Note        string                       `json:"note"`
+	SiteRules   string                       `json:"siteRules"`
+	ConfirmedAt *time.Time                   `json:"confirmedAt"`
+	ConfirmedBy string                       `json:"confirmedBy"`
+	DoneAt      *time.Time                   `json:"doneAt"`
+	DoneBy      string                       `json:"doneBy"`
+	DoneNote    string                       `json:"doneNote"`
+	PhotoIDs    []int64                      `json:"photoIds"`
+	Drawings    []store.CaseDocument         `json:"drawings"`
+	Reschedule  *store.CrewRescheduleRequest `json:"reschedule"`
+	Neighbors   []shareCrewNeighbor          `json:"neighbors"`
 }
 
 type shareContract struct {
@@ -97,8 +135,8 @@ type rejectRequest struct {
 
 func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/share/{token}", a.getShare)
-	mux.HandleFunc("POST /api/share/{token}/confirm", a.confirmShare)
-	mux.HandleFunc("POST /api/share/{token}/reject", a.rejectShare)
+	mux.HandleFunc("POST /api/share/{token}/confirm", a.limitShareWrite(a.confirmShare))
+	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
 	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
 }
@@ -115,17 +153,52 @@ func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, 
 }
 
 func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
+	token := r.PathValue("token")
+	if hit, ok := a.shareCache.lookup(token); ok {
+		if hit.recordOpen && !a.authenticated(r) && a.recordShareOpen(r.Context(), token) {
+			a.shareCache.openRecorded(token, a.store.Now())
+		}
+		writeShareBody(w, hit.body)
+		return
+	}
+	stamp := a.shareCache.stamp()
 	link, ok := a.resolve(w, r)
 	if !ok {
 		return
 	}
-	if !a.authenticated(r) {
-		if err := a.store.RecordShareOpen(r.Context(), link.Token); err != nil {
-			slog.Error("record share open", "error", err)
-		}
+	var openRecordedAt time.Time
+	if !a.authenticated(r) && a.recordShareOpen(r.Context(), link.Token) {
+		openRecordedAt = a.store.Now()
 	}
 	view, err := a.buildShareView(r.Context(), link)
-	respond(w, http.StatusOK, view, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	body, err := json.Marshal(view)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	body = append(body, '\n')
+	a.shareCache.store(link.Token, body, stamp, openRecordedAt)
+	writeShareBody(w, body)
+}
+
+func (a *api) recordShareOpen(ctx context.Context, token string) bool {
+	recorded, err := a.store.RecordShareOpen(ctx, token)
+	if err != nil {
+		slog.Error("record share open", "error", err)
+	}
+	return recorded
+}
+
+func writeShareBody(w http.ResponseWriter, body []byte) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
 }
 
 func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareView, error) {
@@ -139,7 +212,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return shareView{}, err
 	}
 	studio = studio.ForClients()
-	if link.Kind != store.SharePayment {
+	if link.Kind != store.SharePayment && link.Kind != store.ShareSettlement {
 		studio = studio.WithoutBankAccount()
 	}
 	if !studio.IsEmpty() {
@@ -188,6 +261,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.Case.ClientName = ""
 		view.Crew, err = a.buildCrew(ctx, link)
 		return view, err
+	case store.ShareSettlement:
+		record, err := a.store.GetSettlement(ctx, link.TargetID)
+		view.Settlement = shareSettlement(record)
+		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
@@ -202,10 +279,15 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	schedule, err := a.store.ListCaseSchedule(ctx, assignment.CaseID)
+	if err != nil {
+		return nil, err
+	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
-		Note: assignment.Note, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
+		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
+		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule),
 	}, nil
 }
 
@@ -248,6 +330,10 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	advances, err := a.store.ListAdvances(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	selections, err := a.confirmedSelections(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -264,6 +350,9 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.ChangeReplyOverdue = 0
 	summary.DesignFeeTotal = 0
 	summary.DesignPaidTotal = 0
+	summary.ClientTodos = 0
+	summary.OverdueClientTodos = 0
+	summary.OpenClientRequests = 0
 	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -284,8 +373,25 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
-		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs}, nil
+	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c})
+	if err != nil {
+		return shareProgress{}, err
+	}
+	warrantyItems, err := a.store.ListWarrantyItems(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	requests, err := a.store.ListClientRequests(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	totals, ready, err := a.store.PaymentTotals(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: payments, DesignFees: designFees, Advances: advances})
+	return shareProgress{Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
+		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems)}, nil
 }
 
 func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {
@@ -347,6 +453,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		_, err = a.store.ConfirmMeeting(r.Context(), link.TargetID, by)
 	case store.ShareCrew:
 		_, err = a.store.ConfirmCrewAssignment(r.Context(), link.TargetID, by)
+	case store.ShareSettlement:
+		err = a.store.ConfirmSettlement(r.Context(), link.TargetID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return

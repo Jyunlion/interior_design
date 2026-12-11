@@ -1,5 +1,5 @@
-import type { Crew, CrewAssignment, CrewAssignmentInput } from '../api/types.ts'
-import { formatDayRange } from './schedule.ts'
+import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactAssignment, CrewContactInput } from '../api/types.ts'
+import { formatDay, formatDayRange } from './schedule.ts'
 
 export function findCrew(crews: Crew[], name: string, trade: string): Crew | undefined {
   const wanted = name.trim()
@@ -61,4 +61,119 @@ export function bookingConflicts(assignments: CrewAssignment[], booking: Booking
 export function conflictNotice(name: string, conflicts: CrewAssignment[]): string {
   const places = conflicts.map((assignment) => `${assignment.caseName} ${formatDayRange(assignment.startsOn, assignment.endsOn)}`)
   return `${name.trim()}這段時間也排在：${places.join('、')}。確定師傅排得過來再送出。`
+}
+
+export function rescheduleConflictNotice(name: string, conflicts: CrewAssignment[]): string {
+  const places = conflicts.map((assignment) => `${assignment.caseName} ${formatDayRange(assignment.startsOn, assignment.endsOn)}`)
+  return `撞期：${name.trim()}新日期也排在 ${places.join('、')}。先跟師傅確認排得過來再採用。`
+}
+
+export const noTradeLabel = '未分類'
+
+export function parseTrades(text: string): string[] {
+  return [...new Set(text.split(/[、,，/／\s]+/).map((trade) => trade.trim()).filter(Boolean))]
+}
+
+export function telHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`
+}
+
+export type TradeGroup = { trade: string; contacts: CrewContact[] }
+
+export function contactsByTrade(contacts: CrewContact[]): TradeGroup[] {
+  const groups = new Map<string, CrewContact[]>()
+  for (const contact of contacts) {
+    const trades = contact.trades.length > 0 ? contact.trades : [noTradeLabel]
+    for (const trade of trades) {
+      groups.set(trade, [...(groups.get(trade) ?? []), contact])
+    }
+  }
+  const sorted = [...groups.entries()].map(([trade, list]) => ({ trade, contacts: list }))
+  return [...sorted.filter((group) => group.trade !== noTradeLabel), ...sorted.filter((group) => group.trade === noTradeLabel)]
+}
+
+export function matchesContact(contact: CrewContact, query: string): boolean {
+  const wanted = query.trim().toLowerCase()
+  if (!wanted) {
+    return true
+  }
+  const digits = wanted.replace(/\D/g, '')
+  return (
+    [contact.name, contact.lineId, contact.note, ...contact.trades].some((text) => text.toLowerCase().includes(wanted)) ||
+    (digits.length >= 3 && contact.phone.replace(/\D/g, '').includes(digits))
+  )
+}
+
+export function directoryCrews(contacts: CrewContact[]): Crew[] {
+  return contacts.flatMap((contact) =>
+    (contact.trades.length > 0 ? contact.trades : ['']).map((trade) => ({ name: contact.name, trade, phone: contact.phone, lastSeen: contact.lastWorkedOn })),
+  )
+}
+
+export function mergeCrews(directory: Crew[], past: Crew[]): Crew[] {
+  const listed = new Set(directory.map((crew) => crew.name))
+  return [...directory, ...past.filter((crew) => !listed.has(crew.name))]
+}
+
+export function contactPatch(input: CrewAssignmentInput, contact: CrewContact, trade: string): Partial<CrewAssignmentInput> {
+  const patch: Partial<CrewAssignmentInput> = { crewName: contact.name, crewPhone: contact.phone }
+  if (trade && trade !== noTradeLabel) {
+    patch.trade = trade
+  } else if (!input.trade.trim() && contact.trades.length > 0) {
+    patch.trade = contact.trades[0]
+  }
+  return patch
+}
+
+export function pastDay(isoDate: string, today: string): string {
+  if (isoDate.slice(0, 4) === today.slice(0, 4)) {
+    return formatDay(isoDate)
+  }
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return `${year}/${month}/${day}`
+}
+
+export function pastDayRange(startsOn: string, endsOn: string, today: string): string {
+  return startsOn === endsOn ? pastDay(startsOn, today) : `${pastDay(startsOn, today)}～${pastDay(endsOn, today)}`
+}
+
+export function assignmentState(assignment: CrewContactAssignment, today: string): 'done' | 'scheduled' | 'unreported' {
+  if (assignment.doneAt) {
+    return 'done'
+  }
+  return assignment.endsOn >= today ? 'scheduled' : 'unreported'
+}
+
+function phoneDigits(phone: string): string {
+  return phone.replace(/\D/g, '')
+}
+
+export function missingFromDirectory(contacts: CrewContact[], input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone'>): boolean {
+  const name = input.crewName.trim()
+  if (!name) {
+    return false
+  }
+  const digits = phoneDigits(input.crewPhone)
+  return !contacts.some((contact) => contact.name.trim() === name || (digits.length >= 6 && phoneDigits(contact.phone) === digits))
+}
+
+export function contactFromAssignment(input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone' | 'trade'>): CrewContactInput {
+  const trade = input.trade.trim()
+  return { name: input.crewName.trim(), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '' }
+}
+
+export type PayeeOption = { value: string; label: string }
+
+export function payeeOptions(contacts: CrewContact[], pastPayees: string[]): PayeeOption[] {
+  const directory = contacts.map((contact) => ({ value: contact.name, label: ['師傅通訊錄', contact.trades.join('、')].filter(Boolean).join('・') }))
+  const listed = new Set(directory.map((option) => option.value))
+  return [...directory, ...pastPayees.filter((payee) => !listed.has(payee)).map((payee) => ({ value: payee, label: '' }))]
+}
+
+export function payeeTrade(contacts: CrewContact[], payee: string, currentTrade: string): string | undefined {
+  if (currentTrade.trim()) {
+    return undefined
+  }
+  const contact = contacts.find((entry) => entry.name === payee.trim())
+  return contact?.trades[0]
 }

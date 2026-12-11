@@ -2,7 +2,10 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   push:
     branches: [main]
   workflow_dispatch:
@@ -63,6 +66,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run size
 
   security:
     if: github.event_name != 'push'
@@ -76,7 +80,7 @@ jobs:
           cache-dependency-path: backend/go.sum
       - name: govulncheck
         working-directory: backend
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - uses: actions/setup-node@v7
         with:
           node-version: 22

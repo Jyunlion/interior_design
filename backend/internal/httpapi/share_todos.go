@@ -1,0 +1,186 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type clientTodoKind string
+
+const (
+	todoQuote       clientTodoKind = "quote"
+	todoChangeOrder clientTodoKind = "change_order"
+	todoPayment     clientTodoKind = "payment"
+	todoDesignFee   clientTodoKind = "design_fee"
+	todoAdvance     clientTodoKind = "advance"
+	todoSelections  clientTodoKind = "selections"
+	todoMeeting     clientTodoKind = "meeting"
+	todoAcceptance  clientTodoKind = "acceptance"
+	todoSettlement  clientTodoKind = "settlement"
+)
+
+type clientTodo struct {
+	Kind    clientTodoKind `json:"kind"`
+	Title   string         `json:"title"`
+	Amount  int64          `json:"amount,omitempty"`
+	DueOn   string         `json:"dueOn,omitempty"`
+	Overdue bool           `json:"overdue"`
+	Count   int            `json:"count,omitempty"`
+	Token   string         `json:"token,omitempty"`
+
+	targetID int64
+	since    *time.Time
+}
+
+type clientTodoSources = store.ClientTodoSources
+
+func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoSources) ([]clientTodo, error) {
+	quotes, err := a.store.ListQuotes(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	sources.Quotes = quotes
+	sources.SelectionsToken = a.store.ActiveShareToken(ctx, store.ShareSelections, caseID)
+	if sources.SelectionsToken != "" {
+		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
+			return nil, err
+		}
+	}
+	if sources.Meetings, err = a.store.ListMeetings(ctx, caseID); err != nil {
+		return nil, err
+	}
+	if sources.Case.AcceptedAt == nil {
+		sources.AcceptanceToken = a.store.ActiveShareToken(ctx, store.ShareAcceptance, caseID)
+	}
+	if sources.AcceptanceToken != "" {
+		if sources.PunchItems, err = a.store.ListPunchItems(ctx, caseID); err != nil {
+			return nil, err
+		}
+	}
+	pending, err := a.store.PendingSettlements(ctx, []int64{caseID})
+	if err != nil {
+		return nil, err
+	}
+	if settlement, ok := pending[caseID]; ok {
+		sources.Settlement = &settlement
+	}
+	return buildClientTodos(a.todayInTaipei(), sources), nil
+}
+
+func (a *api) todayInTaipei() string {
+	return a.store.Now().In(taipei).Format(time.DateOnly)
+}
+
+func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
+	todos := []clientTodo{}
+	for _, quote := range sources.Quotes {
+		if quote.Status == store.QuoteSent {
+			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
+				targetID: quote.ID, since: quote.SentAt})
+		}
+	}
+	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
+		order := sources.ChangeOrders[i]
+		if order.Status == store.ChangeOrderSent {
+			todos = append(todos, clientTodo{Kind: todoChangeOrder, Title: fmt.Sprintf("#%d %s", order.Number, order.Title), Amount: order.Total,
+				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken, targetID: order.ID, since: order.SentAt})
+		}
+	}
+	todos = append(todos, paymentTodos(todoPayment, sources.Payments)...)
+	todos = append(todos, paymentTodos(todoDesignFee, sources.DesignFees)...)
+	todos = append(todos, paymentTodos(todoAdvance, sources.Advances)...)
+	todos = append(todos, selectionsTodo(sources)...)
+	for i := len(sources.Meetings) - 1; i >= 0; i-- {
+		note := sources.Meetings[i]
+		if note.Status == store.MeetingSent {
+			todos = append(todos, clientTodo{Kind: todoMeeting, Title: note.HeldOn + " " + note.Title, Token: note.ShareToken,
+				targetID: note.ID, since: note.SentAt})
+		}
+	}
+	todos = append(todos, acceptanceTodo(sources)...)
+	return append(todos, settlementTodo(sources)...)
+}
+
+func settlementTodo(sources clientTodoSources) []clientTodo {
+	settlement := sources.Settlement
+	if settlement == nil {
+		return nil
+	}
+	return []clientTodo{{Kind: todoSettlement, Title: fmt.Sprintf("結算單 第 %d 版", settlement.Version), Amount: max(settlement.DueNow, 0),
+		Token: settlement.ShareToken, targetID: settlement.ID, since: &settlement.IssuedAt}}
+}
+
+func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []clientTodo {
+	todos := []clientTodo{}
+	for _, milestone := range milestones {
+		if milestone.RequestedAt == nil || milestone.Status == domain.PaymentPaid {
+			continue
+		}
+		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: milestone.Amount, DueOn: paymentDueOn(milestone),
+			Overdue: milestone.Status == domain.PaymentOverdue, Token: milestone.ShareToken, targetID: milestone.ID, since: milestone.RequestedAt})
+	}
+	return todos
+}
+
+func paymentDueOn(milestone store.PaymentMilestone) string {
+	if milestone.RequestedAt == nil {
+		return ""
+	}
+	return milestone.RequestedAt.In(taipei).AddDate(0, 0, domain.PaymentDueDays).Format(time.DateOnly)
+}
+
+func selectionsTodo(sources clientTodoSources) []clientTodo {
+	if sources.SelectionsToken == "" {
+		return nil
+	}
+	groups := map[string]bool{}
+	for _, selection := range sources.Selections {
+		if selection.Status == store.SelectionDraft {
+			groups[selection.Location+"\x00"+selection.Item] = true
+		}
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: sources.SelectionsToken, targetID: sources.Case.ID}}
+}
+
+func acceptanceTodo(sources clientTodoSources) []clientTodo {
+	if sources.Case.AcceptedAt != nil || sources.AcceptanceToken == "" {
+		return nil
+	}
+	for _, item := range sources.PunchItems {
+		if item.Status == store.PunchOpen {
+			return nil
+		}
+	}
+	return []clientTodo{{Kind: todoAcceptance, Title: "完工驗收簽名", Token: sources.AcceptanceToken, targetID: sources.Case.ID}}
+}
+
+func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, error) {
+	c, err := a.store.GetCase(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	orders, err := a.store.ListChangeOrders(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	payments, err := a.store.ListPayments(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	designFees, err := a.store.ListDesignFees(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	advances, err := a.store.ListAdvances(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	return a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: orders, Payments: payments, DesignFees: designFees, Advances: advances, Case: c})
+}

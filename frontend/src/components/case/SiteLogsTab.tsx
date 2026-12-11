@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, CrewAssignment, SiteLog } from '../../api/types.ts'
+import type { Case, ClientTodo, CrewAssignment, SiteLog } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { lineShareUrl } from '../../lib/share.ts'
+import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { weeklyReport } from '../../lib/weeklyReport.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -14,6 +14,8 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
   const [assignments, setAssignments] = useState<CrewAssignment[]>([])
   const [pendingDigests, setPendingDigests] = useState(0)
   const [progressToken, setProgressToken] = useState('')
+  const [reportToken, setReportToken] = useState('')
+  const [clientTodos, setClientTodos] = useState<ClientTodo[]>([])
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -29,6 +31,10 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
       .listLineDays(caseData.id)
       .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
       .catch(() => undefined)
+    api
+      .clientTodos(caseData.id)
+      .then(setClientTodos)
+      .catch(() => undefined)
   }, [caseData.id])
 
   async function handleProgressLink() {
@@ -40,14 +46,29 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
     }
   }
 
-  async function handleRevoke() {
+  async function handlePrepareReport() {
     try {
-      await api.revokeShareLink(progressToken)
-      setProgressToken('')
+      const link = await api.progressLink(caseData.id)
+      setReportToken(link.token)
+      setError('')
     } catch (failure) {
       setError(errorMessage(failure))
     }
   }
+
+  async function handleRevoke() {
+    try {
+      await api.revokeShareLink(progressToken)
+      setProgressToken('')
+      setReportToken('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  const linkToken = progressToken || reportToken
+  const reportUrl = linkToken ? shareUrl(linkToken) : undefined
+  const needsReportLink = clientTodos.length > 0 && !linkToken
 
   return (
     <section className="stack">
@@ -70,14 +91,19 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
           onRevoke={handleRevoke}
         />
       )}
-      {logs.length > 0 && (
+      {logs.length > 0 && needsReportLink && (
+        <button type="button" className="button button--line button--block" onClick={handlePrepareReport}>
+          準備本週進度（含待您處理 {clientTodos.length} 項）
+        </button>
+      )}
+      {logs.length > 0 && !needsReportLink && (
         <a
           className="button button--line button--block"
-          href={lineShareUrl(weeklyReport(caseData, logs, assignments, todayInTaipei()))}
+          href={lineShareUrl(weeklyReport(caseData, logs, assignments, todayInTaipei(), { todos: clientTodos, progressUrl: reportUrl }))}
           target="_blank"
           rel="noreferrer"
         >
-          本週進度傳 LINE 給業主
+          本週進度傳 LINE 給業主{clientTodos.length > 0 ? `（含待您處理 ${clientTodos.length} 項）` : ''}
         </a>
       )}
       {logs.length === 0 && <p className="empty">還沒有施工日誌。每天收工前花一分鐘記下進度與照片，日後對帳和保固都用得到。</p>}

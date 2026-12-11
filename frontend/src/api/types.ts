@@ -26,6 +26,7 @@ export type CaseInput = {
   warrantyMonths: number
   startOn: string
   finishOn: string
+  siteRules: string
 }
 
 export type Warranty = {
@@ -49,6 +50,7 @@ export type CaseSummary = {
   pendingSelections: number
   expenseTotal?: number
   overdueTodos?: number
+  retentionDue?: number
   openRepairs?: number
   quoteOpened?: boolean
   changeOpened?: boolean
@@ -57,6 +59,9 @@ export type CaseSummary = {
   designPaidTotal?: number
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
+  clientTodos?: number
+  overdueClientTodos?: number
+  openClientRequests?: number
 }
 
 export type Case = CaseInput & {
@@ -148,11 +153,27 @@ export type PaymentMilestone = {
   amount: number
   requestedAt: string | null
   paidAt: string | null
+  paidRecordedAt: string | null
   paidAmount: number
   receiptNo: string
   status: PaymentStatus
   shareToken: string
   adjustments: PaymentAdjustment[]
+  retentionMonths?: number
+  retentionDueOn?: string
+  retentionDue?: boolean
+  kind?: MilestoneKind
+  advanceItems?: AdvanceItem[]
+}
+
+export type MilestoneKind = 'construction' | 'design' | 'advance'
+
+export type AdvanceItem = { spentOn: string; payee: string; note: string; amount: number }
+
+export type AdvanceBillInput = { name: string; expenseIds: number[] }
+
+export type RetentionInput = {
+  retentionMonths: number
 }
 
 export type PaymentAdjustment = {
@@ -168,6 +189,8 @@ export type Payments = {
   milestones: PaymentMilestone[]
   suggested: MilestoneInput[]
   designFees: PaymentMilestone[]
+  advances: PaymentMilestone[]
+  unbilledAdvances: Expense[]
 }
 
 export type SiteLog = {
@@ -280,7 +303,26 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement'
+
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement'
+
+export type ClientTodo = {
+  kind: ClientTodoKind
+  title: string
+  amount?: number
+  dueOn?: string
+  overdue: boolean
+  count?: number
+  token?: string
+}
+
+export type CaseClientTodo = ClientTodo & {
+  targetId: number
+  since?: string
+  waitingDays: number
+  openedAt?: string
+}
 
 export type ShareView = {
   kind: ShareKind
@@ -300,7 +342,12 @@ export type ShareView = {
     finishChanges: FinishChange[]
     canRepair: boolean
     repairs: RepairRequest[]
+    canRequest: boolean
+    requests: ClientRequest[]
     documents: CaseDocument[]
+    todos: ClientTodo[]
+    warranty: (Warranty & { months: number; items: (Warranty & { trade: string; months: number; note: string })[] }) | null
+    money: ShareMoney
   }
   acceptance?: {
     items: PunchItem[]
@@ -314,6 +361,7 @@ export type ShareView = {
   crew?: ShareCrew
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
+  settlement?: SettlementRecord
 }
 
 export type ShareCrew = {
@@ -322,6 +370,7 @@ export type ShareCrew = {
   startsOn: string
   endsOn: string
   note: string
+  siteRules: string
   confirmedAt: string | null
   confirmedBy: string
   doneAt: string | null
@@ -329,12 +378,37 @@ export type ShareCrew = {
   doneNote: string
   photoIds: number[]
   drawings: CaseDocument[]
+  reschedule: CrewRescheduleRequest | null
+  neighbors: CrewNeighbor[]
+}
+
+export type CrewNeighbor = {
+  trade: string
+  startsOn: string
+  endsOn: string
+  status: 'done' | 'confirmed' | 'pending'
+  previous: boolean
 }
 
 export type CrewDoneInput = {
   name: string
   note: string
   photoIds: number[]
+}
+
+export type CrewRescheduleInput = {
+  name: string
+  startsOn: string
+  endsOn: string
+  reason: string
+}
+
+export type CrewRescheduleRequest = {
+  requestedAt: string
+  by: string
+  startsOn: string
+  endsOn: string
+  reason: string
 }
 
 export type Studio = {
@@ -418,20 +492,75 @@ export type Crew = {
   lastSeen: string
 }
 
+export type CrewContactInput = {
+  name: string
+  trades: string[]
+  phone: string
+  lineId: string
+  note: string
+}
+
+export type CrewContact = CrewContactInput & {
+  id: number
+  lastWorkedOn: string
+  caseCount: number
+}
+
+export type CrewContactAssignment = {
+  id: number
+  caseId: number
+  caseName: string
+  trade: string
+  startsOn: string
+  endsOn: string
+  doneAt: string | null
+}
+
+export type CrewCasePayment = {
+  caseId: number
+  caseName: string
+  paid: number
+  unpaid: number
+}
+
+export type CrewContactDetail = {
+  contact: CrewContact
+  assignments: CrewContactAssignment[]
+  payments: CrewCasePayment[]
+  paidTotal: number
+  unpaidTotal: number
+  recentPaid: Payable[]
+}
+
 export type CrewAssignment = CrewAssignmentInput & {
   id: number
   caseId: number
   caseName: string
   caseAddress: string
+  siteRules: string
   confirmedAt: string | null
   confirmedBy: string
   doneAt: string | null
   doneBy: string
   doneNote: string
   photoIds: number[]
+  reschedule: CrewRescheduleRequest | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done'
+export type NextTradeNotice = {
+  assignmentId: number
+  trade: string
+  crewName: string
+  startsOn: string
+  doneTrade: string
+  doneOn: string
+}
+
+export type CaseCrewAssignment = CrewAssignment & {
+  nextTrade: NextTradeNotice | null
+}
+
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_reschedule' | 'client_request'
 
 export type Activity = {
   kind: ActivityKind
@@ -441,6 +570,7 @@ export type Activity = {
   by: string
   at: string
   detail: string
+  nextTrade: NextTradeNotice | null
 }
 
 export type Receivable = {
@@ -452,6 +582,17 @@ export type Receivable = {
   requestedAt: string
   daysOutstanding: number
   status: PaymentStatus
+  kind?: MilestoneKind
+}
+
+export type RetentionReceivable = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  name: string
+  amount: number
+  retentionMonths: number
+  dueOn: string
 }
 
 export type Collection = {
@@ -461,9 +602,12 @@ export type Collection = {
   name: string
   paidAmount: number
   paidAt: string
+  kind?: MilestoneKind
 }
 
-export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string }
+export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
+
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string }
 
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; expenseTotal: number }
 
@@ -479,7 +623,10 @@ export type ReceivablesOverview = {
   margins: CaseMargin[]
   payables: Payable[]
   receivables: Receivable[]
+  retentionDue: RetentionReceivable[]
   collections: Collection[]
+  recentlyPaid: Payable[]
+  unbilledAdvances?: AdvanceDue[]
 }
 
 export type SelectionInput = {
@@ -506,12 +653,15 @@ export type ExpenseInput = {
   amount: number
   note: string
   paid: boolean
+  paidOn: string
   photoIds: number[]
+  reimbursable: boolean
 }
 
 export type Expense = ExpenseInput & {
   id: number
   caseId: number
+  advanceId: number | null
   createdAt: string
 }
 
@@ -531,3 +681,263 @@ export type Todo = TodoInput & {
 export type BackupStatus = { lastExportAt: string | null; due: boolean }
 
 export type FinishChange = { id: number; caseId: number; fromOn: string; toOn: string; reason: string; changedAt: string }
+
+export type SiteLogPhraseInput = {
+  trade: string
+  phrase: string
+}
+
+export type SiteLogPhrase = SiteLogPhraseInput & {
+  id: number
+}
+
+export type ReportCollection = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  clientName: string
+  name: string
+  paidOn: string
+  paidAmount: number
+  receiptNo: string
+  advance?: boolean
+}
+
+export type ReportExpense = {
+  expenseId: number
+  caseId: number
+  caseName: string
+  spentOn: string
+  paidOn: string
+  payee: string
+  trade: string
+  amount: number
+  paid: boolean
+  advance?: boolean
+}
+
+export type ReportPayeeTotal = { payee: string; trade: string; amount: number; count: number }
+
+export type ReportCaseCash = { caseId: number; caseName: string; received: number; spent: number; net: number }
+
+export type MonthlyReport = {
+  month: string
+  from: string
+  to: string
+  asOf: string
+  studio: Studio
+  received: number
+  spent: number
+  net: number
+  unpaid: number
+  outstanding: number
+  overdue: number
+  retentionDue: number
+  advanceIn?: number
+  advanceOut?: number
+  collections: ReportCollection[]
+  expenses: ReportExpense[]
+  unpaidExpenses: ReportExpense[]
+  payees: ReportPayeeTotal[]
+  cases: ReportCaseCash[]
+  receivables: Receivable[]
+  retention: RetentionReceivable[]
+}
+
+export type WarrantyItemInput = {
+  trade: string
+  months: number
+  note: string
+}
+
+export type WarrantyItem = WarrantyItemInput & {
+  warranty: Warranty | null
+}
+
+export type CalendarFeed = {
+  token: string
+}
+
+export type ClientErrorKind = 'error' | 'rejection' | 'render'
+
+export type ClientErrorInput = {
+  kind: ClientErrorKind
+  message: string
+  stack: string
+  url: string
+}
+
+export type ClientRequestStatus = 'received' | 'converted' | 'declined'
+
+export type ClientRequestInput = {
+  location: string
+  description: string
+  name: string
+  photoIds: number[]
+}
+
+export type ClientRequestReplyInput = {
+  reply: string
+}
+
+export type ClientRequest = {
+  id: number
+  caseId: number
+  location: string
+  description: string
+  requester: string
+  status: ClientRequestStatus
+  reply: string
+  changeOrderId: number | null
+  createdAt: string
+  resolvedAt: string | null
+  photoIds: number[]
+}
+
+export type SettlementPayment = {
+  name: string
+  amount: number
+  paidAmount: number
+  paidOn: string
+  receiptNo: string
+  retentionMonths: number
+}
+
+export type Settlement = {
+  quote: { version: number; subtotal: number; discount: number; total: number }
+  changes: { number: number; title: string; total: number; decidedOn: string }[]
+  addedTotal: number
+  deductedTotal: number
+  contractTotal: number
+  payments: SettlementPayment[]
+  paidTotal: number
+  balance: number
+  retention: SettlementPayment[]
+  retentionHeld: number
+  dueNow: number
+  designFees: SettlementPayment[]
+  designFeeTotal: number
+  designPaidTotal: number
+  designBalance: number
+  advances?: AdvanceItem[]
+  advancePayments?: SettlementPayment[]
+  advanceTotal?: number
+  advancePaidTotal?: number
+  advanceBalance?: number
+}
+
+export type SettlementRecord = {
+  id: number
+  caseId: number
+  version: number
+  settlement: Settlement
+  issuedAt: string
+  confirmedAt: string | null
+  confirmedBy: string
+  signed: boolean
+  superseded: boolean
+  changed: boolean
+  shareToken: string
+}
+
+export type SettlementOverview = {
+  ready: boolean
+  current: Settlement
+  latest: SettlementRecord | null
+}
+
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection'
+
+export type SearchHit = {
+  id: number
+  caseId: number
+  caseName: string
+  archived: boolean
+  title: string
+  snippet: string
+  date: string
+  parentId: number
+  version: number
+  status: string
+}
+
+export type SearchGroup = {
+  kind: SearchKind
+  hits: SearchHit[]
+  more: boolean
+}
+
+export type SearchResults = {
+  terms: string[]
+  synonyms: string[]
+  groups: SearchGroup[]
+}
+
+export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'payable' | 'crew'
+
+export type CashFlowItem = {
+  on: string
+  originalOn: string
+  direction: 'in' | 'out'
+  kind: CashFlowKind
+  estimated: boolean
+  overdue: boolean
+  caseId: number
+  caseName: string
+  label: string
+  amount: number
+}
+
+export type CashFlowTotals = {
+  confirmedIn: number
+  estimatedIn: number
+  confirmedOut: number
+  estimatedOut: number
+}
+
+export type CashFlowWeek = CashFlowTotals & {
+  start: string
+  end: string
+  items: CashFlowItem[]
+}
+
+export type CashFlow = CashFlowTotals & {
+  today: string
+  until: string
+  days: number
+  weeks: CashFlowWeek[]
+  unscheduledCount: number
+  unscheduledAmount: number
+  uncostedCrews: number
+}
+
+export type ShareMoneyLine = {
+  name: string
+  amount: number
+  status: PaymentStatus
+  dueOn?: string
+  paidOn?: string
+  paidAmount?: number
+  receiptNo?: string
+  retention?: boolean
+  retentionDueOn?: string
+  retentionDue?: boolean
+  token?: string
+}
+
+export type ShareMoneySection = {
+  lines: ShareMoneyLine[]
+  total: number
+  paid: number
+  remaining: number
+}
+
+export type ShareMoney = {
+  contractReady: boolean
+  construction: ShareMoneySection
+  retentionHeld: number
+  designFees: ShareMoneySection
+  advances: ShareMoneySection
+  paidTotal: number
+  remainingTotal: number
+}

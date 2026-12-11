@@ -1,0 +1,316 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"sort"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type ReportCollection struct {
+	MilestoneID int64  `json:"milestoneId"`
+	CaseID      int64  `json:"caseId"`
+	CaseName    string `json:"caseName"`
+	ClientName  string `json:"clientName"`
+	Name        string `json:"name"`
+	PaidOn      string `json:"paidOn"`
+	PaidAmount  int64  `json:"paidAmount"`
+	ReceiptNo   string `json:"receiptNo"`
+	Advance     bool   `json:"advance"`
+}
+
+type ReportExpense struct {
+	ExpenseID int64  `json:"expenseId"`
+	CaseID    int64  `json:"caseId"`
+	CaseName  string `json:"caseName"`
+	SpentOn   string `json:"spentOn"`
+	PaidOn    string `json:"paidOn"`
+	Payee     string `json:"payee"`
+	Trade     string `json:"trade"`
+	Amount    int64  `json:"amount"`
+	Paid      bool   `json:"paid"`
+	Advance   bool   `json:"advance"`
+}
+
+type ReportPayeeTotal struct {
+	Payee  string `json:"payee"`
+	Trade  string `json:"trade"`
+	Amount int64  `json:"amount"`
+	Count  int    `json:"count"`
+}
+
+type ReportCaseCash struct {
+	CaseID   int64  `json:"caseId"`
+	CaseName string `json:"caseName"`
+	Received int64  `json:"received"`
+	Spent    int64  `json:"spent"`
+	Net      int64  `json:"net"`
+}
+
+type MonthlyReport struct {
+	Month          string                `json:"month"`
+	From           string                `json:"from"`
+	To             string                `json:"to"`
+	AsOf           string                `json:"asOf"`
+	Studio         Studio                `json:"studio"`
+	Received       int64                 `json:"received"`
+	Spent          int64                 `json:"spent"`
+	Net            int64                 `json:"net"`
+	Unpaid         int64                 `json:"unpaid"`
+	Outstanding    int64                 `json:"outstanding"`
+	Overdue        int64                 `json:"overdue"`
+	RetentionDue   int64                 `json:"retentionDue"`
+	AdvanceIn      int64                 `json:"advanceIn"`
+	AdvanceOut     int64                 `json:"advanceOut"`
+	Collections    []ReportCollection    `json:"collections"`
+	Expenses       []ReportExpense       `json:"expenses"`
+	UnpaidExpenses []ReportExpense       `json:"unpaidExpenses"`
+	Payees         []ReportPayeeTotal    `json:"payees"`
+	Cases          []ReportCaseCash      `json:"cases"`
+	Receivables    []Receivable          `json:"receivables"`
+	Retention      []RetentionReceivable `json:"retention"`
+}
+
+func CurrentReportMonth(now time.Time) string {
+	return now.In(domain.Taipei).Format("2006-01")
+}
+
+func (s *Store) MonthlyReport(ctx context.Context, month string) (MonthlyReport, error) {
+	now := s.Now()
+	if month == "" {
+		month = CurrentReportMonth(now)
+	}
+	start, err := ParseLedgerMonth(month)
+	if err != nil {
+		return MonthlyReport{}, err
+	}
+	if month > CurrentReportMonth(now) {
+		return MonthlyReport{}, fmt.Errorf("%w: month is in the future", ErrInvalid)
+	}
+	end := start.AddDate(0, 1, 0)
+	asOf := end.Add(-time.Second)
+	if now.Before(asOf) {
+		asOf = now
+	}
+	report := MonthlyReport{
+		Month: month,
+		From:  start.Format(time.DateOnly),
+		To:    end.AddDate(0, 0, -1).Format(time.DateOnly),
+		AsOf:  asOf.In(domain.Taipei).Format(time.DateOnly),
+	}
+	if report.Studio, err = s.GetStudio(ctx); err != nil {
+		return MonthlyReport{}, err
+	}
+	if report.Collections, err = s.reportCollections(ctx, start, end); err != nil {
+		return MonthlyReport{}, err
+	}
+	if report.Expenses, err = s.reportPaidExpenses(ctx, start, end); err != nil {
+		return MonthlyReport{}, err
+	}
+	if report.UnpaidExpenses, err = s.reportUnpaidExpenses(ctx, start, end, report.AsOf); err != nil {
+		return MonthlyReport{}, err
+	}
+	if report.Receivables, err = s.receivablesAsOf(ctx, asOf); err != nil {
+		return MonthlyReport{}, err
+	}
+	if report.Retention, err = s.retentionDueAsOf(ctx, asOf); err != nil {
+		return MonthlyReport{}, err
+	}
+	report.summarize()
+	return report, nil
+}
+
+func (r *MonthlyReport) summarize() {
+	cases := map[int64]*ReportCaseCash{}
+	caseOf := func(id int64, name string) *ReportCaseCash {
+		if c, ok := cases[id]; ok {
+			return c
+		}
+		c := &ReportCaseCash{CaseID: id, CaseName: name}
+		cases[id] = c
+		return c
+	}
+	for _, c := range r.Collections {
+		r.Received += c.PaidAmount
+		if c.Advance {
+			r.AdvanceIn += c.PaidAmount
+		}
+		caseOf(c.CaseID, c.CaseName).Received += c.PaidAmount
+	}
+	payees := map[[2]string]*ReportPayeeTotal{}
+	r.Payees = []ReportPayeeTotal{}
+	for _, e := range r.UnpaidExpenses {
+		r.Unpaid += e.Amount
+	}
+	for _, e := range r.Expenses {
+		r.Spent += e.Amount
+		if e.Advance {
+			r.AdvanceOut += e.Amount
+		}
+		caseOf(e.CaseID, e.CaseName).Spent += e.Amount
+		key := [2]string{e.Payee, e.Trade}
+		if payees[key] == nil {
+			payees[key] = &ReportPayeeTotal{Payee: e.Payee, Trade: e.Trade}
+		}
+		payees[key].Amount += e.Amount
+		payees[key].Count++
+	}
+	r.Net = r.Received - r.Spent
+	for _, p := range payees {
+		r.Payees = append(r.Payees, *p)
+	}
+	sort.Slice(r.Payees, func(i, j int) bool {
+		if r.Payees[i].Amount != r.Payees[j].Amount {
+			return r.Payees[i].Amount > r.Payees[j].Amount
+		}
+		return r.Payees[i].Payee+r.Payees[i].Trade < r.Payees[j].Payee+r.Payees[j].Trade
+	})
+	r.Cases = []ReportCaseCash{}
+	for _, c := range cases {
+		c.Net = c.Received - c.Spent
+		r.Cases = append(r.Cases, *c)
+	}
+	sort.Slice(r.Cases, func(i, j int) bool { return r.Cases[i].CaseID < r.Cases[j].CaseID })
+	for _, rec := range r.Receivables {
+		r.Outstanding += rec.Amount
+		if rec.Status == domain.PaymentOverdue {
+			r.Overdue += rec.Amount
+		}
+	}
+	for _, rec := range r.Retention {
+		r.RetentionDue += rec.Amount
+	}
+}
+
+func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]ReportCollection, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT m.id, c.id, c.name, c.client_name, m.name, m.paid_at, m.paid_amount, m.receipt_no, m.kind = 'advance'
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE m.paid_at >= ? AND m.paid_at < ?
+		 ORDER BY m.paid_at, m.id`, formatTime(from), formatTime(to))
+	if err != nil {
+		return nil, fmt.Errorf("list report collections: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []ReportCollection{}
+	for rows.Next() {
+		var c ReportCollection
+		var paidAt sql.NullString
+		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.ClientName, &c.Name, &paidAt, &c.PaidAmount, &c.ReceiptNo, &c.Advance); err != nil {
+			return nil, fmt.Errorf("scan report collection: %w", err)
+		}
+		if paid := parseTime(paidAt); paid != nil {
+			c.PaidOn = paid.In(domain.Taipei).Format(time.DateOnly)
+		}
+		result = append(result, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate report collections: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Store) reportPaidExpenses(ctx context.Context, from, to time.Time) ([]ReportExpense, error) {
+	return s.queryReportExpenses(ctx,
+		`WHERE e.paid = 1 AND e.paid_on >= ? AND e.paid_on < ?
+		 ORDER BY e.paid_on, e.spent_on, e.id`, from.Format(time.DateOnly), to.Format(time.DateOnly))
+}
+
+func (s *Store) reportUnpaidExpenses(ctx context.Context, from, to time.Time, asOf string) ([]ReportExpense, error) {
+	return s.queryReportExpenses(ctx,
+		`WHERE e.spent_on >= ? AND e.spent_on < ? AND (e.paid = 0 OR e.paid_on IS NULL OR e.paid_on > ?)
+		 ORDER BY e.spent_on, e.id`, from.Format(time.DateOnly), to.Format(time.DateOnly), asOf)
+}
+
+func (s *Store) queryReportExpenses(ctx context.Context, filter string, args ...any) ([]ReportExpense, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT e.id, c.id, c.name, e.spent_on, COALESCE(e.paid_on, ''), e.payee, e.trade, e.amount, e.paid, e.reimbursable
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id `+filter, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list report expenses: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []ReportExpense{}
+	for rows.Next() {
+		var e ReportExpense
+		var paid int64
+		if err := rows.Scan(&e.ExpenseID, &e.CaseID, &e.CaseName, &e.SpentOn, &e.PaidOn, &e.Payee, &e.Trade, &e.Amount, &paid, &e.Advance); err != nil {
+			return nil, fmt.Errorf("scan report expense: %w", err)
+		}
+		e.Paid = paid == 1
+		result = append(result, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate report expenses: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivable, error) {
+	cutoff := formatTime(asOf)
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT m.id, c.id, c.name, m.name, m.amount, m.requested_at, m.kind
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.requested_at <= ?
+		   AND (m.paid_at IS NULL OR m.paid_at > ?)
+		 ORDER BY m.requested_at, m.id`, cutoff, cutoff)
+	if err != nil {
+		return nil, fmt.Errorf("list receivables as of: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []Receivable{}
+	for rows.Next() {
+		var r Receivable
+		var requestedAt sql.NullString
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &requestedAt, &r.Kind); err != nil {
+			return nil, fmt.Errorf("scan receivable as of: %w", err)
+		}
+		requested := parseTime(requestedAt)
+		if requested == nil {
+			continue
+		}
+		r.RequestedAt = *requested
+		r.DaysOutstanding = int(asOf.Sub(*requested).Hours() / 24)
+		r.Status = domain.StatusOfPayment(requested, nil, asOf)
+		result = append(result, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate receivables as of: %w", err)
+	}
+	return result, nil
+}
+
+func (s *Store) retentionDueAsOf(ctx context.Context, asOf time.Time) ([]RetentionReceivable, error) {
+	cutoff := formatTime(asOf)
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT m.id, c.id, c.name, m.name, m.amount, m.retention_months, c.accepted_at
+		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+		 WHERE c.archived_at IS NULL AND c.accepted_at IS NOT NULL AND m.kind = ? AND m.retention_months > 0
+		   AND (m.requested_at IS NULL OR m.requested_at > ?) AND (m.paid_at IS NULL OR m.paid_at > ?)
+		 ORDER BY c.accepted_at, m.position, m.id`, MilestoneConstruction, cutoff, cutoff)
+	if err != nil {
+		return nil, fmt.Errorf("list retention due as of: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	result := []RetentionReceivable{}
+	for rows.Next() {
+		var r RetentionReceivable
+		var acceptedAt sql.NullString
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.RetentionMonths, &acceptedAt); err != nil {
+			return nil, fmt.Errorf("scan retention due as of: %w", err)
+		}
+		accepted := parseTime(acceptedAt)
+		if accepted == nil || !domain.RetentionIsDue(*accepted, r.RetentionMonths, asOf) {
+			continue
+		}
+		r.DueOn = domain.RetentionDueOn(*accepted, r.RetentionMonths).Format(time.DateOnly)
+		result = append(result, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate retention due as of: %w", err)
+	}
+	return result, nil
+}

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/linechat"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -25,6 +27,12 @@ type api struct {
 	secureCookies bool
 	summarizer    linechat.Summarizer
 	jobToken      string
+	shareWrites   *writeLimiter
+	shareUploads  sync.Mutex
+	clientErrors  *writeLimiter
+	dataVersion   *dataVersion
+	calendarCache *calendarFeedCache
+	shareCache    *shareViewCache
 }
 
 type healthResponse struct {
@@ -38,8 +46,16 @@ func NewRouter(cfg Config) http.Handler {
 		summarizer = linechat.PlainSummarizer{}
 	}
 	a := &api{store: cfg.Store, password: cfg.Password, secureCookies: cfg.SecureCookies, summarizer: summarizer, jobToken: cfg.JobToken}
+	if cfg.Store != nil {
+		a.shareWrites = newWriteLimiter(cfg.Store.Now)
+		a.dataVersion = &dataVersion{}
+		a.calendarCache = newCalendarFeedCache(a.dataVersion, cfg.Store.Now)
+		a.shareCache = newShareViewCache(a.dataVersion, cfg.Store.Now, shareCacheEntries)
+	}
+	a.clientErrors = newWriteLimiter(time.Now)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", healthHandler(cfg.SiteLabel))
+	a.registerClientErrors(mux)
 	if cfg.Store != nil {
 		a.registerAuth(mux)
 		a.registerDesigner(mux)
@@ -49,7 +65,11 @@ func NewRouter(cfg Config) http.Handler {
 	if cfg.StaticDir != "" {
 		mux.Handle("/", spaHandler(cfg.StaticDir))
 	}
-	return withSecurityHeaders(mux)
+	var handler http.Handler = mux
+	if a.dataVersion != nil {
+		handler = withDataVersion(mux, a.dataVersion)
+	}
+	return withRequestLog(withSecurityHeaders(handler), time.Now)
 }
 
 func healthHandler(siteLabel string) http.HandlerFunc {

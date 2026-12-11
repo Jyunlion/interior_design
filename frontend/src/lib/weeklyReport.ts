@@ -1,10 +1,15 @@
-import type { CrewAssignment, SiteLog } from '../api/types.ts'
+import type { ClientTodo, CrewAssignment, SiteLog } from '../api/types.ts'
+import { formatMoney } from './format.ts'
 import { formatPlanDay } from './plannedDates.ts'
 import { addDays, formatDay, formatDayRange } from './schedule.ts'
 
 type ReportCase = { name: string; clientName: string; finishOn?: string; acceptedAt?: string | null }
 
 export const reportDays = 7
+
+export const maxTodoLines = 5
+
+type ReportExtras = { todos?: ClientTodo[]; progressUrl?: string }
 
 export function logsThisWeek(logs: SiteLog[], today: string): SiteLog[] {
   const from = addDays(today, 1 - reportDays)
@@ -35,7 +40,56 @@ function assignmentLine(assignment: CrewAssignment, today: string): string {
   return `・${formatDayRange(startsOn, assignment.endsOn)} ${assignment.trade}`
 }
 
-export function weeklyReport(caseData: ReportCase, logs: SiteLog[], assignments: CrewAssignment[], today: string): string {
+function dueNote(todo: ClientTodo, action: string): string {
+  if (!todo.dueOn) {
+    return ''
+  }
+  return todo.overdue ? `（${action}期限 ${formatDay(todo.dueOn)}已過）` : `，請於 ${formatDay(todo.dueOn)}前${action}`
+}
+
+export function todoLine(todo: ClientTodo): string {
+  const amount = todo.amount ? ` ${formatMoney(todo.amount)}` : ''
+  switch (todo.kind) {
+    case 'quote':
+      return `・${todo.title}${amount}，請確認`
+    case 'change_order':
+      return `・變更單 ${todo.title}${dueNote(todo, '回覆')}`
+    case 'payment':
+    case 'design_fee':
+    case 'advance':
+      return `・${todo.title}${amount}${dueNote(todo, '付款')}`
+    case 'selections':
+      return `・選材確認（${todo.count ?? 0} 項待選）`
+    case 'meeting':
+      return `・會議紀錄 ${todo.title}，請確認`
+    case 'acceptance':
+      return '・完工驗收簽名'
+    case 'settlement':
+      return `・${todo.title}${amount}，請確認`
+  }
+}
+
+export function todoSection(todos: ClientTodo[]): string[] {
+  if (todos.length === 0) {
+    return []
+  }
+  const shown = todos.length > maxTodoLines ? todos.slice(0, maxTodoLines - 1) : todos
+  const lines = [`待您處理（${todos.length} 項）：`, ...shown.map(todoLine)]
+  if (shown.length < todos.length) {
+    lines.push(`・…等 ${todos.length} 項`)
+  }
+  return lines
+}
+
+function linkSection({ todos = [], progressUrl }: ReportExtras): string[] {
+  const section = todoSection(todos)
+  if (progressUrl) {
+    section.push(`${todos.length > 0 ? '請點連結查看與確認' : '完整進度與照片'}：${progressUrl}`)
+  }
+  return section.length > 0 ? ['', ...section] : []
+}
+
+export function weeklyReport(caseData: ReportCase, logs: SiteLog[], assignments: CrewAssignment[], today: string, extras: ReportExtras = {}): string {
   const greeting = caseData.clientName ? `${caseData.clientName}您好` : '您好'
   const range = formatDayRange(addDays(today, 1 - reportDays), today)
   const lines = [`${greeting}，「${caseData.name}」本週（${range}）施工進度：`]
@@ -48,6 +102,6 @@ export function weeklyReport(caseData: ReportCase, logs: SiteLog[], assignments:
   if (caseData.finishOn && !caseData.acceptedAt && today <= caseData.finishOn) {
     lines.push('', `預計 ${formatPlanDay(caseData.finishOn)} 完工。`)
   }
-  lines.push('', '有問題隨時跟我說，謝謝！')
+  lines.push(...linkSection(extras), '', '有問題隨時跟我說，謝謝！')
   return lines.join('\n')
 }

@@ -1,4 +1,4 @@
-import type { CrewAssignment } from '../api/types.ts'
+import type { CrewAssignment, NextTradeNotice } from '../api/types.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -25,6 +25,9 @@ export function crewMessage(assignment: CrewAssignment, link?: string): string {
   if (assignment.caseAddress) {
     lines.push(`地址：${assignment.caseAddress}`)
   }
+  if (assignment.siteRules) {
+    lines.push(`工地須知：\n${assignment.siteRules}`)
+  }
   if (assignment.note) {
     lines.push(`備註：${assignment.note}`)
   }
@@ -39,7 +42,7 @@ export function crewsOnDay(assignments: CrewAssignment[], isoDate: string): Crew
   return assignments.filter((a) => a.startsOn <= isoDate && isoDate <= a.endsOn)
 }
 
-export function crewLabel(assignment: CrewAssignment): string {
+export function crewLabel(assignment: Pick<CrewAssignment, 'trade' | 'crewName'>): string {
   return assignment.crewName ? `${assignment.trade}（${assignment.crewName}）` : assignment.trade
 }
 
@@ -67,4 +70,21 @@ export function addCrewReport(summary: string, report: CrewAssignment): string {
   }
   const trimmed = summary.trimEnd()
   return trimmed ? `${trimmed}\n${line}` : line
+}
+
+export function rescheduleReply(assignment: CrewAssignment, accepted: boolean, link: string): string {
+  const greeting = assignment.crewName || '師傅'
+  const dates = formatDayRange(assignment.startsOn, assignment.endsOn)
+  const answer = accepted ? `好，改到 ${dates}` : `抱歉這次維持原日期 ${dates}，麻煩照原訂時間進場`
+  return `${greeting}，${answer}，請再按連結確認：${link}\n有問題再跟我說，謝謝！`
+}
+
+function monthDay(isoDate: string): string {
+  const [, month, day] = isoDate.split('-').map(Number)
+  return `${month}/${day}`
+}
+
+export function nextTradeMessage(caseName: string, notice: NextTradeNotice, link: string): string {
+  const greeting = notice.crewName ? `${notice.crewName}您好` : '師傅您好'
+  return `${greeting}，${caseName}的${notice.doneTrade}已完工（${monthDay(notice.doneOn)}），您的${notice.trade}可以照 ${monthDay(notice.startsOn)} 進場，詳情與施工圖請看連結：${link}`
 }

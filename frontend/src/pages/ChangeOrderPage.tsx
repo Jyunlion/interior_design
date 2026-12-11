@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, ChangeOrder, ChangeOrderInput } from '../api/types.ts'
+import type { Case, ChangeOrder, ChangeOrderInput, ClientRequest } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
@@ -13,11 +13,13 @@ import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatMoney, formatShortDateTime } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
+import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -26,10 +28,13 @@ function ChangeOrderPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [lineDraft] = useState(() => (params.orderId ? null : readChangeOrderDraft(location.state)))
+  const [photosPending, setPhotosPending] = useState(0)
+  const [uploaderRound, setUploaderRound] = useState(0)
   const [orderId, setOrderId] = useState<number | null>(params.orderId ? Number(params.orderId) : null)
   const [order, setOrder] = useState<ChangeOrder | null>(null)
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
   const [caseData, setCaseData] = useState<Case | null>(null)
+  const [clientRequests, setClientRequests] = useState<ClientRequest[]>([])
   const [startsNew] = useState(() => !params.orderId && lineDraft === null)
   const [restored, setRestored] = useState(() => (startsNew && caseId ? loadLocalChangeOrder(caseId) : null))
   const [title, setTitle] = useState(lineDraft?.title ?? restored?.title ?? '')
@@ -68,6 +73,7 @@ function ChangeOrderPage() {
       saveLocalChangeOrder(caseId, { title, reason, drafts, photoIds, extraDays, replyDays })
     } else {
       clearLocalChangeOrder(caseId)
+      void clearPendingPhotos(`changeOrder:${caseId}`)
     }
   }, [startsNew, caseId, orderId, title, reason, drafts, photoIds, extraDays, replyDays])
 
@@ -79,11 +85,13 @@ function ChangeOrderPage() {
     setPhotoIds([])
     setExtraDays('')
     setReplyDays(0)
+    void clearPendingPhotos(`changeOrder:${caseId}`).then(() => setUploaderRound((round) => round + 1))
   }
 
   useEffect(() => {
     if (caseId) {
       api.getCase(caseId).then(setCaseData).catch(() => undefined)
+      api.listClientRequests(caseId).then(setClientRequests).catch(() => undefined)
     }
   }, [caseId])
 
@@ -154,9 +162,12 @@ function ChangeOrderPage() {
   const editable = !order || order.status === 'draft'
   const total = editable ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : (order?.total ?? 0)
   const backTo = `/cases/${caseId}?tab=changes`
-  const message = order
-    ? `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」變更單 #${order.number}「${order.title}」金額 ${formatMoney(order.total)}，請${order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''}點連結確認是否同意：`
-    : ''
+  const origin = order ? originRequest(clientRequests, order.id) : undefined
+  const message = !order
+    ? ''
+    : origin
+      ? convertedRequestMessage(caseData?.clientName ?? '', origin, order)
+      : `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」變更單 #${order.number}「${order.title}」金額 ${formatMoney(order.total)}，請${order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''}點連結確認是否同意：`
 
   return (
     <main className="page page--with-bar">
@@ -213,7 +224,16 @@ function ChangeOrderPage() {
           <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction />
           <h2>現場照片</h2>
           <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
-          {caseId > 0 && <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} />}
+          {caseId > 0 && (
+            <PhotoUploader
+              key={uploaderRound}
+              caseId={caseId}
+              photoIds={photoIds}
+              onChange={setPhotoIds}
+              onPendingChange={setPhotosPending}
+              persistKey={startsNew && orderId === null ? `changeOrder:${caseId}` : undefined}
+            />
+          )}
         </div>
       ) : (
         order && (
@@ -244,10 +264,10 @@ function ChangeOrderPage() {
         </span>
         {editable && (
           <>
-            <button type="button" className="button button--secondary" onClick={save}>
+            <button type="button" className="button button--secondary" disabled={photosPending > 0} onClick={save}>
               儲存
             </button>
-            <button type="button" className="button button--primary" onClick={send}>
+            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={send}>
               送給業主簽認
             </button>
           </>

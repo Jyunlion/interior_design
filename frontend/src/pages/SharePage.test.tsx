@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, PunchItem, Quote, ShareView } from '../api/types.ts'
@@ -72,9 +72,9 @@ describe('SharePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('請在框內簽名')
 
     const pad = screen.getByRole('img', { name: '簽名區' })
-    fireEvent.pointerDown(pad, { clientX: 10, clientY: 10 })
-    fireEvent.pointerMove(pad, { clientX: 40, clientY: 20 })
-    fireEvent.pointerUp(pad)
+    fireEvent.pointerDown(pad, { pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(pad, { pointerId: 1, clientX: 40, clientY: 20 })
+    fireEvent.pointerUp(pad, { pointerId: 1 })
     fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
     expect(await screen.findByText(/王大明 已於/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '王大明 的簽名' })).toHaveAttribute('src', '/api/share/abc/signature')
@@ -86,6 +86,7 @@ describe('SharePage', () => {
       siteLogs: [],
       changeOrders: [],
       payments: [],
+      money: { contractReady: false, construction: { lines: [], total: 0, paid: 0, remaining: 0 }, retentionHeld: 0, designFees: { lines: [], total: 0, paid: 0, remaining: 0 }, advances: { lines: [], total: 0, paid: 0, remaining: 0 }, paidTotal: 0, remainingTotal: 0 },
       summary: {
         confirmedQuoteTotal: 0,
         approvedChangeTotal: 0,
@@ -109,6 +110,10 @@ describe('SharePage', () => {
       documents: [],
       designFees: [],
       repairs: [],
+      canRequest: false,
+      requests: [],
+      todos: [],
+      warranty: null,
     }
     const view: ShareView = { kind: 'progress', case: sentView.case, progress }
     const reported: ShareView = {
@@ -150,6 +155,82 @@ describe('SharePage', () => {
     expect(await screen.findByText('處理中')).toBeInTheDocument()
     expect(screen.getByText('洗手台下方漏水')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '送出報修' })).not.toBeInTheDocument()
+  })
+
+  it('lets the client ask for a change during construction and shows the outcome', async () => {
+    const progress: NonNullable<ShareView['progress']> = {
+      siteLogs: [],
+      changeOrders: [],
+      payments: [],
+      money: { contractReady: false, construction: { lines: [], total: 0, paid: 0, remaining: 0 }, retentionHeld: 0, designFees: { lines: [], total: 0, paid: 0, remaining: 0 }, advances: { lines: [], total: 0, paid: 0, remaining: 0 }, paidTotal: 0, remainingTotal: 0 },
+      summary: {
+        confirmedQuoteTotal: 0,
+        approvedChangeTotal: 0,
+        pendingChangeTotal: 0,
+        contractTotal: 0,
+        changeOrderPercent: 0,
+        changeOrderWarning: false,
+        paidTotal: 0,
+        overduePaymentsCount: 0,
+        signedDocumentsCount: 0,
+        openPunchItems: 0,
+        pendingSelections: 0,
+        quoteWaitingDays: null,
+        changeWaitingDays: null,
+      },
+      upcoming: [],
+      schedule: [],
+      selections: [],
+      finishChanges: [],
+      canRepair: false,
+      documents: [],
+      designFees: [],
+      repairs: [],
+      canRequest: true,
+      requests: [],
+      todos: [],
+      warranty: null,
+    }
+    const base = { caseId: 1, requester: '王太太', reply: '', createdAt: '2026-12-10T02:00:00Z', resolvedAt: null, photoIds: [] }
+    const order = { id: 9, number: 2, title: '主臥', status: 'sent', total: 3000, shareToken: 'co-token' } as ChangeOrder
+    const approved = { id: 10, number: 3, title: '玄關', status: 'approved', total: 2000, shareToken: 'co-approved' } as ChangeOrder
+    const submitted: ShareView = {
+      kind: 'progress',
+      case: sentView.case,
+      progress: {
+        ...progress,
+        changeOrders: [order, approved],
+        requests: [
+          { ...base, id: 4, location: '玄關', description: '加掛勾', status: 'converted', changeOrderId: 10 },
+          { ...base, id: 3, location: '', description: '鞋櫃改到頂', status: 'received', changeOrderId: null },
+          { ...base, id: 2, location: '主臥', description: '加插座', status: 'converted', changeOrderId: 9 },
+          { ...base, id: 1, location: '', description: '天花板降低', status: 'declined', changeOrderId: null, reply: '樑下高度不夠' },
+        ],
+      },
+    }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/requests')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ location: '', description: '鞋櫃改到頂', name: '王太太', photoIds: [] })
+        return Promise.resolve(jsonResponse(submitted, 201))
+      }
+      return Promise.resolve(jsonResponse({ kind: 'progress', case: sentView.case, progress }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderShare()
+
+    fireEvent.click(await screen.findByRole('button', { name: '我想調整' }))
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('請說明想調整的地方')
+    fireEvent.change(screen.getByLabelText('想追加或修改什麼'), { target: { value: '鞋櫃改到頂' } })
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王太太' } })
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    expect(await screen.findByText('設計師已收到，會再跟您確認。')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '查看並簽認變更單 #2' })).toHaveAttribute('href', '/s/co-token')
+    expect(screen.getByText('等您簽認')).toBeInTheDocument()
+    expect(screen.getByText('您已同意')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '查看變更單 #3' })).toHaveAttribute('href', '/s/co-approved')
+    expect(screen.getByText('設計師回覆：樑下高度不夠')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
   })
 
   it('explains an expired link', async () => {
@@ -216,6 +297,7 @@ describe('SharePage', () => {
         siteLogs: [],
         changeOrders: [],
         payments: [],
+        money: { contractReady: false, construction: { lines: [], total: 0, paid: 0, remaining: 0 }, retentionHeld: 0, designFees: { lines: [{ name: '丈量費', amount: 3000, status: 'paid', paidOn: '2026-11-21', paidAmount: 3000 }], total: 3000, paid: 3000, remaining: 0 }, advances: { lines: [], total: 0, paid: 0, remaining: 0 }, paidTotal: 3000, remainingTotal: 0 },
         summary,
         upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
         schedule: [
@@ -225,8 +307,12 @@ describe('SharePage', () => {
         finishChanges: [{ id: 1, caseId: 1, fromOn: '2027-01-31', toOn: '2027-02-15', reason: '業主追加衛浴變更', changedAt: '2026-12-10T02:00:00Z' }],
         canRepair: false,
         documents: [{ id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true }],
-        designFees: [{ id: 9, caseId: 1, position: 0, name: '丈量費', amount: 3000, requestedAt: '2026-11-20T02:00:00Z', paidAt: '2026-11-21T02:00:00Z', paidAmount: 3000, receiptNo: '', status: 'paid', shareToken: '', adjustments: [] }],
+        designFees: [{ id: 9, caseId: 1, position: 0, name: '丈量費', amount: 3000, requestedAt: '2026-11-20T02:00:00Z', paidAt: '2026-11-21T02:00:00Z', paidRecordedAt: null, paidAmount: 3000, receiptNo: '', status: 'paid', shareToken: '', adjustments: [] }],
         repairs: [],
+        canRequest: false,
+        requests: [],
+        todos: [],
+        warranty: null,
         selections: [
           {
             id: 1,
@@ -292,7 +378,7 @@ describe('SharePage', () => {
 
   it('shows the crew their arrival, drawings and a confirm button', async () => {
     const drawing = { id: 9, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing' as const, version: 3, contentType: 'application/pdf', size: 1024, note: '', clientVisible: false, createdAt: '2026-12-09T02:00:00Z', latest: true }
-    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '先拉總開關', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], drawings: [drawing] }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '先拉總開關', siteRules: '管理室 02-2700-1234\n電梯要先登記', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], drawings: [drawing], reschedule: null, neighbors: [] }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '台中市西區民生路 1 號', clientName: '' }, crew }
     const confirmed: ShareView = { ...view, crew: { ...crew, confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明' } }
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(init?.method === 'POST' ? confirmed : view)))
@@ -302,6 +388,7 @@ describe('SharePage', () => {
     expect(await screen.findByText('12/14（一）～12/16（三）')).toBeInTheDocument()
     expect(screen.getByText(/進場通知/)).toBeInTheDocument()
     expect(screen.getByText('先拉總開關')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '工地須知' })).toHaveTextContent('管理室 02-2700-1234')
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
     expect(screen.getByRole('link', { name: '用地圖導航到工地' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('台中市西區民生路 1 號')))
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '阿明' } })
@@ -310,8 +397,41 @@ describe('SharePage', () => {
     expect(fetchMock).toHaveBeenLastCalledWith('/api/share/abc/confirm', expect.objectContaining({ method: 'POST' }))
   })
 
+  it('lets the crew ask for new dates instead of confirming', async () => {
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], drawings: [], reschedule: null, neighbors: [] }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+    const reschedule = { requestedAt: '2026-12-10T02:00:00Z', by: '阿明', startsOn: '2027-01-05', endsOn: '2027-01-07', reason: '前一場延誤' }
+    const requested: ShareView = { ...view, crew: { ...crew, reschedule } }
+    const calls: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          calls.push({ url: String(input), body: JSON.parse(String(init.body)) })
+          return Promise.resolve(jsonResponse(requested))
+        }
+        return Promise.resolve(jsonResponse(view))
+      }),
+    )
+    renderShare()
+
+    fireEvent.click(await screen.findByRole('button', { name: '無法如期進場' }))
+    const form = screen.getByRole('form', { name: '無法如期進場' })
+    fireEvent.click(within(form).getByRole('button', { name: '送出改期需求' }))
+    expect(await within(form).findByText('請選擇可以進場的新日期')).toBeInTheDocument()
+    fireEvent.change(within(form).getByLabelText('可以進場的日期'), { target: { value: '2027-01-05' } })
+    fireEvent.change(within(form).getByLabelText('原因'), { target: { value: '前一場延誤' } })
+    expect(within(form).getByLabelText('您的姓名')).toHaveValue('阿明')
+    fireEvent.click(within(form).getByRole('button', { name: '送出改期需求' }))
+
+    expect(await screen.findByRole('region', { name: '改期需求' })).toHaveTextContent('1/5（二）～1/7（四）')
+    expect(calls).toEqual([{ url: '/api/share/abc/reschedule', body: { name: '阿明', startsOn: '2027-01-05', endsOn: '', reason: '前一場延誤' } }])
+    expect(screen.getByRole('button', { name: '改提其他日期' })).toBeInTheDocument()
+    expect(screen.getByText(/如果原本的日期也可以/)).toBeInTheDocument()
+  })
+
   it('lets the crew report the work done with a note', async () => {
-    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明', doneAt: null, doneBy: '', doneNote: '', photoIds: [], drawings: [] }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明', doneAt: null, doneBy: '', doneNote: '', photoIds: [], drawings: [], reschedule: null, neighbors: [] }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
     const done: ShareView = { ...view, crew: { ...crew, doneAt: '2026-12-16T09:00:00Z', doneBy: '阿明', doneNote: '管線已試壓' } }
     const bodies: unknown[] = []
@@ -333,6 +453,7 @@ describe('SharePage', () => {
     fireEvent.click(screen.getByRole('button', { name: '回報完工' }))
     expect(await screen.findByText(/阿明 已於 .* 回報完工/)).toBeInTheDocument()
     expect(screen.getByText('管線已試壓')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '無法如期進場' })).toBeNull()
     expect(bodies[0]).toEqual({ name: '阿明', note: '管線已試壓', photoIds: [] })
   })
 
@@ -382,6 +503,7 @@ describe('SharePage', () => {
         amount: 300000,
         requestedAt: '2026-12-01T02:00:00Z',
         paidAt: null,
+        paidRecordedAt: null,
         paidAmount: 0,
         receiptNo: '',
         status: 'requested',
@@ -452,6 +574,7 @@ describe('SharePage', () => {
         amount: 48000,
         requestedAt: '2026-12-01T02:00:00Z',
         paidAt: '2026-12-03T00:00:00Z',
+        paidRecordedAt: null,
         paidAmount: 48000,
         receiptNo: 'AB-12345678',
         status: 'paid',

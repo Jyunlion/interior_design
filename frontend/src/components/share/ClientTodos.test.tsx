@@ -1,0 +1,43 @@
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { ClientTodo } from '../../api/types.ts'
+import ClientTodos from './ClientTodos.tsx'
+
+describe('ClientTodos', () => {
+  it('renders nothing when the client has nothing to do', () => {
+    const { container } = render(<ClientTodos todos={[]} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('links each open action to its own share link with amount and deadline', () => {
+    const todos: ClientTodo[] = [
+      { kind: 'quote', title: '報價單 第 2 版', amount: 500000, overdue: false, token: 'q1' },
+      { kind: 'change_order', title: '#3 追加插座', amount: 3000, dueOn: '2026-12-04', overdue: true, token: 'c3' },
+      { kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-08', overdue: false, token: 'p1' },
+      { kind: 'selections', title: '選材確認', count: 2, overdue: false, token: 's1' },
+      { kind: 'meeting', title: '2026-12-01 廚房討論', overdue: false },
+    ]
+    render(<ClientTodos todos={todos} />)
+
+    const section = screen.getByRole('region', { name: /待您處理/ })
+    expect(within(section).getByText('5')).toBeInTheDocument()
+    const links = within(section).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/q1', '/s/c3', '/s/p1', '/s/s1'])
+    expect(links[0]).toHaveTextContent('確認報價')
+    expect(links[0]).toHaveTextContent('NT$ 500,000')
+    expect(links[1]).toHaveTextContent('回覆期限 12/4（五）・已逾期')
+    expect(links[2]).toHaveTextContent('付款期限 12/8（二）')
+    expect(links[2]).not.toHaveTextContent('已逾期')
+    expect(links[3]).toHaveTextContent('2 項待選')
+    expect(within(section).getByText('確認會議紀錄').closest('a')).toBeNull()
+    expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
+  })
+  it('links an issued settlement to its confirmation page', () => {
+    render(<ClientTodos todos={[{ kind: 'settlement', title: '結算單 第 1 版', amount: 40000, overdue: false, token: 'st1' }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveAttribute('href', '/s/st1')
+    expect(link).toHaveTextContent('確認結算單')
+    expect(link).toHaveTextContent('結算單 第 1 版')
+    expect(link).toHaveTextContent('NT$ 40,000')
+  })
+})

@@ -6,11 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
 )
 
-const MaxPhotoBytes = 15 << 20
+const (
+	MaxPhotoBytes          = 15 << 20
+	MaxPendingClientPhotos = 10
+	MaxClientPhotosPerCase = 300
+	pendingClientWindow    = 24 * time.Hour
+)
 
 var allowedPhotoTypes = map[string]string{
 	"image/jpeg": ".jpg",
@@ -44,16 +50,18 @@ const (
 	photoOwnerExpense
 	photoOwnerRepair
 	photoOwnerCrew
+	photoOwnerClientRequest
 )
 
 var photoOwnerColumns = map[photoOwner]string{
-	photoOwnerSiteLog:     "site_log_id",
-	photoOwnerChangeOrder: "change_order_id",
-	photoOwnerPunchItem:   "punch_item_id",
-	photoOwnerSelection:   "selection_id",
-	photoOwnerExpense:     "expense_id",
-	photoOwnerRepair:      "repair_request_id",
-	photoOwnerCrew:        "crew_assignment_id",
+	photoOwnerSiteLog:       "site_log_id",
+	photoOwnerChangeOrder:   "change_order_id",
+	photoOwnerPunchItem:     "punch_item_id",
+	photoOwnerSelection:     "selection_id",
+	photoOwnerExpense:       "expense_id",
+	photoOwnerRepair:        "repair_request_id",
+	photoOwnerCrew:          "crew_assignment_id",
+	photoOwnerClientRequest: "client_request_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -66,7 +74,28 @@ func (s *Store) SavePhoto(ctx context.Context, caseID int64, contentType string,
 }
 
 func (s *Store) SaveClientPhoto(ctx context.Context, caseID int64, contentType string, data io.Reader) (Photo, error) {
+	if err := s.checkClientPhotoRoom(ctx, caseID); err != nil {
+		return Photo{}, err
+	}
 	return s.savePhoto(ctx, caseID, contentType, data, true)
+}
+
+func (s *Store) checkClientPhotoRoom(ctx context.Context, caseID int64) error {
+	since := formatTime(s.Now().Add(-pendingClientWindow))
+	var total, pending int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*), COUNT(*) FILTER (WHERE repair_request_id IS NULL AND client_request_id IS NULL AND created_at > ?) FROM photos WHERE case_id = ? AND client_upload`,
+		since, caseID).Scan(&total, &pending)
+	if err != nil {
+		return fmt.Errorf("count client photos: %w", err)
+	}
+	if total >= MaxClientPhotosPerCase {
+		return fmt.Errorf("%w: too many client photos", ErrWrongState)
+	}
+	if pending >= MaxPendingClientPhotos {
+		return fmt.Errorf("%w: too many pending client photos", ErrWrongState)
+	}
+	return nil
 }
 
 func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string, data io.Reader, clientUpload bool) (Photo, error) {

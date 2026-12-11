@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, ReceivablesOverview } from '../api/types.ts'
@@ -13,12 +13,14 @@ const overview: ReceivablesOverview = {
   unbilled: 350000,
   spentThisMonth: 129000,
   spentLastMonth: 80000,
-  payables: [{ expenseId: 9, caseId: 1, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03' }],
+  payables: [{ expenseId: 9, caseId: 1, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03', paidOn: '' }],
   margins: [{ caseId: 1, caseName: '王宅', contractTotal: 1000000, expenseTotal: 200000 }],
   receivables: [
     { milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 2 期', amount: 400000, requestedAt: '2026-12-01T02:00:00Z', daysOutstanding: 19, status: 'overdue' },
   ],
+  retentionDue: [],
   collections: [],
+  recentlyPaid: [],
 }
 
 function respond(body: unknown) {
@@ -60,6 +62,60 @@ describe('ReceivablesPage', () => {
     expect(screen.getByRole('link', { name: /王宅.*毛利率 80%/ })).toHaveAttribute('href', '/cases/1?tab=expenses')
   })
 
+  it('lists retention that can be requested now', async () => {
+    const withRetention: ReceivablesOverview = {
+      ...overview,
+      retentionDue: [{ milestoneId: 6, caseId: 3, caseName: '林宅', name: '保固金', amount: 50000, retentionMonths: 12, dueOn: '2027-12-01' }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withRetention)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '保留款可以請款了' })
+    expect(section).toHaveTextContent('驗收後 12 個月，2027/12/1 起可請款')
+    expect(screen.getByRole('link', { name: /林宅・保固金/ })).toHaveAttribute('href', '/cases/3?tab=payments')
+  })
+
+  it('reminds about advances not yet billed and tags advance receivables', async () => {
+    const withAdvances: ReceivablesOverview = {
+      ...overview,
+      receivables: [{ ...overview.receivables[0], milestoneId: 8, name: '代墊款（冰箱）', amount: 32000, kind: 'advance' }],
+      unbilledAdvances: [{ caseId: 3, caseName: '林宅', count: 2, amount: 38000 }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withAdvances)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '代墊款還沒請' })
+    expect(within(section).getByRole('link', { name: /林宅.*2 筆代墊未請款/ })).toHaveAttribute('href', '/cases/3?tab=payments')
+    expect(within(screen.getByRole('region', { name: '待收款' })).getByText('代墊')).toBeInTheDocument()
+  })
+
+  it('hides the retention section when nothing is due', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : overview)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    await screen.findByText('王宅・第 2 期')
+    expect(screen.queryByRole('region', { name: '保留款可以請款了' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '代墊款還沒請' })).not.toBeInTheDocument()
+  })
+
   it('downloads the ledger of the picked month', async () => {
     vi.stubGlobal(
       'fetch',
@@ -74,6 +130,8 @@ describe('ReceivablesPage', () => {
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-12')
     fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-11' } })
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-11')
+    expect(screen.getByRole('link', { name: '看月報（可列印／存 PDF）' })).toHaveAttribute('href', '/money/report?month=2026-11')
+    expect(screen.getByRole('link', { name: /未來 60 天現金流/ })).toHaveAttribute('href', '/money/cash-flow')
   })
 
   it('marks everything owed to one payee as paid after confirming', async () => {
@@ -84,7 +142,7 @@ describe('ReceivablesPage', () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         if (String(input).endsWith('/expenses/paid')) {
           paidIds = JSON.parse(String(init?.body)).ids
-          current = { ...overview, payables: [] }
+          current = { ...overview, payables: [], recentlyPaid: [{ ...overview.payables[0], paidOn: '2026-12-11' }] }
           return Promise.resolve(new Response(JSON.stringify({ updated: 1 }), { headers: { 'Content-Type': 'application/json' } }))
         }
         return respond(String(input).includes('/api/cases') ? [] : current)
@@ -100,6 +158,15 @@ describe('ReceivablesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: '應付款' })).toBeNull())
     expect(paidIds).toEqual([9])
+    const notice = screen.getByRole('region', { name: '付款通知' })
+    const line = decodeURIComponent(within(notice).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    expect(line).toMatch(/^https:\/\/line\.me\/R\/share\?text=阿明您好，以下款項已於 \d+\/\d+ 匯出，共 NT\$ 30,000：\n・王宅 水電 NT\$ 30,000（12\/3）\n請查收，謝謝！$/)
+    expect(line).not.toContain('/s/')
+    fireEvent.click(within(notice).getByRole('button', { name: '先不用' }))
+    expect(screen.queryByRole('region', { name: '付款通知' })).toBeNull()
+    const recent = screen.getByRole('region', { name: '最近已付' })
+    fireEvent.click(within(recent).getByRole('button', { name: '傳付款通知' }))
+    expect(decodeURIComponent(within(recent).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('以下款項已於 12/11 匯出')
   })
 
   it('opens the expense form of the picked case', async () => {

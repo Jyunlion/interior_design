@@ -20,7 +20,8 @@ repo 外的研究文件：[設計師流程研究](https://claude.ai/artifact/4Zf
 詳細規則在 `AGENTS.md`，這裡只列重點：
 
 - **一定要問你的事**：上線（合併發布 PR 到 `main`）、花錢、動到正式資料或外部系統、建立或更換金鑰。其他事 AI 照建議直接做，重大決策記在 `docs/autopilot.md` 與發布 PR。
-- **CI**：功能 PR 合併到 `develop` 前，在本機跑完指令表的 Test、Lint、Typecheck、Build 與 `npm audit`，不跑 GitHub CI；只有 `develop` → `main` 的發布 PR 跑完整 CI。
-- **發布**：只有你說「上線」「發布」時才開發布 PR；來源是從 `develop` 切出的暫時分支 `release/<日期>`，不是 `develop` 本身（私人 repo 在 GitHub Free 方案下保護規則不會生效，合併後來源分支會被自動刪除）。
+- **CI**：repo 自 2026-12-11 起公開，Actions 不限分鐘數。所有 PR（功能 PR 到 `develop`、發布 PR 到 `main`）都跑完整 CI，只改文件的 PR 不跑；功能 PR 仍先在本機跑完指令表的檢查，CI 通過後才合併。
+- **發布**：只有你說「上線」「發布」時才開發布 PR；來源是從 `develop` 切出的暫時分支 `release/<日期>`，不是 `develop` 本身（repo 開了「合併後自動刪除來源分支」）。
+- **保護與安全**：repo 公開後 ruleset 生效，`develop` 不能刪除或 force push，`main` 只能透過 PR 合併且 `backend`、`frontend` 檢查要通過；fork PR 要你核准才跑 Actions；CodeQL、Secret scanning、Dependabot alerts 已開啟。細節見 README「部署與設定」。
 - **自主開發**：一直做下去，做完一批不停；只有你的訊息有結束的意思（「結束」「收尾」「先上線結束」等）才收尾，需要上線就先開發布 PR 再停。
 - **並行**：發想與開發同時進行，需求分成五類（業主端、工班端、金流、設計師日常、後台與基礎設施），同一類一次只做一項，不同類可以同時做。

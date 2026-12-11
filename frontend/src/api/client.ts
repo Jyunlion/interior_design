@@ -1,5 +1,6 @@
 import type {
   CrewDoneInput,
+  CrewRescheduleInput,
   BackupStatus,
   FinishChange,
   Activity,
@@ -12,8 +13,12 @@ import type {
   ChangeOrder,
   ChangeOrderInput,
   Crew,
+  CaseCrewAssignment,
   CrewAssignment,
   CrewAssignmentInput,
+  CrewContact,
+  CrewContactDetail,
+  CrewContactInput,
   LineDay,
   LineDigest,
   LineImportResult,
@@ -21,6 +26,8 @@ import type {
   LineMessage,
   MilestoneInput,
   PaymentMilestone,
+  SettlementOverview,
+  SettlementRecord,
   Payments,
   CaseDocument,
   LinkOpen,
@@ -35,16 +42,28 @@ import type {
   Quote,
   QuoteSource,
   ReceivablesOverview,
+  CashFlow,
+  MonthlyReport,
   ShareView,
   Selection,
   SelectionInput,
   Todo,
+  CaseClientTodo,
   TodoInput,
   SiteLog,
   SiteLogInput,
+  SiteLogPhrase,
+  SiteLogPhraseInput,
   Studio,
+  WarrantyItem,
+  WarrantyItemInput,
+  CalendarFeed,
+  SearchResults,
 } from './types.ts'
-import { catalogInput, crewAssignmentInput, crewDoneInput, expenseInput, meetingInput, punchItemInput, repairInput, selectionInput, todoInput } from './inputs.ts'
+import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
+import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
+import { advanceBillInput, clientRequestInput, clientRequestReplyInput } from './inputs.ts'
+import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -54,6 +73,22 @@ export class ApiError extends Error {
     super(message)
     this.status = status
     this.code = code
+  }
+
+  get retryable(): boolean {
+    return isRetryableStatus(this.status)
+  }
+}
+
+export function isRetryableError(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.retryable
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`/api${path}`, init)
+  } catch {
+    throw new ApiError(0, 'network', networkErrorMessage)
   }
 }
 
@@ -65,14 +100,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     init.headers = { 'Content-Type': 'application/json' }
     init.body = JSON.stringify(body)
   }
-  const response = await fetch(`/api${path}`, init)
+  const response = await send(path, init)
   if (response.status === 204) {
     return undefined as T
   }
   const data: unknown = await response.json().catch(() => null)
   if (!response.ok) {
     const failure = (data ?? {}) as { error?: string; message?: string }
-    throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? '連線失敗，請稍後再試')
+    const fallback = response.status >= 500 ? networkErrorMessage : '連線失敗，請稍後再試'
+    throw new ApiError(response.status, failure.error ?? 'unknown', failure.message ?? fallback)
   }
   return data as T
 }
@@ -81,7 +117,7 @@ export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     return error.message
   }
-  return '連線失敗，請檢查網路'
+  return networkErrorMessage
 }
 
 export const api = {
@@ -93,9 +129,15 @@ export const api = {
 
   listActivity: () => request<Activity[]>('GET', '/activity'),
   receivables: () => request<ReceivablesOverview>('GET', '/receivables'),
+  search: (query: string) => request<SearchResults>('GET', `/search?q=${encodeURIComponent(query)}`),
+  monthlyReport: (month: string) => request<MonthlyReport>('GET', `/reports/monthly?month=${encodeURIComponent(month)}`),
+  cashFlow: (days: number) => request<CashFlow>('GET', `/cash-flow?days=${days}`),
   backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
   getStudio: () => request<Studio>('GET', '/studio'),
   saveStudio: (studio: Studio) => request<Studio>('PUT', '/studio', studio),
+  getCalendarFeed: () => request<CalendarFeed>('GET', '/calendar-feed'),
+  rotateCalendarFeed: () => request<CalendarFeed>('POST', '/calendar-feed'),
+  disableCalendarFeed: () => request<void>('DELETE', '/calendar-feed'),
   listCases: (archived = false) => request<Case[]>('GET', archived ? '/cases?archived=true' : '/cases'),
   getCase: (id: number) => request<Case>('GET', `/cases/${id}`),
   createCase: (input: CaseInput) => request<Case>('POST', '/cases', input),
@@ -133,19 +175,35 @@ export const api = {
   addDesignFee: (caseId: number, input: MilestoneInput) =>
     request<PaymentMilestone>('POST', `/cases/${caseId}/design-fees`, { name: input.name, amount: input.amount }),
   deleteDesignFee: (id: number) => request<void>('DELETE', `/payments/${id}`),
+  billAdvances: (caseId: number, input: AdvanceBillInput) => request<PaymentMilestone>('POST', `/cases/${caseId}/advances`, advanceBillInput(input)),
+  deleteAdvance: (id: number) => request<void>('DELETE', `/payments/${id}`),
   replacePayments: (caseId: number, milestones: MilestoneInput[]) =>
     request<Payments>('PUT', `/cases/${caseId}/payments`, { milestones }),
+  listWarrantyItems: (caseId: number) => request<WarrantyItem[]>('GET', `/cases/${caseId}/warranty-items`),
+  replaceWarrantyItems: (caseId: number, items: WarrantyItemInput[]) =>
+    request<WarrantyItem[]>('PUT', `/cases/${caseId}/warranty-items`, { items: items.map(warrantyItemInput) }),
   requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),
   markPaid: (id: number, paidAmount: number, paidOn: string, receiptNo = '') =>
     request<PaymentMilestone>('POST', `/payments/${id}/paid`, { paidAmount, paidOn, receiptNo }),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),
+  receiptLink: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/receipt-link`),
+  setRetention: (id: number, retentionMonths: number) =>
+    request<PaymentMilestone>('PUT', `/payments/${id}/retention`, retentionInput({ retentionMonths })),
 
   listSiteLogs: (caseId: number) => request<SiteLog[]>('GET', `/cases/${caseId}/site-logs`),
   createSiteLog: (caseId: number, input: SiteLogInput) => request<SiteLog>('POST', `/cases/${caseId}/site-logs`, input),
   updateSiteLog: (id: number, input: SiteLogInput) => request<SiteLog>('PUT', `/site-logs/${id}`, input),
   deleteSiteLog: (id: number) => request<void>('DELETE', `/site-logs/${id}`),
+  listSiteLogPhrases: () => request<SiteLogPhrase[]>('GET', '/site-log-phrases'),
+  createSiteLogPhrase: (input: SiteLogPhraseInput) => request<SiteLogPhrase>('POST', '/site-log-phrases', siteLogPhraseInput(input)),
+  deleteSiteLogPhrase: (id: number) => request<void>('DELETE', `/site-log-phrases/${id}`),
   listRepairs: (caseId: number) => request<RepairRequest[]>('GET', `/cases/${caseId}/repairs`),
   setRepairHandled: (id: number, handled: boolean) => request<RepairRequest>('POST', `/repairs/${id}/${handled ? 'handled' : 'reopen'}`),
+  listClientRequests: (caseId: number) => request<ClientRequest[]>('GET', `/cases/${caseId}/client-requests`),
+  convertClientRequest: (id: number) => request<ClientRequest>('POST', `/client-requests/${id}/convert`),
+  declineClientRequest: (id: number, reply: string) =>
+    request<ClientRequest>('POST', `/client-requests/${id}/decline`, clientRequestReplyInput({ reply })),
+  reopenClientRequest: (id: number) => request<ClientRequest>('POST', `/client-requests/${id}/reopen`),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)
@@ -202,11 +260,19 @@ export const api = {
   listSchedule: (from: string, to: string) =>
     request<CrewAssignment[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   listCrews: () => request<Crew[]>('GET', '/crews'),
-  listCaseSchedule: (caseId: number) => request<CrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
+  listCrewContacts: () => request<CrewContact[]>('GET', '/crew-contacts'),
+  getCrewContact: (id: number) => request<CrewContactDetail>('GET', `/crew-contacts/${id}`),
+  createCrewContact: (input: CrewContactInput) => request<CrewContact>('POST', '/crew-contacts', crewContactInput(input)),
+  updateCrewContact: (id: number, input: CrewContactInput) => request<CrewContact>('PUT', `/crew-contacts/${id}`, crewContactInput(input)),
+  deleteCrewContact: (id: number) => request<void>('DELETE', `/crew-contacts/${id}`),
+  importCrewContacts: () => request<{ imported: number }>('POST', '/crew-contacts/import'),
+  listCaseSchedule: (caseId: number) => request<CaseCrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
   updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
+  resolveCrewReschedule: (id: number, accept: boolean) =>
+    request<CrewAssignment>('POST', `/schedule/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
   listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
   listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),
   createTodo: (caseId: number, input: TodoInput) => request<Todo>('POST', `/cases/${caseId}/todos`, todoInput(input)),
@@ -214,6 +280,9 @@ export const api = {
   setTodoDone: (id: number, done: boolean) => request<Todo>('POST', `/todos/${id}/${done ? 'done' : 'reopen'}`),
   deleteTodo: (id: number) => request<void>('DELETE', `/todos/${id}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
+  clientTodos: (caseId: number) => request<CaseClientTodo[]>('GET', `/cases/${caseId}/client-todos`),
+  getSettlement: (caseId: number) => request<SettlementOverview>('GET', `/cases/${caseId}/settlement`),
+  issueSettlement: (caseId: number) => request<SettlementRecord>('POST', `/cases/${caseId}/settlement`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),
@@ -231,8 +300,12 @@ export const api = {
   },
   reportCrewDone: (token: string, input: CrewDoneInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
+  requestCrewReschedule: (token: string, input: CrewRescheduleInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reschedule`, crewRescheduleInput(input)),
   reportRepair: (token: string, input: RepairInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
+  submitClientRequest: (token: string, input: ClientRequestInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }
@@ -259,7 +332,7 @@ export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
 }
 
-export type SignatureKind = 'quote' | 'change_order' | 'acceptance'
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement'
 
 export function signatureUrl(kind: SignatureKind, id: number): string {
   return `/api/signatures/${kind}/${id}`

@@ -19,6 +19,7 @@ const (
 	ShareDocument    ShareKind = "document"
 	ShareMeeting     ShareKind = "meeting"
 	ShareCrew        ShareKind = "crew"
+	ShareSettlement  ShareKind = "settlement"
 )
 
 type ShareLink struct {
@@ -132,4 +133,8 @@ func (s *Store) RevokeShareLink(ctx context.Context, token string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (s *Store) ActiveShareToken(ctx context.Context, kind ShareKind, targetID int64) string {
+	return activeShareToken(ctx, s.db, kind, targetID)
 }

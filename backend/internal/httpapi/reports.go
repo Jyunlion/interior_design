@@ -1,0 +1,26 @@
+package httpapi
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+func (a *api) monthlyReport(w http.ResponseWriter, r *http.Request) {
+	report, err := a.store.MonthlyReport(r.Context(), r.URL.Query().Get("month"))
+	respond(w, http.StatusOK, report, err)
+}
+
+func (a *api) cashFlow(w http.ResponseWriter, r *http.Request) {
+	days := store.DefaultCashFlowDays
+	if raw := r.URL.Query().Get("days"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil {
+			parsed = 0
+		}
+		days = parsed
+	}
+	flow, err := a.store.CashFlow(r.Context(), days)
+	respond(w, http.StatusOK, flow, err)
+}

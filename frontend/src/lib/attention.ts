@@ -9,8 +9,15 @@ export type CaseFlag = { label: string; tone: 'danger' | 'attention' | 'info' }
 export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   const flags: CaseFlag[] = []
   const { summary } = c
+  if (summary.clientTodos) {
+    const overdue = summary.overdueClientTodos ? `，${summary.overdueClientTodos} 項逾期` : ''
+    flags.push({ label: `等業主 ${summary.clientTodos} 項${overdue}`, tone: summary.overdueClientTodos ? 'danger' : 'info' })
+  }
   if (summary.overduePaymentsCount > 0) {
     flags.push({ label: `逾期未付 ${summary.overduePaymentsCount} 筆`, tone: 'danger' })
+  }
+  if (summary.retentionDue) {
+    flags.push({ label: summary.retentionDue > 1 ? `保留款可以請款了（${summary.retentionDue} 筆）` : '保留款可以請款了', tone: 'attention' })
   }
   if (summary.pendingChangeTotal !== 0) {
     const late = summary.changeWaitingDays !== null && summary.changeWaitingDays >= followUpDays
@@ -29,6 +36,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   }
   if (summary.changeOrderWarning) {
     flags.push({ label: '追加減超過 20%', tone: 'attention' })
+  }
+  if (summary.openClientRequests) {
+    flags.push({ label: `業主想調整 ${summary.openClientRequests} 項`, tone: 'attention' })
   }
   if (summary.openRepairs) {
     flags.push({ label: `業主報修 ${summary.openRepairs} 項`, tone: 'attention' })

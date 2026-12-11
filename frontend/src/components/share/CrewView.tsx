@@ -4,6 +4,8 @@ import { formatDateTime } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import CrewDone from './CrewDone.tsx'
+import CrewNeighbors from './CrewNeighbors.tsx'
+import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import DocumentList from './DocumentList.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -31,6 +33,13 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
           用地圖導航到工地
         </a>
       )}
+      <CrewNeighbors crew={crew} />
+      {crew.siteRules && (
+        <section className="notice notice--warning site-rules" aria-label="工地須知">
+          <h2>工地須知</h2>
+          <p className="pre-wrap">{crew.siteRules}</p>
+        </section>
+      )}
       {crew.note && (
         <div className="card">
           <h2>注意事項</h2>
@@ -42,6 +51,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
       ) : (
         <p className="muted">設計師還沒放上施工圖，需要的話請直接 LINE 詢問。</p>
       )}
+      <RescheduleNotice crew={crew} />
       {crew.confirmedAt && !crew.doneAt && (
         <p className="notice">
           {crew.confirmedBy} 已於 {formatDateTime(crew.confirmedAt)} 確認可以進場
@@ -50,11 +60,12 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
       {!crew.confirmedAt && !crew.doneAt && (
         <ConfirmForm
           label="確認可以進場"
-          hint="日期排不過來請直接 LINE 告訴設計師；設計師改了日期會再傳一次。"
+          hint={crew.reschedule ? '設計師回覆前，如果原本的日期也可以，直接確認即可。' : '日期排不過來請按下方「無法如期進場」；設計師改了日期會再傳一次。'}
           onConfirm={(name) => api.confirmShare(token, name)}
           onUpdated={onUpdated}
         />
       )}
+      <CrewReschedule token={token} crew={crew} onUpdated={onUpdated} />
       <CrewDone token={token} crew={crew} onUpdated={onUpdated} />
     </section>
   )

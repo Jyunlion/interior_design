@@ -17,6 +17,8 @@ const (
 	ActivityRepairReported      ActivityKind = "repair_reported"
 	ActivityMeetingConfirmed    ActivityKind = "meeting_confirmed"
 	ActivityCrewDone            ActivityKind = "crew_done"
+	ActivityCrewReschedule      ActivityKind = "crew_reschedule"
+	ActivityClientRequest       ActivityKind = "client_request"
 )
 
 type Activity struct {
@@ -27,6 +29,7 @@ type Activity struct {
 	By       string       `json:"by"`
 	At       time.Time    `json:"at"`
 	Detail   string       `json:"detail"`
+	SourceID int64        `json:"-"`
 }
 
 const (
@@ -37,38 +40,49 @@ const (
 func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 	since := formatTime(s.Now().Add(-activityWindow))
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT kind, case_id, case_name, title, actor, happened_at, detail FROM (
+		`SELECT kind, case_id, case_name, title, actor, happened_at, detail, source_id FROM (
 		   SELECT CAST(? AS TEXT) AS kind, c.id AS case_id, c.name AS case_name, '第 ' || q.version || ' 版報價' AS title,
-		          q.confirmed_by AS actor, q.confirmed_at AS happened_at, '' AS detail
+		          q.confirmed_by AS actor, q.confirmed_at AS happened_at, '' AS detail, CAST(0 AS BIGINT) AS source_id
 		   FROM quotes q JOIN cases c ON c.id = q.case_id
 		   WHERE q.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CASE WHEN o.status = ? THEN CAST(? AS TEXT) ELSE CAST(? AS TEXT) END, c.id, c.name, '#' || o.number || ' ' || o.title,
-		          o.decided_by, o.decided_at, o.reject_reason
+		          o.decided_by, o.decided_at, o.reject_reason, 0
 		   FROM change_orders o JOIN cases c ON c.id = o.case_id
 		   WHERE o.decided_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, '驗收', c.accepted_by, c.accepted_at, ''
+		   SELECT CAST(? AS TEXT), c.id, c.name, '驗收', c.accepted_by, c.accepted_at, '', 0
 		   FROM cases c
 		   WHERE c.accepted_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, '選材 ' || COUNT(*) || ' 項', s.confirmed_by, s.confirmed_at, ''
+		   SELECT CAST(? AS TEXT), c.id, c.name, '選材 ' || COUNT(*) || ' 項', s.confirmed_by, s.confirmed_at, '', 0
 		   FROM material_selections s JOIN cases c ON c.id = s.case_id
 		   WHERE s.confirmed_at > ? AND c.archived_at IS NULL
 		   GROUP BY c.id, c.name, s.confirmed_by, s.confirmed_at
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN r.location = '' THEN '報修' ELSE '報修：' || r.location END,
-		          r.reporter, r.created_at, r.description
+		          r.reporter, r.created_at, r.description, 0
 		   FROM repair_requests r JOIN cases c ON c.id = r.case_id
 		   WHERE r.created_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, '會議紀錄：' || m.title, m.confirmed_by, m.confirmed_at, ''
+		   SELECT CAST(? AS TEXT), c.id, c.name, '會議紀錄：' || m.title, m.confirmed_by, m.confirmed_at, '', 0
 		   FROM meeting_notes m JOIN cases c ON c.id = m.case_id
 		   WHERE m.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '完工', a.done_by, a.done_at, a.done_note
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '完工', a.done_by, a.done_at, a.done_note, a.id
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.done_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ' || to_char(CAST(a.reschedule_starts_on AS DATE), 'FMMM/FMDD') ||
+		          CASE WHEN a.reschedule_ends_on = a.reschedule_starts_on THEN '' ELSE '～' || to_char(CAST(a.reschedule_ends_on AS DATE), 'FMMM/FMDD') END,
+		          a.reschedule_by, a.reschedule_requested_at, a.reschedule_reason, a.id
+		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
+		   WHERE a.reschedule_requested_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
+		          cr.requester, cr.created_at, cr.description, cr.id
+		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
+		   WHERE cr.created_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -79,6 +93,8 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityRepairReported, since,
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,
+		ActivityCrewReschedule, since,
+		ActivityClientRequest, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -88,7 +104,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 	for rows.Next() {
 		var activity Activity
 		var at string
-		if err := rows.Scan(&activity.Kind, &activity.CaseID, &activity.CaseName, &activity.Title, &activity.By, &at, &activity.Detail); err != nil {
+		if err := rows.Scan(&activity.Kind, &activity.CaseID, &activity.CaseName, &activity.Title, &activity.By, &at, &activity.Detail, &activity.SourceID); err != nil {
 			return nil, fmt.Errorf("scan activity: %w", err)
 		}
 		activity.At = mustParseTime(at)

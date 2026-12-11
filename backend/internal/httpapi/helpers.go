@@ -5,8 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -33,7 +31,9 @@ func writeStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid", invalidMessage(err))
 	default:
-		slog.Error("request failed", "error", err)
+		if !noteRequestError(w, err) {
+			slog.Error("request failed", "error", err)
+		}
 		writeError(w, http.StatusInternalServerError, "internal", "系統發生錯誤，請稍後再試")
 	}
 }
@@ -130,6 +130,69 @@ var messages = map[string]string{
 	"a confirmed selection cannot be changed":                 "業主已確認的選材不能修改或刪除，要更換請新增一筆",
 	"case is already accepted":                                "業主已經簽認驗收",
 	"punch items are still open":                              "還有缺失尚未改善，全部完成後才能簽認驗收",
+	"receipt link needs a recorded payment":                   "記錄收款後才能傳收據給業主",
+	"phrase is required":                                      "請輸入常用句",
+	"phrase is too long":                                      "常用句最多 60 字、工種最多 20 字",
+	"phrase already exists":                                   "這句常用句已經有了",
+	"too many phrases":                                        "常用句最多 300 句，請先刪掉不用的",
+	"site rules must be at most 1000 characters":              "工地須知請在 1000 字以內",
+	"too many share writes":                                   "操作太頻繁，請稍後再試",
+	"too many pending client photos":                          "今天上傳但還沒送出的照片太多了，請先送出報修，或直接 LINE 聯絡設計師",
+	"too many client photos":                                  "這個案件的報修照片已達上限，請直接 LINE 聯絡設計師",
+	"crew already reported done":                              "已經回報完工，不能再改期；有問題請直接 LINE 設計師",
+	"reschedule reason is required":                           "請寫無法如期進場的原因",
+	"reschedule reason is too long":                           "原因請在 300 字以內",
+	"proposed start date must be YYYY-MM-DD":                  "請選擇可以進場的新日期",
+	"proposed start date is in the past":                      "新的進場日期不能早於今天",
+	"proposed dates are unchanged":                            "新日期和原本一樣，可以直接按「確認可以進場」",
+	"no reschedule request":                                   "師傅沒有提出改期，或已經處理過了",
+
+	"retention months must be between 1 and 24":                   "保留款請設定驗收後 1 到 24 個月",
+	"only construction milestones can be held as retention":       "只有工程款可以設成保留款",
+	"retention can only change before the milestone is requested": "已請款的款項不能再改保留款設定",
+
+	"warranty item trade is required":                   "分項保固請填工種",
+	"warranty item trade must be at most 20 characters": "分項保固的工種請在 20 字以內",
+	"warranty item note must be at most 100 characters": "分項保固的說明請在 100 字以內",
+	"warranty item trade is duplicated":                 "分項保固的工種重複了",
+	"at most 20 warranty items":                         "分項保固最多 20 項",
+	"calendar feed not found":                           "行事曆網址已失效，請到工作室資料重新複製訂閱網址",
+
+	"crew name is required":       "請填師傅名字",
+	"crew contact already exists": "通訊錄已經有同名的師傅",
+	"crew contact is too long":    "名字 40 字、電話 30 字、LINE ID 50 字、備註 500 字以內",
+	"too many crew trades":        "工種最多 5 個，每個 20 字以內",
+	"too many crew contacts":      "通訊錄最多 500 位師傅",
+
+	"month is in the future": "還沒到的月份不能產生月報",
+
+	"client request description is required": "請說明想調整的地方",
+	"client request text is too long":        "說明請在 500 字以內，位置請在 50 字以內",
+	"too many open client requests":          "目前還有很多調整需求尚未回覆，請直接 LINE 聯絡設計師",
+	"client request is already resolved":     "這筆需求已經處理過了",
+	"client request reply is required":       "請填寫給業主的回覆",
+	"client request reply is too long":       "回覆請在 200 字以內",
+
+	"expense paid date must be YYYY-MM-DD":      "請選擇付款日",
+	"expense paid date cannot be in the future": "付款日不能晚於今天",
+
+	"settlement needs a confirmed quote":       "業主確認報價後才能產生結算單",
+	"settlement is already confirmed":          "業主已確認這份結算單",
+	"settlement has changed since it was sent": "結算單內容已更新，請等設計師傳新版連結後再確認",
+
+	"only a declined client request can be reopened": "只有「不處理」的需求可以改回待回覆",
+
+	"advance request name is too long":                  "代墊款請款名稱請在 40 字以內",
+	"choose the advances to bill":                       "請選擇要請款的代墊款",
+	"too many advance requests":                         "代墊款請款最多 50 筆",
+	"only unbilled advances of this case can be billed": "只能請這個案子還沒請過的代墊款",
+	"a paid advance request cannot be deleted":          "已收款的代墊款不能刪除",
+	"a billed advance cannot be deleted":                "這筆代墊款已請款，請先刪除那筆代墊款請款",
+	"a billed advance cannot change its amount":         "這筆代墊款已請款，金額與代墊設定不能改；請先刪除那筆代墊款請款",
+
+	"search query is too long": "搜尋文字請在 100 字以內",
+
+	"cash flow days must be between 14 and 120": "預估天數請填 14 到 120 天",
 }
 
 func translate(err error, fallback string) string {
@@ -190,28 +253,4 @@ func requester(r *http.Request, name string) store.Requester {
 		ip = forwarded + ", " + ip
 	}
 	return store.Requester{Name: name, IP: ip, UserAgent: r.UserAgent()}
-}
-
-func spaHandler(dir string) http.Handler {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		slog.Error("open static dir", "dir", dir, "error", err)
-		return http.NotFoundHandler()
-	}
-	files := http.FileServer(http.Dir(dir))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") {
-			http.NotFound(w, r)
-			return
-		}
-		name := strings.TrimPrefix(filepath.Clean("/"+r.URL.Path), "/")
-		if name == "" {
-			name = "."
-		}
-		if info, err := root.Stat(name); err != nil || info.IsDir() {
-			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
-			return
-		}
-		files.ServeHTTP(w, r)
-	})
 }

@@ -16,6 +16,9 @@ function AppNav() {
         <NavLink className="app-nav__link" to="/catalog">
           項目庫
         </NavLink>
+        <NavLink className="app-nav__link" to="/search">
+          搜尋
+        </NavLink>
       </div>
     </nav>
   )

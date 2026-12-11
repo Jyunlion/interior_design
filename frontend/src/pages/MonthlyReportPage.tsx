@@ -1,0 +1,389 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { MonthlyReport, Studio } from '../api/types.ts'
+import ErrorText from '../components/ErrorText.tsx'
+import Money from '../components/Money.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import { formatDate, todayInTaipei } from '../lib/format.ts'
+
+const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
+
+function monthTitle(month: string): string {
+  return `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月`
+}
+
+function shortDate(date: string): string {
+  return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`
+}
+
+const numberFormat = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
+
+function Amount({ value }: { value: number }) {
+  return <span className="money">{numberFormat.format(value)}</span>
+}
+
+function StudioHeader({ studio }: { studio: Studio }) {
+  const contact = [studio.phone && `電話 ${studio.phone}`, studio.taxId && `統編 ${studio.taxId}`].filter(Boolean).join('　')
+  return (
+    <div className="report__studio">
+      <strong>{studio.name || '設計工作室'}</strong>
+      {contact && <span>{contact}</span>}
+      {studio.address && <span>{studio.address}</span>}
+    </div>
+  )
+}
+
+function Summary({ report }: { report: MonthlyReport }) {
+  return (
+    <dl className="report-summary" aria-label="月報摘要">
+      <div>
+        <dt>本月收款</dt>
+        <dd>
+          <Money amount={report.received} />
+          {(report.advanceIn ?? 0) > 0 && (
+            <span className="muted report-summary__note">
+              其中代墊款收回 <Money amount={report.advanceIn ?? 0} />
+            </span>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>本月支出（依付款日）</dt>
+        <dd>
+          <Money amount={report.spent} />
+          {(report.advanceOut ?? 0) > 0 && (
+            <span className="muted report-summary__note">
+              其中幫業主代墊 <Money amount={report.advanceOut ?? 0} />
+            </span>
+          )}
+        </dd>
+      </div>
+      <div className="report-summary__total">
+        <dt>本月淨收</dt>
+        <dd>
+          <Money amount={report.net} />
+        </dd>
+      </div>
+      <div>
+        <dt>本月發生未付</dt>
+        <dd>
+          <Money amount={report.unpaid} />
+        </dd>
+      </div>
+      <div>
+        <dt>期末應收（已請款未收）</dt>
+        <dd>
+          <Money amount={report.outstanding} />
+          {report.overdue > 0 && (
+            <span className="text-danger report-summary__note">
+              其中逾期 <Money amount={report.overdue} />
+            </span>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>保留款可請款</dt>
+        <dd>
+          <Money amount={report.retentionDue} />
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+function ReportSection({ title, note, empty, children }: { title: string; note?: string; empty?: string; children?: ReactNode }) {
+  return (
+    <section className="report-section" aria-label={title}>
+      <h2 className="section-title">
+        {title} {note && <span className="muted">{note}</span>}
+      </h2>
+      {empty ? <p className="empty">{empty}</p> : children}
+    </section>
+  )
+}
+
+function ReportBody({ report }: { report: MonthlyReport }) {
+  return (
+    <article className="report">
+      <header className="report__head">
+        <StudioHeader studio={report.studio} />
+        <h1 className="report__title">{monthTitle(report.month)} 收支月報</h1>
+        <p className="muted">
+          期間 {formatDate(report.from)}–{formatDate(report.to)}，應收款計至 {formatDate(report.asOf)}；表格金額單位：新台幣元
+        </p>
+      </header>
+      <Summary report={report} />
+
+      <ReportSection title="各案本月現金毛利" note="本月收款扣掉本月付出的支出" empty={report.cases.length === 0 ? '本月沒有收款或支出。' : undefined}>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th>案件</th>
+              <th className="num">收款</th>
+              <th className="num">支出</th>
+              <th className="num">淨額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.cases.map((c) => (
+              <tr key={c.caseId}>
+                <td>{c.caseName}</td>
+                <td className="num">
+                  <Amount value={c.received} />
+                </td>
+                <td className="num">
+                  <Amount value={c.spent} />
+                </td>
+                <td className={`num${c.net < 0 ? ' text-danger' : ''}`}>
+                  <Amount value={c.net} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>合計</th>
+              <td className="num">
+                <Amount value={report.received} />
+              </td>
+              <td className="num">
+                <Amount value={report.spent} />
+              </td>
+              <td className="num">
+                <Amount value={report.net} />
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </ReportSection>
+
+      <ReportSection title="收款明細" empty={report.collections.length === 0 ? '本月沒有收款。' : undefined}>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th className="date">日期</th>
+              <th>案件・款項</th>
+              <th>發票／收據</th>
+              <th className="num">金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.collections.map((c) => (
+              <tr key={c.milestoneId}>
+                <td className="date">{shortDate(c.paidOn)}</td>
+                <td>
+                  {c.caseName}・{c.name}
+                  {c.advance && <span className="report-table__sub">代墊款收回</span>}
+                  {c.clientName && <span className="report-table__sub">{c.clientName}</span>}
+                </td>
+                <td className="report-table__receipt">{c.receiptNo || <span className="muted">未填</span>}</td>
+                <td className="num">
+                  <Amount value={c.paidAmount} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ReportSection>
+
+      <ReportSection title="支出依對象" note="依付款日" empty={report.payees.length === 0 ? '本月沒有付出的支出。' : undefined}>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th>對象</th>
+              <th>工種</th>
+              <th className="num">筆數</th>
+              <th className="num">金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.payees.map((p) => (
+              <tr key={`${p.payee}|${p.trade}`}>
+                <td>{p.payee}</td>
+                <td>{p.trade}</td>
+                <td className="num">{p.count}</td>
+                <td className="num">
+                  <Amount value={p.amount} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ReportSection>
+
+      <ReportSection title="支出明細" note="依付款日，本月實際付出" empty={report.expenses.length === 0 ? '本月沒有付出的支出。' : undefined}>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th className="date">付款日</th>
+              <th>案件・對象</th>
+              <th className="num">金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.expenses.map((e) => (
+              <tr key={e.expenseId}>
+                <td className="date">{shortDate(e.paidOn)}</td>
+                <td>
+                  {e.caseName}・{[e.payee, e.trade].filter(Boolean).join(' ')}
+                  {e.advance && <span className="report-table__sub">代墊（向業主請款）</span>}
+                  {e.spentOn !== e.paidOn && <span className="report-table__sub">支出日 {shortDate(e.spentOn)}</span>}
+                </td>
+                <td className="num">
+                  <Amount value={e.amount} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ReportSection>
+
+      <ReportSection title="本月發生未付" note={`依支出日，計至 ${shortDate(report.asOf)} 未付`} empty={report.unpaidExpenses.length === 0 ? '本月發生的支出都付清了。' : undefined}>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th className="date">支出日</th>
+              <th>案件・對象</th>
+              <th className="num">金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.unpaidExpenses.map((e) => (
+              <tr key={e.expenseId}>
+                <td className="date">{shortDate(e.spentOn)}</td>
+                <td>
+                  {e.caseName}・{[e.payee, e.trade].filter(Boolean).join(' ')}
+                  {e.paidOn ? <span className="report-table__sub">之後於 {shortDate(e.paidOn)} 付清</span> : <span className="report-table__sub text-danger">未付</span>}
+                </td>
+                <td className="num">
+                  <Amount value={e.amount} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ReportSection>
+
+      <ReportSection title="期末應收" note={`計至 ${formatDate(report.asOf)}`} empty={report.receivables.length === 0 ? '沒有已請款未收的款項。' : undefined}>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th className="date">請款日</th>
+              <th>案件・款項</th>
+              <th className="num">金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.receivables.map((r) => (
+              <tr key={r.milestoneId}>
+                <td className="date">{formatDate(r.requestedAt)}</td>
+                <td>
+                  {r.caseName}・{r.name}
+                  <span className={`report-table__sub${r.status === 'overdue' ? ' text-danger' : ''}`}>
+                    {r.status === 'overdue' ? '逾期' : '已請款'}，{r.daysOutstanding} 天
+                  </span>
+                </td>
+                <td className="num">
+                  <Amount value={r.amount} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ReportSection>
+
+      {report.retention.length > 0 && (
+        <ReportSection title="保留款可請款" note="驗收後約定月數已到、尚未請款">
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th className="date">可請款日</th>
+                <th>案件・款項</th>
+                <th className="num">金額</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.retention.map((r) => (
+                <tr key={r.milestoneId}>
+                  <td className="date">{formatDate(r.dueOn)}</td>
+                  <td>
+                    {r.caseName}・{r.name}
+                  </td>
+                  <td className="num">
+                    <Amount value={r.amount} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ReportSection>
+      )}
+    </article>
+  )
+}
+
+function MonthlyReportPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const currentMonth = todayInTaipei().slice(0, 7)
+  const requested = searchParams.get('month') ?? ''
+  const month = monthPattern.test(requested) ? requested : currentMonth
+  const [report, setReport] = useState<MonthlyReport | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    api
+      .monthlyReport(month)
+      .then((loaded) => {
+        if (active) {
+          setReport(loaded)
+          setError('')
+        }
+      })
+      .catch((failure) => {
+        if (active) {
+          setReport(null)
+          setError(errorMessage(failure))
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [month])
+
+  return (
+    <main className="page report-page">
+      <PageHeader
+        title="月報"
+        backTo="/money"
+        actions={
+          <button type="button" className="button button--secondary button--small" onClick={() => window.print()} disabled={!report}>
+            列印／存 PDF
+          </button>
+        }
+      />
+      <div className="stack no-print">
+        <label className="field">
+          <span>月份</span>
+          <input
+            className="input"
+            type="month"
+            value={month}
+            max={currentMonth}
+            onChange={(e) => {
+              if (monthPattern.test(e.target.value)) {
+                setSearchParams({ month: e.target.value }, { replace: true })
+              }
+            }}
+          />
+        </label>
+        <p className="hint">按「列印／存 PDF」後，在列印視窗選「儲存為 PDF」，就能傳給記帳士。</p>
+      </div>
+      <ErrorText message={error} />
+      {report && report.month === month && <ReportBody report={report} />}
+    </main>
+  )
+}
+
+export default MonthlyReportPage
