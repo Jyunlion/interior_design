@@ -149,7 +149,7 @@ describe('ScheduleTab', () => {
 
   it('lets the designer take the dates a crew asked for and reply on LINE', async () => {
     const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2026-12-18', endsOn: '2026-12-20', reason: '前一場延誤' }
-    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule }
+    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule }
     const moved = { ...pending, startsOn: '2026-12-18', endsOn: '2026-12-20', reschedule: null }
     const elsewhere = { ...moved, id: 9, caseId: 2, caseName: '林辦公室', startsOn: '2026-12-19', endsOn: '2026-12-19' }
     const posted: string[] = []
@@ -199,7 +199,7 @@ describe('ScheduleTab', () => {
 
   it('replies with the kept dates when the designer dismisses a reschedule', async () => {
     const reschedule = { requestedAt: '2026-12-09T10:00:00Z', by: '阿明', startsOn: '2099-12-18', endsOn: '2099-12-20', reason: '前一場延誤' }
-    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [], reschedule }
+    const pending = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2099-12-14', endsOn: '2099-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule }
     const kept = { ...pending, reschedule: null }
     const posted: string[] = []
     vi.stubGlobal(
@@ -237,7 +237,7 @@ describe('ScheduleTab', () => {
   })
 
   it('offers to notify the next trade on a row the crew reported done', async () => {
-    const base = { caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneNote: '', photoIds: [], reschedule: null }
+    const base = { caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null }
     const plumbing = {
       ...base,
       id: 4,
@@ -274,5 +274,19 @@ describe('ScheduleTab', () => {
     expect(line).toContain('師傅您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：')
     expect(line).toContain('/s/nexttoken')
     expect(screen.queryAllByRole('button', { name: /通知下一個工種/ })).toHaveLength(0)
+  })
+
+  it('shows which work items the crew left unfinished on a done row', async () => {
+    const assignment = { id: 4, caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿德', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-10', note: '', confirmedAt: null, confirmedBy: '', doneAt: '2026-12-10T03:00:00Z', doneBy: '阿德', doneNote: '', unfinished: [{ key: 'quote:3:1', name: '浴室排水', changeOrderNumber: 0 }], photoIds: [], reschedule: null, nextTrade: null }
+    const finished = { ...assignment, id: 5, trade: '木作', unfinished: [] }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? [assignment, finished] : []))))
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const reports = await screen.findAllByRole('region', { name: '完工回報' })
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toHaveTextContent('完工回報：1 項未完成浴室排水')
   })
 })

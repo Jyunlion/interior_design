@@ -509,5 +509,7 @@ CREATE TABLE IF NOT EXISTS studio_care_guides (
     updated_at TEXT NOT NULL
 );
 
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS done_unfinished TEXT NOT NULL DEFAULT '[]';
+
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS request_withdrawn_at TEXT;
 ALTER TABLE share_links ADD COLUMN IF NOT EXISTS revoked_reason TEXT NOT NULL DEFAULT '';

@@ -112,7 +112,7 @@ describe('SiteLogFormPage new log draft', () => {
   it('brings a crew done report of that day into a new log', async () => {
     const report = {
       id: 3, caseId: 7, caseName: '王宅', caseAddress: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-07', endsOn: '2026-12-08', note: '',
-      confirmedAt: null, confirmedBy: '', doneAt: '2026-12-08T09:00:00Z', doneBy: '阿明', doneNote: '管線已試壓', photoIds: [41, 42],
+      confirmedAt: null, confirmedBy: '', doneAt: '2026-12-08T09:00:00Z', doneBy: '阿明', doneNote: '管線已試壓', unfinished: [], photoIds: [41, 42],
     }
     const bodies: unknown[] = []
     vi.stubGlobal(

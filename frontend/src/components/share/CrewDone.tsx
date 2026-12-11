@@ -4,6 +4,7 @@ import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import UnfinishedWork from '../UnfinishedWork.tsx'
 
 const maxPhotos = 10
 
@@ -16,6 +17,20 @@ function CrewDone({ token, crew, onUpdated }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
+  const [unfinished, setUnfinished] = useState<ReadonlySet<string>>(new Set())
+  const checklist = crew.work.items.filter((item) => item.quantityMilli >= 0)
+
+  function toggle(key: string, done: boolean) {
+    setUnfinished((current) => {
+      const next = new Set(current)
+      if (done) {
+        next.delete(key)
+      } else {
+        next.add(key)
+      }
+      return next
+    })
+  }
 
   if (crew.doneAt) {
     return (
@@ -24,6 +39,7 @@ function CrewDone({ token, crew, onUpdated }: Props) {
         <p className="notice">
           {crew.doneBy} 已於 {formatDateTime(crew.doneAt)} 回報完工
         </p>
+        <UnfinishedWork items={crew.unfinished} title="完工回報" />
         {crew.doneNote && <p className="pre-wrap">{crew.doneNote}</p>}
         {crew.photoIds.length > 0 && (
           <div className="photo-grid">
@@ -46,7 +62,12 @@ function CrewDone({ token, crew, onUpdated }: Props) {
     }
     setBusy(true)
     try {
-      onUpdated(await api.reportCrewDone(token, { name: name.trim(), note: note.trim(), photoIds }))
+      onUpdated(await api.reportCrewDone(token, {
+          name: name.trim(),
+          note: note.trim(),
+          photoIds,
+          unfinishedItemKeys: checklist.filter((item) => unfinished.has(item.key)).map((item) => item.key),
+        }),)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -68,6 +89,25 @@ function CrewDone({ token, crew, onUpdated }: Props) {
         addLabel={`拍照或選照片（最多 ${maxPhotos} 張）`}
         alt="完工照片"
       />
+      {checklist.length > 0 && (
+        <fieldset className="crew-checklist">
+          <legend>施工項目做完了嗎？</legend>
+          <p className="hint">沒做完的請取消勾選，設計師會看到還剩哪些。</p>
+          <ul className="group">
+            {checklist.map((item) => (
+              <li key={item.key} className="group__item">
+                <label className="checkbox">
+                  <input type="checkbox" checked={!unfinished.has(item.key)} onChange={(event) => toggle(item.key, event.target.checked)} />
+                  <span>
+                    {item.name}
+                    {item.changeOrderNumber > 0 && <span className="muted">（變更單 #{item.changeOrderNumber}）</span>}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      )}
       <label className="field">
         <span>說明（選填）</span>
         <textarea className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：管線已試壓，明天可以封板" />

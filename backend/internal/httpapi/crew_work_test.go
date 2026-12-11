@@ -71,6 +71,14 @@ func TestCrewLinkListsWorkItemsOfItsTradeWithoutMoney(t *testing.T) {
 		{Name: "書房層板", Unit: "片", QuantityMilli: 3000, Note: "厚 1.8cm", ChangeOrderNumber: 1, ChangeOrderTitle: "加做層板"},
 		{Name: "踢腳板", Unit: "尺", QuantityMilli: -20000, ChangeOrderNumber: 2, ChangeOrderTitle: "取消踢腳板"},
 	}
+	keys := map[string]bool{}
+	for i := range view.Crew.Work.Items {
+		keys[view.Crew.Work.Items[i].Key] = true
+		view.Crew.Work.Items[i].Key = ""
+	}
+	if len(keys) != len(want) || keys[""] {
+		t.Fatalf("work item keys must be unique and present: %v", keys)
+	}
 	if !view.Crew.Work.HasConfirmedQuote || fmt.Sprint(view.Crew.Work.Items) != fmt.Sprint(want) {
 		t.Fatalf("work items:\n got %+v\nwant %+v", view.Crew.Work, want)
 	}

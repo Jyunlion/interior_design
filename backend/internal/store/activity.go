@@ -69,7 +69,8 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM meeting_notes m JOIN cases c ON c.id = m.case_id
 		   WHERE m.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '完工', a.done_by, a.done_at, a.done_note, a.id
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '完工' ||
+		          CASE WHEN a.done_unfinished = '[]' THEN '' ELSE '（' || jsonb_array_length(CAST(a.done_unfinished AS jsonb)) || ' 項未完成）' END, a.done_by, a.done_at, a.done_note, a.id
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.done_at > ? AND c.archived_at IS NULL
 		   UNION ALL
