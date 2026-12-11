@@ -118,3 +118,108 @@ func TestSearchLimitsHitsPerKind(t *testing.T) {
 		t.Fatalf("limited = %d more=%v", len(results.Groups[0].Hits), results.Groups[0].More)
 	}
 }
+
+func (tc *testClient) confirmedQuoteVersion(caseID int64, items ...map[string]any) store.Quote {
+	tc.t.Helper()
+	quote := tc.draftQuoteVersion(caseID, items...)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, &quote)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+quote.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
+	return quote
+}
+
+func (tc *testClient) draftQuoteVersion(caseID int64, items ...map[string]any) store.Quote {
+	tc.t.Helper()
+	var quote store.Quote
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &quote)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", quote.ID), map[string]any{"items": items}, http.StatusOK, &quote)
+	return quote
+}
+
+func detailedItem(trade, name, brandModel, note string) map[string]any {
+	line := item(trade, name, "式", 1000, 10000)
+	line["brandModel"] = brandModel
+	line["note"] = note
+	return line
+}
+
+func TestSearchFindsQuoteItemsOfLatestAndConfirmedVersions(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("陳宅")
+	tc.confirmedQuoteVersion(caseID, detailedItem("木作", "舊版書櫃", "", ""))
+	confirmed := tc.confirmedQuoteVersion(caseID, detailedItem("系統櫃", "主臥衣櫃", "EGGER 木紋板", "含抽屜"), detailedItem("油漆", "全室批土", "", "主臥衣櫃後方加強"))
+	draft := tc.draftQuoteVersion(caseID, detailedItem("系統櫃", "主臥衣櫃", "EGGER 木紋板", "改無把手"))
+
+	results := tc.search("主臥衣櫃")
+	if got := searchSummary(results); got != "quote_item:陳宅:主臥衣櫃 | quote_item:陳宅:主臥衣櫃 | quote_item:陳宅:全室批土" {
+		t.Fatalf("主臥衣櫃 = %s", got)
+	}
+	hits := results.Groups[0].Hits
+	if hits[0].ParentID != draft.ID || hits[0].Version != 3 || hits[0].Status != string(store.QuoteDraft) || hits[0].Snippet != "EGGER 木紋板" {
+		t.Fatalf("draft hit = %+v", hits[0])
+	}
+	if hits[1].ParentID != confirmed.ID || hits[1].Version != 2 || hits[1].Status != string(store.QuoteConfirmed) {
+		t.Fatalf("confirmed hit = %+v", hits[1])
+	}
+	if hits[2].Snippet != "主臥衣櫃後方加強" {
+		t.Fatalf("note snippet = %q", hits[2].Snippet)
+	}
+	if got := searchSummary(tc.search("舊版書櫃")); got != "" {
+		t.Fatalf("superseded versions are skipped: %s", got)
+	}
+	if got := searchSummary(tc.search("無把手")); got != "quote_item:陳宅:主臥衣櫃" {
+		t.Fatalf("note = %s", got)
+	}
+	if got := searchSummary(tc.search("陳宅 系統家具")); got != "quote_item:陳宅:主臥衣櫃 | quote_item:陳宅:主臥衣櫃" {
+		t.Fatalf("trade synonym = %s", got)
+	}
+}
+
+func TestSearchFindsSelectionsAndSynonyms(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林公館")
+	var selection store.Selection
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Location: "客浴", Item: "壁磚", Spec: "霧面灰 30x60", Note: "瓷磚要防滑"}, http.StatusCreated, &selection)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Item: "窗簾", Spec: "遮光布"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-11-20", Summary: "陽台牆面滲水，待防水"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-11-21", Summary: "冷氣排水管漏水"}, http.StatusCreated, nil)
+
+	results := tc.search("霧面灰")
+	if got := searchSummary(results); got != "selection:林公館:客浴 壁磚" {
+		t.Fatalf("selection = %s", got)
+	}
+	hit := results.Groups[0].Hits[0]
+	if hit.ID != selection.ID || hit.CaseID != caseID || hit.Status != string(store.SelectionDraft) || hit.Snippet != "霧面灰 30x60" {
+		t.Fatalf("selection hit = %+v", hit)
+	}
+	if got := searchSummary(tc.search("遮光")); got != "selection:林公館:窗簾" {
+		t.Fatalf("selection without location = %s", got)
+	}
+
+	results = tc.search("磁磚")
+	if got := searchSummary(results); got != "selection:林公館:客浴 壁磚" || strings.Join(results.Synonyms, "|") != "瓷磚" {
+		t.Fatalf("磁磚 = %s synonyms %v", got, results.Synonyms)
+	}
+	if results.Groups[0].Hits[0].Snippet != "瓷磚要防滑" {
+		t.Fatalf("synonym snippet = %q", results.Groups[0].Hits[0].Snippet)
+	}
+
+	results = tc.search("漏水")
+	if got := searchSummary(results); got != "site_log:林公館:2026-11-21 | site_log:林公館:2026-11-20" {
+		t.Fatalf("漏水 = %s", got)
+	}
+	if strings.Join(results.Terms, "|") != "漏水" || strings.Join(results.Synonyms, "|") != "滲水|漏雨" {
+		t.Fatalf("terms %v synonyms %v", results.Terms, results.Synonyms)
+	}
+	if got := searchSummary(tc.search("空調 漏水")); got != "site_log:林公館:2026-11-21" {
+		t.Fatalf("every term keeps its own synonyms = %s", got)
+	}
+	results = tc.search("滲水 漏水")
+	if strings.Join(results.Synonyms, "|") != "漏雨" {
+		t.Fatalf("synonyms already typed are not repeated: %v", results.Synonyms)
+	}
+	if got := tc.search("窗簾"); len(got.Synonyms) != 0 {
+		t.Fatalf("no synonyms = %v", got.Synonyms)
+	}
+}
