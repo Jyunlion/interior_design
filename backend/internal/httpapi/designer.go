@@ -47,7 +47,8 @@ type updateCaseRequest struct {
 }
 
 type createQuoteRequest struct {
-	CopyFromQuoteID int64 `json:"copyFromQuoteId"`
+	CopyFromQuoteID        int64 `json:"copyFromQuoteId"`
+	IncludeApprovedChanges bool  `json:"includeApprovedChanges"`
 }
 
 type shareLinkResponse struct {
@@ -290,7 +291,7 @@ func (a *api) createQuote(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !decodeJSON(w, r, &request) {
 		return
 	}
-	quote, err := a.store.CreateQuote(r.Context(), id, request.CopyFromQuoteID)
+	quote, err := a.store.CreateQuote(r.Context(), id, store.QuoteCopy{FromQuoteID: request.CopyFromQuoteID, WithApprovedChanges: request.IncludeApprovedChanges})
 	respond(w, http.StatusCreated, quote, err)
 }
 

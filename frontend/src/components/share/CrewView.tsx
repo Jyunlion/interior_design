@@ -62,6 +62,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
       {!crew.confirmedAt && !crew.doneAt && (
         <ConfirmForm
           label="確認可以進場"
+          initialName={crew.reschedule?.by || crew.crewName}
           hint={crew.reschedule ? '設計師回覆前，如果原本的日期也可以，直接確認即可。' : '日期排不過來請按下方「無法如期進場」；設計師改了日期會再傳一次。'}
           onConfirm={(name) => api.confirmShare(token, name)}
           onUpdated={onUpdated}

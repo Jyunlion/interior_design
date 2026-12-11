@@ -42,7 +42,10 @@ function renderShare() {
 }
 
 describe('SharePage', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('lets the client confirm a quote with their name and handwritten signature', async () => {
     const context = { scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn() }
@@ -78,7 +81,17 @@ describe('SharePage', () => {
     fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
     expect(await screen.findByText(/王大明 已於/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '王大明 的簽名' })).toHaveAttribute('src', '/api/share/abc/signature')
+    expect(localStorage.getItem('shareSignerName:王先生 信義區住宅|')).toBe('王大明')
     vi.restoreAllMocks()
+  })
+
+  it('prefills the name this device typed before for the same case', async () => {
+    localStorage.setItem('shareSignerName:王先生 信義區住宅|', '王大明')
+    localStorage.setItem('shareSignerName:別的案子|', '李小姐')
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sentView))))
+    renderShare()
+
+    expect(await screen.findByLabelText('您的姓名')).toHaveValue('王大明')
   })
 
   it('lets the client report a repair after acceptance', async () => {
@@ -378,7 +391,7 @@ describe('SharePage', () => {
 
   it('shows the crew their arrival, drawings and a confirm button', async () => {
     const drawing = { id: 9, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing' as const, version: 3, contentType: 'application/pdf', size: 1024, note: '', clientVisible: false, createdAt: '2026-12-09T02:00:00Z', latest: true }
-    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '先拉總開關', siteRules: '管理室 02-2700-1234\n電梯要先登記', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [drawing], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [{ name: '總開關箱', brandModel: '', unit: '組', key: 'quote:1:0', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '' }] } }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '先拉總開關', siteRules: '管理室 02-2700-1234\n電梯要先登記', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [drawing], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [{ name: '總開關箱', brandModel: '', unit: '組', key: 'quote:1:0', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '' }] } }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '台中市西區民生路 1 號', clientName: '' }, crew }
     const confirmed: ShareView = { ...view, crew: { ...crew, confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明' } }
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(init?.method === 'POST' ? confirmed : view)))
@@ -392,14 +405,16 @@ describe('SharePage', () => {
     expect(screen.getByRole('region', { name: '工地須知' })).toHaveTextContent('管理室 02-2700-1234')
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
     expect(screen.getByRole('link', { name: '用地圖導航到工地' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('台中市西區民生路 1 號')))
-    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '阿明' } })
+    expect(screen.getByLabelText('您的姓名')).toHaveValue('阿明')
     fireEvent.click(screen.getByRole('button', { name: '確認可以進場' }))
     expect(await screen.findByText(/阿明 已於 .* 確認可以進場/)).toBeInTheDocument()
+    expect(localStorage.length).toBe(0)
     expect(fetchMock).toHaveBeenLastCalledWith('/api/share/abc/confirm', expect.objectContaining({ method: 'POST' }))
   })
 
   it('lets the crew ask for new dates instead of confirming', async () => {
-    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] } }
+    const neighbors = [{ trade: '木作', startsOn: '2027-01-08', endsOn: '2027-01-12', status: 'pending' as const, previous: false }]
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors, work: { hasConfirmedQuote: false, items: [] } }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
     const reschedule = { requestedAt: '2026-12-10T02:00:00Z', by: '阿明', startsOn: '2027-01-05', endsOn: '2027-01-07', reason: '前一場延誤' }
     const requested: ShareView = { ...view, crew: { ...crew, reschedule } }
@@ -418,15 +433,25 @@ describe('SharePage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '無法如期進場' }))
     const form = screen.getByRole('form', { name: '無法如期進場' })
+    expect(within(form).getByLabelText('可以進場的日期')).toHaveValue('2026-12-14')
     fireEvent.click(within(form).getByRole('button', { name: '送出改期需求' }))
-    expect(await within(form).findByText('請選擇可以進場的新日期')).toBeInTheDocument()
+    expect(await within(form).findByText('請改成新的進場日期')).toBeInTheDocument()
+    fireEvent.change(within(form).getByLabelText('可以進場的日期'), { target: { value: '2027-01-06' } })
+    expect(within(form).getByRole('status')).toHaveTextContent('改到 1/6～1/8 會和木作（1/8 進場）重疊，設計師會再跟你確認')
     fireEvent.change(within(form).getByLabelText('可以進場的日期'), { target: { value: '2027-01-05' } })
-    fireEvent.change(within(form).getByLabelText('原因'), { target: { value: '前一場延誤' } })
+    expect(within(form).queryByRole('status')).not.toBeInTheDocument()
+    fireEvent.click(within(form).getByRole('button', { name: '其他' }))
+    expect(within(form).getByLabelText('原因說明')).toHaveValue('其他：')
+    fireEvent.click(within(form).getByRole('button', { name: '送出改期需求' }))
+    expect(await within(form).findByText('請寫無法如期進場的原因')).toBeInTheDocument()
+    fireEvent.click(within(form).getByRole('button', { name: '前一個工地延誤' }))
+    expect(within(form).getByRole('button', { name: '前一個工地延誤' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(within(form).getByLabelText('原因說明'), { target: { value: '前一個工地延誤：週一才收尾' } })
     expect(within(form).getByLabelText('您的姓名')).toHaveValue('阿明')
     fireEvent.click(within(form).getByRole('button', { name: '送出改期需求' }))
 
     expect(await screen.findByRole('region', { name: '改期需求' })).toHaveTextContent('1/5（二）～1/7（四）')
-    expect(calls).toEqual([{ url: '/api/share/abc/reschedule', body: { name: '阿明', startsOn: '2027-01-05', endsOn: '', reason: '前一場延誤' } }])
+    expect(calls).toEqual([{ url: '/api/share/abc/reschedule', body: { name: '阿明', startsOn: '2027-01-05', endsOn: '', reason: '前一個工地延誤：週一才收尾' } }])
     expect(screen.getByRole('button', { name: '改提其他日期' })).toBeInTheDocument()
     expect(screen.getByText(/如果原本的日期也可以/)).toBeInTheDocument()
   })
@@ -459,7 +484,7 @@ describe('SharePage', () => {
   })
 
   it('lets the crew uncheck work items that are not finished yet', async () => {
-    const item = { brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '' }
+    const item = { brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '' }
     const items = [
       { ...item, key: 'quote:3:0', name: '總開關箱' },
       { ...item, key: 'quote:3:1', name: '浴室排水' },

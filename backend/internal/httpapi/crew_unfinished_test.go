@@ -19,7 +19,7 @@ func TestCrewMarksUnfinishedWorkItemsWhenReportingDone(t *testing.T) {
 		costedItem("木作", "客廳電視櫃", "尺", 8500, "", ""),
 		costedItem("木作", "天花板", "坪", 12250, "", ""),
 	)
-	tc.decidedChangeOrder(caseID, "加做層板", true, costedItem("木作", "書房層板", "片", 3000, "", ""))
+	tc.decidedChangeOrder(caseID, "加做層板", "", true, costedItem("木作", "書房層板", "片", 3000, "", ""))
 
 	var view shareView
 	client.do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &view)
