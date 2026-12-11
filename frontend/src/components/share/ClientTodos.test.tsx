@@ -33,10 +33,23 @@ describe('ClientTodos', () => {
     expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
   })
   it('shows a reported transfer as waiting for the designer instead of a deadline', () => {
-    render(<ClientTodos todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-08', overdue: false, token: 'p1', transferReported: true }]} />)
+    render(<ClientTodos todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-08', overdue: false, token: 'p1', transferReported: true, reportedAmount: 300000 }]} />)
     const link = screen.getByRole('link')
-    expect(link).toHaveTextContent('已回報匯款，等待設計師確認')
+    expect(link).toHaveTextContent('已回報匯款 NT$ 300,000，等待設計師確認')
     expect(link).not.toHaveTextContent('付款期限')
+  })
+  it('keeps the deadline and the remaining amount after a partial transfer report', () => {
+    render(<ClientTodos todos={[{ kind: 'payment', title: '第 1 期', amount: 98700, dueOn: '2026-12-08', overdue: true, token: 'p1', transferReported: true, reportedAmount: 50000 }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveTextContent('已回報匯款 NT$ 50,000，等待設計師確認')
+    expect(link).toHaveTextContent('尚差 NT$ 48,700・付款期限 12/8（二）・已逾期')
+    expect(link.querySelector('.group__aside')).toHaveTextContent('NT$ 48,700')
+  })
+  it('writes a reducing change order as 減少 instead of a negative amount', () => {
+    render(<ClientTodos todos={[{ kind: 'change_order', title: '#1 客房改不鋪地板', amount: -14000, overdue: false, token: 'c1' }]} />)
+    const aside = screen.getByRole('link').querySelector('.group__aside')
+    expect(aside).toHaveTextContent('減少 NT$ 14,000')
+    expect(aside).not.toHaveTextContent('-NT$')
   })
   it('links an issued settlement to its confirmation page', () => {
     render(<ClientTodos todos={[{ kind: 'settlement', title: '結算單 第 1 版', amount: 40000, overdue: false, token: 'st1' }]} />)

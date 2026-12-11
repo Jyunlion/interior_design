@@ -139,16 +139,35 @@ describe('PaymentOverview', () => {
       designFees: empty,
       construction: {
         ...money.construction,
-        lines: [{ name: '開工前', amount: 34920, status: 'overdue', dueOn: '2026-12-08', token: 'pay', transferReported: true }],
+        lines: [{ name: '開工前', amount: 34920, status: 'overdue', dueOn: '2026-12-08', token: 'pay', transferReported: true, reportedAmount: 34920 }],
       },
     }
     render(<PaymentOverview money={reported} />)
     const construction = screen.getByRole('region', { name: '工程款' })
-    expect(within(construction).getByText('已回報匯款，等待設計師確認')).toHaveClass('muted')
-    expect(within(construction).queryByText('付款期限 12/8')).not.toBeInTheDocument()
+    expect(within(construction).getByText(`已回報匯款 ${formatMoney(34920)}，等待設計師確認`)).toHaveClass('muted')
+    expect(within(construction).queryByText(/付款期限/)).not.toBeInTheDocument()
     const due = screen.getByRole('region', { name: '這次要付' })
     expect(within(due).getByText('目前沒有待付款')).toBeInTheDocument()
-    expect(within(due).getByText('已回報匯款，等待設計師確認')).toBeInTheDocument()
+    expect(within(due).getByText(`已回報匯款 ${formatMoney(34920)}，等待設計師確認`)).toBeInTheDocument()
+  })
+
+  it('keeps asking for what a partial transfer report leaves unpaid', () => {
+    const reported: ShareMoney = {
+      ...money,
+      designFees: empty,
+      construction: {
+        ...money.construction,
+        lines: [{ name: '開工前', amount: 98700, status: 'requested', dueOn: '2026-12-08', token: 'pay', transferReported: true, reportedAmount: 50000 }],
+      },
+    }
+    render(<PaymentOverview money={reported} />)
+    const detail = `已回報匯款 ${formatMoney(50000)}，等待設計師確認・尚差 ${formatMoney(48700)}・付款期限 12/8`
+    expect(within(screen.getByRole('region', { name: '工程款' })).getByText(detail)).toBeInTheDocument()
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(48700))
+    expect(within(due).getByText('請在 2026/12/8 前付款')).toBeInTheDocument()
+    expect(within(due).getByText(detail)).toBeInTheDocument()
+    expect(within(due).getByRole('link')).toHaveTextContent(formatMoney(48700))
   })
 
   it('subtracts part payments from the amount due now', () => {

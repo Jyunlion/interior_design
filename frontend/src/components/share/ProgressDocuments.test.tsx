@@ -125,6 +125,33 @@ describe('client documents on the progress link', () => {
     expect(screen.queryByRole('button', { name: '我不同意' })).not.toBeInTheDocument()
   })
 
+  it('writes a reduction change order as 減 in the list and the read-only detail', () => {
+    const reduction = changeOrder({
+      id: 9,
+      number: 3,
+      title: '取消客房地板',
+      total: -26000,
+      items: [{ trade: '地板', name: '超耐磨地板', unit: '坪', quantityMilli: -4000, unitPrice: 6500, brandModel: '', note: '', amount: -26000 }],
+      photoIds: [],
+    })
+    const reduced = { ...progress, changeOrders: [changeOrder({}), reduction], summary: { ...progress.summary, approvedChangeTotal: 4000, contractTotal: 504000 } }
+    render(<ProgressView token="prog" progress={reduced} onUpdated={() => {}} />)
+
+    const entry = screen.getByRole('button', { name: /#3 取消客房地板/ })
+    expect(entry).toHaveTextContent('減少 NT$ 26,000')
+    expect(screen.getByRole('button', { name: /#1 加做書櫃/ })).toHaveTextContent('追加 NT$ 30,000')
+
+    fireEvent.click(entry)
+    const row = screen.getByText('超耐磨地板').closest('tr') as HTMLElement
+    expect(within(row).getByText('減項')).toBeInTheDocument()
+    expect(within(row).getByText('減 4 坪 × NT$ 6,500')).toBeInTheDocument()
+    expect(within(row).getByText('減 NT$ 26,000')).toBeInTheDocument()
+    expect(screen.getByText('合計減少')).toBeInTheDocument()
+    expect(screen.getByText('之前已同意的追加減').nextElementSibling).toHaveTextContent('追加 NT$ 30,000')
+    expect(screen.getByText('本變更單減少')).toBeInTheDocument()
+    expect(screen.queryByText(/-NT\$/)).not.toBeInTheDocument()
+  })
+
   it('says so when the opened document is no longer shared', () => {
     window.history.replaceState(null, '', '/s/prog#doc-change-99')
     render(<ProgressView token="prog" progress={progress} onUpdated={() => {}} />)

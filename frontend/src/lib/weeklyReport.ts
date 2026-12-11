@@ -1,6 +1,7 @@
 import type { ClientTodo, CrewAssignment, SiteLog } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatMoney } from './format.ts'
+import { remainingAfterReports, transferPendingText } from './payments.ts'
 import { formatPlanDay } from './plannedDates.ts'
 import { addDays, formatDay, formatDayRange } from './schedule.ts'
 
@@ -48,6 +49,17 @@ function dueNote(todo: ClientTodo, action: string): string {
   return todo.overdue ? `（${action}期限 ${formatDay(todo.dueOn)}已過）` : `，請於 ${formatDay(todo.dueOn)}前${action}`
 }
 
+function paymentLine(todo: ClientTodo, amount: string): string {
+  if (!todo.transferReported) {
+    return `・${todo.title}${amount}${dueNote(todo, '付款')}`
+  }
+  const remaining = remainingAfterReports(todo.amount ?? 0, todo.reportedAmount, todo.transferReported)
+  if (remaining <= 0) {
+    return `・${todo.title} ${transferPendingText(todo.reportedAmount)}`
+  }
+  return `・${todo.title} 尚差 ${formatMoney(remaining)}（已回報匯款 ${formatMoney(todo.reportedAmount ?? 0)} 等待確認）${dueNote(todo, '付款')}`
+}
+
 export function todoLine(todo: ClientTodo): string {
   const amount = todo.amount ? ` ${formatMoney(todo.amount)}` : ''
   switch (todo.kind) {
@@ -58,7 +70,7 @@ export function todoLine(todo: ClientTodo): string {
     case 'payment':
     case 'design_fee':
     case 'advance':
-      return `・${todo.title}${amount}${dueNote(todo, '付款')}`
+      return paymentLine(todo, amount)
     case 'selections':
       return `・選材確認（${todo.count ?? 0} 項待選）`
     case 'meeting':

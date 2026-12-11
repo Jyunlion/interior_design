@@ -32,7 +32,8 @@ type clientTodo struct {
 	Count   int            `json:"count,omitempty"`
 	Token   string         `json:"token,omitempty"`
 
-	TransferReported bool `json:"transferReported,omitempty"`
+	TransferReported bool  `json:"transferReported,omitempty"`
+	ReportedAmount   int64 `json:"reportedAmount,omitempty"`
 
 	targetID int64
 	since    *time.Time
@@ -122,12 +123,22 @@ func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []cl
 		if milestone.RequestedAt == nil || milestone.Status == domain.PaymentPaid {
 			continue
 		}
-		reported := len(milestone.TransferReports) > 0
-		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: max(milestone.Amount-milestone.PaidAmount, 0), DueOn: paymentDueOn(milestone),
-			Overdue: milestone.Status == domain.PaymentOverdue && !reported, Token: milestone.ShareToken, TransferReported: reported,
+		outstanding := max(milestone.Amount-milestone.PaidAmount, 0)
+		reported := pendingReportedAmount(milestone)
+		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: outstanding, DueOn: paymentDueOn(milestone),
+			Overdue: milestone.Status == domain.PaymentOverdue && outstanding > reported, Token: milestone.ShareToken,
+			TransferReported: len(milestone.TransferReports) > 0, ReportedAmount: reported,
 			targetID: milestone.ID, since: milestone.RequestedAt})
 	}
 	return todos
+}
+
+func pendingReportedAmount(milestone store.PaymentMilestone) int64 {
+	var total int64
+	for _, report := range milestone.TransferReports {
+		total += report.Amount
+	}
+	return total
 }
 
 func paymentDueOn(milestone store.PaymentMilestone) string {
