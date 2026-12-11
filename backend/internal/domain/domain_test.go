@@ -99,3 +99,10 @@ func TestStatusOfPayment(t *testing.T) {
 		})
 	}
 }
+
+func TestPaymentDueOnIsSevenTaipeiDaysAfterRequest(t *testing.T) {
+	lateEvening := time.Date(2026, 12, 10, 17, 30, 0, 0, time.UTC)
+	if got := PaymentDueOn(lateEvening).Format(time.DateOnly); got != "2026-12-18" {
+		t.Fatalf("due on %s, want 2026-12-18", got)
+	}
+}

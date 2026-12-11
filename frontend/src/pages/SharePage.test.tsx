@@ -554,6 +554,37 @@ describe('SharePage', () => {
     expect(screen.getByText('請於 12/8（二）前回覆，以免影響工期')).toBeInTheDocument()
   })
 
+  it('reads a reducing change order as a reduction, not a negative amount', async () => {
+    const order: ChangeOrder = {
+      id: 4,
+      caseId: 1,
+      number: 3,
+      title: '取消層板',
+      reason: '',
+      status: 'sent',
+      total: -2000,
+      items: [],
+      photoIds: [],
+      sentAt: '2026-12-05T02:00:00Z',
+      decidedAt: null,
+      decidedBy: '',
+      rejectReason: '',
+      shareToken: 'abc',
+      createdAt: '2026-12-05T02:00:00Z',
+      signed: false,
+      extraDays: 0,
+      replyDays: 0,
+      replyBy: '',
+    }
+    const view: ShareView = { kind: 'change_order', case: sentView.case, changeOrder: order, contract: { quoteTotal: 100000, otherApprovedChange: 0 } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText('本變更單減少')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 2,000', { selector: 'dd .money' })).toBeInTheDocument()
+    expect(screen.getByText('同意後合約減少 NT$ 2,000。')).toBeInTheDocument()
+  })
+
   it('groups quote items by trade with subtotals', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sentView))))
     renderShare()

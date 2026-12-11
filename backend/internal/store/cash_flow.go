@@ -187,7 +187,7 @@ func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window c
 	}
 	items := []CashFlowItem{}
 	for _, r := range receivables {
-		due := calendarDate(r.RequestedAt.In(domain.Taipei)).AddDate(0, 0, domain.PaymentDueDays)
+		due := domain.PaymentDueOn(r.RequestedAt)
 		on, ok := window.place(due)
 		if !ok {
 			continue

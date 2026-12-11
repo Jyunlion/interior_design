@@ -1,4 +1,5 @@
 import type { Case, Settlement, SettlementRecord } from '../api/types.ts'
+import { clientGreeting } from './clientMessages.ts'
 import { formatMoney } from './format.ts'
 
 export type SettlementState = 'none' | 'waiting' | 'confirmed' | 'outdated' | 'reconfirm'
@@ -25,7 +26,7 @@ export function issueLabel(latest: SettlementRecord | null): string {
 }
 
 export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, settlement: Settlement): string {
-  const greeting = caseData.clientName ? `${caseData.clientName}您好` : '您好'
+  const greeting = clientGreeting(caseData)
   const due = settlement.dueNow >= 0 ? `本次尾款 ${formatMoney(settlement.dueNow)}` : `溢收 ${formatMoney(-settlement.dueNow)}`
   const retention = settlement.retentionHeld > 0 ? `（保留款 ${formatMoney(settlement.retentionHeld)} 日後再收）` : ''
   const advance = (settlement.advanceBalance ?? 0) > 0 ? `；另有代墊款 ${formatMoney(settlement.advanceBalance ?? 0)} 待收` : ''

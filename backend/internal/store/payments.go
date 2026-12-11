@@ -23,6 +23,7 @@ type PaymentMilestone struct {
 	Name           string               `json:"name"`
 	Amount         int64                `json:"amount"`
 	RequestedAt    *time.Time           `json:"requestedAt"`
+	DueOn          string               `json:"dueOn,omitempty"`
 	PaidAt         *time.Time           `json:"paidAt"`
 	PaidRecordedAt *time.Time           `json:"paidRecordedAt"`
 	PaidAmount     int64                `json:"paidAmount"`
@@ -111,6 +112,9 @@ func scanMilestone(row interface{ Scan(...any) error }, now time.Time) (PaymentM
 	milestone.RequestedAt = parseTime(requestedAt)
 	milestone.PaidAt = parseTime(paidAt)
 	milestone.PaidRecordedAt = parseTime(paidRecordedAt)
+	if milestone.RequestedAt != nil && milestone.PaidAt == nil {
+		milestone.DueOn = domain.PaymentDueOn(*milestone.RequestedAt).Format(time.DateOnly)
+	}
 	if accepted := parseTime(acceptedAt); accepted != nil && milestone.RetentionMonths > 0 {
 		milestone.RetentionDueOn = domain.RetentionDueOn(*accepted, milestone.RetentionMonths).Format(time.DateOnly)
 		milestone.RetentionDue = !requestedAt.Valid && !paidAt.Valid && domain.RetentionIsDue(*accepted, milestone.RetentionMonths, now)

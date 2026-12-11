@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import {
+  acceptanceMessage,
+  changeAmountText,
+  changeOrderMessage,
+  clientGreeting,
+  progressMessage,
+  quoteMessage,
+  selectionsMessage,
+} from './clientMessages.ts'
+
+const wang = { name: '王宅', clientName: '王先生' }
+const lin = { name: '林太太 中和浴室翻新', clientName: '林太太' }
+
+describe('clientGreeting', () => {
+  it('greets the client by name', () => {
+    expect(clientGreeting(wang)).toBe('王先生您好')
+  })
+
+  it('drops the name when the case name already carries it', () => {
+    expect(clientGreeting(lin)).toBe('您好')
+    expect(clientGreeting({ name: '中和 林太太浴室', clientName: '林太太' })).toBe('您好')
+  })
+
+  it('falls back to a plain greeting without a client name', () => {
+    expect(clientGreeting({ name: '王宅', clientName: '' })).toBe('您好')
+    expect(clientGreeting({ name: '王宅', clientName: '  ' })).toBe('您好')
+  })
+})
+
+describe('changeAmountText', () => {
+  it('reads additions, reductions and no change in words', () => {
+    expect(changeAmountText(12000)).toBe('追加 NT$ 12,000')
+    expect(changeAmountText(-2000)).toBe('減少 NT$ 2,000')
+    expect(changeAmountText(0)).toBe('金額不變')
+  })
+})
+
+describe('quoteMessage', () => {
+  it('names the client, case, version and total', () => {
+    expect(quoteMessage(wang, { version: 2, total: 500000 })).toBe(
+      '王先生您好，「王宅」第 2 版報價共 NT$ 500,000，請點連結看明細，確認無誤後按「我確認」：',
+    )
+  })
+
+  it('does not repeat the client name already in the case name', () => {
+    expect(quoteMessage(lin, { version: 1, total: 180000 })).toBe(
+      '您好，「林太太 中和浴室翻新」第 1 版報價共 NT$ 180,000，請點連結看明細，確認無誤後按「我確認」：',
+    )
+  })
+})
+
+describe('changeOrderMessage', () => {
+  it('says an addition and the reply deadline', () => {
+    expect(changeOrderMessage(wang, { number: 3, title: '追加插座', total: 4500, replyBy: '2026-12-14' })).toBe(
+      '王先生您好，「王宅」變更單 #3「追加插座」追加 NT$ 4,500，請於 12/14（一）前點連結確認是否同意：',
+    )
+  })
+
+  it('says a reduction instead of a negative amount', () => {
+    expect(changeOrderMessage(lin, { number: 2, title: '取消層板', total: -2000, replyBy: '' })).toBe(
+      '您好，「林太太 中和浴室翻新」變更單 #2「取消層板」減少 NT$ 2,000，請點連結確認是否同意：',
+    )
+  })
+})
+
+describe('link messages', () => {
+  it('greet without repeating the client name', () => {
+    expect(acceptanceMessage(lin)).toMatch(/^您好，「林太太 中和浴室翻新」驗收缺失/)
+    expect(progressMessage(wang)).toBe('王先生您好，「王宅」施工進度與付款紀錄都在這裡：')
+    expect(selectionsMessage(lin)).toMatch(/^您好，「林太太 中和浴室翻新」這次討論的選材/)
+  })
+})

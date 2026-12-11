@@ -56,3 +56,7 @@ func StatusOfPayment(requestedAt, paidAt *time.Time, now time.Time) PaymentStatu
 		return PaymentRequested
 	}
 }
+
+func PaymentDueOn(requestedAt time.Time) time.Time {
+	return calendarDay(requestedAt.In(Taipei)).AddDate(0, 0, PaymentDueDays)
+}

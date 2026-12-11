@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import type { Case, PunchItem, PunchItemInput } from '../../api/types.ts'
+import { acceptanceMessage } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { openItemsByTrade, punchMessage } from '../../lib/punch.ts'
 import { lineShareUrl } from '../../lib/share.ts'
@@ -87,7 +88,7 @@ function PunchTab({ caseData, onChanged }: Props) {
         <ShareActions
           token={linkToken}
           title="驗收連結"
-          message={`${caseData.clientName || '您好'}，「${caseData.name}」驗收缺失與改善進度都在這裡，全部改好後可以直接在連結上簽認驗收：`}
+          message={acceptanceMessage(caseData)}
         />
       )}
       {tradeGroups.length > 0 && (

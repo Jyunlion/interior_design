@@ -1,4 +1,5 @@
 import type { ClientTodo, CrewAssignment, SiteLog } from '../api/types.ts'
+import { clientGreeting } from './clientMessages.ts'
 import { formatMoney } from './format.ts'
 import { formatPlanDay } from './plannedDates.ts'
 import { addDays, formatDay, formatDayRange } from './schedule.ts'
@@ -90,7 +91,7 @@ function linkSection({ todos = [], progressUrl }: ReportExtras): string[] {
 }
 
 export function weeklyReport(caseData: ReportCase, logs: SiteLog[], assignments: CrewAssignment[], today: string, extras: ReportExtras = {}): string {
-  const greeting = caseData.clientName ? `${caseData.clientName}您好` : '您好'
+  const greeting = clientGreeting(caseData)
   const range = formatDayRange(addDays(today, 1 - reportDays), today)
   const lines = [`${greeting}，「${caseData.name}」本週（${range}）施工進度：`]
   const recent = logsThisWeek(logs, today)

@@ -1,5 +1,5 @@
 import type { ChangeOrder, ClientRequest } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import { changeAmountText } from './clientMessages.ts'
 import { formatDay } from './schedule.ts'
 
 const labelRunes = 20
@@ -29,7 +29,7 @@ export function convertedRequestMessage(
   order: Pick<ChangeOrder, 'number' | 'total' | 'replyBy'>,
 ): string {
   const deadline = order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''
-  return `${greeting(clientName)}，您提的「${clientRequestLabel(request)}」已整理成變更單 #${order.number}，金額 ${formatMoney(order.total)}，請${deadline}看連結簽認：`
+  return `${greeting(clientName)}，您提的「${clientRequestLabel(request)}」已整理成變更單 #${order.number}，${changeAmountText(order.total)}，請${deadline}看連結簽認：`
 }
 
 export function clientRequestOutcome(order: Pick<ChangeOrder, 'status'> | undefined): ClientRequestOutcome {
