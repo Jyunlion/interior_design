@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Expense, PaymentMilestone } from '../../api/types.ts'
+import { skipGate } from '../../lib/studioProfile.ts'
+import { MemoryRouter } from 'react-router'
 import PaymentsTab from './PaymentsTab.tsx'
 
 const caseData = { id: 4, name: '王宅', clientName: '王小姐', summary: { contractTotal: 100000, paidTotal: 0 } } as Case
@@ -10,7 +12,11 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe('PaymentsTab milestone editor', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  beforeEach(() => skipGate('payment'))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('removes a milestone and puts the balance on the last one', async () => {
     let saved: unknown = null
@@ -368,7 +374,11 @@ describe('PaymentsTab milestone editor', () => {
 })
 
 describe('PaymentsTab payment requests', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  beforeEach(() => skipGate('payment'))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   const base: PaymentMilestone = {
     id: 21, caseId: 4, position: 0, name: '開工款', amount: 30000, requestedAt: null, paidAt: null, paidRecordedAt: null,
@@ -473,5 +483,84 @@ describe('PaymentsTab payment requests', () => {
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
     expect(await screen.findByText('溢收 NT$ 500')).toBeInTheDocument()
+  })
+})
+
+describe('PaymentsTab studio profile reminder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const pending: PaymentMilestone = {
+    id: 31, caseId: 4, position: 0, name: '開工款', amount: 30000, requestedAt: null, paidAt: null, paidRecordedAt: null,
+    paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [],
+  }
+  const emptyStudio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: 30 }
+
+  function stubWithStudio(studio: typeof emptyStudio) {
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/studio')) {
+          return Promise.resolve(jsonResponse(studio))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        if (init?.method === 'POST') {
+          posts.push(url)
+          return Promise.resolve(jsonResponse({ ...pending, status: 'requested' }))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [pending], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: [] }))
+      }),
+    )
+    return posts
+  }
+
+  it('warns once about missing contact and bank account before the first request, then sends on skip', async () => {
+    const posts = stubWithStudio(emptyStudio)
+    render(
+      <MemoryRouter>
+        <PaymentsTab caseData={caseData} onChanged={() => undefined} />
+      </MemoryRouter>,
+    )
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(await screen.findByRole('button', { name: /^請款：開工款/ }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('業主連結會顯示工作室名稱與聯絡方式，你還沒填')
+    expect(alert).toHaveTextContent('業主打開請款連結會看不到可以匯款的帳號')
+    expect(screen.getByRole('link', { name: '填工作室資料' }).getAttribute('href')).toMatch(/^\/studio\?return=/)
+    expect(posts).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: '先不填，照樣傳' }))
+    await vi.waitFor(() => expect(posts).toEqual(['/api/payments/31/request']))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('asks only about the bank account when contact is filled', async () => {
+    stubWithStudio({ ...emptyStudio, name: '木與光', phone: '0912345678' })
+    render(
+      <MemoryRouter>
+        <PaymentsTab caseData={caseData} onChanged={() => undefined} />
+      </MemoryRouter>,
+    )
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(await screen.findByRole('button', { name: /^請款：開工款/ }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).not.toHaveTextContent('聯絡方式')
+    expect(alert).toHaveTextContent('匯款的帳號')
+  })
+
+  it('sends right away when the studio profile is complete', async () => {
+    const posts = stubWithStudio({ ...emptyStudio, name: '木與光', lineId: 'wood', bankAccount: '123456' })
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(await screen.findByRole('button', { name: /^請款：開工款/ }))
+    await vi.waitFor(() => expect(posts).toEqual(['/api/payments/31/request']))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

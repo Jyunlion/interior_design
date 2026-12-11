@@ -12,6 +12,8 @@ import ErrorText from '../ErrorText.tsx'
 import AdjustmentList from '../AdjustmentList.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
+import StudioGateNotice from '../StudioGateNotice.tsx'
+import { useStudioGate } from '../../lib/useStudioGate.ts'
 import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
 
@@ -33,6 +35,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const [requesting, setRequesting] = useState(false)
   const requestingRef = useRef(false)
   const findOpen = useLinkOpens(caseData.id)
+  const studioGate = useStudioGate('payment')
+  const guardedRequest = (id: number) => studioGate.guard(() => void requestPayment(id))
 
   const load = useCallback(
     () =>
@@ -128,7 +132,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           fees={payments.designFees}
           findOpen={findOpen}
           requesting={requesting}
-          onRequest={requestPayment}
+          onRequest={guardedRequest}
           onChanged={refresh}
           onError={setError}
         />
@@ -146,7 +150,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {billingReady.map((milestone) => (
         <div key={milestone.id} className="notice notice--action" role="status">
           <span>{billingReadyLabel(milestone)}</span>
-          <button type="button" className="button button--primary button--small" disabled={requesting} onClick={() => requestPayment(milestone.id)}>
+          <button type="button" className="button button--primary button--small" disabled={requesting} onClick={() => guardedRequest(milestone.id)}>
             請款 {formatMoney(milestone.amount)}
           </button>
         </div>
@@ -225,7 +229,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           unbilled={payments.unbilledAdvances}
           findOpen={findOpen}
           requesting={requesting}
-          onRequest={requestPayment}
+          onRequest={guardedRequest}
           onChanged={refresh}
           onError={setError}
         />
@@ -236,9 +240,10 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           付款節點合計 {formatMoney(milestoneTotal)}，與合約金額差 {formatMoney(unbilled)}，請與業主確認差額怎麼處理。
         </p>
       )}
+      <StudioGateNotice gate={studioGate} />
       {nextPending && (
         <ActionBar>
-          <button type="button" className="button button--primary" disabled={requesting} onClick={() => requestPayment(nextPending.id)}>
+          <button type="button" className="button button--primary" disabled={requesting} onClick={() => guardedRequest(nextPending.id)}>
             請款：{nextPending.name} {formatMoney(nextPending.amount)}
           </button>
         </ActionBar>
