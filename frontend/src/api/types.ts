@@ -804,3 +804,26 @@ export type SettlementOverview = {
   current: Settlement
   latest: SettlementRecord | null
 }
+
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew'
+
+export type SearchHit = {
+  id: number
+  caseId: number
+  caseName: string
+  archived: boolean
+  title: string
+  snippet: string
+  date: string
+}
+
+export type SearchGroup = {
+  kind: SearchKind
+  hits: SearchHit[]
+  more: boolean
+}
+
+export type SearchResults = {
+  terms: string[]
+  groups: SearchGroup[]
+}

@@ -181,6 +181,8 @@ var messages = map[string]string{
 	"settlement has changed since it was sent": "結算單內容已更新，請等設計師傳新版連結後再確認",
 
 	"only a declined client request can be reopened": "只有「不處理」的需求可以改回待回覆",
+
+	"search query is too long": "搜尋文字請在 100 字以內",
 }
 
 func translate(err error, fallback string) string {
