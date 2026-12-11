@@ -37,6 +37,7 @@ type shareProgress struct {
 	Warranty      *shareWarranty           `json:"warranty"`
 	CanRequest    bool                     `json:"canRequest"`
 	Requests      []store.ClientRequest    `json:"requests"`
+	Money         shareMoney               `json:"money"`
 }
 
 type shareWarranty struct {
@@ -384,7 +385,12 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
+	totals, ready, err := a.store.PaymentTotals(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: payments, DesignFees: designFees, Advances: advances})
+	return shareProgress{Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems)}, nil
 }
 

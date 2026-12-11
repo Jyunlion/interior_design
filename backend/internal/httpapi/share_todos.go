@@ -120,11 +120,17 @@ func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []cl
 		if milestone.RequestedAt == nil || milestone.Status == domain.PaymentPaid {
 			continue
 		}
-		dueOn := milestone.RequestedAt.In(taipei).AddDate(0, 0, domain.PaymentDueDays).Format(time.DateOnly)
-		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: milestone.Amount, DueOn: dueOn,
+		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: milestone.Amount, DueOn: paymentDueOn(milestone),
 			Overdue: milestone.Status == domain.PaymentOverdue, Token: milestone.ShareToken, targetID: milestone.ID, since: milestone.RequestedAt})
 	}
 	return todos
+}
+
+func paymentDueOn(milestone store.PaymentMilestone) string {
+	if milestone.RequestedAt == nil {
+		return ""
+	}
+	return milestone.RequestedAt.In(taipei).AddDate(0, 0, domain.PaymentDueDays).Format(time.DateOnly)
 }
 
 func selectionsTodo(sources clientTodoSources) []clientTodo {

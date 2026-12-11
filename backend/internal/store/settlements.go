@@ -59,6 +59,22 @@ type settlementInputs struct {
 }
 
 func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[int64]computedSettlement, error) {
+	inputs, err := loadSettlementInputs(ctx, q, caseIDs)
+	if err != nil {
+		return nil, err
+	}
+	computed := make(map[int64]computedSettlement, len(caseIDs))
+	for id, in := range inputs {
+		if in.quote == nil {
+			computed[id] = computedSettlement{settlement: domain.NewSettlement(domain.SettlementQuote{}, nil, nil, nil)}
+			continue
+		}
+		computed[id] = computedSettlement{settlement: in.settlement(), ready: true}
+	}
+	return computed, nil
+}
+
+func loadSettlementInputs(ctx context.Context, q queryer, caseIDs []int64) (map[int64]*settlementInputs, error) {
 	inputs := make(map[int64]*settlementInputs, len(caseIDs))
 	for _, id := range caseIDs {
 		inputs[id] = &settlementInputs{}
@@ -69,15 +85,24 @@ func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[in
 			return nil, err
 		}
 	}
-	computed := make(map[int64]computedSettlement, len(caseIDs))
-	for id, in := range inputs {
-		if in.quote == nil {
-			computed[id] = computedSettlement{settlement: domain.NewSettlement(domain.SettlementQuote{}, nil, nil, nil)}
-			continue
-		}
-		computed[id] = computedSettlement{settlement: domain.NewSettlement(*in.quote, in.changes, in.milestones, in.designFees).WithAdvances(in.advances, in.requests), ready: true}
+	return inputs, nil
+}
+
+func (in *settlementInputs) settlement() domain.Settlement {
+	quote := domain.SettlementQuote{}
+	if in.quote != nil {
+		quote = *in.quote
 	}
-	return computed, nil
+	return domain.NewSettlement(quote, in.changes, in.milestones, in.designFees).WithAdvances(in.advances, in.requests)
+}
+
+func (s *Store) PaymentTotals(ctx context.Context, caseID int64) (domain.Settlement, bool, error) {
+	inputs, err := loadSettlementInputs(ctx, s.db, []int64{caseID})
+	if err != nil {
+		return domain.Settlement{}, false, err
+	}
+	in := inputs[caseID]
+	return in.settlement(), in.quote != nil, nil
 }
 
 func settlementQuotes(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {

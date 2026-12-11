@@ -2294,3 +2294,66 @@ details > summary {
   color: var(--ink);
   border: 1px dashed #8a5a00;
 }
+
+.money-card {
+  border-left: 4px solid var(--tape);
+}
+
+.money-card h2,
+.money-card h3 {
+  margin: 0;
+}
+
+.money-card__summary {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.money-card__summary dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.money-card__totals dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.money-card__summary dd {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.money-card__section {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.money-card__totals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.money-card__totals > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.money-card__totals dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.money-card__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
