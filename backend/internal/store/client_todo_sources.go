@@ -19,6 +19,7 @@ type ClientTodoSources struct {
 	Meetings        []MeetingNote
 	PunchItems      []PunchItem
 	AcceptanceToken string
+	Settlement      *PendingSettlement
 }
 
 func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
@@ -32,7 +33,7 @@ func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (ma
 		return sources, nil
 	}
 	loaders := []func(context.Context, []int64, map[int64]*ClientTodoSources) error{
-		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens,
+		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements,
 	}
 	for _, load := range loaders {
 		if err := load(ctx, ids, sources); err != nil {
@@ -164,4 +165,15 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 			}
 			return nil
 		})
+}
+
+func (s *Store) batchSettlements(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	pending, err := s.PendingSettlements(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for caseID, settlement := range pending {
+		sources[caseID].Settlement = &settlement
+	}
+	return nil
 }
