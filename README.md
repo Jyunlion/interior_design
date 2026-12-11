@@ -216,7 +216,7 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 
 ## AI 協作
 
-本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本（來源 repo：`Jyunlion/project-template`），Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。執行 `.agents/doctor.sh` 可檢查設定是否完整。
+本專案用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 範本，Claude Code、Codex、Gemini CLI 共用 `AGENTS.md` 的規則與 `.agents/skills/` 的流程。範本更新後，在 ai-workflow 執行 `./scripts/bootstrap.sh <本專案路徑>` 同步（只更新共用區塊與 skills，不動 Project 區塊和 `docs/`），再執行 `.agents/doctor.sh` 檢查設定。
 
 | 模式 | 怎麼啟動 | AI 會做到哪 |
 |------|----------|-------------|
@@ -224,4 +224,4 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 | 參與 | 說「我要看計畫」 | 計畫完成與交付前停下來讓你確認，確認後同樣合併到 `develop` |
 | 自主開發 | 說「開始自主開發」；說任何有結束意思的話（「結束」「收尾」「先上線結束」）才收尾 | 自己規劃功能，依類別並行開發、一批接一批合併到 `develop`；說「先上線結束」會先開發布 PR |
 
-要上線時說「上線」，AI 會開發布 PR 給你審查合併。不論哪種模式，上線、動到正式資料、花錢、建立金鑰都要你核准。所有文件的用途與目前的協作規則摘要見 [docs/README.md](docs/README.md)。
+要上線時說「上線」，AI 會開發布 PR 給你審查合併。想從使用者角度找問題，說「使用者測試」，結果記在 `docs/user-feedback.md`。不論哪種模式，上線、動到正式資料、花錢、建立金鑰都要你核准。所有文件的用途與目前的協作規則摘要見 [docs/README.md](docs/README.md)。

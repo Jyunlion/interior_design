@@ -11,7 +11,8 @@
 | [docs/autopilot.md](autopilot.md) | 你、AI | 自主開發紀錄：產品願景、開發方式（類別與並行規則）、待辦、需求清單、重大決策、每輪 PR、需要你處理的事、未實作的提案 |
 | [docs/plans/](plans/README.md) | 你、AI | 較大變更的實作計畫與決策紀錄，附索引 |
 | `docs/research-updates.md` | 你、AI | 每週研究更新的產品建議（每週一的排程會用 PR 建立與更新，第一次執行前還不存在） |
-| [.agents/skills/](../.agents/skills/) | AI | 工作流程技能（計畫、驗證、審查、文件、說明、交付、發布、自主開發、設計、CI、每週研究、新專案初始化），來自 `Jyunlion/project-template` |
+| `docs/user-feedback.md` | 你、AI | 模擬使用者測試的紀錄：使用者角色、每輪試用發現的問題與願望、哪些轉成需求（第一次測試前還不存在） |
+| [.agents/skills/](../.agents/skills/) | AI | 工作流程技能（計畫、驗證、審查、文件、說明、交付、發布、自主開發、設計、CI、每週研究、使用者測試、新專案初始化），用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 的 `scripts/bootstrap.sh` 同步 |
 
 repo 外的研究文件：[設計師流程研究](https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5)、[競品系統比較](https://claude.ai/artifact/CMBqPfjDUtpqxb53Z75Rmw)。
 
@@ -24,4 +25,5 @@ repo 外的研究文件：[設計師流程研究](https://claude.ai/artifact/4Zf
 - **發布**：只有你說「上線」「發布」時才開發布 PR；來源是從 `develop` 切出的暫時分支 `release/<日期>`，不是 `develop` 本身（repo 開了「合併後自動刪除來源分支」）。
 - **保護與安全**：repo 公開後 ruleset 生效，`develop` 不能刪除或 force push，`main` 只能透過 PR 合併且 `backend`、`frontend` 檢查要通過；fork PR 要你核准才跑 Actions；CodeQL、Secret scanning、Dependabot alerts 已開啟。細節見 README「部署與設定」。
 - **自主開發**：一直做下去，做完一批不停；只有你的訊息有結束的意思（「結束」「收尾」「先上線結束」等）才收尾，需要上線就先開發布 PR 再停。
+- **使用者測試**：說「使用者測試」「試用看看」時，AI 扮成不看程式碼的使用者（例如第一次用的設計師、業主）實際操作測試站，回報卡住的地方與想要的功能，再決定哪些變成需求；自主開發時也會定期做。
 - **並行**：發想與開發同時進行，需求分成五類（業主端、工班端、金流、設計師日常、後台與基礎設施），同一類一次只做一項，不同類可以同時做。

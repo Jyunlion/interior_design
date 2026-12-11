@@ -11,7 +11,7 @@ Autopilot follows every Autonomous rule in `AGENTS.md` (never ask; follow your r
 
 ## Start
 
-1. Read `AGENTS.md`, `docs/README.md` and the docs it lists (including `docs/design.md`, `docs/autopilot.md`, `docs/research-updates.md`), and skim the code. Build and run the app if it can run locally.
+1. Read `AGENTS.md`, `docs/README.md` and the docs it lists (including `docs/design.md`, `docs/autopilot.md`, `docs/research-updates.md`, `docs/user-feedback.md`), and skim the code. Build and run the app if it can run locally.
 2. If nothing in the repo or the start message says what the product is for, ask that one question and nothing else. Otherwise never ask.
 3. `git fetch`; make sure `develop` exists and contains the latest `main` (see Git in `AGENTS.md`).
 4. Create or update `docs/autopilot.md` from the template below. Set 狀態 to 執行中. Record any priority direction from the start message under 優先方向. Define 3–6 categories that fit this project (e.g. 使用者端、合作方端、金流、日常操作、後台與基礎設施) unless the file already has them; the owner may edit them.
@@ -19,7 +19,8 @@ Autopilot follows every Autonomous rule in `AGENTS.md` (never ask; follow your r
    - auto-resume: sends 「繼續自主開發」 to this session every 2 hours;
    - weekly research: see `wf-research`.
    Reuse recorded ones that still exist. If your environment cannot schedule, write 「無」.
-6. Tell the owner in 2–3 zh-TW lines what you understood the product to be and the first items per category, then start without waiting.
+6. If the project has no application code yet (the Project section of `AGENTS.md` is still TODO), the first item is `wf-init`: run it alone and merge it before any parallel work.
+7. Tell the owner in 2–3 zh-TW lines what you understood the product to be and the first items per category, then start without waiting.
 
 ## Resume
 
@@ -30,10 +31,11 @@ On 「繼續自主開發」 (from the owner or a scheduled task), read `docs/aut
 - 狀態 is 執行中: run Start steps 3 and 5, check the branch and PR of every 「進行中」 item, and continue the work loop.
 - A new 「開始自主開發」 after 已結束 starts a new run: set 狀態 back to 執行中.
 
-## Ideate (whenever fewer than 3 items are waiting)
+## Ideate (whenever fewer than 3 items are waiting, or a category has none waiting)
 
-1. **Users and journeys** — Write down who uses the product and their key journeys. Walk each journey in the running app (or through the code and tests) and note friction, gaps and failures.
+1. **Users** — findings you accept in `wf-usertest` rounds (Work loop step 6) become requirements. Until the app can run, write down who uses the product and their key journeys, and walk them through the code and tests instead.
 2. **Gather ideas** from:
+   - open findings in `docs/user-feedback.md`;
    - `docs/research-updates.md` suggestions and other research docs; run `wf-research` if it has nothing recent;
    - competitor comparison: features users of comparable products expect;
    - code gaps: bugs, failing or missing tests, TODO/FIXME markers, open issues (`gh issue list`), missing error/empty/loading states;
@@ -44,7 +46,7 @@ On 「繼續自主開發」 (from the owner or a scheduled task), read `docs/aut
 4. **Prioritize** within each category: broken build or data-loss bugs > security > the owner's priority direction > core-journey features > other features > UX/performance > maintainability. Alternate features with optimizations; never spend more than two items in a row on refactoring or docs alone.
 5. **Stay within the product vision.** Removing or substantially changing existing user-facing behavior, changing the product direction, or switching core technology goes under 「提案（未實作）」 instead of being built.
 
-Ideation runs alongside development: keep building while you refill the list.
+Ideation runs alongside development: keep building while you refill the list. Never leave a category idle while a user-testing round or research is still running: fill it right away from the faster sources (code gaps, measured performance, security, UX polish), and re-prioritize when that feedback arrives.
 
 ## Work loop
 
@@ -55,7 +57,8 @@ Never pause between items or batches to wait for instructions.
 3. **Each item** runs the normal loop in Autonomous mode: `wf-docs` (A) → `wf-plan` (with `wf-design` for UI) → implement → `wf-verify` → `wf-review` → `wf-docs` (B) → `wf-explain` (short) → `wf-ship`. Keep each item to one reviewable PR; split big features into several items so `develop` works after each one.
 4. **Merge in completion order.** An item that finishes later must merge the latest `develop` into its branch and re-run the full local checks before merging (`wf-ship` steps 3–6).
 5. If `develop` is ever broken, fixing or reverting that comes before anything else.
-6. **Bookkeeping.** Only you, the coordinating session, edit `docs/autopilot.md`; item branches never touch it. After each merge, update it (item done, PR link, major decisions, new ideas), commit it directly to `develop` (docs-only: no CI, no deploy), and push. If the push is rejected, pull and retry. Then post one zh-TW line on what was merged and what is next.
+6. **User testing.** After every 3 merged items, and whenever fewer than 3 items are waiting, run a `wf-usertest` round against the latest `develop`. Run it as its own agent alongside the category items; it is not a category and does not block them. Rotate personas, and let the User re-check shipped findings.
+7. **Bookkeeping.** Only you, the coordinating session, edit `docs/autopilot.md` and `docs/user-feedback.md`; item branches never touch them. After each merge, update them (item done, PR link, major decisions, new ideas), commit it directly to `develop` (docs-only: no CI, no deploy), and push. If the push is rejected, pull and retry. Then post one zh-TW line on what was merged and what is next.
 
 Owner messages during a run are input, not stops: a new request or direction becomes a top item or changes priorities.
 
