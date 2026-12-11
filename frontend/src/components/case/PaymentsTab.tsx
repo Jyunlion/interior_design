@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, LinkOpen, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
@@ -107,7 +108,16 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           onError={setError}
         />
       )}
-      {payments && <h2>工程款</h2>}
+      {payments && (
+        <div className="row">
+          <h2>工程款</h2>
+          {caseData.summary.confirmedQuoteTotal > 0 && (
+            <Link className="button button--secondary button--small" to={`/cases/${caseData.id}/settlement`}>
+              結算單
+            </Link>
+          )}
+        </div>
+      )}
       {milestones.length > 0 && (
         <TapeMeasure total={caseData.summary.contractTotal} filled={caseData.summary.paidTotal} marks={runningTotals(milestones.slice(0, -1).map((m) => m.amount))} />
       )}

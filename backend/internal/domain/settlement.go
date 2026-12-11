@@ -1,0 +1,85 @@
+package domain
+
+type SettlementQuote struct {
+	Version  int64 `json:"version"`
+	Subtotal int64 `json:"subtotal"`
+	Discount int64 `json:"discount"`
+	Total    int64 `json:"total"`
+}
+
+type SettlementChange struct {
+	Number    int64  `json:"number"`
+	Title     string `json:"title"`
+	Total     int64  `json:"total"`
+	DecidedOn string `json:"decidedOn"`
+}
+
+type SettlementPayment struct {
+	Name            string `json:"name"`
+	Amount          int64  `json:"amount"`
+	PaidAmount      int64  `json:"paidAmount"`
+	PaidOn          string `json:"paidOn"`
+	ReceiptNo       string `json:"receiptNo"`
+	RetentionMonths int    `json:"retentionMonths"`
+}
+
+func (p SettlementPayment) Paid() bool {
+	return p.PaidOn != ""
+}
+
+type Settlement struct {
+	Quote           SettlementQuote     `json:"quote"`
+	Changes         []SettlementChange  `json:"changes"`
+	AddedTotal      int64               `json:"addedTotal"`
+	DeductedTotal   int64               `json:"deductedTotal"`
+	ContractTotal   int64               `json:"contractTotal"`
+	Payments        []SettlementPayment `json:"payments"`
+	PaidTotal       int64               `json:"paidTotal"`
+	Balance         int64               `json:"balance"`
+	Retention       []SettlementPayment `json:"retention"`
+	RetentionHeld   int64               `json:"retentionHeld"`
+	DueNow          int64               `json:"dueNow"`
+	DesignFees      []SettlementPayment `json:"designFees"`
+	DesignFeeTotal  int64               `json:"designFeeTotal"`
+	DesignPaidTotal int64               `json:"designPaidTotal"`
+	DesignBalance   int64               `json:"designBalance"`
+}
+
+func NewSettlement(quote SettlementQuote, changes []SettlementChange, milestones, designFees []SettlementPayment) Settlement {
+	s := Settlement{Quote: quote, Changes: nonNil(changes), Payments: []SettlementPayment{}, Retention: []SettlementPayment{}, DesignFees: nonNil(designFees)}
+	for _, change := range s.Changes {
+		if change.Total > 0 {
+			s.AddedTotal += change.Total
+		} else {
+			s.DeductedTotal += change.Total
+		}
+	}
+	s.ContractTotal = quote.Total + s.AddedTotal + s.DeductedTotal
+	var unpaidRetention int64
+	for _, milestone := range milestones {
+		switch {
+		case milestone.Paid():
+			s.Payments = append(s.Payments, milestone)
+			s.PaidTotal += milestone.PaidAmount
+		case milestone.RetentionMonths > 0:
+			s.Retention = append(s.Retention, milestone)
+			unpaidRetention += milestone.Amount
+		}
+	}
+	s.Balance = s.ContractTotal - s.PaidTotal
+	s.RetentionHeld = min(unpaidRetention, max(s.Balance, 0))
+	s.DueNow = s.Balance - s.RetentionHeld
+	for _, fee := range s.DesignFees {
+		s.DesignFeeTotal += fee.Amount
+		s.DesignPaidTotal += fee.PaidAmount
+	}
+	s.DesignBalance = s.DesignFeeTotal - s.DesignPaidTotal
+	return s
+}
+
+func nonNil[T any](items []T) []T {
+	if items == nil {
+		return []T{}
+	}
+	return items
+}
