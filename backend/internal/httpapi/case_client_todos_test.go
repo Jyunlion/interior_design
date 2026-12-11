@@ -153,7 +153,8 @@ func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.T
 
 func (c *queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
-func TestCaseListQueryCountDoesNotGrowWithCases(t *testing.T) {
+func newQueryCountingTestClient(t *testing.T) (*testClient, *queryCounter) {
+	t.Helper()
 	config, err := pgx.ParseConfig(storetest.SchemaURL(t))
 	if err != nil {
 		t.Fatalf("parse config: %v", err)
@@ -169,7 +170,11 @@ func TestCaseListQueryCountDoesNotGrowWithCases(t *testing.T) {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(func() { _ = dataStore.Close() })
-	tc := newTestClientWithStore(t, dataStore)
+	return newTestClientWithStore(t, dataStore), counter
+}
+
+func TestCaseListQueryCountDoesNotGrowWithCases(t *testing.T) {
+	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 
 	listQueries := func() int64 {

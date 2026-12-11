@@ -60,7 +60,7 @@ func TestCalendarFeedSecretCanBeRotatedAndDisabled(t *testing.T) {
 		t.Fatalf("token = %q", first)
 	}
 	header, body := client.getCalendar(calendarPath(first), "", http.StatusOK)
-	if header.Get("Content-Type") != "text/calendar; charset=utf-8" || header.Get("Cache-Control") != "no-store" {
+	if header.Get("Content-Type") != "text/calendar; charset=utf-8" || header.Get("Cache-Control") != "private, max-age=900" {
 		t.Fatalf("headers: %v", header)
 	}
 	if !strings.HasPrefix(body, "BEGIN:VCALENDAR\r\n") || !strings.HasSuffix(body, "END:VCALENDAR\r\n") {
