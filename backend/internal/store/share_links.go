@@ -133,3 +133,7 @@ func (s *Store) RevokeShareLink(ctx context.Context, token string) error {
 	}
 	return nil
 }
+
+func (s *Store) ActiveShareToken(ctx context.Context, kind ShareKind, targetID int64) string {
+	return activeShareToken(ctx, s.db, kind, targetID)
+}

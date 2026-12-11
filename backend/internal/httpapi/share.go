@@ -31,6 +31,7 @@ type shareProgress struct {
 	CanRepair     bool                     `json:"canRepair"`
 	Documents     []store.CaseDocument     `json:"documents"`
 	Repairs       []store.RepairRequest    `json:"repairs"`
+	Todos         []clientTodo             `json:"todos"`
 }
 
 type shareScheduleItem struct {
@@ -284,7 +285,11 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
+	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{orders: visible, payments: payments, designFees: designFees, caseInfo: c})
+	if err != nil {
+		return shareProgress{}, err
+	}
+	return shareProgress{Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs}, nil
 }
 
