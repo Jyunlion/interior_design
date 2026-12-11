@@ -1,5 +1,7 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
-import type { ShareView } from '../../api/types.ts'
+import { useState } from 'react'
+import { flushSync } from 'react-dom'
+import type { ShareView, Studio } from '../../api/types.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -11,15 +13,41 @@ import DocumentList from './DocumentList.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import WarrantyCard from './WarrantyCard.tsx'
 
-type ProgressViewProps = UpdateProps & { progress: NonNullable<ShareView['progress']> }
+type ProgressViewProps = UpdateProps & {
+  progress: NonNullable<ShareView['progress']>
+  studio?: Studio
+}
 
-function ProgressView({ token, progress, onUpdated }: ProgressViewProps) {
+function ProgressView({ token, progress, studio, onUpdated }: ProgressViewProps) {
+  const [reporting, setReporting] = useState(false)
+  const startReport = () => {
+    flushSync(() => setReporting(true))
+    document.getElementById('repair-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
   const shownStatus = (status: string) => (status === 'overdue' ? 'requested' : status)
   return (
     <section className="stack">
       <ClientTodos todos={progress.todos} />
-      <RepairSection token={token} repairs={progress.repairs} canRepair={progress.canRepair} onUpdated={onUpdated} />
+      {progress.warranty && (
+        <WarrantyCard
+          warranty={progress.warranty}
+          trades={progress.schedule.map((item) => item.trade)}
+          studio={studio}
+          canRepair={progress.canRepair}
+          onReport={startReport}
+        />
+      )}
+      <RepairSection
+        token={token}
+        repairs={progress.repairs}
+        canRepair={progress.canRepair}
+        reporting={reporting}
+        promptElsewhere={progress.warranty !== null}
+        onReportingChange={setReporting}
+        onUpdated={onUpdated}
+      />
       {progress.upcoming.length > 0 && (
         <>
           <h2>接下來兩週進場</h2>

@@ -1640,3 +1640,50 @@ details > summary {
 .waiting-client h2 {
   justify-content: flex-start;
 }
+
+.warranty-card {
+  border-left: 4px solid var(--ok);
+}
+
+.warranty-card--expiring {
+  border-left-color: var(--tape);
+}
+
+.warranty-card--expired {
+  border-left-color: var(--danger);
+}
+
+.warranty-card h2 {
+  margin: 0;
+}
+
+.warranty-card__remaining {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.warranty-card__dates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.warranty-card__dates dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.warranty-card__dates dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.warranty-card__contact {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}

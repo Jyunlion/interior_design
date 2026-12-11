@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -32,6 +33,19 @@ type shareProgress struct {
 	Documents     []store.CaseDocument     `json:"documents"`
 	Repairs       []store.RepairRequest    `json:"repairs"`
 	Todos         []clientTodo             `json:"todos"`
+	Warranty      *shareWarranty           `json:"warranty"`
+}
+
+type shareWarranty struct {
+	domain.Warranty
+	Months int `json:"months"`
+}
+
+func warrantyCard(c store.Case) *shareWarranty {
+	if c.Warranty == nil {
+		return nil
+	}
+	return &shareWarranty{Warranty: *c.Warranty, Months: c.WarrantyMonths}
 }
 
 type shareScheduleItem struct {
@@ -293,7 +307,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 		return shareProgress{}, err
 	}
 	return shareProgress{Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
-		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs}, nil
+		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c)}, nil
 }
 
 func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {
