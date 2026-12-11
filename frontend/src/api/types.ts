@@ -397,6 +397,22 @@ export type ShareCrew = {
   drawings: CaseDocument[]
   reschedule: CrewRescheduleRequest | null
   neighbors: CrewNeighbor[]
+  work: CrewWork
+}
+
+export type CrewWork = {
+  hasConfirmedQuote: boolean
+  items: CrewWorkItem[]
+}
+
+export type CrewWorkItem = {
+  name: string
+  brandModel: string
+  unit: string
+  quantityMilli: number
+  note: string
+  changeOrderNumber: number
+  changeOrderTitle: string
 }
 
 export type CrewNeighbor = {
