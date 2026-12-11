@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 	"github.com/Jyunlion/interior_design/backend/internal/storetest"
 )
@@ -105,6 +106,13 @@ func seedEveryBackupTable(tc *testClient) {
 	milestones := tc.setMilestones(caseID, 30000, 30000)
 	tc.approvedChangeOrder(caseID, "加做書櫃", 1000, 12000)
 	tc.recordPayment(milestones[0].ID, 30000, "2026-12-01", "R-001")
+	second := tc.requestPayment(milestones[1].ID)
+	transferPath := "/api/share/" + second.ShareToken + "/transfer"
+	var transferView shareView
+	client.do(http.MethodPost, transferPath, transferInput(10000, tc.clock.In(domain.Taipei).Format(time.DateOnly), "12345"), http.StatusCreated, &transferView)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", transferView.Payment.TransferReports[0].ID),
+		markPaidRequest{PaidAmount: 10000, PaidOn: tc.clock.In(domain.Taipei).Format(time.DateOnly)}, http.StatusOK, nil)
+	client.do(http.MethodPost, transferPath, transferInput(5000, tc.clock.In(domain.Taipei).Format(time.DateOnly), ""), http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 30000}, http.StatusCreated, nil)
 
 	var crewView shareView
