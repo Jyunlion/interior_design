@@ -189,6 +189,8 @@ var messages = map[string]string{
 	"a paid advance request cannot be deleted":          "已收款的代墊款不能刪除",
 	"a billed advance cannot be deleted":                "這筆代墊款已請款，請先刪除那筆代墊款請款",
 	"a billed advance cannot change its amount":         "這筆代墊款已請款，金額與代墊設定不能改；請先刪除那筆代墊款請款",
+
+	"search query is too long": "搜尋文字請在 100 字以內",
 }
 
 func translate(err error, fallback string) string {

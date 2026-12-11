@@ -2101,30 +2101,46 @@ details > summary {
   font-size: 0.875rem;
 }
 
-.advance-items {
-  list-style: none;
-  margin: 0;
-  padding: 8px 0 0;
-  border-top: 1px dashed var(--rule);
-  display: grid;
+.app-nav__inner {
+  grid-template-columns: 1fr 1.4fr 1fr 1fr 1fr;
   gap: 6px;
-  font-size: 0.9375rem;
 }
 
-.advance-items__row {
+.app-nav__inner .button {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.search-box {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.advance-pick {
-  display: grid;
+  align-items: center;
   gap: 8px;
 }
 
-.advance-pick .checkbox input {
-  flex-shrink: 0;
+.search-box .input {
+  flex: 1;
+}
+
+.search-box .input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-hits mark {
+  padding: 0 1px;
+  background: var(--tape-soft);
+  color: inherit;
+  border-radius: 3px;
+  box-shadow: inset 0 -2px 0 var(--tape);
+}
+
+.search-hits__snippet {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.search-hits__badge {
+  margin-left: 6px;
+  vertical-align: middle;
 }
 
 .crew-neighbors__list {
@@ -2179,4 +2195,30 @@ details > summary {
 
 .crew-neighbors__previous {
   margin: 0;
+}
+
+.advance-items {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px dashed var(--rule);
+  display: grid;
+  gap: 6px;
+  font-size: 0.9375rem;
+}
+
+.advance-items__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.advance-pick {
+  display: grid;
+  gap: 8px;
+}
+
+.advance-pick .checkbox input {
+  flex-shrink: 0;
 }

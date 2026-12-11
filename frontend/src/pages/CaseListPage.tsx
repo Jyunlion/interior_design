@@ -103,6 +103,11 @@ function CaseListPage() {
       {cases && cases.length > 0 && visible.length === 0 && (
         <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>
       )}
+      {query.trim() && (
+        <Link className="button button--quiet" to={`/search?q=${encodeURIComponent(query.trim())}`}>
+          在日誌、變更單、待辦等所有紀錄搜尋「{query.trim()}」
+        </Link>
+      )}
       {urgent.length > 0 && (
         <>
           <h2 className="section-title">
