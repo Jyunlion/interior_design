@@ -11,14 +11,17 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
-import ShareActions from '../components/ShareActions.tsx'
+import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import WithdrawSent from '../components/WithdrawSent.tsx'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatShortDateTime } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
+import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
@@ -49,6 +52,7 @@ function ChangeOrderPage() {
   const [replyDays, setReplyDays] = useState(restored?.replyDays ?? 0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
 
   useEffect(() => {
     if (orderId === null) {
@@ -172,11 +176,15 @@ function ChangeOrderPage() {
     : origin
       ? convertedRequestMessage(caseData?.clientName ?? '', origin, order)
       : changeOrderMessage(caseData ?? { name: '', clientName: '' }, order)
+  const awaitingClient = order?.status === 'sent' && order.shareToken !== ''
 
   return (
     <main className="page page--with-bar">
       <PageHeader title={order ? `變更單 #${order.number}` : '新增變更單'} backTo={backTo} />
-      {order && (
+      {order && awaitingClient && (
+        <SentShareCard token={order.shareToken} message={message} opened={openedLabel(findOpen('change_order', order.id))} />
+      )}
+      {order && !awaitingClient && (
         <p className="row">
           <StatusBadge status={order.status} />
           {order.decidedBy && (
@@ -260,7 +268,7 @@ function ChangeOrderPage() {
         <QuoteMargin drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
       )}
       {editable && <StudioGateNotice gate={studioGate} />}
-      {order?.status === 'sent' && order.shareToken && <ShareActions token={order.shareToken} message={message} />}
+      {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
       <ActionBar status={notice}>
         <span className="action-bar__total">
           淨額
@@ -276,10 +284,10 @@ function ChangeOrderPage() {
             </button>
           </>
         )}
-        {order?.status === 'sent' && (
-          <button type="button" className="button button--secondary" onClick={withdraw}>
-            撤回修改
-          </button>
+        {order && awaitingClient && (
+          <a className="button button--line" href={lineShareUrl(messageWithLink(message, order.shareToken))} target="_blank" rel="noreferrer">
+            傳到 LINE
+          </a>
         )}
       </ActionBar>
     </main>

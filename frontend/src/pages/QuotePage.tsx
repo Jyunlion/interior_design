@@ -11,11 +11,14 @@ import Money from '../components/Money.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
-import ShareActions from '../components/ShareActions.tsx'
+import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import WithdrawSent from '../components/WithdrawSent.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
+import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
@@ -42,6 +45,7 @@ function QuotePage() {
   const [restoredAt, setRestoredAt] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const findOpen = useLinkOpens(quote?.caseId ?? 0)
 
   useEffect(() => {
     api
@@ -149,20 +153,25 @@ function QuotePage() {
 
   const backTo = `/cases/${quote.caseId}?tab=quotes`
   const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote)
+  const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
 
   return (
     <main className="page page--with-bar">
       <PageHeader title={`第 ${quote.version} 版報價`} backTo={backTo} />
-      <p className="row">
-        <StatusBadge status={quote.status} />
-        <span className="muted">
-          {quote.confirmedBy
-            ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
-            : quote.status === 'draft'
-              ? `${caseData?.name ?? ''}，點項目即可修改`
-              : '等業主在 LINE 點連結確認'}
-        </span>
-      </p>
+      {awaitingClient ? (
+        <SentShareCard token={quote.shareToken} message={message} opened={openedLabel(findOpen('quote', quote.id))} />
+      ) : (
+        <p className="row">
+          <StatusBadge status={quote.status} />
+          <span className="muted">
+            {quote.confirmedBy
+              ? `${quote.confirmedBy} 於 ${formatDateTime(quote.confirmedAt)} 確認`
+              : quote.status === 'draft'
+                ? `${caseData?.name ?? ''}，點項目即可修改`
+                : '等業主在 LINE 點連結確認'}
+          </span>
+        </p>
+      )}
       {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
       <ErrorText message={error} reveal />
       {restoredAt && (
@@ -224,7 +233,7 @@ function QuotePage() {
         quote.terms && <QuoteTerms terms={quote.terms} />
       )}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
-      {quote.status === 'sent' && quote.shareToken && <ShareActions token={quote.shareToken} message={message} />}
+      {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
       <ActionBar status={notice}>
         <span className="action-bar__total">
           總計
@@ -240,10 +249,10 @@ function QuotePage() {
             </button>
           </>
         )}
-        {quote.status === 'sent' && (
-          <button type="button" className="button button--secondary" onClick={withdraw}>
-            撤回修改
-          </button>
+        {awaitingClient && (
+          <a className="button button--line" href={lineShareUrl(messageWithLink(message, quote.shareToken))} target="_blank" rel="noreferrer">
+            傳到 LINE
+          </a>
         )}
       </ActionBar>
     </main>

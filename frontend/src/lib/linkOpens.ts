@@ -24,6 +24,9 @@ export type FindOpen = (kind: ShareKind, targetId: number) => LinkOpen | undefin
 export function useLinkOpens(caseId: number): FindOpen {
   const [opens, setOpens] = useState<LinkOpen[]>([])
   useEffect(() => {
+    if (!caseId) {
+      return
+    }
     api
       .listLinkOpens(caseId)
       .then(setOpens)
