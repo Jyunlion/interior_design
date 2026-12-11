@@ -5,8 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -190,28 +188,4 @@ func requester(r *http.Request, name string) store.Requester {
 		ip = forwarded + ", " + ip
 	}
 	return store.Requester{Name: name, IP: ip, UserAgent: r.UserAgent()}
-}
-
-func spaHandler(dir string) http.Handler {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		slog.Error("open static dir", "dir", dir, "error", err)
-		return http.NotFoundHandler()
-	}
-	files := http.FileServer(http.Dir(dir))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") {
-			http.NotFound(w, r)
-			return
-		}
-		name := strings.TrimPrefix(filepath.Clean("/"+r.URL.Path), "/")
-		if name == "" {
-			name = "."
-		}
-		if info, err := root.Stat(name); err != nil || info.IsDir() {
-			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
-			return
-		}
-		files.ServeHTTP(w, r)
-	})
 }

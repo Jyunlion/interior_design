@@ -1,0 +1,154 @@
+package httpapi
+
+import (
+	"bytes"
+	"compress/gzip"
+	"log/slog"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	hashedAssetCacheControl = "public, max-age=31536000, immutable"
+	revalidateCacheControl  = "no-cache"
+	spaIndex                = "index.html"
+)
+
+var compressibleExtensions = map[string]bool{
+	".css": true, ".html": true, ".js": true, ".json": true, ".mjs": true,
+	".svg": true, ".txt": true, ".webmanifest": true, ".xml": true,
+}
+
+type gzipEntry struct {
+	modTime time.Time
+	size    int64
+	body    []byte
+}
+
+type staticSite struct {
+	root    *os.Root
+	mu      sync.Mutex
+	gzipped map[string]gzipEntry
+}
+
+func spaHandler(dir string) http.Handler {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		slog.Error("open static dir", "dir", dir, "error", err)
+		return http.NotFoundHandler()
+	}
+	return &staticSite{root: root, gzipped: map[string]gzipEntry{}}
+}
+
+func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		http.NotFound(w, r)
+		return
+	}
+	name, info, ok := s.resolve(r.URL.Path)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	header := w.Header()
+	header.Set("Cache-Control", cacheControlFor(name))
+	if compressibleExtensions[path.Ext(name)] {
+		header.Add("Vary", "Accept-Encoding")
+		if acceptsGzip(r.Header.Get("Accept-Encoding")) {
+			if body, ok := s.gzipBody(name, info); ok {
+				header.Set("Content-Encoding", "gzip")
+				http.ServeContent(w, r, name, info.ModTime(), bytes.NewReader(body))
+				return
+			}
+		}
+	}
+	file, err := s.root.Open(name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer func() { _ = file.Close() }()
+	http.ServeContent(w, r, name, info.ModTime(), file)
+}
+
+func (s *staticSite) resolve(urlPath string) (string, os.FileInfo, bool) {
+	name := strings.TrimPrefix(filepath.ToSlash(filepath.Clean("/"+urlPath)), "/")
+	if name != "" {
+		if info, err := s.root.Stat(name); err == nil && !info.IsDir() {
+			return name, info, true
+		}
+	}
+	info, err := s.root.Stat(spaIndex)
+	if err != nil || info.IsDir() {
+		return "", nil, false
+	}
+	return spaIndex, info, true
+}
+
+func cacheControlFor(name string) string {
+	if strings.HasPrefix(name, "assets/") {
+		return hashedAssetCacheControl
+	}
+	return revalidateCacheControl
+}
+
+func acceptsGzip(acceptEncoding string) bool {
+	for part := range strings.SplitSeq(acceptEncoding, ",") {
+		coding, params, _ := strings.Cut(part, ";")
+		if !strings.EqualFold(strings.TrimSpace(coding), "gzip") {
+			continue
+		}
+		return gzipQuality(params) > 0
+	}
+	return false
+}
+
+func gzipQuality(params string) float64 {
+	for param := range strings.SplitSeq(params, ";") {
+		key, value, _ := strings.Cut(strings.TrimSpace(param), "=")
+		if strings.EqualFold(strings.TrimSpace(key), "q") {
+			quality, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+			if err != nil {
+				return 0
+			}
+			return quality
+		}
+	}
+	return 1
+}
+
+func (s *staticSite) gzipBody(name string, info os.FileInfo) ([]byte, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if entry, ok := s.gzipped[name]; ok && entry.modTime.Equal(info.ModTime()) && entry.size == info.Size() {
+		return entry.body, entry.body != nil
+	}
+	raw, err := s.root.ReadFile(name)
+	if err != nil {
+		return nil, false
+	}
+	body := compressGzip(raw)
+	s.gzipped[name] = gzipEntry{modTime: info.ModTime(), size: info.Size(), body: body}
+	return body, body != nil
+}
+
+func compressGzip(raw []byte) []byte {
+	var buffer bytes.Buffer
+	writer, err := gzip.NewWriterLevel(&buffer, gzip.BestCompression)
+	if err != nil {
+		return nil
+	}
+	if _, err := writer.Write(raw); err != nil {
+		return nil
+	}
+	if err := writer.Close(); err != nil || buffer.Len() >= len(raw) {
+		return nil
+	}
+	return buffer.Bytes()
+}
