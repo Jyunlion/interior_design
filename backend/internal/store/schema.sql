@@ -416,3 +416,5 @@ $$;
 CREATE UNIQUE INDEX IF NOT EXISTS site_log_phrases_unique ON site_log_phrases (trade, phrase);
 
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS site_rules TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS paid_recorded_at TEXT;

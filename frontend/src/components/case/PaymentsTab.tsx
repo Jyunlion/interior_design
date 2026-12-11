@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, LinkOpen, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
-import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { paymentMessage, receiptMessage } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -315,13 +315,16 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
       onError('收款金額要是正整數')
       return
     }
+    let paid: PaymentMilestone
     try {
-      await api.markPaid(milestone.id, paidAmount, paidOn, receiptNo.trim())
-      setPaying(false)
-      onChanged()
+      paid = await api.markPaid(milestone.id, paidAmount, paidOn, receiptNo.trim())
     } catch (failure) {
       onError(errorMessage(failure))
+      return
     }
+    setPaying(false)
+    await openReceipt(paid)
+    onChanged()
   }
 
   async function handleReceiptNo() {
@@ -334,9 +337,9 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
     }
   }
 
-  async function handleSendReceipt() {
+  async function openReceipt(paid: PaymentMilestone) {
     try {
-      const linked = milestone.shareToken ? milestone : await api.receiptLink(milestone.id)
+      const linked = paid.shareToken ? paid : await api.receiptLink(paid.id)
       setReceiptToken(linked.shareToken)
       onError('')
     } catch (failure) {
@@ -363,6 +366,7 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
           </span>
         </div>
         {awaiting && <span className="muted">{openedLabel(opened)}</span>}
+        {milestone.status === 'paid' && (milestone.shareToken || receiptToken) && <span className="muted">{receiptOpenedLabel(opened, milestone)}</span>}
         {milestone.status === 'paid' && !editingReceipt && (
           <div className="row">
             <span className="muted">{milestone.receiptNo ? `發票／收據 ${milestone.receiptNo}` : '還沒填發票／收據號碼'}</span>
@@ -387,7 +391,7 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
         <AdjustmentList adjustments={milestone.adjustments} />
         {milestone.status === 'paid' && !receiptToken && !editingReceipt && (
           <div className="button-row">
-            <button type="button" className="button button--secondary button--small" onClick={handleSendReceipt}>
+            <button type="button" className="button button--secondary button--small" onClick={() => openReceipt(milestone)}>
               傳收據給業主
             </button>
           </div>
