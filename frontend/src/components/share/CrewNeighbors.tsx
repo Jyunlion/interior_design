@@ -1,0 +1,55 @@
+import type { ShareCrew } from '../../api/types.ts'
+import { neighborState, type NeighborState } from '../../lib/crewNeighbors.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { formatDayRange } from '../../lib/schedule.ts'
+
+type Row = { key: string; trade: string; startsOn: string; endsOn: string; state: NeighborState | null; previous: boolean }
+
+function rows(crew: ShareCrew, today: string): Row[] {
+  const own: Row = { key: 'own', trade: crew.trade, startsOn: crew.startsOn, endsOn: crew.endsOn, state: null, previous: false }
+  const others = crew.neighbors.map((neighbor, index) => ({
+    key: String(index),
+    trade: neighbor.trade,
+    startsOn: neighbor.startsOn,
+    endsOn: neighbor.endsOn,
+    state: neighborState(neighbor, today),
+    previous: neighbor.previous,
+  }))
+  const before = others.filter((row) => row.startsOn <= crew.startsOn)
+  const after = others.filter((row) => row.startsOn > crew.startsOn)
+  return [...before, own, ...after]
+}
+
+function CrewNeighbors({ crew, today = todayInTaipei() }: { crew: ShareCrew; today?: string }) {
+  if (crew.neighbors.length === 0) {
+    return null
+  }
+  const previous = crew.neighbors.find((neighbor) => neighbor.previous)
+  const previousState = previous && neighborState(previous, today)
+  return (
+    <section className="card stack crew-neighbors" aria-labelledby="crew-neighbors-title">
+      <h2 id="crew-neighbors-title">本案工程進度</h2>
+      {previous && previousState && (
+        <p className={`notice crew-neighbors__previous${previous.status === 'done' ? '' : ' notice--warning'}`}>
+          前一個工種：{previous.trade} {formatDayRange(previous.startsOn, previous.endsOn)} {previousState.text}
+        </p>
+      )}
+      <ol className="crew-neighbors__list">
+        {rows(crew, today).map((row) => (
+          <li
+            key={row.key}
+            className={`crew-neighbors__item${row.state ? '' : ' crew-neighbors__item--own'}${row.previous ? ' crew-neighbors__item--previous' : ''}`}
+            aria-current={row.state ? undefined : 'true'}
+          >
+            <span className="crew-neighbors__trade">{row.trade}</span>
+            <span className="crew-neighbors__dates">{formatDayRange(row.startsOn, row.endsOn)}</span>
+            {row.state ? <span className={`badge badge--${row.state.badge}`}>{row.state.text}</span> : <span className="badge badge--sent">你的工程</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="hint">只列本案前後 30 天內的工種；前一個工種還沒完工的話，進場前先 LINE 問設計師。</p>
+    </section>
+  )
+}
+
+export default CrewNeighbors

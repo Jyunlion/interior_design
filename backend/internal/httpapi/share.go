@@ -106,6 +106,7 @@ type shareCrew struct {
 	PhotoIDs    []int64                      `json:"photoIds"`
 	Drawings    []store.CaseDocument         `json:"drawings"`
 	Reschedule  *store.CrewRescheduleRequest `json:"reschedule"`
+	Neighbors   []shareCrewNeighbor          `json:"neighbors"`
 }
 
 type shareContract struct {
@@ -277,11 +278,15 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	schedule, err := a.store.ListCaseSchedule(ctx, assignment.CaseID)
+	if err != nil {
+		return nil, err
+	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
-		Reschedule: assignment.Reschedule,
+		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule),
 	}, nil
 }
 
