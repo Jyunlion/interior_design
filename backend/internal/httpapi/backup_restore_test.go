@@ -151,6 +151,11 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/repairs", map[string]any{"location": "主臥浴室", "description": "天花板漏水", "name": "王先生"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, nil)
 
+	areaSource := tc.confirmedQuoteVersion(tc.caseWithArea("舊案 30 坪", 30), item("木作", "平釘天花板", "坪", 30000, 3800))
+	if copied := tc.copiedQuote(tc.caseWithArea("新案 20 坪", 20), areaSource.ID); copied.AreaCheck == nil {
+		tc.t.Fatal("seed needs a quote with an area check")
+	}
+
 	archived := tc.caseWithConfirmedQuote(50000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
 }

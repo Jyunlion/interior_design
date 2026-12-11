@@ -608,3 +608,6 @@ CREATE INDEX IF NOT EXISTS payment_milestones_case ON payment_milestones (case_i
 CREATE INDEX IF NOT EXISTS share_links_case ON share_links (case_id, kind);
 
 ALTER TABLE payment_transfer_reports ADD COLUMN IF NOT EXISTS dismiss_reason TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS copied_from_area_ping DOUBLE PRECISION;
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS area_check_items JSONB;

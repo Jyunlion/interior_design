@@ -109,6 +109,12 @@ export type Quote = {
   createdAt: string
   terms: string
   signed: boolean
+  areaCheck?: QuoteAreaCheck | null
+}
+
+export type QuoteAreaCheck = {
+  sourcePing: number
+  items: { trade: string; name: string; unit: string; quantityMilli: number }[]
 }
 
 export type ChangeOrderStatus = 'draft' | 'sent' | 'approved' | 'rejected'
