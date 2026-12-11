@@ -42,4 +42,17 @@ describe('PaymentView', () => {
     )
     expect(screen.queryByText(/前付款/)).toBeNull()
   })
+
+  it('thanks the client for a part payment and shows what is still due with the receipt', () => {
+    render(
+      <PaymentView
+        payment={{ ...requested, status: 'partial', paidAmount: 300000, payments: [{ id: 1, paidOn: '2026-12-15', amount: 300000, receiptNo: 'AB-1' }] }}
+        caseInfo={caseInfo}
+      />,
+    )
+    expect(screen.getByText('已收到您 NT$ 300,000，謝謝您！本期尚待付款 NT$ 100,000。')).toBeTruthy()
+    expect(screen.getByText('部分收款')).toBeTruthy()
+    expect(screen.getByRole('region', { name: '收款收據' })).toHaveTextContent('收款日期 2026/12/15')
+    expect(screen.getByText('（NT$ 300,000）')).toBeTruthy()
+  })
 })

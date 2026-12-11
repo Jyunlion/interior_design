@@ -83,3 +83,22 @@ func TestSettlementWithoutAdvancesHasEmptySection(t *testing.T) {
 		t.Fatalf("normalized = %+v", old)
 	}
 }
+
+func TestSettlementCountsPartialPaymentsAndWaivedShortfalls(t *testing.T) {
+	s := NewSettlement(SettlementQuote{Total: 100000}, nil, []SettlementPayment{
+		{Name: "第 1 期", Amount: 34920, PaidAmount: 30000, PaidOn: "2026-11-01", WaivedAmount: 4920},
+		{Name: "第 2 期", Amount: 65080, PaidAmount: 60000, PaidOn: "2026-11-20"},
+	}, []SettlementPayment{
+		{Name: "設計費", Amount: 50000, PaidAmount: 48000, PaidOn: "2026-10-01", WaivedAmount: 2000},
+	})
+	if s.PaidTotal != 90000 || s.WaivedTotal != 4920 || s.Balance != 5080 || s.DueNow != 5080 {
+		t.Fatalf("paid/waived/balance/dueNow = %d/%d/%d/%d", s.PaidTotal, s.WaivedTotal, s.Balance, s.DueNow)
+	}
+	if s.DesignBalance != 0 {
+		t.Fatalf("design balance = %d, want 0 after the waiver", s.DesignBalance)
+	}
+	advances := s.WithAdvances([]SettlementAdvance{{Amount: 10000}}, []SettlementPayment{{Name: "代墊款", Amount: 10000, PaidAmount: 9500, PaidOn: "2026-11-02", WaivedAmount: 500}})
+	if advances.AdvanceBalance != 0 {
+		t.Fatalf("advance balance = %d, want 0", advances.AdvanceBalance)
+	}
+}

@@ -2568,3 +2568,19 @@ html {
 .item-row__form {
   min-width: 0;
 }
+
+.badge--partial {
+  background: var(--tape);
+  color: var(--ink);
+}
+
+.timeline__step--partial::before {
+  background: linear-gradient(90deg, var(--tape) 50%, #e6ebe8 50%);
+}
+
+.payment-history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}

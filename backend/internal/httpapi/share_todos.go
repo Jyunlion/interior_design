@@ -120,7 +120,7 @@ func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []cl
 		if milestone.RequestedAt == nil || milestone.Status == domain.PaymentPaid {
 			continue
 		}
-		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: milestone.Amount, DueOn: paymentDueOn(milestone),
+		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: max(milestone.Amount-milestone.PaidAmount, 0), DueOn: paymentDueOn(milestone),
 			Overdue: milestone.Status == domain.PaymentOverdue, Token: milestone.ShareToken, targetID: milestone.ID, since: milestone.RequestedAt})
 	}
 	return todos

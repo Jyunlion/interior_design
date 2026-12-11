@@ -5,7 +5,7 @@ import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, Milesto
 import { billingReadyLabel, billingReadyMilestones, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { paymentMessage, receiptMessage } from '../../lib/payments.ts'
+import { paymentBalanceText, paymentMessage, paymentShortfall, receiptMessage } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -658,7 +658,7 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
 
 function MilestoneRow({ caseData, milestone, opened, requesting = false, onRequest, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details }: RowProps) {
   const [paying, setPaying] = useState(false)
-  const [amount, setAmount] = useState(String(milestone.amount))
+  const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
   const [receiptNo, setReceiptNo] = useState(milestone.receiptNo)
   const [editingReceipt, setEditingReceipt] = useState(false)
@@ -666,6 +666,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
   const [editingRetention, setEditingRetention] = useState(false)
   const [editingTrigger, setEditingTrigger] = useState(false)
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
+  const [confirmingWaive, setConfirmingWaive] = useState(false)
   const canTrigger = onTrigger && milestone.status === 'pending' && !milestone.retentionMonths && !editingRetention
 
   async function handlePaid() {
@@ -682,8 +683,20 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
       return
     }
     setPaying(false)
+    setAmount(String(paymentShortfall(paid) || paid.amount))
     await openReceipt(paid)
     onChanged()
+  }
+
+  async function handleWaive() {
+    try {
+      await api.waiveShortfall(milestone.id)
+      setConfirmingWaive(false)
+      onError('')
+      onChanged()
+    } catch (failure) {
+      onError(errorMessage(failure))
+    }
   }
 
   async function handleWithdraw() {
@@ -718,7 +731,11 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
   }
 
   const message = paymentMessage(caseData, milestone)
-  const awaiting = milestone.status === 'requested' || milestone.status === 'overdue'
+  const awaiting = milestone.status === 'requested' || milestone.status === 'partial' || milestone.status === 'overdue'
+  const received = milestone.paidAmount > 0
+  const shortfall = paymentShortfall(milestone)
+  const balanceText = paymentBalanceText(milestone)
+  const payments = milestone.payments ?? []
 
   return (
     <li className={`timeline__step timeline__step--${milestone.status}`}>
@@ -737,6 +754,17 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                 : milestone.withdrawnAt && `${formatDate(milestone.withdrawnAt)} 撤回請款`}
           </span>
         </div>
+        {balanceText && <span className={milestone.status === 'paid' ? 'muted' : 'text-warning'}>{balanceText}</span>}
+        {payments.length > 1 && (
+          <ul className="payment-history" aria-label="收款紀錄">
+            {payments.map((payment) => (
+              <li key={payment.id} className="muted">
+                {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}
+                {payment.receiptNo && `（${payment.receiptNo}）`}
+              </li>
+            ))}
+          </ul>
+        )}
         {onRetention && milestone.status === 'pending' && !paying && (
           <RetentionSetting
             milestone={milestone}
@@ -762,7 +790,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         {milestone.status !== 'pending' && (milestone.retentionMonths ?? 0) > 0 && <span className="muted">保留款（驗收後 {milestone.retentionMonths} 個月）</span>}
         {awaiting && <span className="muted">{openedLabel(opened)}</span>}
         {milestone.status === 'paid' && (milestone.shareToken || receiptToken) && <span className="muted">{receiptOpenedLabel(opened, milestone)}</span>}
-        {milestone.status === 'paid' && !editingReceipt && (
+        {received && !editingReceipt && (
           <div className="row">
             <span className="muted">{milestone.receiptNo ? `發票／收據 ${milestone.receiptNo}` : '還沒填發票／收據號碼'}</span>
             <button type="button" className="button button--quiet button--small" onClick={() => setEditingReceipt(true)}>
@@ -785,17 +813,17 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         )}
         <AdjustmentList adjustments={milestone.adjustments} />
         {details}
-        {milestone.status === 'paid' && !receiptToken && !editingReceipt && (
+        {received && !receiptToken && !editingReceipt && (
           <div className="button-row">
             <button type="button" className="button button--secondary button--small" onClick={() => openReceipt(milestone)}>
               傳收據給業主
             </button>
           </div>
         )}
-        {milestone.status === 'paid' && receiptToken && (
+        {received && receiptToken && (
           <ShareActions token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" />
         )}
-        {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && !confirmingWithdraw && (
+        {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && !confirmingWithdraw && !confirmingWaive && (
           <div className="button-row">
             {onRequest && milestone.status === 'pending' && (
               <button type="button" className="button button--primary button--small" disabled={requesting} onClick={onRequest}>
@@ -803,8 +831,13 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
               </button>
             )}
             <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
-              記錄收款
+              {received ? '記錄後續收款' : '記錄收款'}
             </button>
+            {received && shortfall > 0 && (
+              <button type="button" className="button button--quiet button--small" onClick={() => setConfirmingWaive(true)}>
+                差額折讓／不再收
+              </button>
+            )}
             {canTrigger && !milestone.trigger?.kind && (
               <button type="button" className="button button--quiet button--small" onClick={() => setEditingTrigger(true)}>
                 設定請款時機
@@ -820,11 +853,24 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                 刪除
               </button>
             )}
-            {awaiting && !milestone.paidAt && (
+            {awaiting && !received && (
               <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingWithdraw(true)}>
                 撤回請款
               </button>
             )}
+          </div>
+        )}
+        {confirmingWaive && (
+          <div className="stack">
+            <p className="notice notice--warning">差額 {formatMoney(shortfall)} 不再向業主收取，這一期會結清並記為折讓。</p>
+            <div className="button-row button-row--split">
+              <button type="button" className="button button--secondary" onClick={() => setConfirmingWaive(false)}>
+                繼續收
+              </button>
+              <button type="button" className="button button--primary" onClick={handleWaive}>
+                確定折讓
+              </button>
+            </div>
           </div>
         )}
         {confirmingWithdraw && (
@@ -864,7 +910,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
             </div>
           </div>
         )}
-        {milestone.shareToken && awaiting && <ShareActions token={milestone.shareToken} message={message} title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'} />}
+        {milestone.shareToken && awaiting && !receiptToken && <ShareActions token={milestone.shareToken} message={message} title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'} />}
       </div>
     </li>
   )

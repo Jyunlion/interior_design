@@ -6,6 +6,7 @@ const labels: Record<string, string> = {
   rejected: '業主已退回',
   pending: '未請款',
   requested: '已請款',
+  partial: '部分收款',
   overdue: '逾期未付',
   paid: '已收款',
   open: '處理中',

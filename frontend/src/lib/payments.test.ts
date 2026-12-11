@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { paymentDueText, paymentLabel, paymentMessage, receiptMessage } from './payments.ts'
+import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentShortfall, receiptMessage } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -81,5 +81,45 @@ describe('paymentLabel', () => {
   it('adds 款 only when the milestone name does not already end with it', () => {
     expect(paymentLabel('第 2 期')).toBe('第 2 期款')
     expect(paymentLabel('開工款')).toBe('開工款')
+  })
+})
+
+describe('partial payments', () => {
+  const partial: PaymentMilestone = {
+    ...milestone,
+    amount: 34920,
+    paidAmount: 30000,
+    status: 'partial',
+    dueOn: '2026-12-08',
+    payments: [{ id: 1, paidOn: '2026-12-03', amount: 30000, receiptNo: 'AB-1' }],
+  }
+
+  it('shows how much is still owed', () => {
+    expect(paymentShortfall(partial)).toBe(4920)
+    expect(paymentBalanceText(partial)).toBe('已收 NT$ 30,000，尚差 NT$ 4,920')
+    expect(paymentBalanceText({ ...partial, status: 'overdue' })).toBe('已收 NT$ 30,000，尚差 NT$ 4,920')
+    expect(paymentBalanceText(milestone)).toBe('')
+  })
+
+  it('notes overpayment and waived shortfalls once closed', () => {
+    expect(paymentShortfall({ ...partial, status: 'paid' })).toBe(0)
+    expect(paymentBalanceText({ ...partial, status: 'paid', paidAmount: 35000 })).toBe('溢收 NT$ 80')
+    expect(paymentBalanceText({ ...partial, status: 'paid', waivedAmount: 4920 })).toBe('差額 NT$ 4,920 已折讓不再收')
+    expect(paymentBalanceText({ ...partial, status: 'paid', paidAmount: 34920 })).toBe('')
+  })
+
+  it('thanks the client and asks for the rest', () => {
+    expect(paymentMessage({ name: '王宅', clientName: '' }, partial)).toBe(
+      '您好，「王宅」第 2 期款 NT$ 34,920 已收到 NT$ 30,000，謝謝您！尚待付款 NT$ 4,920，請於 12/8（二）前付款，明細請看連結：',
+    )
+    expect(paymentMessage({ name: '王宅', clientName: '' }, { ...partial, status: 'overdue' })).toBe(
+      '您好，「王宅」第 2 期款 NT$ 34,920 已收到 NT$ 30,000，謝謝您！尚待付款 NT$ 4,920（付款期限 12/8（二）），方便的話再麻煩安排，明細請看連結：',
+    )
+  })
+
+  it('writes the receipt for the latest payment and the remaining amount', () => {
+    expect(receiptMessage({ name: '王宅', clientName: '' }, partial)).toBe(
+      '您好，「王宅」第 2 期款 NT$ 30,000 已於 2026/12/3 收到，謝謝您！本期尚待付款 NT$ 4,920，收款收據（發票／收據號碼 AB-1）請看連結：',
+    )
   })
 })

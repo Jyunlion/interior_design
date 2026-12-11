@@ -101,6 +101,25 @@ describe('ReceivablesPage', () => {
     expect(within(screen.getByRole('region', { name: '待收款' })).getByText('代墊')).toBeInTheDocument()
   })
 
+  it('shows the shortfall of a part-paid milestone', async () => {
+    const withPartial: ReceivablesOverview = {
+      ...overview,
+      receivables: [{ ...overview.receivables[0], amount: 4920, paidAmount: 30000, status: 'partial' }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withPartial)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '待收款' })
+    expect(within(section).getByText('部分收款')).toBeInTheDocument()
+    expect(within(section).getByText('已收 NT$ 30,000，尚差 NT$ 4,920')).toBeInTheDocument()
+  })
+
   it('hides the retention section when nothing is due', async () => {
     vi.stubGlobal(
       'fetch',

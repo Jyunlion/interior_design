@@ -106,7 +106,8 @@ function SettlementStatement({ settlement }: { settlement: Settlement }) {
         <Row label="已收合計" amount={settlement.paidTotal} tone="total" />
       </Section>
       <Section title="四、尾款">
-        <Row label="結算工程總價 − 已收" amount={settlement.balance} />
+        {(settlement.waivedTotal ?? 0) > 0 && <Row label="設計師折讓（不再收取）" amount={-(settlement.waivedTotal ?? 0)} />}
+        <Row label={(settlement.waivedTotal ?? 0) > 0 ? '結算工程總價 − 已收 − 折讓' : '結算工程總價 − 已收'} amount={settlement.balance} />
         {settlement.retentionHeld > 0 && (
           <Row
             label="其中保留款，日後再收"

@@ -144,7 +144,9 @@ export type ChangeOrderInput = {
   replyDays: number
 }
 
-export type PaymentStatus = 'pending' | 'requested' | 'overdue' | 'paid'
+export type PaymentStatus = 'pending' | 'requested' | 'partial' | 'overdue' | 'paid'
+
+export type MilestonePayment = { id: number; paidOn: string; amount: number; receiptNo: string }
 
 export type PaymentMilestone = {
   id: number
@@ -158,6 +160,8 @@ export type PaymentMilestone = {
   paidRecordedAt: string | null
   withdrawnAt?: string | null
   paidAmount: number
+  waivedAmount?: number
+  payments?: MilestonePayment[]
   receiptNo: string
   status: PaymentStatus
   shareToken: string
@@ -636,6 +640,7 @@ export type Receivable = {
   caseName: string
   name: string
   amount: number
+  paidAmount?: number
   requestedAt: string
   daysOutstanding: number
   status: PaymentStatus
@@ -858,6 +863,7 @@ export type SettlementPayment = {
   paidOn: string
   receiptNo: string
   retentionMonths: number
+  waivedAmount?: number
 }
 
 export type Settlement = {
@@ -868,6 +874,7 @@ export type Settlement = {
   contractTotal: number
   payments: SettlementPayment[]
   paidTotal: number
+  waivedTotal?: number
   balance: number
   retention: SettlementPayment[]
   retentionHeld: number
@@ -975,6 +982,7 @@ export type ShareMoneyLine = {
   dueOn?: string
   paidOn?: string
   paidAmount?: number
+  waivedAmount?: number
   receiptNo?: string
   retention?: boolean
   retentionDueOn?: string
