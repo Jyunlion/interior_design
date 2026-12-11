@@ -72,7 +72,42 @@ describe('LineItemsEditor', () => {
     const trades = screen.getAllByLabelText('工種') as HTMLInputElement[]
     expect(trades).toHaveLength(1)
     expect(trades[0].value).toBe('木作')
-    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(1)
+    expect(document.querySelectorAll('.item-row__summary[aria-expanded="false"]')).toHaveLength(1)
+  })
+
+  it('folds spec, note and cost behind 更多 until asked for', () => {
+    render(<Harness />)
+    const more = screen.getByRole('button', { name: /更多（規格、備註、成本）/ })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('品牌／型號／規格')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('備註')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('成本單價（元，只有你看得到）')).not.toBeInTheDocument()
+
+    fireEvent.click(more)
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+    expect(more).toHaveAttribute('aria-controls', document.querySelector('.item-row__extras')?.id)
+    fireEvent.change(screen.getByLabelText('品牌／型號／規格'), { target: { value: 'Panasonic F-1' } })
+    fireEvent.change(screen.getByLabelText('成本單價（元，只有你看得到）'), { target: { value: '1200' } })
+
+    fireEvent.click(more)
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('品牌／型號／規格')).not.toBeInTheDocument()
+    expect(more).toHaveTextContent('規格：Panasonic F-1・成本 NT$ 1,200')
+  })
+
+  it('opens 更多 by itself when an item already has a spec, note or cost', () => {
+    const plain = { ...blankItem('油漆'), name: '全室乳膠漆' }
+    const noted = { ...blankItem('木作'), name: '系統櫃', note: '含五金' }
+    render(<Harness initial={[plain, noted]} />)
+    fireEvent.click(screen.getByRole('button', { name: /系統櫃/ }))
+    expect(screen.getByRole('button', { name: /更多（規格、備註、成本）/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('備註')).toHaveValue('含五金')
+
+    fireEvent.click(screen.getByRole('button', { name: /更多（規格、備註、成本）/ }))
+    fireEvent.click(screen.getByRole('button', { name: /全室乳膠漆/ }))
+    expect(screen.getByRole('button', { name: /更多（規格、備註、成本）/ })).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByRole('button', { name: /系統櫃/ }))
+    expect(screen.getByRole('button', { name: /更多（規格、備註、成本）/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('keeps named items collapsed until tapped and can duplicate one', () => {
