@@ -642,3 +642,12 @@ export type SiteLogPhraseInput = {
 export type SiteLogPhrase = SiteLogPhraseInput & {
   id: number
 }
+
+export type ClientErrorKind = 'error' | 'rejection' | 'render'
+
+export type ClientErrorInput = {
+  kind: ClientErrorKind
+  message: string
+  stack: string
+  url: string
+}
