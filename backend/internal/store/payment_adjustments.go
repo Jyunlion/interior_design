@@ -107,7 +107,7 @@ func adjustMilestone(ctx context.Context, tx *Tx, milestoneID, changeOrderID, am
 	return nil
 }
 
-func listAdjustments(ctx context.Context, db *DB, scope caseScope) (map[int64][]PaymentAdjustment, error) {
+func listAdjustments(ctx context.Context, db queryer, scope caseScope) (map[int64][]PaymentAdjustment, error) {
 	where, args := scope.filter("m.case_id")
 	rows, err := db.QueryContext(ctx,
 		`SELECT a.milestone_id, c.id, c.number, c.title, a.amount
