@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../../api/types.ts'
@@ -45,5 +45,29 @@ describe('SiteLogsTab', () => {
     )
     const link = await screen.findByRole('link', { name: '下載全部照片（zip）' })
     expect(link).toHaveAttribute('href', `/api/cases/${caseData.id}/photos.zip`)
+  })
+
+  it('attaches the progress link and the client’s open items once prepared', async () => {
+    const log = { id: 1, caseId: 7, logDate: todayInTaipei(), summary: '泥作打底', concealedWork: false, photoIds: [], createdAt: '' }
+    const todos = [{ kind: 'change_order', title: '#2 追加插座', dueOn: '2026-12-15', overdue: false, token: 'co' }]
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/site-logs')) return Promise.resolve(jsonResponse([log]))
+      if (url.endsWith('/client-todos')) return Promise.resolve(jsonResponse(todos))
+      if (url.endsWith('/progress-link') && init?.method === 'POST') return Promise.resolve(jsonResponse({ token: 'progress-token' }))
+      return Promise.resolve(jsonResponse([]))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <MemoryRouter>
+        <SiteLogsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '準備本週進度（含待您處理 1 項）' }))
+    const link = await screen.findByRole('link', { name: '本週進度傳 LINE 給業主（含待您處理 1 項）' })
+    const text = new URL(link.getAttribute('href') ?? '').searchParams.get('text') ?? ''
+    expect(text).toContain('待您處理（1 項）：\n・變更單 #2 追加插座，請於 12/15（二）前回覆')
+    expect(text).toContain(`請點連結查看與確認：${window.location.origin}/s/progress-token`)
+    expect(screen.getByRole('button', { name: '業主進度連結' })).toBeInTheDocument()
   })
 })

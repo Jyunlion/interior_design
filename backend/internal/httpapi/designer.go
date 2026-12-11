@@ -104,6 +104,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/photos/{id}":                  a.getPhoto,
 		"GET /api/signatures/{kind}/{id}":       a.getSignature,
 		"POST /api/cases/{id}/progress-link":    a.progressLink,
+		"GET /api/cases/{id}/client-todos":      a.listClientTodos,
 		"DELETE /api/share-links/{token}":       a.revokeShareLink,
 	}
 	for pattern, handler := range routes {

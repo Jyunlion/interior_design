@@ -1,4 +1,5 @@
 import type {
+  ClientTodo,
   CrewDoneInput,
   BackupStatus,
   FinishChange,
@@ -222,6 +223,7 @@ export const api = {
   setTodoDone: (id: number, done: boolean) => request<Todo>('POST', `/todos/${id}/${done ? 'done' : 'reopen'}`),
   deleteTodo: (id: number) => request<void>('DELETE', `/todos/${id}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
+  clientTodos: (caseId: number) => request<ClientTodo[]>('GET', `/cases/${caseId}/client-todos`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),

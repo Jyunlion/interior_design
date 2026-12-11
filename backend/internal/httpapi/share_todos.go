@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -138,4 +139,33 @@ func (a *api) acceptanceTodo(ctx context.Context, caseID int64, c store.Case) ([
 		}
 	}
 	return []clientTodo{{Kind: todoAcceptance, Title: "完工驗收簽名", Token: token, targetID: caseID}}, nil
+}
+
+func (a *api) listClientTodos(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	todos, err := a.caseClientTodos(r.Context(), id)
+	respond(w, http.StatusOK, todos, err)
+}
+
+func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, error) {
+	c, err := a.store.GetCase(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	orders, err := a.store.ListChangeOrders(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	payments, err := a.store.ListPayments(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	designFees, err := a.store.ListDesignFees(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	return a.clientTodos(ctx, caseID, clientTodoSources{orders: orders, payments: payments, designFees: designFees, caseInfo: c})
 }
