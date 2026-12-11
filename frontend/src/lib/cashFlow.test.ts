@@ -65,6 +65,8 @@ describe('labels', () => {
     expect(itemNote(item({ kind: 'payable', direction: 'out', originalOn: '2026-11-30' }))).toBe('11/30 的支出還沒付')
     expect(itemNote(item({ kind: 'milestone', estimated: true, originalOn: '2026-11-01', on: '2026-12-16' }))).toBe('預計 11/1 該請款，今天請款約一週後收')
     expect(itemNote(item({ kind: 'milestone', estimated: true, originalOn: '2027-01-30', on: '2027-02-06' }))).toBe('預計 1/30 請款，約一週後收')
+    expect(itemNote(item({ kind: 'billing_ready', estimated: true, originalOn: '2026-12-10', on: '2026-12-18' }))).toBe('12/10 已達請款條件，今天請款約一週後收')
+    expect(itemLink({ caseId: 3, kind: 'billing_ready' })).toBe('/cases/3?tab=payments')
     expect(itemNote(item({ kind: 'crew', direction: 'out', estimated: true, originalOn: '2026-12-16', on: '2026-12-16' }))).toBe('12/16 完工後付')
     expect(itemNote(item({ kind: 'retention' }))).toBe('保留款到期')
     expect(itemLink({ caseId: 3, kind: 'payable' })).toBe('/cases/3?tab=expenses')

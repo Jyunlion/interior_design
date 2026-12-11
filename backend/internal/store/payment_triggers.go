@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -21,39 +22,90 @@ type MilestoneTriggerInput struct {
 	Trade string                    `json:"trade"`
 }
 
-type caseMilestoneTrigger struct {
-	CaseID  int64
-	Trigger MilestoneTrigger
+type triggeredMilestone struct {
+	ID       int64
+	CaseID   int64
+	CaseName string
+	Name     string
+	Amount   int64
+	Trigger  MilestoneTrigger
 }
 
-const milestoneTriggerQuery = `SELECT m.id, m.case_id, m.trigger_kind, m.trigger_trade,
+type BillingReadyMilestone struct {
+	MilestoneID int64                     `json:"milestoneId"`
+	CaseID      int64                     `json:"caseId"`
+	CaseName    string                    `json:"caseName"`
+	Name        string                    `json:"name"`
+	Amount      int64                     `json:"amount"`
+	MetOn       string                    `json:"metOn"`
+	TriggerKind domain.BillingTriggerKind `json:"triggerKind"`
+	Trade       string                    `json:"trade,omitempty"`
+}
+
+const milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, m.name, m.amount, m.trigger_kind, m.trigger_trade,
 	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at,
 	COALESCE(t.assignments, 0), COALESCE(t.done, 0), t.last_done
  FROM payment_milestones m JOIN cases c ON c.id = m.case_id
  LEFT JOIN LATERAL (SELECT COUNT(*) AS assignments, COUNT(a.done_at) AS done, MAX(a.done_at) AS last_done
    FROM crew_assignments a WHERE a.case_id = m.case_id AND a.trade = m.trigger_trade) t ON m.trigger_kind = 'trade_done'
- WHERE m.kind = ? AND m.trigger_kind <> '' AND m.case_id = ANY(?)`
+ WHERE m.kind = ? AND m.trigger_kind <> ''`
 
-func milestoneTriggers(ctx context.Context, q queryer, caseIDs []int64) (map[int64]caseMilestoneTrigger, error) {
-	result := map[int64]caseMilestoneTrigger{}
-	err := eachRow(ctx, q, "milestone triggers", milestoneTriggerQuery, []any{MilestoneConstruction, caseIDs}, func(row rowScanner) error {
-		var id int64
-		var entry caseMilestoneTrigger
+func triggeredMilestones(ctx context.Context, q queryer, filter string, args ...any) ([]triggeredMilestone, error) {
+	result := []triggeredMilestone{}
+	err := eachRow(ctx, q, "milestone triggers", milestoneTriggerQuery+filter, append([]any{MilestoneConstruction}, args...), func(row rowScanner) error {
+		var entry triggeredMilestone
 		var open bool
 		var acceptedAt, lastDone sql.NullString
 		var progress domain.TradeProgress
-		if err := row.Scan(&id, &entry.CaseID, &entry.Trigger.Kind, &entry.Trigger.Trade, &open, &acceptedAt,
-			&progress.Assignments, &progress.Done, &lastDone); err != nil {
+		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Trade,
+			&open, &acceptedAt, &progress.Assignments, &progress.Done, &lastDone); err != nil {
 			return err
 		}
 		progress.LastDoneAt = parseTime(lastDone)
 		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, parseTime(acceptedAt), progress)
 		entry.Trigger.MetOn = metOn
 		entry.Trigger.Ready = met && open
-		result[id] = entry
+		result = append(result, entry)
 		return nil
 	})
 	return result, err
+}
+
+func milestoneTriggers(ctx context.Context, q queryer, caseIDs []int64) (map[int64]triggeredMilestone, error) {
+	entries, err := triggeredMilestones(ctx, q, ` AND m.case_id = ANY(?)`, caseIDs)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[int64]triggeredMilestone, len(entries))
+	for _, entry := range entries {
+		result[entry.ID] = entry
+	}
+	return result, nil
+}
+
+func (s *Store) listBillingReady(ctx context.Context) ([]BillingReadyMilestone, error) {
+	entries, err := triggeredMilestones(ctx, s.db,
+		` AND c.archived_at IS NULL AND m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0`)
+	if err != nil {
+		return nil, err
+	}
+	ready := []BillingReadyMilestone{}
+	for _, entry := range entries {
+		if !entry.Trigger.Ready {
+			continue
+		}
+		ready = append(ready, BillingReadyMilestone{
+			MilestoneID: entry.ID, CaseID: entry.CaseID, CaseName: entry.CaseName, Name: entry.Name, Amount: entry.Amount,
+			MetOn: entry.Trigger.MetOn, TriggerKind: entry.Trigger.Kind, Trade: entry.Trigger.Trade,
+		})
+	}
+	sort.SliceStable(ready, func(i, j int) bool {
+		if ready[i].MetOn != ready[j].MetOn {
+			return ready[i].MetOn < ready[j].MetOn
+		}
+		return ready[i].MilestoneID < ready[j].MilestoneID
+	})
+	return ready, nil
 }
 
 func (s *Store) WithMilestoneTriggers(ctx context.Context, caseID int64, milestones []PaymentMilestone) ([]PaymentMilestone, error) {

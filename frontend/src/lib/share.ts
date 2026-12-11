@@ -14,3 +14,8 @@ export async function copyText(text: string): Promise<boolean> {
     return false
   }
 }
+
+export function messageWithLink(message: string, token: string): string {
+  const url = token ? shareUrl(token) : ''
+  return !url || message.includes(url) ? message : `${message}\n${url}`
+}
