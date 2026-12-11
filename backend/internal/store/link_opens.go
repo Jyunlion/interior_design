@@ -14,11 +14,17 @@ type LinkOpen struct {
 	OpenCount     int       `json:"openCount"`
 }
 
+const LinkVisitWindow = 10 * time.Minute
+
 func (s *Store) RecordShareOpen(ctx context.Context, token string) error {
-	now := s.timestamp()
+	now := s.Now()
+	stamp := formatTime(now)
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE share_links SET open_count = open_count + 1, first_opened_at = COALESCE(first_opened_at, ?), last_opened_at = ?
-		 WHERE token = ? AND revoked_at IS NULL`, now, now, token)
+		 WHERE token = ? AND revoked_at IS NULL
+		   AND (last_opened_at IS NULL OR last_opened_at <= ?
+		     OR (kind = ? AND EXISTS (SELECT 1 FROM payment_milestones p WHERE p.id = share_links.target_id AND p.paid_recorded_at >= share_links.last_opened_at)))`,
+		stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment)
 	if err != nil {
 		return fmt.Errorf("record share open: %w", err)
 	}
