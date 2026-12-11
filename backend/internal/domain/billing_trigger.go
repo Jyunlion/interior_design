@@ -5,26 +5,42 @@ import "time"
 type BillingTriggerKind string
 
 const (
-	BillingTriggerNone      BillingTriggerKind = ""
-	BillingTriggerTradeDone BillingTriggerKind = "trade_done"
-	BillingTriggerAccepted  BillingTriggerKind = "accepted"
+	BillingTriggerNone       BillingTriggerKind = ""
+	BillingTriggerTradeDone  BillingTriggerKind = "trade_done"
+	BillingTriggerTradeStart BillingTriggerKind = "trade_start"
+	BillingTriggerAccepted   BillingTriggerKind = "accepted"
 )
 
 func (k BillingTriggerKind) Valid() bool {
-	return k == BillingTriggerNone || k == BillingTriggerTradeDone || k == BillingTriggerAccepted
+	return k == BillingTriggerNone || k.NeedsTrade() || k == BillingTriggerAccepted
+}
+
+func (k BillingTriggerKind) NeedsTrade() bool {
+	return k == BillingTriggerTradeDone || k == BillingTriggerTradeStart
 }
 
 type TradeProgress struct {
 	Assignments int
 	Done        int
 	LastDoneAt  *time.Time
+	FirstStart  string
 }
 
 func (p TradeProgress) Finished() bool {
 	return p.Assignments > 0 && p.Done == p.Assignments && p.LastDoneAt != nil
 }
 
-func BillingTriggerMetOn(kind BillingTriggerKind, acceptedAt *time.Time, trade TradeProgress) (string, bool) {
+func (p TradeProgress) Started(today string) bool {
+	return p.Assignments > 0 && p.FirstStart != "" && p.FirstStart <= today
+}
+
+func BillingTriggerMetOn(kind BillingTriggerKind, acceptedAt *time.Time, trade TradeProgress, today string) (string, bool) {
+	if kind == BillingTriggerTradeStart {
+		if trade.Started(today) {
+			return trade.FirstStart, true
+		}
+		return "", false
+	}
 	var metAt *time.Time
 	switch kind {
 	case BillingTriggerAccepted:

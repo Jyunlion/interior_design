@@ -6,7 +6,10 @@ function monthDay(isoDate: string): string {
 }
 
 export function triggerName(trigger: Pick<MilestoneTrigger, 'kind' | 'trade'>): string {
-  return trigger.kind === 'accepted' ? '驗收完成' : `${trigger.trade ?? ''}完工`
+  if (trigger.kind === 'accepted') {
+    return '驗收完成'
+  }
+  return `${trigger.trade ?? ''}${trigger.kind === 'trade_start' ? '進場' : '完工'}`
 }
 
 export function triggerSettingLabel(trigger: MilestoneTrigger): string {
