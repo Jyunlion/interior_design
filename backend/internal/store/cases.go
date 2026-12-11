@@ -60,6 +60,7 @@ type CaseSummary struct {
 	DesignFeeTotal       int64   `json:"designFeeTotal,omitempty"`
 	DesignPaidTotal      int64   `json:"designPaidTotal,omitempty"`
 	RetentionDue         int     `json:"retentionDue,omitempty"`
+	BillingReady         int     `json:"billingReady,omitempty"`
 	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
 	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 	ClientTodos          int     `json:"clientTodos,omitempty"`
@@ -305,7 +306,10 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 		return nil, fmt.Errorf("iterate cases: %w", err)
 	}
 	_ = rows.Close()
-	return s.withRetentionDue(ctx, result, now)
+	if result, err = s.withRetentionDue(ctx, result, now); err != nil {
+		return nil, err
+	}
+	return s.withBillingReady(ctx, result)
 }
 
 func (s *Store) withRetentionDue(ctx context.Context, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {

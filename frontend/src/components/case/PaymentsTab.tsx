@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, Expense, LinkOpen, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
+import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMilestone, Payments } from '../../api/types.ts'
+import { billingReadyLabel, billingReadyMilestones, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { paymentMessage, receiptMessage } from '../../lib/payments.ts'
@@ -45,6 +46,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const billingStarted = milestones.some((m) => m.requestedAt !== null)
   const draftTotal = drafts.reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
   const nextPending = milestones.find((m) => m.status === 'pending')
+  const billingReady = billingReadyMilestones(milestones)
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
   const unbilled = caseData.summary.contractTotal - milestoneTotal
   const refresh = () => {
@@ -119,6 +121,14 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           )}
         </div>
       )}
+      {billingReady.map((milestone) => (
+        <div key={milestone.id} className="notice notice--action" role="status">
+          <span>{billingReadyLabel(milestone)}</span>
+          <button type="button" className="button button--primary button--small" onClick={() => requestPayment(milestone)}>
+            請款 {formatMoney(milestone.amount)}
+          </button>
+        </div>
+      ))}
       {milestones.length > 0 && (
         <TapeMeasure total={caseData.summary.contractTotal} filled={caseData.summary.paidTotal} marks={runningTotals(milestones.slice(0, -1).map((m) => m.amount))} />
       )}
@@ -180,6 +190,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
               onChanged={refresh}
               onError={setError}
               onRetention={(months) => api.setRetention(milestone.id, months)}
+              onTrigger={(input) => api.setMilestoneTrigger(milestone.id, input)}
+              triggerTrades={payments?.triggerTrades ?? []}
             />
           ))}
         </ol>
@@ -422,6 +434,8 @@ type RowProps = {
   onRequest?: () => void
   onDelete?: () => void
   onRetention?: (months: number) => Promise<unknown>
+  onTrigger?: (input: MilestoneTriggerInput) => Promise<unknown>
+  triggerTrades?: string[]
   onChanged: () => void
   onError: (message: string) => void
   details?: ReactNode
@@ -514,7 +528,99 @@ function RetentionSetting({ milestone, editing, setEditing, onRetention, onChang
   )
 }
 
-function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRetention, onChanged, onError, details }: RowProps) {
+type TriggerProps = {
+  trigger: MilestoneTrigger | undefined
+  trades: string[]
+  editing: boolean
+  setEditing: (editing: boolean) => void
+  onTrigger: (input: MilestoneTriggerInput) => Promise<unknown>
+  onChanged: () => void
+  onError: (message: string) => void
+}
+
+const acceptedChoice = 'accepted'
+const tradeChoicePrefix = 'trade:'
+
+function triggerChoice(trigger: MilestoneTrigger | undefined): string {
+  if (!trigger || trigger.kind === '') {
+    return ''
+  }
+  return trigger.kind === 'accepted' ? acceptedChoice : `${tradeChoicePrefix}${trigger.trade ?? ''}`
+}
+
+function triggerInput(choice: string): MilestoneTriggerInput {
+  if (choice === acceptedChoice) {
+    return { kind: 'accepted', trade: '' }
+  }
+  if (choice.startsWith(tradeChoicePrefix)) {
+    return { kind: 'trade_done', trade: choice.slice(tradeChoicePrefix.length) }
+  }
+  return { kind: '', trade: '' }
+}
+
+function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onChanged, onError }: TriggerProps) {
+  const [choice, setChoice] = useState(triggerChoice(trigger))
+  const tradeOptions = trigger?.kind === 'trade_done' && trigger.trade && !trades.includes(trigger.trade) ? [...trades, trigger.trade] : trades
+
+  async function save() {
+    try {
+      await onTrigger(triggerInput(choice))
+      setEditing(false)
+      onError('')
+      onChanged()
+    } catch (failure) {
+      onError(errorMessage(failure))
+    }
+  }
+
+  if (editing) {
+    return (
+      <div className="stack">
+        <label className="field">
+          <span>什麼時候可以請這期</span>
+          <select className="input" value={choice} onChange={(e) => setChoice(e.target.value)}>
+            <option value="">不設定，自己決定</option>
+            {tradeOptions.map((trade) => (
+              <option key={trade} value={`${tradeChoicePrefix}${trade}`}>
+                {triggerName({ kind: 'trade_done', trade })}
+              </option>
+            ))}
+            <option value={acceptedChoice}>驗收完成</option>
+          </select>
+        </label>
+        {trades.length === 0 && <p className="hint">在「排程」排好師傅工種後，就能選「某工種完工」。</p>}
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={() => setEditing(false)}>
+            取消
+          </button>
+          <button type="button" className="button button--primary" onClick={save}>
+            儲存請款時機
+          </button>
+        </div>
+      </div>
+    )
+  }
+  if (!trigger || trigger.kind === '') {
+    return null
+  }
+  return (
+    <div className="row">
+      <span className={trigger.ready ? 'badge badge--attention' : 'muted'}>{triggerSettingLabel(trigger)}</span>
+      <button
+        type="button"
+        className="button button--quiet button--small"
+        onClick={() => {
+          setChoice(triggerChoice(trigger))
+          setEditing(true)
+        }}
+      >
+        修改
+      </button>
+    </div>
+  )
+}
+
+function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
@@ -522,6 +628,8 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
   const [editingReceipt, setEditingReceipt] = useState(false)
   const [receiptToken, setReceiptToken] = useState('')
   const [editingRetention, setEditingRetention] = useState(false)
+  const [editingTrigger, setEditingTrigger] = useState(false)
+  const canTrigger = onTrigger && milestone.status === 'pending' && !milestone.retentionMonths && !editingRetention
 
   async function handlePaid() {
     const paidAmount = parseMoney(amount)
@@ -589,6 +697,18 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
             onError={onError}
           />
         )}
+        {onTrigger && canTrigger && !paying && (
+          <TriggerSetting
+            trigger={milestone.trigger}
+            trades={triggerTrades}
+            editing={editingTrigger}
+            setEditing={setEditingTrigger}
+            onTrigger={onTrigger}
+            onChanged={onChanged}
+            onError={onError}
+          />
+        )}
+        {milestone.status !== 'pending' && milestone.trigger && milestone.trigger.kind !== '' && <span className="muted">請款時機：{triggerName(milestone.trigger)}</span>}
         {milestone.status !== 'pending' && (milestone.retentionMonths ?? 0) > 0 && <span className="muted">保留款（驗收後 {milestone.retentionMonths} 個月）</span>}
         {awaiting && <span className="muted">{openedLabel(opened)}</span>}
         {milestone.status === 'paid' && (milestone.shareToken || receiptToken) && <span className="muted">{receiptOpenedLabel(opened, milestone)}</span>}
@@ -625,7 +745,7 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
         {milestone.status === 'paid' && receiptToken && (
           <ShareActions token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" />
         )}
-        {milestone.status !== 'paid' && !paying && !editingRetention && (
+        {milestone.status !== 'paid' && !paying && !editingRetention && !editingTrigger && (
           <div className="button-row">
             {onRequest && milestone.status === 'pending' && (
               <button type="button" className="button button--primary button--small" onClick={onRequest}>
@@ -635,6 +755,11 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onRete
             <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
               記錄收款
             </button>
+            {canTrigger && !milestone.trigger?.kind && (
+              <button type="button" className="button button--quiet button--small" onClick={() => setEditingTrigger(true)}>
+                設定請款時機
+              </button>
+            )}
             {onRetention && milestone.status === 'pending' && !milestone.retentionMonths && (
               <button type="button" className="button button--quiet button--small" onClick={() => setEditingRetention(true)}>
                 設為保留款
