@@ -8,6 +8,7 @@ import CrewNeighbors from './CrewNeighbors.tsx'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import DocumentList from './DocumentList.tsx'
+import PunchFixList from './PunchFixList.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
@@ -46,6 +47,9 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
           <h2>注意事項</h2>
           <p className="pre-wrap">{crew.note}</p>
         </div>
+      )}
+      {crew.punchItems && crew.punchItems.length > 0 && (
+        <PunchFixList token={token} items={crew.punchItems} crewName={crew.doneBy || crew.confirmedBy || crew.crewName} onUpdated={onUpdated} />
       )}
       <CrewWork trade={crew.trade} work={crew.work} />
       {crew.drawings.length > 0 ? (

@@ -73,6 +73,8 @@ import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
+import { punchDispatchInput, punchFixInput } from './inputs.ts'
+import type { PunchDispatch, PunchFixInput } from './types.ts'
 import { createQuoteInput } from './inputs.ts'
 import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
@@ -268,6 +270,8 @@ export const api = {
     request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
   deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
   acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
+  dispatchPunchTrade: (caseId: number, trade: string) =>
+    request<PunchDispatch>('POST', `/cases/${caseId}/punch-dispatch`, punchDispatchInput({ trade })),
   listMeetings: (caseId: number) => request<MeetingNote[]>('GET', `/cases/${caseId}/meetings`),
   createMeeting: (caseId: number, input: MeetingInput) => request<MeetingNote>('POST', `/cases/${caseId}/meetings`, meetingInput(input)),
   updateMeeting: (id: number, input: MeetingInput) => request<MeetingNote>('PUT', `/meetings/${id}`, meetingInput(input)),
@@ -346,6 +350,13 @@ export const api = {
     form.append('photo', file)
     return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/crew-photos`, form)
   },
+  uploadPunchFixPhoto: (token: string, itemId: number, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/punch-items/${itemId}/photos`, form)
+  },
+  reportPunchFix: (token: string, itemId: number, input: PunchFixInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/punch-items/${itemId}/fix`, punchFixInput(input)),
   reportCrewDone: (token: string, input: CrewDoneInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
   reportCrewLeftoverDone: (token: string, input: CrewLeftoverInput) =>

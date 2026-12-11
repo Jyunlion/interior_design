@@ -19,6 +19,7 @@ const verbs: Record<ActivityKind, string> = {
   client_request: '提出',
   transfer_reported: '回報已匯款',
   crew_statement_reply: '',
+  punch_fix_reported: '回報',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -35,6 +36,7 @@ const tabs: Record<ActivityKind, string> = {
   client_request: 'changes',
   transfer_reported: 'payments',
   crew_statement_reply: '',
+  punch_fix_reported: 'punch',
 }
 
 function activityPath(activity: Activity): string {
@@ -80,7 +82,7 @@ function RecentActivity() {
                 <span className={isWarning(activity) ? 'group__title text-danger' : 'group__title'}>
                   {[activity.by, verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
                 </span>
-                {activity.detail && <span className="muted">{activity.kind === 'crew_done' || activity.kind === 'crew_leftover_done' || activity.kind === 'client_request' ? '說明' : activity.kind === 'transfer_reported' ? '備註' : '原因'}：{activity.detail}</span>}
+                {activity.detail && <span className="muted">{activity.kind === 'crew_done' || activity.kind === 'crew_leftover_done' || activity.kind === 'punch_fix_reported' || activity.kind === 'client_request' ? '說明' : activity.kind === 'transfer_reported' ? '備註' : '原因'}：{activity.detail}</span>}
                 <span className="muted">
                   {activity.caseName}・{formatDateTime(activity.at)}
                 </span>

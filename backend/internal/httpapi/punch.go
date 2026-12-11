@@ -15,6 +15,7 @@ func (a *api) registerPunch(mux *http.ServeMux) {
 		"POST /api/punch-items/{id}/reopen":    a.reopenPunchItem,
 		"DELETE /api/punch-items/{id}":         a.deletePunchItem,
 		"POST /api/cases/{id}/acceptance-link": a.acceptanceLink,
+		"POST /api/cases/{id}/punch-dispatch":  a.dispatchPunchTrade,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

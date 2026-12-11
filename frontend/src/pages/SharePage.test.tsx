@@ -871,4 +871,48 @@ describe('SharePage', () => {
     expect(await screen.findByText(/林小姐 於/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /確認這/ })).not.toBeInTheDocument()
   })
+
+  it('lets a crew report a punch item fixed from a punch link', async () => {
+    const item = { id: 4, location: '客浴', description: '門關不緊', photoIds: [], fixReport: null, createdAt: '2026-12-01T00:00:00Z' }
+    const view: ShareView = { kind: 'punch', case: { name: '林宅', address: '台北市大安區', clientName: '' }, punch: { trade: '木作', crewName: '阿明', items: [item] } }
+    const reported: ShareView = {
+      ...view,
+      punch: { trade: '木作', crewName: '阿明', items: [{ ...item, fixReport: { by: '阿明', note: '鉸鏈調好了', at: '2026-12-10T02:00:00Z', photoIds: [] } }] },
+    }
+    const posted: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push({ url: String(input), body: JSON.parse(String(init.body)) })
+          return Promise.resolve(jsonResponse(reported))
+        }
+        return Promise.resolve(jsonResponse(view))
+      }),
+    )
+    renderShare()
+
+    expect(await screen.findByText('驗收缺失改善')).toBeInTheDocument()
+    expect(screen.getByText('還有 1 項要麻煩改善。', { exact: false })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '已改善' }))
+    const form = screen.getByRole('form', { name: '回報已改善' })
+    fireEvent.change(within(form).getByLabelText('說明（選填）'), { target: { value: ' 鉸鏈調好了 ' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送出改善回報' }))
+
+    expect(await screen.findByText('已回報，待設計師確認')).toBeInTheDocument()
+    expect(screen.getByText(/阿明 於 .* 回報已改善：鉸鏈調好了/)).toBeInTheDocument()
+    expect(posted).toEqual([{ url: '/api/share/abc/punch-items/4/fix', body: { name: '阿明', note: '鉸鏈調好了', photoIds: [] } }])
+  })
+
+  it('shows open punch items of the trade on the crew link', async () => {
+    const crew = { trade: '油漆', crewName: '李師傅', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] },
+      punchItems: [{ id: 6, location: '主臥', description: '天花板裂縫', photoIds: [3], fixReport: null, createdAt: '2026-12-01T00:00:00Z' }] }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    const section = await screen.findByRole('region', { name: '驗收缺失' })
+    expect(within(section).getByText('天花板裂縫')).toBeInTheDocument()
+    expect(within(section).getByRole('img', { name: '缺失照片' })).toHaveAttribute('src', expect.stringContaining('/api/share/abc/photos/3'))
+  })
 })

@@ -1,0 +1,152 @@
+import { useState, type FormEvent } from 'react'
+import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import type { SharePunchItem, ShareView } from '../../api/types.ts'
+import { formatDateTime } from '../../lib/format.ts'
+import ErrorText from '../ErrorText.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
+
+const maxPhotos = 3
+
+type Props = {
+  token: string
+  items: SharePunchItem[]
+  crewName: string
+  onUpdated: (view: ShareView) => void
+}
+
+function PunchFixList({ token, items, crewName, onUpdated }: Props) {
+  const waiting = items.filter((item) => !item.fixReport).length
+  return (
+    <section className="stack" aria-label="驗收缺失">
+      <h2>驗收缺失</h2>
+      {items.length === 0 ? (
+        <p className="muted">目前沒有要改善的缺失，謝謝您！</p>
+      ) : (
+        <p className="hint">
+          {waiting > 0 ? `還有 ${waiting} 項要麻煩改善。` : '都回報了，等設計師確認。'}
+          改好後在該項按「已改善」，拍照給設計師確認。
+        </p>
+      )}
+      <ul className="group">
+        {items.map((item) => (
+          <PunchFixRow key={item.id} token={token} item={item} crewName={crewName} onUpdated={onUpdated} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+type RowProps = { token: string; item: SharePunchItem; crewName: string; onUpdated: (view: ShareView) => void }
+
+function PunchFixRow({ token, item, crewName, onUpdated }: RowProps) {
+  const [open, setOpen] = useState(false)
+  const report = item.fixReport
+  return (
+    <li className="group__item punch-item">
+      <div className="row">
+        <span className="group__title">{item.location || '缺失'}</span>
+        <span className={`badge ${report ? 'badge--replied' : 'badge--warning'}`}>{report ? '已回報，待設計師確認' : '待改善'}</span>
+      </div>
+      <p className="pre-wrap punch-item__text">{item.description}</p>
+      <SharePhotos token={token} photoIds={item.photoIds} alt="缺失照片" />
+      {report && (
+        <div className="stack">
+          <p className="hint">
+            {report.by} 於 {formatDateTime(report.at)} 回報已改善{report.note && `：${report.note}`}
+          </p>
+          <SharePhotos token={token} photoIds={report.photoIds} alt="改善後照片" />
+        </div>
+      )}
+      {open ? (
+        <PunchFixForm token={token} item={item} crewName={report?.by || crewName} onCancel={() => setOpen(false)} onUpdated={onUpdated} />
+      ) : (
+        <button type="button" className={`button button--small no-print ${report ? 'button--quiet' : 'button--primary'}`} onClick={() => setOpen(true)}>
+          {report ? '重新回報' : '已改善'}
+        </button>
+      )}
+    </li>
+  )
+}
+
+function SharePhotos({ token, photoIds, alt }: { token: string; photoIds: number[]; alt: string }) {
+  if (photoIds.length === 0) {
+    return null
+  }
+  return (
+    <div className="photo-grid">
+      {photoIds.map((id) => (
+        <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+          <img src={thumbUrl(sharePhotoUrl(token, id))} alt={alt} loading="lazy" />
+        </a>
+      ))}
+    </div>
+  )
+}
+
+type FormProps = {
+  token: string
+  item: SharePunchItem
+  crewName: string
+  onCancel: () => void
+  onUpdated: (view: ShareView) => void
+}
+
+function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps) {
+  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const [note, setNote] = useState('')
+  const [name, setName] = useState(crewName)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [photosPending, setPhotosPending] = useState(0)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!name.trim()) {
+      setError('請輸入您的姓名')
+      return
+    }
+    setBusy(true)
+    try {
+      const view = await api.reportPunchFix(token, item.id, { name: name.trim(), note: note.trim(), photoIds })
+      setError('')
+      onUpdated(view)
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack no-print" onSubmit={handleSubmit} aria-label="回報已改善">
+      <PhotoUploader
+        onPendingChange={setPhotosPending}
+        upload={(file) => api.uploadPunchFixPhoto(token, item.id, file)}
+        srcFor={(id) => sharePhotoUrl(token, id)}
+        photoIds={photoIds}
+        onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
+        disabled={photoIds.length >= maxPhotos}
+        addLabel={`拍改善後的照片（最多 ${maxPhotos} 張）`}
+        alt="改善後照片"
+      />
+      <label className="field">
+        <span>說明（選填）</span>
+        <textarea className="input" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：已重新補土上漆" />
+      </label>
+      <label className="field">
+        <span>回報人姓名</span>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+      </label>
+      <ErrorText message={error} />
+      <div className="button-row">
+        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>
+          送出改善回報
+        </button>
+        <button type="button" className="button button--quiet" onClick={onCancel}>
+          取消
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export default PunchFixList

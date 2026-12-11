@@ -20,6 +20,7 @@ const (
 	ShareMeeting     ShareKind = "meeting"
 	ShareCrew        ShareKind = "crew"
 	ShareSettlement  ShareKind = "settlement"
+	SharePunch       ShareKind = "punch"
 
 	ShareCrewStatement ShareKind = "crew_statement"
 )
