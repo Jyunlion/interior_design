@@ -1,17 +1,19 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadPendingPhotos } from '../lib/pendingPhotos.ts'
 import PhotoUploader from './PhotoUploader.tsx'
 
 function jsonResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function Harness({ onPending }: { onPending: (pending: number) => void }) {
+function Harness({ onPending, persistKey }: { onPending: (pending: number) => void; persistKey?: string }) {
   const [ids, setIds] = useState<number[]>([])
   return (
     <>
-      <PhotoUploader caseId={7} photoIds={ids} onChange={setIds} onPendingChange={onPending} />
+      <PhotoUploader caseId={7} photoIds={ids} onChange={setIds} onPendingChange={onPending} persistKey={persistKey} />
       <output data-testid="ids">{ids.join(',')}</output>
     </>
   )
@@ -142,5 +144,56 @@ describe('PhotoUploader', () => {
     await flush()
     expect(fetchMock).toHaveBeenCalledTimes(5)
     expect(screen.getByTestId('ids')).toHaveTextContent('8')
+  })
+})
+
+describe('PhotoUploader with a persist key', () => {
+  beforeEach(() => {
+    vi.stubGlobal('indexedDB', new IDBFactory())
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('keeps a photo that has not uploaded yet and resumes it after the page reopens', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    const first = render(<Harness onPending={() => undefined} persistKey="siteLog:7" />)
+    choosePhoto()
+    await waitFor(() => expect(screen.getByText(/1 張照片已暫存在這支手機/)).toBeInTheDocument())
+    expect((await loadPendingPhotos('siteLog:7')).map((p) => p.name)).toEqual(['site.jpg'])
+    first.unmount()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
+
+    onLine.mockReturnValue(true)
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(201, { id: 31 }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Harness onPending={() => undefined} persistKey="siteLog:7" />)
+    await waitFor(() => expect(screen.getByTestId('ids')).toHaveTextContent('31'))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await waitFor(async () => expect(await loadPendingPhotos('siteLog:7')).toEqual([]))
+  })
+
+  it('forgets a kept photo the designer removes', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    render(<Harness onPending={() => undefined} persistKey="siteLog:7" />)
+    choosePhoto()
+    await waitFor(() => expect(screen.getByText(/已暫存在這支手機/)).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: '移除' }))
+    await waitFor(async () => expect(await loadPendingPhotos('siteLog:7')).toEqual([]))
+    expect(screen.queryByLabelText(/site\.jpg/)).not.toBeInTheDocument()
+  })
+
+  it('does not keep photos without a persist key', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    render(<Harness onPending={() => undefined} />)
+    choosePhoto()
+    await waitFor(() => expect(screen.getByText(/請先不要關閉頁面/)).toBeInTheDocument())
+    expect(await loadPendingPhotos('siteLog:7')).toEqual([])
   })
 })

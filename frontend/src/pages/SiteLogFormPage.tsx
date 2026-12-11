@@ -10,6 +10,7 @@ import PhrasePicker from '../components/PhrasePicker.tsx'
 import { readSiteLogDraft } from '../lib/drafts.ts'
 import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/localDrafts.ts'
+import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { appendPhrase } from '../lib/phrases.ts'
 import { addCrewReport, addTradeLine, crewLabel, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
 
@@ -29,10 +30,12 @@ function SiteLogFormPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
+  const [uploaderRound, setUploaderRound] = useState(0)
   const [schedule, setSchedule] = useState<CrewAssignment[]>([])
   const [loading, setLoading] = useState(logId !== null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const backTo = `/cases/${caseId}?tab=logs`
+  const photoScope = keepsLocalDraft ? `siteLog:${caseId}` : undefined
 
   useEffect(() => {
     api
@@ -75,6 +78,7 @@ function SiteLogFormPage() {
     setSummary('')
     setConcealedWork(false)
     setPhotoIds([])
+    void clearPendingPhotos(`siteLog:${caseId}`).then(() => setUploaderRound((round) => round + 1))
   }
 
   const crews = crewsOnDay(schedule, logDate)
@@ -96,6 +100,7 @@ function SiteLogFormPage() {
       } else {
         await api.createSiteLog(caseId, input)
         clearLocalSiteLog(caseId)
+        void clearPendingPhotos(`siteLog:${caseId}`)
       }
       navigate(backTo, { replace: true })
     } catch (failure) {
@@ -186,7 +191,7 @@ function SiteLogFormPage() {
             隱蔽工程（水電配管、防水等封板前）
           </label>
           <p className="hint">師傅在 LINE 傳來的照片，存到手機後從這裡加入。隱蔽工程封板後就看不到，一定要留照片。</p>
-          <PhotoUploader caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} />
+          <PhotoUploader key={uploaderRound} caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} persistKey={photoScope} />
           <ErrorText message={error} />
           {logId !== null &&
             (confirmingDelete ? (
