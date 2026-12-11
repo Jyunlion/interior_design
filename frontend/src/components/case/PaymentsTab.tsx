@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMilestone, Payments, Quote, TransferReport } from '../../api/types.ts'
+import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TransferReport } from '../../api/types.ts'
 import { billingReadyLabel, billingReadyMilestones, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type SplitPreset, splitByPercents, splitPresets, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { paymentBalanceText, paymentMessage, paymentShortfall, receiptMessage, transferReportSummary } from '../../lib/payments.ts'
+import { paymentBalanceText, paymentMessage, paymentMethodText, paymentMethods, paymentShortfall, receiptMessage, transferReportSummary } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -748,6 +748,8 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
   const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
   const [receiptNo, setReceiptNo] = useState(milestone.receiptNo)
+  const [method, setMethod] = useState<PaymentMethod>('transfer')
+  const [accountLast5, setAccountLast5] = useState('')
   const [editingReceipt, setEditingReceipt] = useState(false)
   const [receiptToken, setReceiptToken] = useState('')
   const [editingRetention, setEditingRetention] = useState(false)
@@ -763,17 +765,23 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
       onError('收款金額要是正整數')
       return
     }
+    const last5 = method === 'transfer' ? accountLast5 : ''
+    if (last5 !== '' && last5.length !== 5) {
+      onError('帳號末五碼要填 5 個數字，或留空')
+      return
+    }
+    const input = { paidAmount, paidOn, receiptNo: receiptNo.trim(), method, accountLast5: last5 }
     let paid: PaymentMilestone
     try {
-      paid = fromReport
-        ? await api.recordTransferReport(fromReport.id, paidAmount, paidOn, receiptNo.trim())
-        : await api.markPaid(milestone.id, paidAmount, paidOn, receiptNo.trim())
+      paid = fromReport ? await api.recordTransferReport(fromReport.id, input) : await api.markPaid(milestone.id, input)
     } catch (failure) {
       onError(errorMessage(failure))
       return
     }
     setPaying(false)
     setFromReport(null)
+    setMethod('transfer')
+    setAccountLast5('')
     setAmount(String(paymentShortfall(paid) || paid.amount))
     await openReceipt(paid)
     onChanged()
@@ -783,6 +791,8 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
     setFromReport(report)
     setAmount(String(report.amount))
     setPaidOn(report.transferredOn)
+    setMethod('transfer')
+    setAccountLast5(report.accountLast5)
     setPaying(true)
   }
 
@@ -791,6 +801,8 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
     setFromReport(null)
     setAmount(String(paymentShortfall(milestone) || milestone.amount))
     setPaidOn(todayInTaipei())
+    setMethod('transfer')
+    setAccountLast5('')
   }
 
   async function dismissReport(report: TransferReport) {
@@ -871,13 +883,13 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
           </span>
         </div>
         {balanceText && <span className={milestone.status === 'paid' ? 'muted' : 'text-warning'}>{balanceText}</span>}
-        {(payments.length > 1 || payments.some((payment) => payment.accountLast5)) && (
+        {(payments.length > 1 || payments.some((payment) => paymentMethodText(payment))) && (
           <ul className="payment-history" aria-label="收款紀錄">
             {payments.map((payment) => (
               <li key={payment.id} className="muted">
                 {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}
                 {payment.receiptNo && `（${payment.receiptNo}）`}
-                {payment.accountLast5 && `・末五碼 ${payment.accountLast5}`}
+                {paymentMethodText(payment) && `・${paymentMethodText(payment)}`}
               </li>
             ))}
           </ul>
@@ -1023,19 +1035,50 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         )}
         {paying && (
           <div className="stack">
-            {fromReport && <p className="hint">依業主回報填入，請對過存摺或網銀再確認。{fromReport.accountLast5 && `末五碼 ${fromReport.accountLast5} 會記在這筆收款旁。`}</p>}
+            {fromReport && <p className="hint">依業主回報填入，請對過存摺或網銀再確認。</p>}
             <div className="grid-2">
-              <input className="input" aria-label="收款金額" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
-              <input className="input" aria-label="收款日期" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+              <label className="field">
+                <span>金額</span>
+                <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>收款日</span>
+                <input className="input" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+              </label>
             </div>
-            <input
-              className="input"
-              aria-label="發票／收據號碼（選填）"
-              placeholder="發票／收據號碼（選填，之後也能補）"
-              maxLength={30}
-              value={receiptNo}
-              onChange={(e) => setReceiptNo(e.target.value)}
-            />
+            <fieldset className="field payment-method">
+              <legend>付款方式</legend>
+              <div className="chip-row">
+                {paymentMethods.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`chip-link${method === option.value ? ' chip-link--active' : ''}`}
+                    aria-pressed={method === option.value}
+                    onClick={() => setMethod(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {method === 'transfer' && (
+              <label className="field">
+                <span>帳號末五碼（選填）</span>
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="業主匯款帳號後 5 碼"
+                  value={accountLast5}
+                  onChange={(e) => setAccountLast5(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                />
+              </label>
+            )}
+            <label className="field">
+              <span>發票／收據號碼（選填）</span>
+              <input className="input" placeholder="之後也能補，例：AB-12345678" maxLength={30} value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} />
+            </label>
             <div className="button-row button-row--split">
               <button type="button" className="button button--secondary" onClick={cancelPaying}>
                 取消

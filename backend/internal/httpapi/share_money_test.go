@@ -62,11 +62,11 @@ func TestProgressShowsPaymentOverview(t *testing.T) {
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
 
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), markPaidRequest{PaidAmount: 200000, PaidOn: "2026-12-01", ReceiptNo: "AB-1"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), store.PaymentInput{PaidAmount: 200000, PaidOn: "2026-12-01", ReceiptNo: "AB-1"}, http.StatusOK, nil)
 	second := tc.requestPayment(ms[1].ID)
 	var survey, fee store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "丈量費", "amount": 3000}, http.StatusCreated, &survey)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", survey.ID), markPaidRequest{PaidAmount: 3000, PaidOn: "2026-11-20"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", survey.ID), store.PaymentInput{PaidAmount: 3000, PaidOn: "2026-11-20"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 60000}, http.StatusCreated, &fee)
 	fee = tc.requestPayment(fee.ID)
 

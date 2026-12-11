@@ -55,7 +55,7 @@ func TestReceiptOpenRightAfterPaymentIsRecordedDespiteRecentOpen(t *testing.T) {
 	client.do(http.MethodGet, "/api/share/"+requested.ShareToken, nil, http.StatusOK, nil)
 	*tc.clock = tc.clock.Add(2 * time.Minute)
 	recordedAt := *tc.clock
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first), markPaidRequest{PaidAmount: 300000, PaidOn: "2026-12-02"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-12-02"}, http.StatusOK, nil)
 
 	*tc.clock = tc.clock.Add(3 * time.Minute)
 	receiptOpen := *tc.clock

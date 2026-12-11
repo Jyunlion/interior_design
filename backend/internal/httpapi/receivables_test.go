@@ -16,12 +16,12 @@ func TestReceivablesOverview(t *testing.T) {
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
 	caseID := tc.caseWithConfirmedQuote(1000000)
 	ms := tc.setMilestones(caseID, 300000, 400000, 300000)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), markPaidRequest{PaidAmount: 300000, PaidOn: "2026-11-28"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-11-28"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", ms[1].ID), nil, http.StatusOK, nil)
 
 	other := tc.caseWithConfirmedQuote(200000)
 	otherMs := tc.setMilestones(other, 200000)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", otherMs[0].ID), markPaidRequest{PaidAmount: 150000, PaidOn: "2026-12-15"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", otherMs[0].ID), store.PaymentInput{PaidAmount: 150000, PaidOn: "2026-12-15"}, http.StatusOK, nil)
 
 	expensePath := fmt.Sprintf("/api/cases/%d/expenses", caseID)
 	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "阿明", Amount: 80000, Paid: true, PaidOn: "2026-11-30"}, http.StatusCreated, nil)

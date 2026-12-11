@@ -7,6 +7,7 @@ import type { CareGuideInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import type { TransferReportInput } from './types.ts'
 import type { CreateQuoteInput } from './types.ts'
+import type { PaymentInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
@@ -40,3 +41,4 @@ export const crewLeftoverInput = only<CrewLeftoverInput>({ name: true, note: tru
 export const crewUnfinishedResolveInput = only<CrewUnfinishedResolveInput>({ itemKeys: true })
 export const transferReportInput = only<TransferReportInput>({ amount: true, transferredOn: true, accountLast5: true, note: true })
 export const createQuoteInput = only<CreateQuoteInput>({ copyFromQuoteId: true, includeApprovedChanges: true })
+export const paymentInput = only<PaymentInput>({ paidAmount: true, paidOn: true, receiptNo: true, method: true, accountLast5: true })

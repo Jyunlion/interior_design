@@ -282,7 +282,7 @@ func TestChangeOrdersPaymentsAndProgress(t *testing.T) {
 	if withSummary.Summary.OverduePaymentsCount != 1 {
 		t.Fatalf("overdue count = %d", withSummary.Summary.OverduePaymentsCount)
 	}
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first.ID), markPaidRequest{PaidAmount: 224000, PaidOn: "2026-12-09"}, http.StatusOK, &milestone)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first.ID), store.PaymentInput{PaidAmount: 224000, PaidOn: "2026-12-09"}, http.StatusOK, &milestone)
 	if milestone.Status != "paid" {
 		t.Fatalf("status = %s", milestone.Status)
 	}

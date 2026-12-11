@@ -6,6 +6,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { paymentMethodText } from '../lib/payments.ts'
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -177,7 +178,10 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                   {c.advance && <span className="report-table__sub">代墊款收回</span>}
                   {c.clientName && <span className="report-table__sub">{c.clientName}</span>}
                 </td>
-                <td className="report-table__receipt">{c.receiptNo || <span className="muted">未填</span>}</td>
+                <td className="report-table__receipt">
+                  {c.receiptNo || <span className="muted">未填</span>}
+                  {paymentMethodText(c) && <span className="report-table__sub">{paymentMethodText(c)}</span>}
+                </td>
                 <td className="num">
                   <Amount value={c.paidAmount} />
                 </td>

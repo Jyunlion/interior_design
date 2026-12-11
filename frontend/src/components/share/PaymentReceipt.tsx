@@ -1,13 +1,15 @@
 import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
 import { amountInChinese } from '../../lib/chineseAmount.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
-import { latestPayment, paymentLabel } from '../../lib/payments.ts'
+import { latestPayment, paymentLabel, paymentMethodText } from '../../lib/payments.ts'
 
 type Props = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio }
 
 function PaymentReceipt({ payment, caseInfo, studio }: Props) {
   const payments = payment.payments ?? []
-  const paidOn = latestPayment(payment)?.paidOn ?? payment.paidAt
+  const latest = latestPayment(payment)
+  const paidOn = latest?.paidOn ?? payment.paidAt
+  const method = payments.length === 1 && latest ? paymentMethodText(latest) : ''
   return (
     <section className="card stack receipt" aria-label="收款收據">
       <h2 className="receipt__title">收款收據</h2>
@@ -17,11 +19,13 @@ function PaymentReceipt({ payment, caseInfo, studio }: Props) {
       <p className="receipt__amount">新臺幣 {amountInChinese(payment.paidAmount)}</p>
       <p className="muted">（{formatMoney(payment.paidAmount)}）</p>
       <p>收款日期 {formatDate(paidOn)}</p>
+      {method && <p>付款方式 {method}</p>}
       {payments.length > 1 && (
         <ul className="payment-history" aria-label="分次收款">
           {payments.map((entry) => (
             <li key={entry.id}>
               {formatDate(entry.paidOn)} 收 {formatMoney(entry.amount)}
+              {paymentMethodText(entry) && `・${paymentMethodText(entry)}`}
               {entry.receiptNo && `（發票／收據 ${entry.receiptNo}）`}
             </li>
           ))}

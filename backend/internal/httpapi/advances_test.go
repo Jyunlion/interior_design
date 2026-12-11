@@ -109,7 +109,7 @@ func TestAdvancesAreBilledSeparatelyAndExcludedFromCosts(t *testing.T) {
 		}
 	}
 
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", advance.ID), markPaidRequest{PaidAmount: 50000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", advance.ID), store.PaymentInput{PaidAmount: 50000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/payments/%d", advance.ID), nil, http.StatusConflict, nil)
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true, Reimbursable: true})
 

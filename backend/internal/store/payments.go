@@ -53,7 +53,34 @@ type MilestonePayment struct {
 	Amount    int64  `json:"amount"`
 	ReceiptNo string `json:"receiptNo"`
 
-	AccountLast5 string `json:"accountLast5,omitempty"`
+	Method       PaymentMethod `json:"method"`
+	AccountLast5 string        `json:"accountLast5,omitempty"`
+}
+
+type PaymentMethod string
+
+const (
+	PaymentMethodUnrecorded PaymentMethod = ""
+	PaymentMethodTransfer   PaymentMethod = "transfer"
+	PaymentMethodCash       PaymentMethod = "cash"
+	PaymentMethodCheck      PaymentMethod = "check"
+	PaymentMethodOther      PaymentMethod = "other"
+)
+
+func (m PaymentMethod) valid() bool {
+	switch m {
+	case PaymentMethodUnrecorded, PaymentMethodTransfer, PaymentMethodCash, PaymentMethodCheck, PaymentMethodOther:
+		return true
+	}
+	return false
+}
+
+type PaymentInput struct {
+	PaidAmount   int64         `json:"paidAmount"`
+	PaidOn       string        `json:"paidOn"`
+	ReceiptNo    string        `json:"receiptNo"`
+	Method       PaymentMethod `json:"method"`
+	AccountLast5 string        `json:"accountLast5"`
 }
 
 type RetentionInput struct {
@@ -437,8 +464,8 @@ func (s *Store) SetReceiptNo(ctx context.Context, id int64, receiptNo string) (P
 	return s.GetPayment(ctx, id)
 }
 
-func (s *Store) MarkPaid(ctx context.Context, id int64, paidAmount int64, paidOn string, receiptNo string) (PaymentMilestone, error) {
-	payment, err := newPaymentRecord(paidAmount, paidOn, receiptNo)
+func (s *Store) MarkPaid(ctx context.Context, id int64, input PaymentInput) (PaymentMilestone, error) {
+	payment, err := newPaymentRecord(input)
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
@@ -455,24 +482,36 @@ func (s *Store) MarkPaid(ctx context.Context, id int64, paidAmount int64, paidOn
 }
 
 type paymentRecord struct {
-	amount    int64
-	paidAt    string
-	receiptNo string
+	amount       int64
+	paidAt       string
+	receiptNo    string
+	method       PaymentMethod
+	accountLast5 string
 }
 
-func newPaymentRecord(paidAmount int64, paidOn string, receiptNo string) (paymentRecord, error) {
-	receiptNo, err := normalizeReceiptNo(receiptNo)
+func newPaymentRecord(input PaymentInput) (paymentRecord, error) {
+	receiptNo, err := normalizeReceiptNo(input.ReceiptNo)
 	if err != nil {
 		return paymentRecord{}, err
 	}
-	paidDate, err := time.Parse(logDateLayout, paidOn)
+	paidDate, err := time.Parse(logDateLayout, input.PaidOn)
 	if err != nil {
 		return paymentRecord{}, fmt.Errorf("%w: paid date must be YYYY-MM-DD", ErrInvalid)
 	}
-	if paidAmount <= 0 {
+	if input.PaidAmount <= 0 {
 		return paymentRecord{}, fmt.Errorf("%w: paid amount must be positive", ErrInvalid)
 	}
-	return paymentRecord{amount: paidAmount, paidAt: formatTime(paidDate), receiptNo: receiptNo}, nil
+	if !input.Method.valid() {
+		return paymentRecord{}, fmt.Errorf("%w: unknown payment method", ErrInvalid)
+	}
+	last5 := strings.TrimSpace(input.AccountLast5)
+	if last5 != "" && input.Method != PaymentMethodTransfer {
+		return paymentRecord{}, fmt.Errorf("%w: account last 5 digits only apply to transfers", ErrInvalid)
+	}
+	if last5 != "" && !isFiveDigits(last5) {
+		return paymentRecord{}, fmt.Errorf("%w: account last 5 digits must be 5 digits", ErrInvalid)
+	}
+	return paymentRecord{amount: input.PaidAmount, paidAt: formatTime(paidDate), receiptNo: receiptNo, method: input.Method, accountLast5: last5}, nil
 }
 
 func (s *Store) recordPayment(ctx context.Context, tx *Tx, id int64, payment paymentRecord) (int64, error) {
@@ -486,8 +525,8 @@ func (s *Store) recordPayment(ctx context.Context, tx *Tx, id int64, payment pay
 	now := s.timestamp()
 	var paymentID int64
 	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO milestone_payments (milestone_id, paid_at, amount, receipt_no, recorded_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-		id, payment.paidAt, payment.amount, payment.receiptNo, now).Scan(&paymentID); err != nil {
+		`INSERT INTO milestone_payments (milestone_id, paid_at, amount, receipt_no, recorded_at, method, account_last5) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		id, payment.paidAt, payment.amount, payment.receiptNo, now, payment.method, payment.accountLast5).Scan(&paymentID); err != nil {
 		return 0, fmt.Errorf("record payment: %w", err)
 	}
 	closedAt := sql.NullString{}
@@ -553,8 +592,7 @@ func lockPaymentProgress(ctx context.Context, tx *Tx, id int64) (paymentProgress
 
 func listMilestonePayments(ctx context.Context, db *DB, filter string, arg any) (map[int64][]MilestonePayment, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT p.milestone_id, p.id, p.paid_at, p.amount, p.receipt_no,
-		        COALESCE((SELECT r.account_last5 FROM payment_transfer_reports r WHERE r.payment_id = p.id ORDER BY r.id LIMIT 1), '')
+		`SELECT p.milestone_id, p.id, p.paid_at, p.amount, p.receipt_no, p.method, p.account_last5
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
 		 WHERE `+filter+` ORDER BY p.paid_at, p.id`, arg)
 	if err != nil {
@@ -566,7 +604,7 @@ func listMilestonePayments(ctx context.Context, db *DB, filter string, arg any) 
 		var milestoneID int64
 		var payment MilestonePayment
 		var paidAt sql.NullString
-		if err := rows.Scan(&milestoneID, &payment.ID, &paidAt, &payment.Amount, &payment.ReceiptNo, &payment.AccountLast5); err != nil {
+		if err := rows.Scan(&milestoneID, &payment.ID, &paidAt, &payment.Amount, &payment.ReceiptNo, &payment.Method, &payment.AccountLast5); err != nil {
 			return nil, fmt.Errorf("scan milestone payment: %w", err)
 		}
 		payment.PaidOn = taipeiDate(parseTime(paidAt))

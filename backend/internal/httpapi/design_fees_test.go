@@ -24,7 +24,7 @@ func TestDesignFeesBillSeparatelyFromConstruction(t *testing.T) {
 	if measuring.ShareToken == "" {
 		t.Fatalf("design fee request has no link: %+v", measuring)
 	}
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", measuring.ID), markPaidRequest{PaidAmount: 3000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", measuring.ID), store.PaymentInput{PaidAmount: 3000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/payments/%d", measuring.ID), nil, http.StatusConflict, nil)
 
 	var payments paymentsResponse

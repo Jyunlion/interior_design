@@ -119,8 +119,8 @@ func TestProgressListsClientTodos(t *testing.T) {
 	}
 
 	client.do(http.MethodPost, "/api/share/"+order.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), markPaidRequest{PaidAmount: 300000, PaidOn: "2026-12-09"}, http.StatusOK, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", fee.ID), markPaidRequest{PaidAmount: 60000, PaidOn: "2026-12-09"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-12-09"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", fee.ID), store.PaymentInput{PaidAmount: 60000, PaidOn: "2026-12-09"}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+selectionsLink.Token+"/confirm", map[string]any{"name": "業主", "choices": []int64{tile.ID}}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+note.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 	signature, _ := signaturePNG(t)

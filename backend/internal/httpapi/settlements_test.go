@@ -48,13 +48,13 @@ func TestSettlementTotalsAndConfirmation(t *testing.T) {
 	tc.login()
 	caseID := tc.discountedCase()
 	milestones := tc.setMilestones(caseID, 200000, 275000, 25000)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), markPaidRequest{PaidAmount: 200000, PaidOn: "2026-11-02", ReceiptNo: "AB-1"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), store.PaymentInput{PaidAmount: 200000, PaidOn: "2026-11-02", ReceiptNo: "AB-1"}, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/payments/%d/retention", milestones[2].ID), map[string]int{"retentionMonths": 12}, http.StatusOK, nil)
 	tc.approvedChangeOrder(caseID, "追加層板", 1000, 30000)
 	tc.approvedChangeOrder(caseID, "取消壁紙", -1000, 12000)
 	var fee store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 60000}, http.StatusCreated, &fee)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", fee.ID), markPaidRequest{PaidAmount: 60000, PaidOn: "2026-10-01"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", fee.ID), store.PaymentInput{PaidAmount: 60000, PaidOn: "2026-10-01"}, http.StatusOK, nil)
 	retention := tc.milestones(caseID)[2].Amount
 
 	path := fmt.Sprintf("/api/cases/%d/settlement", caseID)
@@ -97,7 +97,7 @@ func TestSettlementTotalsAndConfirmation(t *testing.T) {
 		t.Fatalf("share view: %s", raw)
 	}
 
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[1].ID), markPaidRequest{PaidAmount: 305000, PaidOn: "2026-11-28"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[1].ID), store.PaymentInput{PaidAmount: 305000, PaidOn: "2026-11-28"}, http.StatusOK, nil)
 	if latest := tc.settlementOverview(caseID).Latest; latest == nil || !latest.Changed || latest.ConfirmedAt != nil {
 		t.Fatalf("payment after issuing should mark the settlement changed: %+v", latest)
 	}

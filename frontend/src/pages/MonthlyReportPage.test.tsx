@@ -28,7 +28,7 @@ const report: MonthlyReport = {
   overdue: 400000,
   retentionDue: 50000,
   collections: [
-    { milestoneId: 1, caseId: 1, caseName: '王宅', clientName: '王先生', name: '第 1 期', paidOn: '2026-11-30', paidAmount: 300000, receiptNo: 'AB-11111111' },
+    { milestoneId: 1, caseId: 1, caseName: '王宅', clientName: '王先生', name: '第 1 期', paidOn: '2026-11-30', paidAmount: 300000, receiptNo: 'AB-11111111', method: 'transfer', accountLast5: '54321' },
   ],
   expenses: [{ expenseId: 1, caseId: 1, caseName: '王宅', spentOn: '2026-10-28', paidOn: '2026-11-03', payee: '阿明', trade: '水電', amount: 80000, paid: true }],
   unpaidExpenses: [
@@ -85,6 +85,7 @@ describe('MonthlyReportPage', () => {
     expect(within(summary).getByText('NT$ 220,000')).toBeInTheDocument()
     expect(within(summary).getByText(/其中逾期/)).toBeInTheDocument()
     expect(within(screen.getByLabelText('收款明細')).getByText('AB-11111111')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('收款明細')).getByText('匯款（末五碼 54321）')).toBeInTheDocument()
     const paid = within(screen.getByLabelText('支出明細'))
     expect(paid.getByText('11/3')).toBeInTheDocument()
     expect(paid.getByText('支出日 10/28')).toBeInTheDocument()

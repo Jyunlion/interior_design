@@ -2697,3 +2697,14 @@ html {
   border-radius: var(--radius-control);
   background: var(--tape-soft);
 }
+
+.payment-method {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.payment-method legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
