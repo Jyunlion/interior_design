@@ -70,6 +70,8 @@ import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
 import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
+import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
+import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -291,6 +293,8 @@ export const api = {
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
   resolveCrewReschedule: (id: number, accept: boolean) =>
     request<CrewAssignment>('POST', `/schedule/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
+  resolveCrewUnfinished: (id: number, input: CrewUnfinishedResolveInput) =>
+    request<CrewAssignment>('POST', `/schedule/${id}/unfinished/resolve`, crewUnfinishedResolveInput(input)),
   listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
   listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),
   createTodo: (caseId: number, input: TodoInput) => request<Todo>('POST', `/cases/${caseId}/todos`, todoInput(input)),
@@ -318,6 +322,8 @@ export const api = {
   },
   reportCrewDone: (token: string, input: CrewDoneInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
+  reportCrewLeftoverDone: (token: string, input: CrewLeftoverInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/leftover-done`, crewLeftoverInput(input)),
   requestCrewReschedule: (token: string, input: CrewRescheduleInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reschedule`, crewRescheduleInput(input)),
   reportRepair: (token: string, input: RepairInput) =>

@@ -154,6 +154,9 @@ var messages = map[string]string{
 	"proposed dates are unchanged":                            "新日期和原本一樣，可以直接按「確認可以進場」",
 	"no reschedule request":                                   "師傅沒有提出改期，或已經處理過了",
 	"crew work items changed":                                 "施工項目剛有更新，請重新整理頁面再回報完工",
+	"crew has not reported done":                              "還沒回報完工，請先回報完工",
+	"unfinished items changed":                                "未完成項目剛有更新，請重新整理頁面再試一次",
+	"choose finished items":                                   "請勾選已經補完的項目",
 
 	"retention months must be between 1 and 24":                   "保留款請設定驗收後 1 到 24 個月",
 	"only construction milestones can be held as retention":       "只有工程款可以設成保留款",

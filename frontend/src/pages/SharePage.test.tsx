@@ -500,6 +500,43 @@ describe('SharePage', () => {
     expect(bodies[0]).toEqual({ name: '阿明', note: '', photoIds: [], unfinishedItemKeys: ['quote:3:1', 'change_order:9:0'] })
   })
 
+  it('lets the crew report leftover items done later', async () => {
+    const unfinished = [
+      { key: 'quote:3:1', name: '浴室排水', changeOrderNumber: 0 },
+      { key: 'change_order:9:0', name: '廚房加迴路', changeOrderNumber: 2 },
+    ]
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明', doneAt: '2026-12-16T09:00:00Z', doneBy: '阿明', doneNote: '', unfinished, photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [] } }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+    const finished: ShareView = { ...view, crew: { ...crew, unfinished: [] } }
+    const posted: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push({ url: String(input), body: JSON.parse(String(init.body)) })
+          return Promise.resolve(jsonResponse(finished))
+        }
+        return Promise.resolve(jsonResponse(view))
+      }),
+    )
+    renderShare()
+
+    fireEvent.click(await screen.findByRole('button', { name: '補完回報' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出補完回報' }))
+    expect(await screen.findByText('請勾選已經補完的項目')).toBeInTheDocument()
+    expect(posted).toHaveLength(0)
+
+    const form = screen.getByRole('form', { name: '補完回報' })
+    fireEvent.click(within(form).getByLabelText('浴室排水'))
+    fireEvent.click(within(form).getByLabelText('廚房加迴路（變更單 #2）'))
+    fireEvent.change(within(form).getByLabelText('說明（選填）'), { target: { value: ' 都補好了 ' } })
+    fireEvent.click(screen.getByRole('button', { name: '送出補完回報' }))
+
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: '完工回報' })).toBeNull())
+    expect(screen.queryByRole('button', { name: '補完回報' })).toBeNull()
+    expect(posted).toEqual([{ url: '/api/share/abc/leftover-done', body: { name: '阿明', note: '都補好了', photoIds: [], itemKeys: ['quote:3:1', 'change_order:9:0'] } }])
+  })
+
   it('opens the latest version of a shared drawing', async () => {
     const view: ShareView = { kind: 'document', case: sentView.case, document: { id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true } }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))

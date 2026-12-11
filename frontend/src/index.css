@@ -2543,6 +2543,13 @@ html {
   font-weight: 600;
 }
 
+.unfinished-work__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .unit-picks {
   display: flex;
   gap: 8px;

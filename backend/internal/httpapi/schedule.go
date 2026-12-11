@@ -17,6 +17,7 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"POST /api/schedule/{id}/link":               a.crewAssignmentLink,
 		"POST /api/schedule/{id}/reschedule/accept":  a.resolveCrewReschedule(true),
 		"POST /api/schedule/{id}/reschedule/dismiss": a.resolveCrewReschedule(false),
+		"POST /api/schedule/{id}/unfinished/resolve": a.resolveCrewUnfinished,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -117,4 +118,17 @@ func (a *api) resolveCrewReschedule(accept bool) http.HandlerFunc {
 		assignment, err := a.store.ResolveCrewReschedule(r.Context(), id, accept)
 		respond(w, http.StatusOK, assignment, err)
 	}
+}
+
+func (a *api) resolveCrewUnfinished(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewUnfinishedResolveInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	assignment, err := a.store.ResolveCrewUnfinished(r.Context(), id, input)
+	respond(w, http.StatusOK, assignment, err)
 }
