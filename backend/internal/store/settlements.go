@@ -1,0 +1,330 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type SettlementRecord struct {
+	ID          int64             `json:"id"`
+	CaseID      int64             `json:"caseId"`
+	Version     int64             `json:"version"`
+	Settlement  domain.Settlement `json:"settlement"`
+	IssuedAt    time.Time         `json:"issuedAt"`
+	ConfirmedAt *time.Time        `json:"confirmedAt"`
+	ConfirmedBy string            `json:"confirmedBy"`
+	Signed      bool              `json:"signed"`
+	Superseded  bool              `json:"superseded"`
+	Changed     bool              `json:"changed"`
+	ShareToken  string            `json:"shareToken"`
+}
+
+type SettlementOverview struct {
+	Ready   bool              `json:"ready"`
+	Current domain.Settlement `json:"current"`
+	Latest  *SettlementRecord `json:"latest"`
+}
+
+type rowQueryer interface {
+	queryer
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+var settlementColumns = `id, case_id, version, snapshot, issued_at, confirmed_at, confirmed_by, ` + signedExpr(SignSettlement, "settlements") +
+	`, EXISTS (SELECT 1 FROM settlements newer WHERE newer.case_id = settlements.case_id AND newer.version > settlements.version)`
+
+func computeSettlement(ctx context.Context, q rowQueryer, caseID int64) (domain.Settlement, bool, error) {
+	var quote domain.SettlementQuote
+	err := q.QueryRowContext(ctx,
+		`SELECT version, total, discount FROM quotes WHERE case_id = ? AND status = ? ORDER BY version DESC LIMIT 1`, caseID, QuoteConfirmed).
+		Scan(&quote.Version, &quote.Total, &quote.Discount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.NewSettlement(quote, nil, nil, nil), false, nil
+	}
+	if err != nil {
+		return domain.Settlement{}, false, fmt.Errorf("load settlement quote: %w", err)
+	}
+	quote.Subtotal = quote.Total + quote.Discount
+	changes, err := settlementChanges(ctx, q, caseID)
+	if err != nil {
+		return domain.Settlement{}, false, err
+	}
+	milestones, designFees, err := settlementPayments(ctx, q, caseID)
+	if err != nil {
+		return domain.Settlement{}, false, err
+	}
+	return domain.NewSettlement(quote, changes, milestones, designFees), true, nil
+}
+
+func settlementChanges(ctx context.Context, q queryer, caseID int64) ([]domain.SettlementChange, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT number, title, total, decided_at FROM change_orders WHERE case_id = ? AND status = ? ORDER BY number`, caseID, ChangeOrderApproved)
+	if err != nil {
+		return nil, fmt.Errorf("list settlement changes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	changes := []domain.SettlementChange{}
+	for rows.Next() {
+		var change domain.SettlementChange
+		var decidedAt sql.NullString
+		if err := rows.Scan(&change.Number, &change.Title, &change.Total, &decidedAt); err != nil {
+			return nil, fmt.Errorf("scan settlement change: %w", err)
+		}
+		change.DecidedOn = taipeiDate(parseTime(decidedAt))
+		changes = append(changes, change)
+	}
+	return changes, rows.Err()
+}
+
+func settlementPayments(ctx context.Context, q queryer, caseID int64) ([]domain.SettlementPayment, []domain.SettlementPayment, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT kind, name, amount, paid_amount, paid_at, receipt_no, retention_months FROM payment_milestones WHERE case_id = ? ORDER BY position, id`, caseID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("list settlement payments: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var milestones, designFees []domain.SettlementPayment
+	for rows.Next() {
+		var payment domain.SettlementPayment
+		var kind MilestoneKind
+		var paidAt sql.NullString
+		if err := rows.Scan(&kind, &payment.Name, &payment.Amount, &payment.PaidAmount, &paidAt, &payment.ReceiptNo, &payment.RetentionMonths); err != nil {
+			return nil, nil, fmt.Errorf("scan settlement payment: %w", err)
+		}
+		payment.PaidOn = taipeiDate(parseTime(paidAt))
+		if kind == MilestoneDesign {
+			payment.RetentionMonths = 0
+			designFees = append(designFees, payment)
+		} else {
+			milestones = append(milestones, payment)
+		}
+	}
+	return milestones, designFees, rows.Err()
+}
+
+func taipeiDate(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.In(domain.Taipei).Format(time.DateOnly)
+}
+
+func settlementJSON(settlement domain.Settlement) (string, error) {
+	encoded, err := json.Marshal(settlement)
+	if err != nil {
+		return "", fmt.Errorf("encode settlement: %w", err)
+	}
+	return string(encoded), nil
+}
+
+func decodeSettlement(snapshot string) (domain.Settlement, error) {
+	var settlement domain.Settlement
+	if err := json.Unmarshal([]byte(snapshot), &settlement); err != nil {
+		return domain.Settlement{}, fmt.Errorf("decode settlement: %w", err)
+	}
+	return settlement, nil
+}
+
+func sameSettlement(snapshot string, current domain.Settlement) (bool, error) {
+	stored, err := decodeSettlement(snapshot)
+	if err != nil {
+		return false, err
+	}
+	a, err := settlementJSON(stored)
+	if err != nil {
+		return false, err
+	}
+	b, err := settlementJSON(current)
+	if err != nil {
+		return false, err
+	}
+	return a == b, nil
+}
+
+func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOverview, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return SettlementOverview{}, err
+	}
+	current, ready, err := computeSettlement(ctx, s.db, caseID)
+	if err != nil {
+		return SettlementOverview{}, err
+	}
+	overview := SettlementOverview{Ready: ready, Current: current}
+	var latestID int64
+	err = s.db.QueryRowContext(ctx, `SELECT id FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1`, caseID).Scan(&latestID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return overview, nil
+	}
+	if err != nil {
+		return SettlementOverview{}, fmt.Errorf("find latest settlement: %w", err)
+	}
+	latest, err := s.GetSettlement(ctx, latestID)
+	if err != nil {
+		return SettlementOverview{}, err
+	}
+	overview.Latest = &latest
+	return overview, nil
+}
+
+func (s *Store) GetSettlement(ctx context.Context, id int64) (SettlementRecord, error) {
+	var record SettlementRecord
+	var snapshot, issuedAt string
+	var confirmedAt sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT `+settlementColumns+` FROM settlements WHERE id = ?`, id).
+		Scan(&record.ID, &record.CaseID, &record.Version, &snapshot, &issuedAt, &confirmedAt, &record.ConfirmedBy, &record.Signed, &record.Superseded)
+	if err != nil {
+		return SettlementRecord{}, notFoundIfNoRows(err)
+	}
+	record.IssuedAt = mustParseTime(issuedAt)
+	record.ConfirmedAt = parseTime(confirmedAt)
+	if record.Settlement, err = decodeSettlement(snapshot); err != nil {
+		return SettlementRecord{}, err
+	}
+	current, _, err := computeSettlement(ctx, s.db, record.CaseID)
+	if err != nil {
+		return SettlementRecord{}, err
+	}
+	same, err := sameSettlement(snapshot, current)
+	if err != nil {
+		return SettlementRecord{}, err
+	}
+	record.Changed = !same
+	record.ShareToken = activeShareToken(ctx, s.db, ShareSettlement, id)
+	return record, nil
+}
+
+type latestSettlement struct {
+	id        int64
+	version   int64
+	snapshot  string
+	confirmed bool
+}
+
+func findLatestSettlement(ctx context.Context, tx *Tx, caseID int64) (*latestSettlement, error) {
+	var latest latestSettlement
+	err := tx.QueryRowContext(ctx,
+		`SELECT id, version, snapshot, confirmed_at IS NOT NULL FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1 FOR UPDATE`, caseID).
+		Scan(&latest.id, &latest.version, &latest.snapshot, &latest.confirmed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find latest settlement: %w", err)
+	}
+	return &latest, nil
+}
+
+func (s *Store) IssueSettlement(ctx context.Context, caseID int64) (SettlementRecord, error) {
+	var id int64
+	err := s.inTx(ctx, func(tx *Tx) error {
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&caseID); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		current, ready, err := computeSettlement(ctx, tx, caseID)
+		if err != nil {
+			return err
+		}
+		if !ready {
+			return fmt.Errorf("%w: settlement needs a confirmed quote", ErrWrongState)
+		}
+		snapshot, err := settlementJSON(current)
+		if err != nil {
+			return err
+		}
+		now := s.timestamp()
+		id, err = issueSettlementVersion(ctx, tx, caseID, snapshot, current, now)
+		if err != nil {
+			return err
+		}
+		_, err = ensureShareLink(ctx, tx, caseID, ShareSettlement, id, now)
+		return err
+	})
+	if err != nil {
+		return SettlementRecord{}, err
+	}
+	return s.GetSettlement(ctx, id)
+}
+
+func issueSettlementVersion(ctx context.Context, tx *Tx, caseID int64, snapshot string, current domain.Settlement, now string) (int64, error) {
+	latest, err := findLatestSettlement(ctx, tx, caseID)
+	if err != nil {
+		return 0, err
+	}
+	version := int64(1)
+	if latest != nil {
+		same, err := sameSettlement(latest.snapshot, current)
+		if err != nil {
+			return 0, err
+		}
+		if same {
+			return latest.id, nil
+		}
+		if !latest.confirmed {
+			_, err := tx.ExecContext(ctx, `UPDATE settlements SET snapshot = ?, issued_at = ? WHERE id = ?`, snapshot, now, latest.id)
+			if err != nil {
+				return 0, fmt.Errorf("refresh settlement: %w", err)
+			}
+			return latest.id, nil
+		}
+		version = latest.version + 1
+	}
+	var id int64
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO settlements (case_id, version, snapshot, issued_at) VALUES (?, ?, ?, ?) RETURNING id`, caseID, version, snapshot, now).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert settlement: %w", err)
+	}
+	return id, nil
+}
+
+func (s *Store) ConfirmSettlement(ctx context.Context, id int64, by Requester) error {
+	name := strings.TrimSpace(by.Name)
+	if name == "" {
+		return fmt.Errorf("%w: name is required", ErrInvalid)
+	}
+	if err := validateSignature(by.Signature); err != nil {
+		return err
+	}
+	return s.inTx(ctx, func(tx *Tx) error {
+		var caseID int64
+		var snapshot string
+		var confirmed bool
+		err := tx.QueryRowContext(ctx, `SELECT case_id, snapshot, confirmed_at IS NOT NULL FROM settlements WHERE id = ? FOR UPDATE`, id).
+			Scan(&caseID, &snapshot, &confirmed)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if confirmed {
+			return fmt.Errorf("%w: settlement is already confirmed", ErrWrongState)
+		}
+		current, _, err := computeSettlement(ctx, tx, caseID)
+		if err != nil {
+			return err
+		}
+		same, err := sameSettlement(snapshot, current)
+		if err != nil {
+			return err
+		}
+		if !same {
+			return fmt.Errorf("%w: settlement has changed since it was sent", ErrWrongState)
+		}
+		now := s.timestamp()
+		_, err = tx.ExecContext(ctx,
+			`UPDATE settlements SET confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,
+			now, name, by.IP, by.UserAgent, id)
+		if err != nil {
+			return fmt.Errorf("confirm settlement: %w", err)
+		}
+		if err := saveSignature(ctx, tx, SignSettlement, id, caseID, by.Signature, now); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+}
