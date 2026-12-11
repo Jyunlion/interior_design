@@ -8,6 +8,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { formatShortDateTime } from '../lib/format.ts'
 import { defaultTargetMarginPercent, rememberTargetMargin } from '../lib/targetMargin.ts'
+import { useFieldError } from '../lib/useFieldError.ts'
 
 const emptyStudio: Studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: defaultTargetMarginPercent }
 
@@ -18,6 +19,7 @@ function StudioPage() {
   const [busy, setBusy] = useState(false)
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const [lastBackup, setLastBackup] = useState<string | null>(null)
+  const fields = useFieldError<'taxId' | 'targetMargin'>()
   const navigate = useNavigate()
 
   async function logoutEverywhere() {
@@ -43,19 +45,26 @@ function StudioPage() {
   function update(patch: Partial<Studio>) {
     setStudio({ ...studio, ...patch })
     setNotice('')
+    if ('taxId' in patch) {
+      fields.clear('taxId')
+    }
+    if ('targetMarginPercent' in patch) {
+      fields.clear('targetMargin')
+    }
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (studio.taxId.trim() && !/^\d{8}$/.test(studio.taxId.trim())) {
-      setError('統一編號是 8 位數字')
+      fields.fail('taxId', '統一編號是 8 位數字')
       return
     }
     if (!Number.isInteger(studio.targetMarginPercent) || studio.targetMarginPercent < 0 || studio.targetMarginPercent > 80) {
-      setError('目標毛利率請填 0 到 80 之間的整數')
+      fields.fail('targetMargin', '目標毛利率請填 0 到 80 之間的整數')
       return
     }
     setBusy(true)
+    setNotice('')
     try {
       const saved = await api.saveStudio(studio)
       setStudio(saved)
@@ -90,7 +99,15 @@ function StudioPage() {
         </div>
         <label className="field">
           <span>統一編號（選填）</span>
-          <input className="input" inputMode="numeric" value={studio.taxId} maxLength={8} onChange={(e) => update({ taxId: e.target.value })} />
+          <input
+            className="input"
+            inputMode="numeric"
+            value={studio.taxId}
+            maxLength={8}
+            {...fields.control('taxId')}
+            onChange={(e) => update({ taxId: e.target.value })}
+          />
+          <ErrorText id={fields.errorId('taxId')} message={fields.message('taxId')} />
         </label>
         <label className="field">
           <span>地址（選填）</span>
@@ -120,12 +137,13 @@ function StudioPage() {
             min={0}
             max={80}
             value={Number.isNaN(studio.targetMarginPercent) ? '' : studio.targetMarginPercent}
+            {...fields.control('targetMargin')}
             onChange={(e) => update({ targetMarginPercent: e.target.value === '' ? Number.NaN : Number(e.target.value) })}
           />
+          <ErrorText id={fields.errorId('targetMargin')} message={fields.message('targetMargin')} />
         </label>
         <p className="hint">報價和變更單的預估毛利低於這個比例時會提醒；填 0 就不提醒。</p>
-        <ErrorText message={error} />
-        {notice && <p className="notice">{notice}</p>}
+        <ErrorText message={error} reveal />
         <section className="stack">
           <h2 className="section-title">保養與使用須知</h2>
           <p className="hint">業主驗收後，進度連結會依本案工種列出保養方式，避免人為損壞影響保固。已附防水、水電、系統櫃、木作、油漆、地板、磁磚等預設內容，可自行修改。</p>
@@ -160,7 +178,7 @@ function StudioPage() {
             </button>
           )}
         </section>
-        <ActionBar>
+        <ActionBar status={notice}>
           <button className="button button--primary" type="submit" disabled={busy}>
             儲存
           </button>

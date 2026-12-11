@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
@@ -27,6 +27,7 @@ import { lineShareUrl } from '../lib/share.ts'
 import { warrantyVisitMessage } from '../lib/warranty.ts'
 import { planStatus } from '../lib/plannedDates.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import { revealTabs } from '../lib/reveal.ts'
 
 
 function mapUrl(address: string): string {
@@ -99,6 +100,19 @@ function CaseDetailPage() {
   const { tab, siteView, moneyView, changeView } = resolveCaseTab(searchParams.get('tab'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
+  const tabsAnchor = useRef<HTMLDivElement>(null)
+  const [tabSwitches, setTabSwitches] = useState(0)
+
+  useEffect(() => {
+    if (tabSwitches > 0) {
+      revealTabs(tabsAnchor.current)
+    }
+  }, [tabSwitches])
+
+  function showTab(param: string) {
+    setSearchParams({ tab: param }, { replace: true })
+    setTabSwitches((count) => count + 1)
+  }
 
   const reload = useCallback(() => {
     api
@@ -171,6 +185,7 @@ function CaseDetailPage() {
       {!caseData.archivedAt && <SettlementPrompt caseData={caseData} />}
       {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
       {!caseData.archivedAt && <CaseTodos caseId={caseData.id} />}
+      <div ref={tabsAnchor} className="tabs-anchor" />
       <nav className="tabs" role="tablist">
         {caseTabs.map((t) => {
           const dot = tabDot(caseData, t.key)
@@ -181,7 +196,7 @@ function CaseDetailPage() {
               role="tab"
               aria-selected={tab === t.key}
               className={`tabs__tab${tab === t.key ? ' tabs__tab--active' : ''}`}
-              onClick={() => setSearchParams({ tab: caseTabParam(t.key) }, { replace: true })}
+              onClick={() => showTab(caseTabParam(t.key))}
             >
               {t.label}
               {dot && <span className={dot} aria-label="需要處理" />}
@@ -189,68 +204,70 @@ function CaseDetailPage() {
           )
         })}
       </nav>
-      {tab === 'quotes' && <QuotesTab caseData={caseData} />}
-      {tab === 'changes' && (
-        <>
-          <div className="segmented" role="group" aria-label="變更與會議">
-            {changeViews.map((v) => (
-              <button
-                key={v.key}
-                type="button"
-                aria-pressed={changeView === v.key}
-                className={`segmented__option${changeView === v.key ? ' segmented__option--active' : ''}`}
-                onClick={() => setSearchParams({ tab: v.key }, { replace: true })}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-          {changeView === 'changes' ? <ChangeOrdersTab caseData={caseData} /> : <MeetingsTab caseData={caseData} />}
-        </>
-      )}
-      {tab === 'payments' && (
-        <>
-          <div className="segmented" role="group" aria-label="帳務">
-            {moneyViews.map((v) => (
-              <button
-                key={v.key}
-                type="button"
-                aria-pressed={moneyView === v.key}
-                className={`segmented__option${moneyView === v.key ? ' segmented__option--active' : ''}`}
-                onClick={() => setSearchParams({ tab: v.key }, { replace: true })}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-          {moneyView === 'payments' ? <PaymentsTab caseData={caseData} onChanged={reload} /> : (
-            <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />
-          )}
-        </>
-      )}
-      {tab === 'site' && (
-        <>
-          <div className="segmented" role="group" aria-label="工地">
-            {siteViews.map((v) => (
-              <button
-                key={v.key}
-                type="button"
-                aria-pressed={siteView === v.key}
-                className={`segmented__option${siteView === v.key ? ' segmented__option--active' : ''}`}
-                onClick={() => setSearchParams({ tab: v.key }, { replace: true })}
-              >
-                {v.label}
-                {v.key === 'selections' && caseData.summary.pendingSelections > 0 && <span className="tabs__dot" aria-label="有待業主確認的選材" />}
-              </button>
-            ))}
-          </div>
-          {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
-          {siteView === 'schedule' && <ScheduleTab caseData={caseData} />}
-          {siteView === 'selections' && <SelectionsTab caseData={caseData} />}
-          {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
-        </>
-      )}
-      {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}
+      <div className="case-tab-panel">
+        {tab === 'quotes' && <QuotesTab caseData={caseData} />}
+        {tab === 'changes' && (
+          <>
+            <div className="segmented" role="group" aria-label="變更與會議">
+              {changeViews.map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  aria-pressed={changeView === v.key}
+                  className={`segmented__option${changeView === v.key ? ' segmented__option--active' : ''}`}
+                  onClick={() => showTab(v.key)}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            {changeView === 'changes' ? <ChangeOrdersTab caseData={caseData} /> : <MeetingsTab caseData={caseData} />}
+          </>
+        )}
+        {tab === 'payments' && (
+          <>
+            <div className="segmented" role="group" aria-label="帳務">
+              {moneyViews.map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  aria-pressed={moneyView === v.key}
+                  className={`segmented__option${moneyView === v.key ? ' segmented__option--active' : ''}`}
+                  onClick={() => showTab(v.key)}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            {moneyView === 'payments' ? <PaymentsTab caseData={caseData} onChanged={reload} /> : (
+              <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />
+            )}
+          </>
+        )}
+        {tab === 'site' && (
+          <>
+            <div className="segmented" role="group" aria-label="工地">
+              {siteViews.map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  aria-pressed={siteView === v.key}
+                  className={`segmented__option${siteView === v.key ? ' segmented__option--active' : ''}`}
+                  onClick={() => showTab(v.key)}
+                >
+                  {v.label}
+                  {v.key === 'selections' && caseData.summary.pendingSelections > 0 && <span className="tabs__dot" aria-label="有待業主確認的選材" />}
+                </button>
+              ))}
+            </div>
+            {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
+            {siteView === 'schedule' && <ScheduleTab caseData={caseData} />}
+            {siteView === 'selections' && <SelectionsTab caseData={caseData} />}
+            {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
+          </>
+        )}
+        {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}
+      </div>
     </main>
   )
 }

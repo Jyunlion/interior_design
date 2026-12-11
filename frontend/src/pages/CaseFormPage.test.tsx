@@ -6,6 +6,7 @@ import CaseFormPage from './CaseFormPage.tsx'
 describe('CaseFormPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
   it('saves site rules with a new case', async () => {
@@ -131,5 +132,35 @@ describe('CaseFormPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('「磁磚」的保固月數請填 1 到 120 的整數')).toBeInTheDocument()
     expect(methods.every((method) => method === 'GET')).toBe(true)
+  })
+
+  it('points at the area field when it is not a number instead of only showing an error at the bottom', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const scroll = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scroll
+    render(
+      <MemoryRouter initialEntries={['/cases/new']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const area = screen.getByRole('textbox', { name: /^坪數/ })
+    expect(area).toHaveAttribute('inputmode', 'decimal')
+    fireEvent.change(area, { target: { value: '約3' } })
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+
+    const message = await screen.findByText('坪數請只填數字，例如 32.5')
+    expect(area).toHaveAttribute('aria-invalid', 'true')
+    expect(area).toHaveAttribute('aria-describedby', message.id)
+    expect(area).toHaveFocus()
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    fireEvent.change(area, { target: { value: '3' } })
+    expect(screen.queryByText('坪數請只填數字，例如 32.5')).not.toBeInTheDocument()
+    expect(area).not.toHaveAttribute('aria-invalid')
   })
 })

@@ -8,6 +8,7 @@ import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { permitStages } from '../lib/permit.ts'
+import { useFieldError } from '../lib/useFieldError.ts'
 import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
 
 const emptyCase: CaseInput = {
@@ -37,6 +38,7 @@ function CaseFormPage() {
   const [finishChangeReason, setFinishChangeReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const fields = useFieldError<'area' | 'finishReason' | 'months'>()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -82,16 +84,16 @@ function CaseFormPage() {
     event.preventDefault()
     const areaPing = area.trim() === '' ? 0 : Number(area)
     if (Number.isNaN(areaPing) || areaPing < 0) {
-      setError('坪數請填數字')
+      fields.fail('area', '坪數請只填數字，例如 32.5')
       return
     }
     if (finishChanged && !finishChangeReason.trim()) {
-      setError('調整預計完工日請寫原因')
+      fields.fail('finishReason', '調整預計完工日請寫原因')
       return
     }
     const warrantyMonths = Number(months)
     if (!Number.isInteger(warrantyMonths) || warrantyMonths < 1 || warrantyMonths > 120) {
-      setError('保固月數請填 1 到 120 的整數')
+      fields.fail('months', '保固月數請填 1 到 120 的整數')
       return
     }
     const parsedItems = parseWarrantyItems(warrantyItems)
@@ -151,7 +153,18 @@ function CaseFormPage() {
         </label>
         <label className="field">
           <span>坪數</span>
-          <input className="input" inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} />
+          <input
+            className="input"
+            inputMode="decimal"
+            placeholder="例：32.5"
+            value={area}
+            {...fields.control('area')}
+            onChange={(e) => {
+              setArea(e.target.value)
+              fields.clear('area')
+            }}
+          />
+          <ErrorText id={fields.errorId('area')} message={fields.message('area')} />
         </label>
         <div className="grid-2">
           <label className="field">
@@ -172,8 +185,13 @@ function CaseFormPage() {
               maxLength={500}
               value={finishChangeReason}
               placeholder="例：業主追加衛浴變更，多 10 個工作天"
-              onChange={(e) => setFinishChangeReason(e.target.value)}
+              {...fields.control('finishReason')}
+              onChange={(e) => {
+                setFinishChangeReason(e.target.value)
+                fields.clear('finishReason')
+              }}
             />
+            <ErrorText id={fields.errorId('finishReason')} message={fields.message('finishReason')} />
             <span className="hint">會記在工期調整紀錄，業主的進度連結也看得到。</span>
           </label>
         )}
@@ -211,14 +229,24 @@ function CaseFormPage() {
               </label>
               <label className="field">
                 <span>保固月數</span>
-                <input className="input" inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} />
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  value={months}
+                  {...fields.control('months')}
+                  onChange={(e) => {
+                    setMonths(e.target.value)
+                    fields.clear('months')
+                  }}
+                />
+                <ErrorText id={fields.errorId('months')} message={fields.message('months')} />
               </label>
             </div>
             <p className="hint">留空時以業主在驗收連結簽認的日期起算；沒走線上驗收的案件可以手動填點交日。到期前 30 天會在案件列表提醒。</p>
             <WarrantyItemsEditor items={warrantyItems} onChange={setWarrantyItems} />
           </fieldset>
         )}
-        <ErrorText message={error} />
+        <ErrorText message={error} reveal />
         <ActionBar>
           <button className="button button--primary" type="submit" disabled={busy}>
             {id === null ? '建立案件' : '儲存'}
