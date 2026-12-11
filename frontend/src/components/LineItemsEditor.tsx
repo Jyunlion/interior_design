@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import type { CatalogItem } from '../api/types.ts'
+import type { CatalogItem, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, orderByTrade, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUntouchedBlank, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
+import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
+import SaveBundleSheet from './SaveBundleSheet.tsx'
 import Money from './Money.tsx'
 
 type Props = {
@@ -20,6 +22,8 @@ function itemDetail(item: DraftItem): string {
 
 function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0 }: Props) {
   const [picking, setPicking] = useState(false)
+  const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
+  const [bundleNotice, setBundleNotice] = useState('')
   const [openKey, setOpenKey] = useState<string | null>(() => items.find((item) => !item.name.trim())?.key ?? null)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
 
@@ -59,6 +63,21 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   function addFromCatalog(item: CatalogItem) {
     append(fromCatalog(item, areaPing))
   }
+
+  function addBundle(bundle: QuoteBundle, expanded: QuoteBundleItems) {
+    onChange([...items.filter((item) => !isUntouchedBlank(item)), ...toDraftItems(expanded.items)])
+    setOpenKey(null)
+    setSheet('none')
+    const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''
+    setBundleNotice(`已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。點項目改數量。`)
+  }
+
+  function bundleSaved(bundle: QuoteBundle) {
+    setSheet('none')
+    setBundleNotice(`已存成套組「${bundle.name}」（${bundle.items.length} 項），可在項目庫頁管理。`)
+  }
+
+  const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
 
   return (
     <div className="items-editor">
@@ -158,6 +177,19 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
           新增空白項目
         </button>
       </div>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={() => setSheet('addBundle')}>
+          加入套組
+        </button>
+        <button type="button" className="button button--secondary" disabled={!canSaveBundle} onClick={() => setSheet('saveBundle')}>
+          存成套組
+        </button>
+      </div>
+      {bundleNotice && (
+        <p className="notice" role="status">
+          {bundleNotice}
+        </p>
+      )}
       {!isOrderedByTrade(items) && (
         <button type="button" className="button button--quiet" onClick={() => onChange(orderByTrade(items))}>
           依工種排列（業主看到的順序）
@@ -170,6 +202,8 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
         <p className="hint">從項目庫加入單位是「坪」的項目時，數量先帶案件坪數 {formatQuantity(Math.round(areaPing * 1000))}，記得依實際範圍修改。</p>
       )}
       {picking && <CatalogPicker onPick={addFromCatalog} onClose={() => setPicking(false)} />}
+      {sheet === 'addBundle' && <BundlePicker onPick={addBundle} onClose={() => setSheet('none')} />}
+      {sheet === 'saveBundle' && <SaveBundleSheet items={items} onSaved={bundleSaved} onClose={() => setSheet('none')} />}
     </div>
   )
 }

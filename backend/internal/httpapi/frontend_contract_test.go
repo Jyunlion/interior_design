@@ -15,6 +15,8 @@ import (
 
 var frontendInputTypes = map[string]any{
 	"CatalogInput":            store.CatalogInput{},
+	"QuoteBundleInput":        store.QuoteBundleInput{},
+	"QuoteBundleNameInput":    store.QuoteBundleNameInput{},
 	"PunchItemInput":          store.PunchItemInput{},
 	"SelectionInput":          store.SelectionInput{},
 	"ExpenseInput":            store.ExpenseInput{},

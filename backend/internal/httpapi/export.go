@@ -33,11 +33,12 @@ type caseExport struct {
 }
 
 type fullExport struct {
-	ExportedAt time.Time           `json:"exportedAt"`
-	Studio     store.Studio        `json:"studio"`
-	Catalog    []store.CatalogItem `json:"catalog"`
-	CareGuides []store.CareGuide   `json:"careGuides"`
-	Cases      []caseExport        `json:"cases"`
+	ExportedAt   time.Time           `json:"exportedAt"`
+	Studio       store.Studio        `json:"studio"`
+	Catalog      []store.CatalogItem `json:"catalog"`
+	QuoteBundles []store.QuoteBundle `json:"quoteBundles"`
+	CareGuides   []store.CareGuide   `json:"careGuides"`
+	Cases        []caseExport        `json:"cases"`
 }
 
 func (a *api) exportAll(w http.ResponseWriter, r *http.Request) {
@@ -63,6 +64,9 @@ func (a *api) buildFullExport(ctx context.Context) (fullExport, error) {
 		return export, err
 	}
 	if export.Catalog, err = a.store.ListCatalog(ctx, ""); err != nil {
+		return export, err
+	}
+	if export.QuoteBundles, err = a.store.ListQuoteBundles(ctx); err != nil {
 		return export, err
 	}
 	if export.CareGuides, err = a.store.ListCareGuides(ctx); err != nil {

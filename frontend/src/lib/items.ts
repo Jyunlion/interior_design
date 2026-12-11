@@ -100,6 +100,10 @@ export function draftAmount(draft: DraftItem): number {
 }
 
 
+export function isUntouchedBlank(item: DraftItem): boolean {
+  return !item.name.trim() && !item.unitPrice.trim() && !item.brandModel.trim() && !item.note.trim()
+}
+
 export function duplicateItem(item: DraftItem): DraftItem {
   return { ...item, key: newKey() }
 }

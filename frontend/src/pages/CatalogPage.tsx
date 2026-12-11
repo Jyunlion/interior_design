@@ -6,6 +6,7 @@ import CatalogItemForm from '../components/CatalogItemForm.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import QuoteBundleManager from '../components/QuoteBundleManager.tsx'
 
 type Editing = { kind: 'none' } | { kind: 'new' } | { kind: 'item'; id: number }
 
@@ -55,6 +56,7 @@ function CatalogPage() {
     <main className="page page--with-bar">
       <PageHeader title="項目庫" />
       <p className="hint">報價或變更單送出時，用到的項目會自動存進來，單價更新為最近一次。也可以先建好常用項目，或在行情變動時直接改單價。</p>
+      <QuoteBundleManager />
       <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => setQuery(e.target.value)} />
       <ErrorText message={error} />
       {editing.kind !== 'new' && (
