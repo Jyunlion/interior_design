@@ -9,7 +9,7 @@ only point here. Keep it short: every line costs context in every session.
 
 - **What it is:** A mobile-first web app for a single Taiwanese interior designer to run renovation cases: case info, quotes, change orders, billing and site logs, shared with clients and crews through links sent in private LINE chats.
 - **Stack:** Go backend (HTTP/JSON API) + React, TypeScript and Vite frontend. Exact versions are pinned in `backend/go.mod` and `frontend/package.json`.
-- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/README.md` index of all docs; `docs/plans/` implementation plans (indexed in its README; add new plans there); `docs/design.md` UI design direction (tokens, layout, principles); `docs/autopilot.md` autopilot backlog, decisions and cycle log; `docs/research-updates.md` weekly research recommendations (read when picking features, if present); `.agents/` workflow skills and `doctor.sh`; `backend/internal/blob` photo storage (local dir or Google Cloud Storage); `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (see README).
+- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/README.md` index of all docs; `docs/plans/` implementation plans (indexed in its README; add new plans there); `docs/design.md` UI design direction (tokens, layout, principles); `docs/autopilot.md` autopilot backlog, decisions and cycle log; `docs/research-updates.md` weekly research recommendations (read when picking features, if present); `docs/user-feedback.md` simulated user-testing rounds (`wf-usertest`, if present); `.agents/` workflow skills and `doctor.sh`; `backend/internal/blob` photo storage (local dir or Google Cloud Storage); `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (see README).
 
 ### Commands
 
@@ -88,7 +88,7 @@ Default loop for any non-trivial change: **Explore → Tidy docs → Plan → Im
 9. **Ship** — `wf-ship`: full local checks, PR into `develop`, merge, delete the branch.
 10. **Release** — `wf-release`, only when the owner asks to go live (「上線」「發布」).
 
-Other skills: `wf-init` (new project setup), `wf-ci` (any CI/CD change), `wf-research` (weekly research), `wf-autopilot` (自主開發).
+Other skills: `wf-init` (new project setup), `wf-ci` (any CI/CD change), `wf-research` (weekly research), `wf-usertest` (simulated user testing), `wf-autopilot` (自主開發).
 
 ## Tech stack
 
@@ -116,7 +116,7 @@ Applies to new projects and components. An existing project keeps its stack; nev
 - **`main` is production; `develop` is staging** (every update deploys staging). `develop` is long-lived: never delete it, never use it as a PR head; if missing, create it from `main`. Do not rely on branch protection: GitHub Free does not enforce it on private repositories.
 - **Every change:** its own branch from the latest `origin/develop` → full local checks → PR into `develop` → merge it yourself, without asking → delete the branch locally and on the remote (`wf-ship`).
 - **Going live:** only via `wf-release`: a temporary `release/YYYY-MM-DD` branch from `develop`, a PR into `main`, merged by the owner.
-- **Never commit directly to `main` or `develop`**, except syncing `main` back into `develop` after a release and Autopilot bookkeeping in `docs/autopilot.md`.
+- **Never commit directly to `main` or `develop`**, except syncing `main` back into `develop` after a release and Autopilot bookkeeping in `docs/autopilot.md` and `docs/user-feedback.md`.
 - **Branch names:** `<type>/<short-kebab-description>`, 2–5 lowercase English words that say what the branch changes (e.g. `feat/user-login`, `fix/null-avatar`). Never generic or opaque names (`feat/update`, `fix/bug`, `wip`, `task-1`, dates, random or session suffixes, tool prefixes like `claude/`). Only exception: `release/YYYY-MM-DD` (add `-2`, `-3` for further releases the same day).
 - **Working with branches:** create, split, switch and commit on your own branches freely, and merge `develop` into them to stay current. Never switch with uncommitted changes (commit or stash; never discard work), only rewrite or delete branches you created, never force-push. List the branches you created in the briefing.
 - **Commits:** Conventional Commits, subject in zh-TW, ≤ 72 chars: `fix(auth): 修正 token 過期未重新整理`.
@@ -124,7 +124,7 @@ Applies to new projects and components. An existing project keeps its stack; nev
 
 ## Docs
 
-`docs/README.md` indexes every doc and its purpose; keep it current. AI-maintained docs: `docs/plans/` (`wf-plan`), `docs/design.md` (`wf-design`), `docs/autopilot.md` (`wf-autopilot`), `docs/research-updates.md` (`wf-research`).
+`docs/README.md` indexes every doc and its purpose; keep it current. AI-maintained docs: `docs/plans/` (`wf-plan`), `docs/design.md` (`wf-design`), `docs/autopilot.md` (`wf-autopilot`), `docs/research-updates.md` (`wf-research`), `docs/user-feedback.md` (`wf-usertest`).
 
 ## Keeping this file useful
 
