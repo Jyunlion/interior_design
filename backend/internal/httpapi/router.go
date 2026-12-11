@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/linechat"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -28,6 +29,7 @@ type api struct {
 	jobToken      string
 	shareWrites   *writeLimiter
 	shareUploads  sync.Mutex
+	clientErrors  *writeLimiter
 }
 
 type healthResponse struct {
@@ -44,8 +46,10 @@ func NewRouter(cfg Config) http.Handler {
 	if cfg.Store != nil {
 		a.shareWrites = newWriteLimiter(cfg.Store.Now)
 	}
+	a.clientErrors = newWriteLimiter(time.Now)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", healthHandler(cfg.SiteLabel))
+	a.registerClientErrors(mux)
 	if cfg.Store != nil {
 		a.registerAuth(mux)
 		a.registerDesigner(mux)
@@ -55,7 +59,7 @@ func NewRouter(cfg Config) http.Handler {
 	if cfg.StaticDir != "" {
 		mux.Handle("/", spaHandler(cfg.StaticDir))
 	}
-	return withSecurityHeaders(mux)
+	return withRequestLog(withSecurityHeaders(mux), time.Now)
 }
 
 func healthHandler(siteLabel string) http.HandlerFunc {

@@ -31,7 +31,9 @@ func writeStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid", invalidMessage(err))
 	default:
-		slog.Error("request failed", "error", err)
+		if !noteRequestError(w, err) {
+			slog.Error("request failed", "error", err)
+		}
 		writeError(w, http.StatusInternalServerError, "internal", "系統發生錯誤，請稍後再試")
 	}
 }
