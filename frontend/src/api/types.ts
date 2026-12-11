@@ -643,6 +643,53 @@ export type SiteLogPhrase = SiteLogPhraseInput & {
   id: number
 }
 
+export type ReportCollection = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  clientName: string
+  name: string
+  paidOn: string
+  paidAmount: number
+  receiptNo: string
+}
+
+export type ReportExpense = {
+  expenseId: number
+  caseId: number
+  caseName: string
+  spentOn: string
+  payee: string
+  trade: string
+  amount: number
+  paid: boolean
+}
+
+export type ReportPayeeTotal = { payee: string; trade: string; amount: number; count: number }
+
+export type ReportCaseCash = { caseId: number; caseName: string; received: number; spent: number; net: number }
+
+export type MonthlyReport = {
+  month: string
+  from: string
+  to: string
+  asOf: string
+  studio: Studio
+  received: number
+  spent: number
+  net: number
+  unpaid: number
+  outstanding: number
+  overdue: number
+  retentionDue: number
+  collections: ReportCollection[]
+  expenses: ReportExpense[]
+  payees: ReportPayeeTotal[]
+  cases: ReportCaseCash[]
+  receivables: Receivable[]
+  retention: RetentionReceivable[]
+}
+
 export type WarrantyItemInput = {
   trade: string
   months: number

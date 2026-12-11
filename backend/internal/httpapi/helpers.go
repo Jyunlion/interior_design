@@ -163,6 +163,8 @@ var messages = map[string]string{
 	"crew contact is too long":    "名字 40 字、電話 30 字、LINE ID 50 字、備註 500 字以內",
 	"too many crew trades":        "工種最多 5 個，每個 20 字以內",
 	"too many crew contacts":      "通訊錄最多 500 位師傅",
+
+	"month is in the future": "還沒到的月份不能產生月報",
 }
 
 func translate(err error, fallback string) string {

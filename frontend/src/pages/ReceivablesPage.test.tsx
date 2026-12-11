@@ -108,6 +108,7 @@ describe('ReceivablesPage', () => {
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-12')
     fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-11' } })
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-11')
+    expect(screen.getByRole('link', { name: '看月報（可列印／存 PDF）' })).toHaveAttribute('href', '/money/report?month=2026-11')
   })
 
   it('marks everything owed to one payee as paid after confirming', async () => {

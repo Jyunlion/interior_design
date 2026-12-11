@@ -36,7 +36,10 @@ function LedgerExport({ currentMonth }: { currentMonth: string }) {
           下載收支 CSV
         </a>
       </div>
-      <p className="hint">每一筆收款與支出（含還沒付的），Excel 可直接開啟，報營業稅或交給記帳士都方便。</p>
+      <Link className={`button button--secondary${valid ? '' : ' is-disabled'}`} to={valid ? `/money/report?month=${month}` : '/money/report'}>
+        看月報（可列印／存 PDF）
+      </Link>
+      <p className="hint">CSV 列出每一筆收款與支出（含還沒付的），Excel 可直接開啟；月報整理收款、支出、各案毛利與期末應收，可直接列印給記帳士。</p>
     </section>
   )
 }
