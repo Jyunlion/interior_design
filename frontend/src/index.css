@@ -1993,6 +1993,22 @@ details > summary {
   color: var(--primary);
 }
 
+.request-outcome {
+  margin: 0;
+}
+
+.request-outcome--awaiting strong {
+  color: var(--primary);
+}
+
+.request-outcome--approved strong {
+  color: var(--ok);
+}
+
+.request-outcome--rejected strong {
+  color: var(--danger);
+}
+
 .statement {
   display: flex;
   flex-direction: column;

@@ -11,6 +11,7 @@ func (a *api) registerClientRequests(mux *http.ServeMux) {
 		"GET /api/cases/{id}/client-requests":    a.listClientRequests,
 		"POST /api/client-requests/{id}/convert": a.convertClientRequest,
 		"POST /api/client-requests/{id}/decline": a.declineClientRequest,
+		"POST /api/client-requests/{id}/reopen":  a.reopenClientRequest,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -64,4 +65,13 @@ func (a *api) submitClientRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	view, err := a.buildShareView(r.Context(), link)
 	respond(w, http.StatusCreated, view, err)
+}
+
+func (a *api) reopenClientRequest(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	request, err := a.store.ReopenClientRequest(r.Context(), id)
+	respond(w, http.StatusOK, request, err)
 }
