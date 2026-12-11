@@ -4,6 +4,7 @@ import { formatDateTime } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import CrewDone from './CrewDone.tsx'
+import CrewNeighbors from './CrewNeighbors.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import DocumentList from './DocumentList.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -32,6 +33,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
           用地圖導航到工地
         </a>
       )}
+      <CrewNeighbors crew={crew} />
       {crew.siteRules && (
         <section className="notice notice--warning site-rules" aria-label="工地須知">
           <h2>工地須知</h2>
