@@ -44,13 +44,13 @@ type BillingReadyMilestone struct {
 
 const milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, m.name, m.amount, m.trigger_kind, m.trigger_trade,
 	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at,
-	COALESCE(t.assignments, 0), COALESCE(t.done, 0), t.last_done
+	COALESCE(t.assignments, 0), COALESCE(t.done, 0), t.last_done, COALESCE(t.first_start, '')
  FROM payment_milestones m JOIN cases c ON c.id = m.case_id
- LEFT JOIN LATERAL (SELECT COUNT(*) AS assignments, COUNT(a.done_at) AS done, MAX(a.done_at) AS last_done
-   FROM crew_assignments a WHERE a.case_id = m.case_id AND a.trade = m.trigger_trade) t ON m.trigger_kind = 'trade_done'
+ LEFT JOIN LATERAL (SELECT COUNT(*) AS assignments, COUNT(a.done_at) AS done, MAX(a.done_at) AS last_done, MIN(a.starts_on) AS first_start
+   FROM crew_assignments a WHERE a.case_id = m.case_id AND a.trade = m.trigger_trade) t ON m.trigger_kind IN ('trade_done', 'trade_start')
  WHERE m.kind = ? AND m.trigger_kind <> ''`
 
-func triggeredMilestones(ctx context.Context, q queryer, filter string, args ...any) ([]triggeredMilestone, error) {
+func triggeredMilestones(ctx context.Context, q queryer, today string, filter string, args ...any) ([]triggeredMilestone, error) {
 	result := []triggeredMilestone{}
 	err := eachRow(ctx, q, "milestone triggers", milestoneTriggerQuery+filter, append([]any{MilestoneConstruction}, args...), func(row rowScanner) error {
 		var entry triggeredMilestone
@@ -58,11 +58,11 @@ func triggeredMilestones(ctx context.Context, q queryer, filter string, args ...
 		var acceptedAt, lastDone sql.NullString
 		var progress domain.TradeProgress
 		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Trade,
-			&open, &acceptedAt, &progress.Assignments, &progress.Done, &lastDone); err != nil {
+			&open, &acceptedAt, &progress.Assignments, &progress.Done, &lastDone, &progress.FirstStart); err != nil {
 			return err
 		}
 		progress.LastDoneAt = parseTime(lastDone)
-		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, parseTime(acceptedAt), progress)
+		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, parseTime(acceptedAt), progress, today)
 		entry.Trigger.MetOn = metOn
 		entry.Trigger.Ready = met && open
 		result = append(result, entry)
@@ -71,8 +71,8 @@ func triggeredMilestones(ctx context.Context, q queryer, filter string, args ...
 	return result, err
 }
 
-func milestoneTriggers(ctx context.Context, q queryer, caseIDs []int64) (map[int64]triggeredMilestone, error) {
-	entries, err := triggeredMilestones(ctx, q, ` AND m.case_id = ANY(?)`, caseIDs)
+func milestoneTriggers(ctx context.Context, q queryer, today string, caseIDs []int64) (map[int64]triggeredMilestone, error) {
+	entries, err := triggeredMilestones(ctx, q, today, ` AND m.case_id = ANY(?)`, caseIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func milestoneTriggers(ctx context.Context, q queryer, caseIDs []int64) (map[int
 }
 
 func (s *Store) listBillingReady(ctx context.Context) ([]BillingReadyMilestone, error) {
-	entries, err := triggeredMilestones(ctx, s.db,
+	entries, err := triggeredMilestones(ctx, s.db, s.today(),
 		` AND c.archived_at IS NULL AND m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0`)
 	if err != nil {
 		return nil, err
@@ -109,7 +109,7 @@ func (s *Store) listBillingReady(ctx context.Context) ([]BillingReadyMilestone, 
 }
 
 func (s *Store) WithMilestoneTriggers(ctx context.Context, caseID int64, milestones []PaymentMilestone) ([]PaymentMilestone, error) {
-	triggers, err := milestoneTriggers(ctx, s.db, []int64{caseID})
+	triggers, err := milestoneTriggers(ctx, s.db, s.today(), []int64{caseID})
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func (s *Store) withBillingReady(ctx context.Context, cases []CaseWithSummary) (
 	for i, c := range cases {
 		ids[i] = c.ID
 	}
-	triggers, err := milestoneTriggers(ctx, s.db, ids)
+	triggers, err := milestoneTriggers(ctx, s.db, s.today(), ids)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ func (input MilestoneTriggerInput) normalized() (MilestoneTriggerInput, error) {
 	if !input.Kind.Valid() {
 		return input, fmt.Errorf("%w: unknown billing trigger", ErrInvalid)
 	}
-	if input.Kind != domain.BillingTriggerTradeDone {
+	if !input.Kind.NeedsTrade() {
 		input.Trade = ""
 	} else if input.Trade == "" {
 		return input, fmt.Errorf("%w: billing trigger needs a scheduled trade", ErrInvalid)
@@ -196,7 +196,7 @@ func (s *Store) SetMilestoneTrigger(ctx context.Context, id int64, input Milesto
 		if retentionMonths > 0 && input.Kind != domain.BillingTriggerNone {
 			return fmt.Errorf("%w: retention milestones follow their own billing rule", ErrInvalid)
 		}
-		if input.Kind == domain.BillingTriggerTradeDone {
+		if input.Kind.NeedsTrade() {
 			var scheduled bool
 			if err := tx.QueryRowContext(ctx,
 				`SELECT EXISTS (SELECT 1 FROM crew_assignments WHERE case_id = ? AND trade = ?)`, caseID, input.Trade).Scan(&scheduled); err != nil {

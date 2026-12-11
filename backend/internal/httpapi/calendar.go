@@ -187,8 +187,11 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 
 func billingReadyEvent(ready store.BillingReadyMilestone) ical.Event {
 	condition := "業主驗收完成"
-	if ready.TriggerKind == domain.BillingTriggerTradeDone {
+	switch ready.TriggerKind {
+	case domain.BillingTriggerTradeDone:
 		condition = "「" + ready.Trade + "」師傅全部回報完工"
+	case domain.BillingTriggerTradeStart:
+		condition = "「" + ready.Trade + "」師傅已進場"
 	}
 	return ical.Event{
 		UID:         fmt.Sprintf("payment-%d-ready", ready.MilestoneID),
