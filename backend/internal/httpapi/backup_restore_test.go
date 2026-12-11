@@ -1,0 +1,206 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"reflect"
+	"sort"
+	"testing"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+	"github.com/Jyunlion/interior_design/backend/internal/storetest"
+)
+
+func (tc *testClient) rawExport() map[string]any {
+	tc.t.Helper()
+	response, err := tc.client.Get(tc.server.URL + "/api/export")
+	if err != nil {
+		tc.t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	raw, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusOK {
+		tc.t.Fatalf("export status %d: %s", response.StatusCode, raw)
+	}
+	var export map[string]any
+	if err := json.Unmarshal(raw, &export); err != nil {
+		tc.t.Fatal(err)
+	}
+	return export
+}
+
+func backupTablesOf(t *testing.T, export map[string]any) map[string]json.RawMessage {
+	t.Helper()
+	encoded, err := json.Marshal(export["tables"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tables map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &tables); err != nil {
+		t.Fatal(err)
+	}
+	return tables
+}
+
+func withoutExportTimes(export map[string]any) map[string]any {
+	delete(export, "exportedAt")
+	cases, _ := export["cases"].([]any)
+	for _, one := range cases {
+		if fields, ok := one.(map[string]any); ok {
+			delete(fields, "exportedAt")
+		}
+	}
+	return export
+}
+
+func differingSections(before, after map[string]any) []string {
+	var differing []string
+	for key, value := range before {
+		if key == "tables" {
+			continue
+		}
+		if !reflect.DeepEqual(value, after[key]) {
+			differing = append(differing, key)
+		}
+	}
+	beforeTables, _ := before["tables"].(map[string]any)
+	afterTables, _ := after["tables"].(map[string]any)
+	for name, rows := range beforeTables {
+		if !reflect.DeepEqual(rows, afterTables[name]) {
+			differing = append(differing, "tables."+name)
+		}
+	}
+	if len(before) != len(after) || len(beforeTables) != len(afterTables) {
+		differing = append(differing, "section count")
+	}
+	sort.Strings(differing)
+	return differing
+}
+
+func seedEveryBackupTable(tc *testClient) {
+	tc.t.Helper()
+	tc.rawExport()
+	tc.do(http.MethodPut, "/api/studio", store.Studio{Name: "木與光設計", Phone: "02-1234-5678", BankName: "台灣銀行", BankAccount: "123456789"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "油漆", Name: "乳膠漆", Unit: "坪", UnitPrice: 1200, UnitCost: 800}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, "/api/quote-bundles", store.QuoteBundleInput{Name: "浴室翻新", Items: bathroomItems()}, http.StatusCreated, nil)
+	tc.do(http.MethodPut, "/api/care-guides", map[string]any{"guides": []map[string]any{{"trade": "冷氣", "tips": []string{"濾網每月清洗"}}}}, http.StatusOK, nil)
+	tc.do(http.MethodPost, "/api/site-log-phrases", map[string]any{"trade": "木作", "phrase": "門片安裝完成"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "阿明", Phone: "0911000111", Trades: []string{"水電"}}, http.StatusCreated, nil)
+	tc.calendarFeedToken(http.MethodPost)
+
+	client := tc.anonymous()
+	caseID := tc.newCase("林宅")
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-01-31"}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-02-15", "finishChangeReason": "追加工程"}, http.StatusOK, nil)
+	crewToken := tc.crewLink(caseID, "水電")
+	tc.confirmedQuoteVersion(caseID,
+		costedItem("水電", "總開關箱", "組", 1000, "", ""),
+		costedItem("水電", "浴室插座", "組", 2000, "", ""),
+	)
+	milestones := tc.setMilestones(caseID, 30000, 30000)
+	tc.approvedChangeOrder(caseID, "加做書櫃", 1000, 12000)
+	tc.recordPayment(milestones[0].ID, 30000, "2026-12-01", "R-001")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 30000}, http.StatusCreated, nil)
+
+	var crewView shareView
+	client.do(http.MethodGet, "/api/share/"+crewToken, nil, http.StatusOK, &crewView)
+	items := crewView.Crew.Work.Items
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/done", map[string]any{"name": "阿明", "unfinishedItemKeys": []string{items[1].Key}}, http.StatusOK, &crewView)
+	*tc.clock = tc.clock.Add(time.Hour)
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/leftover-done", map[string]any{"name": "阿明", "itemKeys": []string{crewView.Crew.Unfinished[0].Key}}, http.StatusOK, nil)
+
+	photo := tc.uploadPhoto(caseID)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "水電配管完成", PhotoIDs: []int64{photo.ID}}, http.StatusCreated, nil)
+	tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
+	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true})
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
+	var punch store.PunchItem
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, &punch)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", punch.ID), nil, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "確認磁磚色號", DueOn: "2026-12-20"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), map[string]any{"heldOn": "2026-12-01", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/warranty-items", caseID), map[string]any{"items": []map[string]any{{"trade": "浴室防水", "months": 60, "note": ""}}}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-imports", caseID), map[string]string{"text": crewExport}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-days/2026-11-30/digest", caseID), nil, http.StatusOK, nil)
+
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
+	client.do(http.MethodPost, "/api/share/"+progress.Token+"/requests", map[string]any{"location": "客浴", "description": "想加暖風機", "name": "王太太"}, http.StatusCreated, nil)
+	var acceptance shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &acceptance)
+	signature, _ := signaturePNG(tc.t)
+	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "業主", "signature": signature}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+progress.Token+"/repairs", map[string]any{"location": "主臥浴室", "description": "天花板漏水", "name": "王先生"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, nil)
+
+	archived := tc.caseWithConfirmedQuote(50000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
+}
+
+func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
+	source := newLineTestClient(t, &fakeSummarizer{})
+	source.login()
+	seedEveryBackupTable(source)
+	first := source.rawExport()
+
+	tables := backupTablesOf(t, first)
+	var empty []string
+	for name, rows := range tables {
+		if string(rows) == "[]" {
+			empty = append(empty, name)
+		}
+	}
+	sort.Strings(empty)
+	if len(empty) > 0 {
+		t.Fatalf("seed data must cover every backed-up table; empty: %v", empty)
+	}
+	for _, excluded := range store.BackupExcludedTables() {
+		if _, ok := tables[excluded]; ok {
+			t.Fatalf("table %s must not be in the backup", excluded)
+		}
+	}
+
+	targetStore := storetest.Open(t)
+	counts, err := targetStore.RestoreTables(context.Background(), tables, false)
+	if err != nil || len(counts) != len(tables) {
+		t.Fatalf("dry run: %v %+v", err, counts)
+	}
+	if _, err := targetStore.RestoreTables(context.Background(), tables, true); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	target := newTestClientWithStore(t, targetStore)
+	*target.clock = *source.clock
+	target.login()
+	second := target.rawExport()
+	if differing := differingSections(withoutExportTimes(first), withoutExportTimes(second)); len(differing) > 0 {
+		t.Fatalf("export after restore differs in %v", differing)
+	}
+
+	var created store.CaseWithSummary
+	target.do(http.MethodPost, "/api/cases", map[string]any{"name": "還原後新案"}, http.StatusCreated, &created)
+	cases, _ := first["cases"].([]any)
+	if int(created.ID) <= len(cases) {
+		t.Fatalf("new case id %d reuses a restored id", created.ID)
+	}
+
+	if _, err := targetStore.RestoreTables(context.Background(), tables, true); !errors.Is(err, store.ErrRestoreTargetNotEmpty) {
+		t.Fatalf("restore into a non-empty database: %v", err)
+	}
+}
+
+func TestRestoreRejectsTablesAndColumnsThisVersionDoesNotKnow(t *testing.T) {
+	target := storetest.Open(t)
+	unknownTable := map[string]json.RawMessage{"future_table": json.RawMessage(`[]`)}
+	if _, err := target.RestoreTables(context.Background(), unknownTable, false); !errors.Is(err, store.ErrRestoreIncompatible) {
+		t.Fatalf("unknown table: %v", err)
+	}
+	unknownColumn := map[string]json.RawMessage{"cases": json.RawMessage(`[{"id":1,"future_column":"x"}]`)}
+	if _, err := target.RestoreTables(context.Background(), unknownColumn, false); !errors.Is(err, store.ErrRestoreIncompatible) {
+		t.Fatalf("unknown column: %v", err)
+	}
+}
