@@ -1,0 +1,97 @@
+package ical
+
+import (
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+const maxLineOctets = 75
+
+type Event struct {
+	UID         string
+	Summary     string
+	Description string
+	Location    string
+	StartsOn    time.Time
+	EndsOn      time.Time
+}
+
+type Calendar struct {
+	Name     string
+	TimeZone string
+	Stamp    time.Time
+	Events   []Event
+}
+
+func (c Calendar) Encode() string {
+	var b strings.Builder
+	writeLine(&b, "BEGIN:VCALENDAR")
+	writeLine(&b, "VERSION:2.0")
+	writeLine(&b, "PRODID:-//interior-design//calendar feed//ZH-TW")
+	writeLine(&b, "CALSCALE:GREGORIAN")
+	writeLine(&b, "METHOD:PUBLISH")
+	writeLine(&b, "X-WR-CALNAME:"+EscapeText(c.Name))
+	writeLine(&b, "X-WR-TIMEZONE:"+c.TimeZone)
+	writeLine(&b, "REFRESH-INTERVAL;VALUE=DURATION:PT1H")
+	writeLine(&b, "X-PUBLISHED-TTL:PT1H")
+	stamp := c.Stamp.UTC().Format("20060102T150405Z")
+	for _, event := range c.Events {
+		writeEvent(&b, event, stamp)
+	}
+	writeLine(&b, "END:VCALENDAR")
+	return b.String()
+}
+
+func writeEvent(b *strings.Builder, event Event, stamp string) {
+	endsOn := event.EndsOn
+	if endsOn.Before(event.StartsOn) {
+		endsOn = event.StartsOn
+	}
+	writeLine(b, "BEGIN:VEVENT")
+	writeLine(b, "UID:"+event.UID)
+	writeLine(b, "DTSTAMP:"+stamp)
+	writeLine(b, "DTSTART;VALUE=DATE:"+event.StartsOn.Format("20060102"))
+	writeLine(b, "DTEND;VALUE=DATE:"+endsOn.AddDate(0, 0, 1).Format("20060102"))
+	writeLine(b, "SUMMARY:"+EscapeText(event.Summary))
+	if event.Location != "" {
+		writeLine(b, "LOCATION:"+EscapeText(event.Location))
+	}
+	if event.Description != "" {
+		writeLine(b, "DESCRIPTION:"+EscapeText(event.Description))
+	}
+	writeLine(b, "TRANSP:TRANSPARENT")
+	writeLine(b, "END:VEVENT")
+}
+
+func EscapeText(value string) string {
+	value = strings.ReplaceAll(value, "\r\n", "\n")
+	value = strings.ReplaceAll(value, "\r", "\n")
+	replacer := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\n", `\n`)
+	return replacer.Replace(value)
+}
+
+func writeLine(b *strings.Builder, line string) {
+	b.WriteString(Fold(line))
+	b.WriteString("\r\n")
+}
+
+func Fold(line string) string {
+	if len(line) <= maxLineOctets {
+		return line
+	}
+	var b strings.Builder
+	limit := maxLineOctets
+	width := 0
+	for _, r := range line {
+		size := utf8.RuneLen(r)
+		if width+size > limit {
+			b.WriteString("\r\n ")
+			limit = maxLineOctets - 1
+			width = 0
+		}
+		b.WriteRune(r)
+		width += size
+	}
+	return b.String()
+}

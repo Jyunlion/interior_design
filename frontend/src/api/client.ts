@@ -50,6 +50,7 @@ import type {
   SiteLogPhrase,
   SiteLogPhraseInput,
   Studio,
+  CalendarFeed,
 } from './types.ts'
 import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput } from './inputs.ts'
 
@@ -103,6 +104,9 @@ export const api = {
   backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
   getStudio: () => request<Studio>('GET', '/studio'),
   saveStudio: (studio: Studio) => request<Studio>('PUT', '/studio', studio),
+  getCalendarFeed: () => request<CalendarFeed>('GET', '/calendar-feed'),
+  rotateCalendarFeed: () => request<CalendarFeed>('POST', '/calendar-feed'),
+  disableCalendarFeed: () => request<void>('DELETE', '/calendar-feed'),
   listCases: (archived = false) => request<Case[]>('GET', archived ? '/cases?archived=true' : '/cases'),
   getCase: (id: number) => request<Case>('GET', `/cases/${id}`),
   createCase: (input: CaseInput) => request<Case>('POST', '/cases', input),
