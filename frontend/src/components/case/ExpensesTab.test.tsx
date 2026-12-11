@@ -51,6 +51,42 @@ describe('ExpensesTab', () => {
     expect(screen.getByRole('img', { name: '阿明 收據 1' }).closest('a')).toHaveAttribute('href', '/api/photos/5')
   })
 
+  it('suggests the matching contact for a near-miss payee and saves it as an alias', async () => {
+    const contact = { id: 3, name: '阿明', trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] as string[], lastWorkedOn: '', caseCount: 0 }
+    const aliasBodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/crew-contacts/3/aliases')) {
+          aliasBodies.push(JSON.parse(String(init?.body)))
+          return Promise.resolve(jsonResponse({ ...contact, aliases: ['水電阿明'] }))
+        }
+        if (url.endsWith('/crew-contacts')) {
+          return Promise.resolve(jsonResponse([contact]))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    const payee = screen.getByLabelText('付給誰') as HTMLInputElement
+    fireEvent.change(payee, { target: { value: '水電阿明' } })
+    expect(await screen.findByText('是不是阿明？')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '改成阿明' }))
+    expect(payee.value).toBe('阿明')
+    expect((screen.getByLabelText('工種（選填）') as HTMLInputElement).value).toBe('水電')
+    expect(screen.queryByText('是不是阿明？')).toBeNull()
+
+    fireEvent.change(payee, { target: { value: '水電阿明' } })
+    fireEvent.click(screen.getByRole('button', { name: '把「水電阿明」設為阿明的別名' }))
+    await vi.waitFor(() => expect(screen.queryByText('是不是阿明？')).toBeNull())
+    expect(aliasBodies).toEqual([{ alias: '水電阿明' }])
+    expect(payee.value).toBe('水電阿明')
+    expect(document.querySelector('#expense-payees option[value="水電阿明"]')?.getAttribute('label')).toBe('阿明的別名')
+  })
+
   it('edits the paid date and clears it when marked unpaid', async () => {
     const expense: Expense = { id: 1, caseId: 7, spentOn: '2026-11-20', payee: '阿明', trade: '水電', amount: 50000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
     const bodies: unknown[] = []

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/types.ts'
-import { budgetByTrade, crewGreeting, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import { budgetByTrade, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
@@ -141,16 +141,6 @@ describe('grossMargin', () => {
       createdAt: '2026-12-01T00:00:00Z',
     })
     expect(paymentNotice(paidBatchOf([payable], '2026-12-11'))).toBe('阿明師傅您好，以下款項已於 12/11 匯出，共 NT$ 5,000：\n・王宅 NT$ 5,000（12/1）\n請查收，謝謝！')
-  })
-
-  it('greets crews as 師傅 unless the name already says so or is a shop', () => {
-    expect(crewGreeting('水電阿明')).toBe('水電阿明師傅您好')
-    expect(crewGreeting('阿明師傅')).toBe('阿明師傅您好')
-    expect(crewGreeting('冠軍建材行')).toBe('冠軍建材行您好')
-    expect(crewGreeting('大同工程有限公司')).toBe('大同工程有限公司您好')
-    expect(crewGreeting('阿明 0912')).toBe('您好')
-    expect(crewGreeting('阿明(水電)')).toBe('您好')
-    expect(crewGreeting('  ')).toBe('您好')
   })
 
   it('tells same-day lines apart by their note', () => {

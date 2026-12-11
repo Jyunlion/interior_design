@@ -192,7 +192,7 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: '師傅要求改期' })).toBeNull())
     expect(screen.getByText('已改日期，回覆師傅')).toBeInTheDocument()
     const line = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
-    expect(line).toContain('阿明，好，改到 12/18（五）～12/20（日），請再按連結確認')
+    expect(line).toContain('阿明師傅您好，好，改到 12/18（五）～12/20（日），請再按連結確認')
     expect(line).toContain('/s/crewtoken')
     expect(screen.queryByRole('button', { name: '傳給師傅' })).toBeNull()
   })
@@ -232,7 +232,7 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(posted).toEqual(['/api/schedule/4/reschedule/dismiss', '/api/schedule/4/link']))
     expect(await screen.findByText('已維持原日期，回覆師傅')).toBeInTheDocument()
     const line = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
-    expect(line).toContain('阿明，抱歉這次維持原日期 12/14（一）～12/16（三）')
+    expect(line).toContain('阿明師傅您好，抱歉這次維持原日期 12/14（一）～12/16（三）')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 

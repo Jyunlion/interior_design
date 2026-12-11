@@ -1,5 +1,6 @@
 import type { ChangeOrder, Expense, Payable, Quote } from '../api/types.ts'
 import { formatMoney, lineAmount, todayInTaipei } from './format.ts'
+import { crewGreeting } from './greeting.ts'
 import { formatDay } from './schedule.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
@@ -104,17 +105,6 @@ function shortNote(note: string): string {
 
 function payableLabel(item: Payable): string {
   return [item.caseName, item.trade, shortNote(item.note ?? '')].filter(Boolean).join(' ')
-}
-
-const titledPayee = /(師傅|師|行|公司|企業社|工作室|工程|實業|社|廠|店|館|中心)$/
-const plainName = /^[\p{Script=Han}A-Za-z0-9]+$/u
-
-export function crewGreeting(payee: string): string {
-  const name = payee.trim()
-  if (!plainName.test(name)) {
-    return '您好'
-  }
-  return titledPayee.test(name) ? `${name}您好` : `${name}師傅您好`
 }
 
 export function payableMessage(dues: PayeeDues): string {
