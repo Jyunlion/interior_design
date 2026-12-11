@@ -3,7 +3,7 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Case, LinkOpen, MilestoneInput, PaymentMilestone, Payments } from '../../api/types.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { paymentMessage } from '../../lib/payments.ts'
+import { paymentMessage, receiptMessage } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import AdjustmentList from '../AdjustmentList.tsx'
@@ -307,6 +307,7 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
   const [paidOn, setPaidOn] = useState(todayInTaipei())
   const [receiptNo, setReceiptNo] = useState(milestone.receiptNo)
   const [editingReceipt, setEditingReceipt] = useState(false)
+  const [receiptToken, setReceiptToken] = useState('')
 
   async function handlePaid() {
     const paidAmount = parseMoney(amount)
@@ -328,6 +329,16 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
       await api.setReceiptNo(milestone.id, receiptNo.trim())
       setEditingReceipt(false)
       onChanged()
+    } catch (failure) {
+      onError(errorMessage(failure))
+    }
+  }
+
+  async function handleSendReceipt() {
+    try {
+      const linked = milestone.shareToken ? milestone : await api.receiptLink(milestone.id)
+      setReceiptToken(linked.shareToken)
+      onError('')
     } catch (failure) {
       onError(errorMessage(failure))
     }
@@ -374,6 +385,16 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
           </div>
         )}
         <AdjustmentList adjustments={milestone.adjustments} />
+        {milestone.status === 'paid' && !receiptToken && !editingReceipt && (
+          <div className="button-row">
+            <button type="button" className="button button--secondary button--small" onClick={handleSendReceipt}>
+              傳收據給業主
+            </button>
+          </div>
+        )}
+        {milestone.status === 'paid' && receiptToken && (
+          <ShareActions token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" />
+        )}
         {milestone.status !== 'paid' && !paying && (
           <div className="button-row">
             {onRequest && milestone.status === 'pending' && (

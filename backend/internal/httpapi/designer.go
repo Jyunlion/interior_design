@@ -95,6 +95,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/payments/{id}":             a.deleteDesignFee,
 		"POST /api/payments/{id}/paid":          a.markPaid,
 		"PUT /api/payments/{id}/receipt-no":     a.setReceiptNo,
+		"POST /api/payments/{id}/receipt-link":  a.receiptLink,
 		"GET /api/cases/{id}/site-logs":         a.listSiteLogs,
 		"POST /api/cases/{id}/site-logs":        a.createSiteLog,
 		"PUT /api/site-logs/{id}":               a.updateSiteLog,
@@ -468,6 +469,15 @@ func (a *api) markPaid(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	milestone, err := a.store.MarkPaid(r.Context(), id, request.PaidAmount, request.PaidOn, request.ReceiptNo)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) receiptLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	milestone, err := a.store.ReceiptLink(r.Context(), id)
 	respond(w, http.StatusOK, milestone, err)
 }
 

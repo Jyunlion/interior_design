@@ -191,6 +191,24 @@ func (s *Store) RequestPayment(ctx context.Context, id int64) (PaymentMilestone,
 	return s.GetPayment(ctx, id)
 }
 
+func (s *Store) ReceiptLink(ctx context.Context, id int64) (PaymentMilestone, error) {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		caseID, _, paid, err := paymentState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if !paid {
+			return fmt.Errorf("%w: receipt link needs a recorded payment", ErrWrongState)
+		}
+		_, err = ensureShareLink(ctx, tx, caseID, SharePayment, id, s.timestamp())
+		return err
+	})
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	return s.GetPayment(ctx, id)
+}
+
 const maxReceiptNoRunes = 30
 
 func normalizeReceiptNo(receiptNo string) (string, error) {
