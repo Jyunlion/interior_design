@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, Quote } from '../api/types.ts'
@@ -16,6 +16,7 @@ import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
+import { areaCheckFor, areaCheckNotice, copiedAreaPing, needsAreaCheck, type AreaCheck } from '../lib/areaCheck.ts'
 import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
@@ -45,7 +46,9 @@ function QuotePage() {
   const [restoredAt, setRestoredAt] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [areaCheck, setAreaCheck] = useState<AreaCheck | null>(null)
   const findOpen = useLinkOpens(quote?.caseId ?? 0)
+  const sourcePing = copiedAreaPing(useLocation().state)
 
   useEffect(() => {
     api
@@ -67,10 +70,14 @@ function QuotePage() {
           setDiscount(discountText(loaded.discount))
           setDirty(startBlank)
         }
-        setCaseData(await api.getCase(loaded.caseId))
+        const loadedCase = await api.getCase(loaded.caseId)
+        setCaseData(loadedCase)
+        if (loaded.status === 'draft') {
+          setAreaCheck(areaCheckFor(sourcePing, loadedCase.areaPing, toDraftItems(loaded.items)))
+        }
       })
       .catch((failure) => setError(errorMessage(failure)))
-  }, [quoteId])
+  }, [quoteId, sourcePing])
 
   useEffect(() => {
     if (!quote) {
@@ -154,6 +161,7 @@ function QuotePage() {
   const backTo = `/cases/${quote.caseId}?tab=quotes`
   const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote)
   const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
+  const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   return (
     <main className="page page--with-bar">
@@ -182,10 +190,19 @@ function QuotePage() {
           </button>
         </div>
       )}
+      {areaCheck && areaCheckCount > 0 && (
+        <div className="notice notice--action notice--warning" role="status">
+          <span>{areaCheckNotice(areaCheck, areaCheckCount)}</span>
+          <button type="button" className="button button--secondary button--small" onClick={() => setAreaCheck(null)}>
+            數量沒問題
+          </button>
+        </div>
+      )}
       {quote.status === 'draft' ? (
         <LineItemsEditor
           items={drafts}
           areaPing={caseData?.areaPing ?? 0}
+          needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
           onChange={(next) => {
             setDrafts(next)
             markEdited()
