@@ -192,7 +192,7 @@ function SiteLogFormPage() {
           </label>
           <p className="hint">師傅在 LINE 傳來的照片，存到手機後從這裡加入。隱蔽工程封板後就看不到，一定要留照片。</p>
           <PhotoUploader key={uploaderRound} caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} persistKey={photoScope} />
-          <ErrorText message={error} />
+          <ErrorText message={error} reveal />
           {logId !== null &&
             (confirmingDelete ? (
               <div className="stack">

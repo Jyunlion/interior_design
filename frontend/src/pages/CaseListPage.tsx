@@ -131,7 +131,7 @@ function CaseListPage() {
           </ul>
         </>
       )}
-      <div className="button-row button-row--split">
+      <div className="button-row button-row--split button-row--links">
         {!archived && (
           <button type="button" className="button button--quiet" onClick={() => setSearchParams({ archived: 'true' })}>
             已封存案件

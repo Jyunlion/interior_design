@@ -100,9 +100,8 @@ function CareGuidesPage() {
           <button type="button" className="button button--secondary button--block" disabled={busy} onClick={restoreDefaults}>
             恢復預設內容
           </button>
-          <ErrorText message={error} />
-          {notice && <p className="notice">{notice}</p>}
-          <ActionBar>
+          <ErrorText message={error} reveal />
+          <ActionBar status={notice}>
             <button className="button button--primary" type="submit" disabled={busy}>
               儲存
             </button>

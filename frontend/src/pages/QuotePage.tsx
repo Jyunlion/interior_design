@@ -161,8 +161,7 @@ function QuotePage() {
         </span>
       </p>
       {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
-      <ErrorText message={error} />
-      {notice && <p className="notice">{notice}</p>}
+      <ErrorText message={error} reveal />
       {restoredAt && (
         <div className="notice notice--action">
           <span>已還原 {formatShortDateTime(restoredAt)} 還沒儲存的修改。</span>
@@ -222,7 +221,7 @@ function QuotePage() {
         quote.terms && <QuoteTerms terms={quote.terms} />
       )}
       {quote.status === 'sent' && quote.shareToken && <ShareActions token={quote.shareToken} message={message} />}
-      <ActionBar>
+      <ActionBar status={notice}>
         <span className="action-bar__total">
           總計
           <Money amount={quote.status === 'draft' && dirty ? draftTotal(drafts, discount) : quote.total} />

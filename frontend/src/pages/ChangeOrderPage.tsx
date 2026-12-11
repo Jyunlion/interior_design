@@ -187,8 +187,7 @@ function ChangeOrderPage() {
       )}
       {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}
       {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
-      <ErrorText message={error} />
-      {notice && <p className="notice">{notice}</p>}
+      <ErrorText message={error} reveal />
       {restored && orderId === null && (
         <div className="notice notice--action">
           <span>已還原 {formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。</span>
@@ -258,7 +257,7 @@ function ChangeOrderPage() {
         <QuoteMargin drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
       )}
       {order?.status === 'sent' && order.shareToken && <ShareActions token={order.shareToken} message={message} />}
-      <ActionBar>
+      <ActionBar status={notice}>
         <span className="action-bar__total">
           淨額
           <Money amount={total} />
