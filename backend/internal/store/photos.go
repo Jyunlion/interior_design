@@ -37,7 +37,15 @@ type Photo struct {
 	RepairID      *int64 `json:"repairId"`
 	CrewID        *int64 `json:"crewAssignmentId"`
 	ClientUpload  bool   `json:"clientUpload"`
-	fileName      string
+
+	TransferMilestoneID *int64 `json:"transferMilestoneId,omitempty"`
+
+	fileName string
+}
+
+type photoOrigin struct {
+	client            bool
+	transferMilestone sql.NullInt64
 }
 
 type photoOwner int
@@ -70,21 +78,22 @@ func AllowedPhotoType(contentType string) bool {
 }
 
 func (s *Store) SavePhoto(ctx context.Context, caseID int64, contentType string, data io.Reader) (Photo, error) {
-	return s.savePhoto(ctx, caseID, contentType, data, false)
+	return s.savePhoto(ctx, caseID, contentType, data, photoOrigin{})
 }
 
 func (s *Store) SaveClientPhoto(ctx context.Context, caseID int64, contentType string, data io.Reader) (Photo, error) {
 	if err := s.checkClientPhotoRoom(ctx, caseID); err != nil {
 		return Photo{}, err
 	}
-	return s.savePhoto(ctx, caseID, contentType, data, true)
+	return s.savePhoto(ctx, caseID, contentType, data, photoOrigin{client: true})
 }
 
 func (s *Store) checkClientPhotoRoom(ctx context.Context, caseID int64) error {
 	since := formatTime(s.Now().Add(-pendingClientWindow))
 	var total, pending int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*), COUNT(*) FILTER (WHERE repair_request_id IS NULL AND client_request_id IS NULL AND created_at > ?) FROM photos WHERE case_id = ? AND client_upload`,
+		`SELECT COUNT(*), COUNT(*) FILTER (WHERE repair_request_id IS NULL AND client_request_id IS NULL AND created_at > ?
+		   AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.photo_id = photos.id)) FROM photos WHERE case_id = ? AND client_upload`,
 		since, caseID).Scan(&total, &pending)
 	if err != nil {
 		return fmt.Errorf("count client photos: %w", err)
@@ -98,7 +107,7 @@ func (s *Store) checkClientPhotoRoom(ctx context.Context, caseID int64) error {
 	return nil
 }
 
-func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string, data io.Reader, clientUpload bool) (Photo, error) {
+func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string, data io.Reader, origin photoOrigin) (Photo, error) {
 	extension, ok := allowedPhotoTypes[contentType]
 	if !ok {
 		return Photo{}, fmt.Errorf("%w: unsupported photo type", ErrInvalid)
@@ -120,8 +129,8 @@ func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string,
 	}
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO photos (case_id, file_name, content_type, created_at, client_upload) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-		caseID, fileName, contentType, s.timestamp(), clientUpload).Scan(&id)
+		`INSERT INTO photos (case_id, file_name, content_type, created_at, client_upload, transfer_milestone_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, fileName, contentType, s.timestamp(), origin.client, origin.transferMilestone).Scan(&id)
 	if err != nil {
 		_ = s.photos.Delete(ctx, fileName)
 		return Photo{}, fmt.Errorf("insert photo: %w", err)
@@ -142,12 +151,12 @@ func readPhoto(data io.Reader) ([]byte, error) {
 
 func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	var photo Photo
-	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID, repairID, crewID sql.NullInt64
+	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID, repairID, crewID, transferMilestoneID sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id, expense_id, repair_request_id,
-		        crew_assignment_id, client_upload FROM photos WHERE id = ?`, id).
+		        crew_assignment_id, client_upload, transfer_milestone_id FROM photos WHERE id = ?`, id).
 		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID, &repairID,
-			&crewID, &photo.ClientUpload)
+			&crewID, &photo.ClientUpload, &transferMilestoneID)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}
@@ -172,6 +181,9 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	if crewID.Valid {
 		photo.CrewID = &crewID.Int64
 	}
+	if transferMilestoneID.Valid {
+		photo.TransferMilestoneID = &transferMilestoneID.Int64
+	}
 	return photo, nil
 }
 
@@ -187,7 +199,7 @@ func (s *Store) OpenPhoto(ctx context.Context, photo Photo) (io.ReadCloser, int6
 }
 
 func attachPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, owner photoOwner, ownerID int64) error {
-	query := `UPDATE photos SET ` + photoOwnerColumns[owner] + ` = ? WHERE id = ? AND case_id = ?`
+	query := `UPDATE photos SET ` + photoOwnerColumns[owner] + ` = ? WHERE id = ? AND case_id = ? AND transfer_milestone_id IS NULL`
 	for _, photoID := range photoIDs {
 		result, err := tx.ExecContext(ctx, query, ownerID, photoID, caseID)
 		if err != nil {

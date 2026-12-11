@@ -15,7 +15,7 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentVie
   const reportedAmount = reportedTransferTotal(payment)
   const reported = reportedAmount > 0
   const shortfall = paymentShortfall(payment)
-  const dueText = reported ? remainingDueText(payment, Math.max(shortfall - reportedAmount, 0)) : paymentDueText(payment)
+  const dueText = reported ? remainingDueText(payment, Math.max(shortfall - reportedAmount, 0)) : paymentDueText(payment, payment.dismissedReport ? '重新回報' : undefined)
   const partlyPaid = payment.status !== 'paid' && payment.paidAmount > 0
   const badge = partlyPaid ? 'partial' : payment.status === 'overdue' ? 'requested' : payment.status
   return (

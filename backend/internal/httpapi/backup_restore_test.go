@@ -119,7 +119,9 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, transferPath, transferInput(10000, tc.clock.In(domain.Taipei).Format(time.DateOnly), "12345"), http.StatusCreated, &transferView)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", transferView.Payment.TransferReports[0].ID),
 		store.PaymentInput{PaidAmount: 10000, PaidOn: tc.clock.In(domain.Taipei).Format(time.DateOnly), Method: store.PaymentMethodTransfer, AccountLast5: "12345"}, http.StatusOK, nil)
-	client.do(http.MethodPost, transferPath, transferInput(5000, tc.clock.In(domain.Taipei).Format(time.DateOnly), ""), http.StatusCreated, nil)
+	screenshot := transferInput(5000, tc.clock.In(domain.Taipei).Format(time.DateOnly), "")
+	screenshot.PhotoIDs = []int64{uploadedPhotoID(client, "/api/share/"+second.ShareToken+"/transfer-photos")}
+	client.do(http.MethodPost, transferPath, screenshot, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 30000}, http.StatusCreated, nil)
 
 	var crewView shareView
@@ -179,6 +181,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if len(empty) > 0 {
 		t.Fatalf("seed data must cover every backed-up table; empty: %v", empty)
 	}
+	if !anyRowHas(t, tables["payment_transfer_reports"], "photo_id") || !anyRowHas(t, tables["photos"], "transfer_milestone_id") {
+		t.Fatal("seed data must include a transfer report with a screenshot")
+	}
 	for _, excluded := range store.BackupExcludedTables() {
 		if _, ok := tables[excluded]; ok {
 			t.Fatalf("table %s must not be in the backup", excluded)
@@ -223,4 +228,18 @@ func TestRestoreRejectsTablesAndColumnsThisVersionDoesNotKnow(t *testing.T) {
 	if _, err := target.RestoreTables(context.Background(), unknownColumn, false); !errors.Is(err, store.ErrRestoreIncompatible) {
 		t.Fatalf("unknown column: %v", err)
 	}
+}
+
+func anyRowHas(t *testing.T, rows json.RawMessage, column string) bool {
+	t.Helper()
+	var decoded []map[string]any
+	if err := json.Unmarshal(rows, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range decoded {
+		if row[column] != nil {
+			return true
+		}
+	}
+	return false
 }

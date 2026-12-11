@@ -1,6 +1,6 @@
 import type { ShareMoney, ShareMoneyExpected, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { formatMoney, todayInTaipei } from '../../lib/format.ts'
-import { remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
+import { dismissedReportBrief, remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
 
 function monthDay(isoDate: string): string {
@@ -186,6 +186,7 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
       <span className="group__main">
         <span className="group__title">{line.name}</span>
         <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{detail}</span>
+        {line.dismissedReport && <span className="text-warning">{dismissedReportBrief(line.dismissedReport)}{line.token && '，可打開重新回報'}</span>}
         {line.token && <span className="muted">查看請款單與匯款資訊</span>}
       </span>
       <span className="group__aside">

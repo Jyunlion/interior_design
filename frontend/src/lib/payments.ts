@@ -7,12 +7,12 @@ export function paymentLabel(name: string): string {
   return name.endsWith('款') ? name : `${name}款`
 }
 
-export function paymentDueText(milestone: Pick<PaymentMilestone, 'status' | 'dueOn'>): string {
+export function paymentDueText(milestone: Pick<PaymentMilestone, 'status' | 'dueOn'>, action = '我已匯款'): string {
   if (!milestone.dueOn || milestone.status === 'paid' || milestone.status === 'pending') {
     return ''
   }
   return milestone.status === 'overdue'
-    ? `付款期限為 ${formatDay(milestone.dueOn)}，若已匯款請按「我已匯款」告訴設計師，謝謝您`
+    ? `付款期限為 ${formatDay(milestone.dueOn)}，若已匯款請按「${action}」告訴設計師，謝謝您`
     : `請於 ${formatDay(milestone.dueOn)}前付款`
 }
 
@@ -136,7 +136,12 @@ export const maxDismissReasonLength = 100
 
 export function dismissedReportNotice(report: DismissedTransferReport): string {
   const reason = report.reason ? `：${report.reason}` : ''
-  return `設計師尚未確認您 ${monthDayInTaipei(report.reportedAt)} 回報的 ${formatMoney(report.amount)}${reason}。如已匯款請 LINE 聯絡設計師`
+  return `設計師尚未確認您 ${monthDayInTaipei(report.reportedAt)} 回報的 ${formatMoney(report.amount)}${reason}。如已匯款，請按「重新回報」並附上轉帳截圖`
+}
+
+export function dismissedReportBrief(report: DismissedTransferReport): string {
+  const reason = report.reason ? `：${report.reason}` : ''
+  return `設計師尚未確認您 ${monthDayInTaipei(report.reportedAt)} 回報的 ${formatMoney(report.amount)}${reason}`
 }
 
 export function dismissedReportMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: Pick<PaymentMilestone, 'name'>, report: DismissedTransferReport): string {

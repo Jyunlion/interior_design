@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,6 +18,7 @@ const (
 	maxTransferNoteRunes      = 200
 	maxTransferAgeDays        = 366
 	maxDismissReasonRunes     = 100
+	MaxTransferReportPhotos   = 1
 	DismissNoticeDays         = 14
 	transferReportRecorded    = "recorded"
 	transferReportDismissed   = "dismissed"
@@ -24,10 +26,11 @@ const (
 )
 
 type TransferReportInput struct {
-	Amount        int64  `json:"amount"`
-	TransferredOn string `json:"transferredOn"`
-	AccountLast5  string `json:"accountLast5"`
-	Note          string `json:"note"`
+	Amount        int64   `json:"amount"`
+	TransferredOn string  `json:"transferredOn"`
+	AccountLast5  string  `json:"accountLast5"`
+	Note          string  `json:"note"`
+	PhotoIDs      []int64 `json:"photoIds"`
 }
 
 type TransferReport struct {
@@ -38,6 +41,7 @@ type TransferReport struct {
 	Note          string    `json:"note"`
 	ReportedBy    string    `json:"reportedBy"`
 	ReportedAt    time.Time `json:"reportedAt"`
+	PhotoID       *int64    `json:"photoId,omitempty"`
 }
 
 type TransferReportDismissInput struct {
@@ -75,6 +79,9 @@ func (s *Store) normalizeTransferReport(input TransferReportInput) (TransferRepo
 	}
 	if utf8.RuneCountInString(input.Note) > maxTransferNoteRunes {
 		return input, fmt.Errorf("%w: transfer note is too long", ErrInvalid)
+	}
+	if len(input.PhotoIDs) > MaxTransferReportPhotos {
+		return input, fmt.Errorf("%w: only one transfer screenshot is allowed", ErrInvalid)
 	}
 	return input, nil
 }
@@ -125,15 +132,54 @@ func (s *Store) ReportTransfer(ctx context.Context, milestoneID int64, input Tra
 		if reporter == "" {
 			reporter = defaultTransferReporter
 		}
+		photoID, err := claimTransferPhoto(ctx, tx, milestoneID, input.PhotoIDs)
+		if err != nil {
+			return err
+		}
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO payment_transfer_reports (milestone_id, amount, transferred_on, account_last5, note, reported_by, reported_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			milestoneID, input.Amount, input.TransferredOn, input.AccountLast5, input.Note, truncateRunes(reporter, 40), now); err != nil {
+			`INSERT INTO payment_transfer_reports (milestone_id, amount, transferred_on, account_last5, note, reported_by, reported_at, photo_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			milestoneID, input.Amount, input.TransferredOn, input.AccountLast5, input.Note, truncateRunes(reporter, 40), now, photoID); err != nil {
 			return fmt.Errorf("insert transfer report: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
+}
+
+func claimTransferPhoto(ctx context.Context, tx *Tx, milestoneID int64, photoIDs []int64) (sql.NullInt64, error) {
+	if len(photoIDs) == 0 {
+		return sql.NullInt64{}, nil
+	}
+	var id int64
+	err := tx.QueryRowContext(ctx,
+		`SELECT p.id FROM photos p WHERE p.id = ? AND p.transfer_milestone_id = ?
+		   AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.photo_id = p.id) FOR UPDATE`,
+		photoIDs[0], milestoneID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return sql.NullInt64{}, fmt.Errorf("%w: photo %d is not a screenshot for this payment", ErrInvalid, photoIDs[0])
+	}
+	if err != nil {
+		return sql.NullInt64{}, fmt.Errorf("claim transfer photo: %w", err)
+	}
+	return sql.NullInt64{Int64: id, Valid: true}, nil
+}
+
+func (s *Store) SaveTransferPhoto(ctx context.Context, milestoneID int64, contentType string, data io.Reader) (Photo, error) {
+	var caseID int64
+	var awaiting bool
+	err := s.db.QueryRowContext(ctx,
+		`SELECT case_id, requested_at IS NOT NULL AND paid_at IS NULL FROM payment_milestones WHERE id = ?`, milestoneID).Scan(&caseID, &awaiting)
+	if err != nil {
+		return Photo{}, notFoundIfNoRows(err)
+	}
+	if !awaiting {
+		return Photo{}, fmt.Errorf("%w: payment is not awaiting a transfer", ErrWrongState)
+	}
+	if err := s.checkClientPhotoRoom(ctx, caseID); err != nil {
+		return Photo{}, err
+	}
+	return s.savePhoto(ctx, caseID, contentType, data, photoOrigin{client: true, transferMilestone: sql.NullInt64{Int64: milestoneID, Valid: true}})
 }
 
 func (s *Store) DismissTransferReport(ctx context.Context, id int64, input TransferReportDismissInput) (PaymentMilestone, error) {
@@ -238,18 +284,22 @@ func hasPendingTransferReport(ctx context.Context, tx *Tx, milestoneID int64) (b
 func pendingTransferReports(ctx context.Context, q queryer, filter string, args ...any) (map[int64][]TransferReport, error) {
 	result := map[int64][]TransferReport{}
 	err := eachRow(ctx, q, "transfer reports",
-		`SELECT r.milestone_id, r.id, r.amount, r.transferred_on, r.account_last5, r.note, r.reported_by, r.reported_at
+		`SELECT r.milestone_id, r.id, r.amount, r.transferred_on, r.account_last5, r.note, r.reported_by, r.reported_at, r.photo_id
 		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id
 		 WHERE `+filter+` AND r.resolution = '' AND m.paid_at IS NULL ORDER BY r.reported_at, r.id`, args,
 		func(row rowScanner) error {
 			var milestoneID int64
 			var report TransferReport
 			var reportedAt string
+			var photoID sql.NullInt64
 			if err := row.Scan(&milestoneID, &report.ID, &report.Amount, &report.TransferredOn, &report.AccountLast5, &report.Note,
-				&report.ReportedBy, &reportedAt); err != nil {
+				&report.ReportedBy, &reportedAt, &photoID); err != nil {
 				return err
 			}
 			report.ReportedAt = mustParseTime(reportedAt)
+			if photoID.Valid {
+				report.PhotoID = &photoID.Int64
+			}
 			result[milestoneID] = append(result[milestoneID], report)
 			return nil
 		})
@@ -264,26 +314,33 @@ func attachTransferReports(milestones []PaymentMilestone, reports map[int64][]Tr
 	}
 }
 
-func (s *Store) recentDismissedReport(ctx context.Context, milestoneID int64) (*DismissedTransferReport, error) {
+func (s *Store) recentDismissedReports(ctx context.Context, filter string, args ...any) (map[int64]*DismissedTransferReport, error) {
 	since := formatTime(s.Now().AddDate(0, 0, -DismissNoticeDays))
-	var report DismissedTransferReport
-	var reportedAt, dismissedAt string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT r.amount, r.transferred_on, r.reported_at, r.dismiss_reason, r.resolved_at
-		 FROM payment_transfer_reports r
-		 WHERE r.milestone_id = ? AND r.resolution = ? AND r.resolved_at >= ?
+	result := map[int64]*DismissedTransferReport{}
+	err := eachRow(ctx, s.db, "dismissed transfer reports",
+		`SELECT DISTINCT ON (r.milestone_id) r.milestone_id, r.amount, r.transferred_on, r.reported_at, r.dismiss_reason, r.resolved_at
+		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id
+		 WHERE r.resolution = ? AND r.resolved_at >= ? AND m.requested_at IS NOT NULL AND m.paid_at IS NULL AND `+filter+`
 		   AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports n WHERE n.milestone_id = r.milestone_id AND n.id > r.id)
 		   AND NOT EXISTS (SELECT 1 FROM milestone_payments p WHERE p.milestone_id = r.milestone_id AND p.recorded_at > r.resolved_at)
-		 ORDER BY r.resolved_at DESC, r.id DESC LIMIT 1`,
-		milestoneID, transferReportDismissed, since).
-		Scan(&report.Amount, &report.TransferredOn, &reportedAt, &report.Reason, &dismissedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+		 ORDER BY r.milestone_id, r.resolved_at DESC, r.id DESC`, append([]any{transferReportDismissed, since}, args...),
+		func(row rowScanner) error {
+			var milestoneID int64
+			var report DismissedTransferReport
+			var reportedAt, dismissedAt string
+			if err := row.Scan(&milestoneID, &report.Amount, &report.TransferredOn, &reportedAt, &report.Reason, &dismissedAt); err != nil {
+				return err
+			}
+			report.ReportedAt = mustParseTime(reportedAt)
+			report.DismissedAt = mustParseTime(dismissedAt)
+			result[milestoneID] = &report
+			return nil
+		})
+	return result, err
+}
+
+func attachDismissedReports(milestones []PaymentMilestone, reports map[int64]*DismissedTransferReport) {
+	for i := range milestones {
+		milestones[i].DismissedReport = reports[milestones[i].ID]
 	}
-	if err != nil {
-		return nil, fmt.Errorf("recent dismissed transfer report: %w", err)
-	}
-	report.ReportedAt = mustParseTime(reportedAt)
-	report.DismissedAt = mustParseTime(dismissedAt)
-	return &report, nil
 }

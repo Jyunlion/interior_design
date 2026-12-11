@@ -26,7 +26,7 @@ describe('PaymentView', () => {
   it('explains a transfer report the designer removed', () => {
     const dismissedReport = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '金額不符', dismissedAt: '2026-12-11T02:00:00Z' }
     render(<PaymentView payment={{ ...requested, dismissedReport }} caseInfo={caseInfo} />)
-    expect(screen.getByRole('status')).toHaveTextContent('設計師尚未確認您 12/9 回報的 NT$ 30,000：金額不符。如已匯款請 LINE 聯絡設計師')
+    expect(screen.getByRole('status')).toHaveTextContent('設計師尚未確認您 12/9 回報的 NT$ 30,000：金額不符。如已匯款，請按「重新回報」並附上轉帳截圖')
   })
 
   it('asks the client to pay by the due date', () => {
@@ -102,7 +102,7 @@ describe('PaymentView', () => {
       const reportedView: ShareView = { kind: 'payment', case: caseInfo, payment: { ...requested, transferReports: [report] } }
       const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         expect(String(input)).toBe('/api/share/pay/transfer')
-        expect(JSON.parse(String(init?.body))).toEqual({ amount: 400000, transferredOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), accountLast5: '12345', note: '' })
+        expect(JSON.parse(String(init?.body))).toEqual({ amount: 400000, transferredOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), accountLast5: '12345', note: '', photoIds: [] })
         return Promise.resolve(new Response(JSON.stringify(reportedView), { status: 201, headers: { 'Content-Type': 'application/json' } }))
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -118,6 +118,33 @@ describe('PaymentView', () => {
       expect(fetchMock).not.toHaveBeenCalled()
 
       fireEvent.change(screen.getByLabelText('您的帳號末五碼（選填）'), { target: { value: '12345' } })
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(reportedView))
+    })
+
+    it('lets the client report again with a transfer screenshot after a dismissal', async () => {
+      const dismissedReport = { amount: 400000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '尚未收到這筆款項', dismissedAt: '2026-12-11T02:00:00Z' }
+      const reportedView: ShareView = { kind: 'payment', case: caseInfo, payment: { ...requested, transferReports: [{ ...report, photoId: 7 }] } }
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) === '/api/share/pay/transfer-photos') {
+          expect(init?.body).toBeInstanceOf(FormData)
+          return Promise.resolve(new Response(JSON.stringify({ id: 7 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+        }
+        expect(String(input)).toBe('/api/share/pay/transfer')
+        expect(JSON.parse(String(init?.body))).toMatchObject({ amount: 400000, photoIds: [7] })
+        return Promise.resolve(new Response(JSON.stringify(reportedView), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      const onUpdated = vi.fn()
+      render(<PaymentView payment={{ ...requested, status: 'overdue', dismissedReport }} caseInfo={caseInfo} token="pay" onUpdated={onUpdated} />)
+
+      expect(screen.getByText('付款期限為 12/18（五），若已匯款請按「重新回報」告訴設計師，謝謝您')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: '我已匯款' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '重新回報（可附轉帳截圖）' }))
+      const screenshot = new File(['png'], 'transfer.png', { type: 'image/png' })
+      fireEvent.change(screen.getByLabelText('拍照或選截圖'), { target: { files: [screenshot] } })
+      expect(await screen.findByAltText('轉帳截圖')).toHaveAttribute('src', expect.stringContaining('/api/share/pay/photos/7'))
+      expect(screen.queryByLabelText('拍照或選截圖')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
       await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(reportedView))
     })

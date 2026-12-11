@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
+import { dismissedReportBrief, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -167,8 +167,10 @@ describe('dismissed transfer report texts', () => {
   const report = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T17:00:00Z', reason: '尚未收到這筆款項', dismissedAt: '2026-12-11T02:00:00Z' }
 
   it('tells the client why the report was removed', () => {
-    expect(dismissedReportNotice(report)).toBe('設計師尚未確認您 12/10 回報的 NT$ 30,000：尚未收到這筆款項。如已匯款請 LINE 聯絡設計師')
-    expect(dismissedReportNotice({ ...report, reason: '' })).toBe('設計師尚未確認您 12/10 回報的 NT$ 30,000。如已匯款請 LINE 聯絡設計師')
+    expect(dismissedReportNotice(report)).toBe('設計師尚未確認您 12/10 回報的 NT$ 30,000：尚未收到這筆款項。如已匯款，請按「重新回報」並附上轉帳截圖')
+    expect(dismissedReportNotice({ ...report, reason: '' })).toBe('設計師尚未確認您 12/10 回報的 NT$ 30,000。如已匯款，請按「重新回報」並附上轉帳截圖')
+    expect(dismissedReportBrief(report)).toBe('設計師尚未確認您 12/10 回報的 NT$ 30,000：尚未收到這筆款項')
+    expect(dismissedReportBrief({ ...report, reason: '' })).toBe('設計師尚未確認您 12/10 回報的 NT$ 30,000')
   })
 
   it('drafts a LINE message for the designer', () => {

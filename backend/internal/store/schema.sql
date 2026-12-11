@@ -626,3 +626,7 @@ CREATE TABLE IF NOT EXISTS deleted_milestone_payments (
     deleted_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS deleted_milestone_payments_milestone ON deleted_milestone_payments (milestone_id, deleted_at);
+
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS transfer_milestone_id BIGINT;
+ALTER TABLE payment_transfer_reports ADD COLUMN IF NOT EXISTS photo_id BIGINT REFERENCES photos(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS payment_transfer_reports_photo ON payment_transfer_reports (photo_id);

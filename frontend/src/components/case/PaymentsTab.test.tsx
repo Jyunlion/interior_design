@@ -700,6 +700,16 @@ describe('PaymentsTab payment requests', () => {
     )
   })
 
+  it('shows the transfer screenshot the client attached', async () => {
+    const report = { id: 9, amount: 5000, transferredOn: '2026-12-09', accountLast5: '', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z', photoId: 42 }
+    const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', transferReports: [report] }
+    stubMilestones([requested], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    const screenshot = await screen.findByAltText('業主附的轉帳截圖')
+    expect(screenshot.closest('a')).toHaveAttribute('href', '/api/photos/42')
+  })
+
   it('notes an overpayment on a paid milestone', async () => {
     const paid: PaymentMilestone = { ...base, status: 'paid', requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-02T00:00:00Z', paidAmount: 30500, shareToken: 'tok' }
     stubMilestones([paid], () => null)

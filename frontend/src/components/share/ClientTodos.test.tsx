@@ -32,6 +32,12 @@ describe('ClientTodos', () => {
     expect(within(section).getByText('確認會議紀錄').closest('a')).toBeNull()
     expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
   })
+  it('tells the client a transfer report was not confirmed', () => {
+    const dismissedReport = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '金額不符', dismissedAt: '2026-12-11T02:00:00Z' }
+    render(<ClientTodos todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-18', overdue: false, token: 'p1', dismissedReport }]} />)
+    expect(screen.getByRole('link')).toHaveTextContent('設計師尚未確認您 12/9 回報的 NT$ 30,000：金額不符，可打開重新回報')
+  })
+
   it('shows a reported transfer as waiting for the designer instead of a deadline', () => {
     render(<ClientTodos todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-08', overdue: false, token: 'p1', transferReported: true, reportedAmount: 300000 }]} />)
     const link = screen.getByRole('link')

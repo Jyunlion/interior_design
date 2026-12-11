@@ -558,6 +558,9 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	if photo.CaseID != link.CaseID || photo.ExpenseID != nil {
 		return false
 	}
+	if photo.TransferMilestoneID != nil {
+		return link.Kind == store.SharePayment && *photo.TransferMilestoneID == link.TargetID
+	}
 	switch link.Kind {
 	case store.ShareChangeOrder:
 		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
