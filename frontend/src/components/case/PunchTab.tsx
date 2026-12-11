@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
+import SignatureImage from '../SignatureImage.tsx'
 import type { Case, PunchItem, PunchItemInput } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { openItemsByTrade, punchMessage } from '../../lib/punch.ts'
@@ -7,6 +8,7 @@ import { lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
+import CaseRepairs from './CaseRepairs.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -59,10 +61,15 @@ function PunchTab({ caseData, onChanged }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} />
+      <CaseRepairs caseData={caseData} onChanged={onChanged} />
       {caseData.acceptedAt ? (
-        <p className="notice">
-          {caseData.acceptedBy} 已於 {formatDateTime(caseData.acceptedAt)} 簽認驗收完成
-        </p>
+        <>
+          <p className="notice">
+            {caseData.acceptedBy} 已於 {formatDateTime(caseData.acceptedAt)} 簽認驗收完成
+          </p>
+          {caseData.acceptanceSigned && <SignatureImage src={signatureUrl('acceptance', caseData.id)} name={caseData.acceptedBy} />}
+          <p className="hint">保固期間業主可以用進度連結拍照報修，報修會出現在這裡和首頁。</p>
+        </>
       ) : (
         loaded && (
           <p className="hint">

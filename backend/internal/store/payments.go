@@ -29,10 +29,25 @@ type PaymentMilestone struct {
 	Adjustments []PaymentAdjustment  `json:"adjustments"`
 }
 
+type MilestoneKind string
+
+const (
+	MilestoneConstruction MilestoneKind = "construction"
+	MilestoneDesign       MilestoneKind = "design"
+)
+
 func (s *Store) ListPayments(ctx context.Context, caseID int64) ([]PaymentMilestone, error) {
+	return s.listMilestones(ctx, caseID, MilestoneConstruction)
+}
+
+func (s *Store) ListDesignFees(ctx context.Context, caseID int64) ([]PaymentMilestone, error) {
+	return s.listMilestones(ctx, caseID, MilestoneDesign)
+}
+
+func (s *Store) listMilestones(ctx context.Context, caseID int64, kind MilestoneKind) ([]PaymentMilestone, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, case_id, position, name, amount, requested_at, paid_at, paid_amount
-		 FROM payment_milestones WHERE case_id = ? ORDER BY position`, caseID)
+		 FROM payment_milestones WHERE case_id = ? AND kind = ? ORDER BY position`, caseID, kind)
 	if err != nil {
 		return nil, fmt.Errorf("list payments: %w", err)
 	}
@@ -123,13 +138,13 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		}
 		var started int
 		if err := tx.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM payment_milestones WHERE case_id = ? AND requested_at IS NOT NULL`, caseID).Scan(&started); err != nil {
+			`SELECT COUNT(*) FROM payment_milestones WHERE case_id = ? AND kind = ? AND requested_at IS NOT NULL`, caseID, MilestoneConstruction).Scan(&started); err != nil {
 			return fmt.Errorf("count requested milestones: %w", err)
 		}
 		if started > 0 {
 			return fmt.Errorf("%w: milestones cannot be replaced after billing has started", ErrWrongState)
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM payment_milestones WHERE case_id = ?`, caseID); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM payment_milestones WHERE case_id = ? AND kind = ?`, caseID, MilestoneConstruction); err != nil {
 			return fmt.Errorf("clear milestones: %w", err)
 		}
 		for position, input := range inputs {

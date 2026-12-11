@@ -43,6 +43,10 @@ func caseDeleteSteps(id int64) []deleteStep {
 		{`DELETE FROM case_expenses WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_todos WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM case_finish_changes WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM signatures WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM repair_requests WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM case_documents WHERE case_id = ?`, []any{id}},
+		{`DELETE FROM meeting_notes WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM crew_assignments WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM site_logs WHERE case_id = ?`, []any{id}},
 		{`DELETE FROM payment_milestones WHERE case_id = ?`, []any{id}},
@@ -88,7 +92,8 @@ func (s *Store) DeleteCase(ctx context.Context, id int64) error {
 }
 
 func casePhotoFiles(ctx context.Context, tx *Tx, caseID int64) ([]string, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT file_name FROM photos WHERE case_id = ?`, caseID)
+	rows, err := tx.QueryContext(ctx,
+		`SELECT file_name FROM photos WHERE case_id = ? UNION ALL SELECT file_name FROM case_documents WHERE case_id = ?`, caseID, caseID)
 	if err != nil {
 		return nil, fmt.Errorf("list case photos: %w", err)
 	}

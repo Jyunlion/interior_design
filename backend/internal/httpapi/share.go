@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -23,8 +24,13 @@ type shareProgress struct {
 	Payments      []store.PaymentMilestone `json:"payments"`
 	Summary       store.CaseSummary        `json:"summary"`
 	Upcoming      []shareScheduleItem      `json:"upcoming"`
+	Schedule      []shareScheduleItem      `json:"schedule"`
+	DesignFees    []store.PaymentMilestone `json:"designFees"`
 	Selections    []store.Selection        `json:"selections"`
 	FinishChanges []store.FinishChange     `json:"finishChanges"`
+	CanRepair     bool                     `json:"canRepair"`
+	Documents     []store.CaseDocument     `json:"documents"`
+	Repairs       []store.RepairRequest    `json:"repairs"`
 }
 
 type shareScheduleItem struct {
@@ -46,6 +52,24 @@ type shareView struct {
 	Selections  []store.Selection       `json:"selections,omitempty"`
 	Studio      *store.Studio           `json:"studio,omitempty"`
 	Contract    *shareContract          `json:"contract,omitempty"`
+	Document    *store.CaseDocument     `json:"document,omitempty"`
+	Meeting     *store.MeetingNote      `json:"meeting,omitempty"`
+	Crew        *shareCrew              `json:"crew,omitempty"`
+}
+
+type shareCrew struct {
+	Trade       string               `json:"trade"`
+	CrewName    string               `json:"crewName"`
+	StartsOn    string               `json:"startsOn"`
+	EndsOn      string               `json:"endsOn"`
+	Note        string               `json:"note"`
+	ConfirmedAt *time.Time           `json:"confirmedAt"`
+	ConfirmedBy string               `json:"confirmedBy"`
+	DoneAt      *time.Time           `json:"doneAt"`
+	DoneBy      string               `json:"doneBy"`
+	DoneNote    string               `json:"doneNote"`
+	PhotoIDs    []int64              `json:"photoIds"`
+	Drawings    []store.CaseDocument `json:"drawings"`
 }
 
 type shareContract struct {
@@ -57,11 +81,13 @@ type shareAcceptance struct {
 	Items      []store.PunchItem `json:"items"`
 	AcceptedAt *time.Time        `json:"acceptedAt"`
 	AcceptedBy string            `json:"acceptedBy"`
+	Signed     bool              `json:"signed"`
 }
 
 type confirmRequest struct {
-	Name    string  `json:"name"`
-	Choices []int64 `json:"choices"`
+	Name      string  `json:"name"`
+	Choices   []int64 `json:"choices"`
+	Signature string  `json:"signature"`
 }
 
 type rejectRequest struct {
@@ -74,6 +100,7 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/confirm", a.confirmShare)
 	mux.HandleFunc("POST /api/share/{token}/reject", a.rejectShare)
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
+	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
 }
 
 func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, bool) {
@@ -92,6 +119,11 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !a.authenticated(r) {
+		if err := a.store.RecordShareOpen(r.Context(), link.Token); err != nil {
+			slog.Error("record share open", "error", err)
+		}
+	}
 	view, err := a.buildShareView(r.Context(), link)
 	respond(w, http.StatusOK, view, err)
 }
@@ -106,6 +138,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	if err != nil {
 		return shareView{}, err
 	}
+	studio = studio.ForClients()
 	if link.Kind != store.SharePayment {
 		studio = studio.WithoutBankAccount()
 	}
@@ -115,6 +148,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	switch link.Kind {
 	case store.ShareQuote:
 		quote, err := a.store.GetQuote(ctx, link.TargetID)
+		quote.Items = store.WithoutCosts(quote.Items)
 		view.Quote = &quote
 		return view, err
 	case store.ShareChangeOrder:
@@ -122,6 +156,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		if err != nil {
 			return shareView{}, err
 		}
+		order.Items = store.WithoutCosts(order.Items)
 		view.ChangeOrder = &order
 		view.Contract, err = a.contractBeside(ctx, order)
 		return view, err
@@ -135,14 +170,43 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareAcceptance:
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
-		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}
+		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned}
 		return view, err
 	case store.ShareSelections:
 		view.Selections, err = a.store.ListSelections(ctx, link.CaseID)
 		return view, err
+	case store.ShareDocument:
+		document, err := a.store.LatestDocument(ctx, link.TargetID)
+		view.Document = &document
+		return view, err
+	case store.ShareMeeting:
+		note, err := a.store.GetMeeting(ctx, link.TargetID)
+		note.ShareToken = ""
+		view.Meeting = &note
+		return view, err
+	case store.ShareCrew:
+		view.Case.ClientName = ""
+		view.Crew, err = a.buildCrew(ctx, link)
+		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
+}
+
+func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, error) {
+	assignment, err := a.store.GetCrewAssignment(ctx, link.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	drawings, err := a.store.ListLatestDrawings(ctx, link.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	return &shareCrew{
+		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
+		Note: assignment.Note, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
+		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
+	}, nil
 }
 
 func (a *api) contractBeside(ctx context.Context, order store.ChangeOrder) (*shareContract, error) {
@@ -172,10 +236,15 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	visible := []store.ChangeOrder{}
 	for _, order := range orders {
 		if order.Status != store.ChangeOrderDraft {
+			order.Items = store.WithoutCosts(order.Items)
 			visible = append(visible, order)
 		}
 	}
 	payments, err := a.store.ListPayments(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	designFees, err := a.store.ListDesignFees(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -189,7 +258,13 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	}
 	summary.ExpenseTotal = 0
 	summary.OverdueTodos = 0
-	upcoming, err := a.upcomingSchedule(ctx, caseID)
+	summary.OpenRepairs = 0
+	summary.QuoteOpened = false
+	summary.ChangeOpened = false
+	summary.ChangeReplyOverdue = 0
+	summary.DesignFeeTotal = 0
+	summary.DesignPaidTotal = 0
+	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -197,8 +272,20 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Selections: selections,
-		FinishChanges: finishChanges}, nil
+	repairs, err := a.store.ListRepairs(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	c, err := a.store.GetCase(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	documents, err := a.store.ListClientDocuments(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	return shareProgress{Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
+		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs}, nil
 }
 
 func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {
@@ -215,21 +302,24 @@ func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Se
 	return confirmed, nil
 }
 
-func (a *api) upcomingSchedule(ctx context.Context, caseID int64) ([]shareScheduleItem, error) {
+func (a *api) caseSchedule(ctx context.Context, caseID int64) ([]shareScheduleItem, []shareScheduleItem, error) {
 	assignments, err := a.store.ListCaseSchedule(ctx, caseID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	today := a.store.Now().In(taipei)
 	from := today.Format(time.DateOnly)
 	to := today.AddDate(0, 0, progressScheduleDays).Format(time.DateOnly)
-	items := []shareScheduleItem{}
+	all := []shareScheduleItem{}
+	upcoming := []shareScheduleItem{}
 	for _, assignment := range assignments {
+		item := shareScheduleItem{Trade: assignment.Trade, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn}
+		all = append(all, item)
 		if assignment.EndsOn >= from && assignment.StartsOn <= to {
-			items = append(items, shareScheduleItem{Trade: assignment.Trade, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn})
+			upcoming = append(upcoming, item)
 		}
 	}
-	return items, nil
+	return all, upcoming, nil
 }
 
 func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
@@ -242,6 +332,7 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by := requester(r, request.Name)
+	by.Signature = request.Signature
 	var err error
 	switch link.Kind {
 	case store.ShareQuote:
@@ -252,6 +343,10 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		err = a.store.AcceptCase(r.Context(), link.CaseID, by)
 	case store.ShareSelections:
 		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by, request.Choices)
+	case store.ShareMeeting:
+		_, err = a.store.ConfirmMeeting(r.Context(), link.TargetID, by)
+	case store.ShareCrew:
+		_, err = a.store.ConfirmCrewAssignment(r.Context(), link.TargetID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return
@@ -310,11 +405,13 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	case store.ShareChangeOrder:
 		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
 	case store.ShareProgress:
-		return photo.SiteLogID != nil || photo.SelectionID != nil
+		return photo.SiteLogID != nil || photo.SelectionID != nil || photo.ClientUpload
 	case store.ShareAcceptance:
 		return photo.PunchItemID != nil
 	case store.ShareSelections:
 		return photo.SelectionID != nil
+	case store.ShareCrew:
+		return photo.CrewID != nil && *photo.CrewID == link.TargetID
 	default:
 		return false
 	}

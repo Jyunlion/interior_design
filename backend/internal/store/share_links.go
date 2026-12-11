@@ -16,6 +16,9 @@ const (
 	ShareProgress    ShareKind = "progress"
 	ShareAcceptance  ShareKind = "acceptance"
 	ShareSelections  ShareKind = "selections"
+	ShareDocument    ShareKind = "document"
+	ShareMeeting     ShareKind = "meeting"
+	ShareCrew        ShareKind = "crew"
 )
 
 type ShareLink struct {
@@ -29,6 +32,7 @@ type Requester struct {
 	Name      string
 	IP        string
 	UserAgent string
+	Signature string
 }
 
 func ensureShareLink(ctx context.Context, tx *Tx, caseID int64, kind ShareKind, targetID int64, now string) (string, error) {

@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addDays, addTradeLine, crewLabel, crewMessage, crewsOnDay, formatDayRange } from './schedule.ts'
+import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, formatDayRange } from './schedule.ts'
 
 const assignment: CrewAssignment = {
   id: 1,
   caseId: 1,
   caseName: '王宅',
   caseAddress: '台北市信義區松仁路 100 號',
+  confirmedAt: null,
+  confirmedBy: '',
+  doneAt: null,
+  doneBy: '',
+  doneNote: '',
+  photoIds: [],
   trade: '水電',
   crewName: '阿明',
   crewPhone: '',
@@ -32,6 +38,7 @@ describe('schedule helpers', () => {
     expect(crewMessage({ ...assignment, crewName: '', caseAddress: '', note: '' })).toBe(
       '師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n有問題再跟我說，謝謝！',
     )
+    expect(crewMessage(assignment, 'https://example.test/s/abc')).toContain('備註：管線重拉\n施工圖和確認進場：https://example.test/s/abc\n有問題')
   })
 })
 
@@ -49,5 +56,17 @@ describe('site log crew helpers', () => {
     expect(addTradeLine('', '水電')).toBe('水電：')
     expect(addTradeLine('今天天氣好\n', '水電')).toBe('今天天氣好\n水電：')
     expect(addTradeLine('水電：完成配管', '水電')).toBe('水電：完成配管')
+  })
+})
+
+describe('crew done reports in site logs', () => {
+  it('finds reports by their Taipei day and adds each note once', () => {
+    const done = { ...assignment, doneAt: '2026-12-12T17:30:00Z', doneBy: '阿明', doneNote: '管線已試壓\n明天封板', photoIds: [5, 6] }
+    expect(crewReportsOn([assignment, done], '2026-12-13').map((a) => a.id)).toEqual([1])
+    expect(crewReportsOn([assignment, done], '2026-12-12')).toEqual([])
+    const once = addCrewReport('泥作：貼磚', done)
+    expect(once).toBe('泥作：貼磚\n水電：管線已試壓 明天封板')
+    expect(addCrewReport(once, done)).toBe(once)
+    expect(addCrewReport('', { ...done, doneNote: '' })).toBe('水電：完工')
   })
 })

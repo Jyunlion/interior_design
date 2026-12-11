@@ -24,6 +24,7 @@ type paymentsRequest struct {
 type paymentsResponse struct {
 	Milestones []store.PaymentMilestone `json:"milestones"`
 	Suggested  []store.MilestoneInput   `json:"suggested"`
+	DesignFees []store.PaymentMilestone `json:"designFees"`
 }
 
 type markPaidRequest struct {
@@ -58,6 +59,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases":                       a.createCase,
 		"GET /api/cases/{id}":                   a.getCase,
 		"PUT /api/cases/{id}":                   a.updateCase,
+		"GET /api/cases/{id}/link-opens":        a.listLinkOpens,
 		"DELETE /api/cases/{id}":                a.deleteCase,
 		"GET /api/cases/{id}/export":            a.exportCase,
 		"GET /api/cases/{id}/finish-changes":    a.listFinishChanges,
@@ -84,6 +86,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/payments":          a.listPayments,
 		"PUT /api/cases/{id}/payments":          a.replacePayments,
 		"POST /api/payments/{id}/request":       a.requestPayment,
+		"POST /api/cases/{id}/design-fees":      a.addDesignFee,
+		"DELETE /api/payments/{id}":             a.deleteDesignFee,
 		"POST /api/payments/{id}/paid":          a.markPaid,
 		"GET /api/cases/{id}/site-logs":         a.listSiteLogs,
 		"POST /api/cases/{id}/site-logs":        a.createSiteLog,
@@ -91,6 +95,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"DELETE /api/site-logs/{id}":            a.deleteSiteLog,
 		"POST /api/cases/{id}/photos":           a.uploadPhoto,
 		"GET /api/photos/{id}":                  a.getPhoto,
+		"GET /api/signatures/{kind}/{id}":       a.getSignature,
 		"POST /api/cases/{id}/progress-link":    a.progressLink,
 		"DELETE /api/share-links/{token}":       a.revokeShareLink,
 	}
@@ -98,6 +103,10 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
 	a.registerPunch(mux)
+	a.registerRepairs(mux)
+	a.registerCrewShare(mux)
+	a.registerDocuments(mux)
+	a.registerMeetings(mux)
 	a.registerTodos(mux)
 	a.registerSelections(mux)
 	a.registerExpenses(mux)
@@ -379,8 +388,42 @@ func (a *api) listPayments(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	suggested, err := a.store.DefaultPayments(r.Context(), id)
-	respond(w, http.StatusOK, paymentsResponse{Milestones: milestones, Suggested: suggested}, err)
+	a.respondPayments(w, r, id, milestones)
+}
+
+func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int64, milestones []store.PaymentMilestone) {
+	suggested, err := a.store.DefaultPayments(r.Context(), caseID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	designFees, err := a.store.ListDesignFees(r.Context(), caseID)
+	respond(w, http.StatusOK, paymentsResponse{Milestones: milestones, Suggested: suggested, DesignFees: designFees}, err)
+}
+
+func (a *api) addDesignFee(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.MilestoneInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	fee, err := a.store.AddDesignFee(r.Context(), id, input)
+	respond(w, http.StatusCreated, fee, err)
+}
+
+func (a *api) deleteDesignFee(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteDesignFee(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) replacePayments(w http.ResponseWriter, r *http.Request) {
@@ -397,8 +440,7 @@ func (a *api) replacePayments(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	suggested, err := a.store.DefaultPayments(r.Context(), id)
-	respond(w, http.StatusOK, paymentsResponse{Milestones: milestones, Suggested: suggested}, err)
+	a.respondPayments(w, r, id, milestones)
 }
 
 func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {

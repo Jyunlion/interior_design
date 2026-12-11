@@ -109,7 +109,7 @@ export function clearLocalQuote(quoteId: number): void {
   clear(quoteKey(quoteId))
 }
 
-export type LocalChangeOrder = { title: string; reason: string; drafts: DraftItem[]; photoIds: number[]; savedAt: string }
+export type LocalChangeOrder = { title: string; reason: string; drafts: DraftItem[]; photoIds: number[]; extraDays?: string; replyDays?: number; savedAt: string }
 
 function changeOrderKey(caseId: number): string {
   return `changeOrderDraft:${caseId}`
@@ -119,6 +119,7 @@ export function hasChangeOrderContent(draft: Omit<LocalChangeOrder, 'savedAt'>):
   return (
     draft.title.trim() !== '' ||
     draft.reason.trim() !== '' ||
+    (draft.extraDays ?? '').trim() !== '' ||
     draft.photoIds.length > 0 ||
     draft.drafts.some((d) => d.name.trim() !== '' || d.unitPrice.trim() !== '')
   )
@@ -131,6 +132,8 @@ export function loadLocalChangeOrder(caseId: number): LocalChangeOrder | null {
       typeof v.title === 'string' &&
       typeof v.reason === 'string' &&
       typeof v.savedAt === 'string' &&
+      (v.extraDays === undefined || typeof v.extraDays === 'string') &&
+      (v.replyDays === undefined || typeof v.replyDays === 'number') &&
       Array.isArray(v.photoIds) &&
       v.photoIds.every((id) => typeof id === 'number') &&
       Array.isArray(v.drafts) &&

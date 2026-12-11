@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { forgetTargetMargin } from '../lib/targetMargin.ts'
 import ChangeOrderPage from './ChangeOrderPage.tsx'
 
 const saved = {
@@ -18,6 +19,10 @@ const saved = {
   decidedAt: null,
   rejectReason: '',
   createdAt: '2026-12-10T02:00:00Z',
+  signed: false,
+  extraDays: 0,
+  replyDays: 0,
+  replyBy: '',
 }
 
 function respond(body: unknown, status = 200) {
@@ -39,6 +44,7 @@ describe('ChangeOrderPage new order draft', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     localStorage.clear()
+    forgetTargetMargin()
   })
 
   it('restores an unsaved new change order after leaving the page', () => {
@@ -70,7 +76,54 @@ describe('ChangeOrderPage new order draft', () => {
     renderNew()
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await screen.findByText('已儲存')
-    expect(localStorage.getItem('changeOrderDraft:7')).toBeNull()
+    await waitFor(() => expect(localStorage.getItem('changeOrderDraft:7')).toBeNull())
+  })
+
+  it('sends the extra days and keeps them in the local draft', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return respond({ ...saved, extraDays: 7 }, 201)
+        }
+        return respond(String(input).includes('/change-orders/') ? { ...saved, extraDays: 7 } : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    const item = { key: 'x', trade: '泥作', name: '壁磚', unit: '坪', quantity: '2', unitPrice: '4500', brandModel: '', note: '', deduction: false }
+    localStorage.setItem(
+      'changeOrderDraft:7',
+      JSON.stringify({ title: '追加壁磚', reason: '', drafts: [item], photoIds: [], extraDays: '7', savedAt: '2026-12-09T08:00:00Z' }),
+    )
+    renderNew()
+    expect(screen.getByLabelText('工期增加（天，選填）')).toHaveValue('7')
+    fireEvent.change(screen.getByLabelText('工期增加（天，選填）'), { target: { value: '400' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('工期增加天數請填 0 到 365 的整數')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('工期增加（天，選填）'), { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('請業主回覆期限'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText('已儲存')
+    expect(bodies[0]).toMatchObject({ title: '追加壁磚', extraDays: 7, replyDays: 3 })
+  })
+
+  it('shows the estimated margin of the restored items', () => {
+    vi.stubGlobal('fetch', vi.fn(() => respond({ id: 7, name: '王宅', clientName: '' })))
+    const item = { key: 'x', trade: '泥作', name: '壁磚', unit: '坪', quantity: '2', unitPrice: '4500', unitCost: '3800', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '追加壁磚', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    expect(screen.getByText('預估毛利（15.6%）')).toBeInTheDocument()
+    expect(screen.getByText('預估毛利低於 20%，送出前再確認一次單價。')).toBeInTheDocument()
+  })
+
+  it('uses the target margin set in the studio profile', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => respond(String(input).endsWith('/studio') ? { targetMarginPercent: 10 } : { id: 7, name: '王宅', clientName: '' })))
+    const item = { key: 'x', trade: '泥作', name: '壁磚', unit: '坪', quantity: '2', unitPrice: '4500', unitCost: '3800', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '追加壁磚', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    await waitFor(() => expect(screen.queryByText(/預估毛利低於/)).not.toBeInTheDocument())
+    expect(screen.getByText('預估毛利（15.6%）')).toBeInTheDocument()
   })
 
   it('starts over when the restored draft is discarded', () => {

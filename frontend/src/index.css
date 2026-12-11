@@ -670,6 +670,7 @@ textarea.input {
 
 .badge--confirmed,
 .badge--approved,
+.badge--handled,
 .badge--paid {
   background: var(--ok-soft);
   color: var(--ok);
@@ -682,6 +683,7 @@ textarea.input {
 }
 
 .badge--warning,
+.badge--open,
 .badge--attention {
   background: var(--tape);
   color: var(--ink);
@@ -1412,7 +1414,113 @@ details > summary {
   background: var(--paper);
 }
 
+.crew-status {
+  margin: 0;
+}
+
+.crew-status--confirmed {
+  color: var(--primary);
+  font-weight: 600;
+}
+
 .schedule-item--past .group__title {
   color: var(--muted);
   font-weight: 400;
+}
+
+.signature-pad {
+  display: grid;
+  gap: 6px;
+}
+
+.signature-pad__canvas {
+  display: block;
+  width: 100%;
+  height: 160px;
+  background: var(--surface);
+  border: 1px dashed var(--muted);
+  border-radius: var(--radius-control);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.signature {
+  margin: 0;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+.signature img {
+  max-width: 220px;
+  height: auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
+
+.document-preview {
+  width: 100%;
+  border-radius: var(--radius-group);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.gantt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gantt__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gantt__row {
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.gantt__trade {
+  font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gantt__track {
+  position: relative;
+  height: 18px;
+  border-radius: 4px;
+  background: #e3e7e4;
+}
+
+.gantt__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--primary);
+}
+
+.gantt__today {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--danger);
+}
+
+.gantt__axis {
+  display: flex;
+  justify-content: space-between;
+  margin-left: calc(4.5em + 8px);
+  font-size: 0.8125rem;
 }

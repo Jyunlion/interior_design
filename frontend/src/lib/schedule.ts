@@ -17,7 +17,7 @@ export function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-export function crewMessage(assignment: CrewAssignment): string {
+export function crewMessage(assignment: CrewAssignment, link?: string): string {
   const greeting = assignment.crewName ? `${assignment.crewName}您好` : '師傅您好'
   const lines = [
     `${greeting}，「${assignment.caseName}」${assignment.trade}工程，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
@@ -27,6 +27,9 @@ export function crewMessage(assignment: CrewAssignment): string {
   }
   if (assignment.note) {
     lines.push(`備註：${assignment.note}`)
+  }
+  if (link) {
+    lines.push(`施工圖和確認進場：${link}`)
   }
   lines.push('有問題再跟我說，謝謝！')
   return lines.join('\n')
@@ -43,6 +46,23 @@ export function crewLabel(assignment: CrewAssignment): string {
 export function addTradeLine(summary: string, trade: string): string {
   const line = `${trade}：`
   if (summary.split('\n').some((existing) => existing.startsWith(line))) {
+    return summary
+  }
+  const trimmed = summary.trimEnd()
+  return trimmed ? `${trimmed}\n${line}` : line
+}
+
+export function taipeiDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
+}
+
+export function crewReportsOn(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
+  return assignments.filter((a) => a.doneAt !== null && taipeiDay(a.doneAt) === isoDate)
+}
+
+export function addCrewReport(summary: string, report: CrewAssignment): string {
+  const line = `${report.trade}：${report.doneNote.replace(/\s+/g, ' ').trim() || '完工'}`
+  if (summary.split('\n').some((existing) => existing === line)) {
     return summary
   }
   const trimmed = summary.trimEnd()

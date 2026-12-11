@@ -250,7 +250,7 @@ func (s *Store) unbilledTotal(ctx context.Context) (int64, error) {
 func (s *Store) billedByCase(ctx context.Context) (map[int64]int64, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT case_id, COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN paid_amount ELSE amount END), 0)
-		 FROM payment_milestones WHERE requested_at IS NOT NULL OR paid_at IS NOT NULL GROUP BY case_id`)
+		 FROM payment_milestones WHERE kind = 'construction' AND (requested_at IS NOT NULL OR paid_at IS NOT NULL) GROUP BY case_id`)
 	if err != nil {
 		return nil, fmt.Errorf("sum billed: %w", err)
 	}

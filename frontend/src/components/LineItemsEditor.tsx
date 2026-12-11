@@ -116,6 +116,10 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                       <span>備註</span>
                       <input className="input" value={item.note} onChange={(e) => update(item.key, { note: e.target.value })} />
                     </label>
+                    <label className="field">
+                      <span>成本單價（元，只有你看得到）</span>
+                      <input className="input" inputMode="numeric" value={item.unitCost ?? ''} placeholder="工班或材料報價" onChange={(e) => update(item.key, { unitCost: e.target.value })} />
+                    </label>
                     {allowDeduction && (
                       <label className="checkbox">
                         <input type="checkbox" checked={item.deduction} onChange={(e) => update(item.key, { deduction: e.target.checked })} />

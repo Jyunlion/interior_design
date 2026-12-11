@@ -4,13 +4,20 @@ import FinishChangeList from '../FinishChangeList.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
-import { runningTotals } from '../../lib/format.ts'
+import { runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
+import DocumentList from './DocumentList.tsx'
+import RepairSection from './RepairSection.tsx'
+import ScheduleChart from './ScheduleChart.tsx'
+import type { UpdateProps } from './updateProps.ts'
 
-function ProgressView({ token, progress }: { token: string; progress: NonNullable<ShareView['progress']> }) {
+type ProgressViewProps = UpdateProps & { progress: NonNullable<ShareView['progress']> }
+
+function ProgressView({ token, progress, onUpdated }: ProgressViewProps) {
   const shownStatus = (status: string) => (status === 'overdue' ? 'requested' : status)
   return (
     <section className="stack">
+      <RepairSection token={token} repairs={progress.repairs} canRepair={progress.canRepair} onUpdated={onUpdated} />
       {progress.upcoming.length > 0 && (
         <>
           <h2>接下來兩週進場</h2>
@@ -26,6 +33,8 @@ function ProgressView({ token, progress }: { token: string; progress: NonNullabl
           </ul>
         </>
       )}
+      <ScheduleChart items={progress.schedule} today={todayInTaipei()} />
+      <DocumentList token={token} documents={progress.documents} />
       {progress.finishChanges.length > 0 && (
         <>
           <h2>工期調整</h2>
@@ -53,6 +62,23 @@ function ProgressView({ token, progress }: { token: string; progress: NonNullabl
           </li>
         ))}
       </ol>
+      {progress.designFees.length > 0 && (
+        <>
+          <h2>設計費</h2>
+          <ul className="group">
+            {progress.designFees.map((fee) => (
+              <li key={fee.id} className="group__item">
+                <div className="row">
+                  <span>
+                    {fee.name} <StatusBadge status={shownStatus(fee.status)} />
+                  </span>
+                  <Money amount={fee.amount} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {progress.changeOrders.length > 0 && (
         <>
           <h2>變更紀錄</h2>

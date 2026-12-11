@@ -25,6 +25,21 @@ function jsonResponse(body: unknown, status = 200) {
 describe('QuotesTab', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('shows when the client first opened a sent quote', async () => {
+    const quotes = [{ id: 4, caseId: 7, version: 1, status: 'sent', total: 50000, confirmedBy: '', confirmedAt: null }]
+    const opens = [{ kind: 'quote', targetId: 4, firstOpenedAt: '2026-12-10T06:05:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 1 }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? opens : quotes))),
+    )
+    render(
+      <MemoryRouter>
+        <QuotesTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('業主 12/10 14:05 已讀')).toBeInTheDocument()
+  })
+
   it('creates the first quote by copying a past case', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)

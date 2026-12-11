@@ -1,4 +1,5 @@
 import type {
+  CrewDoneInput,
   BackupStatus,
   FinishChange,
   Activity,
@@ -21,9 +22,16 @@ import type {
   MilestoneInput,
   PaymentMilestone,
   Payments,
+  CaseDocument,
+  LinkOpen,
+  MeetingInput,
+  MeetingNote,
+  DocumentUpload,
   Photo,
   PunchItem,
   PunchItemInput,
+  RepairInput,
+  RepairRequest,
   Quote,
   QuoteSource,
   ReceivablesOverview,
@@ -36,7 +44,7 @@ import type {
   SiteLogInput,
   Studio,
 } from './types.ts'
-import { catalogInput, crewAssignmentInput, expenseInput, punchItemInput, selectionInput, todoInput } from './inputs.ts'
+import { catalogInput, crewAssignmentInput, crewDoneInput, expenseInput, meetingInput, punchItemInput, repairInput, selectionInput, todoInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -122,6 +130,9 @@ export const api = {
   withdrawChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/withdraw`),
 
   listPayments: (caseId: number) => request<Payments>('GET', `/cases/${caseId}/payments`),
+  addDesignFee: (caseId: number, input: MilestoneInput) =>
+    request<PaymentMilestone>('POST', `/cases/${caseId}/design-fees`, { name: input.name, amount: input.amount }),
+  deleteDesignFee: (id: number) => request<void>('DELETE', `/payments/${id}`),
   replacePayments: (caseId: number, milestones: MilestoneInput[]) =>
     request<Payments>('PUT', `/cases/${caseId}/payments`, { milestones }),
   requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),
@@ -132,6 +143,8 @@ export const api = {
   createSiteLog: (caseId: number, input: SiteLogInput) => request<SiteLog>('POST', `/cases/${caseId}/site-logs`, input),
   updateSiteLog: (id: number, input: SiteLogInput) => request<SiteLog>('PUT', `/site-logs/${id}`, input),
   deleteSiteLog: (id: number) => request<void>('DELETE', `/site-logs/${id}`),
+  listRepairs: (caseId: number) => request<RepairRequest[]>('GET', `/cases/${caseId}/repairs`),
+  setRepairHandled: (id: number, handled: boolean) => request<RepairRequest>('POST', `/repairs/${id}/${handled ? 'handled' : 'reopen'}`),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)
@@ -153,6 +166,28 @@ export const api = {
     request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
   deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
   acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
+  listMeetings: (caseId: number) => request<MeetingNote[]>('GET', `/cases/${caseId}/meetings`),
+  createMeeting: (caseId: number, input: MeetingInput) => request<MeetingNote>('POST', `/cases/${caseId}/meetings`, meetingInput(input)),
+  updateMeeting: (id: number, input: MeetingInput) => request<MeetingNote>('PUT', `/meetings/${id}`, meetingInput(input)),
+  deleteMeeting: (id: number) => request<void>('DELETE', `/meetings/${id}`),
+  sendMeeting: (id: number) => request<MeetingNote>('POST', `/meetings/${id}/send`),
+  listLinkOpens: (caseId: number) => request<LinkOpen[]>('GET', `/cases/${caseId}/link-opens`),
+  listDocuments: (caseId: number) => request<CaseDocument[]>('GET', `/cases/${caseId}/documents`),
+  uploadDocument: (caseId: number, file: File, input: DocumentUpload) => {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('title', input.title)
+    form.append('category', input.category)
+    form.append('note', input.note)
+    form.append('clientVisible', String(input.clientVisible))
+    if (input.groupId) {
+      form.append('groupId', String(input.groupId))
+    }
+    return request<CaseDocument>('POST', `/cases/${caseId}/documents`, form)
+  },
+  deleteDocument: (id: number) => request<void>('DELETE', `/documents/${id}`),
+  documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
+  crewAssignmentLink: (id: number) => request<{ token: string }>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
@@ -181,8 +216,22 @@ export const api = {
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView>('GET', `/share/${encodeURIComponent(token)}`),
-  confirmShare: (token: string, name: string, choices?: number[]) =>
-    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, choices ? { name, choices } : { name }),
+  confirmShare: (token: string, name: string, extra: { choices?: number[]; signature?: string } = {}) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
+  uploadSharePhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/photos`, form)
+  },
+  uploadCrewPhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/crew-photos`, form)
+  },
+  reportCrewDone: (token: string, input: CrewDoneInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
+  reportRepair: (token: string, input: RepairInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
 }
@@ -207,6 +256,28 @@ export function photoUrl(id: number): string {
 
 export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
+}
+
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance'
+
+export function signatureUrl(kind: SignatureKind, id: number): string {
+  return `/api/signatures/${kind}/${id}`
+}
+
+export function shareSignatureUrl(token: string): string {
+  return `/api/share/${encodeURIComponent(token)}/signature`
+}
+
+export function documentFileUrl(id: number): string {
+  return `/api/documents/${id}/file`
+}
+
+export function shareDocumentUrl(token: string): string {
+  return `/api/share/${encodeURIComponent(token)}/document`
+}
+
+export function shareProgressDocumentUrl(token: string, id: number): string {
+  return `/api/share/${encodeURIComponent(token)}/documents/${id}`
 }
 
 export function sharePhotoUrl(token: string, id: number): string {

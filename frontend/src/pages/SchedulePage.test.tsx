@@ -5,7 +5,7 @@ import type { CrewAssignment } from '../api/types.ts'
 import SchedulePage from './SchedulePage.tsx'
 
 function assignment(id: number, trade: string, startsOn: string, endsOn: string, caseName = '王宅'): CrewAssignment {
-  return { id, caseId: id, caseName, caseAddress: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '' }
+  return { id, caseId: id, caseName, caseAddress: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [] }
 }
 
 describe('SchedulePage', () => {

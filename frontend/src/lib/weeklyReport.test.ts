@@ -9,7 +9,7 @@ function log(id: number, logDate: string, summary: string, concealedWork = false
 }
 
 function assignment(id: number, trade: string, startsOn: string, endsOn: string): CrewAssignment {
-  return { id, caseId: 1, caseName: '王宅', caseAddress: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '' }
+  return { id, caseId: 1, caseName: '王宅', caseAddress: '', trade, crewName: '', crewPhone: '', startsOn, endsOn, note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', photoIds: [] }
 }
 
 describe('logsThisWeek', () => {

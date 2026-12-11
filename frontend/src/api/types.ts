@@ -6,6 +6,7 @@ export type LineItem = {
   unitPrice: number
   brandModel: string
   note: string
+  unitCost?: number
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -48,6 +49,12 @@ export type CaseSummary = {
   pendingSelections: number
   expenseTotal?: number
   overdueTodos?: number
+  openRepairs?: number
+  quoteOpened?: boolean
+  changeOpened?: boolean
+  changeReplyOverdue?: number
+  designFeeTotal?: number
+  designPaidTotal?: number
   quoteWaitingDays: number | null
   changeWaitingDays: number | null
 }
@@ -59,6 +66,7 @@ export type Case = CaseInput & {
   archivedAt: string | null
   acceptedAt: string | null
   acceptedBy: string
+  acceptanceSigned: boolean
   warranty: Warranty | null
   summary: CaseSummary
 }
@@ -69,6 +77,7 @@ export type CatalogInput = {
   unit: string
   unitPrice: number
   brandModel: string
+  unitCost: number
 }
 
 export type CatalogItem = CatalogInput & {
@@ -93,6 +102,7 @@ export type Quote = {
   shareToken: string
   createdAt: string
   terms: string
+  signed: boolean
 }
 
 export type ChangeOrderStatus = 'draft' | 'sent' | 'approved' | 'rejected'
@@ -113,6 +123,10 @@ export type ChangeOrder = {
   rejectReason: string
   shareToken: string
   createdAt: string
+  signed: boolean
+  extraDays: number
+  replyDays: number
+  replyBy: string
 }
 
 export type ChangeOrderInput = {
@@ -120,6 +134,8 @@ export type ChangeOrderInput = {
   reason: string
   items: LineItem[]
   photoIds: number[]
+  extraDays: number
+  replyDays: number
 }
 
 export type PaymentStatus = 'pending' | 'requested' | 'overdue' | 'paid'
@@ -150,6 +166,7 @@ export type MilestoneInput = { name: string; amount: number }
 export type Payments = {
   milestones: PaymentMilestone[]
   suggested: MilestoneInput[]
+  designFees: PaymentMilestone[]
 }
 
 export type SiteLog = {
@@ -173,6 +190,27 @@ export type Photo = { id: number; caseId: number; contentType: string }
 
 export type PunchStatus = 'open' | 'fixed'
 
+export type RepairStatus = 'open' | 'handled'
+
+export type RepairInput = {
+  location: string
+  description: string
+  name: string
+  photoIds: number[]
+}
+
+export type RepairRequest = {
+  id: number
+  caseId: number
+  location: string
+  description: string
+  reporter: string
+  status: RepairStatus
+  createdAt: string
+  handledAt: string | null
+  photoIds: number[]
+}
+
 export type PunchItemInput = {
   location: string
   description: string
@@ -188,7 +226,60 @@ export type PunchItem = PunchItemInput & {
   fixedAt: string | null
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections'
+export type LinkOpen = {
+  kind: ShareKind
+  targetId: number
+  firstOpenedAt: string
+  lastOpenedAt: string
+  openCount: number
+}
+
+export type MeetingStatus = 'draft' | 'sent' | 'confirmed'
+
+export type MeetingInput = {
+  heldOn: string
+  title: string
+  attendees: string
+  body: string
+}
+
+export type MeetingNote = MeetingInput & {
+  id: number
+  caseId: number
+  status: MeetingStatus
+  createdAt: string
+  sentAt: string | null
+  confirmedAt: string | null
+  confirmedBy: string
+  shareToken: string
+}
+
+export type DocumentCategory = 'drawing' | 'contract' | 'other'
+
+export type CaseDocument = {
+  id: number
+  caseId: number
+  groupId: number
+  title: string
+  category: DocumentCategory
+  version: number
+  contentType: string
+  size: number
+  note: string
+  clientVisible: boolean
+  createdAt: string
+  latest: boolean
+}
+
+export type DocumentUpload = {
+  title: string
+  category: DocumentCategory
+  note: string
+  groupId?: number
+  clientVisible: boolean
+}
+
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew'
 
 export type ShareView = {
   kind: ShareKind
@@ -202,17 +293,47 @@ export type ShareView = {
     payments: PaymentMilestone[]
     summary: CaseSummary
     upcoming: { trade: string; startsOn: string; endsOn: string }[]
+    schedule: { trade: string; startsOn: string; endsOn: string }[]
+    designFees: PaymentMilestone[]
     selections: Selection[]
     finishChanges: FinishChange[]
+    canRepair: boolean
+    repairs: RepairRequest[]
+    documents: CaseDocument[]
   }
   acceptance?: {
     items: PunchItem[]
     acceptedAt: string | null
     acceptedBy: string
+    signed: boolean
   }
   selections?: Selection[]
+  document?: CaseDocument
+  meeting?: MeetingNote
+  crew?: ShareCrew
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
+}
+
+export type ShareCrew = {
+  trade: string
+  crewName: string
+  startsOn: string
+  endsOn: string
+  note: string
+  confirmedAt: string | null
+  confirmedBy: string
+  doneAt: string | null
+  doneBy: string
+  doneNote: string
+  photoIds: number[]
+  drawings: CaseDocument[]
+}
+
+export type CrewDoneInput = {
+  name: string
+  note: string
+  photoIds: number[]
 }
 
 export type Studio = {
@@ -224,6 +345,7 @@ export type Studio = {
   bankName: string
   bankAccount: string
   accountName: string
+  targetMarginPercent: number
 }
 
 export type ChangeCandidate = { title: string; reason: string }
@@ -300,9 +422,15 @@ export type CrewAssignment = CrewAssignmentInput & {
   caseId: number
   caseName: string
   caseAddress: string
+  confirmedAt: string | null
+  confirmedBy: string
+  doneAt: string | null
+  doneBy: string
+  doneNote: string
+  photoIds: number[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done'
 
 export type Activity = {
   kind: ActivityKind

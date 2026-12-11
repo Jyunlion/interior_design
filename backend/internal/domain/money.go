@@ -14,6 +14,7 @@ type LineItem struct {
 	UnitPrice     int64  `json:"unitPrice"`
 	BrandModel    string `json:"brandModel"`
 	Note          string `json:"note"`
+	UnitCost      int64  `json:"unitCost,omitempty"`
 }
 
 func (item LineItem) Amount() int64 {

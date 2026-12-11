@@ -3,6 +3,8 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
+import DocumentsTab from '../components/case/DocumentsTab.tsx'
+import MeetingsTab from '../components/case/MeetingsTab.tsx'
 import ExpensesTab from '../components/case/ExpensesTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import PunchTab from '../components/case/PunchTab.tsx'
@@ -17,7 +19,7 @@ import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { caseStage } from '../lib/attention.ts'
-import { type CaseTabKey, caseTabParam, caseTabs, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
+import { type CaseTabKey, caseTabParam, caseTabs, changeViews, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { permitNotice } from '../lib/permit.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { warrantyVisitMessage } from '../lib/warranty.ts'
@@ -92,7 +94,7 @@ function PermitLine({ caseData }: { caseData: Case }) {
 function CaseDetailPage() {
   const caseId = Number(useParams().caseId)
   const [searchParams, setSearchParams] = useSearchParams()
-  const { tab, siteView, moneyView } = resolveCaseTab(searchParams.get('tab'))
+  const { tab, siteView, moneyView, changeView } = resolveCaseTab(searchParams.get('tab'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
 
@@ -184,7 +186,24 @@ function CaseDetailPage() {
         })}
       </nav>
       {tab === 'quotes' && <QuotesTab caseData={caseData} />}
-      {tab === 'changes' && <ChangeOrdersTab caseData={caseData} />}
+      {tab === 'changes' && (
+        <>
+          <div className="segmented" role="group" aria-label="變更與會議">
+            {changeViews.map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                aria-pressed={changeView === v.key}
+                className={`segmented__option${changeView === v.key ? ' segmented__option--active' : ''}`}
+                onClick={() => setSearchParams({ tab: v.key }, { replace: true })}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+          {changeView === 'changes' ? <ChangeOrdersTab caseData={caseData} /> : <MeetingsTab caseData={caseData} />}
+        </>
+      )}
       {tab === 'payments' && (
         <>
           <div className="segmented" role="group" aria-label="帳務">
@@ -224,6 +243,7 @@ function CaseDetailPage() {
           {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
           {siteView === 'schedule' && <ScheduleTab caseData={caseData} />}
           {siteView === 'selections' && <SelectionsTab caseData={caseData} />}
+          {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
         </>
       )}
       {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}

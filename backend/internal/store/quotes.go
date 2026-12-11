@@ -34,16 +34,17 @@ type Quote struct {
 	ShareToken  string         `json:"shareToken"`
 	CreatedAt   time.Time      `json:"createdAt"`
 	Terms       string         `json:"terms"`
+	Signed      bool           `json:"signed"`
 }
 
-const quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at`
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, ` + signedExpr(SignQuote, "quotes")
 
 func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 	var quote Quote
 	var confirmedAt, sentAt sql.NullString
 	var createdAt string
 	err := s.db.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, id).
-		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt)
+		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &quote.Signed)
 	if err != nil {
 		return Quote{}, notFoundIfNoRows(err)
 	}
@@ -259,6 +260,9 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 	if name == "" {
 		return Quote{}, fmt.Errorf("%w: name is required", ErrInvalid)
 	}
+	if err := validateSignature(by.Signature); err != nil {
+		return Quote{}, err
+	}
 	err := s.inTx(ctx, func(tx *Tx) error {
 		caseID, status, err := quoteState(ctx, tx, id)
 		if err != nil {
@@ -273,6 +277,9 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 			QuoteConfirmed, now, name, by.IP, by.UserAgent, id)
 		if err != nil {
 			return fmt.Errorf("confirm quote: %w", err)
+		}
+		if err := saveSignature(ctx, tx, SignQuote, id, caseID, by.Signature, now); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})

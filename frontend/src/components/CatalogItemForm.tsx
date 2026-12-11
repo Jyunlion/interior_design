@@ -12,26 +12,29 @@ type Props = {
   framed?: boolean
 }
 
-const emptyInput: CatalogInput = { trade: '', name: '', unit: '式', unitPrice: 0, brandModel: '' }
+const emptyInput: CatalogInput = { trade: '', name: '', unit: '式', unitPrice: 0, brandModel: '', unitCost: 0 }
 
 function CatalogItemForm({ initial, submitLabel, onSubmit, onCancel, onDelete, framed = true }: Props) {
   const start = initial ?? emptyInput
   const [input, setInput] = useState<CatalogInput>(start)
   const [price, setPrice] = useState(initial ? String(initial.unitPrice) : '')
+  const [cost, setCost] = useState(initial?.unitCost ? String(initial.unitCost) : '')
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const set = (patch: Partial<CatalogInput>) => setInput((current) => ({ ...current, ...patch }))
   const parsed = parseMoney(price)
   const unitPrice = parsed !== null && parsed >= 0 ? parsed : null
-  const ready = input.name.trim() !== '' && input.unit.trim() !== '' && unitPrice !== null
+  const parsedCost = cost.trim() === '' ? 0 : parseMoney(cost)
+  const unitCost = parsedCost !== null && parsedCost >= 0 ? parsedCost : null
+  const ready = input.name.trim() !== '' && input.unit.trim() !== '' && unitPrice !== null && unitCost !== null
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (unitPrice === null) {
+    if (unitPrice === null || unitCost === null) {
       return
     }
     setBusy(true)
-    await onSubmit({ ...input, unitPrice })
+    await onSubmit({ ...input, unitPrice, unitCost })
     setBusy(false)
   }
 
@@ -56,10 +59,14 @@ function CatalogItemForm({ initial, submitLabel, onSubmit, onCancel, onDelete, f
         <input className="input" inputMode="numeric" placeholder="例：3800" value={price} onChange={(e) => setPrice(e.target.value)} />
       </label>
       <label className="field">
+        <span>成本單價（選填，只有你看得到）</span>
+        <input className="input" inputMode="numeric" placeholder="工班或材料報價" value={cost} onChange={(e) => setCost(e.target.value)} />
+      </label>
+      <label className="field">
         <span>品牌型號（選填）</span>
         <input className="input" placeholder="例：日本麗仕矽酸鈣板 6mm" value={input.brandModel} onChange={(e) => set({ brandModel: e.target.value })} />
       </label>
-      <ErrorText message={price.trim() !== '' && unitPrice === null ? '單價請填 0 以上的整數金額' : ''} />
+      <ErrorText message={price.trim() !== '' && unitPrice === null ? '單價請填 0 以上的整數金額' : unitCost === null ? '成本單價請填 0 以上的整數金額' : ''} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消

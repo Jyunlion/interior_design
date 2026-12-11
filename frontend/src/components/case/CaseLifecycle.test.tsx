@@ -23,6 +23,7 @@ const baseCase: Case = {
   archivedAt: null,
   acceptedAt: null,
   acceptedBy: '',
+  acceptanceSigned: false,
   summary: {
     confirmedQuoteTotal: 0,
     approvedChangeTotal: 0,

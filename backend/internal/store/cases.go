@@ -28,12 +28,13 @@ type CaseInput struct {
 type Case struct {
 	ID int64 `json:"id"`
 	CaseInput
-	CreatedAt  time.Time        `json:"createdAt"`
-	UpdatedAt  time.Time        `json:"updatedAt"`
-	ArchivedAt *time.Time       `json:"archivedAt"`
-	AcceptedAt *time.Time       `json:"acceptedAt"`
-	AcceptedBy string           `json:"acceptedBy"`
-	Warranty   *domain.Warranty `json:"warranty"`
+	CreatedAt        time.Time        `json:"createdAt"`
+	UpdatedAt        time.Time        `json:"updatedAt"`
+	ArchivedAt       *time.Time       `json:"archivedAt"`
+	AcceptedAt       *time.Time       `json:"acceptedAt"`
+	AcceptedBy       string           `json:"acceptedBy"`
+	AcceptanceSigned bool             `json:"acceptanceSigned"`
+	Warranty         *domain.Warranty `json:"warranty"`
 }
 
 type CaseSummary struct {
@@ -50,6 +51,12 @@ type CaseSummary struct {
 	PendingSelections    int     `json:"pendingSelections"`
 	ExpenseTotal         int64   `json:"expenseTotal,omitempty"`
 	OverdueTodos         int     `json:"overdueTodos,omitempty"`
+	OpenRepairs          int     `json:"openRepairs,omitempty"`
+	QuoteOpened          bool    `json:"quoteOpened,omitempty"`
+	ChangeOpened         bool    `json:"changeOpened,omitempty"`
+	ChangeReplyOverdue   int     `json:"changeReplyOverdue,omitempty"`
+	DesignFeeTotal       int64   `json:"designFeeTotal,omitempty"`
+	DesignPaidTotal      int64   `json:"designPaidTotal,omitempty"`
 	QuoteWaitingDays     *int    `json:"quoteWaitingDays"`
 	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 }
@@ -110,7 +117,7 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-const caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on`
+var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, ` + signedExpr(SignAcceptance, "cases")
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
@@ -118,7 +125,7 @@ func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var createdAt, updatedAt string
 	var archivedAt, acceptedAt sql.NullString
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
-		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn}
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.AcceptanceSigned}
 	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
 		return Case{}, err
@@ -223,29 +230,37 @@ func (s *Store) CaseSummary(ctx context.Context, caseID int64) (CaseSummary, err
 	return c.Summary, err
 }
 
-const caseSummaryColumns = `
+var caseSummaryColumns = `
 	COALESCE((SELECT total FROM quotes q WHERE q.case_id = cases.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0),
 	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
 	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
-	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id), 0),
+	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'construction'), 0),
 	(SELECT COUNT(*) FROM payment_milestones m WHERE m.case_id = cases.id AND m.paid_at IS NULL AND m.requested_at < ?),
 	(SELECT COUNT(*) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?) +
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status IN (?, ?)) +
 	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END +
+	(SELECT COUNT(*) FROM meeting_notes mn WHERE mn.case_id = cases.id AND mn.confirmed_at IS NOT NULL) +
 	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
 	(SELECT MIN(sent_at) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?),
 	(SELECT MIN(sent_at) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?),
 	(SELECT COUNT(DISTINCT (s.location, s.item)) FROM material_selections s WHERE s.case_id = cases.id AND s.status = ?),
 	COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = cases.id), 0),
-	(SELECT COUNT(*) FROM case_todos t WHERE t.case_id = cases.id AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on < ?)`
+	(SELECT COUNT(*) FROM case_todos t WHERE t.case_id = cases.id AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on < ?),
+	(SELECT COUNT(*) FROM repair_requests r WHERE r.case_id = cases.id AND r.status = ?),
+	` + openedExpr(ShareQuote, "quotes", "q") + `,
+	` + openedExpr(ShareChangeOrder, "change_orders", "o") + `,
+	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ? AND o.reply_by <> '' AND o.reply_by < ?),
+	COALESCE((SELECT SUM(amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0),
+	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
 	overdueBefore := formatTime(now.Add(-domain.PaymentDueDays * 24 * time.Hour))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
 		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
-		now.In(domain.Taipei).Format(time.DateOnly)}
+		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, QuoteSent, ChangeOrderSent,
+		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly)}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -258,7 +273,9 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 		var quoteSentAt, changeSentAt sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
-			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos)
+			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
+			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
+			&summary.DesignFeeTotal, &summary.DesignPaidTotal)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}

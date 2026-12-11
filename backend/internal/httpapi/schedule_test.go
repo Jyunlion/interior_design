@@ -85,4 +85,7 @@ func TestProgressLinkShowsUpcomingTradesWithoutCrewDetails(t *testing.T) {
 	if fmt.Sprint(got) != "[水電 泥作]" {
 		t.Fatalf("upcoming = %+v", view.Progress.Upcoming)
 	}
+	if len(view.Progress.Schedule) != 4 || view.Progress.Schedule[0].Trade != "拆除" || view.Progress.Schedule[0].EndsOn != "2026-11-22" {
+		t.Fatalf("schedule = %+v", view.Progress.Schedule)
+	}
 }

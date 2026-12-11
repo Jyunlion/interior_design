@@ -79,6 +79,14 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
             <Money amount={paidTotal} />
           </dd>
         </div>
+        {(caseData.summary.designPaidTotal ?? 0) > 0 && (
+          <div>
+            <dt>另收設計費</dt>
+            <dd>
+              <Money amount={caseData.summary.designPaidTotal ?? 0} />
+            </dd>
+          </div>
+        )}
         <div>
           <dt>支出合計</dt>
           <dd>
@@ -153,7 +161,7 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
   return (
     <section className="stack" aria-label="各工種預算">
       <h2 className="section-title">
-        各工種預算 <span className="muted">報價加已簽變更單，對照已記支出</span>
+        各工種預算 <span className="muted">報價加已簽變更單（有填成本會列預估成本），對照已記支出</span>
       </h2>
       <ul className="group">
         {trades.map((t) => (
@@ -161,8 +169,19 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
             <span className="group__main">
               <span className="group__title">{t.trade}</span>
               <span className="muted">
-                報價 <Money amount={t.budget} />，已支出 <Money amount={t.spent} />
+                報價 <Money amount={t.budget} />
+                {t.estimatedCost > 0 && (
+                  <>
+                    ，預估成本 <Money amount={t.estimatedCost} />
+                  </>
+                )}
+                ，已支出 <Money amount={t.spent} />
               </span>
+              {t.estimatedCost > 0 && t.missingCost === 0 && t.spent > t.estimatedCost && (
+                <span className="text-danger">
+                  比預估成本多 <Money amount={t.spent - t.estimatedCost} />
+                </span>
+              )}
             </span>
             <span className="group__aside trade-budget__left">
               {t.remaining < 0 ? (

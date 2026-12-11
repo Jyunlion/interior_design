@@ -94,6 +94,13 @@ func (tc *testClient) login() {
 
 func (tc *testClient) uploadPhoto(caseID int64) store.Photo {
 	tc.t.Helper()
+	var photo store.Photo
+	tc.uploadPhotoTo(fmt.Sprintf("/api/cases/%d/photos", caseID), http.StatusCreated, &photo)
+	return photo
+}
+
+func (tc *testClient) uploadPhotoTo(path string, wantStatus int, out any) {
+	tc.t.Helper()
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
 	header := textproto.MIMEHeader{}
@@ -105,14 +112,12 @@ func (tc *testClient) uploadPhoto(caseID int64) store.Photo {
 	}
 	_, _ = part.Write([]byte("\xff\xd8\xff fake jpeg"))
 	_ = writer.Close()
-	request, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/cases/%d/photos", tc.server.URL, caseID), &buffer)
+	request, err := http.NewRequest(http.MethodPost, tc.server.URL+path, &buffer)
 	if err != nil {
 		tc.t.Fatalf("new request: %v", err)
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
-	var photo store.Photo
-	tc.send(request, http.StatusCreated, &photo)
-	return photo
+	tc.send(request, wantStatus, out)
 }
 
 func item(trade, name, unit string, quantityMilli, unitPrice int64) map[string]any {

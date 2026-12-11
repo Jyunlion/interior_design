@@ -12,9 +12,17 @@ export const siteViews = [
   { key: 'logs', label: '施工日誌' },
   { key: 'schedule', label: '工班排程' },
   { key: 'selections', label: '選材' },
+  { key: 'documents', label: '圖面' },
 ] as const
 
 export type SiteView = (typeof siteViews)[number]['key']
+
+export const changeViews = [
+  { key: 'changes', label: '變更單' },
+  { key: 'meetings', label: '會議紀錄' },
+] as const
+
+export type ChangeView = (typeof changeViews)[number]['key']
 
 export const moneyViews = [
   { key: 'payments', label: '業主請款' },
@@ -23,18 +31,21 @@ export const moneyViews = [
 
 export type MoneyView = (typeof moneyViews)[number]['key']
 
-export type CaseTabState = { tab: CaseTabKey; siteView: SiteView; moneyView: MoneyView }
+export type CaseTabState = { tab: CaseTabKey; siteView: SiteView; moneyView: MoneyView; changeView: ChangeView }
 
 export function resolveCaseTab(param: string | null): CaseTabState {
   const view = siteViews.find((v) => v.key === param)
   if (view) {
-    return { tab: 'site', siteView: view.key, moneyView: 'payments' }
+    return { tab: 'site', siteView: view.key, moneyView: 'payments', changeView: 'changes' }
   }
   if (param === 'expenses') {
-    return { tab: 'payments', siteView: 'logs', moneyView: 'expenses' }
+    return { tab: 'payments', siteView: 'logs', moneyView: 'expenses', changeView: 'changes' }
+  }
+  if (param === 'meetings') {
+    return { tab: 'changes', siteView: 'logs', moneyView: 'payments', changeView: 'meetings' }
   }
   const tab = caseTabs.find((t) => t.key === param)?.key ?? 'quotes'
-  return { tab, siteView: 'logs', moneyView: 'payments' }
+  return { tab, siteView: 'logs', moneyView: 'payments', changeView: 'changes' }
 }
 
 export function caseTabParam(tab: CaseTabKey): string {

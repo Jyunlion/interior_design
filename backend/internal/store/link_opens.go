@@ -1,0 +1,59 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"time"
+)
+
+type LinkOpen struct {
+	Kind          ShareKind `json:"kind"`
+	TargetID      int64     `json:"targetId"`
+	FirstOpenedAt time.Time `json:"firstOpenedAt"`
+	LastOpenedAt  time.Time `json:"lastOpenedAt"`
+	OpenCount     int       `json:"openCount"`
+}
+
+func (s *Store) RecordShareOpen(ctx context.Context, token string) error {
+	now := s.timestamp()
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE share_links SET open_count = open_count + 1, first_opened_at = COALESCE(first_opened_at, ?), last_opened_at = ?
+		 WHERE token = ? AND revoked_at IS NULL`, now, now, token)
+	if err != nil {
+		return fmt.Errorf("record share open: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) ListLinkOpens(ctx context.Context, caseID int64) ([]LinkOpen, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT kind, target_id, MIN(first_opened_at), MAX(last_opened_at), SUM(open_count) FROM share_links
+		 WHERE case_id = ? AND first_opened_at IS NOT NULL GROUP BY kind, target_id ORDER BY kind, target_id`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("list link opens: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	opens := []LinkOpen{}
+	for rows.Next() {
+		var open LinkOpen
+		var first, last string
+		if err := rows.Scan(&open.Kind, &open.TargetID, &first, &last, &open.OpenCount); err != nil {
+			return nil, fmt.Errorf("scan link open: %w", err)
+		}
+		open.FirstOpenedAt = mustParseTime(first)
+		open.LastOpenedAt = mustParseTime(last)
+		opens = append(opens, open)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate link opens: %w", err)
+	}
+	return opens, nil
+}
+
+func openedExpr(kind ShareKind, table, alias string) string {
+	return fmt.Sprintf(`EXISTS (SELECT 1 FROM share_links l JOIN %s %s ON l.target_id = %s.id WHERE l.kind = '%s' AND l.first_opened_at IS NOT NULL AND %s.case_id = cases.id AND %s.status = ?)`,
+		table, alias, alias, kind, alias, alias)
+}

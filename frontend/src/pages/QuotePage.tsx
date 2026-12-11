@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { api, errorMessage, signatureUrl } from '../api/client.ts'
+import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
+import QuoteMargin from '../components/QuoteMargin.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import ShareActions from '../components/ShareActions.tsx'
@@ -157,6 +159,7 @@ function QuotePage() {
               : '等業主在 LINE 點連結確認'}
         </span>
       </p>
+      {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
       <ErrorText message={error} />
       {notice && <p className="notice">{notice}</p>}
       {restoredAt && (
@@ -179,6 +182,11 @@ function QuotePage() {
       ) : (
         <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
       )}
+      <QuoteMargin
+        drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
+        discount={quote.status === 'draft' ? (parseMoney(discount) ?? 0) : quote.discount}
+        editable={quote.status === 'draft'}
+      />
       {quote.status === 'draft' && (
         <label className="field">
           <span>優惠折讓（選填）</span>

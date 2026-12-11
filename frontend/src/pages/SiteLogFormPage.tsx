@@ -9,7 +9,7 @@ import PhotoUploader from '../components/PhotoUploader.tsx'
 import { readSiteLogDraft } from '../lib/drafts.ts'
 import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/localDrafts.ts'
-import { addTradeLine, crewLabel, crewsOnDay } from '../lib/schedule.ts'
+import { addCrewReport, addTradeLine, crewLabel, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
 
 function SiteLogFormPage() {
   const params = useParams()
@@ -75,6 +75,7 @@ function SiteLogFormPage() {
   }
 
   const crews = crewsOnDay(schedule, logDate)
+  const reports = crewReportsOn(schedule, logDate)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -141,6 +142,26 @@ function SiteLogFormPage() {
                 {crews.map((crew) => (
                   <button key={crew.id} type="button" className="chip-link" onClick={() => setSummary(addTradeLine(summary, crew.trade))}>
                     ＋ {crewLabel(crew)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {reports.length > 0 && (
+            <div className="stack">
+              <span className="hint">師傅這天回報完工，點一下把說明和照片帶進日誌（業主進度連結看得到）：</span>
+              <div className="chip-row">
+                {reports.map((report) => (
+                  <button
+                    key={report.id}
+                    type="button"
+                    className="chip-link"
+                    onClick={() => {
+                      setSummary(addCrewReport(summary, report))
+                      setPhotoIds([...photoIds, ...report.photoIds.filter((id) => !photoIds.includes(id))])
+                    }}
+                  >
+                    ＋ {crewLabel(report)}完工{report.photoIds.length > 0 && `・${report.photoIds.length} 張照片`}
                   </button>
                 ))}
               </div>

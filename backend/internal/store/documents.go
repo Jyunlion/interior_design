@@ -1,0 +1,253 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/blob"
+)
+
+const MaxDocumentBytes = 20 << 20
+
+type DocumentCategory string
+
+const (
+	DocumentDrawing  DocumentCategory = "drawing"
+	DocumentContract DocumentCategory = "contract"
+	DocumentOther    DocumentCategory = "other"
+)
+
+var validDocumentCategories = map[DocumentCategory]bool{DocumentDrawing: true, DocumentContract: true, DocumentOther: true}
+
+var allowedDocumentTypes = map[string]string{
+	"application/pdf": ".pdf",
+	"image/jpeg":      ".jpg",
+	"image/png":       ".png",
+	"image/webp":      ".webp",
+}
+
+type DocumentInput struct {
+	Title         string
+	Category      DocumentCategory
+	Note          string
+	GroupID       int64
+	ClientVisible bool
+	ContentType   string
+}
+
+type CaseDocument struct {
+	ID            int64            `json:"id"`
+	CaseID        int64            `json:"caseId"`
+	GroupID       int64            `json:"groupId"`
+	Title         string           `json:"title"`
+	Category      DocumentCategory `json:"category"`
+	Version       int64            `json:"version"`
+	ContentType   string           `json:"contentType"`
+	Size          int64            `json:"size"`
+	Note          string           `json:"note"`
+	ClientVisible bool             `json:"clientVisible"`
+	CreatedAt     time.Time        `json:"createdAt"`
+	Latest        bool             `json:"latest"`
+	fileName      string
+}
+
+func (d CaseDocument) FileName() string {
+	return d.fileName
+}
+
+func DocumentExtension(contentType string) string {
+	return allowedDocumentTypes[contentType]
+}
+
+func (input DocumentInput) normalized() (DocumentInput, error) {
+	input.Title = strings.TrimSpace(input.Title)
+	input.Note = strings.TrimSpace(input.Note)
+	if input.Category == "" {
+		input.Category = DocumentDrawing
+	}
+	if !validDocumentCategories[input.Category] {
+		return input, fmt.Errorf("%w: unknown document category", ErrInvalid)
+	}
+	if _, ok := allowedDocumentTypes[input.ContentType]; !ok {
+		return input, fmt.Errorf("%w: unsupported document type", ErrInvalid)
+	}
+	if input.GroupID == 0 && input.Title == "" {
+		return input, fmt.Errorf("%w: document title is required", ErrInvalid)
+	}
+	if len([]rune(input.Title)) > 100 || len([]rune(input.Note)) > 500 {
+		return input, fmt.Errorf("%w: document text is too long", ErrInvalid)
+	}
+	return input, nil
+}
+
+const documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at,
+	version = (SELECT MAX(version) FROM case_documents latest WHERE latest.group_id = case_documents.group_id)`
+
+func scanDocument(row interface{ Scan(...any) error }) (CaseDocument, error) {
+	var document CaseDocument
+	var createdAt string
+	err := row.Scan(&document.ID, &document.CaseID, &document.GroupID, &document.Title, &document.Category, &document.Version,
+		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &document.Latest)
+	if err != nil {
+		return CaseDocument{}, err
+	}
+	document.CreatedAt = mustParseTime(createdAt)
+	return document, nil
+}
+
+func (s *Store) queryDocuments(ctx context.Context, where string, args ...any) ([]CaseDocument, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+documentColumns+` FROM case_documents WHERE `+where+` ORDER BY category, title, group_id, version DESC`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list documents: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	documents := []CaseDocument{}
+	for rows.Next() {
+		document, err := scanDocument(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan document: %w", err)
+		}
+		documents = append(documents, document)
+	}
+	return documents, rows.Err()
+}
+
+func (s *Store) ListDocuments(ctx context.Context, caseID int64) ([]CaseDocument, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	return s.queryDocuments(ctx, `case_id = ?`, caseID)
+}
+
+func (s *Store) ListClientDocuments(ctx context.Context, caseID int64) ([]CaseDocument, error) {
+	documents, err := s.queryDocuments(ctx, `case_id = ?`, caseID)
+	if err != nil {
+		return nil, err
+	}
+	visible := []CaseDocument{}
+	for _, document := range documents {
+		if document.Latest && document.ClientVisible {
+			visible = append(visible, document)
+		}
+	}
+	return visible, nil
+}
+
+func (s *Store) ListLatestDrawings(ctx context.Context, caseID int64) ([]CaseDocument, error) {
+	documents, err := s.queryDocuments(ctx, `case_id = ? AND category = ?`, caseID, DocumentDrawing)
+	if err != nil {
+		return nil, err
+	}
+	latest := []CaseDocument{}
+	for _, document := range documents {
+		if document.Latest {
+			latest = append(latest, document)
+		}
+	}
+	return latest, nil
+}
+
+func (s *Store) GetDocument(ctx context.Context, id int64) (CaseDocument, error) {
+	document, err := scanDocument(s.db.QueryRowContext(ctx, `SELECT `+documentColumns+` FROM case_documents WHERE id = ?`, id))
+	if err != nil {
+		return CaseDocument{}, notFoundIfNoRows(err)
+	}
+	return document, nil
+}
+
+func (s *Store) LatestDocument(ctx context.Context, groupID int64) (CaseDocument, error) {
+	document, err := scanDocument(s.db.QueryRowContext(ctx,
+		`SELECT `+documentColumns+` FROM case_documents WHERE group_id = ? ORDER BY version DESC LIMIT 1`, groupID))
+	if err != nil {
+		return CaseDocument{}, notFoundIfNoRows(err)
+	}
+	return document, nil
+}
+
+func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentInput, data io.Reader) (CaseDocument, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return CaseDocument{}, err
+	}
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return CaseDocument{}, err
+	}
+	content, err := io.ReadAll(io.LimitReader(data, MaxDocumentBytes+1))
+	if err != nil {
+		return CaseDocument{}, fmt.Errorf("read document: %w", err)
+	}
+	if len(content) > MaxDocumentBytes {
+		return CaseDocument{}, fmt.Errorf("%w: document is larger than 20 MB", ErrInvalid)
+	}
+	token, err := randomToken()
+	if err != nil {
+		return CaseDocument{}, err
+	}
+	fileName := "doc-" + token + allowedDocumentTypes[input.ContentType]
+	if err := s.photos.Put(ctx, fileName, input.ContentType, content); err != nil {
+		return CaseDocument{}, fmt.Errorf("store document: %w", err)
+	}
+	var id int64
+	err = s.inTx(ctx, func(tx *Tx) error {
+		groupID, title, category, version := input.GroupID, input.Title, input.Category, int64(1)
+		if groupID != 0 {
+			err := tx.QueryRowContext(ctx,
+				`SELECT title, category, version + 1 FROM case_documents WHERE group_id = ? AND case_id = ? ORDER BY version DESC LIMIT 1 FOR UPDATE`,
+				groupID, caseID).Scan(&title, &category, &version)
+			if errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("%w: document group does not belong to this case", ErrInvalid)
+			}
+			if err != nil {
+				return fmt.Errorf("find document group: %w", err)
+			}
+		}
+		now := s.timestamp()
+		err := tx.QueryRowContext(ctx,
+			`INSERT INTO case_documents (case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, groupID, title, category, version, fileName, input.ContentType, len(content), input.Note, input.ClientVisible, now).Scan(&id)
+		if err != nil {
+			return fmt.Errorf("insert document: %w", err)
+		}
+		if groupID == 0 {
+			if _, err := tx.ExecContext(ctx, `UPDATE case_documents SET group_id = id WHERE id = ?`, id); err != nil {
+				return fmt.Errorf("set document group: %w", err)
+			}
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		_ = s.photos.Delete(ctx, fileName)
+		return CaseDocument{}, err
+	}
+	return s.GetDocument(ctx, id)
+}
+
+func (s *Store) OpenDocument(ctx context.Context, document CaseDocument) (io.ReadCloser, int64, error) {
+	reader, size, err := s.photos.Open(ctx, document.fileName)
+	if errors.Is(err, blob.ErrNotFound) {
+		return nil, 0, ErrNotFound
+	}
+	if err != nil {
+		return nil, 0, fmt.Errorf("open document: %w", err)
+	}
+	return reader, size, nil
+}
+
+func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
+	var fileName string
+	err := s.db.QueryRowContext(ctx, `DELETE FROM case_documents WHERE id = ? RETURNING file_name`, id).Scan(&fileName)
+	if err != nil {
+		return notFoundIfNoRows(err)
+	}
+	if err := s.photos.Delete(ctx, fileName); err != nil {
+		return fmt.Errorf("delete document file: %w", err)
+	}
+	return nil
+}
