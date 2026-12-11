@@ -1,0 +1,168 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type ClientTodoSources struct {
+	Case            Case
+	Quotes          []Quote
+	ChangeOrders    []ChangeOrder
+	Payments        []PaymentMilestone
+	DesignFees      []PaymentMilestone
+	Selections      []Selection
+	SelectionsToken string
+	Meetings        []MeetingNote
+	PunchItems      []PunchItem
+	AcceptanceToken string
+}
+
+func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
+	sources := make(map[int64]*ClientTodoSources, len(cases))
+	ids := make([]int64, 0, len(cases))
+	for _, c := range cases {
+		sources[c.ID] = &ClientTodoSources{Case: c}
+		ids = append(ids, c.ID)
+	}
+	if len(ids) == 0 {
+		return sources, nil
+	}
+	loaders := []func(context.Context, []int64, map[int64]*ClientTodoSources) error{
+		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens,
+	}
+	for _, load := range loaders {
+		if err := load(ctx, ids, sources); err != nil {
+			return nil, err
+		}
+	}
+	return sources, nil
+}
+
+func eachRow(ctx context.Context, q queryer, label, query string, args []any, scan func(rowScanner) error) error {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("batch %s: %w", label, err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		if err := scan(rows); err != nil {
+			return fmt.Errorf("scan batch %s: %w", label, err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate batch %s: %w", label, err)
+	}
+	return nil
+}
+
+func (s *Store) batchQuotes(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	return eachRow(ctx, s.db, "quotes", `SELECT `+quoteColumns+` FROM quotes WHERE case_id = ANY(?) ORDER BY case_id, version DESC`, []any{ids},
+		func(row rowScanner) error {
+			quote, err := scanQuote(row)
+			if err == nil {
+				sources[quote.CaseID].Quotes = append(sources[quote.CaseID].Quotes, quote)
+			}
+			return err
+		})
+}
+
+func (s *Store) batchChangeOrders(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	return eachRow(ctx, s.db, "change orders", `SELECT `+changeOrderColumns+` FROM change_orders WHERE case_id = ANY(?) ORDER BY case_id, number DESC`, []any{ids},
+		func(row rowScanner) error {
+			order, err := scanChangeOrder(row)
+			if err == nil {
+				sources[order.CaseID].ChangeOrders = append(sources[order.CaseID].ChangeOrders, order)
+			}
+			return err
+		})
+}
+
+type kindPrefixedRow struct {
+	row  rowScanner
+	kind *MilestoneKind
+}
+
+func (r kindPrefixedRow) Scan(dest ...any) error {
+	return r.row.Scan(append([]any{r.kind}, dest...)...)
+}
+
+func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	now := s.Now()
+	return eachRow(ctx, s.db, "payments",
+		`SELECT kind, id, case_id, position, name, amount, requested_at, paid_at, paid_amount, receipt_no, paid_recorded_at
+		 FROM payment_milestones WHERE case_id = ANY(?) ORDER BY case_id, position`, []any{ids},
+		func(row rowScanner) error {
+			var kind MilestoneKind
+			milestone, err := scanMilestone(kindPrefixedRow{row: row, kind: &kind})
+			if err != nil {
+				return err
+			}
+			milestone.Status = domain.StatusOfPayment(milestone.RequestedAt, milestone.PaidAt, now)
+			source := sources[milestone.CaseID]
+			if kind == MilestoneDesign {
+				source.DesignFees = append(source.DesignFees, milestone)
+			} else {
+				source.Payments = append(source.Payments, milestone)
+			}
+			return nil
+		})
+}
+
+func (s *Store) batchSelections(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	return eachRow(ctx, s.db, "selections", `SELECT `+selectionColumns+` FROM material_selections WHERE case_id = ANY(?) ORDER BY case_id, id`, []any{ids},
+		func(row rowScanner) error {
+			selection, err := scanSelection(row)
+			if err == nil {
+				sources[selection.CaseID].Selections = append(sources[selection.CaseID].Selections, selection)
+			}
+			return err
+		})
+}
+
+func (s *Store) batchMeetings(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	return eachRow(ctx, s.db, "meetings", `SELECT `+meetingColumns+` FROM meeting_notes WHERE case_id = ANY(?) ORDER BY case_id, held_on DESC, id DESC`, []any{ids},
+		func(row rowScanner) error {
+			note, err := scanMeeting(row)
+			if err == nil {
+				sources[note.CaseID].Meetings = append(sources[note.CaseID].Meetings, note)
+			}
+			return err
+		})
+}
+
+func (s *Store) batchPunchItems(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	return eachRow(ctx, s.db, "punch items", `SELECT `+punchItemColumns+` FROM punch_items WHERE case_id = ANY(?) ORDER BY case_id, id`, []any{ids},
+		func(row rowScanner) error {
+			item, err := scanPunchItem(row)
+			if err == nil {
+				sources[item.CaseID].PunchItems = append(sources[item.CaseID].PunchItems, item)
+			}
+			return err
+		})
+}
+
+func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	return eachRow(ctx, s.db, "share tokens",
+		`SELECT kind, target_id, token FROM share_links
+		 WHERE kind IN (?, ?) AND target_id = ANY(?) AND revoked_at IS NULL ORDER BY created_at`,
+		[]any{ShareSelections, ShareAcceptance, ids},
+		func(row rowScanner) error {
+			var kind ShareKind
+			var targetID int64
+			var token sql.NullString
+			if err := row.Scan(&kind, &targetID, &token); err != nil {
+				return err
+			}
+			source := sources[targetID]
+			if kind == ShareSelections {
+				source.SelectionsToken = token.String
+			} else {
+				source.AcceptanceToken = token.String
+			}
+			return nil
+		})
+}

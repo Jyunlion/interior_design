@@ -34,56 +34,64 @@ type clientTodo struct {
 	since    *time.Time
 }
 
-type clientTodoSources struct {
-	orders     []store.ChangeOrder
-	payments   []store.PaymentMilestone
-	designFees []store.PaymentMilestone
-	caseInfo   store.Case
-}
+type clientTodoSources = store.ClientTodoSources
 
 func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoSources) ([]clientTodo, error) {
-	today := a.store.Now().In(taipei).Format(time.DateOnly)
-	todos := []clientTodo{}
 	quotes, err := a.store.ListQuotes(ctx, caseID)
 	if err != nil {
 		return nil, err
 	}
-	for _, quote := range quotes {
+	sources.Quotes = quotes
+	sources.SelectionsToken = a.store.ActiveShareToken(ctx, store.ShareSelections, caseID)
+	if sources.SelectionsToken != "" {
+		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
+			return nil, err
+		}
+	}
+	if sources.Meetings, err = a.store.ListMeetings(ctx, caseID); err != nil {
+		return nil, err
+	}
+	if sources.Case.AcceptedAt == nil {
+		sources.AcceptanceToken = a.store.ActiveShareToken(ctx, store.ShareAcceptance, caseID)
+	}
+	if sources.AcceptanceToken != "" {
+		if sources.PunchItems, err = a.store.ListPunchItems(ctx, caseID); err != nil {
+			return nil, err
+		}
+	}
+	return buildClientTodos(a.todayInTaipei(), sources), nil
+}
+
+func (a *api) todayInTaipei() string {
+	return a.store.Now().In(taipei).Format(time.DateOnly)
+}
+
+func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
+	todos := []clientTodo{}
+	for _, quote := range sources.Quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
 				targetID: quote.ID, since: quote.SentAt})
 		}
 	}
-	for i := len(sources.orders) - 1; i >= 0; i-- {
-		order := sources.orders[i]
+	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
+		order := sources.ChangeOrders[i]
 		if order.Status == store.ChangeOrderSent {
 			todos = append(todos, clientTodo{Kind: todoChangeOrder, Title: fmt.Sprintf("#%d %s", order.Number, order.Title), Amount: order.Total,
 				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken, targetID: order.ID, since: order.SentAt})
 		}
 	}
-	todos = append(todos, paymentTodos(todoPayment, sources.payments)...)
-	todos = append(todos, paymentTodos(todoDesignFee, sources.designFees)...)
-	selectionTodo, err := a.selectionsTodo(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	todos = append(todos, selectionTodo...)
-	meetings, err := a.store.ListMeetings(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	for i := len(meetings) - 1; i >= 0; i-- {
-		note := meetings[i]
+	todos = append(todos, paymentTodos(todoPayment, sources.Payments)...)
+	todos = append(todos, paymentTodos(todoDesignFee, sources.DesignFees)...)
+	todos = append(todos, selectionsTodo(sources)...)
+	for i := len(sources.Meetings) - 1; i >= 0; i-- {
+		note := sources.Meetings[i]
 		if note.Status == store.MeetingSent {
 			todos = append(todos, clientTodo{Kind: todoMeeting, Title: note.HeldOn + " " + note.Title, Token: note.ShareToken,
 				targetID: note.ID, since: note.SentAt})
 		}
 	}
-	acceptance, err := a.acceptanceTodo(ctx, caseID, sources.caseInfo)
-	if err != nil {
-		return nil, err
-	}
-	return append(todos, acceptance...), nil
+	return append(todos, acceptanceTodo(sources)...)
 }
 
 func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []clientTodo {
@@ -99,45 +107,32 @@ func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []cl
 	return todos
 }
 
-func (a *api) selectionsTodo(ctx context.Context, caseID int64) ([]clientTodo, error) {
-	token := a.store.ActiveShareToken(ctx, store.ShareSelections, caseID)
-	if token == "" {
-		return nil, nil
-	}
-	selections, err := a.store.ListSelections(ctx, caseID)
-	if err != nil {
-		return nil, err
+func selectionsTodo(sources clientTodoSources) []clientTodo {
+	if sources.SelectionsToken == "" {
+		return nil
 	}
 	groups := map[string]bool{}
-	for _, selection := range selections {
+	for _, selection := range sources.Selections {
 		if selection.Status == store.SelectionDraft {
 			groups[selection.Location+"\x00"+selection.Item] = true
 		}
 	}
 	if len(groups) == 0 {
-		return nil, nil
+		return nil
 	}
-	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: token, targetID: caseID}}, nil
+	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: sources.SelectionsToken, targetID: sources.Case.ID}}
 }
 
-func (a *api) acceptanceTodo(ctx context.Context, caseID int64, c store.Case) ([]clientTodo, error) {
-	if c.AcceptedAt != nil {
-		return nil, nil
+func acceptanceTodo(sources clientTodoSources) []clientTodo {
+	if sources.Case.AcceptedAt != nil || sources.AcceptanceToken == "" {
+		return nil
 	}
-	token := a.store.ActiveShareToken(ctx, store.ShareAcceptance, caseID)
-	if token == "" {
-		return nil, nil
-	}
-	items, err := a.store.ListPunchItems(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	for _, item := range items {
+	for _, item := range sources.PunchItems {
 		if item.Status == store.PunchOpen {
-			return nil, nil
+			return nil
 		}
 	}
-	return []clientTodo{{Kind: todoAcceptance, Title: "完工驗收簽名", Token: token, targetID: caseID}}, nil
+	return []clientTodo{{Kind: todoAcceptance, Title: "完工驗收簽名", Token: sources.AcceptanceToken, targetID: sources.Case.ID}}
 }
 
 func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, error) {
@@ -157,5 +152,5 @@ func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, 
 	if err != nil {
 		return nil, err
 	}
-	return a.clientTodos(ctx, caseID, clientTodoSources{orders: orders, payments: payments, designFees: designFees, caseInfo: c})
+	return a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: orders, Payments: payments, DesignFees: designFees, Case: c})
 }

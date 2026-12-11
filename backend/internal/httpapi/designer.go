@@ -132,6 +132,9 @@ func respond[T any](w http.ResponseWriter, status int, value T, err error) {
 
 func (a *api) listCases(w http.ResponseWriter, r *http.Request) {
 	cases, err := a.store.ListCases(r.Context(), r.URL.Query().Get("archived") == "true")
+	if err == nil {
+		err = a.countClientTodos(r.Context(), cases)
+	}
 	if cases == nil {
 		cases = []store.CaseWithSummary{}
 	}
@@ -148,7 +151,7 @@ func (a *api) createCase(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	withSummary, err := a.store.GetCaseWithSummary(r.Context(), c.ID)
+	withSummary, err := a.caseWithSummary(r.Context(), c.ID)
 	respond(w, http.StatusCreated, withSummary, err)
 }
 
@@ -169,7 +172,7 @@ func (a *api) changeArchive(w http.ResponseWriter, r *http.Request, change func(
 		writeStoreError(w, err)
 		return
 	}
-	c, err := a.store.GetCaseWithSummary(r.Context(), id)
+	c, err := a.caseWithSummary(r.Context(), id)
 	respond(w, http.StatusOK, c, err)
 }
 
@@ -190,7 +193,7 @@ func (a *api) getCase(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	c, err := a.store.GetCaseWithSummary(r.Context(), id)
+	c, err := a.caseWithSummary(r.Context(), id)
 	respond(w, http.StatusOK, c, err)
 }
 
@@ -207,7 +210,7 @@ func (a *api) updateCase(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	c, err := a.store.GetCaseWithSummary(r.Context(), id)
+	c, err := a.caseWithSummary(r.Context(), id)
 	respond(w, http.StatusOK, c, err)
 }
 

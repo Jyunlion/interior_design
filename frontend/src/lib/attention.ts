@@ -9,6 +9,10 @@ export type CaseFlag = { label: string; tone: 'danger' | 'attention' | 'info' }
 export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   const flags: CaseFlag[] = []
   const { summary } = c
+  if (summary.clientTodos) {
+    const overdue = summary.overdueClientTodos ? `，${summary.overdueClientTodos} 項逾期` : ''
+    flags.push({ label: `等業主 ${summary.clientTodos} 項${overdue}`, tone: summary.overdueClientTodos ? 'danger' : 'info' })
+  }
   if (summary.overduePaymentsCount > 0) {
     flags.push({ label: `逾期未付 ${summary.overduePaymentsCount} 筆`, tone: 'danger' })
   }
