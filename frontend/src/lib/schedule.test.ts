@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, formatDayRange, rescheduleReply } from './schedule.ts'
+import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, formatDayRange, nextTradeMessage, rescheduleReply } from './schedule.ts'
 
 const assignment: CrewAssignment = {
   id: 1,
@@ -81,6 +81,19 @@ describe('reschedule replies', () => {
     expect(rescheduleReply(assignment, true, 'https://x/s/t')).toBe('阿明，好，改到 12/11（五）～12/13（日），請再按連結確認：https://x/s/t\n有問題再跟我說，謝謝！')
     expect(rescheduleReply({ ...assignment, crewName: '' }, false, 'https://x/s/t')).toBe(
       '師傅，抱歉這次維持原日期 12/11（五）～12/13（日），麻煩照原訂時間進場，請再按連結確認：https://x/s/t\n有問題再跟我說，謝謝！',
+    )
+  })
+})
+
+describe('next trade notice', () => {
+  const notice = { assignmentId: 9, trade: '木作', crewName: '阿明', startsOn: '2026-12-12', doneTrade: '水電', doneOn: '2026-12-10' }
+
+  it('tells the next crew the previous trade is done and when to come in', () => {
+    expect(nextTradeMessage('王宅', notice, 'https://example.test/s/abc')).toBe(
+      '阿明您好，王宅的水電已完工（12/10），您的木作可以照 12/12 進場，詳情與施工圖請看連結：https://example.test/s/abc',
+    )
+    expect(nextTradeMessage('王宅', { ...notice, crewName: '', startsOn: '2027-01-05' }, 'L')).toBe(
+      '師傅您好，王宅的水電已完工（12/10），您的木作可以照 1/5 進場，詳情與施工圖請看連結：L',
     )
   })
 })

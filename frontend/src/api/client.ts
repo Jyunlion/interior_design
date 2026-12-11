@@ -13,6 +13,7 @@ import type {
   ChangeOrder,
   ChangeOrderInput,
   Crew,
+  CaseCrewAssignment,
   CrewAssignment,
   CrewAssignmentInput,
   CrewContact,
@@ -263,7 +264,7 @@ export const api = {
   updateCrewContact: (id: number, input: CrewContactInput) => request<CrewContact>('PUT', `/crew-contacts/${id}`, crewContactInput(input)),
   deleteCrewContact: (id: number) => request<void>('DELETE', `/crew-contacts/${id}`),
   importCrewContacts: () => request<{ imported: number }>('POST', '/crew-contacts/import'),
-  listCaseSchedule: (caseId: number) => request<CrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
+  listCaseSchedule: (caseId: number) => request<CaseCrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
   updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),

@@ -676,7 +676,42 @@ func (a *api) revokeShareLink(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) listActivity(w http.ResponseWriter, r *http.Request) {
 	activities, err := a.store.ListRecentActivity(r.Context())
-	respond(w, http.StatusOK, activities, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	entries, err := a.withActivityNextTrades(r.Context(), activities)
+	respond(w, http.StatusOK, entries, err)
+}
+
+type activityEntry struct {
+	store.Activity
+	NextTrade *nextTradeNotice `json:"nextTrade"`
+}
+
+func (a *api) withActivityNextTrades(ctx context.Context, activities []store.Activity) ([]activityEntry, error) {
+	schedules := map[int64][]store.CrewAssignment{}
+	entries := make([]activityEntry, len(activities))
+	for i, activity := range activities {
+		entries[i] = activityEntry{Activity: activity}
+		if activity.Kind != store.ActivityCrewDone {
+			continue
+		}
+		schedule, loaded := schedules[activity.CaseID]
+		if !loaded {
+			var err error
+			if schedule, err = a.store.ListCaseSchedule(ctx, activity.CaseID); err != nil {
+				return nil, err
+			}
+			schedules[activity.CaseID] = schedule
+		}
+		for _, assignment := range schedule {
+			if assignment.ID == activity.SourceID {
+				entries[i].NextTrade = nextTrade(assignment, schedule)
+			}
+		}
+	}
+	return entries, nil
 }
 
 func (a *api) receivablesOverview(w http.ResponseWriter, r *http.Request) {
