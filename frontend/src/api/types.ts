@@ -375,6 +375,7 @@ export type ClientTodo = {
   count?: number
   token?: string
   transferReported?: boolean
+  reportedAmount?: number
 }
 
 export type CaseClientTodo = ClientTodo & {
@@ -1086,6 +1087,7 @@ export type ShareMoneyLine = {
   retentionDue?: boolean
   token?: string
   transferReported?: boolean
+  reportedAmount?: number
   expected?: ShareMoneyExpected
 }
 

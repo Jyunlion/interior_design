@@ -3012,3 +3012,7 @@ html {
   margin: 0;
   font-weight: 700;
 }
+
+.items-table__deduction {
+  margin-right: 6px;
+}

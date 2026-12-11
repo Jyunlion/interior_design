@@ -118,10 +118,32 @@ describe('PaymentView', () => {
 
     it('shows the reported transfer instead of the deadline', () => {
       render(<PaymentView payment={{ ...requested, status: 'overdue', transferReports: [report] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
-      expect(screen.getByText('您已於 12/12 回報匯款 NT$ 400,000，設計師確認後會傳收據給您')).toBeTruthy()
+      expect(screen.getByText('您已回報匯款 NT$ 400,000（等待設計師確認）')).toBeTruthy()
       expect(screen.queryByText(/付款期限/)).toBeNull()
+      expect(screen.queryByText(/本期尚差/)).toBeNull()
       expect(screen.queryByRole('button', { name: '我已匯款' })).toBeNull()
       expect(screen.getByRole('button', { name: '還有另一筆匯款要回報' })).toBeTruthy()
+    })
+
+    it('keeps the deadline and says what is still due after a partial report', () => {
+      render(<PaymentView payment={{ ...requested, transferReports: [{ ...report, amount: 100000 }, { ...report, id: 10, amount: 50000 }] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
+      expect(screen.getByText('您已回報匯款 NT$ 150,000（等待設計師確認）')).toBeTruthy()
+      expect(screen.getByText('本期尚差 NT$ 250,000，請於 12/18（五）前付款')).toBeTruthy()
+    })
+
+    it('counts confirmed part payments and pending reports in what is still due', () => {
+      render(
+        <PaymentView
+          payment={{ ...requested, status: 'overdue', paidAmount: 100000, transferReports: [{ ...report, amount: 150000 }] }}
+          caseInfo={caseInfo}
+          token="pay"
+          onUpdated={vi.fn()}
+        />,
+      )
+      expect(screen.getByText('已收到您 NT$ 100,000，謝謝您！')).toBeTruthy()
+      expect(screen.getByText('您已回報匯款 NT$ 150,000（等待設計師確認）')).toBeTruthy()
+      expect(screen.getByText('本期尚差 NT$ 150,000，付款期限為 12/18（五），方便時再麻煩安排，謝謝您')).toBeTruthy()
+      expect(screen.queryByText(/本期尚待付款/)).toBeNull()
     })
 
     it('rejects an amount above what is due', async () => {

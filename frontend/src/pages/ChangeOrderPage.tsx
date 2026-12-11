@@ -253,7 +253,7 @@ function ChangeOrderPage() {
             {order.reason && <p className="pre-wrap">{order.reason}</p>}
             {order.extraDays > 0 && <p>工期增加 {order.extraDays} 天</p>}
             {order.status === 'sent' && order.replyBy && <p className="muted">請業主於 {formatDay(order.replyBy)}前回覆</p>}
-            <ItemsTable items={order.items} total={order.total} />
+            <ItemsTable items={order.items} total={order.total} change />
             <div className="photo-grid">
               {order.photoIds.map((id) => (
                 <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">

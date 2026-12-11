@@ -87,6 +87,17 @@ describe('todoSection', () => {
     ])
   })
 
+  it('asks only for what a transfer report leaves unpaid', () => {
+    expect(todoSection([todo('payment', '第 1 期', { amount: 98700, dueOn: '2026-12-18', transferReported: true, reportedAmount: 50000 })])).toEqual([
+      '待您處理（1 項）：',
+      '・第 1 期 尚差 NT$ 48,700（已回報匯款 NT$ 50,000 等待確認），請於 12/18（五）前付款',
+    ])
+    expect(todoSection([todo('payment', '第 1 期', { amount: 98700, dueOn: '2026-12-18', transferReported: true, reportedAmount: 98700 })])).toEqual([
+      '待您處理（1 項）：',
+      '・第 1 期 已回報匯款 NT$ 98,700，等待設計師確認',
+    ])
+  })
+
   it('caps the list and counts the rest', () => {
     const todos = [1, 2, 3, 4, 5, 6].map((n) => todo('design_fee', `設計費第 ${n} 期`, { amount: 10000 }))
     const lines = todoSection(todos)

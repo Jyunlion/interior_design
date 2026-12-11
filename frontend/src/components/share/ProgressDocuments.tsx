@@ -2,6 +2,7 @@ import { shareProgressSignatureUrl } from '../../api/client.ts'
 import type { ChangeOrder, Quote, ShareView } from '../../api/types.ts'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { changeAmountText } from '../../lib/clientMessages.ts'
 import { formatDate } from '../../lib/format.ts'
 import { clientDocumentListId, type OpenedDocument } from '../../lib/clientDocuments.ts'
 import ChangeOrderView from './ChangeOrderView.tsx'
@@ -59,7 +60,7 @@ export function ClientDocumentList({ quote, changeOrders, onOpen }: DocumentList
                 </span>
               </span>
               <span className="client-doc__aside">
-                <Money amount={order.total} />
+                <span className="money">{changeAmountText(order.total)}</span>
                 <span className="chevron" aria-hidden="true">
                   ›
                 </span>

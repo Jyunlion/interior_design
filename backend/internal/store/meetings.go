@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -98,9 +99,16 @@ func (s *Store) ListMeetings(ctx context.Context, caseID int64) ([]MeetingNote, 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate meetings: %w", err)
 	}
+	if !slices.ContainsFunc(notes, func(note MeetingNote) bool { return note.Status == MeetingSent }) {
+		return notes, nil
+	}
+	tokens, err := activeShareTokensForCase(ctx, s.db, ShareMeeting, caseID)
+	if err != nil {
+		return nil, err
+	}
 	for i := range notes {
 		if notes[i].Status == MeetingSent {
-			notes[i].ShareToken = activeShareToken(ctx, s.db, ShareMeeting, notes[i].ID)
+			notes[i].ShareToken = tokens[notes[i].ID]
 		}
 	}
 	return notes, nil

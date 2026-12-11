@@ -7,14 +7,15 @@ import StatusBadge from '../StatusBadge.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import TransferReport from './TransferReport.tsx'
 import { formatDate, formatMoney } from '../../lib/format.ts'
-import { paymentDueText, paymentShortfall, transferReportedText } from '../../lib/payments.ts'
+import { paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal } from '../../lib/payments.ts'
 
 type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void }
 
 function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentViewProps) {
-  const reported = (payment.transferReports ?? []).length > 0
-  const dueText = reported ? '' : paymentDueText(payment)
+  const reportedAmount = reportedTransferTotal(payment)
+  const reported = reportedAmount > 0
   const shortfall = paymentShortfall(payment)
+  const dueText = reported ? remainingDueText(payment, Math.max(shortfall - reportedAmount, 0)) : paymentDueText(payment)
   const partlyPaid = payment.status !== 'paid' && payment.paidAmount > 0
   const badge = partlyPaid ? 'partial' : payment.status === 'overdue' ? 'requested' : payment.status
   return (
@@ -37,14 +38,10 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentVie
         {payment.requestedAt && <p className="muted">請款日 {formatDate(payment.requestedAt)}</p>}
         {partlyPaid && (
           <p className="notice">
-            已收到您 {formatMoney(payment.paidAmount)}，謝謝您！本期尚待付款 {formatMoney(shortfall)}。
+            已收到您 {formatMoney(payment.paidAmount)}，謝謝您！{!reported && `本期尚待付款 ${formatMoney(shortfall)}。`}
           </p>
         )}
-        {(payment.transferReports ?? []).map((report) => (
-          <p key={report.id} className="notice">
-            {transferReportedText(report)}
-          </p>
-        ))}
+        {reported && payment.status !== 'paid' && <p className="notice">您已回報匯款 {formatMoney(reportedAmount)}（等待設計師確認）</p>}
         {dueText && <p className={payment.status === 'overdue' ? 'notice notice--warning' : 'notice'}>{dueText}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
       </div>

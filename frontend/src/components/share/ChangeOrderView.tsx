@@ -35,9 +35,7 @@ function ContractImpact({ order, contract }: { order: ChangeOrder; contract: Con
       {contract.otherApprovedChange !== 0 && (
         <div>
           <dt>之前已同意的追加減</dt>
-          <dd>
-            <Money amount={contract.otherApprovedChange} />
-          </dd>
+          <dd className="money">{changeAmountText(contract.otherApprovedChange)}</dd>
         </div>
       )}
       <div>
@@ -126,7 +124,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
         <StatusBadge status={order.status} />
       </p>
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
-      <ItemsTable items={order.items} total={order.total} />
+      <ItemsTable items={order.items} total={order.total} change />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
       <ScheduleImpact order={order} finishOn={finishOn} />
       <PhotoLightbox urls={order.photoIds.map((id) => sharePhotoUrl(token, id))} alt="現場照片" />

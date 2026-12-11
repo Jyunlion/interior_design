@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferReportedText, transferReportSummary } from './payments.ts'
+import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -127,8 +127,9 @@ describe('partial payments', () => {
 describe('transfer reports', () => {
   const report = { id: 1, amount: 30000, transferredOn: '2026-12-10', accountLast5: '12345', note: '', reportedBy: '陳先生', reportedAt: '2026-12-10T16:30:00Z' }
 
-  it('tells the client when they reported in Taipei time', () => {
-    expect(transferReportedText(report)).toBe('您已於 12/11 回報匯款 NT$ 30,000，設計師確認後會傳收據給您')
+  it('tells the client how much they reported and that it waits for the designer', () => {
+    expect(transferPendingText(30000)).toBe('已回報匯款 NT$ 30,000，等待設計師確認')
+    expect(transferPendingText(undefined)).toBe('已回報匯款，等待設計師確認')
   })
 
   it('summarises the report for the designer with the last five digits', () => {

@@ -35,3 +35,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [receivables-overview](2026-12-10-receivables-overview.md) | 收款總覽頁（後來擴充成「收支」頁） | 自主開發 #15 |
 | [material-selections](2026-12-10-material-selections.md) | 選材確認 | 自主開發 #43、#44 |
 | [case-expenses](2026-12-10-case-expenses.md) | 案件支出與毛利 | 自主開發 #47 |
+| [large-data-benchmark](2026-12-11-large-data-benchmark.md) | 大量資料效能量測與索引 | 自主開發 #178 |

@@ -78,21 +78,33 @@ func (s *Store) ListQuotes(ctx context.Context, caseID int64) ([]Quote, error) {
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM quotes WHERE case_id = ? ORDER BY version DESC`, caseID)
-	if err != nil {
-		return nil, fmt.Errorf("list quotes: %w", err)
-	}
-	ids, err := collectIDs(rows)
+	items, err := loadItemsForCase(ctx, s.db, ownerQuote, "quotes", caseID)
 	if err != nil {
 		return nil, err
 	}
-	quotes := make([]Quote, 0, len(ids))
-	for _, id := range ids {
-		quote, err := s.loadQuote(ctx, id)
+	tokens, err := activeShareTokensForCase(ctx, s.db, ShareQuote, caseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE case_id = ? ORDER BY version DESC`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("list quotes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	quotes := []Quote{}
+	for rows.Next() {
+		quote, err := scanQuote(rows)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan quote: %w", err)
+		}
+		quote.Items = viewItems(items[quote.ID])
+		if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
+			quote.ShareToken = tokens[quote.ID]
 		}
 		quotes = append(quotes, quote)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate quotes: %w", err)
 	}
 	return quotes, nil
 }
