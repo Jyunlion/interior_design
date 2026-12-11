@@ -218,6 +218,7 @@ function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel 
   const [input, setInput] = useState<ExpenseInput>(initial ?? emptyInput())
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '')
   const [busy, setBusy] = useState(false)
+  const [photosPending, setPhotosPending] = useState(0)
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
   const parsed = parseMoney(amount)
   const validAmount = parsed !== null && parsed > 0 ? parsed : null
@@ -265,7 +266,7 @@ function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel 
       </label>
       <div className="field">
         <span>收據／發票（選填）</span>
-        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} addLabel="拍收據或發票" alt="收據照片" />
+        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} />
       </div>
       <label className="checkbox">
         <input type="checkbox" checked={!input.paid} onChange={(e) => set({ paid: !e.target.checked })} />
@@ -276,7 +277,7 @@ function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel 
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消
         </button>
-        <button type="submit" className="button button--primary" disabled={busy || validAmount === null || !input.payee.trim() || !input.spentOn}>
+        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || validAmount === null || !input.payee.trim() || !input.spentOn}>
           {submitLabel}
         </button>
       </div>
