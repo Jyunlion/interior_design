@@ -53,7 +53,7 @@ describe('PaymentsTab milestone editor', () => {
   })
 
   it('adds a design fee and requests it on its own', async () => {
-    const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidAmount: 0, status: 'pending', shareToken: '', adjustments: [] }
+    const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
     let fees: PaymentMilestone[] = []
     const calls: string[] = []
     vi.stubGlobal(
@@ -86,5 +86,41 @@ describe('PaymentsTab milestone editor', () => {
     fireEvent.click(await screen.findByRole('button', { name: '請款' }))
     expect(await screen.findByText('請款通知連結')).toBeInTheDocument()
     expect(calls).toContain('POST /api/payments/5/request')
+  })
+
+  it('records the receipt number when marking paid and lets it be filled later', async () => {
+    const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
+    let fees: PaymentMilestone[] = [fee]
+    const bodies: Record<string, unknown> = {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/paid')) {
+          bodies.paid = JSON.parse(String(init.body))
+          fees = [{ ...fee, status: 'paid', paidAt: '2026-12-02T00:00:00Z', paidAmount: 3000 }]
+          return Promise.resolve(jsonResponse(fees[0]))
+        }
+        if (init?.method === 'PUT' && url.endsWith('/receipt-no')) {
+          bodies.receipt = JSON.parse(String(init.body))
+          fees = [{ ...fees[0], receiptNo: 'AB-12345678' }]
+          return Promise.resolve(jsonResponse(fees[0]))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: fees }))
+      }),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '記錄收款' }))
+    fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
+    fireEvent.click(await screen.findByRole('button', { name: '填號碼' }))
+    fireEvent.change(screen.getByLabelText('發票／收據號碼'), { target: { value: ' AB-12345678 ' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存號碼' }))
+    expect(await screen.findByText('發票／收據 AB-12345678')).toBeInTheDocument()
+    expect(bodies.paid).toMatchObject({ paidAmount: 3000, receiptNo: '' })
+    expect(bodies.receipt).toEqual({ receiptNo: 'AB-12345678' })
   })
 })

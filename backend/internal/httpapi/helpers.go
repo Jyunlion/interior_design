@@ -39,6 +39,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"receipt number is too long":                              "發票／收據號碼請在 30 字以內",
+	"milestone is not paid yet":                               "記錄收款後才能填發票／收據號碼",
 	"target margin must be between 0 and 80 percent":          "目標毛利率請填 0 到 80 之間的整數",
 	"design fee needs a name and a positive amount":           "請填寫設計費名稱與金額",
 	"too many design fees":                                    "設計費最多 10 筆",

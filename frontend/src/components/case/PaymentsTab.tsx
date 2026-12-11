@@ -305,6 +305,8 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
+  const [receiptNo, setReceiptNo] = useState(milestone.receiptNo)
+  const [editingReceipt, setEditingReceipt] = useState(false)
 
   async function handlePaid() {
     const paidAmount = parseMoney(amount)
@@ -313,8 +315,18 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
       return
     }
     try {
-      await api.markPaid(milestone.id, paidAmount, paidOn)
+      await api.markPaid(milestone.id, paidAmount, paidOn, receiptNo.trim())
       setPaying(false)
+      onChanged()
+    } catch (failure) {
+      onError(errorMessage(failure))
+    }
+  }
+
+  async function handleReceiptNo() {
+    try {
+      await api.setReceiptNo(milestone.id, receiptNo.trim())
+      setEditingReceipt(false)
       onChanged()
     } catch (failure) {
       onError(errorMessage(failure))
@@ -340,6 +352,27 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
           </span>
         </div>
         {awaiting && <span className="muted">{openedLabel(opened)}</span>}
+        {milestone.status === 'paid' && !editingReceipt && (
+          <div className="row">
+            <span className="muted">{milestone.receiptNo ? `發票／收據 ${milestone.receiptNo}` : '還沒填發票／收據號碼'}</span>
+            <button type="button" className="button button--quiet button--small" onClick={() => setEditingReceipt(true)}>
+              {milestone.receiptNo ? '修改' : '填號碼'}
+            </button>
+          </div>
+        )}
+        {editingReceipt && (
+          <div className="stack">
+            <input className="input" aria-label="發票／收據號碼" maxLength={30} value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} placeholder="例：AB-12345678" />
+            <div className="button-row button-row--split">
+              <button type="button" className="button button--secondary" onClick={() => setEditingReceipt(false)}>
+                取消
+              </button>
+              <button type="button" className="button button--primary" onClick={handleReceiptNo}>
+                儲存號碼
+              </button>
+            </div>
+          </div>
+        )}
         <AdjustmentList adjustments={milestone.adjustments} />
         {milestone.status !== 'paid' && !paying && (
           <div className="button-row">
@@ -364,6 +397,14 @@ function MilestoneRow({ caseData, milestone, opened, onRequest, onDelete, onChan
               <input className="input" aria-label="收款金額" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
               <input className="input" aria-label="收款日期" type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
             </div>
+            <input
+              className="input"
+              aria-label="發票／收據號碼（選填）"
+              placeholder="發票／收據號碼（選填，之後也能補）"
+              maxLength={30}
+              value={receiptNo}
+              onChange={(e) => setReceiptNo(e.target.value)}
+            />
             <div className="button-row button-row--split">
               <button type="button" className="button button--secondary" onClick={() => setPaying(false)}>
                 取消
