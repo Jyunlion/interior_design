@@ -93,7 +93,7 @@ describe('QuotePage studio profile reminder', () => {
           posts.push(url)
           return Promise.resolve(new Response(JSON.stringify({ ...quote, status: 'sent', shareToken: 'tok' }), { headers: { 'Content-Type': 'application/json' } }))
         }
-        const body = url.endsWith('/studio') ? studio : url.includes('/quotes/') ? quote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        const body = url.endsWith('/studio') ? studio : url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? quote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -117,5 +117,66 @@ describe('QuotePage studio profile reminder', () => {
     fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('QuotePage awaiting client confirmation', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const sent: Quote = { ...quote, status: 'sent', shareToken: 'tok123', sentAt: '2026-12-10T03:00:00Z' }
+
+  function stubSent(opens: unknown[]) {
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          return Promise.resolve(new Response(JSON.stringify({ ...sent, status: 'draft', shareToken: '' }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        const body = url.endsWith('/link-opens') ? opens : url.includes('/quotes/') ? sent : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return posts
+  }
+
+  it('puts the LINE share first and shows whether the client opened the link', async () => {
+    stubSent([{ kind: 'quote', targetId: 4, firstOpenedAt: '2026-12-10T05:00:00Z', lastOpenedAt: '2026-12-10T05:00:00Z', openCount: 2 }])
+    renderPage()
+    const card = await screen.findByRole('region', { name: '業主連結' })
+    expect(card).toHaveTextContent('等待業主確認')
+    await waitFor(() => expect(card).toHaveTextContent(/業主 .* 已讀，共開了 2 次/))
+    const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
+    expect(lineLinks).toHaveLength(2)
+    expect(lineLinks[1].closest('.action-bar')).not.toBeNull()
+    expect(decodeURIComponent(lineLinks[1].getAttribute('href') ?? '')).toContain('/s/tok123')
+    expect(screen.getByRole('button', { name: '複製連結' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '撤回修改' }).closest('.action-bar')).toBeNull()
+  })
+
+  it('shows the link was not opened yet', async () => {
+    stubSent([])
+    renderPage()
+    const card = await screen.findByRole('region', { name: '業主連結' })
+    expect(card).toHaveTextContent('業主還沒開啟連結')
+  })
+
+  it('asks before withdrawing and explains the client link stops working', async () => {
+    const posts = stubSent([])
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '撤回修改' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('業主手上的連結會失效')
+    fireEvent.click(screen.getByRole('button', { name: '不撤回' }))
+    expect(posts).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '撤回修改' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    await waitFor(() => expect(posts).toEqual(['/api/quotes/4/withdraw']))
+    expect(await screen.findByText('已撤回，舊連結已失效')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: '業主連結' })).toBeNull()
   })
 })

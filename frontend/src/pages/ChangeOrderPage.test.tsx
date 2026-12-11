@@ -163,6 +163,9 @@ describe('ChangeOrderPage new order draft', () => {
         if (url.endsWith('/client-requests')) {
           return respond([request])
         }
+        if (url.endsWith('/link-opens')) {
+          return respond([])
+        }
         return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
       }),
     )
@@ -173,7 +176,43 @@ describe('ChangeOrderPage new order draft', () => {
         </Routes>
       </MemoryRouter>,
     )
-    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    const [line] = await screen.findAllByRole('link', { name: '傳到 LINE' })
     await waitFor(() => expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('王太太您好，您提的「主臥」已整理成變更單 #1'))
+  })
+
+  it('keeps the LINE share in the bottom bar and asks before withdrawing a sent change order', async () => {
+    const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token' }
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          return respond({ ...sent, status: 'draft', shareToken: '' })
+        }
+        if (url.endsWith('/client-requests') || url.endsWith('/link-opens')) {
+          return respond([])
+        }
+        return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '業主連結' })
+    await waitFor(() => expect(card).toHaveTextContent('業主還沒開啟連結'))
+    const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
+    expect(lineLinks[lineLinks.length - 1].closest('.action-bar')).not.toBeNull()
+    const withdraw = screen.getByRole('button', { name: '撤回修改' })
+    expect(withdraw.closest('.action-bar')).toBeNull()
+    fireEvent.click(withdraw)
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('變更單回到草稿可以修改，改好再按「送給業主簽認」')
+    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    await waitFor(() => expect(posts).toEqual(['/api/change-orders/9/withdraw']))
   })
 })

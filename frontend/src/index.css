@@ -2606,3 +2606,46 @@ html {
 .milestone-split .input {
   min-width: 0;
 }
+
+.sent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--line);
+  border-radius: var(--radius-group);
+}
+
+.sent-card__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.sent-card__preview {
+  align-self: flex-start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--primary);
+}
+
+.withdraw-sent {
+  align-self: center;
+  margin-top: 16px;
+}
+
+.withdraw-sent__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.withdraw-sent__confirm p {
+  margin: 0;
+}
