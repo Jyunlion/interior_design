@@ -333,7 +333,7 @@ export type ShareView = {
     repairs: RepairRequest[]
     documents: CaseDocument[]
     todos: ClientTodo[]
-    warranty: (Warranty & { months: number }) | null
+    warranty: (Warranty & { months: number; items: (Warranty & { trade: string; months: number; note: string })[] }) | null
   }
   acceptance?: {
     items: PunchItem[]
@@ -649,6 +649,16 @@ export type MonthlyReport = {
   cases: ReportCaseCash[]
   receivables: Receivable[]
   retention: RetentionReceivable[]
+}
+
+export type WarrantyItemInput = {
+  trade: string
+  months: number
+  note: string
+}
+
+export type WarrantyItem = WarrantyItemInput & {
+  warranty: Warranty | null
 }
 
 export type CalendarFeed = {

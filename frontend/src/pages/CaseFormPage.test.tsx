@@ -35,4 +35,101 @@ describe('CaseFormPage', () => {
     expect(await screen.findByText('案件頁')).toBeInTheDocument()
     expect(bodies[0]).toMatchObject({ name: '林宅', siteRules: '管理室 02-2700-1234\n大門密碼 1234#' })
   })
+
+  it('edits per-trade warranty lines and saves them with the case', async () => {
+    const saved: { method: string; url: string; body: unknown }[] = []
+    const existing = {
+      id: 3,
+      name: '王宅',
+      clientName: '王先生',
+      clientPhone: '',
+      address: '',
+      areaPing: 0,
+      needsPermit: false,
+      permitStage: '',
+      notes: '',
+      warrantyStart: '2026-01-10',
+      warrantyMonths: 12,
+      startOn: '',
+      finishOn: '',
+      siteRules: '',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      archivedAt: null,
+      acceptedAt: null,
+      acceptedBy: '',
+      acceptanceSigned: false,
+      warranty: null,
+      summary: {},
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (method !== 'GET') {
+          saved.push({ method, url, body: JSON.parse(String(init?.body)) })
+        }
+        const json = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.endsWith('/warranty-items')) {
+          return json(method === 'GET' ? [{ trade: '防水', months: 36, note: '', warranty: null }] : [])
+        }
+        return json(existing)
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByDisplayValue('防水')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '帶入常用保固' }))
+    expect(screen.getAllByLabelText('工種').map((input) => (input as HTMLInputElement).value)).toEqual(['防水', '水電', '系統櫃', '木作', '油漆'])
+    fireEvent.click(screen.getByRole('button', { name: '刪除木作保固' }))
+    fireEvent.change(screen.getAllByLabelText('說明（選填）')[0], { target: { value: '浴室、陽台' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    expect(saved[0]).toEqual({
+      method: 'PUT',
+      url: '/api/cases/3/warranty-items',
+      body: {
+        items: [
+          { trade: '防水', months: 36, note: '浴室、陽台' },
+          { trade: '水電', months: 24, note: '' },
+          { trade: '系統櫃', months: 24, note: '' },
+          { trade: '油漆', months: 12, note: '' },
+        ],
+      },
+    })
+    expect(saved[1]).toMatchObject({ method: 'PUT', url: '/api/cases/3' })
+  })
+
+  it('stops on an invalid warranty line before saving anything', async () => {
+    const methods: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        methods.push(init?.method ?? 'GET')
+        const body = String(input).endsWith('/warranty-items') ? [] : { id: 3, name: '王宅', warrantyStart: '', warrantyMonths: 12, finishOn: '', summary: {} }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增一項' }))
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '磁磚' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('「磁磚」的保固月數請填 1 到 120 的整數')).toBeInTheDocument()
+    expect(methods.every((method) => method === 'GET')).toBe(true)
+  })
 })
