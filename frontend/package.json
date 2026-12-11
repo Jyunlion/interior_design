@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "oxlint && npm run lint:css",
+    "lint:css": "stylelint \"src/**/*.css\"",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "size": "node scripts/check-bundle-size.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -26,6 +28,7 @@
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "oxlint": "^1.94.0",
+    "stylelint": "^18.2.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
