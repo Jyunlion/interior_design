@@ -130,6 +130,10 @@ var messages = map[string]string{
 	"a confirmed selection cannot be changed":                 "業主已確認的選材不能修改或刪除，要更換請新增一筆",
 	"case is already accepted":                                "業主已經簽認驗收",
 	"punch items are still open":                              "還有缺失尚未改善，全部完成後才能簽認驗收",
+	"phrase is required":                                      "請輸入常用句",
+	"phrase is too long":                                      "常用句最多 60 字、工種最多 20 字",
+	"phrase already exists":                                   "這句常用句已經有了",
+	"too many phrases":                                        "常用句最多 300 句，請先刪掉不用的",
 }
 
 func translate(err error, fallback string) string {
