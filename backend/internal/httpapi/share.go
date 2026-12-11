@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -150,17 +151,52 @@ func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, 
 }
 
 func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
+	token := r.PathValue("token")
+	if hit, ok := a.shareCache.lookup(token); ok {
+		if hit.recordOpen && !a.authenticated(r) && a.recordShareOpen(r.Context(), token) {
+			a.shareCache.openRecorded(token, a.store.Now())
+		}
+		writeShareBody(w, hit.body)
+		return
+	}
+	stamp := a.shareCache.stamp()
 	link, ok := a.resolve(w, r)
 	if !ok {
 		return
 	}
-	if !a.authenticated(r) {
-		if err := a.store.RecordShareOpen(r.Context(), link.Token); err != nil {
-			slog.Error("record share open", "error", err)
-		}
+	var openRecordedAt time.Time
+	if !a.authenticated(r) && a.recordShareOpen(r.Context(), link.Token) {
+		openRecordedAt = a.store.Now()
 	}
 	view, err := a.buildShareView(r.Context(), link)
-	respond(w, http.StatusOK, view, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	body, err := json.Marshal(view)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	body = append(body, '\n')
+	a.shareCache.store(link.Token, body, stamp, openRecordedAt)
+	writeShareBody(w, body)
+}
+
+func (a *api) recordShareOpen(ctx context.Context, token string) bool {
+	recorded, err := a.store.RecordShareOpen(ctx, token)
+	if err != nil {
+		slog.Error("record share open", "error", err)
+	}
+	return recorded
+}
+
+func writeShareBody(w http.ResponseWriter, body []byte) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
 }
 
 func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareView, error) {
