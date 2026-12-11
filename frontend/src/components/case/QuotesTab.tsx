@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CreateQuoteInput, Quote, QuoteSource } from '../../api/types.ts'
+import type { CopiedQuoteState } from '../../lib/areaCheck.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -25,10 +26,11 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   const open = quotes?.find((quote) => quote.status !== 'confirmed')
   const hasConfirmed = quotes?.some((quote) => quote.status === 'confirmed') ?? false
 
-  async function handleCreate(copy?: CreateQuoteInput) {
+  async function handleCreate(copy?: CreateQuoteInput, source?: QuoteSource) {
     try {
       const quote = await api.createQuote(caseData.id, copy)
-      navigate(`/quotes/${quote.id}`)
+      const state: CopiedQuoteState | undefined = source ? { copiedFromAreaPing: source.areaPing } : undefined
+      navigate(`/quotes/${quote.id}`, { state })
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -82,7 +84,9 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   )
 }
 
-function QuoteSourcePicker({ caseId, onPick }: { caseId: number; onPick: (copy: CreateQuoteInput) => void }) {
+type PickSource = (copy: CreateQuoteInput, source: QuoteSource) => void
+
+function QuoteSourcePicker({ caseId, onPick }: { caseId: number; onPick: PickSource }) {
   const [sources, setSources] = useState<QuoteSource[] | null>(null)
   const [chosen, setChosen] = useState<QuoteSource | null>(null)
   const [error, setError] = useState('')
@@ -92,7 +96,7 @@ function QuoteSourcePicker({ caseId, onPick }: { caseId: number; onPick: (copy: 
       setChosen(source)
       return
     }
-    onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges: false })
+    onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges: false }, source)
   }
 
   async function handleOpen() {
@@ -148,7 +152,7 @@ function QuoteScopeChoice({
   onBack,
 }: {
   source: QuoteSource
-  onPick: (copy: CreateQuoteInput) => void
+  onPick: PickSource
   onBack: () => void
 }) {
   const [includeApprovedChanges, setIncludeApprovedChanges] = useState(true)
@@ -189,7 +193,7 @@ function QuoteScopeChoice({
       <button
         type="button"
         className="button button--primary"
-        onClick={() => onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges })}
+        onClick={() => onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges }, source)}
       >
         複製成新草稿
       </button>

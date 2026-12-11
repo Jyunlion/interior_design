@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { todayInTaipei } from '../../lib/format.ts'
 import type { Case, Expense } from '../../api/types.ts'
 import ExpensesTab from './ExpensesTab.tsx'
 
@@ -84,7 +85,8 @@ describe('ExpensesTab', () => {
   })
 
   it('offers a LINE payment notice after marking one expense paid', async () => {
-    let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '', paid: false, paidOn: '', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
+    let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '廚房插座移位與浴室抽風機管線全部重拉，含配電箱更換', paid: false, paidOn: '', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
+    let body: unknown = null
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -92,7 +94,8 @@ describe('ExpensesTab', () => {
           return Promise.resolve(jsonResponse([]))
         }
         if (init?.method === 'PUT') {
-          expense = { ...expense, paid: true, paidOn: '2026-12-11' }
+          body = JSON.parse(String(init.body))
+          expense = { ...expense, paid: true, paidOn: '2026-12-02' }
           return Promise.resolve(jsonResponse(expense))
         }
         return Promise.resolve(jsonResponse([expense]))
@@ -100,8 +103,17 @@ describe('ExpensesTab', () => {
     )
     render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
     fireEvent.click(await screen.findByRole('button', { name: '標記已付' }))
+    const paidOn = screen.getByLabelText(/付款日/) as HTMLInputElement
+    expect(paidOn.value).toBe(todayInTaipei())
+    expect(paidOn.max).toBe(todayInTaipei())
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.queryByLabelText(/付款日/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '標記已付' }))
+    fireEvent.change(screen.getByLabelText(/付款日/), { target: { value: '2026-12-02' } })
+    fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
-    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toMatch(/text=阿明您好，以下款項已於 \d+\/\d+ 匯出，共 NT\$ 30,000：\n・陳宅 水電 NT\$ 30,000（12\/1）\n請查收，謝謝！$/)
+    expect(body).toMatchObject({ paid: true, paidOn: '2026-12-02' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toMatch(/text=阿明師傅您好，以下款項已於 12\/2 匯出，共 NT\$ 30,000：\n・陳宅 水電 廚房插座移位與浴室抽風機管線全部重拉，含… NT\$ 30,000（12\/1）\n請查收，謝謝！$/)
     expect(screen.queryByRole('button', { name: '標記已付' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '先不用' }))
     expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()

@@ -59,7 +59,7 @@ function CatalogPicker({ onPick, onClose }: Props) {
             {addedCount > 0 ? `完成（${addedCount}）` : '關閉'}
           </button>
         </div>
-        <p className="hint">點選即加入，可以連續選多項，選完按「完成」再改數量。</p>
+        <p className="hint">{addedCount > 0 ? '可以繼續點選加入，選完按「完成」回報價改數量。' : '點選即加入，可以連續選多項。'}</p>
         {items.length === 0 ? (
           <p className="empty">
             {query.trim() ? `找不到「${query.trim()}」。關閉後按「新增空白項目」自己填。` : '項目庫還是空的。送出報價後，用過的項目會自動存進來。'}

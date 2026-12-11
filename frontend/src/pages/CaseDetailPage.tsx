@@ -172,7 +172,7 @@ function CaseDetailPage() {
         {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示收款進度。</p>}
         {changeTotal !== 0 && (
           <p className={summary.changeOrderWarning ? 'text-warning' : 'muted'}>
-            追加減（含待簽） <Money amount={changeTotal} />，佔原報價 {summary.changeOrderPercent.toFixed(1)}%
+            {summary.pendingChangeTotal !== 0 ? '追加減（含待簽）' : '追加減'} <Money amount={changeTotal} />，佔原報價 {summary.changeOrderPercent.toFixed(1)}%
           </p>
         )}
         {summary.overduePaymentsCount > 0 && <p className="error-text">有 {summary.overduePaymentsCount} 筆請款逾期未付，到「帳務」確認。</p>}

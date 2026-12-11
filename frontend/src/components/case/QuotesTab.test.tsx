@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, QuoteSource } from '../../api/types.ts'
 import QuotesTab from './QuotesTab.tsx'
@@ -19,6 +19,10 @@ const source: QuoteSource = {
   approvedChangeOrders: 0,
   finalTotal: 0,
   finalItemCount: 0,
+}
+
+function CopiedState() {
+  return <p>報價編輯頁 {JSON.stringify(useLocation().state)}</p>
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -60,14 +64,14 @@ describe('QuotesTab', () => {
       <MemoryRouter initialEntries={['/cases/7']}>
         <Routes>
           <Route path="/cases/7" element={<QuotesTab caseData={caseData} />} />
-          <Route path="/quotes/9" element={<p>報價編輯頁</p>} />
+          <Route path="/quotes/9" element={<CopiedState />} />
         </Routes>
       </MemoryRouter>,
     )
 
     fireEvent.click(await screen.findByRole('button', { name: '從過去案件複製報價' }))
     fireEvent.click(await screen.findByRole('button', { name: /林小姐 30 坪/ }))
-    await waitFor(() => expect(screen.getByText('報價編輯頁')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('報價編輯頁 {"copiedFromAreaPing":30}')).toBeInTheDocument())
   })
 
   it('copies the final scope with approved change orders by default', async () => {

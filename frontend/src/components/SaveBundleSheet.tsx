@@ -19,10 +19,31 @@ function bundleCandidates(items: DraftItem[]): DraftItem[] {
 function SaveBundleSheet({ items, onSaved, onClose }: Props) {
   const candidates = bundleCandidates(items)
   const [name, setName] = useState('')
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(candidates.slice(0, maxBundleItems).map((item) => item.key)))
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const skipped = items.length - candidates.length
+  const trades = [...new Set(candidates.map((item) => item.trade.trim()).filter(Boolean))]
+  const allSelected = candidates.length > 0 && candidates.every((item) => selected.has(item.key))
+
+  function selectAll() {
+    setSelected(allSelected ? new Set() : new Set(candidates.slice(0, maxBundleItems).map((item) => item.key)))
+  }
+
+  function tradeSelected(trade: string): boolean {
+    return candidates.filter((item) => item.trade.trim() === trade).every((item) => selected.has(item.key))
+  }
+
+  function toggleTrade(trade: string) {
+    const keys = candidates.filter((item) => item.trade.trim() === trade).map((item) => item.key)
+    const next = new Set(selected)
+    if (tradeSelected(trade)) {
+      keys.forEach((key) => next.delete(key))
+    } else {
+      keys.forEach((key) => next.add(key))
+    }
+    setSelected(next)
+  }
 
   function toggle(key: string, checked: boolean) {
     const next = new Set(selected)
@@ -70,8 +91,24 @@ function SaveBundleSheet({ items, onSaved, onClose }: Props) {
           <input className="input" value={name} maxLength={30} placeholder="例：浴室翻新" onChange={(event) => setName(event.target.value)} autoFocus />
         </label>
         <p className="hint">
-          勾選要存的項目，數量會當作下次加入時的預設值。{skipped > 0 ? `減項和沒有名稱的項目不會存（${skipped} 項）。` : ''}
+          勾選要存的項目（可點工種一次勾選），數量會當作下次加入時的預設值。{skipped > 0 ? `減項和沒有名稱的項目不會存（${skipped} 項）。` : ''}
         </p>
+        <div className="unit-picks" role="group" aria-label="快速勾選">
+          <button type="button" className="chip-link" onClick={selectAll}>
+            {allSelected ? '全不選' : '全選'}
+          </button>
+          {trades.map((trade) => (
+            <button
+              key={trade}
+              type="button"
+              className={`chip-link${tradeSelected(trade) ? ' chip-link--active' : ''}`}
+              aria-pressed={tradeSelected(trade)}
+              onClick={() => toggleTrade(trade)}
+            >
+              {trade}
+            </button>
+          ))}
+        </div>
         <ul className="group">
           {candidates.map((item) => (
             <li key={item.key} className="group__item">

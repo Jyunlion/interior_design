@@ -3,10 +3,11 @@ import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, budgetByTrade, costExpenses, expensePayable, grossMargin, paidBatchOf, totalsByPayee, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
+import { advanceTotals, budgetByTrade, costExpenses, expensePayable, grossMargin, paidBatchOf, totalsByPayee, validPaidOn, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
+import PaidOnField from '../PaidOnField.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 
@@ -345,11 +346,13 @@ function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onS
 function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expense: Expense; payees: PayeeChoices; run: Run }) {
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState<PaidBatch | null>(null)
+  const [paidOn, setPaidOn] = useState<string | null>(null)
   const caseId = caseData.id
 
-  async function markPaid() {
-    if (await run(() => api.updateExpense(expense.id, { ...expense, paid: true }))) {
-      setNotice(paidBatchOf([expensePayable(caseData.name, expense)], todayInTaipei()))
+  async function markPaid(on: string) {
+    if (await run(() => api.updateExpense(expense.id, { ...expense, paid: true, paidOn: on }))) {
+      setPaidOn(null)
+      setNotice(paidBatchOf([expensePayable(caseData.name, expense)], on))
     }
   }
 
@@ -407,9 +410,22 @@ function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expens
           ))}
         </div>
       )}
+      {!expense.paid && paidOn !== null && (
+        <div className="stack">
+          <PaidOnField value={paidOn} onChange={setPaidOn} />
+          <div className="button-row button-row--split">
+            <button type="button" className="button button--secondary" onClick={() => setPaidOn(null)}>
+              取消
+            </button>
+            <button type="button" className="button button--primary" disabled={!validPaidOn(paidOn)} onClick={() => markPaid(paidOn)}>
+              確定已付
+            </button>
+          </div>
+        </div>
+      )}
       <div className="button-row">
-        {!expense.paid && (
-          <button type="button" className="button button--primary button--small" onClick={markPaid}>
+        {!expense.paid && paidOn === null && (
+          <button type="button" className="button button--primary button--small" onClick={() => setPaidOn(todayInTaipei())}>
             標記已付
           </button>
         )}
