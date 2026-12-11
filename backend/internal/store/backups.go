@@ -5,14 +5,26 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 const BackupReminderDays = 30
 
+const (
+	AutoBackupHealthy   = "ok"
+	AutoBackupStale     = "stale"
+	AutoBackupFailing   = "failing"
+	AutoBackupStaleDays = 2
+)
+
 type BackupStatus struct {
-	LastExportAt     *time.Time `json:"lastExportAt"`
-	LastAutoBackupAt *time.Time `json:"lastAutoBackupAt"`
-	Due              bool       `json:"due"`
+	LastExportAt                 *time.Time         `json:"lastExportAt"`
+	LastAutoBackupAt             *time.Time         `json:"lastAutoBackupAt"`
+	Due                          bool               `json:"due"`
+	AutoBackupHealth             string             `json:"autoBackupHealth"`
+	AutoBackupDaysWithoutSuccess *int               `json:"autoBackupDaysWithoutSuccess"`
+	LastAutoBackupFailure        *AutoBackupFailure `json:"lastAutoBackupFailure"`
 }
 
 func (s *Store) RecordBackup(ctx context.Context) error {
@@ -26,14 +38,19 @@ func (s *Store) RecordBackup(ctx context.Context) error {
 }
 
 func (s *Store) BackupStatus(ctx context.Context) (BackupStatus, error) {
-	var lastExport, lastAuto, lastChange sql.NullString
+	var lastExport, lastAuto, lastChange, failedAt, failure sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT (SELECT exported_at FROM backup_log WHERE id = 1), (SELECT MAX(created_at) FROM auto_backups), (SELECT MAX(updated_at) FROM cases)`).
-		Scan(&lastExport, &lastAuto, &lastChange)
+		`SELECT (SELECT exported_at FROM backup_log WHERE id = 1), (SELECT MAX(created_at) FROM auto_backups), (SELECT MAX(updated_at) FROM cases),
+		        (SELECT failed_at FROM auto_backup_failures WHERE id = 1), (SELECT error FROM auto_backup_failures WHERE id = 1)`).
+		Scan(&lastExport, &lastAuto, &lastChange, &failedAt, &failure)
 	if err != nil {
 		return BackupStatus{}, fmt.Errorf("backup status: %w", err)
 	}
 	status := BackupStatus{LastExportAt: parseTime(lastExport), LastAutoBackupAt: parseTime(lastAuto)}
+	if at := parseTime(failedAt); at != nil {
+		status.LastAutoBackupFailure = &AutoBackupFailure{At: *at, Error: failure.String}
+	}
+	s.judgeAutoBackupHealth(&status)
 	changed := parseTime(lastChange)
 	latest := laterTime(status.LastExportAt, status.LastAutoBackupAt)
 	switch {
@@ -53,4 +70,28 @@ func laterTime(a, b *time.Time) *time.Time {
 		return b
 	}
 	return a
+}
+
+func (s *Store) judgeAutoBackupHealth(status *BackupStatus) {
+	status.AutoBackupHealth = AutoBackupHealthy
+	if status.LastAutoBackupAt != nil {
+		days := taipeiDaysBetween(*status.LastAutoBackupAt, s.Now())
+		status.AutoBackupDaysWithoutSuccess = &days
+	}
+	failure := status.LastAutoBackupFailure
+	switch {
+	case failure != nil && (status.LastAutoBackupAt == nil || failure.At.After(*status.LastAutoBackupAt)):
+		status.AutoBackupHealth = AutoBackupFailing
+	case status.AutoBackupDaysWithoutSuccess != nil && *status.AutoBackupDaysWithoutSuccess >= AutoBackupStaleDays:
+		status.AutoBackupHealth = AutoBackupStale
+	}
+}
+
+func taipeiDaysBetween(from, to time.Time) int {
+	return int(taipeiDay(to).Sub(taipeiDay(from)).Hours() / 24)
+}
+
+func taipeiDay(t time.Time) time.Time {
+	local := t.In(domain.Taipei)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 }

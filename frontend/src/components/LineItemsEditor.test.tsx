@@ -62,8 +62,13 @@ describe('LineItemsEditor', () => {
     fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '3333' } })
     expect(screen.getByText('合計').textContent).toContain('NT$ 8,333')
 
-    fireEvent.click(screen.getByLabelText('減項'))
+    const deduction = screen.getByRole('button', { name: '減項' })
+    expect(deduction).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(deduction)
+    expect(deduction).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('合計').textContent).toContain('-NT$ 8,333')
+    fireEvent.click(deduction)
+    expect(screen.getByText('合計').textContent).not.toContain('-NT$')
   })
 
   it('adds a blank item that keeps the previous trade and opens only that item', () => {
@@ -117,7 +122,8 @@ describe('LineItemsEditor', () => {
     expect(screen.getByText('32 坪 × NT$ 2,200')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /全室乳膠漆/ }))
-    fireEvent.click(screen.getByRole('button', { name: '複製一項' }))
+    fireEvent.click(screen.getByRole('button', { name: '第 1 項其他動作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '複製一項' }))
     expect(screen.getAllByText('32 坪 × NT$ 2,200')).toHaveLength(2)
     expect(screen.getByText('合計').textContent).toContain('NT$ 140,800')
   })
@@ -204,5 +210,54 @@ describe('LineItemsEditor', () => {
       name: '地坪',
       items: [{ trade: '拆除', name: '拆地磚', unit: '式', quantityMilli: 2000, unitPrice: 1000, brandModel: '', note: '' }],
     })
+  })
+
+  it('hides the deduction toggle on quotes', () => {
+    render(<LineItemsEditor items={[blankItem('木作')]} onChange={() => undefined} />)
+    expect(screen.queryByRole('button', { name: '減項' })).not.toBeInTheDocument()
+  })
+
+  it('keeps move, copy and delete in a keyboard-friendly 更多動作 menu', () => {
+    const named = (name: string): DraftItem => ({ ...blankItem('木作'), name })
+    render(<Harness initial={[named('天花板'), named('系統櫃'), named('踢腳板')]} />)
+    fireEvent.click(screen.getByRole('button', { name: /系統櫃/ }))
+    const trigger = screen.getByRole('button', { name: '第 2 項其他動作' })
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const menu = screen.getByRole('menu')
+    expect(trigger).toHaveAttribute('aria-controls', menu.id)
+    const items = within(menu).getAllByRole('menuitem')
+    expect(items.map((item) => item.textContent)).toEqual(['上移', '下移', '複製一項', '刪除'])
+    expect(items[0]).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(items[1]).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'ArrowUp' })
+    fireEvent.keyDown(menu, { key: 'ArrowUp' })
+    expect(items[3]).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+
+    fireEvent.click(trigger)
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('menuitem', { name: '上移' }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    const names = () => Array.from(document.querySelectorAll('.item-row__name')).map((row) => row.textContent?.replace('木作', '').trim())
+    expect(names()).toEqual(['系統櫃', '天花板', '踢腳板'])
+    expect(screen.getByRole('button', { name: /系統櫃/, expanded: true })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '第 1 項其他動作' }))
+    expect(screen.getByRole('menuitem', { name: '上移' })).toBeDisabled()
+    expect(screen.getByRole('menuitem', { name: '下移' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('menuitem', { name: '刪除' }))
+    expect(screen.queryByText('系統櫃')).not.toBeInTheDocument()
+    expect(names()).toEqual(['天花板', '踢腳板'])
   })
 })

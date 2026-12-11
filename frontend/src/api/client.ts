@@ -76,9 +76,13 @@ import { createQuoteInput } from './inputs.ts'
 import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import { transferReportInput } from './inputs.ts'
+import { crewStatementReplyInput } from './inputs.ts'
 import type { TransferReportInput } from './types.ts'
+import type { CrewStatementReplyInput } from './types.ts'
 import { paymentInput } from './inputs.ts'
 import type { PaymentInput } from './types.ts'
+import { paymentRecordUpdateInput } from './inputs.ts'
+import type { PaymentRecordUpdateInput } from './types.ts'
 import { catalogInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -214,6 +218,8 @@ export const api = {
     request<PaymentMilestone>('POST', `/transfer-reports/${id}/record`, paymentInput(input)),
   dismissTransferReport: (id: number) => request<PaymentMilestone>('POST', `/transfer-reports/${id}/dismiss`),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),
+  updatePaymentRecord: (id: number, input: PaymentRecordUpdateInput) =>
+    request<PaymentMilestone>('PUT', `/payment-records/${id}`, paymentRecordUpdateInput(input)),
   receiptLink: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/receipt-link`),
   setRetention: (id: number, retentionMonths: number) =>
     request<PaymentMilestone>('PUT', `/payments/${id}/retention`, retentionInput({ retentionMonths })),
@@ -342,6 +348,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
   submitClientRequest: (token: string, input: ClientRequestInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
+  replyCrewStatement: (token: string, input: CrewStatementReplyInput) =>
+    request<CrewStatementShare>('POST', `/share/${encodeURIComponent(token)}/statement-reply`, crewStatementReplyInput(input)),
   reportTransfer: (token: string, input: TransferReportInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/transfer`, transferReportInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>

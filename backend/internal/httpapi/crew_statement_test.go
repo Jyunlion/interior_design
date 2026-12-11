@@ -65,7 +65,7 @@ func TestCrewStatementLinkShowsOnlyThisCrewsPayments(t *testing.T) {
 	client := tc.anonymous()
 	var raw json.RawMessage
 	client.do(http.MethodGet, "/api/share/"+link.Token, nil, http.StatusOK, &raw)
-	if keys := fmt.Sprint(jsonKeys(t, raw)); keys != "[kind statement studio]" {
+	if keys := fmt.Sprint(jsonKeys(t, raw)); keys != "[kind latestReply statement studio]" {
 		t.Fatalf("view keys = %s", keys)
 	}
 	body := string(raw)

@@ -1,13 +1,29 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
+import type { CrewContactDetail } from '../api/types.ts'
+import { formatShortDateTime } from '../lib/format.ts'
 import { crewStatementMessage } from '../lib/crews.ts'
 import { shareUrl } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
+import { replySummary, replyTotals } from '../lib/crewStatementReply.ts'
 
-type Props = { contactId: number; name: string; token: string; onChanged: () => void }
+type Props = {
+  contactId: number
+  name: string
+  token: string
+  detail: Pick<CrewContactDetail, 'statementOpens' | 'latestStatementReply' | 'paidTotal' | 'unpaidTotal'>
+  onChanged: () => void
+}
 
-function CrewStatementLink({ contactId, name, token, onChanged }: Props) {
+function openedText(detail: Props['detail']): string {
+  const opens = detail.statementOpens
+  return opens.lastOpenedAt ? `師傅 ${formatShortDateTime(opens.lastOpenedAt)} 看過` : '師傅還沒開連結'
+}
+
+function CrewStatementLink({ contactId, name, token, detail, onChanged }: Props) {
+  const reply = detail.latestStatementReply
+  const changedSinceReply = reply && (reply.paidTotal !== detail.paidTotal || reply.unpaidTotal !== detail.unpaidTotal)
   const [busy, setBusy] = useState(false)
   const [confirmingRenew, setConfirmingRenew] = useState(false)
   const [error, setError] = useState('')
@@ -32,6 +48,18 @@ function CrewStatementLink({ contactId, name, token, onChanged }: Props) {
       <p className="hint">
         傳連結給{name}，他可以自己看各案應付、已付金額和付款日，不用再來問。只列付款對象是「{name}」的支出（含工種和備註），不會顯示地址、業主、報價、收據或其他人的款項。
       </p>
+      {token && <p className="muted">{openedText(detail)}</p>}
+      {reply && (
+        <div className={reply.status === 'ok' ? 'notice stack' : 'notice notice--warning stack'} aria-label="師傅最新回覆">
+          <p className="pre-wrap">
+            {reply.by} {formatShortDateTime(reply.repliedAt)} 回覆：{replySummary(reply)}
+          </p>
+          <p className="muted">
+            {replyTotals(reply)}
+            {changedSinceReply && '・之後款項有變動'}
+          </p>
+        </div>
+      )}
       <ErrorText message={error} />
       {!token && (
         <button type="button" className="button button--primary" disabled={busy} onClick={() => run(() => api.crewStatementLink(contactId))}>

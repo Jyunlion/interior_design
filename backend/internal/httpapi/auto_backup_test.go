@@ -200,3 +200,83 @@ func TestBackupsAreNeverServedAsPhotosOrDocuments(t *testing.T) {
 		client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/documents/%d", progress.Token, document.ID), nil, http.StatusNotFound, nil)
 	}
 }
+
+func (env backupTestEnv) breakBackupStorage() {
+	env.t.Helper()
+	if err := os.RemoveAll(filepath.Join(env.blobsDir, "backups")); err != nil {
+		env.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(env.blobsDir, "backups"), []byte("x"), 0o600); err != nil {
+		env.t.Fatal(err)
+	}
+}
+
+func (env backupTestEnv) repairBackupStorage() {
+	env.t.Helper()
+	if err := os.Remove(filepath.Join(env.blobsDir, "backups")); err != nil {
+		env.t.Fatal(err)
+	}
+}
+
+func (env backupTestEnv) backupStatus() store.BackupStatus {
+	env.t.Helper()
+	env.login()
+	var status store.BackupStatus
+	env.do(http.MethodGet, "/api/backup-status", nil, http.StatusOK, &status)
+	return status
+}
+
+func TestAutoBackupHealthRecordsFailuresAndStaleness(t *testing.T) {
+	env := newBackupTestEnv(t)
+	logs := captureLogs(t)
+	if status := env.backupStatus(); status.AutoBackupHealth != store.AutoBackupHealthy || status.LastAutoBackupFailure != nil || status.AutoBackupDaysWithoutSuccess != nil {
+		t.Fatalf("an install without a scheduler must not warn: %+v", status)
+	}
+
+	env.breakBackupStorage()
+	env.runBackupJob(testJobToken, http.StatusInternalServerError)
+	status := env.backupStatus()
+	if status.AutoBackupHealth != store.AutoBackupFailing || status.LastAutoBackupFailure == nil ||
+		!status.LastAutoBackupFailure.At.Equal(*env.clock) || status.LastAutoBackupFailure.Error == "" {
+		t.Fatalf("a failed first run is failing: %+v", status)
+	}
+	failed := false
+	for _, line := range logLines(t, logs) {
+		if line["event"] == "auto_backup_failed" && line["level"] == "ERROR" && line["error"] == status.LastAutoBackupFailure.Error {
+			failed = true
+		}
+	}
+	if !failed {
+		t.Fatalf("failure must be logged as a structured line: %s", logs.String())
+	}
+
+	env.repairBackupStorage()
+	*env.clock = env.clock.Add(time.Hour)
+	env.runBackupJob(testJobToken, http.StatusOK)
+	status = env.backupStatus()
+	if status.AutoBackupHealth != store.AutoBackupHealthy || *status.AutoBackupDaysWithoutSuccess != 0 || status.LastAutoBackupFailure == nil {
+		t.Fatalf("success clears the alarm but keeps the last reason: %+v", status)
+	}
+
+	*env.clock = env.clock.Add(24 * time.Hour)
+	if status = env.backupStatus(); status.AutoBackupHealth != store.AutoBackupHealthy || *status.AutoBackupDaysWithoutSuccess != 1 {
+		t.Fatalf("one missed day is tolerated: %+v", status)
+	}
+	*env.clock = env.clock.Add(24 * time.Hour)
+	if status = env.backupStatus(); status.AutoBackupHealth != store.AutoBackupStale || *status.AutoBackupDaysWithoutSuccess != 2 {
+		t.Fatalf("two Taipei days without success is stale: %+v", status)
+	}
+
+	env.breakBackupStorage()
+	request, err := http.NewRequest(http.MethodPost, env.server.URL+"/api/jobs/daily-digest", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set(jobTokenHeader, testJobToken)
+	var response dailyDigestResponse
+	env.send(request, http.StatusOK, &response)
+	status = env.backupStatus()
+	if response.Backup != nil || status.AutoBackupHealth != store.AutoBackupFailing || !status.LastAutoBackupFailure.At.Equal(*env.clock) {
+		t.Fatalf("digest job failures are recorded too: %+v %+v", response, status)
+	}
+}

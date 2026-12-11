@@ -8,6 +8,7 @@ import DocumentView from '../components/share/DocumentView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
 import CrewView from '../components/share/CrewView.tsx'
 import CrewStatementView from '../components/share/CrewStatementView.tsx'
+import CrewStatementReply from '../components/share/CrewStatementReply.tsx'
 import ChangeOrderView from '../components/share/ChangeOrderView.tsx'
 import PaymentView from '../components/share/PaymentView.tsx'
 import ProgressView from '../components/share/ProgressView.tsx'
@@ -65,6 +66,7 @@ function SharePage() {
           <h1>{view.statement.crewName}</h1>
         </header>
         <CrewStatementView statement={view.statement} />
+        <CrewStatementReply token={token} view={view} onUpdated={setView} />
         {view.studio && <StudioFooter studio={view.studio} />}
         <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
           列印／存成 PDF

@@ -67,7 +67,9 @@ type CrewContactDetail struct {
 	UnpaidTotal int64                   `json:"unpaidTotal"`
 	RecentPaid  []Payable               `json:"recentPaid"`
 
-	StatementToken string `json:"statementToken"`
+	StatementToken       string              `json:"statementToken"`
+	StatementOpens       CrewStatementOpens  `json:"statementOpens"`
+	LatestStatementReply *CrewStatementReply `json:"latestStatementReply"`
 }
 
 type CrewImportResult struct {
@@ -288,6 +290,12 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		return CrewContactDetail{}, err
 	}
 	if detail.StatementToken, err = s.CrewStatementToken(ctx, id); err != nil {
+		return CrewContactDetail{}, err
+	}
+	if detail.StatementOpens, err = s.crewStatementOpens(ctx, id); err != nil {
+		return CrewContactDetail{}, err
+	}
+	if detail.LatestStatementReply, err = s.LatestCrewStatementReply(ctx, id); err != nil {
 		return CrewContactDetail{}, err
 	}
 	return detail, nil

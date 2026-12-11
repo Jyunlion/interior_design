@@ -97,6 +97,29 @@ describe('MonthlyReportPage', () => {
     expect(within(screen.getByLabelText('保留款可請款')).getByText('林宅・保留款')).toBeInTheDocument()
   })
 
+  it('subtotals the month collections by payment method', async () => {
+    const withMethods: MonthlyReport = {
+      ...report,
+      receivedByMethod: [
+        { method: 'transfer', amount: 250000, count: 2 },
+        { method: 'cash', amount: 30000, count: 1 },
+        { method: '', amount: 20000, count: 1 },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withMethods), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    const section = await screen.findByRole('region', { name: '收款依付款方式' })
+    const rows = within(section).getAllByRole('row').map((row) => row.textContent)
+    expect(rows).toEqual(['付款方式筆數金額', '匯款2250,000', '現金130,000', '未記錄120,000', '合計1300,000'])
+  })
+
+  it('omits the method subtotal when the month has no collections', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, receivedByMethod: [] }), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    expect(await screen.findByRole('heading', { name: '2026 年 11 月 收支月報' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '收款依付款方式' })).toBeNull()
+  })
+
   it('breaks out advances from the cash totals', async () => {
     const withAdvances: MonthlyReport = {
       ...report,

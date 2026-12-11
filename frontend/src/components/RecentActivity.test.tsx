@@ -41,6 +41,25 @@ describe('RecentActivity', () => {
     expect(screen.getByText('備註：太太帳戶')).toBeInTheDocument()
   })
 
+  it('shows crew statement replies linking to the crew contact', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_statement_reply', caseId: 0, caseName: '師傅對帳單', title: '對帳有疑問：尾款少算 500', by: '阿明', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null, crewContactId: 3 },
+      { kind: 'crew_statement_reply', caseId: 0, caseName: '師傅對帳單', title: '對帳無誤', by: '老李', at: '2026-12-09T03:00:00Z', detail: '', nextTrade: null, crewContactId: 4 },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    const question = await screen.findByText('阿明 對帳有疑問：尾款少算 500')
+    expect(question).toHaveClass('text-danger')
+    expect(question.closest('a')).toHaveAttribute('href', '/crews/3')
+    const ok = screen.getByText('老李 對帳無誤')
+    expect(ok).not.toHaveClass('text-danger')
+    expect(ok.closest('a')).toHaveAttribute('href', '/crews/4')
+  })
+
   it('offers a LINE notice to the next trade after a crew reports done', async () => {
     const activities: Activity[] = [
       {

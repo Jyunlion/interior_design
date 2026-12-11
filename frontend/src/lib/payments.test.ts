@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferReportedText, transferReportSummary } from './payments.ts'
+import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferReportedText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -151,5 +151,13 @@ describe('paymentMethodText', () => {
     expect(paymentMethodText({ method: 'check' })).toBe('支票')
     expect(paymentMethodText({ method: '' })).toBe('')
     expect(paymentMethodText({})).toBe('')
+  })
+})
+
+describe('paymentMethodLabel', () => {
+  it('names unrecorded payments for subtotals', () => {
+    expect(paymentMethodLabel('cash')).toBe('現金')
+    expect(paymentMethodLabel('')).toBe('未記錄')
+    expect(paymentMethodLabel(undefined)).toBe('未記錄')
   })
 })
