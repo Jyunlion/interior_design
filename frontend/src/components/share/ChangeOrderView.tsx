@@ -8,7 +8,7 @@ import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import StatusBadge from '../StatusBadge.tsx'
-import { changeAmountText } from '../../lib/clientMessages.ts'
+import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { addDays, formatDay } from '../../lib/schedule.ts'
@@ -124,6 +124,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
         <StatusBadge status={order.status} />
       </p>
       {order.reason && <p className="pre-wrap">{order.reason}</p>}
+      {order.items.length > 0 && <p className="change-summary">{changeOrderSummary(order.items, order.total)}</p>}
       <ItemsTable items={order.items} total={order.total} change />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
       <ScheduleImpact order={order} finishOn={finishOn} />

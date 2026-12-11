@@ -1,4 +1,4 @@
-import type { Case, ChangeOrder, Quote } from '../api/types.ts'
+import type { Case, ChangeOrder, LineItemView, Quote } from '../api/types.ts'
 import { formatMoney } from './format.ts'
 import { formatDay } from './schedule.ts'
 
@@ -14,6 +14,13 @@ export function changeAmountText(total: number): string {
     return '金額不變'
   }
   return total > 0 ? `追加 ${formatMoney(total)}` : `減少 ${formatMoney(-total)}`
+}
+
+export function changeOrderSummary(items: Pick<LineItemView, 'quantityMilli'>[], total: number): string {
+  const added = items.filter((item) => item.quantityMilli >= 0).length
+  const removed = items.length - added
+  const counts = [added > 0 && `追加 ${added} 項`, removed > 0 && `減項 ${removed} 項`].filter(Boolean).join('、')
+  return `本單${counts}，合計${changeAmountText(total)}`
 }
 
 export function quoteMessage(caseData: MessageCase, quote: Pick<Quote, 'version' | 'total'>): string {

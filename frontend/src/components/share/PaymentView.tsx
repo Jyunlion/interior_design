@@ -7,7 +7,7 @@ import StatusBadge from '../StatusBadge.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import TransferReport from './TransferReport.tsx'
 import { formatDate, formatMoney } from '../../lib/format.ts'
-import { paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal } from '../../lib/payments.ts'
+import { dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal } from '../../lib/payments.ts'
 
 type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void }
 
@@ -39,6 +39,11 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentVie
         {partlyPaid && (
           <p className="notice">
             已收到您 {formatMoney(payment.paidAmount)}，謝謝您！{!reported && `本期尚待付款 ${formatMoney(shortfall)}。`}
+          </p>
+        )}
+        {payment.dismissedReport && payment.status !== 'paid' && (
+          <p className="notice notice--warning" role="status">
+            {dismissedReportNotice(payment.dismissedReport)}
           </p>
         )}
         {reported && payment.status !== 'paid' && <p className="notice">您已回報匯款 {formatMoney(reportedAmount)}（等待設計師確認）</p>}

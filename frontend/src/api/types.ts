@@ -176,6 +176,18 @@ export type TransferReport = {
   reportedAt: string
 }
 
+export type TransferReportDismissInput = {
+  reason: string
+}
+
+export type DismissedTransferReport = {
+  amount: number
+  transferredOn: string
+  reportedAt: string
+  reason: string
+  dismissedAt: string
+}
+
 export type TransferReportInput = {
   amount: number
   transferredOn: string
@@ -208,6 +220,7 @@ export type PaymentMilestone = {
   advanceItems?: AdvanceItem[]
   trigger?: MilestoneTrigger
   transferReports?: TransferReport[]
+  dismissedReport?: DismissedTransferReport
 }
 
 export type BillingTriggerKind = '' | 'trade_done' | 'accepted'

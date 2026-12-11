@@ -23,6 +23,12 @@ const requested: PaymentMilestone = {
 }
 
 describe('PaymentView', () => {
+  it('explains a transfer report the designer removed', () => {
+    const dismissedReport = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '金額不符', dismissedAt: '2026-12-11T02:00:00Z' }
+    render(<PaymentView payment={{ ...requested, dismissedReport }} caseInfo={caseInfo} />)
+    expect(screen.getByRole('status')).toHaveTextContent('設計師尚未確認您 12/9 回報的 NT$ 30,000：金額不符。如已匯款請 LINE 聯絡設計師')
+  })
+
   it('asks the client to pay by the due date', () => {
     render(<PaymentView payment={requested} caseInfo={caseInfo} />)
     expect(screen.getByText('請於 12/18（五）前付款')).toBeTruthy()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
+import { dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -160,5 +160,20 @@ describe('paymentMethodLabel', () => {
     expect(paymentMethodLabel('cash')).toBe('現金')
     expect(paymentMethodLabel('')).toBe('未記錄')
     expect(paymentMethodLabel(undefined)).toBe('未記錄')
+  })
+})
+
+describe('dismissed transfer report texts', () => {
+  const report = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T17:00:00Z', reason: '尚未收到這筆款項', dismissedAt: '2026-12-11T02:00:00Z' }
+
+  it('tells the client why the report was removed', () => {
+    expect(dismissedReportNotice(report)).toBe('設計師尚未確認您 12/10 回報的 NT$ 30,000：尚未收到這筆款項。如已匯款請 LINE 聯絡設計師')
+    expect(dismissedReportNotice({ ...report, reason: '' })).toBe('設計師尚未確認您 12/10 回報的 NT$ 30,000。如已匯款請 LINE 聯絡設計師')
+  })
+
+  it('drafts a LINE message for the designer', () => {
+    expect(dismissedReportMessage({ name: '信義王宅', clientName: '王先生' }, { name: '第 2 期' }, report)).toBe(
+      '王先生您好，「信義王宅」第 2 期款您 12/10 回報的匯款 NT$ 30,000，我這邊還沒辦法確認：尚未收到這筆款項。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：',
+    )
   })
 })

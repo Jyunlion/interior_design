@@ -3,6 +3,7 @@ import {
   acceptanceMessage,
   changeAmountText,
   changeOrderMessage,
+  changeOrderSummary,
   clientGreeting,
   progressMessage,
   quoteMessage,
@@ -69,5 +70,18 @@ describe('link messages', () => {
     expect(acceptanceMessage(lin)).toMatch(/^您好，「林太太 中和浴室翻新」驗收缺失/)
     expect(progressMessage(wang)).toBe('王先生您好，「王宅」施工進度與付款紀錄都在這裡：')
     expect(selectionsMessage(lin)).toMatch(/^您好，「林太太 中和浴室翻新」這次討論的選材/)
+  })
+})
+
+describe('changeOrderSummary', () => {
+  it('counts additions and deductions and states the net change', () => {
+    const items = [{ quantityMilli: 1000 }, { quantityMilli: 2000 }, { quantityMilli: -4000 }]
+    expect(changeOrderSummary(items, 4000)).toBe('本單追加 2 項、減項 1 項，合計追加 NT$ 4,000')
+    expect(changeOrderSummary(items, -26000)).toBe('本單追加 2 項、減項 1 項，合計減少 NT$ 26,000')
+  })
+
+  it('leaves out an empty side', () => {
+    expect(changeOrderSummary([{ quantityMilli: -4000 }], -26000)).toBe('本單減項 1 項，合計減少 NT$ 26,000')
+    expect(changeOrderSummary([{ quantityMilli: 1000 }], 0)).toBe('本單追加 1 項，合計金額不變')
   })
 })

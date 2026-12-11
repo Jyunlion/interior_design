@@ -147,6 +147,7 @@ describe('client documents on the progress link', () => {
     expect(within(row).getByText('減 4 坪 × NT$ 6,500')).toBeInTheDocument()
     expect(within(row).getByText('減 NT$ 26,000')).toBeInTheDocument()
     expect(screen.getByText('合計減少')).toBeInTheDocument()
+    expect(screen.getByText('本單減項 1 項，合計減少 NT$ 26,000')).toBeInTheDocument()
     expect(screen.getByText('之前已同意的追加減').nextElementSibling).toHaveTextContent('追加 NT$ 30,000')
     expect(screen.getByText('本變更單減少')).toBeInTheDocument()
     expect(screen.queryByText(/-NT\$/)).not.toBeInTheDocument()
