@@ -134,3 +134,45 @@ func TestClientRequestBecomesChangeOrderDraft(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", c.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", c.ID), nil, http.StatusNoContent, nil)
 }
+
+func TestDeclinedClientRequestCanBeReopened(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	client := tc.anonymous()
+	var c store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "改回測試"}, http.StatusCreated, &c)
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", c.ID), nil, http.StatusOK, &progress)
+	requestsPath := "/api/share/" + progress.Token + "/requests"
+	client.do(http.MethodPost, requestsPath, map[string]any{"description": "加插座", "name": "王太太"}, http.StatusCreated, nil)
+	client.do(http.MethodPost, requestsPath, map[string]any{"description": "改櫃子", "name": "王太太"}, http.StatusCreated, nil)
+	var requests []store.ClientRequest
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/client-requests", c.ID), nil, http.StatusOK, &requests)
+	cabinet, socket := requests[0], requests[1]
+
+	reopenPath := fmt.Sprintf("/api/client-requests/%d/reopen", socket.ID)
+	tc.do(http.MethodPost, reopenPath, nil, http.StatusConflict, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-requests/%d/decline", socket.ID), map[string]string{"reply": "不做"}, http.StatusOK, nil)
+	client.do(http.MethodPost, reopenPath, nil, http.StatusUnauthorized, nil)
+	var reopened store.ClientRequest
+	tc.do(http.MethodPost, reopenPath, nil, http.StatusOK, &reopened)
+	if reopened.Status != store.ClientRequestReceived || reopened.Reply != "" || reopened.ResolvedAt != nil {
+		t.Fatalf("reopened: %+v", reopened)
+	}
+	var summary store.CaseWithSummary
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", c.ID), nil, http.StatusOK, &summary)
+	if summary.Summary.OpenClientRequests != 2 {
+		t.Fatalf("open client requests = %d", summary.Summary.OpenClientRequests)
+	}
+	var view shareView
+	client.do(http.MethodGet, "/api/share/"+progress.Token, nil, http.StatusOK, &view)
+	for _, request := range view.Progress.Requests {
+		if request.Status != store.ClientRequestReceived || request.Reply != "" {
+			t.Fatalf("client still sees reply: %+v", request)
+		}
+	}
+
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-requests/%d/convert", cabinet.ID), nil, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-requests/%d/reopen", cabinet.ID), nil, http.StatusConflict, nil)
+	tc.do(http.MethodPost, "/api/client-requests/999999/reopen", nil, http.StatusNotFound, nil)
+}

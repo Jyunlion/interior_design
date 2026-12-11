@@ -263,3 +263,26 @@ func (s *Store) DeclineClientRequest(ctx context.Context, id int64, input Client
 	}
 	return s.GetClientRequest(ctx, id)
 }
+
+func (s *Store) ReopenClientRequest(ctx context.Context, id int64) (ClientRequest, error) {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		request, err := scanClientRequest(tx.QueryRowContext(ctx, `SELECT `+clientRequestColumns+` FROM client_requests WHERE id = ? FOR UPDATE`, id))
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if request.Status != ClientRequestDeclined {
+			return fmt.Errorf("%w: only a declined client request can be reopened", ErrWrongState)
+		}
+		now := s.timestamp()
+		_, err = tx.ExecContext(ctx, `UPDATE client_requests SET status = ?, reply = '', resolved_at = NULL WHERE id = ?`,
+			ClientRequestReceived, id)
+		if err != nil {
+			return fmt.Errorf("reopen client request: %w", err)
+		}
+		return touchCase(ctx, tx, request.CaseID, now)
+	})
+	if err != nil {
+		return ClientRequest{}, err
+	}
+	return s.GetClientRequest(ctx, id)
+}

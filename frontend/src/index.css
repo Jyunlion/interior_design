@@ -1993,6 +1993,22 @@ details > summary {
   color: var(--primary);
 }
 
+.request-outcome {
+  margin: 0;
+}
+
+.request-outcome--awaiting strong {
+  color: var(--primary);
+}
+
+.request-outcome--approved strong {
+  color: var(--ok);
+}
+
+.request-outcome--rejected strong {
+  color: var(--danger);
+}
+
 .statement {
   display: flex;
   flex-direction: column;
@@ -2073,4 +2089,14 @@ details > summary {
   .statement__row {
     padding: 6px 10px;
   }
+}
+
+.payment-notice__preview {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-group);
+  color: var(--muted);
+  font-size: 0.875rem;
 }

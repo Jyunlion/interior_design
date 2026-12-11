@@ -82,6 +82,30 @@ describe('ExpensesTab', () => {
     expect(bodies[1]).toMatchObject({ paid: false, paidOn: '' })
   })
 
+  it('offers a LINE payment notice after marking one expense paid', async () => {
+    let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '', paid: false, paidOn: '', photoIds: [], createdAt: '' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/crew-contacts')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        if (init?.method === 'PUT') {
+          expense = { ...expense, paid: true, paidOn: '2026-12-11' }
+          return Promise.resolve(jsonResponse(expense))
+        }
+        return Promise.resolve(jsonResponse([expense]))
+      }),
+    )
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: '標記已付' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toMatch(/text=阿明您好，以下款項已於 \d+\/\d+ 匯出，共 NT\$ 30,000：\n・陳宅 水電 NT\$ 30,000（12\/1）\n請查收，謝謝！$/)
+    expect(screen.queryByRole('button', { name: '標記已付' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '先不用' }))
+    expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
+  })
+
   it('opens the form filled in from the crew schedule', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
     render(<ExpensesTab caseData={caseData} onChanged={() => undefined} prefill={{ payee: '阿明', trade: '水電' }} />)

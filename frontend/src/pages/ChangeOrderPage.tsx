@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, ChangeOrder, ChangeOrderInput } from '../api/types.ts'
+import type { Case, ChangeOrder, ChangeOrderInput, ClientRequest } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
@@ -13,6 +13,7 @@ import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatMoney, formatShortDateTime } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
@@ -33,6 +34,7 @@ function ChangeOrderPage() {
   const [order, setOrder] = useState<ChangeOrder | null>(null)
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
   const [caseData, setCaseData] = useState<Case | null>(null)
+  const [clientRequests, setClientRequests] = useState<ClientRequest[]>([])
   const [startsNew] = useState(() => !params.orderId && lineDraft === null)
   const [restored, setRestored] = useState(() => (startsNew && caseId ? loadLocalChangeOrder(caseId) : null))
   const [title, setTitle] = useState(lineDraft?.title ?? restored?.title ?? '')
@@ -89,6 +91,7 @@ function ChangeOrderPage() {
   useEffect(() => {
     if (caseId) {
       api.getCase(caseId).then(setCaseData).catch(() => undefined)
+      api.listClientRequests(caseId).then(setClientRequests).catch(() => undefined)
     }
   }, [caseId])
 
@@ -159,9 +162,12 @@ function ChangeOrderPage() {
   const editable = !order || order.status === 'draft'
   const total = editable ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : (order?.total ?? 0)
   const backTo = `/cases/${caseId}?tab=changes`
-  const message = order
-    ? `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」變更單 #${order.number}「${order.title}」金額 ${formatMoney(order.total)}，請${order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''}點連結確認是否同意：`
-    : ''
+  const origin = order ? originRequest(clientRequests, order.id) : undefined
+  const message = !order
+    ? ''
+    : origin
+      ? convertedRequestMessage(caseData?.clientName ?? '', origin, order)
+      : `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」變更單 #${order.number}「${order.title}」金額 ${formatMoney(order.total)}，請${order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''}點連結確認是否同意：`
 
   return (
     <main className="page page--with-bar">
