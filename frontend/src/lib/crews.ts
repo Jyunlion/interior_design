@@ -74,6 +74,29 @@ export function parseTrades(text: string): string[] {
   return [...new Set(text.split(/[、,，/／\s]+/).map((trade) => trade.trim()).filter(Boolean))]
 }
 
+export function parseAliases(text: string): string[] {
+  return [...new Set(text.split(/[、,，/／\n]+/).map((alias) => alias.trim().replace(/\s+/g, ' ')).filter(Boolean))]
+}
+
+export function contactNames(contact: Pick<CrewContact, 'name' | 'aliases'>): string[] {
+  return [contact.name, ...contact.aliases]
+}
+
+export function contactForPayee(contacts: CrewContact[], payee: string): CrewContact | undefined {
+  const wanted = payee.trim()
+  return wanted ? contacts.find((contact) => contactNames(contact).includes(wanted)) : undefined
+}
+
+export function importNotice(imported: number, candidates: number): string {
+  if (imported > 0) {
+    return `已從排程匯入 ${imported} 位師傅`
+  }
+  if (candidates > 0) {
+    return '排程裡沒有新的師傅。下面是支出裡還沒加入通訊錄的付款對象，是師傅就按「加入」。'
+  }
+  return '排程和支出裡的付款對象都已經在通訊錄了'
+}
+
 export function telHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, '')}`
 }
@@ -99,7 +122,7 @@ export function matchesContact(contact: CrewContact, query: string): boolean {
   }
   const digits = wanted.replace(/\D/g, '')
   return (
-    [contact.name, contact.lineId, contact.note, ...contact.trades].some((text) => text.toLowerCase().includes(wanted)) ||
+    [...contactNames(contact), contact.lineId, contact.note, ...contact.trades].some((text) => text.toLowerCase().includes(wanted)) ||
     (digits.length >= 3 && contact.phone.replace(/\D/g, '').includes(digits))
   )
 }
@@ -154,12 +177,12 @@ export function missingFromDirectory(contacts: CrewContact[], input: Pick<CrewAs
     return false
   }
   const digits = phoneDigits(input.crewPhone)
-  return !contacts.some((contact) => contact.name.trim() === name || (digits.length >= 6 && phoneDigits(contact.phone) === digits))
+  return !contacts.some((contact) => contactNames(contact).includes(name) || (digits.length >= 6 && phoneDigits(contact.phone) === digits))
 }
 
 export function contactFromAssignment(input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone' | 'trade'>): CrewContactInput {
   const trade = input.trade.trim()
-  return { name: input.crewName.trim(), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '' }
+  return { name: input.crewName.trim(), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '', aliases: [] }
 }
 
 export type PayeeOption = { value: string; label: string }
@@ -174,8 +197,7 @@ export function payeeTrade(contacts: CrewContact[], payee: string, currentTrade:
   if (currentTrade.trim()) {
     return undefined
   }
-  const contact = contacts.find((entry) => entry.name === payee.trim())
-  return contact?.trades[0]
+  return contactForPayee(contacts, payee)?.trades[0]
 }
 
 export function crewStatementMessage(name: string, link: string): string {

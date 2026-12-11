@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Case, ReceivablesOverview } from '../api/types.ts'
+import type { Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 
 const overview: ReceivablesOverview = {
@@ -271,5 +271,44 @@ describe('ReceivablesPage', () => {
     fireEvent.change(await screen.findByLabelText('案件'), { target: { value: '7' } })
     fireEvent.click(screen.getByRole('button', { name: '＋ 記支出' }))
     expect(screen.getByTestId('location')).toHaveTextContent('/cases/7?tab=expenses&add=expense')
+  })
+
+  it('links payees to the crew directory, by name or alias, and offers to add the others', async () => {
+    const posted: unknown[] = []
+    const withPayees: ReceivablesOverview = {
+      ...overview,
+      payables: [
+        { expenseId: 9, caseId: 1, caseName: '王宅', payee: '水電阿明', trade: '水電', amount: 30000, spentOn: '2026-12-03', paidOn: '' },
+        { expenseId: 10, caseId: 1, caseName: '王宅', payee: '小林', trade: '木作', amount: 8000, spentOn: '2026-12-04', paidOn: '' },
+      ],
+    }
+    const contacts: CrewContact[] = [{ id: 7, name: '阿明', trades: ['水電'], phone: '', lineId: '', note: '', aliases: ['水電阿明'], lastWorkedOn: '', caseCount: 0 }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/api/crew-contacts') && init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return respond({ ...contacts[0], id: 8, name: '小林', aliases: [] })
+        }
+        if (url.includes('/api/crew-contacts')) {
+          return respond(contacts)
+        }
+        return respond(url.includes('/api/cases') ? [] : withPayees)
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/money']}>
+        <Routes>
+          <Route path="/money" element={<ReceivablesPage />} />
+          <Route path="/crews/:crewId" element={<CurrentLocation />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: '看阿明的通訊錄' })).toHaveAttribute('href', '/crews/7')
+    expect(screen.getByRole('link', { name: /師傅通訊錄/ })).toHaveAttribute('href', '/crews')
+    fireEvent.click(screen.getByRole('button', { name: '加入通訊錄' }))
+    expect(await screen.findByTestId('location')).toHaveTextContent('/crews/8')
+    expect(posted).toEqual([{ name: '小林', trades: ['木作'], phone: '', lineId: '', note: '', aliases: [] }])
   })
 })

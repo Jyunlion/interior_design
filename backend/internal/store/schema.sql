@@ -600,3 +600,5 @@ CREATE TABLE IF NOT EXISTS crew_statement_replies (
 );
 CREATE INDEX IF NOT EXISTS crew_statement_replies_contact ON crew_statement_replies (crew_contact_id, replied_at);
 CREATE INDEX IF NOT EXISTS crew_statement_replies_replied_at ON crew_statement_replies (replied_at);
+
+ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS aliases TEXT NOT NULL DEFAULT '';

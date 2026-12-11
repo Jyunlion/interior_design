@@ -46,7 +46,7 @@ describe('ScheduleTab', () => {
 
   it('fills name, trade and phone from the crew directory', async () => {
     const posted: unknown[] = []
-    const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }]
+    const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -76,7 +76,7 @@ describe('ScheduleTab', () => {
 
   it('offers to add a new crew to the directory after saving', async () => {
     const created: unknown[] = []
-    let contacts = [{ id: 3, name: '小林', trades: ['木作'], phone: '0933-111-222', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }]
+    let contacts = [{ id: 3, name: '小林', trades: ['木作'], phone: '0933-111-222', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -117,7 +117,7 @@ describe('ScheduleTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '加入師傅通訊錄' }))
     expect(await screen.findByText('已把阿明加入師傅通訊錄')).toBeTruthy()
-    expect(created).toEqual([{ name: '阿明', trades: ['水電'], phone: '0912-345-678', lineId: '', note: '' }])
+    expect(created).toEqual([{ name: '阿明', trades: ['水電'], phone: '0912-345-678', lineId: '', note: '', aliases: [] }])
     expect(screen.getByRole('link', { name: '看資料 ›' })).toHaveAttribute('href', '/crews/8')
   })
 

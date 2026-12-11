@@ -20,19 +20,37 @@ const (
 	maxCrewLineIDRunes    = 50
 	maxCrewContactNote    = 500
 	maxCrewContactHistory = 100
-	crewTradeSeparator    = "\n"
+	maxCrewAliases        = 10
+	maxCrewSuggestions    = 10
+	maxPayeeCandidates    = 50
+	crewListSeparator     = "\n"
 )
 
-const crewContactMatch = `(a.crew_name = k.name OR (regexp_replace(k.phone, '[^0-9]', '', 'g') <> '' AND regexp_replace(a.crew_phone, '[^0-9]', '', 'g') = regexp_replace(k.phone, '[^0-9]', '', 'g')))`
+const crewAliasesOf = `string_to_array(k.aliases, E'\n')`
+
+const crewPayeeMatch = `(e.payee = k.name OR e.payee = ANY(` + crewAliasesOf + `))`
+
+const crewContactMatch = `(a.crew_name = k.name OR a.crew_name = ANY(` + crewAliasesOf + `) OR (regexp_replace(k.phone, '[^0-9]', '', 'g') <> '' AND regexp_replace(a.crew_phone, '[^0-9]', '', 'g') = regexp_replace(k.phone, '[^0-9]', '', 'g')))`
 
 var nonDigits = regexp.MustCompile(`[^0-9]`)
 
 type CrewContactInput struct {
-	Name   string   `json:"name"`
+	Name    string   `json:"name"`
+	Trades  []string `json:"trades"`
+	Phone   string   `json:"phone"`
+	LineID  string   `json:"lineId"`
+	Note    string   `json:"note"`
+	Aliases []string `json:"aliases"`
+}
+
+type CrewAliasInput struct {
+	Alias string `json:"alias"`
+}
+
+type CrewPayeeSuggestion struct {
+	Payee  string   `json:"payee"`
+	Count  int      `json:"count"`
 	Trades []string `json:"trades"`
-	Phone  string   `json:"phone"`
-	LineID string   `json:"lineId"`
-	Note   string   `json:"note"`
 }
 
 type CrewContact struct {
@@ -67,17 +85,39 @@ type CrewContactDetail struct {
 	UnpaidTotal int64                   `json:"unpaidTotal"`
 	RecentPaid  []Payable               `json:"recentPaid"`
 
+	PayeeSuggestions []CrewPayeeSuggestion `json:"payeeSuggestions"`
+
 	StatementToken       string              `json:"statementToken"`
 	StatementOpens       CrewStatementOpens  `json:"statementOpens"`
 	LatestStatementReply *CrewStatementReply `json:"latestStatementReply"`
 }
 
 type CrewImportResult struct {
-	Imported int `json:"imported"`
+	Imported        int                   `json:"imported"`
+	PayeeCandidates []CrewPayeeSuggestion `json:"payeeCandidates"`
 }
 
 func phoneDigits(phone string) string {
 	return nonDigits.ReplaceAllString(phone, "")
+}
+
+func crewNameText(name string) string {
+	return strings.Join(strings.Fields(name), " ")
+}
+
+func normalizedAliases(aliases []string, name string) []string {
+	result := []string{}
+	for _, alias := range aliases {
+		alias = crewNameText(alias)
+		if alias != "" && alias != name && !slices.Contains(result, alias) {
+			result = append(result, alias)
+		}
+	}
+	return result
+}
+
+func (contact CrewContact) payeeNames() []string {
+	return append([]string{contact.Name}, contact.Aliases...)
 }
 
 func normalizedTrades(trades []string) []string {
@@ -92,13 +132,22 @@ func normalizedTrades(trades []string) []string {
 }
 
 func (input CrewContactInput) normalized() (CrewContactInput, error) {
-	input.Name = strings.Join(strings.Fields(input.Name), " ")
+	input.Name = crewNameText(input.Name)
 	input.Phone = strings.TrimSpace(input.Phone)
 	input.LineID = strings.TrimSpace(input.LineID)
 	input.Note = strings.TrimSpace(input.Note)
 	input.Trades = normalizedTrades(input.Trades)
+	input.Aliases = normalizedAliases(input.Aliases, input.Name)
 	if input.Name == "" {
 		return input, fmt.Errorf("%w: crew name is required", ErrInvalid)
+	}
+	if len(input.Aliases) > maxCrewAliases {
+		return input, fmt.Errorf("%w: too many crew aliases", ErrInvalid)
+	}
+	for _, alias := range input.Aliases {
+		if utf8.RuneCountInString(alias) > maxCrewNameRunes {
+			return input, fmt.Errorf("%w: too many crew aliases", ErrInvalid)
+		}
 	}
 	if len(input.Trades) > maxCrewContactTrades {
 		return input, fmt.Errorf("%w: too many crew trades", ErrInvalid)
@@ -115,16 +164,16 @@ func (input CrewContactInput) normalized() (CrewContactInput, error) {
 	return input, nil
 }
 
-func splitTrades(stored string) []string {
+func splitLines(stored string) []string {
 	if stored == "" {
 		return []string{}
 	}
-	return strings.Split(stored, crewTradeSeparator)
+	return strings.Split(stored, crewListSeparator)
 }
 
 func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any) ([]CrewContact, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT k.id, k.name, k.trades, k.phone, k.line_id, k.note, COALESCE(MAX(a.ends_on), ''), COUNT(DISTINCT a.case_id)
+		`SELECT k.id, k.name, k.trades, k.aliases, k.phone, k.line_id, k.note, COALESCE(MAX(a.ends_on), ''), COUNT(DISTINCT a.case_id)
 		 FROM crew_contacts k LEFT JOIN crew_assignments a ON `+crewContactMatch+`
 		 WHERE `+where+`
 		 GROUP BY k.id
@@ -136,11 +185,12 @@ func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any
 	contacts := []CrewContact{}
 	for rows.Next() {
 		var contact CrewContact
-		var trades string
-		if err := rows.Scan(&contact.ID, &contact.Name, &trades, &contact.Phone, &contact.LineID, &contact.Note, &contact.LastWorkedOn, &contact.CaseCount); err != nil {
+		var trades, aliases string
+		if err := rows.Scan(&contact.ID, &contact.Name, &trades, &aliases, &contact.Phone, &contact.LineID, &contact.Note, &contact.LastWorkedOn, &contact.CaseCount); err != nil {
 			return nil, fmt.Errorf("scan crew contact: %w", err)
 		}
-		contact.Trades = splitTrades(trades)
+		contact.Trades = splitLines(trades)
+		contact.Aliases = splitLines(aliases)
 		contacts = append(contacts, contact)
 	}
 	if err := rows.Err(); err != nil {
@@ -171,13 +221,24 @@ func lockCrewContacts(ctx context.Context, tx *Tx) error {
 	return nil
 }
 
-func ensureCrewNameFree(ctx context.Context, tx *Tx, name string, exceptID int64) error {
-	var taken int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM crew_contacts WHERE name = ? AND id <> ?`, name, exceptID).Scan(&taken); err != nil {
+func ensureCrewNamesFree(ctx context.Context, tx *Tx, input CrewContactInput, exceptID int64) error {
+	var nameTaken, nameIsAlias, aliasTaken bool
+	err := tx.QueryRowContext(ctx,
+		`SELECT COALESCE(BOOL_OR(name = ?), FALSE),
+		        COALESCE(BOOL_OR(? = ANY(`+crewAliasesOf+`)), FALSE),
+		        COALESCE(BOOL_OR(name = ANY(?::text[]) OR `+crewAliasesOf+` && ?::text[]), FALSE)
+		 FROM crew_contacts k WHERE id <> ?`,
+		input.Name, input.Name, input.Aliases, input.Aliases, exceptID).Scan(&nameTaken, &nameIsAlias, &aliasTaken)
+	if err != nil {
 		return fmt.Errorf("check crew contact name: %w", err)
 	}
-	if taken > 0 {
+	switch {
+	case nameTaken:
 		return fmt.Errorf("%w: crew contact already exists", ErrInvalid)
+	case nameIsAlias:
+		return fmt.Errorf("%w: crew name is another crew's alias", ErrInvalid)
+	case aliasTaken:
+		return fmt.Errorf("%w: crew alias is already used", ErrInvalid)
 	}
 	return nil
 }
@@ -193,8 +254,8 @@ func countCrewContacts(ctx context.Context, tx *Tx) (int, error) {
 func insertCrewContact(ctx context.Context, tx *Tx, input CrewContactInput, now string) (int64, error) {
 	var id int64
 	err := tx.QueryRowContext(ctx,
-		`INSERT INTO crew_contacts (name, trades, phone, line_id, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		input.Name, strings.Join(input.Trades, crewTradeSeparator), input.Phone, input.LineID, input.Note, now, now).Scan(&id)
+		`INSERT INTO crew_contacts (name, trades, aliases, phone, line_id, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		input.Name, strings.Join(input.Trades, crewListSeparator), strings.Join(input.Aliases, crewListSeparator), input.Phone, input.LineID, input.Note, now, now).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert crew contact: %w", err)
 	}
@@ -211,7 +272,7 @@ func (s *Store) CreateCrewContact(ctx context.Context, input CrewContactInput) (
 		if err := lockCrewContacts(ctx, tx); err != nil {
 			return err
 		}
-		if err := ensureCrewNameFree(ctx, tx, input.Name, 0); err != nil {
+		if err := ensureCrewNamesFree(ctx, tx, input, 0); err != nil {
 			return err
 		}
 		count, err := countCrewContacts(ctx, tx)
@@ -239,19 +300,52 @@ func (s *Store) UpdateCrewContact(ctx context.Context, id int64, input CrewConta
 		if err := lockCrewContacts(ctx, tx); err != nil {
 			return err
 		}
-		if err := ensureCrewNameFree(ctx, tx, input.Name, id); err != nil {
+		return s.updateCrewContactTx(ctx, tx, id, input)
+	})
+	if err != nil {
+		return CrewContact{}, err
+	}
+	return s.getCrewContact(ctx, id)
+}
+
+func (s *Store) updateCrewContactTx(ctx context.Context, tx *Tx, id int64, input CrewContactInput) error {
+	if err := ensureCrewNamesFree(ctx, tx, input, id); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx,
+		`UPDATE crew_contacts SET name = ?, trades = ?, aliases = ?, phone = ?, line_id = ?, note = ?, updated_at = ? WHERE id = ?`,
+		input.Name, strings.Join(input.Trades, crewListSeparator), strings.Join(input.Aliases, crewListSeparator),
+		input.Phone, input.LineID, input.Note, s.timestamp(), id)
+	if err != nil {
+		return fmt.Errorf("update crew contact: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) AddCrewAlias(ctx context.Context, id int64, alias CrewAliasInput) (CrewContact, error) {
+	if crewNameText(alias.Alias) == "" {
+		return CrewContact{}, fmt.Errorf("%w: crew alias is required", ErrInvalid)
+	}
+	err := s.inTx(ctx, func(tx *Tx) error {
+		if err := lockCrewContacts(ctx, tx); err != nil {
 			return err
 		}
-		result, err := tx.ExecContext(ctx,
-			`UPDATE crew_contacts SET name = ?, trades = ?, phone = ?, line_id = ?, note = ?, updated_at = ? WHERE id = ?`,
-			input.Name, strings.Join(input.Trades, crewTradeSeparator), input.Phone, input.LineID, input.Note, s.timestamp(), id)
+		var input CrewContactInput
+		var trades, aliases string
+		err := tx.QueryRowContext(ctx, `SELECT name, trades, aliases, phone, line_id, note FROM crew_contacts WHERE id = ?`, id).
+			Scan(&input.Name, &trades, &aliases, &input.Phone, &input.LineID, &input.Note)
 		if err != nil {
-			return fmt.Errorf("update crew contact: %w", err)
+			return notFoundIfNoRows(err)
 		}
-		if affected, _ := result.RowsAffected(); affected == 0 {
-			return ErrNotFound
+		input.Trades = splitLines(trades)
+		input.Aliases = append(splitLines(aliases), alias.Alias)
+		if input, err = input.normalized(); err != nil {
+			return err
 		}
-		return nil
+		return s.updateCrewContactTx(ctx, tx, id, input)
 	})
 	if err != nil {
 		return CrewContact{}, err
@@ -279,14 +373,17 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 	if detail.Assignments, err = s.crewContactAssignments(ctx, id); err != nil {
 		return CrewContactDetail{}, err
 	}
-	if detail.Payments, err = s.crewContactPayments(ctx, contact.Name); err != nil {
+	if detail.Payments, err = s.crewContactPayments(ctx, id); err != nil {
 		return CrewContactDetail{}, err
 	}
 	for _, payment := range detail.Payments {
 		detail.PaidTotal += payment.Paid
 		detail.UnpaidTotal += payment.Unpaid
 	}
-	if detail.RecentPaid, err = s.listRecentlyPaid(ctx, s.Now(), contact.Name); err != nil {
+	if detail.RecentPaid, err = s.listRecentlyPaid(ctx, s.Now(), contact.payeeNames()); err != nil {
+		return CrewContactDetail{}, err
+	}
+	if detail.PayeeSuggestions, err = s.crewPayeeSuggestions(ctx, contact.payeeNames()); err != nil {
 		return CrewContactDetail{}, err
 	}
 	if detail.StatementToken, err = s.CrewStatementToken(ctx, id); err != nil {
@@ -328,15 +425,15 @@ func (s *Store) crewContactAssignments(ctx context.Context, id int64) ([]CrewCon
 	return assignments, nil
 }
 
-func (s *Store) crewContactPayments(ctx context.Context, name string) ([]CrewCasePayment, error) {
+func (s *Store) crewContactPayments(ctx context.Context, contactID int64) ([]CrewCasePayment, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT e.case_id, c.name,
 		        COALESCE(SUM(e.amount) FILTER (WHERE e.paid = 1), 0),
 		        COALESCE(SUM(e.amount) FILTER (WHERE e.paid = 0), 0)
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
-		 WHERE e.payee = ?
+		 FROM crew_contacts k JOIN case_expenses e ON `+crewPayeeMatch+` JOIN cases c ON c.id = e.case_id
+		 WHERE k.id = ?
 		 GROUP BY e.case_id, c.name
-		 ORDER BY MAX(e.spent_on) DESC, e.case_id DESC`, name)
+		 ORDER BY MAX(e.spent_on) DESC, e.case_id DESC`, contactID)
 	if err != nil {
 		return nil, fmt.Errorf("list crew contact payments: %w", err)
 	}
@@ -353,6 +450,50 @@ func (s *Store) crewContactPayments(ctx context.Context, name string) ([]CrewCas
 		return nil, fmt.Errorf("iterate crew contact payments: %w", err)
 	}
 	return payments, nil
+}
+
+const unmatchedPayeeSelect = `SELECT e.payee, COUNT(*),
+		        COALESCE(array_to_string(array_agg(DISTINCT e.trade) FILTER (WHERE e.trade <> ''), E'\n'), '')
+		 FROM case_expenses e
+		 WHERE NOT EXISTS (SELECT 1 FROM crew_contacts k WHERE ` + crewPayeeMatch + `)`
+
+func (s *Store) crewPayeeSuggestions(ctx context.Context, names []string) ([]CrewPayeeSuggestion, error) {
+	return queryPayeeSuggestions(ctx, s.db,
+		unmatchedPayeeSelect+`
+		   AND EXISTS (SELECT 1 FROM unnest(?::text[]) n(v) WHERE strpos(e.payee, n.v) > 0 OR strpos(n.v, e.payee) > 0)
+		 GROUP BY e.payee
+		 ORDER BY COUNT(*) DESC, e.payee
+		 LIMIT ?`, names, maxCrewSuggestions)
+}
+
+func unmatchedPayees(ctx context.Context, tx *Tx) ([]CrewPayeeSuggestion, error) {
+	return queryPayeeSuggestions(ctx, tx,
+		unmatchedPayeeSelect+`
+		 GROUP BY e.payee
+		 ORDER BY MAX(e.spent_on) DESC, e.payee
+		 LIMIT ?`, maxPayeeCandidates)
+}
+
+func queryPayeeSuggestions(ctx context.Context, q queryer, query string, args ...any) ([]CrewPayeeSuggestion, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list unmatched payees: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	suggestions := []CrewPayeeSuggestion{}
+	for rows.Next() {
+		var suggestion CrewPayeeSuggestion
+		var trades string
+		if err := rows.Scan(&suggestion.Payee, &suggestion.Count, &trades); err != nil {
+			return nil, fmt.Errorf("scan unmatched payee: %w", err)
+		}
+		suggestion.Trades = normalizedTrades(splitLines(trades))
+		if len(suggestion.Trades) > maxCrewContactTrades {
+			suggestion.Trades = suggestion.Trades[:maxCrewContactTrades]
+		}
+		suggestions = append(suggestions, suggestion)
+	}
+	return suggestions, rows.Err()
 }
 
 type pastCrew struct {
@@ -401,7 +542,8 @@ func (s *Store) ImportCrewContacts(ctx context.Context) (CrewImportResult, error
 			count++
 			result.Imported++
 		}
-		return nil
+		result.PayeeCandidates, err = unmatchedPayees(ctx, tx)
+		return err
 	})
 	return result, err
 }
@@ -428,7 +570,7 @@ func knownCrewPhones(ctx context.Context, tx *Tx) (map[string]bool, error) {
 func pastCrewsNotInDirectory(ctx context.Context, tx *Tx) ([]*pastCrew, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT a.crew_name, a.trade, a.crew_phone FROM crew_assignments a
-		 WHERE a.crew_name <> '' AND NOT EXISTS (SELECT 1 FROM crew_contacts k WHERE k.name = a.crew_name)
+		 WHERE a.crew_name <> '' AND NOT EXISTS (SELECT 1 FROM crew_contacts k WHERE k.name = a.crew_name OR a.crew_name = ANY(`+crewAliasesOf+`))
 		 ORDER BY a.starts_on DESC, a.id DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("list past crews: %w", err)

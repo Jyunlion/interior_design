@@ -144,6 +144,11 @@ function CaseListPage() {
             工作室資料
           </Link>
         )}
+        {!archived && (
+          <Link className="button button--quiet" to="/crews">
+            師傅通訊錄
+          </Link>
+        )}
         <button type="button" className="button button--quiet" onClick={handleLogout}>
           登出
         </button>

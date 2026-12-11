@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, ReceivablesOverview } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PayeeContactLink from '../components/PayeeContactLink.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -199,12 +200,17 @@ function ReceivablesPage() {
   const [cases, setCases] = useState<Case[]>([])
   const [error, setError] = useState('')
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
+  const [contacts, setContacts] = useState<CrewContact[] | null>(null)
 
   useEffect(() => {
     api
       .listCases(false)
       .then(setCases)
       .catch(() => setCases([]))
+    api
+      .listCrewContacts()
+      .then((list) => setContacts(Array.isArray(list) ? list : null))
+      .catch(() => setContacts(null))
   }, [])
 
   const load = useCallback(() => {
@@ -240,6 +246,19 @@ function ReceivablesPage() {
                 <span className="group__main">
                   <span className="group__title">未來 60 天現金流</span>
                   <span className="muted">每週預計收多少、付多少，提早知道哪週會缺錢</span>
+                </span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          </ul>
+          <ul className="group" aria-label="師傅通訊錄">
+            <li>
+              <Link className="group__link" to="/crews">
+                <span className="group__main">
+                  <span className="group__title">師傅通訊錄</span>
+                  <span className="muted">看每位師傅的付款紀錄、傳對帳單</span>
                 </span>
                 <span className="chevron" aria-hidden="true">
                   ›
@@ -355,7 +374,7 @@ function ReceivablesPage() {
               {payablesByPayee(overview.payables).map((dues) => (
                 <div key={dues.payee} className="card stack">
                   <div className="row">
-                    <strong>{dues.payee}</strong>
+                    <PayeeContactLink payee={dues.payee} trades={[...new Set(dues.items.map((item) => item.trade).filter(Boolean))]} contacts={contacts} />
                     <Money amount={dues.total} />
                   </div>
                   <ul className="group">

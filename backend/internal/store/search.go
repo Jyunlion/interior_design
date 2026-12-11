@@ -132,7 +132,7 @@ var searchSources = []searchSource{
 	},
 	{
 		kind: SearchCrew, from: `crew_contacts k`, id: `k.id`, title: `k.name`,
-		body:   `concat_ws(E'\n', replace(k.trades, E'\n', '、'), k.phone, k.line_id, k.note)`,
+		body:   `concat_ws(E'\n', replace(k.trades, E'\n', '、'), replace(k.aliases, E'\n', '、'), k.phone, k.line_id, k.note)`,
 		extra:  fmt.Sprintf(digitsOf, `k.phone`),
 		sortAt: `k.updated_at`,
 	},

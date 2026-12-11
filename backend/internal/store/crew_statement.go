@@ -71,11 +71,12 @@ func (s *Store) CrewStatementByToken(ctx context.Context, token string) (CrewSta
 	if token == "" {
 		return statement, ErrNotFound
 	}
-	err := s.db.QueryRowContext(ctx, `SELECT name FROM crew_contacts WHERE statement_token = ?`, token).Scan(&statement.CrewName)
+	var contactID int64
+	err := s.db.QueryRowContext(ctx, `SELECT id, name FROM crew_contacts WHERE statement_token = ?`, token).Scan(&contactID, &statement.CrewName)
 	if err != nil {
 		return CrewStatement{}, notFoundIfNoRows(err)
 	}
-	statement.Cases, err = s.crewStatementCases(ctx, statement.CrewName)
+	statement.Cases, err = s.crewStatementCases(ctx, contactID)
 	if err != nil {
 		return CrewStatement{}, err
 	}
@@ -86,12 +87,12 @@ func (s *Store) CrewStatementByToken(ctx context.Context, token string) (CrewSta
 	return statement, nil
 }
 
-func (s *Store) crewStatementCases(ctx context.Context, payee string) ([]CrewStatementCase, error) {
+func (s *Store) crewStatementCases(ctx context.Context, contactID int64) ([]CrewStatementCase, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT e.case_id, c.name, e.spent_on, e.trade, e.note, e.amount, e.paid, COALESCE(e.paid_on, '')
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
-		 WHERE e.payee = ?
-		 ORDER BY MAX(e.spent_on) OVER (PARTITION BY e.case_id) DESC, e.case_id DESC, e.spent_on DESC, e.id DESC`, payee)
+		 FROM crew_contacts k JOIN case_expenses e ON `+crewPayeeMatch+` JOIN cases c ON c.id = e.case_id
+		 WHERE k.id = ?
+		 ORDER BY MAX(e.spent_on) OVER (PARTITION BY e.case_id) DESC, e.case_id DESC, e.spent_on DESC, e.id DESC`, contactID)
 	if err != nil {
 		return nil, fmt.Errorf("list crew statement: %w", err)
 	}
