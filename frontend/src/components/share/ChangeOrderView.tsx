@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ShareView } from '../../api/types.ts'
+import { useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
@@ -67,14 +68,16 @@ function ScheduleImpact({ order, finishOn }: { order: ChangeOrder; finishOn?: st
 
 function ChangeOrderView({ token, order, contract, finishOn, onUpdated }: UpdateProps & { order: ChangeOrder; contract?: ContractBeside; finishOn?: string }) {
   const [rejecting, setRejecting] = useState(false)
-  const [name, setName] = useState('')
+  const [name, setName, rememberName] = useSignerName()
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
 
   async function handleReject(event: FormEvent) {
     event.preventDefault()
     try {
-      onUpdated(await api.rejectShare(token, name, reason))
+      const view = await api.rejectShare(token, name, reason)
+      rememberName(name)
+      onUpdated(view)
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -114,7 +117,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated }: Update
             <form className="stack card" onSubmit={handleReject}>
               <label className="field">
                 <span>您的姓名</span>
-                <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+                <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
               </label>
               <label className="field">
                 <span>不同意的原因</span>

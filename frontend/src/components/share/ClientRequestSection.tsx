@@ -3,6 +3,7 @@ import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest, ShareView } from '../../api/types.ts'
 import { clientRequestOutcome } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
+import { useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -27,7 +28,7 @@ type ClientRequestSectionProps = {
 function RequestForm({ token, onUpdated, onCancel }: { token: string; onUpdated: (view: ShareView) => void; onCancel: () => void }) {
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
-  const [name, setName] = useState('')
+  const [name, setName, rememberName] = useSignerName()
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,6 +46,7 @@ function RequestForm({ token, onUpdated, onCancel }: { token: string; onUpdated:
     }
     setBusy(true)
     try {
+      rememberName(name)
       onUpdated(await api.submitClientRequest(token, { location: location.trim(), description: description.trim(), name: name.trim(), photoIds }))
     } catch (failure) {
       setError(errorMessage(failure))
