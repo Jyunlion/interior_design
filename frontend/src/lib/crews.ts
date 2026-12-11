@@ -62,3 +62,8 @@ export function conflictNotice(name: string, conflicts: CrewAssignment[]): strin
   const places = conflicts.map((assignment) => `${assignment.caseName} ${formatDayRange(assignment.startsOn, assignment.endsOn)}`)
   return `${name.trim()}這段時間也排在：${places.join('、')}。確定師傅排得過來再送出。`
 }
+
+export function rescheduleConflictNotice(name: string, conflicts: CrewAssignment[]): string {
+  const places = conflicts.map((assignment) => `${assignment.caseName} ${formatDayRange(assignment.startsOn, assignment.endsOn)}`)
+  return `撞期：${name.trim()}新日期也排在 ${places.join('、')}。先跟師傅確認排得過來再採用。`
+}

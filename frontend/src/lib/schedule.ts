@@ -71,3 +71,10 @@ export function addCrewReport(summary: string, report: CrewAssignment): string {
   const trimmed = summary.trimEnd()
   return trimmed ? `${trimmed}\n${line}` : line
 }
+
+export function rescheduleReply(assignment: CrewAssignment, accepted: boolean, link: string): string {
+  const greeting = assignment.crewName || '師傅'
+  const dates = formatDayRange(assignment.startsOn, assignment.endsOn)
+  const answer = accepted ? `好，改到 ${dates}` : `抱歉這次維持原日期 ${dates}，麻煩照原訂時間進場`
+  return `${greeting}，${answer}，請再按連結確認：${link}\n有問題再跟我說，謝謝！`
+}

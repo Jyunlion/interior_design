@@ -2,10 +2,10 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Crew, CrewAssignment, CrewAssignmentInput } from '../../api/types.ts'
-import { bookingConflicts, bookingRange, conflictNotice, crewAutofill, crewOptions, knownTrades } from '../../lib/crews.ts'
+import { type Booking, bookingConflicts, bookingRange, conflictNotice, crewAutofill, crewOptions, knownTrades, rescheduleConflictNotice } from '../../lib/crews.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { addDays, crewMessage, formatDayRange } from '../../lib/schedule.ts'
+import { addDays, crewMessage, formatDayRange, rescheduleReply } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -70,9 +70,9 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
   )
 }
 
-function useBookingConflicts(input: CrewAssignmentInput, excludeId?: number): CrewAssignment[] {
+function useBookingConflicts(booking: Booking, excludeId?: number): CrewAssignment[] {
   const [nearby, setNearby] = useState<CrewAssignment[]>([])
-  const { crewName, startsOn, endsOn } = input
+  const { crewName, startsOn, endsOn } = booking
   const range = bookingRange({ crewName, startsOn, endsOn })
   const from = range?.from
   const to = range && range.to > addDays(range.from, 62) ? addDays(range.from, 62) : range?.to
@@ -221,9 +221,12 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
   return open ? `${openedLabel(open, '師傅')}，還沒確認進場` : ''
 }
 
+type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
+
 function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
+  const [reply, setReply] = useState<RescheduleReply | null>(null)
   const status = crewStatus(assignment, findOpen, past)
 
   if (editing) {
@@ -257,7 +260,7 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
-      {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} />}
+      {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} onResolved={setReply} />}
       {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       {assignment.photoIds.length > 0 && (
@@ -270,7 +273,7 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
         </div>
       )}
       <div className="button-row">
-        {!past && !linkToken && (
+        {!past && !linkToken && !reply && (
           <button
             type="button"
             className="button button--line button--small"
@@ -294,7 +297,15 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
           刪除
         </button>
       </div>
-      {linkToken && (
+      {reply && (
+        <ShareActions
+          token={reply.token}
+          title={reply.accepted ? '已改日期，回覆師傅' : '已維持原日期，回覆師傅'}
+          previewLabel="預覽師傅畫面"
+          message={rescheduleReply(reply.assignment, reply.accepted, shareUrl(reply.token))}
+        />
+      )}
+      {linkToken && !reply && (
         <ShareActions
           token={linkToken}
           title="連結已產生，傳給師傅"
@@ -306,16 +317,30 @@ function AssignmentRow({ assignment, crews, past, run, findOpen }: RowProps) {
   )
 }
 
-function RescheduleRequest({ assignment, run }: { assignment: CrewAssignment; run: RowProps['run'] }) {
+type RescheduleProps = {
+  assignment: CrewAssignment
+  run: RowProps['run']
+  onResolved: (reply: RescheduleReply) => void
+}
+
+function RescheduleRequest({ assignment, run, onResolved }: RescheduleProps) {
   const [busy, setBusy] = useState(false)
   const request = assignment.reschedule
+  const conflicts = useBookingConflicts(
+    { crewName: assignment.crewName, startsOn: request?.startsOn ?? '', endsOn: request?.endsOn ?? '' },
+    assignment.id,
+  )
   if (!request) {
     return null
   }
 
   async function resolve(accept: boolean) {
     setBusy(true)
-    await run(() => api.resolveCrewReschedule(assignment.id, accept))
+    await run(async () => {
+      const resolved = await api.resolveCrewReschedule(assignment.id, accept)
+      const link = await api.crewAssignmentLink(assignment.id)
+      onResolved({ accepted: accept, assignment: resolved, token: link.token })
+    })
     setBusy(false)
   }
 
@@ -328,6 +353,11 @@ function RescheduleRequest({ assignment, run }: { assignment: CrewAssignment; ru
         想改到 <strong>{formatDayRange(request.startsOn, request.endsOn)}</strong>
       </p>
       <p className="pre-wrap">原因：{request.reason}</p>
+      {conflicts.length > 0 && (
+        <p className="notice notice--danger" role="alert">
+          {rescheduleConflictNotice(assignment.crewName, conflicts)}
+        </p>
+      )}
       <div className="button-row">
         <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => resolve(true)}>
           改成師傅提的日期
@@ -336,7 +366,7 @@ function RescheduleRequest({ assignment, run }: { assignment: CrewAssignment; ru
           維持原日期
         </button>
       </div>
-      <p className="hint">改日期後師傅要重新確認進場，記得再按「傳給師傅」。</p>
+      <p className="hint">按下後會產生回覆訊息，一鍵傳 LINE 請師傅再確認。</p>
     </section>
   )
 }
