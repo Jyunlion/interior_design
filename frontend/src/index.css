@@ -2542,3 +2542,10 @@ html {
   padding: 0;
   font-weight: 600;
 }
+
+.unfinished-work__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

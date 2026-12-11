@@ -435,6 +435,17 @@ export type CrewDoneInput = {
   unfinishedItemKeys?: string[]
 }
 
+export type CrewLeftoverInput = {
+  name: string
+  note: string
+  photoIds: number[]
+  itemKeys: string[]
+}
+
+export type CrewUnfinishedResolveInput = {
+  itemKeys: string[]
+}
+
 export type CrewUnfinishedItem = {
   key: string
   name: string
@@ -606,7 +617,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_reschedule' | 'client_request'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request'
 
 export type Activity = {
   kind: ActivityKind
