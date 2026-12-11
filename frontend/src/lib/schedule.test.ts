@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addDays, addTradeLine, crewLabel, crewMessage, crewsOnDay, formatDayRange } from './schedule.ts'
+import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, formatDayRange } from './schedule.ts'
 
 const assignment: CrewAssignment = {
   id: 1,
@@ -56,5 +56,17 @@ describe('site log crew helpers', () => {
     expect(addTradeLine('', '水電')).toBe('水電：')
     expect(addTradeLine('今天天氣好\n', '水電')).toBe('今天天氣好\n水電：')
     expect(addTradeLine('水電：完成配管', '水電')).toBe('水電：完成配管')
+  })
+})
+
+describe('crew done reports in site logs', () => {
+  it('finds reports by their Taipei day and adds each note once', () => {
+    const done = { ...assignment, doneAt: '2026-12-12T17:30:00Z', doneBy: '阿明', doneNote: '管線已試壓\n明天封板', photoIds: [5, 6] }
+    expect(crewReportsOn([assignment, done], '2026-12-13').map((a) => a.id)).toEqual([1])
+    expect(crewReportsOn([assignment, done], '2026-12-12')).toEqual([])
+    const once = addCrewReport('泥作：貼磚', done)
+    expect(once).toBe('泥作：貼磚\n水電：管線已試壓 明天封板')
+    expect(addCrewReport(once, done)).toBe(once)
+    expect(addCrewReport('', { ...done, doneNote: '' })).toBe('水電：完工')
   })
 })

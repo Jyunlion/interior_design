@@ -51,3 +51,20 @@ export function addTradeLine(summary: string, trade: string): string {
   const trimmed = summary.trimEnd()
   return trimmed ? `${trimmed}\n${line}` : line
 }
+
+export function taipeiDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
+}
+
+export function crewReportsOn(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
+  return assignments.filter((a) => a.doneAt !== null && taipeiDay(a.doneAt) === isoDate)
+}
+
+export function addCrewReport(summary: string, report: CrewAssignment): string {
+  const line = `${report.trade}：${report.doneNote.replace(/\s+/g, ' ').trim() || '完工'}`
+  if (summary.split('\n').some((existing) => existing === line)) {
+    return summary
+  }
+  const trimmed = summary.trimEnd()
+  return trimmed ? `${trimmed}\n${line}` : line
+}
