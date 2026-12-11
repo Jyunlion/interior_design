@@ -25,6 +25,9 @@ export function crewMessage(assignment: CrewAssignment, link?: string): string {
   if (assignment.caseAddress) {
     lines.push(`地址：${assignment.caseAddress}`)
   }
+  if (assignment.siteRules) {
+    lines.push(`工地須知：\n${assignment.siteRules}`)
+  }
   if (assignment.note) {
     lines.push(`備註：${assignment.note}`)
   }

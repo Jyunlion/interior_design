@@ -1572,3 +1572,7 @@ details > summary {
   border-radius: var(--radius-control);
   touch-action: none;
 }
+
+.site-rules h2 {
+  margin: 0 0 4px;
+}

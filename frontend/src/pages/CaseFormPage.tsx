@@ -21,6 +21,7 @@ const emptyCase: CaseInput = {
   warrantyMonths: 12,
   startOn: '',
   finishOn: '',
+  siteRules: '',
 }
 
 function CaseFormPage() {
@@ -56,6 +57,7 @@ function CaseFormPage() {
           warrantyMonths: c.warrantyMonths,
           startOn: c.startOn,
           finishOn: c.finishOn,
+          siteRules: c.siteRules,
         })
         setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
@@ -119,6 +121,18 @@ function CaseFormPage() {
         <label className="field">
           <span>地址</span>
           <input className="input" value={form.address} onChange={(e) => set('address', e.target.value)} />
+        </label>
+        <label className="field">
+          <span>工地須知</span>
+          <textarea
+            className="input"
+            rows={4}
+            maxLength={1000}
+            value={form.siteRules}
+            placeholder={'例：平日 9:00–17:00 可施工，假日禁止敲打\n電梯要先跟管理室登記、鋪保護板\n管理室 02-2700-1234，停車請停 B2 訪客位\n大門密碼 1234#'}
+            onChange={(e) => set('siteRules', e.target.value)}
+          />
+          <span className="hint">只給師傅看：會顯示在師傅的進場連結，也會帶進「傳給師傅」的 LINE 訊息；業主的連結不會出現。</span>
         </label>
         <label className="field">
           <span>坪數</span>

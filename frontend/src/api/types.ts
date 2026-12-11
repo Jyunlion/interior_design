@@ -26,6 +26,7 @@ export type CaseInput = {
   warrantyMonths: number
   startOn: string
   finishOn: string
+  siteRules: string
 }
 
 export type Warranty = {
@@ -322,6 +323,7 @@ export type ShareCrew = {
   startsOn: string
   endsOn: string
   note: string
+  siteRules: string
   confirmedAt: string | null
   confirmedBy: string
   doneAt: string | null
@@ -423,6 +425,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   caseId: number
   caseName: string
   caseAddress: string
+  siteRules: string
   confirmedAt: string | null
   confirmedBy: string
   doneAt: string | null
