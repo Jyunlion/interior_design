@@ -37,6 +37,8 @@ type PaymentMilestone struct {
 
 	Kind         MilestoneKind              `json:"kind"`
 	AdvanceItems []domain.SettlementAdvance `json:"advanceItems,omitempty"`
+
+	Trigger *MilestoneTrigger `json:"trigger,omitempty"`
 }
 
 type RetentionInput struct {
@@ -173,7 +175,7 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		if started > 0 {
 			return fmt.Errorf("%w: milestones cannot be replaced after billing has started", ErrWrongState)
 		}
-		retention, err := retentionByName(ctx, tx, caseID)
+		carried, err := carriedSettingsByName(ctx, tx, caseID)
 		if err != nil {
 			return err
 		}
@@ -182,8 +184,8 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		}
 		for position, input := range inputs {
 			_, err := tx.ExecContext(ctx,
-				`INSERT INTO payment_milestones (case_id, position, name, amount, retention_months) VALUES (?, ?, ?, ?, ?)`,
-				caseID, position, input.Name, input.Amount, retention[input.Name])
+				`INSERT INTO payment_milestones (case_id, position, name, amount, retention_months, trigger_kind, trigger_trade) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				caseID, position, input.Name, input.Amount, carried[input.Name].retentionMonths, carried[input.Name].triggerKind, carried[input.Name].triggerTrade)
 			if err != nil {
 				return fmt.Errorf("insert milestone: %w", err)
 			}
@@ -196,24 +198,31 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 	return s.ListPayments(ctx, caseID)
 }
 
-func retentionByName(ctx context.Context, tx *Tx, caseID int64) (map[string]int, error) {
+type carriedSettings struct {
+	retentionMonths int
+	triggerKind     domain.BillingTriggerKind
+	triggerTrade    string
+}
+
+func carriedSettingsByName(ctx context.Context, tx *Tx, caseID int64) (map[string]carriedSettings, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT name, retention_months FROM payment_milestones WHERE case_id = ? AND kind = ? AND retention_months > 0`, caseID, MilestoneConstruction)
+		`SELECT name, retention_months, trigger_kind, trigger_trade FROM payment_milestones
+		 WHERE case_id = ? AND kind = ? AND (retention_months > 0 OR trigger_kind <> '')`, caseID, MilestoneConstruction)
 	if err != nil {
-		return nil, fmt.Errorf("list retention milestones: %w", err)
+		return nil, fmt.Errorf("list carried milestone settings: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	result := map[string]int{}
+	result := map[string]carriedSettings{}
 	for rows.Next() {
 		var name string
-		var months int
-		if err := rows.Scan(&name, &months); err != nil {
-			return nil, fmt.Errorf("scan retention milestone: %w", err)
+		var settings carriedSettings
+		if err := rows.Scan(&name, &settings.retentionMonths, &settings.triggerKind, &settings.triggerTrade); err != nil {
+			return nil, fmt.Errorf("scan carried milestone settings: %w", err)
 		}
-		result[name] = months
+		result[name] = settings
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate retention milestones: %w", err)
+		return nil, fmt.Errorf("iterate carried milestone settings: %w", err)
 	}
 	return result, nil
 }
@@ -237,7 +246,12 @@ func (s *Store) SetRetention(ctx context.Context, id int64, months int) (Payment
 		if requestedAt.Valid {
 			return fmt.Errorf("%w: retention can only change before the milestone is requested", ErrWrongState)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET retention_months = ? WHERE id = ?`, months, id); err != nil {
+		_, err = tx.ExecContext(ctx,
+			`UPDATE payment_milestones SET retention_months = ?,
+			   trigger_kind = CASE WHEN ? > 0 THEN '' ELSE trigger_kind END,
+			   trigger_trade = CASE WHEN ? > 0 THEN '' ELSE trigger_trade END
+			 WHERE id = ?`, months, months, months, id)
+		if err != nil {
 			return fmt.Errorf("set retention: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())

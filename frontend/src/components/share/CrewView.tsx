@@ -5,6 +5,7 @@ import { formatDayRange } from '../../lib/schedule.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import CrewDone from './CrewDone.tsx'
 import CrewNeighbors from './CrewNeighbors.tsx'
+import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import DocumentList from './DocumentList.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -46,6 +47,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
           <p className="pre-wrap">{crew.note}</p>
         </div>
       )}
+      <CrewWork trade={crew.trade} work={crew.work} />
       {crew.drawings.length > 0 ? (
         <DocumentList token={token} documents={crew.drawings} heading="施工圖（最新版）" />
       ) : (

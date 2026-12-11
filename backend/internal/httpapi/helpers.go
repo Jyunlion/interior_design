@@ -151,6 +151,13 @@ var messages = map[string]string{
 	"only construction milestones can be held as retention":       "只有工程款可以設成保留款",
 	"retention can only change before the milestone is requested": "已請款的款項不能再改保留款設定",
 
+	"unknown billing trigger":                                           "請款時機只能選「某工種完工」、「驗收完成」或不設定",
+	"billing trigger needs a scheduled trade":                           "請選擇要等哪個工種完工",
+	"trade is not scheduled for this case":                              "這個工種不在本案的師傅排程裡",
+	"only construction milestones can have a billing trigger":           "只有工程款可以設定請款時機",
+	"billing trigger can only change before the milestone is requested": "已請款的款項不能再改請款時機",
+	"retention milestones follow their own billing rule":                "保留款依驗收後月數提醒，不能再設請款時機",
+
 	"warranty item trade is required":                   "分項保固請填工種",
 	"warranty item trade must be at most 20 characters": "分項保固的工種請在 20 字以內",
 	"warranty item note must be at most 100 characters": "分項保固的說明請在 100 字以內",

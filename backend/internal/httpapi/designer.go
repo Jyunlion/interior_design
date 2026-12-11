@@ -28,6 +28,7 @@ type paymentsResponse struct {
 
 	Advances         []store.PaymentMilestone `json:"advances"`
 	UnbilledAdvances []store.Expense          `json:"unbilledAdvances"`
+	TriggerTrades    []string                 `json:"triggerTrades"`
 }
 
 type markPaidRequest struct {
@@ -103,6 +104,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/payments/{id}/receipt-no":     a.setReceiptNo,
 		"POST /api/payments/{id}/receipt-link":  a.receiptLink,
 		"PUT /api/payments/{id}/retention":      a.setRetention,
+		"PUT /api/payments/{id}/trigger":        a.setMilestoneTrigger,
 		"GET /api/cases/{id}/site-logs":         a.listSiteLogs,
 		"POST /api/cases/{id}/site-logs":        a.createSiteLog,
 		"PUT /api/site-logs/{id}":               a.updateSiteLog,
@@ -423,7 +425,16 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		writeStoreError(w, err)
 		return
 	}
+	milestones, err = a.store.WithMilestoneTriggers(r.Context(), caseID, milestones)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	response := paymentsResponse{Milestones: milestones, Suggested: suggested}
+	if response.TriggerTrades, err = a.store.ScheduledTrades(r.Context(), caseID); err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	if response.DesignFees, err = a.store.ListDesignFees(r.Context(), caseID); err != nil {
 		writeStoreError(w, err)
 		return
@@ -510,6 +521,19 @@ func (a *api) setRetention(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	milestone, err := a.store.SetRetention(r.Context(), id, input.RetentionMonths)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) setMilestoneTrigger(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.MilestoneTriggerInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.SetMilestoneTrigger(r.Context(), id, input)
 	respond(w, http.StatusOK, milestone, err)
 }
 
