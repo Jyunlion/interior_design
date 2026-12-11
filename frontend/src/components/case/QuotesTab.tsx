@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, Quote, QuoteSource } from '../../api/types.ts'
+import type { Case, CreateQuoteInput, Quote, QuoteSource } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -25,9 +25,9 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   const open = quotes?.find((quote) => quote.status !== 'confirmed')
   const hasConfirmed = quotes?.some((quote) => quote.status === 'confirmed') ?? false
 
-  async function handleCreate(copyFromQuoteId?: number) {
+  async function handleCreate(copy?: CreateQuoteInput) {
     try {
-      const quote = await api.createQuote(caseData.id, copyFromQuoteId)
+      const quote = await api.createQuote(caseData.id, copy)
       navigate(`/quotes/${quote.id}`)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -40,7 +40,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
       {quotes?.length === 0 && (
         <>
           <p className="empty">還沒有報價。從項目庫挑項目，或複製類似的舊案報價再改數量，幾分鐘就能做好第一版。</p>
-          <QuoteSourcePicker caseId={caseData.id} onPick={(source) => handleCreate(source.quoteId)} />
+          <QuoteSourcePicker caseId={caseData.id} onPick={handleCreate} />
         </>
       )}
       {quotes && quotes.length > 0 && (
@@ -82,9 +82,18 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   )
 }
 
-function QuoteSourcePicker({ caseId, onPick }: { caseId: number; onPick: (source: QuoteSource) => void }) {
+function QuoteSourcePicker({ caseId, onPick }: { caseId: number; onPick: (copy: CreateQuoteInput) => void }) {
   const [sources, setSources] = useState<QuoteSource[] | null>(null)
+  const [chosen, setChosen] = useState<QuoteSource | null>(null)
   const [error, setError] = useState('')
+
+  function handlePick(source: QuoteSource) {
+    if (source.approvedChangeOrders > 0) {
+      setChosen(source)
+      return
+    }
+    onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges: false })
+  }
 
   async function handleOpen() {
     try {
@@ -107,24 +116,86 @@ function QuoteSourcePicker({ caseId, onPick }: { caseId: number; onPick: (source
   if (sources.length === 0) {
     return <p className="hint">還沒有其他案件的報價可以複製。</p>
   }
+  if (chosen) {
+    return <QuoteScopeChoice source={chosen} onPick={onPick} onBack={() => setChosen(null)} />
+  }
   return (
     <section className="stack" aria-label="選擇要複製的報價">
       <p className="hint">複製後是新的草稿，數量和單價都可以再改。</p>
       <ul className="group">
         {sources.map((source) => (
           <li key={source.quoteId}>
-            <button type="button" className="group__link" onClick={() => onPick(source)}>
+            <button type="button" className="group__link" onClick={() => handlePick(source)}>
               <span className="group__main">
                 <span className="group__title">{source.caseName}</span>
                 <span className="muted">
                   第 {source.version} 版・{source.itemCount} 項{source.areaPing > 0 ? `・${source.areaPing} 坪` : ''}
                 </span>
+                {source.approvedChangeOrders > 0 && <span className="muted">有 {source.approvedChangeOrders} 張已同意變更單</span>}
               </span>
               <Money amount={source.total} />
             </button>
           </li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+function QuoteScopeChoice({
+  source,
+  onPick,
+  onBack,
+}: {
+  source: QuoteSource
+  onPick: (copy: CreateQuoteInput) => void
+  onBack: () => void
+}) {
+  const [includeApprovedChanges, setIncludeApprovedChanges] = useState(true)
+  const options = [
+    {
+      include: true,
+      title: '含已同意變更單的最終項目',
+      detail: `已確認報價加上 ${source.approvedChangeOrders} 張已同意變更單・${source.finalItemCount} 項`,
+      total: source.finalTotal,
+    },
+    { include: false, title: '原始報價', detail: `第 ${source.version} 版・${source.itemCount} 項`, total: source.total },
+  ]
+  return (
+    <section className="stack" aria-label="選擇複製範圍">
+      <fieldset className="selection-choice stack">
+        <legend className="group__title">複製「{source.caseName}」的哪一份？</legend>
+        {options.map((option) => (
+          <label
+            key={option.title}
+            className={`selection-option${includeApprovedChanges === option.include ? ' selection-option--picked' : ''}`}
+          >
+            <span className="checkbox">
+              <input
+                type="radio"
+                name="quote-copy-scope"
+                checked={includeApprovedChanges === option.include}
+                onChange={() => setIncludeApprovedChanges(option.include)}
+              />
+              <strong>{option.title}</strong>
+            </span>
+            <span className="muted">
+              {option.detail}・<Money amount={option.total} />
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="hint">最終項目會把追加的項目加在後面、減項從原項目扣掉；折讓不帶過來。</p>
+      <button
+        type="button"
+        className="button button--primary"
+        onClick={() => onPick({ copyFromQuoteId: source.quoteId, includeApprovedChanges })}
+      >
+        複製成新草稿
+      </button>
+      <button type="button" className="button button--secondary" onClick={onBack}>
+        換一個案件
+      </button>
     </section>
   )
 }

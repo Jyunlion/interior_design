@@ -422,6 +422,8 @@ export type CrewWorkItem = {
   note: string
   changeOrderNumber: number
   changeOrderTitle: string
+  changeOrderReason: string
+  approvedOn: string
 }
 
 export type CrewNeighbor = {
@@ -534,6 +536,14 @@ export type QuoteSource = {
   total: number
   itemCount: number
   createdAt: string
+  approvedChangeOrders: number
+  finalTotal: number
+  finalItemCount: number
+}
+
+export type CreateQuoteInput = {
+  copyFromQuoteId: number
+  includeApprovedChanges: boolean
 }
 
 export type CrewAssignmentInput = {

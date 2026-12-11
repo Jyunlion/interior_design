@@ -4,26 +4,41 @@ import type { CrewWorkItem } from '../../api/types.ts'
 import CrewWork from './CrewWork.tsx'
 
 function workItem(fields: Partial<CrewWorkItem>): CrewWorkItem {
-  return { key: '', name: '', brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', ...fields }
+  return { key: '', name: '', brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '', ...fields }
 }
 
 describe('CrewWork', () => {
-  it('lists quote items then change order items without money', () => {
+  it('shows change orders first as the source of truth, then the original quote, without money', () => {
     const items = [
-      workItem({ name: '客廳電視櫃', brandModel: '得利 F-101', unit: '尺', quantityMilli: 8500, note: '白色烤漆' }),
-      workItem({ name: '書房層板', unit: '片', quantityMilli: 3000, changeOrderNumber: 1, changeOrderTitle: '加做層板' }),
-      workItem({ name: '踢腳板', unit: '尺', quantityMilli: -20000, changeOrderNumber: 2, changeOrderTitle: '取消踢腳板' }),
+      workItem({ key: 'quote:1:0', name: '浴室給排水管更新', brandModel: '南亞 PVC', unit: '式', quantityMilli: 1000, note: '含排水' }),
+      workItem({ key: 'change_order:5:0', name: '全室給水管更換不鏽鋼管', unit: '式', changeOrderNumber: 1, changeOrderTitle: '改不鏽鋼管', changeOrderReason: '業主擔心 PVC 老化', approvedOn: '2026-12-08' }),
+      workItem({ key: 'change_order:6:0', name: '陽台插座', unit: '組', quantityMilli: -2000, changeOrderNumber: 2, changeOrderTitle: '取消陽台插座', approvedOn: '2026-12-09' }),
     ]
-    render(<CrewWork trade="木作" work={{ hasConfirmedQuote: true, items }} />)
+    render(<CrewWork trade="水電" work={{ hasConfirmedQuote: true, items }} />)
 
     const section = screen.getByRole('region', { name: '施工項目' })
-    const quote = within(section).getByRole('region', { name: '報價項目' })
-    expect(within(quote).getByRole('listitem').textContent).toBe('客廳電視櫃8.5 尺規格：得利 F-101白色烤漆')
-    expect(within(section).getByRole('region', { name: '變更單 #1 加做層板' })).toHaveTextContent('書房層板3 片')
-    const deduction = within(section).getByRole('region', { name: '變更單 #2 取消踢腳板' })
+    expect(within(section).getByText('報價項目與變更單不同時，以變更單為準；有疑問請 LINE 問設計師')).toBeInTheDocument()
+    const changes = within(section).getByRole('region', { name: '變更單（以此為準）' })
+    const groups = within(section).getAllByRole('region').map((region) => region.getAttribute('aria-label') ?? region.getAttribute('aria-labelledby'))
+    expect(groups).toEqual(['crew-work-changes-title', '變更單 #2 取消陽台插座', '變更單 #1 改不鏽鋼管', '原報價項目'])
+    const first = within(changes).getByRole('region', { name: '變更單 #1 改不鏽鋼管' })
+    expect(first).toHaveTextContent('12/8（二） 業主同意')
+    expect(first).toHaveTextContent('業主擔心 PVC 老化')
+    expect(within(first).getByRole('listitem').textContent).toBe('全室給水管更換不鏽鋼管1 式')
+    const deduction = within(changes).getByRole('region', { name: '變更單 #2 取消陽台插座' })
     expect(within(deduction).getByText('減項')).toBeInTheDocument()
-    expect(within(deduction).getByText('20 尺')).toBeInTheDocument()
+    expect(within(deduction).getByText('2 組')).toBeInTheDocument()
+    const quote = within(section).getByRole('region', { name: '原報價項目' })
+    expect(within(quote).getByRole('listitem').textContent).toBe('浴室給排水管更新1 式規格：南亞 PVC含排水')
     expect(section).not.toHaveTextContent(/NT\$|\$/)
+  })
+
+  it('skips the conflict hint when only the quote has items', () => {
+    render(<CrewWork trade="木作" work={{ hasConfirmedQuote: true, items: [workItem({ key: 'quote:1:0', name: '客廳電視櫃' })] }} />)
+    const section = screen.getByRole('region', { name: '施工項目' })
+    expect(within(section).getByRole('region', { name: '原報價項目' })).toHaveTextContent('客廳電視櫃')
+    expect(within(section).queryByRole('region', { name: '變更單（以此為準）' })).toBeNull()
+    expect(section).not.toHaveTextContent('以變更單為準')
   })
 
   it('hints when the confirmed quote has nothing for this trade', () => {
