@@ -13,7 +13,8 @@ import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { formatDateTime, formatMoney, formatShortDateTime, parseMoney } from '../lib/format.ts'
+import { quoteMessage } from '../lib/clientMessages.ts'
+import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 
@@ -144,7 +145,7 @@ function QuotePage() {
   }
 
   const backTo = `/cases/${quote.caseId}?tab=quotes`
-  const message = `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}，請點連結看明細，確認無誤後按「我確認」：`
+  const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote)
 
   return (
     <main className="page page--with-bar">

@@ -6,6 +6,7 @@ import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { changeAmountText } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { addDays, formatDay } from '../../lib/schedule.ts'
@@ -13,6 +14,10 @@ import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type ContractBeside = NonNullable<ShareView['contract']>
+
+function changeKindLabel(total: number): string {
+  return total < 0 ? '本變更單減少' : '本變更單追加'
+}
 
 function ContractImpact({ order, contract }: { order: ChangeOrder; contract: ContractBeside }) {
   const after = contract.quoteTotal + contract.otherApprovedChange + order.total
@@ -33,9 +38,9 @@ function ContractImpact({ order, contract }: { order: ChangeOrder; contract: Con
         </div>
       )}
       <div>
-        <dt>本變更單</dt>
+        <dt>{changeKindLabel(order.total)}</dt>
         <dd>
-          <Money amount={order.total} />
+          <Money amount={Math.abs(order.total)} />
         </dd>
       </div>
       <div className="figure-list__total">
@@ -100,7 +105,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated }: Update
           {order.replyBy && <p className="notice notice--warning">請於 {formatDay(order.replyBy)}前回覆，以免影響工期</p>}
           <ConfirmForm
             label="我同意這份變更"
-            hint={`同意後此變更${order.total >= 0 ? '追加' : '減少'}的金額會計入合約。`}
+            hint={`同意後合約${changeAmountText(order.total)}。`}
             requireSignature
             onConfirm={(confirmName, signature) => api.confirmShare(token, confirmName, { signature })}
             onUpdated={onUpdated}

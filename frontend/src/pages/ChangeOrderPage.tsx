@@ -13,9 +13,10 @@ import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
-import { formatDateTime, formatMoney, formatShortDateTime } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
@@ -167,7 +168,7 @@ function ChangeOrderPage() {
     ? ''
     : origin
       ? convertedRequestMessage(caseData?.clientName ?? '', origin, order)
-      : `${caseData?.clientName || '您好'}，「${caseData?.name ?? ''}」變更單 #${order.number}「${order.title}」金額 ${formatMoney(order.total)}，請${order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''}點連結確認是否同意：`
+      : changeOrderMessage(caseData ?? { name: '', clientName: '' }, order)
 
   return (
     <main className="page page--with-bar">

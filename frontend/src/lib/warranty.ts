@@ -1,7 +1,8 @@
 import type { Case, Warranty, WarrantyItemInput } from '../api/types.ts'
+import { clientGreeting } from './clientMessages.ts'
 
 export function warrantyVisitMessage(caseData: Pick<Case, 'name' | 'clientName'>, warranty: Warranty): string {
-  const greeting = caseData.clientName ? `${caseData.clientName}您好` : '您好'
+  const greeting = clientGreeting(caseData)
   return `${greeting}，「${caseData.name}」的保固將在 ${warranty.endsOn.replaceAll('-', '/')} 到期。想跟您約個時間回訪，看看有沒有需要保固維修的地方，請回覆您方便的日期與時段，謝謝！`
 }
 

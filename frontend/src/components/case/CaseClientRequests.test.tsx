@@ -125,6 +125,6 @@ describe('CaseClientRequests', () => {
     expect(screen.getAllByRole('button', { name: '傳 LINE 給業主' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: '傳 LINE 給業主' }))
     const line = screen.getByRole('link', { name: '傳到 LINE' })
-    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('您提的「主臥」已整理成變更單 #2，金額 NT$ 3,000，請看連結簽認：')
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('您提的「主臥」已整理成變更單 #2，追加 NT$ 3,000，請看連結簽認：')
   })
 })
