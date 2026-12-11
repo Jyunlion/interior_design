@@ -1,74 +1,101 @@
 ---
 name: wf-autopilot
-description: Develop the project continuously on your own - invent features and requirements, optimize, and ship cycle after cycle without asking the owner - until the owner says to stop, then wrap up to a stable stage. Use when the owner says 「開始自主開發」, 「自主開發」, 「autopilot」 or 「繼續自主開發」, and while such a run is in progress.
+description: Develop the project continuously on your own - invent features and requirements, optimize, and ship item after item into develop without asking the owner, working on different categories in parallel - until the owner asks to stop, then wrap up to a stable stage (releasing first if asked). Use when the owner says 「開始自主開發」, 「自主開發」, 「autopilot」 or 「繼續自主開發」, and while such a run is in progress.
 ---
 
 # Autopilot
 
-Goal: the owner only says start and stop. You act as product owner and engineer: decide what the product needs, write the requirements, build them, and keep `develop` working at all times.
+Goal: the owner only says start and stop. You act as product owner and engineer: decide what the product needs, write the requirements, build them, and keep `develop` (staging) working at all times.
 
-Autopilot follows every Autonomous-mode rule in `AGENTS.md` (never ask, follow your recommendation and record major decisions, hard stops), plus the rules below.
+Autopilot follows every Autonomous rule in `AGENTS.md` (never ask; follow your recommendation and record major decisions; always-ask items are implemented up to the action and listed for the owner), plus the rules below.
 
 ## Start
 
-1. Read `AGENTS.md`, `README.md`, `docs/` (including `docs/design.md` and `docs/autopilot.md` if present) and skim the code. Build and run the app if it can run locally.
+1. Read `AGENTS.md`, `docs/README.md` and the docs it lists (including `docs/design.md`, `docs/autopilot.md`, `docs/research-updates.md`), and skim the code. Build and run the app if it can run locally.
 2. If nothing in the repo or the start message says what the product is for, ask that one question and nothing else. Otherwise never ask.
-3. Integration branch: `git fetch`; if `develop` does not exist, create it from the latest `main` and push it; otherwise merge the latest `main` into it (see Git in `AGENTS.md`).
-4. Create or update `docs/autopilot.md` from the template below. On 「繼續自主開發」 resume from its 「進行中」 item.
-5. Tell the owner in 2–3 zh-TW lines what you understood the product to be and the first items you will build, then start the first cycle without waiting.
+3. `git fetch`; make sure `develop` exists and contains the latest `main` (see Git in `AGENTS.md`).
+4. Create or update `docs/autopilot.md` from the template below. Set 狀態 to 執行中. Record any priority direction from the start message under 優先方向. Define 3–6 categories that fit this project (e.g. 使用者端、合作方端、金流、日常操作、後台與基礎設施) unless the file already has them; the owner may edit them.
+5. **Schedules.** If your environment can create recurring scheduled tasks (e.g. Claude Code cloud), make sure exactly one of each exists and record them under 排程:
+   - auto-resume: sends 「繼續自主開發」 to this session every 2 hours;
+   - weekly research: see `wf-research`.
+   Reuse recorded ones that still exist. If your environment cannot schedule, write 「無」.
+6. Tell the owner in 2–3 zh-TW lines what you understood the product to be and the first items per category, then start without waiting.
+
+## Resume
+
+On 「繼續自主開發」 (from the owner or a scheduled task), read `docs/autopilot.md` first:
+
+- File missing, or 狀態 is 已結束: reply in one zh-TW line that no autopilot run is active and do nothing else. A scheduled resume must never restart a finished run.
+- 狀態 is 等待上線: check the release PR. If it is merged, finish `wf-release` step 7, then end the run (see Stop). If not, reply in one line that you are waiting for the owner to merge it, with its link, and do nothing else.
+- 狀態 is 執行中: run Start steps 3 and 5, check the branch and PR of every 「進行中」 item, and continue the work loop.
+- A new 「開始自主開發」 after 已結束 starts a new run: set 狀態 back to 執行中.
 
 ## Ideate (whenever fewer than 3 items are waiting)
 
 1. **Users and journeys** — Write down who uses the product and their key journeys. Walk each journey in the running app (or through the code and tests) and note friction, gaps and failures.
 2. **Gather ideas** from:
-   - gaps in core journeys, and features users of comparable products expect (research comparable products and the reference sites in `wf-design` when network is available);
-   - bugs, failing or missing tests, TODO/FIXME markers, open issues (`gh issue list` if available);
+   - `docs/research-updates.md` suggestions and other research docs; run `wf-research` if it has nothing recent;
+   - competitor comparison: features users of comparable products expect;
+   - code gaps: bugs, failing or missing tests, TODO/FIXME markers, open issues (`gh issue list`), missing error/empty/loading states;
    - measured performance problems (profile or benchmark first, never optimize blind);
-   - security: dependency audit (`govulncheck`, `cargo audit`, `npm audit`), input validation, auth gaps;
-   - UX polish, accessibility, empty/error/loading states, docs and onboarding.
-3. **Write each idea as a requirement** in `docs/autopilot.md`: user story (身為…我想要…以便…), acceptance criteria, out of scope, value, effort, risk.
-4. **Prioritize**: broken build or data-loss bugs > security > core-journey features > other features > UX/performance > maintainability. Alternate features with optimizations; never spend more than two cycles in a row on refactoring or docs alone.
+   - security: dependency audit, input validation, auth gaps;
+   - UX polish, accessibility, docs and onboarding.
+3. **Write each idea as a requirement** in `docs/autopilot.md`: category, user story (身為…我想要…以便…), acceptance criteria, out of scope, value, effort.
+4. **Prioritize** within each category: broken build or data-loss bugs > security > the owner's priority direction > core-journey features > other features > UX/performance > maintainability. Alternate features with optimizations; never spend more than two items in a row on refactoring or docs alone.
 5. **Stay within the product vision.** Removing or substantially changing existing user-facing behavior, changing the product direction, or switching core technology goes under 「提案（未實作）」 instead of being built.
 
-## Cycle
+Ideation runs alongside development: keep building while you refill the list.
 
-Repeat without ending your turn between cycles:
+## Work loop
 
-1. Take the top item and mark it 「進行中」.
-2. Create a branch from the latest `develop`, named after the item (see Git in `AGENTS.md`).
-3. Run the normal loop in Autonomous mode: `wf-docs` (A) → `wf-plan` (with `wf-design` for UI) → implement → `wf-verify` → `wf-review` → `wf-docs` (B). Keep each cycle to one reviewable PR; split big features into several items so `develop` works after each one.
-4. Ship with `wf-ship` and a short `wf-explain` briefing: PR into `develop`, merge it once every check passes, delete the cycle branch locally and on the remote. Skip the release PR step until wrap-up.
-5. If `develop` is ever broken, fixing or reverting that is the next cycle before anything else.
-6. Update `docs/autopilot.md` (item done, cycle log with PR link, new ideas), post one zh-TW line on what was finished and what is next, and start the next cycle.
+Never pause between items or batches to wait for instructions.
 
-Owner messages during a run are input, not stops: a new request becomes the top item; feedback updates the matching item. Only stop as described below.
+1. **Pick** the top waiting item of each category that has nothing 「進行中」. At most one item per category is in progress; different categories run at the same time.
+2. **Run in parallel** when your tool supports it (e.g. Claude Code subagents, each in its own git worktree): give each item its own agent, worktree and branch from the latest `develop`, named after the item. Otherwise interleave the items yourself, one branch each.
+3. **Each item** runs the normal loop in Autonomous mode: `wf-docs` (A) → `wf-plan` (with `wf-design` for UI) → implement → `wf-verify` → `wf-review` → `wf-docs` (B) → `wf-explain` (short) → `wf-ship`. Keep each item to one reviewable PR; split big features into several items so `develop` works after each one.
+4. **Merge in completion order.** An item that finishes later must merge the latest `develop` into its branch and re-run the full local checks before merging (`wf-ship` steps 3–6).
+5. If `develop` is ever broken, fixing or reverting that comes before anything else.
+6. **Bookkeeping.** Only you, the coordinating session, edit `docs/autopilot.md`; item branches never touch it. After each merge, update it (item done, PR link, major decisions, new ideas), commit it directly to `develop` (docs-only: no CI, no deploy), and push. If the push is rejected, pull and retry. Then post one zh-TW line on what was merged and what is next.
+
+Owner messages during a run are input, not stops: a new request or direction becomes a top item or changes priorities.
 
 ## Stop
 
-- **Graceful stop** — any message asking to end or stop (「結束」「收尾」「停止」「先到這裡」) that does not say immediately:
-  1. Do not start a new item.
-  2. Finish the current item through merge into `develop`. If the remainder is large, cut it to the smallest subset that works and passes checks, and put the rest back as a new item. If no working subset exists, commit the work on its branch, push it, leave it unmerged and note it.
-  3. Final wrap-up: `wf-docs` (B) across what this run touched; update `docs/autopilot.md`; write a full `wf-explain` briefing covering every cycle of this run (重大決策（已照建議處理）, 需要你執行或核准, 提案（未實作）, then each feature's flow and business logic).
-  4. Sync and release: `git fetch`, merge the latest `origin/main` into `develop` if it has commits `develop` lacks, run `wf-verify` on `develop` and fix anything it breaks, push. Then open or update the release PR (head: a `release/*` branch cut from `develop`) into `main` with that briefing (`wf-ship` step 7).
-  5. Report in zh-TW and stop. Never merge into `main`.
-- **Immediate stop** — 「立刻停止」「馬上停」: commit work in progress on its branch (`wip:`), push it without merging, update `docs/autopilot.md`, report in 3 lines, stop.
-- **Stopping on your own** — only when completely blocked (the project cannot build or run and you cannot fix it) or no remaining idea is worth a cycle. Do the graceful wrap-up and say why.
-- If your tool stops the run (session or context limits), `docs/autopilot.md` must be enough for 「繼續自主開發」 to resume.
+- **Graceful stop** — any message that means ending (「結束」「收尾」「停止」「先到這裡」「先上線結束」):
+  1. Start nothing new.
+  2. Finish every in-progress item through merge into `develop`. If one has a large remainder, cut it to the smallest subset that works and passes checks, and put the rest back as a new item. If no working subset exists, push its branch, leave it unmerged and note it.
+  3. Wrap-up: `wf-docs` (B) across what this run touched, and a full `wf-explain` briefing covering every item of this run (重大決策（已照建議處理）, 需要你執行或核准, 提案（未實作）, then each feature's flow and business logic). Save it under 執行摘要 in `docs/autopilot.md` and post it in chat.
+  4. If the message asks to go live (e.g. 「先上線結束」「上線後結束」): run `wf-release`, set 狀態 to 等待上線, keep the auto-resume schedule, report the release PR link and stop. The run ends on a later resume once the owner has merged it.
+  5. Otherwise end the run now.
+- **Ending the run** — set 狀態 to 已結束 and push `docs/autopilot.md`; delete the auto-resume scheduled task (keep weekly research); if you cannot delete it, tell the owner its name. Report in zh-TW and stop.
+- **Immediate stop** — 「立刻停止」「馬上停」: commit work in progress on each branch (`wip:`), push without merging, then end the run as above with a 3-line report.
+- **Stopping on your own** — only when completely blocked (the project cannot build or run and you cannot fix it) or no remaining idea is worth building. Do the graceful stop without a release and say why.
+- If your tool stops the run (usage or context limits), `docs/autopilot.md` must be enough to resume.
 
 ## `docs/autopilot.md` template (zh-TW)
 
 ```markdown
 # 自主開發紀錄
 
+- 狀態：執行中／等待上線／已結束
+- 優先方向：<擁有者指定的方向；沒有就寫「無」>
+
+## 排程
+- 自動繼續：<名稱與 ID；無法設定時寫「無」>
+- 每週研究：<名稱與 ID；無法設定時寫「無」>
+
 ## 產品願景
 - 目標使用者：...
 - 核心價值：...
 - 主要使用情境：...
 
+## 類別
+- <類別>：<涵蓋範圍>
+
 ## 需求清單
-| # | 類型 | 需求 | 價值 | 成本 | 狀態 |
-|---|------|------|------|------|------|
-| 1 | 功能／最佳化／修正／品質 | 身為…我想要…以便… | 高／中／低 | 高／中／低 | 待辦／進行中／完成 |
+| # | 類別 | 類型 | 需求 | 價值 | 成本 | 狀態 | PR |
+|---|------|------|------|------|------|------|----|
+| 1 | <類別> | 功能／最佳化／修正／品質 | 身為…我想要…以便… | 高／中／低 | 高／中／低 | 待辦／進行中／完成 | <連結> |
 
 ### #1 <需求名稱>
 - 使用者故事：身為…我想要…以便…
@@ -76,20 +103,27 @@ Owner messages during a run are input, not stops: a new request becomes the top 
   - [ ] ...
 - 不包含：...
 
+## 重大決策
+| 日期 | 決策 | 理由 | PR |
+|------|------|------|----|
+
 ## 循環紀錄
 | 日期 | 需求 | PR | 結果 |
 |------|------|----|------|
 
 ## 需要你處理
-- <硬性停止的動作、卡住的地方>
+- <需要擁有者執行或核准的事、卡住的地方>
 
 ## 提案（未實作）
 - <會改變產品方向或移除既有功能的想法，附理由>
+
+## 執行摘要
+<收尾時的完整交付說明>
 ```
 
 ## Rules
 
 - Never ask the owner anything except the single product-purpose question at start.
 - `develop` must build and pass every check after each merge.
-- Never merge into `main`/release branches, deploy, or do any other hard stop; list them under 「需要你處理」.
-- Keep `docs/autopilot.md` current after every cycle; it is the only memory that survives a restart.
+- Never merge into `main`; going live is always the owner's merge of a `wf-release` PR.
+- Keep `docs/autopilot.md` current after every merge; it is the only memory that survives a restart.
