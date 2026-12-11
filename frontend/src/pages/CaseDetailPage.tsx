@@ -17,6 +17,7 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
+import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { caseStage } from '../lib/attention.ts'
 import { type CaseTabKey, caseTabParam, caseTabs, changeViews, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
@@ -166,6 +167,7 @@ function CaseDetailPage() {
         {caseData.warranty && <WarrantyLine caseData={caseData} warranty={caseData.warranty} />}
         {caseData.needsPermit && <PermitLine caseData={caseData} />}
       </section>
+      {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
       {!caseData.archivedAt && <CaseTodos caseId={caseData.id} />}
       <nav className="tabs" role="tablist">
         {caseTabs.map((t) => {

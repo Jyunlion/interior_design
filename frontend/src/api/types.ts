@@ -296,6 +296,13 @@ export type ClientTodo = {
   token?: string
 }
 
+export type CaseClientTodo = ClientTodo & {
+  targetId: number
+  since?: string
+  waitingDays: number
+  openedAt?: string
+}
+
 export type ShareView = {
   kind: ShareKind
   case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string }

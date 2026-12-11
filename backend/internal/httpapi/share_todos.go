@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -30,6 +29,9 @@ type clientTodo struct {
 	Overdue bool           `json:"overdue"`
 	Count   int            `json:"count,omitempty"`
 	Token   string         `json:"token,omitempty"`
+
+	targetID int64
+	since    *time.Time
 }
 
 type clientTodoSources struct {
@@ -48,14 +50,15 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 	}
 	for _, quote := range quotes {
 		if quote.Status == store.QuoteSent {
-			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken})
+			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
+				targetID: quote.ID, since: quote.SentAt})
 		}
 	}
 	for i := len(sources.orders) - 1; i >= 0; i-- {
 		order := sources.orders[i]
 		if order.Status == store.ChangeOrderSent {
 			todos = append(todos, clientTodo{Kind: todoChangeOrder, Title: fmt.Sprintf("#%d %s", order.Number, order.Title), Amount: order.Total,
-				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken})
+				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken, targetID: order.ID, since: order.SentAt})
 		}
 	}
 	todos = append(todos, paymentTodos(todoPayment, sources.payments)...)
@@ -72,7 +75,8 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 	for i := len(meetings) - 1; i >= 0; i-- {
 		note := meetings[i]
 		if note.Status == store.MeetingSent {
-			todos = append(todos, clientTodo{Kind: todoMeeting, Title: note.HeldOn + " " + note.Title, Token: note.ShareToken})
+			todos = append(todos, clientTodo{Kind: todoMeeting, Title: note.HeldOn + " " + note.Title, Token: note.ShareToken,
+				targetID: note.ID, since: note.SentAt})
 		}
 	}
 	acceptance, err := a.acceptanceTodo(ctx, caseID, sources.caseInfo)
@@ -90,7 +94,7 @@ func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []cl
 		}
 		dueOn := milestone.RequestedAt.In(taipei).AddDate(0, 0, domain.PaymentDueDays).Format(time.DateOnly)
 		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: milestone.Amount, DueOn: dueOn,
-			Overdue: milestone.Status == domain.PaymentOverdue, Token: milestone.ShareToken})
+			Overdue: milestone.Status == domain.PaymentOverdue, Token: milestone.ShareToken, targetID: milestone.ID, since: milestone.RequestedAt})
 	}
 	return todos
 }
@@ -113,7 +117,7 @@ func (a *api) selectionsTodo(ctx context.Context, caseID int64) ([]clientTodo, e
 	if len(groups) == 0 {
 		return nil, nil
 	}
-	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: token}}, nil
+	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: token, targetID: caseID}}, nil
 }
 
 func (a *api) acceptanceTodo(ctx context.Context, caseID int64, c store.Case) ([]clientTodo, error) {
@@ -133,16 +137,7 @@ func (a *api) acceptanceTodo(ctx context.Context, caseID int64, c store.Case) ([
 			return nil, nil
 		}
 	}
-	return []clientTodo{{Kind: todoAcceptance, Title: "完工驗收簽名", Token: token}}, nil
-}
-
-func (a *api) listClientTodos(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
-	}
-	todos, err := a.caseClientTodos(r.Context(), id)
-	respond(w, http.StatusOK, todos, err)
+	return []clientTodo{{Kind: todoAcceptance, Title: "完工驗收簽名", Token: token, targetID: caseID}}, nil
 }
 
 func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, error) {

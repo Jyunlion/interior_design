@@ -1627,3 +1627,16 @@ details > summary {
 .site-rules h2 {
   margin: 0 0 4px;
 }
+
+.waiting-client {
+  margin-top: 8px;
+  gap: 8px;
+}
+
+.waiting-client__item--overdue {
+  background: var(--danger-soft);
+}
+
+.waiting-client h2 {
+  justify-content: flex-start;
+}
