@@ -165,6 +165,9 @@ var messages = map[string]string{
 	"too many crew contacts":      "通訊錄最多 500 位師傅",
 
 	"month is in the future": "還沒到的月份不能產生月報",
+
+	"expense paid date must be YYYY-MM-DD":      "請選擇付款日",
+	"expense paid date cannot be in the future": "付款日不能晚於今天",
 }
 
 func translate(err error, fallback string) string {

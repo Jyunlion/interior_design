@@ -203,7 +203,7 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
   )
 }
 
-const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, photoIds: [] })
+const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, paidOn: todayInTaipei(), photoIds: [] })
 
 type FormProps = {
   caseId: number
@@ -268,9 +268,16 @@ function ExpenseForm({ caseId, initial, payees, submitLabel, onSubmit, onCancel 
         <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} addLabel="拍收據或發票" alt="收據照片" />
       </div>
       <label className="checkbox">
-        <input type="checkbox" checked={!input.paid} onChange={(e) => set({ paid: !e.target.checked })} />
+        <input type="checkbox" checked={!input.paid} onChange={(e) => set(e.target.checked ? { paid: false, paidOn: '' } : { paid: true, paidOn: todayInTaipei() })} />
         還沒付（師傅請款了但還沒匯，記成應付）
       </label>
+      {input.paid && (
+        <label className="field">
+          <span>付款日</span>
+          <input className="input" type="date" max={todayInTaipei()} value={input.paidOn} onChange={(e) => set({ paidOn: e.target.value })} />
+          <span className="hint">月報的支出依這天算進哪個月</span>
+        </label>
+      )}
       <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
@@ -322,6 +329,7 @@ function ExpenseRow({ caseId, expense, payees, run }: { caseId: number; expense:
       </div>
       <span className="muted">
         {formatDate(expense.spentOn)}
+        {expense.paid && expense.paidOn && expense.paidOn !== expense.spentOn && `，${formatDate(expense.paidOn)} 付款`}
         {expense.note && `，${expense.note}`}
       </span>
       {expense.photoIds.length > 0 && (

@@ -26,6 +26,7 @@ type ReportExpense struct {
 	CaseID    int64  `json:"caseId"`
 	CaseName  string `json:"caseName"`
 	SpentOn   string `json:"spentOn"`
+	PaidOn    string `json:"paidOn"`
 	Payee     string `json:"payee"`
 	Trade     string `json:"trade"`
 	Amount    int64  `json:"amount"`
@@ -48,24 +49,25 @@ type ReportCaseCash struct {
 }
 
 type MonthlyReport struct {
-	Month        string                `json:"month"`
-	From         string                `json:"from"`
-	To           string                `json:"to"`
-	AsOf         string                `json:"asOf"`
-	Studio       Studio                `json:"studio"`
-	Received     int64                 `json:"received"`
-	Spent        int64                 `json:"spent"`
-	Net          int64                 `json:"net"`
-	Unpaid       int64                 `json:"unpaid"`
-	Outstanding  int64                 `json:"outstanding"`
-	Overdue      int64                 `json:"overdue"`
-	RetentionDue int64                 `json:"retentionDue"`
-	Collections  []ReportCollection    `json:"collections"`
-	Expenses     []ReportExpense       `json:"expenses"`
-	Payees       []ReportPayeeTotal    `json:"payees"`
-	Cases        []ReportCaseCash      `json:"cases"`
-	Receivables  []Receivable          `json:"receivables"`
-	Retention    []RetentionReceivable `json:"retention"`
+	Month          string                `json:"month"`
+	From           string                `json:"from"`
+	To             string                `json:"to"`
+	AsOf           string                `json:"asOf"`
+	Studio         Studio                `json:"studio"`
+	Received       int64                 `json:"received"`
+	Spent          int64                 `json:"spent"`
+	Net            int64                 `json:"net"`
+	Unpaid         int64                 `json:"unpaid"`
+	Outstanding    int64                 `json:"outstanding"`
+	Overdue        int64                 `json:"overdue"`
+	RetentionDue   int64                 `json:"retentionDue"`
+	Collections    []ReportCollection    `json:"collections"`
+	Expenses       []ReportExpense       `json:"expenses"`
+	UnpaidExpenses []ReportExpense       `json:"unpaidExpenses"`
+	Payees         []ReportPayeeTotal    `json:"payees"`
+	Cases          []ReportCaseCash      `json:"cases"`
+	Receivables    []Receivable          `json:"receivables"`
+	Retention      []RetentionReceivable `json:"retention"`
 }
 
 func CurrentReportMonth(now time.Time) string {
@@ -101,7 +103,10 @@ func (s *Store) MonthlyReport(ctx context.Context, month string) (MonthlyReport,
 	if report.Collections, err = s.reportCollections(ctx, start, end); err != nil {
 		return MonthlyReport{}, err
 	}
-	if report.Expenses, err = s.reportExpenses(ctx, start, end); err != nil {
+	if report.Expenses, err = s.reportPaidExpenses(ctx, start, end); err != nil {
+		return MonthlyReport{}, err
+	}
+	if report.UnpaidExpenses, err = s.reportUnpaidExpenses(ctx, start, end, report.AsOf); err != nil {
 		return MonthlyReport{}, err
 	}
 	if report.Receivables, err = s.receivablesAsOf(ctx, asOf); err != nil {
@@ -130,11 +135,10 @@ func (r *MonthlyReport) summarize() {
 	}
 	payees := map[[2]string]*ReportPayeeTotal{}
 	r.Payees = []ReportPayeeTotal{}
+	for _, e := range r.UnpaidExpenses {
+		r.Unpaid += e.Amount
+	}
 	for _, e := range r.Expenses {
-		if !e.Paid {
-			r.Unpaid += e.Amount
-			continue
-		}
 		r.Spent += e.Amount
 		caseOf(e.CaseID, e.CaseName).Spent += e.Amount
 		key := [2]string{e.Payee, e.Trade}
@@ -199,12 +203,22 @@ func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]Re
 	return result, nil
 }
 
-func (s *Store) reportExpenses(ctx context.Context, from, to time.Time) ([]ReportExpense, error) {
+func (s *Store) reportPaidExpenses(ctx context.Context, from, to time.Time) ([]ReportExpense, error) {
+	return s.queryReportExpenses(ctx,
+		`WHERE e.paid = 1 AND e.paid_on >= ? AND e.paid_on < ?
+		 ORDER BY e.paid_on, e.spent_on, e.id`, from.Format(time.DateOnly), to.Format(time.DateOnly))
+}
+
+func (s *Store) reportUnpaidExpenses(ctx context.Context, from, to time.Time, asOf string) ([]ReportExpense, error) {
+	return s.queryReportExpenses(ctx,
+		`WHERE e.spent_on >= ? AND e.spent_on < ? AND (e.paid = 0 OR e.paid_on IS NULL OR e.paid_on > ?)
+		 ORDER BY e.spent_on, e.id`, from.Format(time.DateOnly), to.Format(time.DateOnly), asOf)
+}
+
+func (s *Store) queryReportExpenses(ctx context.Context, filter string, args ...any) ([]ReportExpense, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT e.id, c.id, c.name, e.spent_on, e.payee, e.trade, e.amount, e.paid
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
-		 WHERE e.spent_on >= ? AND e.spent_on < ?
-		 ORDER BY e.spent_on, e.id`, from.Format(time.DateOnly), to.Format(time.DateOnly))
+		`SELECT e.id, c.id, c.name, e.spent_on, COALESCE(e.paid_on, ''), e.payee, e.trade, e.amount, e.paid
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id `+filter, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list report expenses: %w", err)
 	}
@@ -213,7 +227,7 @@ func (s *Store) reportExpenses(ctx context.Context, from, to time.Time) ([]Repor
 	for rows.Next() {
 		var e ReportExpense
 		var paid int64
-		if err := rows.Scan(&e.ExpenseID, &e.CaseID, &e.CaseName, &e.SpentOn, &e.Payee, &e.Trade, &e.Amount, &paid); err != nil {
+		if err := rows.Scan(&e.ExpenseID, &e.CaseID, &e.CaseName, &e.SpentOn, &e.PaidOn, &e.Payee, &e.Trade, &e.Amount, &paid); err != nil {
 			return nil, fmt.Errorf("scan report expense: %w", err)
 		}
 		e.Paid = paid == 1

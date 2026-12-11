@@ -453,3 +453,7 @@ CREATE TABLE IF NOT EXISTS crew_contacts (
     updated_at TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS crew_contacts_name ON crew_contacts (name);
+
+ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS paid_on TEXT;
+UPDATE case_expenses SET paid_on = LEAST(spent_on, to_char(created_at::timestamptz AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD')) WHERE paid = 1 AND paid_on IS NULL;
+CREATE INDEX IF NOT EXISTS case_expenses_paid_on ON case_expenses (paid_on);

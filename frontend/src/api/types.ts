@@ -608,6 +608,7 @@ export type ExpenseInput = {
   amount: number
   note: string
   paid: boolean
+  paidOn: string
   photoIds: number[]
 }
 
@@ -659,6 +660,7 @@ export type ReportExpense = {
   caseId: number
   caseName: string
   spentOn: string
+  paidOn: string
   payee: string
   trade: string
   amount: number
@@ -684,6 +686,7 @@ export type MonthlyReport = {
   retentionDue: number
   collections: ReportCollection[]
   expenses: ReportExpense[]
+  unpaidExpenses: ReportExpense[]
   payees: ReportPayeeTotal[]
   cases: ReportCaseCash[]
   receivables: Receivable[]

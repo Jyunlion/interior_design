@@ -24,7 +24,7 @@ func TestReceivablesOverview(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", otherMs[0].ID), markPaidRequest{PaidAmount: 150000, PaidOn: "2026-12-15"}, http.StatusOK, nil)
 
 	expensePath := fmt.Sprintf("/api/cases/%d/expenses", caseID)
-	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "阿明", Amount: 80000, Paid: true}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "阿明", Amount: 80000, Paid: true, PaidOn: "2026-11-30"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "冠軍建材", Amount: 120000, Paid: true}, http.StatusCreated, nil)
 	var owed store.Expense
 	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-03", Payee: "阿明", Trade: "水電", Amount: 30000}, http.StatusCreated, &owed)
