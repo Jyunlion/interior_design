@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -63,5 +64,29 @@ func TestGolangciLintVersionMatchesAgentsMD(t *testing.T) {
 	inAgents := capture(t, "AGENTS.md", agents, `golangci-lint is (v[\d.]+) `)
 	if inCI != inAgents {
 		t.Errorf("ci.yml pins golangci-lint %s, but AGENTS.md says %s", inCI, inAgents)
+	}
+}
+
+func TestNodeMajorVersionAgreesAcrossRepo(t *testing.T) {
+	dockerfile := readRepoFile(t, "Dockerfile")
+	want := capture(t, "Dockerfile", dockerfile, `(?m)^FROM node:(\d+)(?:\.[\d.]+)?-alpine\b`)
+
+	workflows, err := fs.Glob(os.DirFS(repoRoot), ".github/workflows/*.yml")
+	if err != nil {
+		t.Fatalf("glob workflows: %v", err)
+	}
+	nodeVersion := regexp.MustCompile(`(?m)^\s*node-version:\s*['"]?([^'"\s]+)['"]?\s*$`)
+	seen := 0
+	for _, wf := range workflows {
+		for _, m := range nodeVersion.FindAllStringSubmatch(readRepoFile(t, wf), -1) {
+			seen++
+			major, _, _ := strings.Cut(m[1], ".")
+			if major != want {
+				t.Errorf("%s sets node-version %s, but Dockerfile uses node:%s-alpine", wf, m[1], want)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("no node-version found in .github/workflows/*.yml")
 	}
 }

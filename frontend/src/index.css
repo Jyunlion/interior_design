@@ -2613,4 +2613,24 @@ html {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+.milestone-split {
+  display: grid;
+  grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr) auto;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.milestone-split__title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 600;
+}
+
+.milestone-split__name {
+  grid-column: 1 / -1;
+}
+
+.milestone-split .input {
+  min-width: 0;
 }
