@@ -157,6 +157,21 @@ func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivabl
 }
 
 func (s *Store) listRetentionDue(ctx context.Context, now time.Time) ([]RetentionReceivable, error) {
+	pending, err := s.listPendingRetention(ctx)
+	if err != nil {
+		return nil, err
+	}
+	today := now.In(domain.Taipei).Format(time.DateOnly)
+	result := []RetentionReceivable{}
+	for _, r := range pending {
+		if r.DueOn <= today {
+			result = append(result, r)
+		}
+	}
+	return result, nil
+}
+
+func (s *Store) listPendingRetention(ctx context.Context) ([]RetentionReceivable, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, m.name, m.amount, m.retention_months, c.accepted_at
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
@@ -175,7 +190,7 @@ func (s *Store) listRetentionDue(ctx context.Context, now time.Time) ([]Retentio
 			return nil, fmt.Errorf("scan retention due: %w", err)
 		}
 		accepted := parseTime(acceptedAt)
-		if accepted == nil || !domain.RetentionIsDue(*accepted, r.RetentionMonths, now) {
+		if accepted == nil {
 			continue
 		}
 		r.DueOn = domain.RetentionDueOn(*accepted, r.RetentionMonths).Format(time.DateOnly)

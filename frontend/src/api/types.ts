@@ -614,6 +614,10 @@ export type WarrantyItem = WarrantyItemInput & {
   warranty: Warranty | null
 }
 
+export type CalendarFeed = {
+  token: string
+}
+
 export type ClientErrorKind = 'error' | 'rejection' | 'render'
 
 export type ClientErrorInput = {

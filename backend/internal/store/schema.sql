@@ -435,3 +435,9 @@ CREATE TABLE IF NOT EXISTS case_warranty_items (
     note TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS case_warranty_items_case ON case_warranty_items (case_id, position);
+
+CREATE TABLE IF NOT EXISTS calendar_feed (
+    id BIGINT PRIMARY KEY CHECK (id = 1),
+    token TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+);

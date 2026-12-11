@@ -156,6 +156,7 @@ var messages = map[string]string{
 	"warranty item note must be at most 100 characters": "分項保固的說明請在 100 字以內",
 	"warranty item trade is duplicated":                 "分項保固的工種重複了",
 	"at most 20 warranty items":                         "分項保固最多 20 項",
+	"calendar feed not found":                           "行事曆網址已失效，請到工作室資料重新複製訂閱網址",
 }
 
 func translate(err error, fallback string) string {
