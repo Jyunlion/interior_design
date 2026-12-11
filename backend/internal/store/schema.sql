@@ -608,3 +608,7 @@ CREATE INDEX IF NOT EXISTS payment_milestones_case ON payment_milestones (case_i
 CREATE INDEX IF NOT EXISTS share_links_case ON share_links (case_id, kind);
 
 ALTER TABLE payment_transfer_reports ADD COLUMN IF NOT EXISTS dismiss_reason TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS transfer_milestone_id BIGINT;
+ALTER TABLE payment_transfer_reports ADD COLUMN IF NOT EXISTS photo_id BIGINT REFERENCES photos(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS payment_transfer_reports_photo ON payment_transfer_reports (photo_id);

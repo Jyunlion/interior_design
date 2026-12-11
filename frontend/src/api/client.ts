@@ -355,6 +355,11 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
   replyCrewStatement: (token: string, input: CrewStatementReplyInput) =>
     request<CrewStatementShare>('POST', `/share/${encodeURIComponent(token)}/statement-reply`, crewStatementReplyInput(input)),
+  uploadTransferPhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/transfer-photos`, form)
+  },
   reportTransfer: (token: string, input: TransferReportInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/transfer`, transferReportInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>

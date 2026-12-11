@@ -149,11 +149,16 @@ func (s *Store) listMilestonesIn(ctx context.Context, scope caseScope, kind Mile
 	if err != nil {
 		return nil, err
 	}
+	dismissed, err := s.recentDismissedReports(ctx, where, args...)
+	if err != nil {
+		return nil, err
+	}
 	tokens, err := paymentShareTokens(ctx, s.db, milestones, scope)
 	if err != nil {
 		return nil, err
 	}
 	attachTransferReports(milestones, reports)
+	attachDismissedReports(milestones, dismissed)
 	for i := range milestones {
 		milestones[i].Adjustments = nonNilAdjustments(adjustments[milestones[i].ID])
 		if recorded := payments[milestones[i].ID]; recorded != nil {
@@ -215,12 +220,11 @@ func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, err
 	if pending := reports[id]; pending != nil {
 		milestone.TransferReports = pending
 	}
-	if milestone.RequestedAt != nil && milestone.PaidAt == nil {
-		milestone.DismissedReport, err = s.recentDismissedReport(ctx, id)
-		if err != nil {
-			return PaymentMilestone{}, err
-		}
+	dismissed, err := s.recentDismissedReports(ctx, `m.id = ?`, id)
+	if err != nil {
+		return PaymentMilestone{}, err
 	}
+	milestone.DismissedReport = dismissed[id]
 	milestone.Adjustments = nonNilAdjustments(adjustments[id])
 	if milestone.RequestedAt != nil {
 		milestone.ShareToken = activeShareToken(ctx, s.db, SharePayment, id)

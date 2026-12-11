@@ -175,7 +175,7 @@ func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input Cli
 }
 
 func attachUnclaimedClientPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, owner photoOwner, ownerID int64) error {
-	query := `UPDATE photos SET ` + photoOwnerColumns[owner] + ` = ? WHERE id = ? AND case_id = ? AND client_upload AND repair_request_id IS NULL AND client_request_id IS NULL`
+	query := `UPDATE photos SET ` + photoOwnerColumns[owner] + ` = ? WHERE id = ? AND case_id = ? AND client_upload AND repair_request_id IS NULL AND client_request_id IS NULL AND transfer_milestone_id IS NULL`
 	for _, photoID := range photoIDs {
 		result, err := tx.ExecContext(ctx, query, ownerID, photoID, caseID)
 		if err != nil {

@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { PaymentMilestone, ShareView } from '../../api/types.ts'
 import { formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { paymentShortfall, suggestedTransferAmount } from '../../lib/payments.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
 
 const maxPendingReports = 3
 const maxNote = 200
+const maxPhotos = 1
 
 type TransferReportProps = { token: string; payment: PaymentMilestone; onUpdated: (view: ShareView) => void }
 
@@ -18,6 +20,8 @@ function TransferForm({ token, payment, onUpdated, onCancel }: TransferReportPro
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const [photosPending, setPhotosPending] = useState(0)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -32,7 +36,7 @@ function TransferForm({ token, payment, onUpdated, onCancel }: TransferReportPro
     }
     setBusy(true)
     try {
-      onUpdated(await api.reportTransfer(token, { amount: value, transferredOn, accountLast5, note: note.trim() }))
+      onUpdated(await api.reportTransfer(token, { amount: value, transferredOn, accountLast5, note: note.trim(), photoIds }))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -69,8 +73,21 @@ function TransferForm({ token, payment, onUpdated, onCancel }: TransferReportPro
         <span>備註（選填）</span>
         <input className="input" maxLength={maxNote} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：用太太的帳戶匯" />
       </label>
+      <div className="field">
+        <span>轉帳截圖（選填）</span>
+        <PhotoUploader
+          onPendingChange={setPhotosPending}
+          upload={(file) => api.uploadTransferPhoto(token, file)}
+          srcFor={(id) => sharePhotoUrl(token, id)}
+          photoIds={photoIds}
+          onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
+          disabled={photoIds.length >= maxPhotos}
+          addLabel="拍照或選截圖"
+          alt="轉帳截圖"
+        />
+      </div>
       <ErrorText message={error} />
-      <button type="submit" className="button button--primary" disabled={busy}>
+      <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>
         送出匯款回報
       </button>
       <button type="button" className="button button--quiet" onClick={onCancel}>
@@ -103,7 +120,7 @@ function TransferReport({ token, payment, onUpdated }: TransferReportProps) {
     <div className="stack no-print">
       {reports.length === 0 ? (
         <button type="button" className="button button--primary" onClick={() => setWriting(true)}>
-          我已匯款
+          {payment.dismissedReport ? '重新回報（可附轉帳截圖）' : '我已匯款'}
         </button>
       ) : (
         reports.length < maxPendingReports && (

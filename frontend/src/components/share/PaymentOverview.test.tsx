@@ -133,6 +133,19 @@ describe('PaymentOverview', () => {
     expect(screen.getByText(`實收 ${formatMoney(48000)}・設計師折讓 ${formatMoney(2000)}`)).toBeInTheDocument()
   })
 
+  it('tells the client in the due card that a transfer report was not confirmed', () => {
+    const dismissedReport = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '', dismissedAt: '2026-12-11T02:00:00Z' }
+    const dismissed: ShareMoney = {
+      ...money,
+      designFees: empty,
+      construction: { ...money.construction, lines: [{ name: '開工前', amount: 30000, status: 'requested', dueOn: '2026-12-18', token: 'pay', dismissedReport }] },
+    }
+    render(<PaymentOverview money={dismissed} />)
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(within(due).getByText('設計師尚未確認您 12/9 回報的 NT$ 30,000，可打開重新回報')).toHaveClass('text-warning')
+    expect(within(due).getByRole('link')).toHaveAttribute('href', '/s/pay')
+  })
+
   it('shows a reported transfer as waiting for the designer', () => {
     const reported: ShareMoney = {
       ...money,

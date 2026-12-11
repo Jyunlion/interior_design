@@ -174,6 +174,7 @@ export type TransferReport = {
   note: string
   reportedBy: string
   reportedAt: string
+  photoId?: number
 }
 
 export type TransferReportDismissInput = {
@@ -193,6 +194,7 @@ export type TransferReportInput = {
   transferredOn: string
   accountLast5: string
   note: string
+  photoIds: number[]
 }
 
 export type PaymentMilestone = {
@@ -391,6 +393,7 @@ export type ClientTodo = {
   token?: string
   transferReported?: boolean
   reportedAmount?: number
+  dismissedReport?: DismissedTransferReport
 }
 
 export type CaseClientTodo = ClientTodo & {
@@ -1104,6 +1107,7 @@ export type ShareMoneyLine = {
   token?: string
   transferReported?: boolean
   reportedAmount?: number
+  dismissedReport?: DismissedTransferReport
   expected?: ShareMoneyExpected
 }
 

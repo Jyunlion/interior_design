@@ -1,7 +1,7 @@
 import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { changeAmountText } from '../../lib/clientMessages.ts'
 import { formatMoney } from '../../lib/format.ts'
-import { remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
+import { dismissedReportBrief, remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
 
@@ -64,6 +64,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
         <span className="group__title">{actions[todo.kind]}</span>
         <span>{detail(todo)}</span>
         {todo.transferReported && <span className="muted">{transferPendingText(todo.reportedAmount)}</span>}
+        {todo.dismissedReport && <span className="text-warning">{dismissedReportBrief(todo.dismissedReport)}{todo.token && '，可打開重新回報'}</span>}
         {due && (
           <span className={todo.overdue ? 'text-danger' : 'muted'}>
             {due}
