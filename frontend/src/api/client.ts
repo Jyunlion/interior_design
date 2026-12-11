@@ -141,6 +141,7 @@ export const api = {
   markPaid: (id: number, paidAmount: number, paidOn: string, receiptNo = '') =>
     request<PaymentMilestone>('POST', `/payments/${id}/paid`, { paidAmount, paidOn, receiptNo }),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),
+  receiptLink: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/receipt-link`),
 
   listSiteLogs: (caseId: number) => request<SiteLog[]>('GET', `/cases/${caseId}/site-logs`),
   createSiteLog: (caseId: number, input: SiteLogInput) => request<SiteLog>('POST', `/cases/${caseId}/site-logs`, input),

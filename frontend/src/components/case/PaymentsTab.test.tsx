@@ -123,4 +123,61 @@ describe('PaymentsTab milestone editor', () => {
     expect(bodies.paid).toMatchObject({ paidAmount: 3000, receiptNo: '' })
     expect(bodies.receipt).toEqual({ receiptNo: 'AB-12345678' })
   })
+  it('creates a receipt link for a milestone paid without a request and shares a thank-you message', async () => {
+    const paid: PaymentMilestone = {
+      id: 8, caseId: 4, position: 0, name: '第 1 期', amount: 300000, requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-01T00:00:00Z',
+      paidAmount: 300000, receiptNo: 'AB-12345678', status: 'paid', shareToken: '', adjustments: [],
+    }
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        calls.push(`${method} ${url}`)
+        if (method === 'POST' && url.endsWith('/receipt-link')) {
+          return Promise.resolve(jsonResponse({ ...paid, shareToken: 'rcpt' }))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [paid], suggested: [], designFees: [] }))
+      }),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '傳收據給業主' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    const text = decodeURIComponent(line.getAttribute('href')?.split('text=')[1] ?? '')
+    expect(text).toBe(
+      `王小姐您好，「王宅」第 1 期款 NT$ 300,000 已於 2026/12/1 收到，謝謝您！收款收據（發票／收據號碼 AB-12345678）請看連結：\n${window.location.origin}/s/rcpt`,
+    )
+    expect(screen.getByRole('link', { name: '預覽收據' })).toHaveAttribute('href', `${window.location.origin}/s/rcpt`)
+    expect(screen.queryByRole('button', { name: '傳收據給業主' })).toBeNull()
+    expect(calls).toContain('POST /api/payments/8/receipt-link')
+  })
+
+  it('reuses the existing payment link for the receipt without calling the API', async () => {
+    const paid: PaymentMilestone = {
+      id: 9, caseId: 4, position: 0, name: '第 1 期', amount: 300000, requestedAt: '2026-11-20T00:00:00Z', paidAt: '2026-12-01T00:00:00Z',
+      paidAmount: 300000, receiptNo: '', status: 'paid', shareToken: 'pay', adjustments: [],
+    }
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        calls.push(`${init?.method ?? 'GET'} ${url}`)
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [paid], suggested: [], designFees: [] }))
+      }),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '傳收據給業主' }))
+    expect(await screen.findByRole('link', { name: '預覽收據' })).toHaveAttribute('href', `${window.location.origin}/s/pay`)
+    expect(calls.some((call) => call.endsWith('/receipt-link'))).toBe(false)
+  })
 })
