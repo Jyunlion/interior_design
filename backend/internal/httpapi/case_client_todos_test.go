@@ -84,7 +84,11 @@ func (tc *testClient) seedClientTodoCases() []int64 {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", accepted), nil, http.StatusOK, &link)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 
-	return []int64{empty, busy, quoteOnly, selectionsWithoutLink, awaitingAcceptance, openPunch, accepted}
+	settling, _ := tc.pendingSettlementCase()
+	staleSettlement, _ := tc.pendingSettlementCase()
+	tc.approvedChangeOrder(staleSettlement, "追加層板", 1000, 5000)
+
+	return []int64{empty, busy, quoteOnly, selectionsWithoutLink, awaitingAcceptance, openPunch, accepted, settling, staleSettlement}
 }
 
 func TestCaseListClientTodoCountsMatchPerCaseTodos(t *testing.T) {
@@ -118,6 +122,12 @@ func TestCaseListClientTodoCountsMatchPerCaseTodos(t *testing.T) {
 	}
 	if awaiting := tc.listedCases()[ids[4]]; awaiting.ClientTodos != 1 || awaiting.OverdueClientTodos != 0 {
 		t.Fatalf("acceptance case: %+v", awaiting)
+	}
+	if settling := tc.listedCases()[ids[7]]; settling.ClientTodos != 1 {
+		t.Fatalf("settlement case: %+v", settling)
+	}
+	if stale := tc.listedCases()[ids[8]]; stale.ClientTodos != 0 {
+		t.Fatalf("stale settlement case: %+v", stale)
 	}
 }
 
@@ -182,7 +192,8 @@ func TestCaseListQueryCountDoesNotGrowWithCases(t *testing.T) {
 		tc.listedCases()
 		return counter.count.Load() - before
 	}
-	tc.sentChangeOrder(tc.newCase("第一案"), "追加插座", 1)
+	first, _ := tc.pendingSettlementCase()
+	tc.sentChangeOrder(first, "追加插座", 1)
 	single := listQueries()
 	tc.seedClientTodoCases()
 	many := listQueries()

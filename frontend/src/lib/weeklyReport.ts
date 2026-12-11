@@ -63,6 +63,8 @@ export function todoLine(todo: ClientTodo): string {
       return `・會議紀錄 ${todo.title}，請確認`
     case 'acceptance':
       return '・完工驗收簽名'
+    case 'settlement':
+      return `・${todo.title}${amount}，請確認`
   }
 }
 
