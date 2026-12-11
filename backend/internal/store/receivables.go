@@ -244,7 +244,7 @@ func (s *Store) collectedBetween(ctx context.Context, from, to time.Time) (int64
 func (s *Store) spentBetween(ctx context.Context, from, to time.Time) (int64, error) {
 	var total int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(amount), 0) FROM case_expenses WHERE paid = 1 AND spent_on >= ? AND spent_on < ?`,
+		`SELECT COALESCE(SUM(amount), 0) FROM case_expenses WHERE paid = 1 AND paid_on >= ? AND paid_on < ?`,
 		from.Format(time.DateOnly), to.Format(time.DateOnly)).Scan(&total)
 	if err != nil {
 		return 0, fmt.Errorf("sum expenses: %w", err)

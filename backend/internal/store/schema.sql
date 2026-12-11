@@ -470,3 +470,7 @@ CREATE TABLE IF NOT EXISTS client_requests (
 );
 CREATE INDEX IF NOT EXISTS client_requests_case ON client_requests (case_id);
 ALTER TABLE photos ADD COLUMN IF NOT EXISTS client_request_id BIGINT;
+
+ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS paid_on TEXT;
+UPDATE case_expenses SET paid_on = LEAST(spent_on, to_char(created_at::timestamptz AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD')) WHERE paid = 1 AND paid_on IS NULL;
+CREATE INDEX IF NOT EXISTS case_expenses_paid_on ON case_expenses (paid_on);

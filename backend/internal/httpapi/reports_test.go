@@ -41,11 +41,11 @@ func TestMonthlyReportUsesTaipeiMonthBoundaries(t *testing.T) {
 	otherMs := tc.setMilestones(other, 150000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", otherMs[0].ID), markPaidRequest{PaidAmount: 150000, PaidOn: "2026-12-31"}, http.StatusOK, nil)
 	expensePath := fmt.Sprintf("/api/cases/%d/expenses", home)
-	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "阿明", Trade: "水電", Amount: 80000, Paid: true}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "冠軍建材", Amount: 120000, Paid: true}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-31", Payee: "阿明", Trade: "水電", Amount: 20000, Paid: true}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "阿明", Trade: "水電", Amount: 80000, Paid: true, PaidOn: "2026-11-30"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "冠軍建材", Amount: 120000, Paid: true, PaidOn: "2026-12-01"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-31", Payee: "阿明", Trade: "水電", Amount: 20000, Paid: true, PaidOn: "2026-12-31"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2026-12-31", Payee: "阿明", Trade: "水電", Amount: 30000}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2027-01-01", Payee: "阿明", Trade: "水電", Amount: 5000, Paid: true}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, expensePath, store.ExpenseInput{SpentOn: "2027-01-01", Payee: "阿明", Trade: "水電", Amount: 5000, Paid: true, PaidOn: "2027-01-01"}, http.StatusCreated, nil)
 
 	november := tc.monthlyReport("2026-11")
 	if november.From != "2026-11-01" || november.To != "2026-11-30" || november.AsOf != "2026-11-30" {
@@ -71,8 +71,8 @@ func TestMonthlyReportUsesTaipeiMonthBoundaries(t *testing.T) {
 	if december.Received != 550000 || december.Spent != 140000 || december.Net != 410000 || december.Unpaid != 30000 {
 		t.Errorf("december received/spent/net/unpaid = %d/%d/%d/%d, want 550000/140000/410000/30000", december.Received, december.Spent, december.Net, december.Unpaid)
 	}
-	if len(december.Expenses) != 3 {
-		t.Errorf("december expenses = %+v, want 3 including the unpaid one", december.Expenses)
+	if len(december.Expenses) != 2 || len(december.UnpaidExpenses) != 1 || december.UnpaidExpenses[0].Amount != 30000 {
+		t.Errorf("december expenses = %+v unpaid = %+v, want 2 paid and the unpaid one apart", december.Expenses, december.UnpaidExpenses)
 	}
 	wantCases := []store.ReportCaseCash{
 		{CaseID: home, CaseName: "追加減測試", Received: 400000, Spent: 140000, Net: 260000},

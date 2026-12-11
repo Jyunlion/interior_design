@@ -13,14 +13,14 @@ describe('ExpensesTab', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('records an expense and shows the margin', async () => {
-    let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, photoIds: [5], createdAt: '' }]
+    let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-04', photoIds: [5], createdAt: '' }]
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/crew-contacts')) {
         return Promise.resolve(jsonResponse([]))
       }
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
-        expect(body).toMatchObject({ payee: '冠軍建材', amount: 60000, trade: '', note: '', paid: false, photoIds: [] })
+        expect(body).toMatchObject({ payee: '冠軍建材', amount: 60000, trade: '', note: '', paid: false, paidOn: '', photoIds: [] })
         const created = { ...body, id: 2, caseId: 7, createdAt: '' }
         list = [created, ...list]
         return Promise.resolve(jsonResponse(created, 201))
@@ -45,7 +45,41 @@ describe('ExpensesTab', () => {
     expect(screen.getByRole('heading', { name: '依對象小計' })).toBeTruthy()
     expect(within(figures).getByText('其中還沒付')).toBeTruthy()
     expect(screen.getByRole('button', { name: '標記已付' })).toBeTruthy()
+    expect(screen.getByText(/12\/4 付款/)).toBeTruthy()
     expect(screen.getByRole('img', { name: '阿明 收據 1' }).closest('a')).toHaveAttribute('href', '/api/photos/5')
+  })
+
+  it('edits the paid date and clears it when marked unpaid', async () => {
+    const expense: Expense = { id: 1, caseId: 7, spentOn: '2026-11-20', payee: '阿明', trade: '水電', amount: 50000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], createdAt: '' }
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/crew-contacts')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        if (init?.method === 'PUT') {
+          bodies.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse(expense))
+        }
+        return Promise.resolve(jsonResponse([expense]))
+      }),
+    )
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: '編輯' }))
+    const paidOn = screen.getByLabelText(/付款日/) as HTMLInputElement
+    expect(paidOn.value).toBe('2026-12-01')
+    fireEvent.change(paidOn, { target: { value: '2026-11-28' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ paid: true, paidOn: '2026-11-28' })
+
+    fireEvent.click(await screen.findByRole('button', { name: '編輯' }))
+    fireEvent.click(screen.getByLabelText(/還沒付/))
+    expect(screen.queryByLabelText(/付款日/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies[1]).toMatchObject({ paid: false, paidOn: '' })
   })
 
   it('opens the form filled in from the crew schedule', async () => {
@@ -59,7 +93,7 @@ describe('ExpensesTab', () => {
   it('suggests directory crews first and fills the trade when one is picked', async () => {
     const posted: unknown[] = []
     const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '', lineId: '', note: '', lastWorkedOn: '', caseCount: 0 }]
-    const past: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '冠軍建材', trade: '', amount: 5000, note: '', paid: true, photoIds: [], createdAt: '' }]
+    const past: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '冠軍建材', trade: '', amount: 5000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], createdAt: '' }]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -97,7 +131,7 @@ describe('ExpensesTab', () => {
 
   it('shows quoted budget against spending per trade', async () => {
     const quote = { id: 1, version: 1, status: 'confirmed', items: [{ trade: '水電', amount: 100000 }, { trade: '泥作', amount: 80000 }] }
-    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, photoIds: [], createdAt: '' }]
+    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], createdAt: '' }]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {

@@ -172,6 +172,9 @@ var messages = map[string]string{
 	"client request is already resolved":     "這筆需求已經處理過了",
 	"client request reply is required":       "請填寫給業主的回覆",
 	"client request reply is too long":       "回覆請在 200 字以內",
+
+	"expense paid date must be YYYY-MM-DD":      "請選擇付款日",
+	"expense paid date cannot be in the future": "付款日不能晚於今天",
 }
 
 func translate(err error, fallback string) string {

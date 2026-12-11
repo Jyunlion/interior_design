@@ -44,7 +44,7 @@ function Summary({ report }: { report: MonthlyReport }) {
         </dd>
       </div>
       <div>
-        <dt>本月支出（已付）</dt>
+        <dt>本月支出（依付款日）</dt>
         <dd>
           <Money amount={report.spent} />
         </dd>
@@ -56,7 +56,7 @@ function Summary({ report }: { report: MonthlyReport }) {
         </dd>
       </div>
       <div>
-        <dt>本月支出未付</dt>
+        <dt>本月發生未付</dt>
         <dd>
           <Money amount={report.unpaid} />
         </dd>
@@ -105,7 +105,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
       </header>
       <Summary report={report} />
 
-      <ReportSection title="各案本月現金毛利" note="本月收款扣掉本月已付支出" empty={report.cases.length === 0 ? '本月沒有收款或支出。' : undefined}>
+      <ReportSection title="各案本月現金毛利" note="本月收款扣掉本月付出的支出" empty={report.cases.length === 0 ? '本月沒有收款或支出。' : undefined}>
         <table className="report-table">
           <thead>
             <tr>
@@ -176,7 +176,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
         </table>
       </ReportSection>
 
-      <ReportSection title="支出依對象" note="本月已付" empty={report.payees.length === 0 ? '本月沒有已付的支出。' : undefined}>
+      <ReportSection title="支出依對象" note="依付款日" empty={report.payees.length === 0 ? '本月沒有付出的支出。' : undefined}>
         <table className="report-table">
           <thead>
             <tr>
@@ -201,11 +201,11 @@ function ReportBody({ report }: { report: MonthlyReport }) {
         </table>
       </ReportSection>
 
-      <ReportSection title="支出明細" note="依支出日期，含未付" empty={report.expenses.length === 0 ? '本月沒有支出。' : undefined}>
+      <ReportSection title="支出明細" note="依付款日，本月實際付出" empty={report.expenses.length === 0 ? '本月沒有付出的支出。' : undefined}>
         <table className="report-table">
           <thead>
             <tr>
-              <th className="date">日期</th>
+              <th className="date">付款日</th>
               <th>案件・對象</th>
               <th className="num">金額</th>
             </tr>
@@ -213,10 +213,36 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           <tbody>
             {report.expenses.map((e) => (
               <tr key={e.expenseId}>
+                <td className="date">{shortDate(e.paidOn)}</td>
+                <td>
+                  {e.caseName}・{[e.payee, e.trade].filter(Boolean).join(' ')}
+                  {e.spentOn !== e.paidOn && <span className="report-table__sub">支出日 {shortDate(e.spentOn)}</span>}
+                </td>
+                <td className="num">
+                  <Amount value={e.amount} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ReportSection>
+
+      <ReportSection title="本月發生未付" note={`依支出日，計至 ${shortDate(report.asOf)} 未付`} empty={report.unpaidExpenses.length === 0 ? '本月發生的支出都付清了。' : undefined}>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th className="date">支出日</th>
+              <th>案件・對象</th>
+              <th className="num">金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.unpaidExpenses.map((e) => (
+              <tr key={e.expenseId}>
                 <td className="date">{shortDate(e.spentOn)}</td>
                 <td>
                   {e.caseName}・{[e.payee, e.trade].filter(Boolean).join(' ')}
-                  {!e.paid && <span className="report-table__sub text-danger">未付</span>}
+                  {e.paidOn ? <span className="report-table__sub">之後於 {shortDate(e.paidOn)} 付清</span> : <span className="report-table__sub text-danger">未付</span>}
                 </td>
                 <td className="num">
                   <Amount value={e.amount} />
