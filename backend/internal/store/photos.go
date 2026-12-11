@@ -200,10 +200,11 @@ func attachPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, o
 	return nil
 }
 
-func photoIDsByOwner(ctx context.Context, q queryer, owner photoOwner, caseID int64) (map[int64][]int64, error) {
+func photoIDsByOwner(ctx context.Context, q queryer, owner photoOwner, scope caseScope) (map[int64][]int64, error) {
 	column := photoOwnerColumns[owner]
+	where, args := scope.filter("case_id")
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, `+column+` FROM photos WHERE case_id = ? AND `+column+` IS NOT NULL ORDER BY id`, caseID)
+		`SELECT id, `+column+` FROM photos WHERE `+where+` AND `+column+` IS NOT NULL ORDER BY id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("photo ids by owner: %w", err)
 	}

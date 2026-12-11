@@ -8,30 +8,12 @@ import (
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
-	"golang.org/x/sync/errgroup"
 )
 
 type caseExport struct {
-	ExportedAt     time.Time                `json:"exportedAt"`
-	Case           store.CaseWithSummary    `json:"case"`
-	Quotes         []store.Quote            `json:"quotes"`
-	ChangeOrders   []store.ChangeOrder      `json:"changeOrders"`
-	Payments       []store.PaymentMilestone `json:"payments"`
-	SiteLogs       []store.SiteLog          `json:"siteLogs"`
-	Selections     []store.Selection        `json:"selections"`
-	Expenses       []store.Expense          `json:"expenses"`
-	PunchItems     []store.PunchItem        `json:"punchItems"`
-	Schedule       []store.CrewAssignment   `json:"schedule"`
-	Todos          []store.Todo             `json:"todos"`
-	FinishChanges  []store.FinishChange     `json:"finishChanges"`
-	Signatures     []store.Signature        `json:"signatures"`
-	Repairs        []store.RepairRequest    `json:"repairs"`
-	Documents      []store.CaseDocument     `json:"documents"`
-	Meetings       []store.MeetingNote      `json:"meetings"`
-	DesignFees     []store.PaymentMilestone `json:"designFees"`
-	WarrantyItems  []store.WarrantyItem     `json:"warrantyItems"`
-	ClientRequests []store.ClientRequest    `json:"clientRequests"`
-	Settlements    []store.SettlementRecord `json:"settlements"`
+	ExportedAt time.Time             `json:"exportedAt"`
+	Case       store.CaseWithSummary `json:"case"`
+	store.CaseRecords
 }
 
 type fullExport struct {
@@ -103,67 +85,11 @@ func (a *api) buildCaseExport(ctx context.Context, id int64) (caseExport, error)
 	if err != nil {
 		return caseExport{}, err
 	}
-	return a.caseExportDetails(ctx, summary)
-}
-
-func (a *api) caseExportDetails(ctx context.Context, summary store.CaseWithSummary) (caseExport, error) {
-	export := caseExport{Case: summary}
-	id := summary.ID
-	var err error
-	export.ExportedAt = a.store.Now()
-	if export.Quotes, err = a.store.ListQuotes(ctx, id); err != nil {
-		return export, err
+	records, err := a.store.CaseRecords(ctx, summary.Case)
+	if err != nil {
+		return caseExport{}, err
 	}
-	if export.ChangeOrders, err = a.store.ListChangeOrders(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Payments, err = a.store.ListPayments(ctx, id); err != nil {
-		return export, err
-	}
-	if export.SiteLogs, err = a.store.ListSiteLogs(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Expenses, err = a.store.ListExpenses(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Selections, err = a.store.ListSelections(ctx, id); err != nil {
-		return export, err
-	}
-	if export.PunchItems, err = a.store.ListPunchItems(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Schedule, err = a.store.ListCaseSchedule(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Todos, err = a.store.ListTodos(ctx, id); err != nil {
-		return export, err
-	}
-	if export.FinishChanges, err = a.store.ListFinishChanges(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Signatures, err = a.store.ListCaseSignatures(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Repairs, err = a.store.ListRepairs(ctx, id); err != nil {
-		return export, err
-	}
-	if export.ClientRequests, err = a.store.ListClientRequests(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Documents, err = a.store.ListDocuments(ctx, id); err != nil {
-		return export, err
-	}
-	if export.Meetings, err = a.store.ListMeetings(ctx, id); err != nil {
-		return export, err
-	}
-	if export.DesignFees, err = a.store.ListDesignFees(ctx, id); err != nil {
-		return export, err
-	}
-	if export.WarrantyItems, err = a.store.ListWarrantyItems(ctx, id); err != nil {
-		return export, err
-	}
-	export.Settlements, err = a.store.ListSettlements(ctx, id)
-	return export, err
+	return caseExport{ExportedAt: a.store.Now(), Case: summary, CaseRecords: records}, nil
 }
 
 func (a *api) backupStatus(w http.ResponseWriter, r *http.Request) {
@@ -175,8 +101,6 @@ func (a *api) backupStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, status)
 }
 
-const caseExportWorkers = 3
-
 func (a *api) buildAllCaseExports(ctx context.Context) ([]caseExport, error) {
 	var cases []store.CaseWithSummary
 	for _, archived := range []bool{false, true} {
@@ -186,15 +110,17 @@ func (a *api) buildAllCaseExports(ctx context.Context) ([]caseExport, error) {
 		}
 		cases = append(cases, listed...)
 	}
-	exports := make([]caseExport, len(cases))
-	group, groupCtx := errgroup.WithContext(ctx)
-	group.SetLimit(caseExportWorkers)
+	plain := make([]store.Case, len(cases))
 	for i, c := range cases {
-		group.Go(func() error {
-			one, err := a.caseExportDetails(groupCtx, c)
-			exports[i] = one
-			return err
-		})
+		plain[i] = c.Case
 	}
-	return exports, group.Wait()
+	records, err := a.store.AllCaseRecords(ctx, plain)
+	if err != nil {
+		return nil, err
+	}
+	exports := make([]caseExport, len(cases))
+	for i, c := range cases {
+		exports[i] = caseExport{ExportedAt: a.store.Now(), Case: c, CaseRecords: records[c.ID]}
+	}
+	return exports, nil
 }

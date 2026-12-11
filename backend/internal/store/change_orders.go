@@ -115,24 +115,30 @@ func (s *Store) ListChangeOrders(ctx context.Context, caseID int64) ([]ChangeOrd
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	items, err := loadItemsForCase(ctx, s.db, ownerChangeOrder, "change_orders", caseID)
+	orders, err := s.listChangeOrders(ctx, oneCase(caseID))
+	return orders.of(caseID), err
+}
+
+func (s *Store) listChangeOrders(ctx context.Context, scope caseScope) (byCase[ChangeOrder], error) {
+	items, err := loadItemsForCase(ctx, s.db, ownerChangeOrder, "change_orders", scope)
 	if err != nil {
 		return nil, err
 	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerChangeOrder, caseID)
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerChangeOrder, scope)
 	if err != nil {
 		return nil, err
 	}
-	tokens, err := activeShareTokensForCase(ctx, s.db, ShareChangeOrder, caseID)
+	tokens, err := activeShareTokensForCase(ctx, s.db, ShareChangeOrder, scope)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+changeOrderColumns+` FROM change_orders WHERE case_id = ? ORDER BY number DESC`, caseID)
+	where, args := scope.filter("case_id")
+	rows, err := s.db.QueryContext(ctx, `SELECT `+changeOrderColumns+` FROM change_orders WHERE `+where+` ORDER BY number DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list change orders: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	orders := []ChangeOrder{}
+	orders := byCase[ChangeOrder]{}
 	for rows.Next() {
 		order, err := scanChangeOrder(rows)
 		if err != nil {
@@ -143,7 +149,7 @@ func (s *Store) ListChangeOrders(ctx context.Context, caseID int64) ([]ChangeOrd
 		if order.Status != ChangeOrderDraft {
 			order.ShareToken = tokens[order.ID]
 		}
-		orders = append(orders, order)
+		orders.add(order.CaseID, order)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate change orders: %w", err)

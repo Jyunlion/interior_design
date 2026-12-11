@@ -80,21 +80,28 @@ func (s *Store) GetSignature(ctx context.Context, kind SignatureKind, targetID i
 }
 
 func (s *Store) ListCaseSignatures(ctx context.Context, caseID int64) ([]Signature, error) {
+	signatures, err := s.listCaseSignatures(ctx, oneCase(caseID))
+	return signatures.of(caseID), err
+}
+
+func (s *Store) listCaseSignatures(ctx context.Context, scope caseScope) (byCase[Signature], error) {
+	where, args := scope.filter("case_id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT kind, target_id, image, signed_at FROM signatures WHERE case_id = ? ORDER BY signed_at, kind, target_id`, caseID)
+		`SELECT case_id, kind, target_id, image, signed_at FROM signatures WHERE `+where+` ORDER BY signed_at, kind, target_id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list signatures: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	signatures := []Signature{}
+	signatures := byCase[Signature]{}
 	for rows.Next() {
+		var caseID int64
 		var signature Signature
 		var signedAt string
-		if err := rows.Scan(&signature.Kind, &signature.TargetID, &signature.Image, &signedAt); err != nil {
+		if err := rows.Scan(&caseID, &signature.Kind, &signature.TargetID, &signature.Image, &signedAt); err != nil {
 			return nil, fmt.Errorf("scan signature: %w", err)
 		}
 		signature.SignedAt = mustParseTime(signedAt)
-		signatures = append(signatures, signature)
+		signatures.add(caseID, signature)
 	}
 	return signatures, rows.Err()
 }

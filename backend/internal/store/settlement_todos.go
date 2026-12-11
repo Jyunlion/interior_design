@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"time"
 )
 
@@ -69,16 +70,15 @@ func (s *Store) PendingSettlements(ctx context.Context, caseIDs []int64) (map[in
 }
 
 func (s *Store) ListSettlements(ctx context.Context, caseID int64) ([]SettlementRecord, error) {
-	current, _, err := computeSettlement(ctx, s.db, caseID)
-	if err != nil {
-		return nil, err
-	}
-	tokens, err := activeShareTokensForCase(ctx, s.db, ShareSettlement, caseID)
-	if err != nil {
-		return nil, err
-	}
-	records := []SettlementRecord{}
-	err = eachRow(ctx, s.db, "settlements", `SELECT `+settlementColumns+` FROM settlements WHERE case_id = ? ORDER BY version`, []any{caseID},
+	records, err := s.listSettlements(ctx, oneCase(caseID))
+	return records.of(caseID), err
+}
+
+func (s *Store) listSettlements(ctx context.Context, scope caseScope) (byCase[SettlementRecord], error) {
+	where, args := scope.filter("case_id")
+	var records []SettlementRecord
+	var snapshots []string
+	err := eachRow(ctx, s.db, "settlements", `SELECT `+settlementColumns+` FROM settlements WHERE `+where+` ORDER BY version`, args,
 		func(row rowScanner) error {
 			var record SettlementRecord
 			var snapshot, issuedAt string
@@ -93,14 +93,41 @@ func (s *Store) ListSettlements(ctx context.Context, caseID int64) ([]Settlement
 				return err
 			}
 			record.Settlement = settlement
-			same, err := sameSettlement(snapshot, current)
-			if err != nil {
-				return err
-			}
-			record.Changed = !same
-			record.ShareToken = tokens[record.ID]
 			records = append(records, record)
+			snapshots = append(snapshots, snapshot)
 			return nil
 		})
-	return records, err
+	if err != nil || len(records) == 0 {
+		return byCase[SettlementRecord]{}, err
+	}
+	if err := s.markSettlementChanges(ctx, scope, records, snapshots); err != nil {
+		return nil, err
+	}
+	return groupByCase(records, func(record SettlementRecord) int64 { return record.CaseID }), nil
+}
+
+func (s *Store) markSettlementChanges(ctx context.Context, scope caseScope, records []SettlementRecord, snapshots []string) error {
+	caseIDs := []int64{}
+	for _, record := range records {
+		if !slices.Contains(caseIDs, record.CaseID) {
+			caseIDs = append(caseIDs, record.CaseID)
+		}
+	}
+	current, err := computeSettlements(ctx, s.db, caseIDs)
+	if err != nil {
+		return err
+	}
+	tokens, err := activeShareTokensForCase(ctx, s.db, ShareSettlement, scope)
+	if err != nil {
+		return err
+	}
+	for i := range records {
+		same, err := sameSettlement(snapshots[i], current[records[i].CaseID].settlement)
+		if err != nil {
+			return err
+		}
+		records[i].Changed = !same
+		records[i].ShareToken = tokens[records[i].ID]
+	}
+	return nil
 }

@@ -107,13 +107,14 @@ func adjustMilestone(ctx context.Context, tx *Tx, milestoneID, changeOrderID, am
 	return nil
 }
 
-func listAdjustments(ctx context.Context, db *DB, caseID int64) (map[int64][]PaymentAdjustment, error) {
+func listAdjustments(ctx context.Context, db *DB, scope caseScope) (map[int64][]PaymentAdjustment, error) {
+	where, args := scope.filter("m.case_id")
 	rows, err := db.QueryContext(ctx,
 		`SELECT a.milestone_id, c.id, c.number, c.title, a.amount
 		 FROM payment_adjustments a
 		 JOIN payment_milestones m ON m.id = a.milestone_id
 		 JOIN change_orders c ON c.id = a.change_order_id
-		 WHERE m.case_id = ? ORDER BY a.id`, caseID)
+		 WHERE `+where+` ORDER BY a.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list payment adjustments: %w", err)
 	}

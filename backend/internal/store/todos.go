@@ -86,7 +86,14 @@ func (s *Store) ListTodos(ctx context.Context, caseID int64) ([]Todo, error) {
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	return s.queryTodos(ctx, `t.case_id = ?`, caseID)
+	todos, err := s.listTodos(ctx, oneCase(caseID))
+	return todos.of(caseID), err
+}
+
+func (s *Store) listTodos(ctx context.Context, scope caseScope) (byCase[Todo], error) {
+	where, args := scope.filter("t.case_id")
+	todos, err := s.queryTodos(ctx, where, args...)
+	return groupByCase(todos, func(todo Todo) int64 { return todo.CaseID }), err
 }
 
 func (s *Store) ListDueTodos(ctx context.Context) ([]Todo, error) {

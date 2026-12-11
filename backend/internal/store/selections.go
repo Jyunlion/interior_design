@@ -53,24 +53,30 @@ func (s *Store) ListSelections(ctx context.Context, caseID int64) ([]Selection, 
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerSelection, caseID)
+	selections, err := s.listSelections(ctx, oneCase(caseID))
+	return selections.of(caseID), err
+}
+
+func (s *Store) listSelections(ctx context.Context, scope caseScope) (byCase[Selection], error) {
+	where, args := scope.filter("case_id")
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerSelection, scope)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+selectionColumns+` FROM material_selections WHERE case_id = ? ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, caseID, SelectionDraft)
+		`SELECT `+selectionColumns+` FROM material_selections WHERE `+where+` ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, append(args, SelectionDraft)...)
 	if err != nil {
 		return nil, fmt.Errorf("list selections: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	selections := []Selection{}
+	selections := byCase[Selection]{}
 	for rows.Next() {
 		selection, err := scanSelection(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan selection: %w", err)
 		}
 		selection.PhotoIDs = nonNilIDs(photos[selection.ID])
-		selections = append(selections, selection)
+		selections.add(selection.CaseID, selection)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate selections: %w", err)

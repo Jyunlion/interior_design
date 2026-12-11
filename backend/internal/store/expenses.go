@@ -102,24 +102,30 @@ func (s *Store) ListExpenses(ctx context.Context, caseID int64) ([]Expense, erro
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
+	expenses, err := s.listExpenses(ctx, oneCase(caseID))
+	return expenses.of(caseID), err
+}
+
+func (s *Store) listExpenses(ctx context.Context, scope caseScope) (byCase[Expense], error) {
+	where, args := scope.filter("case_id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+expenseColumns+` FROM case_expenses WHERE case_id = ? ORDER BY spent_on DESC, id DESC`, caseID)
+		`SELECT `+expenseColumns+` FROM case_expenses WHERE `+where+` ORDER BY spent_on DESC, id DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list expenses: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerExpense, caseID)
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerExpense, scope)
 	if err != nil {
 		return nil, err
 	}
-	expenses := []Expense{}
+	expenses := byCase[Expense]{}
 	for rows.Next() {
 		expense, err := scanExpense(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan expense: %w", err)
 		}
 		expense.PhotoIDs = nonNilIDs(photos[expense.ID])
-		expenses = append(expenses, expense)
+		expenses.add(expense.CaseID, expense)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate expenses: %w", err)
