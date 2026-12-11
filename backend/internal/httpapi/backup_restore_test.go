@@ -110,6 +110,8 @@ func seedEveryBackupTable(tc *testClient) {
 	)
 	milestones := tc.setMilestones(caseID, 30000, 30000)
 	tc.approvedChangeOrder(caseID, "加做書櫃", 1000, 12000)
+	wrong := tc.recordPayment(milestones[0].ID, 3000, "2026-12-01", "R-000")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payment-records/%d/delete", wrong.Payments[0].ID), store.PaymentRecordDeleteInput{Reason: "金額打錯"}, http.StatusOK, nil)
 	tc.recordPayment(milestones[0].ID, 30000, "2026-12-01", "R-001")
 	second := tc.requestPayment(milestones[1].ID)
 	transferPath := "/api/share/" + second.ShareToken + "/transfer"

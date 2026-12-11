@@ -143,3 +143,25 @@ export function dismissedReportMessage(caseData: Pick<Case, 'name' | 'clientName
   const reason = report.reason ? `：${report.reason}` : ''
   return `${clientGreeting(caseData)}，「${caseData.name}」${paymentLabel(milestone.name)}您 ${monthDayInTaipei(report.reportedAt)} 回報的匯款 ${formatMoney(report.amount)}，我這邊還沒辦法確認${reason}。如果已經匯款，麻煩回傳轉帳明細或帳號末五碼給我，謝謝您！付款資訊請看連結：`
 }
+
+export const maxPaymentDeleteReasonLength = 100
+
+export function paymentDeleteEffects(
+  milestone: Pick<PaymentMilestone, 'amount' | 'paidAmount' | 'waivedAmount'>,
+  payment: Pick<MilestonePayment, 'amount'>,
+): string[] {
+  const remaining = Math.max(milestone.paidAmount - payment.amount, 0)
+  const status =
+    remaining >= milestone.amount
+      ? '這期仍然收清'
+      : remaining > 0
+        ? `這期變回「部分收款」，尚差 ${formatMoney(milestone.amount - remaining)}`
+        : '這期變回「已請款」，超過付款期限會顯示逾期'
+  return [
+    `這期已收從 ${formatMoney(milestone.paidAmount)} 變成 ${formatMoney(remaining)}；${status}`,
+    ...(milestone.waivedAmount && remaining < milestone.amount ? [`原本的折讓 ${formatMoney(milestone.waivedAmount)} 會一併取消`] : []),
+    '業主的收據連結、應收帳款、月報、帳務 CSV 與現金流都會扣掉這筆',
+    '如果這筆是從業主的匯款回報確認的，回報會回到待確認',
+    '已送出但業主還沒確認的結算單，要重新產生再傳',
+  ]
+}

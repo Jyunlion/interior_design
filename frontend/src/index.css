@@ -3044,3 +3044,32 @@ html {
   color: var(--ink);
   font-weight: 700;
 }
+
+.payment-delete {
+  margin: 8px 0;
+  padding: 12px;
+  font-size: 1rem;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-control);
+}
+
+.payment-delete__effects {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+}
+
+.payment-deleted {
+  font-size: 0.875rem;
+}
+
+.payment-deleted ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.payment-deleted > summary {
+  font-weight: 400;
+  color: var(--muted);
+}
