@@ -6,6 +6,7 @@ import { quickUnits } from '../lib/units.ts'
 import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUntouchedBlank, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
+import ItemActionsMenu from './ItemActionsMenu.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
 import Money from './Money.tsx'
 
@@ -190,10 +191,22 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                       ))}
                     </div>
                     <div className="grid-2">
-                      <label className="field">
-                        <span>單價（元）</span>
-                        <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
-                      </label>
+                      <div className="item-row__price">
+                        <label className="field">
+                          <span>單價（元）</span>
+                          <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
+                        </label>
+                        {allowDeduction && (
+                          <button
+                            type="button"
+                            className={`chip-link item-row__deduction${item.deduction ? ' chip-link--active' : ''}`}
+                            aria-pressed={item.deduction}
+                            onClick={() => update(item.key, { deduction: !item.deduction })}
+                          >
+                            減項
+                          </button>
+                        )}
+                      </div>
                       <label className="field">
                         <span>工種</span>
                         <input className="input" value={item.trade} placeholder="木作、水電…" onChange={(e) => update(item.key, { trade: e.target.value })} />
@@ -225,29 +238,20 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         </label>
                       </div>
                     )}
-                    {allowDeduction && (
-                      <label className="checkbox">
-                        <input type="checkbox" checked={item.deduction} onChange={(e) => update(item.key, { deduction: e.target.checked })} />
-                        減項
-                      </label>
-                    )}
-                    <div className="button-row">
-                      <button type="button" className="button button--small" onClick={() => move(index, -1)} aria-label={`第 ${index + 1} 項上移`}>
-                        ↑
+                    <div className="item-row__finish">
+                      <button ref={doneButtonRef} type="button" className="button button--secondary item-row__done" onClick={() => openItem(null)}>
+                        完成這一項
                       </button>
-                      <button type="button" className="button button--small" onClick={() => move(index, 1)} aria-label={`第 ${index + 1} 項下移`}>
-                        ↓
-                      </button>
-                      <button type="button" className="button button--small" onClick={() => duplicate(index)}>
-                        複製一項
-                      </button>
-                      <button type="button" className="button button--small button--danger-text" onClick={() => remove(item.key)}>
-                        刪除
-                      </button>
+                      <ItemActionsMenu
+                        label={`第 ${index + 1} 項其他動作`}
+                        actions={[
+                          { label: '上移', disabled: index === 0, onSelect: () => move(index, -1) },
+                          { label: '下移', disabled: index === items.length - 1, onSelect: () => move(index, 1) },
+                          { label: '複製一項', onSelect: () => duplicate(index) },
+                          { label: '刪除', danger: true, onSelect: () => remove(item.key) },
+                        ]}
+                      />
                     </div>
-                    <button ref={doneButtonRef} type="button" className="button button--secondary" onClick={() => openItem(null)}>
-                      完成這一項
-                    </button>
                   </fieldset>
                 )}
               </li>
