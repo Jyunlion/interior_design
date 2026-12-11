@@ -268,6 +268,8 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.ChangeReplyOverdue = 0
 	summary.DesignFeeTotal = 0
 	summary.DesignPaidTotal = 0
+	summary.ClientTodos = 0
+	summary.OverdueClientTodos = 0
 	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -288,7 +290,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{orders: visible, payments: payments, designFees: designFees, caseInfo: c})
+	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: visible, Payments: payments, DesignFees: designFees, Case: c})
 	if err != nil {
 		return shareProgress{}, err
 	}

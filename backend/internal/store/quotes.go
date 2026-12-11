@@ -39,19 +39,26 @@ type Quote struct {
 
 var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, ` + signedExpr(SignQuote, "quotes")
 
-func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
+func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
 	var confirmedAt, sentAt sql.NullString
 	var createdAt string
-	err := s.db.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, id).
-		Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &quote.Signed)
+	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &quote.Signed)
 	if err != nil {
-		return Quote{}, notFoundIfNoRows(err)
+		return Quote{}, err
 	}
 	quote.ConfirmedAt = parseTime(confirmedAt)
 	quote.SentAt = parseTime(sentAt)
 	quote.CreatedAt = mustParseTime(createdAt)
 	quote.Subtotal = quote.Total + quote.Discount
+	return quote, nil
+}
+
+func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
+	quote, err := scanQuote(s.db.QueryRowContext(ctx, `SELECT `+quoteColumns+` FROM quotes WHERE id = ?`, id))
+	if err != nil {
+		return Quote{}, notFoundIfNoRows(err)
+	}
 	items, err := loadItems(ctx, s.db, ownerQuote, id)
 	if err != nil {
 		return Quote{}, err

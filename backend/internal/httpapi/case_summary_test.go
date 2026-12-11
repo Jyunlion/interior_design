@@ -43,6 +43,8 @@ func TestCaseListSummaryMatchesDetail(t *testing.T) {
 		OpenPunchItems:       1,
 		PendingSelections:    1,
 		ChangeWaitingDays:    new(8),
+		ClientTodos:          2,
+		OverdueClientTodos:   1,
 	}
 	if !reflect.DeepEqual(detail.Summary, want) {
 		t.Fatalf("detail summary = %+v, want %+v", detail.Summary, want)

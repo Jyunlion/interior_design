@@ -42,6 +42,16 @@ const base: Case = {
 }
 
 describe('caseFlags', () => {
+  it('leads with how many items wait on the client, red only when some are overdue', () => {
+    const waiting: Case = { ...base, summary: { ...base.summary, clientTodos: 3, overduePaymentsCount: 1 } }
+    expect(caseFlags(waiting)[0]).toEqual({ label: '等業主 3 項', tone: 'info' })
+    const late: Case = { ...base, summary: { ...base.summary, clientTodos: 3, overdueClientTodos: 2 } }
+    expect(caseFlags(late)).toEqual([{ label: '等業主 3 項，2 項逾期', tone: 'danger' }])
+    expect(needsAttention(late)).toBe(true)
+    expect(needsAttention({ ...base, summary: { ...base.summary, clientTodos: 1 } })).toBe(false)
+    expect(caseFlags(base)).toEqual([])
+  })
+
   it('lists overdue payments and pending change orders before informational flags', () => {
     const c: Case = { ...base, needsPermit: true, summary: { ...base.summary, overduePaymentsCount: 2, pendingChangeTotal: 7200 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['逾期未付 2 筆', '變更單待簽 NT$ 7,200', '需室內裝修許可'])
