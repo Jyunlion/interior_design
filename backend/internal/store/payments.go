@@ -662,7 +662,7 @@ func lockPaymentProgress(ctx context.Context, tx *Tx, id int64) (paymentProgress
 	return progress, nil
 }
 
-func listMilestonePayments(ctx context.Context, db *DB, filter string, args ...any) (map[int64][]MilestonePayment, error) {
+func listMilestonePayments(ctx context.Context, db queryer, filter string, args ...any) (map[int64][]MilestonePayment, error) {
 	rows, err := db.QueryContext(ctx,
 		`SELECT p.milestone_id, p.id, p.paid_at, p.amount, p.receipt_no, p.method, p.account_last5
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
