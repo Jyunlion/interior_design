@@ -50,6 +50,8 @@ describe('PaymentOverview', () => {
     expect(within(construction).getByText('付款期限 12/8')).toHaveClass('text-danger')
     expect(within(construction).getByText('付款期限 12/20')).toHaveClass('muted')
     expect(within(construction).getByText('未請款')).toBeInTheDocument()
+    expect(within(construction).getByText('待付款')).toBeInTheDocument()
+    expect(within(construction).queryByText('已請款')).not.toBeInTheDocument()
     expect(within(construction).getByText('保固期滿 2027/12/9 後請款')).toBeInTheDocument()
     const links = within(construction).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/pay-overdue', '/s/pay-requested'])
@@ -115,5 +117,19 @@ describe('PaymentOverview', () => {
     expect(screen.getByText('已付部分')).toBeInTheDocument()
     expect(screen.getByText(`已付 ${formatMoney(30000)}・尚待付款 ${formatMoney(4920)}・付款期限 12/8`)).toBeInTheDocument()
     expect(screen.getByText(`實收 ${formatMoney(48000)}・設計師折讓 ${formatMoney(2000)}`)).toBeInTheDocument()
+  })
+
+  it('shows a reported transfer as waiting for the designer', () => {
+    const reported: ShareMoney = {
+      ...money,
+      construction: {
+        ...money.construction,
+        lines: [{ name: '開工前', amount: 34920, status: 'overdue', dueOn: '2026-12-08', token: 'pay', transferReported: true }],
+      },
+    }
+    render(<PaymentOverview money={reported} />)
+    const construction = screen.getByRole('region', { name: '工程款' })
+    expect(within(construction).getByText('已回報匯款，等待設計師確認')).toHaveClass('muted')
+    expect(within(construction).queryByText('付款期限 12/8')).not.toBeInTheDocument()
   })
 })

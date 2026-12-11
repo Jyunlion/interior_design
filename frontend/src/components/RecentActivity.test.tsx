@@ -27,6 +27,20 @@ describe('RecentActivity', () => {
     expect(screen.getByText('林小姐 確認了 第 1 版報價').closest('a')).toHaveAttribute('href', '/cases/4?tab=quotes')
   })
 
+  it('shows a client transfer report linking to the billing tab', async () => {
+    const activities: Activity[] = [
+      { kind: 'transfer_reported', caseId: 7, caseName: '陳宅', title: '第 1 期 NT$ 30,000（末五碼 12345）', by: '陳先生', at: '2026-12-10T03:00:00Z', detail: '太太帳戶', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('陳先生 回報已匯款 第 1 期 NT$ 30,000（末五碼 12345）')).closest('a')).toHaveAttribute('href', '/cases/7?tab=payments')
+    expect(screen.getByText('備註：太太帳戶')).toBeInTheDocument()
+  })
+
   it('offers a LINE notice to the next trade after a crew reports done', async () => {
     const activities: Activity[] = [
       {

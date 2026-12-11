@@ -30,7 +30,14 @@ function partialDetail(line: ShareMoneyLine): string {
   return `已付 ${formatMoney(paid)}・尚待付款 ${formatMoney(Math.max(line.amount - paid, 0))}・付款期限 ${monthDay(line.dueOn ?? '')}`
 }
 
+const transferReportedDetail = '已回報匯款，等待設計師確認'
+
 function lineState(line: ShareMoneyLine): LineState {
+  const state = baseLineState(line)
+  return line.transferReported && line.status !== 'paid' ? { ...state, detail: transferReportedDetail } : state
+}
+
+function baseLineState(line: ShareMoneyLine): LineState {
   switch (line.status) {
     case 'paid': {
       const parts = []
@@ -50,7 +57,7 @@ function lineState(line: ShareMoneyLine): LineState {
     case 'overdue':
       return { badge: 'overdue', label: '已逾期', detail: line.paidAmount ? partialDetail(line) : `付款期限 ${monthDay(line.dueOn ?? '')}` }
     case 'requested':
-      return { badge: 'requested', label: '已請款', detail: `付款期限 ${monthDay(line.dueOn ?? '')}` }
+      return { badge: 'requested', label: '待付款', detail: `付款期限 ${monthDay(line.dueOn ?? '')}` }
     default:
       return line.retention ? { badge: 'pending', label: '保留款', detail: retentionDetail(line) } : { badge: 'pending', label: '未請款', detail: '' }
   }
@@ -64,7 +71,7 @@ function LineBody({ line }: { line: ShareMoneyLine }) {
         <span className="group__title">{line.name}</span>
         <span className="money-card__status">
           <span className={`badge badge--${state.badge}`}>{state.label}</span>
-          {state.detail && <span className={line.status === 'overdue' ? 'text-danger' : 'muted'}>{state.detail}</span>}
+          {state.detail && <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{state.detail}</span>}
         </span>
         {line.token && <span className="muted">查看請款單與匯款資訊</span>}
       </span>

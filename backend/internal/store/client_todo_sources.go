@@ -83,12 +83,19 @@ func (s *Store) batchChangeOrders(ctx context.Context, ids []int64, sources map[
 
 func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	now := s.Now()
+	reports, err := pendingTransferReports(ctx, s.db, `m.case_id = ANY(?)`, ids)
+	if err != nil {
+		return err
+	}
 	return eachRow(ctx, s.db, "payments",
 		`SELECT `+milestoneColumns+milestoneFrom+` WHERE m.case_id = ANY(?) ORDER BY m.case_id, m.position`, []any{ids},
 		func(row rowScanner) error {
 			milestone, err := scanMilestone(row, now)
 			if err != nil {
 				return err
+			}
+			if pending := reports[milestone.ID]; pending != nil {
+				milestone.TransferReports = pending
 			}
 			source := sources[milestone.CaseID]
 			switch milestone.Kind {

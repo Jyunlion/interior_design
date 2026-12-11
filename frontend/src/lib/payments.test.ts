@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentShortfall, receiptMessage } from './payments.ts'
+import { paymentBalanceText, paymentDueText, paymentLabel, paymentMessage, paymentShortfall, receiptMessage, suggestedTransferAmount, transferReportedText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -68,7 +68,7 @@ describe('paymentDueText', () => {
   })
 
   it('stays polite once overdue', () => {
-    expect(paymentDueText({ status: 'overdue', dueOn: '2026-12-18' })).toBe('付款期限為 12/18（五），若已匯款請告知設計師，謝謝您')
+    expect(paymentDueText({ status: 'overdue', dueOn: '2026-12-18' })).toBe('付款期限為 12/18（五），若已匯款請按「我已匯款」告訴設計師，謝謝您')
   })
 
   it('says nothing once paid or without a due date', () => {
@@ -121,5 +121,25 @@ describe('partial payments', () => {
     expect(receiptMessage({ name: '王宅', clientName: '' }, partial)).toBe(
       '您好，「王宅」第 2 期款 NT$ 30,000 已於 2026/12/3 收到，謝謝您！本期尚待付款 NT$ 4,920，收款收據（發票／收據號碼 AB-1）請看連結：',
     )
+  })
+})
+
+describe('transfer reports', () => {
+  const report = { id: 1, amount: 30000, transferredOn: '2026-12-10', accountLast5: '12345', note: '', reportedBy: '陳先生', reportedAt: '2026-12-10T16:30:00Z' }
+
+  it('tells the client when they reported in Taipei time', () => {
+    expect(transferReportedText(report)).toBe('您已於 12/11 回報匯款 NT$ 30,000，設計師確認後會傳收據給您')
+  })
+
+  it('summarises the report for the designer with the last five digits', () => {
+    expect(transferReportSummary(report)).toBe('陳先生 12/11 回報已匯款 NT$ 30,000（末五碼 12345）')
+    expect(transferReportSummary({ ...report, accountLast5: '' })).toBe('陳先生 12/11 回報已匯款 NT$ 30,000')
+  })
+
+  it('suggests what is left after earlier reports, or the whole shortfall', () => {
+    const milestone = { amount: 50000, paidAmount: 0, status: 'requested' as const }
+    expect(suggestedTransferAmount({ ...milestone, transferReports: [] })).toBe(50000)
+    expect(suggestedTransferAmount({ ...milestone, transferReports: [report] })).toBe(20000)
+    expect(suggestedTransferAmount({ ...milestone, transferReports: [{ ...report, amount: 50000 }] })).toBe(50000)
   })
 })

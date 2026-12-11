@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import type { PaymentMilestone } from '../../api/types.ts'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { PaymentMilestone, ShareView } from '../../api/types.ts'
 import PaymentView from './PaymentView.tsx'
 
 const caseInfo = { name: '王宅', address: '', clientName: '王先生' }
@@ -30,7 +30,7 @@ describe('PaymentView', () => {
 
   it('reminds politely once overdue', () => {
     render(<PaymentView payment={{ ...requested, status: 'overdue' }} caseInfo={caseInfo} />)
-    expect(screen.getByText('付款期限為 12/18（五），若已匯款請告知設計師，謝謝您')).toBeTruthy()
+    expect(screen.getByText('付款期限為 12/18（五），若已匯款請按「我已匯款」告訴設計師，謝謝您')).toBeTruthy()
   })
 
   it('drops the deadline once paid', () => {
@@ -54,5 +54,57 @@ describe('PaymentView', () => {
     expect(screen.getByText('部分收款')).toBeTruthy()
     expect(screen.getByRole('region', { name: '收款收據' })).toHaveTextContent('收款日期 2026/12/15')
     expect(screen.getByText('（NT$ 300,000）')).toBeTruthy()
+  })
+
+  it('calls a requested payment 待付款 instead of 已請款', () => {
+    render(<PaymentView payment={{ ...requested, status: 'overdue' }} caseInfo={caseInfo} />)
+    expect(screen.getByText('待付款')).toBeTruthy()
+    expect(screen.queryByText('已請款')).toBeNull()
+  })
+
+  describe('transfer report', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    const report = { id: 9, amount: 400000, transferredOn: '2026-12-12', accountLast5: '12345', note: '', reportedBy: '王先生', reportedAt: '2026-12-12T03:00:00Z' }
+
+    it('lets the client report a transfer prefilled with what is due', async () => {
+      const reportedView: ShareView = { kind: 'payment', case: caseInfo, payment: { ...requested, transferReports: [report] } }
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        expect(String(input)).toBe('/api/share/pay/transfer')
+        expect(JSON.parse(String(init?.body))).toEqual({ amount: 400000, transferredOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), accountLast5: '12345', note: '' })
+        return Promise.resolve(new Response(JSON.stringify(reportedView), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      const onUpdated = vi.fn()
+      render(<PaymentView payment={requested} caseInfo={caseInfo} token="pay" onUpdated={onUpdated} />)
+
+      fireEvent.click(screen.getByRole('button', { name: '我已匯款' }))
+      expect(screen.getByLabelText('匯款金額')).toHaveValue('400000')
+      fireEvent.change(screen.getByLabelText('您的帳號末五碼（選填）'), { target: { value: '12-34' } })
+      expect(screen.getByLabelText('您的帳號末五碼（選填）')).toHaveValue('1234')
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('帳號末五碼請填 5 位數字')
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      fireEvent.change(screen.getByLabelText('您的帳號末五碼（選填）'), { target: { value: '12345' } })
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(reportedView))
+    })
+
+    it('shows the reported transfer instead of the deadline', () => {
+      render(<PaymentView payment={{ ...requested, status: 'overdue', transferReports: [report] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
+      expect(screen.getByText('您已於 12/12 回報匯款 NT$ 400,000，設計師確認後會傳收據給您')).toBeTruthy()
+      expect(screen.queryByText(/付款期限/)).toBeNull()
+      expect(screen.queryByRole('button', { name: '我已匯款' })).toBeNull()
+      expect(screen.getByRole('button', { name: '還有另一筆匯款要回報' })).toBeTruthy()
+    })
+
+    it('rejects an amount above what is due', async () => {
+      render(<PaymentView payment={requested} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: '我已匯款' }))
+      fireEvent.change(screen.getByLabelText('匯款金額'), { target: { value: '400001' } })
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('匯款金額請填 1 元到 NT$ 400,000')
+    })
   })
 })
