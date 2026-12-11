@@ -604,6 +604,10 @@ export type SiteLogPhrase = SiteLogPhraseInput & {
   id: number
 }
 
+export type CalendarFeed = {
+  token: string
+}
+
 export type ClientErrorKind = 'error' | 'rejection' | 'render'
 
 export type ClientErrorInput = {

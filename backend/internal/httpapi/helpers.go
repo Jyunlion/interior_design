@@ -150,6 +150,7 @@ var messages = map[string]string{
 	"retention months must be between 1 and 24":                   "保留款請設定驗收後 1 到 24 個月",
 	"only construction milestones can be held as retention":       "只有工程款可以設成保留款",
 	"retention can only change before the milestone is requested": "已請款的款項不能再改保留款設定",
+	"calendar feed not found":                                     "行事曆網址已失效，請到工作室資料重新複製訂閱網址",
 }
 
 func translate(err error, fallback string) string {
