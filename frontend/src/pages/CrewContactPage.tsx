@@ -183,7 +183,7 @@ function CrewContactPage() {
           )}
         </section>
       )}
-      {detail && <CrewStatementLink contactId={id} name={detail.contact.name} token={detail.statementToken} onChanged={load} />}
+      {detail && <CrewStatementLink contactId={id} name={detail.contact.name} token={detail.statementToken} detail={detail} onChanged={load} />}
       <AppNav />
     </main>
   )

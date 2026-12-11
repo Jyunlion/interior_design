@@ -122,6 +122,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerClientRequests(mux)
 	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)
+	a.registerCrewStatementShare(mux)
 	a.registerDocuments(mux)
 	a.registerMeetings(mux)
 	a.registerTodos(mux)

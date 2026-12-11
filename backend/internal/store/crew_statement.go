@@ -55,7 +55,8 @@ func (s *Store) RevokeCrewStatementLink(ctx context.Context, contactID int64) er
 
 func (s *Store) setCrewStatementToken(ctx context.Context, contactID int64, token any) error {
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_contacts SET statement_token = ?, updated_at = ? WHERE id = ?`, token, s.timestamp(), contactID)
+		`UPDATE crew_contacts SET statement_token = ?, statement_first_opened_at = NULL, statement_last_opened_at = NULL,
+		   statement_open_count = 0, updated_at = ? WHERE id = ?`, token, s.timestamp(), contactID)
 	if err != nil {
 		return fmt.Errorf("set crew statement link: %w", err)
 	}

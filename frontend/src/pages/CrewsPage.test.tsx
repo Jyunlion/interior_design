@@ -92,6 +92,8 @@ describe('CrewContactPage', () => {
       unpaidTotal: 5000,
       recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10' }],
       statementToken: '',
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
     render(
@@ -127,6 +129,8 @@ describe('CrewContactPage', () => {
       unpaidTotal: 0,
       recentPaid: [],
       statementToken: token,
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
     })
     vi.stubGlobal(
       'fetch',
@@ -167,5 +171,31 @@ describe('CrewContactPage', () => {
     fireEvent.click(within(card).getByRole('button', { name: '停用連結' }))
     expect(await within(card).findByRole('button', { name: '產生對帳連結' })).toBeInTheDocument()
     expect(requests).toContain('DELETE /api/crew-contacts/1/statement-link')
+  })
+
+  it('shows when the crew opened the statement and their latest reply', async () => {
+    const detail: CrewContactDetail = {
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 30000,
+      unpaidTotal: 17000,
+      recentPaid: [],
+      statementToken: 'tok1',
+      statementOpens: { firstOpenedAt: '2026-12-09T01:00:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 2 },
+      latestStatementReply: { status: 'question', note: '尾款少算 500', by: '阿明', repliedAt: '2026-12-10T06:10:00Z', paidTotal: 30000, unpaidTotal: 12000 },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '師傅對帳單' })
+    expect(within(card).getByText('師傅 12/10 14:05 看過')).toBeInTheDocument()
+    expect(within(card).getByText('阿明 12/10 14:10 回覆：對帳有疑問：尾款少算 500')).toBeInTheDocument()
+    expect(within(card).getByText('回覆時已付 NT$ 30,000・未付 NT$ 12,000・之後款項有變動')).toBeInTheDocument()
   })
 })

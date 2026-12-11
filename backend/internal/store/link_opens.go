@@ -32,7 +32,10 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 	if err != nil {
 		return false, fmt.Errorf("record share open: %w", err)
 	}
-	return affected > 0, nil
+	if affected > 0 {
+		return true, nil
+	}
+	return s.recordCrewStatementOpen(ctx, token)
 }
 
 func (s *Store) ListLinkOpens(ctx context.Context, caseID int64) ([]LinkOpen, error) {
