@@ -22,17 +22,18 @@ type CrewAssignmentInput struct {
 }
 
 type CrewAssignment struct {
-	ID          int64      `json:"id"`
-	CaseID      int64      `json:"caseId"`
-	CaseName    string     `json:"caseName"`
-	CaseAddress string     `json:"caseAddress"`
-	SiteRules   string     `json:"siteRules"`
-	ConfirmedAt *time.Time `json:"confirmedAt"`
-	ConfirmedBy string     `json:"confirmedBy"`
-	DoneAt      *time.Time `json:"doneAt"`
-	DoneBy      string     `json:"doneBy"`
-	DoneNote    string     `json:"doneNote"`
-	PhotoIDs    []int64    `json:"photoIds"`
+	ID          int64                  `json:"id"`
+	CaseID      int64                  `json:"caseId"`
+	CaseName    string                 `json:"caseName"`
+	CaseAddress string                 `json:"caseAddress"`
+	SiteRules   string                 `json:"siteRules"`
+	ConfirmedAt *time.Time             `json:"confirmedAt"`
+	ConfirmedBy string                 `json:"confirmedBy"`
+	DoneAt      *time.Time             `json:"doneAt"`
+	DoneBy      string                 `json:"doneBy"`
+	DoneNote    string                 `json:"doneNote"`
+	PhotoIDs    []int64                `json:"photoIds"`
+	Reschedule  *CrewRescheduleRequest `json:"reschedule"`
 	CrewAssignmentInput
 }
 
@@ -41,7 +42,8 @@ const (
 	maxCrewNoteRune = 500
 )
 
-const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note`
+const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note,
+	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason`
 
 const maxScheduleRangeDays = 62
 
@@ -69,11 +71,17 @@ func (input CrewAssignmentInput) normalized() (CrewAssignmentInput, error) {
 
 func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, error) {
 	var a CrewAssignment
-	var confirmedAt, doneAt sql.NullString
+	var confirmedAt, doneAt, rescheduleAt sql.NullString
+	var reschedule CrewRescheduleRequest
 	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
-		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote)
+		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote,
+		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason)
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
+	if requestedAt := parseTime(rescheduleAt); requestedAt != nil {
+		reschedule.RequestedAt = *requestedAt
+		a.Reschedule = &reschedule
+	}
 	a.PhotoIDs = []int64{}
 	return a, err
 }
@@ -172,10 +180,11 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?,
 		 confirmed_at = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_at END,
-		 confirmed_by = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_by ELSE '' END
+		 confirmed_by = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_by ELSE '' END,
+		 reschedule_requested_at = CASE WHEN starts_on = ? AND ends_on = ? THEN reschedule_requested_at END
 		 WHERE id = ?`,
 		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note,
-		input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, id)
+		input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, id)
 	if err != nil {
 		return CrewAssignment{}, fmt.Errorf("update crew assignment: %w", err)
 	}
@@ -204,7 +213,7 @@ func (s *Store) ConfirmCrewAssignment(ctx context.Context, id int64, by Requeste
 		return CrewAssignment{}, fmt.Errorf("%w: name is required", ErrInvalid)
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ? WHERE id = ?`, s.timestamp(), truncateRunes(name, 40), id)
+		`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?, reschedule_requested_at = NULL WHERE id = ?`, s.timestamp(), truncateRunes(name, 40), id)
 	if err != nil {
 		return CrewAssignment{}, fmt.Errorf("confirm crew assignment: %w", err)
 	}

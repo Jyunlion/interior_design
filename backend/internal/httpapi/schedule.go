@@ -8,13 +8,15 @@ import (
 
 func (a *api) registerSchedule(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/schedule":             a.listSchedule,
-		"GET /api/crews":                a.listCrews,
-		"GET /api/cases/{id}/schedule":  a.listCaseSchedule,
-		"POST /api/cases/{id}/schedule": a.createCrewAssignment,
-		"PUT /api/schedule/{id}":        a.updateCrewAssignment,
-		"DELETE /api/schedule/{id}":     a.deleteCrewAssignment,
-		"POST /api/schedule/{id}/link":  a.crewAssignmentLink,
+		"GET /api/schedule":                          a.listSchedule,
+		"GET /api/crews":                             a.listCrews,
+		"GET /api/cases/{id}/schedule":               a.listCaseSchedule,
+		"POST /api/cases/{id}/schedule":              a.createCrewAssignment,
+		"PUT /api/schedule/{id}":                     a.updateCrewAssignment,
+		"DELETE /api/schedule/{id}":                  a.deleteCrewAssignment,
+		"POST /api/schedule/{id}/link":               a.crewAssignmentLink,
+		"POST /api/schedule/{id}/reschedule/accept":  a.resolveCrewReschedule(true),
+		"POST /api/schedule/{id}/reschedule/dismiss": a.resolveCrewReschedule(false),
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -91,4 +93,15 @@ func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
 	}
 	token, err := a.store.EnsureShareLink(r.Context(), assignment.CaseID, store.ShareCrew, assignment.ID)
 	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
+}
+
+func (a *api) resolveCrewReschedule(accept bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r, "id")
+		if !ok {
+			return
+		}
+		assignment, err := a.store.ResolveCrewReschedule(r.Context(), id, accept)
+		respond(w, http.StatusOK, assignment, err)
+	}
 }

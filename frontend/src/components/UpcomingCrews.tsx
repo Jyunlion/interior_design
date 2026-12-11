@@ -52,6 +52,7 @@ function UpcomingCrews() {
                       {assignment.caseName}
                       {assignment.confirmedAt && '・師傅已確認'}
                     </span>
+                    {assignment.reschedule && <span className="text-danger">師傅要求改期，請到排程處理</span>}
                   </span>
                   <span className="chevron" aria-hidden="true">
                     ›

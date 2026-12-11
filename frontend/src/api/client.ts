@@ -1,5 +1,6 @@
 import type {
   CrewDoneInput,
+  CrewRescheduleInput,
   BackupStatus,
   FinishChange,
   Activity,
@@ -47,7 +48,7 @@ import type {
   SiteLogPhraseInput,
   Studio,
 } from './types.ts'
-import { catalogInput, crewAssignmentInput, crewDoneInput, expenseInput, meetingInput, punchItemInput, repairInput, selectionInput, siteLogPhraseInput, todoInput } from './inputs.ts'
+import { catalogInput, crewAssignmentInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, selectionInput, siteLogPhraseInput, todoInput } from './inputs.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -214,6 +215,8 @@ export const api = {
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
   updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
+  resolveCrewReschedule: (id: number, accept: boolean) =>
+    request<CrewAssignment>('POST', `/schedule/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
   listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
   listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),
   createTodo: (caseId: number, input: TodoInput) => request<Todo>('POST', `/cases/${caseId}/todos`, todoInput(input)),
@@ -239,6 +242,8 @@ export const api = {
   },
   reportCrewDone: (token: string, input: CrewDoneInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
+  requestCrewReschedule: (token: string, input: CrewRescheduleInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reschedule`, crewRescheduleInput(input)),
   reportRepair: (token: string, input: RepairInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>

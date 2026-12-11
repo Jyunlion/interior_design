@@ -15,8 +15,8 @@ func (a *api) registerRepairs(mux *http.ServeMux) {
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
-	mux.HandleFunc("POST /api/share/{token}/photos", a.uploadSharePhoto)
-	mux.HandleFunc("POST /api/share/{token}/repairs", a.reportRepair)
+	mux.HandleFunc("POST /api/share/{token}/photos", a.limitShareWrite(a.uploadSharePhoto))
+	mux.HandleFunc("POST /api/share/{token}/repairs", a.limitShareWrite(a.reportRepair))
 }
 
 func (a *api) listRepairs(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +78,9 @@ func (a *api) uploadSharePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = file.Close() }()
+	a.shareUploads.Lock()
 	photo, err := a.store.SaveClientPhoto(r.Context(), link.CaseID, header.Header.Get("Content-Type"), file)
+	a.shareUploads.Unlock()
 	if err != nil {
 		writeStoreError(w, err)
 		return
