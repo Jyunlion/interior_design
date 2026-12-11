@@ -16,6 +16,9 @@ env:
   SERVICE: interior-design
   REPOSITORY: app
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
@@ -46,6 +49,7 @@ jobs:
       - uses: actions/checkout@v7
         if: steps.secrets.outputs.ready == 'true'
         with:
+          persist-credentials: false
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: google-github-actions/setup-gcloud@v3
         if: steps.secrets.outputs.ready == 'true'
@@ -71,10 +75,10 @@ jobs:
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker build -t "$image" .
           docker push "$image"
-          echo "IMAGE=$image" >> "$GITHUB_ENV"
       - name: Deploy to Cloud Run
         if: steps.secrets.outputs.ready == 'true'
         run: |
+          image="$REGION-docker.pkg.dev/$GCP_PROJECT_ID/$REPOSITORY/server:${GITHUB_SHA::12}"
           env_vars="DATABASE_URL=$DATABASE_URL##DESIGNER_PASSWORD=$DESIGNER_PASSWORD##PHOTO_BUCKET=$GCP_PROJECT_ID-photos##COOKIE_SECURE=true"
           for name in GEMINI_API_KEY ANTHROPIC_API_KEY JOB_TOKEN DIGEST_MODEL; do
             if [ -n "${!name}" ]; then env_vars="$env_vars##$name=${!name}"; fi
@@ -82,7 +86,7 @@ jobs:
           gcloud run deploy "$SERVICE" \
             --project "$GCP_PROJECT_ID" \
             --region "$REGION" \
-            --image "$IMAGE" \
+            --image "$image" \
             --service-account "app-runtime@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
             --allow-unauthenticated \
             --cpu 1 \
