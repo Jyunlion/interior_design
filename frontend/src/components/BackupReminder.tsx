@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, fullExportUrl } from '../api/client.ts'
-import { backupReminderText } from '../lib/backup.ts'
+import { backupReminderText, latestBackupAt } from '../lib/backup.ts'
 
 function BackupReminder() {
   const [reminder, setReminder] = useState('')
@@ -8,7 +8,7 @@ function BackupReminder() {
   useEffect(() => {
     api
       .backupStatus()
-      .then((status) => setReminder(status.due ? backupReminderText(status.lastExportAt, new Date()) : ''))
+      .then((status) => setReminder(status.due ? backupReminderText(latestBackupAt(status), new Date()) : ''))
       .catch(() => setReminder(''))
   }, [])
 
