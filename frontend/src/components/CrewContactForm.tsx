@@ -1,0 +1,65 @@
+import { useState, type FormEvent } from 'react'
+import type { CrewContactInput } from '../api/types.ts'
+import { parseTrades } from '../lib/crews.ts'
+
+type Props = {
+  initial?: CrewContactInput
+  submitLabel: string
+  onSubmit: (input: CrewContactInput) => Promise<boolean>
+  onCancel: () => void
+}
+
+function CrewContactForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [trades, setTrades] = useState(initial?.trades.join('、') ?? '')
+  const [phone, setPhone] = useState(initial?.phone ?? '')
+  const [lineId, setLineId] = useState(initial?.lineId ?? '')
+  const [note, setNote] = useState(initial?.note ?? '')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    await onSubmit({ name, trades: parseTrades(trades), phone, lineId, note })
+    setBusy(false)
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit}>
+      <div className="grid-2">
+        <label className="field">
+          <span>師傅</span>
+          <input className="input" placeholder="例：阿明" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>工種</span>
+          <input className="input" placeholder="例：水電、冷氣" value={trades} onChange={(e) => setTrades(e.target.value)} />
+        </label>
+      </div>
+      <div className="grid-2">
+        <label className="field">
+          <span>電話</span>
+          <input className="input" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>LINE ID</span>
+          <input className="input" autoCapitalize="off" autoCorrect="off" value={lineId} onChange={(e) => setLineId(e.target.value)} />
+        </label>
+      </div>
+      <label className="field">
+        <span>備註（只有你看得到）</span>
+        <textarea className="input" rows={2} placeholder="例：週日不接、配合過的案子品質好" value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onCancel}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy || !name.trim()}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export default CrewContactForm

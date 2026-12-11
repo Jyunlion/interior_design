@@ -1,4 +1,4 @@
-import type { CatalogInput, CrewAssignmentInput, CrewDoneInput, CrewRescheduleInput, ExpenseInput, MeetingInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SiteLogPhraseInput, TodoInput } from './types.ts'
+import type { CatalogInput, CrewAssignmentInput, CrewContactInput, CrewDoneInput, CrewRescheduleInput, ExpenseInput, MeetingInput, PunchItemInput, RepairInput, RetentionInput, SelectionInput, SiteLogPhraseInput, TodoInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
@@ -18,3 +18,4 @@ export const meetingInput = only<MeetingInput>({ heldOn: true, title: true, atte
 export const siteLogPhraseInput = only<SiteLogPhraseInput>({ trade: true, phrase: true })
 export const crewRescheduleInput = only<CrewRescheduleInput>({ name: true, startsOn: true, endsOn: true, reason: true })
 export const retentionInput = only<RetentionInput>({ retentionMonths: true })
+export const crewContactInput = only<CrewContactInput>({ name: true, trades: true, phone: true, lineId: true, note: true })

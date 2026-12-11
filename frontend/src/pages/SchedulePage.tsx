@@ -44,7 +44,15 @@ function SchedulePage() {
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title="工班行程" backTo="/" />
+      <PageHeader
+        title="工班行程"
+        backTo="/"
+        actions={
+          <Link className="button button--quiet button--small" to="/crews">
+            師傅通訊錄
+          </Link>
+        }
+      />
       <ErrorText message={error} />
       <div className="row">
         <button type="button" className="button button--secondary button--small" onClick={() => setFrom(addDays(from, -spanDays))}>

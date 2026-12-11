@@ -148,6 +148,12 @@ var messages = map[string]string{
 	"retention months must be between 1 and 24":                   "保留款請設定驗收後 1 到 24 個月",
 	"only construction milestones can be held as retention":       "只有工程款可以設成保留款",
 	"retention can only change before the milestone is requested": "已請款的款項不能再改保留款設定",
+
+	"crew name is required":       "請填師傅名字",
+	"crew contact already exists": "通訊錄已經有同名的師傅",
+	"crew contact is too long":    "名字 40 字、電話 30 字、LINE ID 50 字、備註 500 字以內",
+	"too many crew trades":        "工種最多 5 個，每個 20 字以內",
+	"too many crew contacts":      "通訊錄最多 500 位師傅",
 }
 
 func translate(err error, fallback string) string {

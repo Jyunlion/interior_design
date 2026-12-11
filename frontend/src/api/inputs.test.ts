@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CatalogItem, CrewAssignment, Expense, PunchItem, Selection } from './types.ts'
+import type { CatalogItem, CrewAssignment, CrewContact, Expense, PunchItem, Selection } from './types.ts'
 import { api } from './client.ts'
 
 function sentBody(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown> {
@@ -47,6 +47,11 @@ describe('edit requests send only input fields', () => {
       'catalog',
       () => api.updateCatalogItem(1, { id: 1, useCount: 3, trade: '', name: '燈', unit: '盞', unitPrice: 1, brandModel: '' } as CatalogItem),
       ['brandModel', 'name', 'trade', 'unit', 'unitPrice'],
+    ],
+    [
+      'crew contact',
+      () => api.updateCrewContact(1, { id: 1, lastWorkedOn: '2026-12-01', caseCount: 2, name: '阿明', trades: ['水電'], phone: '', lineId: '', note: '' } as CrewContact),
+      ['lineId', 'name', 'note', 'phone', 'trades'],
     ],
   ]
 
