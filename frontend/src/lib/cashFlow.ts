@@ -50,6 +50,7 @@ const kindLabels: Record<CashFlowKind, string> = {
   receivable: '已請款',
   retention: '保留款到期',
   milestone: '依工期推算',
+  billing_ready: '已達請款條件',
   payable: '還沒付',
   crew: '依報價成本推算',
 }
@@ -74,6 +75,9 @@ export function itemNote(item: CashFlowItem): string {
   }
   if (item.kind === 'milestone') {
     return `預計 ${monthDay(item.originalOn)} 請款，約一週後收`
+  }
+  if (item.kind === 'billing_ready') {
+    return `${monthDay(item.originalOn)} 已達請款條件，今天請款約一週後收`
   }
   if (item.kind === 'crew') {
     return `${monthDay(item.originalOn)} 完工後付`

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { copyText, lineShareUrl, shareUrl } from '../lib/share.ts'
+import { copyText, lineShareUrl, messageWithLink, shareUrl } from '../lib/share.ts'
 
 type Props = {
   token?: string
@@ -12,7 +12,7 @@ type Props = {
 function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面' }: Props) {
   const [copied, setCopied] = useState(false)
   const url = token ? shareUrl(token) : ''
-  const fullMessage = !url || message.includes(url) ? message : `${message}\n${url}`
+  const fullMessage = token ? messageWithLink(message, token) : message
 
   async function handleCopy() {
     setCopied(await copyText(fullMessage))

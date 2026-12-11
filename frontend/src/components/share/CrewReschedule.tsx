@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, overlapWarning, pickedReason, rescheduleReasons } from '../../lib/crewReschedule.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
 
@@ -16,7 +17,7 @@ type Props = {
 function CrewReschedule({ token, crew, onUpdated }: Props) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(crew.reschedule?.by || crew.confirmedBy || crew.crewName)
-  const [startsOn, setStartsOn] = useState('')
+  const [startsOn, setStartsOn] = useState(() => initialRescheduleStart(crew, todayInTaipei()))
   const [endsOn, setEndsOn] = useState('')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -32,7 +33,11 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
       setError('請選擇可以進場的新日期')
       return
     }
-    if (!reason.trim()) {
+    if (isUnchanged(crew, startsOn, endsOn)) {
+      setError('請改成新的進場日期')
+      return
+    }
+    if (missingReason(reason)) {
       setError('請寫無法如期進場的原因')
       return
     }
@@ -59,6 +64,9 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
     }
   }
 
+  const warning = overlapWarning(crew, startsOn, endsOn)
+  const picked = pickedReason(reason)
+
   if (!open) {
     return (
       <button type="button" className="button button--secondary button--block no-print" onClick={() => setOpen(true)}>
@@ -81,17 +89,36 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
           <input className="input" type="date" min={startsOn || todayInTaipei()} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
         </label>
       </div>
-      <label className="field">
-        <span>原因</span>
+      {warning && (
+        <p className="notice notice--warning" role="status">
+          {warning}
+        </p>
+      )}
+      <fieldset className="field reschedule-reasons">
+        <legend>原因</legend>
+        <div className="chip-row">
+          {rescheduleReasons.map((label) => (
+            <button
+              key={label}
+              type="button"
+              className={`chip-link${picked === label ? ' chip-link--active' : ''}`}
+              aria-pressed={picked === label}
+              onClick={() => setReason(applyReasonChip(reason, label))}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <textarea
           className="input"
           rows={3}
           maxLength={maxReasonLength}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
+          aria-label="原因說明"
           placeholder="例：前一個工地延誤，週三才能過去"
         />
-      </label>
+      </fieldset>
       <label className="field">
         <span>您的姓名</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
