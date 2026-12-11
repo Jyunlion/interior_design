@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -408,7 +409,12 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: payments, DesignFees: designFees, Advances: advances})
+	triggered, err := a.store.WithMilestoneTriggers(ctx, caseID, slices.Clone(payments))
+	if err != nil {
+		return shareProgress{}, err
+	}
+	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: triggered, DesignFees: designFees, Advances: advances,
+		StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()})
 	return shareProgress{CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems)}, nil
 }

@@ -1,7 +1,6 @@
-import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
-import { formatMoney, runningTotals } from '../../lib/format.ts'
+import type { ShareMoney, ShareMoneyExpected, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
+import { formatMoney, todayInTaipei } from '../../lib/format.ts'
 import Money from '../Money.tsx'
-import TapeMeasure from '../TapeMeasure.tsx'
 
 function monthDay(isoDate: string): string {
   const [, month, day] = isoDate.split('-').map(Number)
@@ -11,6 +10,35 @@ function monthDay(isoDate: string): string {
 function fullDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number)
   return `${year}/${month}/${day}`
+}
+
+function monthPart(day: number): string {
+  if (day <= 10) {
+    return '上旬'
+  }
+  return day <= 20 ? '中旬' : '下旬'
+}
+
+function expectedLabel(expected: ShareMoneyExpected | undefined, today: string): string {
+  if (!expected) {
+    return ''
+  }
+  if (expected.soon) {
+    return '近期請款'
+  }
+  if (expected.after === 'trade_done') {
+    return `${expected.trade ?? ''}完工後請款`
+  }
+  if (expected.after === 'accepted') {
+    return '驗收後請款'
+  }
+  if (!expected.on) {
+    return ''
+  }
+  const [year, month, day] = expected.on.split('-').map(Number)
+  const [thisYear, thisMonth] = today.split('-').map(Number)
+  const needsYear = year !== thisYear && month >= thisMonth
+  return `預計${needsYear ? ` ${year} 年` : ''} ${month} 月${monthPart(day)}請款`
 }
 
 type LineState = { badge: string; label: string; detail: string }
@@ -32,12 +60,12 @@ function partialDetail(line: ShareMoneyLine): string {
 
 const transferReportedDetail = '已回報匯款，等待設計師確認'
 
-function lineState(line: ShareMoneyLine): LineState {
-  const state = baseLineState(line)
+function lineState(line: ShareMoneyLine, today: string): LineState {
+  const state = baseLineState(line, today)
   return line.transferReported && line.status !== 'paid' ? { ...state, detail: transferReportedDetail } : state
 }
 
-function baseLineState(line: ShareMoneyLine): LineState {
+function baseLineState(line: ShareMoneyLine, today: string): LineState {
   switch (line.status) {
     case 'paid': {
       const parts = []
@@ -59,12 +87,12 @@ function baseLineState(line: ShareMoneyLine): LineState {
     case 'requested':
       return { badge: 'requested', label: '待付款', detail: `付款期限 ${monthDay(line.dueOn ?? '')}` }
     default:
-      return line.retention ? { badge: 'pending', label: '保留款', detail: retentionDetail(line) } : { badge: 'pending', label: '未請款', detail: '' }
+      return line.retention ? { badge: 'pending', label: '保留款', detail: retentionDetail(line) } : { badge: 'pending', label: '未請款', detail: expectedLabel(line.expected, today) }
   }
 }
 
-function LineBody({ line }: { line: ShareMoneyLine }) {
-  const state = lineState(line)
+function LineBody({ line, today }: { line: ShareMoneyLine; today: string }) {
+  const state = lineState(line, today)
   return (
     <>
       <span className="group__main">
@@ -87,18 +115,18 @@ function LineBody({ line }: { line: ShareMoneyLine }) {
   )
 }
 
-function MoneyLines({ lines }: { lines: ShareMoneyLine[] }) {
+function MoneyLines({ lines, today }: { lines: ShareMoneyLine[]; today: string }) {
   return (
     <ul className="group">
       {lines.map((line, index) => (
         <li key={`${line.name}-${index}`}>
           {line.token ? (
             <a className="group__link" href={`/s/${line.token}`}>
-              <LineBody line={line} />
+              <LineBody line={line} today={today} />
             </a>
           ) : (
             <div className="group__link">
-              <LineBody line={line} />
+              <LineBody line={line} today={today} />
             </div>
           )}
         </li>
@@ -123,7 +151,7 @@ function Totals({ section, totalLabel }: { section: ShareMoneySection; totalLabe
         </dd>
       </div>
       <div>
-        <dt>還要付</dt>
+        <dt>尚未付</dt>
         <dd>
           <Money amount={section.remaining} />
         </dd>
@@ -132,7 +160,64 @@ function Totals({ section, totalLabel }: { section: ShareMoneySection; totalLabe
   )
 }
 
-function Construction({ money }: { money: ShareMoney }) {
+const billedStatuses = new Set(['requested', 'partial', 'overdue'])
+
+function outstanding(line: ShareMoneyLine): number {
+  return Math.max(line.amount - (line.paidAmount ?? 0), 0)
+}
+
+function DueLine({ line }: { line: ShareMoneyLine }) {
+  const detail = line.transferReported ? transferReportedDetail : `付款期限 ${monthDay(line.dueOn ?? '')}`
+  const body = (
+    <>
+      <span className="group__main">
+        <span className="group__title">{line.name}</span>
+        <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{detail}</span>
+        {line.token && <span className="muted">查看請款單與匯款資訊</span>}
+      </span>
+      <span className="group__aside">
+        <Money amount={outstanding(line)} />
+        {line.token && (
+          <span className="chevron" aria-hidden="true">
+            ›
+          </span>
+        )}
+      </span>
+    </>
+  )
+  return <li>{line.token ? <a className="group__link" href={`/s/${line.token}`}>{body}</a> : <div className="group__link">{body}</div>}</li>
+}
+
+function DueNow({ money }: { money: ShareMoney }) {
+  const billed = [...money.construction.lines, ...money.designFees.lines, ...money.advances.lines].filter((line) => billedStatuses.has(line.status))
+  const due = billed.filter((line) => !line.transferReported)
+  const total = due.reduce((sum, line) => sum + outstanding(line), 0)
+  const firstDue = due.map((line) => line.dueOn ?? '').filter(Boolean).sort()[0]
+  return (
+    <section className="money-due stack" aria-labelledby="money-due-title">
+      <h3 id="money-due-title">這次要付</h3>
+      {due.length > 0 ? (
+        <>
+          <p className="money-due__amount">
+            <Money amount={total} />
+          </p>
+          {firstDue && <p className="money-due__deadline">請在 {fullDate(firstDue)} 前付款</p>}
+        </>
+      ) : (
+        <p className="money-due__none">目前沒有待付款</p>
+      )}
+      {billed.length > 0 && (
+        <ul className="group">
+          {billed.map((line, index) => (
+            <DueLine key={`${line.name}-${index}`} line={line} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Construction({ money, today }: { money: ShareMoney; today: string }) {
   const section = money.construction
   if (section.lines.length === 0 && !money.contractReady) {
     return null
@@ -141,29 +226,21 @@ function Construction({ money }: { money: ShareMoney }) {
     <section className="stack money-card__section" aria-labelledby="money-construction">
       <h3 id="money-construction">工程款</h3>
       {money.contractReady ? (
-        <>
-          <Totals section={section} totalLabel="合約與追加減後總額" />
-          <TapeMeasure
-            total={section.total}
-            filled={section.paid}
-            label="已付"
-            marks={runningTotals(section.lines.slice(0, -1).map((line) => line.amount))}
-          />
-        </>
+        <Totals section={section} totalLabel="合約總額（含追加減）" />
       ) : (
-        <p className="hint">報價確認後顯示合約總額與還要付的金額。</p>
+        <p className="hint">報價確認後顯示合約總額與尚未付的金額。</p>
       )}
       {money.retentionHeld > 0 && (
         <p className="hint">
-          保留款 <Money amount={money.retentionHeld} /> 保固期滿後才需支付，未計入還要付。
+          保留款 <Money amount={money.retentionHeld} /> 保固期滿後才需支付，未計入尚未付。
         </p>
       )}
-      {section.lines.length > 0 && <MoneyLines lines={section.lines} />}
+      {section.lines.length > 0 && <MoneyLines lines={section.lines} today={today} />}
     </section>
   )
 }
 
-function OtherSection({ id, title, section, note }: { id: string; title: string; section: ShareMoneySection; note: string }) {
+function OtherSection({ id, title, section, note, today }: { id: string; title: string; section: ShareMoneySection; note: string; today: string }) {
   if (section.lines.length === 0) {
     return null
   }
@@ -172,12 +249,12 @@ function OtherSection({ id, title, section, note }: { id: string; title: string;
       <h3 id={id}>{title}</h3>
       <p className="hint">{note}</p>
       <Totals section={section} totalLabel="總額" />
-      <MoneyLines lines={section.lines} />
+      <MoneyLines lines={section.lines} today={today} />
     </section>
   )
 }
 
-function PaymentOverview({ money }: { money: ShareMoney }) {
+function PaymentOverview({ money, today = todayInTaipei() }: { money: ShareMoney; today?: string }) {
   const hasLines = money.construction.lines.length + money.designFees.lines.length + money.advances.lines.length > 0
   if (!hasLines && !money.contractReady) {
     return null
@@ -185,23 +262,10 @@ function PaymentOverview({ money }: { money: ShareMoney }) {
   return (
     <section className="card stack money-card" aria-labelledby="money-card-title">
       <h2 id="money-card-title">款項</h2>
-      <dl className="money-card__summary">
-        <div>
-          <dt>已付合計</dt>
-          <dd>
-            <Money amount={money.paidTotal} />
-          </dd>
-        </div>
-        <div>
-          <dt>還要付合計</dt>
-          <dd>
-            <Money amount={money.remainingTotal} />
-          </dd>
-        </div>
-      </dl>
-      <Construction money={money} />
-      <OtherSection id="money-design" title="設計費" section={money.designFees} note="另計，不含在工程款內。" />
-      <OtherSection id="money-advances" title="代墊款" section={money.advances} note="設計師代您先付的費用，明細請看各請款單。" />
+      <DueNow money={money} />
+      <Construction money={money} today={today} />
+      <OtherSection id="money-design" title="設計費" section={money.designFees} note="另計，不含在工程款內。" today={today} />
+      <OtherSection id="money-advances" title="代墊款" section={money.advances} note="設計師代您先付的費用，明細請看各請款單。" today={today} />
       <p className="hint">金額以設計師開立的請款單與收據為準，有疑問請直接詢問設計師。</p>
     </section>
   )

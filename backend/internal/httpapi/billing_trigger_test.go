@@ -129,6 +129,10 @@ func TestBillingTriggerNeverReachesShareLinks(t *testing.T) {
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
 	requested := tc.requestPayment(ms[0].ID)
+	money, _ := tc.progressMoney(progress.Token)
+	if expected := money.Construction.Lines[1].Expected; expected == nil || expected.After != domain.BillingTriggerAccepted || !expected.Soon {
+		t.Fatalf("client expected timing: %+v", expected)
+	}
 	client := tc.anonymous()
 	for _, token := range []string{progress.Token, requested.ShareToken} {
 		_, body := client.fetch("/api/share/" + token)

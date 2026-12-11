@@ -792,7 +792,7 @@ export type Todo = TodoInput & {
   createdAt: string
 }
 
-export type BackupStatus = { lastExportAt: string | null; due: boolean }
+export type BackupStatus = { lastExportAt: string | null; lastAutoBackupAt: string | null; due: boolean }
 
 export type FinishChange = { id: number; caseId: number; fromOn: string; toOn: string; reason: string; changedAt: string }
 
@@ -1043,6 +1043,14 @@ export type ShareMoneyLine = {
   retentionDue?: boolean
   token?: string
   transferReported?: boolean
+  expected?: ShareMoneyExpected
+}
+
+export type ShareMoneyExpected = {
+  after?: 'trade_done' | 'accepted'
+  trade?: string
+  soon?: boolean
+  on?: string
 }
 
 export type ShareMoneySection = {

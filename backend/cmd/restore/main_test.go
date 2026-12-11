@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"os"
@@ -96,5 +97,24 @@ func TestRejectsLegacyAndBrokenFiles(t *testing.T) {
 	}
 	if code, _, _ := runRestore(""); code != 2 {
 		t.Fatalf("no file argument: %d", code)
+	}
+}
+
+func TestDryRunReadsGzippedAutoBackup(t *testing.T) {
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	if err := json.NewEncoder(writer).Encode(map[string]any{"tables": map[string]any{"cases": []any{map[string]any{"id": 1}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "interior-design-backup-20261211.json.gz")
+	if err := os.WriteFile(path, compressed.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := runRestore("", "--dry-run", path)
+	if code != 0 || !strings.Contains(out, "案件（cases）：1 筆") {
+		t.Fatalf("gzip dry run: %d %q %q", code, out, errOut)
 	}
 }
