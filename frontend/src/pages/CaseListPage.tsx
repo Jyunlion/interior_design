@@ -6,6 +6,7 @@ import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import BackupReminder from '../components/BackupReminder.tsx'
+import StudioSetupCard from '../components/StudioSetupCard.tsx'
 import DueTodos from '../components/DueTodos.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
@@ -97,6 +98,7 @@ function CaseListPage() {
           )}
         </>
       )}
+      {!archived && !query && stage === 'all' && <StudioSetupCard />}
       {!archived && !query && stage === 'all' && <BackupReminder />}
       {!archived && !query && stage === 'all' && <DueTodos />}
       {!archived && !query && stage === 'all' && <UpcomingCrews />}

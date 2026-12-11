@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StudioPage from './StudioPage.tsx'
 
@@ -86,5 +86,25 @@ describe('StudioPage', () => {
     expect(taxId).toHaveFocus()
     expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
     expect(saved).toHaveLength(0)
+  })
+
+  it('goes back to the page that sent the designer here after saving', async () => {
+    const saved: unknown[] = []
+    stubApi(saved)
+    render(
+      <MemoryRouter initialEntries={['/studio?return=%2Fquotes%2F4']}>
+        <Routes>
+          <Route path="/studio" element={<StudioPage />} />
+          <Route path="/quotes/4" element={<p>報價頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByDisplayValue('木與光')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/quotes/4')
+    fireEvent.change(screen.getByLabelText('電話'), { target: { value: '0912345678' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存並回到剛才的頁面' }))
+    expect(await screen.findByText('報價頁')).toBeInTheDocument()
+    expect(saved).toEqual([expect.objectContaining({ phone: '0912345678' })])
   })
 })

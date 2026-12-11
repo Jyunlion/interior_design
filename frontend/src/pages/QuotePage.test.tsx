@@ -76,3 +76,46 @@ describe('QuotePage unsaved edits', () => {
     await waitFor(() => expect(localStorage.getItem('quoteDraft:4')).toBeNull())
   })
 })
+
+describe('QuotePage studio profile reminder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  function stubWithStudio(studio: Record<string, unknown>) {
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          return Promise.resolve(new Response(JSON.stringify({ ...quote, status: 'sent', shareToken: 'tok' }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        const body = url.endsWith('/studio') ? studio : url.includes('/quotes/') ? quote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return posts
+  }
+
+  it('points to the studio profile before the first quote goes out and remembers sending anyway', async () => {
+    const posts = stubWithStudio({ name: '', phone: '', lineId: '', bankAccount: '' })
+    const first = renderPage()
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('業主連結會顯示工作室名稱與聯絡方式，你還沒填')
+    expect(screen.getByRole('link', { name: '填工作室資料' })).toHaveAttribute('href', '/studio?return=%2F')
+    expect(posts).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '先不填，照樣傳' }))
+    await waitFor(() => expect(posts).toEqual(['/api/quotes/4/send']))
+    first.unmount()
+
+    renderPage()
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
