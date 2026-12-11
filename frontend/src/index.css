@@ -1850,3 +1850,16 @@ details > summary {
     font-size: 10pt;
   }
 }
+
+.calendar-feed__url {
+  font-size: 0.8125rem;
+}
+
+.calendar-feed__steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}

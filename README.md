@@ -35,6 +35,7 @@
 | 第二階段 | 保固保留款 | 帳務分頁可把尚未請款的工程款設成「保留款」並選驗收後 1–24 個月；業主簽認驗收前顯示「驗收後 N 個月可請款」，驗收後顯示可請款日期，到期當天起首頁案件卡片與「收支」頁提醒「保留款可以請款了」；照常算在合約金額與「合約還沒請款」，請款後提醒消失；調整付款節點時同名的期數保留設定 |
 | 第二階段 | 業主保固卡 | 驗收後進度連結最上方顯示保固卡：起算日、到期日、保固月數、剩餘天數（到期前 30 天標「即將到期」，過期標「已過保固」）、本案施作工種，一鍵開啟報修表單並列出設計師電話與 LINE ID |
 | 第二階段 | 收支月報 | 「收支」頁可開某個月的月報（`/money/report?month=YYYY-MM`，預設台北時間的本月）：工作室抬頭、本月收款（含發票／收據號碼）、已付支出（依對象與工種小計）、淨收、各案本月現金毛利、月底的已請款未收（含逾期）與到期保留款；版面可直接用瀏覽器「列印／儲存為 PDF」（A4）交給記帳士；只有設計師看得到 |
+| 第二階段 | 訂閱行事曆 | 工作室資料頁產生私密 `.ics` 訂閱網址，iPhone／Google 日曆自動同步師傅排程、預計開工與完工、請款到期（請款後 7 天）、保留款到期、保固回訪（到期前 30 天）與有期限的待辦（過去 60 天到未來一年）；網址外流可重設或停止，舊網址立即失效 |
 
 研究背景（台灣與國外設計師流程、法規、常見糾紛、LINE 能力、競品）：[設計師流程研究文件](https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5)
 
@@ -191,6 +192,16 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
    ```
 
    最後一行會立刻試跑一次；到 Cloud Scheduler 頁面看到「成功」就完成了。之後改了 `JOB_TOKEN`，要用 `gcloud scheduler jobs update http line-daily-digest --location=us-central1 --update-headers="X-Job-Token=新的值"` 同步更新。
+
+### 查錯誤日誌
+
+後端日誌是 Cloud Logging 能直接解析的 JSON（`severity`、`message`、`httpRequest`）。只記錄 5xx 錯誤（含錯誤原因與 panic 堆疊）與超過 2 秒的慢請求，正常請求不記錄；網址中的分享連結 token、行事曆私密網址會換成 `***`，查詢字串與請求內容一律不記錄。手機或瀏覽器上的畫面錯誤會送到 `POST /api/client-errors`，記成 `message="client error"`（每個 IP 每分鐘最多 5 筆、每頁最多 5 筆）。
+
+在 Cloud Shell 查最近一天的錯誤：
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="interior-design" AND severity>=WARNING' --freshness=1d --limit=50
+```
 
 ## AI 協作
 

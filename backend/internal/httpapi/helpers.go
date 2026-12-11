@@ -31,7 +31,9 @@ func writeStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid", invalidMessage(err))
 	default:
-		slog.Error("request failed", "error", err)
+		if !noteRequestError(w, err) {
+			slog.Error("request failed", "error", err)
+		}
 		writeError(w, http.StatusInternalServerError, "internal", "系統發生錯誤，請稍後再試")
 	}
 }
@@ -148,6 +150,7 @@ var messages = map[string]string{
 	"retention months must be between 1 and 24":                   "保留款請設定驗收後 1 到 24 個月",
 	"only construction milestones can be held as retention":       "只有工程款可以設成保留款",
 	"retention can only change before the milestone is requested": "已請款的款項不能再改保留款設定",
+	"calendar feed not found":                                     "行事曆網址已失效，請到工作室資料重新複製訂閱網址",
 
 	"month is in the future": "還沒到的月份不能產生月報",
 }

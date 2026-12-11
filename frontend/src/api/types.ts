@@ -650,3 +650,16 @@ export type MonthlyReport = {
   receivables: Receivable[]
   retention: RetentionReceivable[]
 }
+
+export type CalendarFeed = {
+  token: string
+}
+
+export type ClientErrorKind = 'error' | 'rejection' | 'render'
+
+export type ClientErrorInput = {
+  kind: ClientErrorKind
+  message: string
+  stack: string
+  url: string
+}
