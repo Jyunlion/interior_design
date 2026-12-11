@@ -67,6 +67,7 @@ else
 fi
 
 [ -d docs/plans ] && ok "docs/plans/ 存在" || warn "缺少 docs/plans/"
+[ -f docs/README.md ] && ok "docs/README.md 文件索引存在" || warn "缺少 docs/README.md 文件索引"
 
 echo
 if [ "$errors" -gt 0 ]; then echo "結果：$errors 個錯誤、$warnings 個警告"; exit 1; fi
