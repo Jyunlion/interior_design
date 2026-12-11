@@ -2679,3 +2679,14 @@ html {
 .withdraw-sent__confirm p {
   margin: 0;
 }
+
+.reschedule-reasons {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.reschedule-reasons legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
