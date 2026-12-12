@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
+import { crewChecklist } from '../../lib/crewWork.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -9,9 +10,10 @@ import CrewLeftover from './CrewLeftover.tsx'
 
 const maxPhotos = 10
 
-type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void }
+type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; prominent?: boolean }
 
-function CrewDone({ token, crew, onUpdated }: Props) {
+function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
+  const [open, setOpen] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>(crew.photoIds)
   const [note, setNote] = useState('')
   const [name, setName] = useState(crew.confirmedBy || crew.crewName)
@@ -19,7 +21,7 @@ function CrewDone({ token, crew, onUpdated }: Props) {
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
   const [unfinished, setUnfinished] = useState<ReadonlySet<string>>(new Set())
-  const checklist = crew.work.items.filter((item) => item.quantityMilli >= 0)
+  const checklist = crewChecklist(crew.work.items)
 
   function toggle(key: string, done: boolean) {
     setUnfinished((current) => {
@@ -36,8 +38,7 @@ function CrewDone({ token, crew, onUpdated }: Props) {
   if (crew.doneAt) {
     return (
       <section className="stack">
-        <h2>完工回報</h2>
-        <p className="notice">
+        <p className="notice notice--done">
           {crew.doneBy} 已於 {formatDateTime(crew.doneAt)} 回報完工
         </p>
         <UnfinishedWork items={crew.unfinished} title="完工回報" />
@@ -53,6 +54,18 @@ function CrewDone({ token, crew, onUpdated }: Props) {
           </div>
         )}
       </section>
+    )
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className={`button button--block no-print ${prominent ? 'button--primary button--large' : 'button--quiet'}`}
+        onClick={() => setOpen(true)}
+      >
+        {prominent ? '做完了，回報完工' : '已經做完了？回報完工'}
+      </button>
     )
   }
 
@@ -78,9 +91,9 @@ function CrewDone({ token, crew, onUpdated }: Props) {
   }
 
   return (
-    <form className="stack card no-print" onSubmit={handleSubmit}>
+    <form className="stack card no-print" onSubmit={handleSubmit} aria-label="完工回報">
       <h2>完工回報</h2>
-      <p className="hint">做完了拍幾張照片回報，設計師會收到通知；不用另外 LINE 傳照片。</p>
+      <p className="hint">拍幾張完工照片就好，不用另外 LINE 傳。</p>
       <PhotoUploader
         onPendingChange={setPhotosPending}
         upload={(file) => api.uploadCrewPhoto(token, file)}
@@ -94,7 +107,7 @@ function CrewDone({ token, crew, onUpdated }: Props) {
       {checklist.length > 0 && (
         <fieldset className="crew-checklist">
           <legend>施工項目做完了嗎？</legend>
-          <p className="hint">沒做完的請取消勾選，設計師會看到還剩哪些。</p>
+          <p className="hint">沒做完的請取消勾選。</p>
           <ul className="group">
             {checklist.map((item) => (
               <li key={item.key} className="group__item">
@@ -119,9 +132,14 @@ function CrewDone({ token, crew, onUpdated }: Props) {
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       </label>
       <ErrorText message={error} />
-      <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>
-        回報完工
-      </button>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
+          送出完工回報
+        </button>
+      </div>
     </form>
   )
 }

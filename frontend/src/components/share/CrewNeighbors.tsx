@@ -2,6 +2,7 @@ import type { CrewNeighbor, ShareCrew } from '../../api/types.ts'
 import { neighborState, type NeighborState } from '../../lib/crewNeighbors.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
+import ShareFold from './ShareFold.tsx'
 
 type Row = { key: string; trade: string; startsOn: string; endsOn: string; state: NeighborState; own: boolean; previous: boolean }
 
@@ -43,13 +44,21 @@ function CrewNeighbors({ crew, today = todayInTaipei() }: { crew: ShareCrew; tod
   const previous = crew.neighbors.find((neighbor) => neighbor.previous)
   const previousState = previous && neighborState(previous, today)
   return (
-    <section className="card stack crew-neighbors" aria-labelledby="crew-neighbors-title">
-      <h2 id="crew-neighbors-title">本案工程進度</h2>
-      {previous && previousState && (
-        <p className={`notice crew-neighbors__previous${previous.status === 'done' ? '' : ' notice--warning'}`}>
-          前一個工種：{previous.trade} {formatDayRange(previous.startsOn, previous.endsOn)} {previousState.text}
-        </p>
-      )}
+    <ShareFold
+      id="crew-neighbors-title"
+      className="crew-neighbors"
+      title="本案工程進度"
+      meta={`${crew.neighbors.length + 1} 個工種`}
+      before={
+        previous &&
+        previousState &&
+        !crew.doneAt && (
+          <p className={`notice crew-neighbors__previous${previous.status === 'done' ? '' : ' notice--warning'}`}>
+            前一個工種：{previous.trade} {formatDayRange(previous.startsOn, previous.endsOn)} {previousState.text}
+          </p>
+        )
+      }
+    >
       <ol className="crew-neighbors__list">
         {rows(crew, today).map((row) => (
           <li
@@ -66,8 +75,8 @@ function CrewNeighbors({ crew, today = todayInTaipei() }: { crew: ShareCrew; tod
           </li>
         ))}
       </ol>
-      <p className="hint">只列本案前後 30 天內的工種；前一個工種還沒完工的話，進場前先 LINE 問設計師。</p>
-    </section>
+      <p className="hint">只列前後 30 天內的工種。前一個工種沒做完，進場前先 LINE 問設計師。</p>
+    </ShareFold>
   )
 }
 

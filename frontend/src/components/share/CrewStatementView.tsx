@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { CrewStatementEntry, CrewStatementShare } from '../../api/types.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
@@ -7,22 +8,25 @@ function entryTitle(entry: CrewStatementEntry): string {
   return [entry.trade, entry.note].filter(Boolean).join('・') || '款項'
 }
 
-function CrewStatementView({ statement }: { statement: CrewStatementShare['statement'] }) {
+function CrewStatementView({ statement, children }: { statement: CrewStatementShare['statement']; children?: ReactNode }) {
   return (
     <section className="stack">
       <p className="muted">{crewGreeting(statement.crewName, '師傅您好')}，以下是各案付給您的款項，付款後會自動更新。</p>
-      <ul className="group" aria-label="合計">
-        <li className="group__item">
-          <div className="row">
-            <span className="group__title">已付合計</span>
-            <Money amount={statement.paidTotal} />
-          </div>
-          <div className="row">
-            <span className={statement.unpaidTotal > 0 ? 'text-danger' : 'muted'}>未付合計</span>
+      <dl className="statement-totals" aria-label="合計">
+        <div className="statement-totals__unpaid">
+          <dt className={statement.unpaidTotal > 0 ? 'text-danger' : 'muted'}>未付合計</dt>
+          <dd>
             <Money amount={statement.unpaidTotal} className={statement.unpaidTotal > 0 ? 'text-danger' : undefined} />
-          </div>
-        </li>
-      </ul>
+          </dd>
+        </div>
+        <div>
+          <dt>已付合計</dt>
+          <dd>
+            <Money amount={statement.paidTotal} />
+          </dd>
+        </div>
+      </dl>
+      {children}
       {statement.cases.length === 0 && <p className="empty">目前還沒有款項紀錄。</p>}
       {statement.cases.map((item, caseIndex) => (
         <section key={`${caseIndex}-${item.caseName}`} className="stack" aria-label={item.caseName}>
@@ -39,7 +43,7 @@ function CrewStatementView({ statement }: { statement: CrewStatementShare['state
                 <div className="row">
                   <span className="group__main">
                     <span className="group__title">{entryTitle(entry)}</span>
-                    <span className="muted">{formatDate(entry.spentOn)}</span>
+                    <span className="muted">記帳 {formatDate(entry.spentOn)}</span>
                   </span>
                   <Money amount={entry.amount} />
                 </div>

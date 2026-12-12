@@ -18,14 +18,11 @@ function PunchFixList({ token, items, crewName, onUpdated }: Props) {
   const waiting = items.filter((item) => !item.fixReport).length
   return (
     <section className="stack" aria-label="驗收缺失">
-      <h2>驗收缺失</h2>
+      <h2>{waiting > 0 ? `要改善的缺失（${waiting} 項）` : '驗收缺失'}</h2>
       {items.length === 0 ? (
         <p className="muted">目前沒有要改善的缺失，謝謝您！</p>
       ) : (
-        <p className="hint">
-          {waiting > 0 ? `還有 ${waiting} 項要麻煩改善。` : '都回報了，等設計師確認。'}
-          改好後在該項按「已改善」，拍照給設計師確認。
-        </p>
+        <p className="hint">{waiting > 0 ? '改好一項就按那一項的「改好了，回報」，可以附照片。' : '都回報了，等設計師確認。'}</p>
       )}
       <ul className="group">
         {items.map((item) => (
@@ -58,10 +55,19 @@ function PunchFixRow({ token, item, crewName, onUpdated }: RowProps) {
         </div>
       )}
       {open ? (
-        <PunchFixForm token={token} item={item} crewName={report?.by || crewName} onCancel={() => setOpen(false)} onUpdated={onUpdated} />
+        <PunchFixForm
+          token={token}
+          item={item}
+          crewName={report?.by || crewName}
+          onCancel={() => setOpen(false)}
+          onUpdated={(view) => {
+            setOpen(false)
+            onUpdated(view)
+          }}
+        />
       ) : (
-        <button type="button" className={`button button--small no-print ${report ? 'button--quiet' : 'button--primary'}`} onClick={() => setOpen(true)}>
-          {report ? '重新回報' : '已改善'}
+        <button type="button" className={`button no-print ${report ? 'button--quiet button--small' : 'button--primary button--block'}`} onClick={() => setOpen(true)}>
+          {report ? '重新回報' : '改好了，回報'}
         </button>
       )}
     </li>
@@ -109,6 +115,7 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
     try {
       const view = await api.reportPunchFix(token, item.id, { name: name.trim(), note: note.trim(), photoIds })
       setError('')
+      setBusy(false)
       onUpdated(view)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -125,7 +132,7 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
         photoIds={photoIds}
         onChange={(ids) => setPhotoIds(ids.slice(0, maxPhotos))}
         disabled={photoIds.length >= maxPhotos}
-        addLabel={`拍改善後的照片（最多 ${maxPhotos} 張）`}
+        addLabel={`拍改善後的照片（選填，最多 ${maxPhotos} 張）`}
         alt="改善後照片"
       />
       <label className="field">
