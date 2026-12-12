@@ -272,7 +272,7 @@ describe('SharePage', () => {
     renderShare()
     expect(await screen.findByRole('heading', { name: '阿明' })).toBeInTheDocument()
     expect(screen.getByText(/木與光設計・/)).toHaveTextContent('木與光設計・師傅對帳單')
-    const totals = screen.getByRole('list', { name: '合計' })
+    const totals = screen.getByLabelText('合計')
     expect(within(totals).getByText('NT$ 30,000')).toBeInTheDocument()
     expect(within(totals).getByText('NT$ 12,000')).toBeInTheDocument()
     const lin = screen.getByRole('region', { name: '林宅' })
@@ -348,6 +348,9 @@ describe('SharePage', () => {
     fireEvent.click(screen.getByRole('button', { name: '送出對帳無誤' }))
     await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('阿明 12/10 14:10 回覆：對帳無誤'))
     expect(posted).toEqual([{ status: 'ok', note: '', name: '阿明' }])
+    expect(screen.queryByRole('button', { name: '對帳無誤' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '修改回覆' }))
+    expect(screen.getByRole('button', { name: '有疑問' })).toBeInTheDocument()
   })
 
   it('explains an expired link', async () => {
@@ -510,7 +513,8 @@ describe('SharePage', () => {
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
     expect(screen.getByRole('link', { name: '用地圖導航到工地' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('台中市西區民生路 1 號')))
     expect(screen.getByLabelText('您的姓名')).toHaveValue('阿明')
-    fireEvent.click(screen.getByRole('button', { name: '確認可以進場' }))
+    expect(screen.getByRole('button', { name: '已經做完了？回報完工' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '可以進場，確認' }))
     expect(await screen.findByText(/阿明 已於 .* 確認可以進場/)).toBeInTheDocument()
     expect(localStorage.length).toBe(0)
     expect(fetchMock).toHaveBeenLastCalledWith('/api/share/abc/confirm', expect.objectContaining({ method: 'POST' }))
@@ -557,7 +561,7 @@ describe('SharePage', () => {
     expect(await screen.findByRole('region', { name: '改期需求' })).toHaveTextContent('1/5（二）～1/7（四）')
     expect(calls).toEqual([{ url: '/api/share/abc/reschedule', body: { name: '阿明', startsOn: '2027-01-05', endsOn: '', reason: '前一個工地延誤：週一才收尾' } }])
     expect(screen.getByRole('button', { name: '改提其他日期' })).toBeInTheDocument()
-    expect(screen.getByText(/如果原本的日期也可以/)).toBeInTheDocument()
+    expect(screen.getByText(/原本的日期也可以/)).toBeInTheDocument()
   })
 
   it('lets the crew report the work done with a note', async () => {
@@ -578,9 +582,10 @@ describe('SharePage', () => {
     renderShare()
 
     expect(await screen.findByText(/阿明 已於 .* 確認可以進場/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
     expect(screen.getByLabelText('回報人姓名')).toHaveValue('阿明')
     fireEvent.change(screen.getByLabelText('說明（選填）'), { target: { value: '管線已試壓' } })
-    fireEvent.click(screen.getByRole('button', { name: '回報完工' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
     expect(await screen.findByText(/阿明 已於 .* 回報完工/)).toBeInTheDocument()
     expect(screen.getByText('管線已試壓')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '無法如期進場' })).toBeNull()
@@ -615,14 +620,15 @@ describe('SharePage', () => {
     )
     renderShare()
 
-    const checklist = await screen.findByRole('group', { name: '施工項目做完了嗎？' })
+    fireEvent.click(await screen.findByRole('button', { name: '做完了，回報完工' }))
+    const checklist = screen.getByRole('group', { name: '施工項目做完了嗎？' })
     const boxes = within(checklist).getAllByRole('checkbox')
     expect(boxes).toHaveLength(3)
     expect(within(checklist).queryByText('取消陽台插座')).toBeNull()
     boxes.forEach((box) => expect(box).toBeChecked())
     fireEvent.click(within(checklist).getByLabelText('廚房加迴路（變更單 #2）'))
     fireEvent.click(within(checklist).getByLabelText('浴室排水'))
-    fireEvent.click(screen.getByRole('button', { name: '回報完工' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
 
     const report = await screen.findByRole('region', { name: '完工回報' })
     expect(report).toHaveTextContent('完工回報：2 項未完成浴室排水廚房加迴路（變更單 #2）')
@@ -893,14 +899,16 @@ describe('SharePage', () => {
     renderShare()
 
     expect(await screen.findByText('驗收缺失改善')).toBeInTheDocument()
-    expect(screen.getByText('還有 1 項要麻煩改善。', { exact: false })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '已改善' }))
+    expect(screen.getByRole('heading', { name: '要改善的缺失（1 項）' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '改好了，回報' }))
     const form = screen.getByRole('form', { name: '回報已改善' })
     fireEvent.change(within(form).getByLabelText('說明（選填）'), { target: { value: ' 鉸鏈調好了 ' } })
     fireEvent.click(within(form).getByRole('button', { name: '送出改善回報' }))
 
     expect(await screen.findByText('已回報，待設計師確認')).toBeInTheDocument()
     expect(screen.getByText(/阿明 於 .* 回報已改善：鉸鏈調好了/)).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: '回報已改善' })).toBeNull()
+    expect(screen.getByRole('button', { name: '重新回報' })).toBeInTheDocument()
     expect(posted).toEqual([{ url: '/api/share/abc/punch-items/4/fix', body: { name: '阿明', note: '鉸鏈調好了', photoIds: [] } }])
   })
 

@@ -78,7 +78,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
   return (
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label="無法如期進場">
       <h2>無法如期進場</h2>
-      <p className="hint">填好可以進場的日期和原因，設計師會在系統裡看到，不用另外打電話。</p>
+      <p className="hint">填好可以來的日期和原因，設計師會收到，不用另外打電話。</p>
       <div className="grid-2">
         <label className="field">
           <span>可以進場的日期</span>

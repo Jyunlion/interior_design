@@ -3074,6 +3074,138 @@ html {
   color: var(--muted);
 }
 
+.button--large {
+  min-height: 56px;
+  font-size: 1.125rem;
+}
+
+.notice--done {
+  background: var(--ok-soft);
+}
+
+.share-page--crew .hint {
+  font-size: 0.9375rem;
+}
+
+.share-page--crew .notice,
+.share-page--crew .crew-work__item,
+.share-page--crew .group__item {
+  font-size: 1rem;
+}
+
+.share-page--crew .badge {
+  font-size: 0.8125rem;
+}
+
+.crew-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+}
+
+.crew-hero__trade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.crew-hero__dates {
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.crew-note h2,
+.share-page--crew .site-rules h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.share-fold {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.share-fold > .notice {
+  margin-top: 10px;
+}
+
+.share-fold__summary {
+  gap: 8px;
+  min-height: 52px;
+  list-style: none;
+}
+
+.share-fold__summary::-webkit-details-marker {
+  display: none;
+}
+
+.share-fold__summary::after {
+  content: "▾";
+  color: var(--primary);
+  font-size: 1.25rem;
+  transition: transform 0.15s;
+}
+
+.share-fold__details[open] > .share-fold__summary::after {
+  transform: rotate(180deg);
+}
+
+.share-fold__title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.share-fold__meta {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.9375rem;
+}
+
+.share-fold__body {
+  padding-bottom: 12px;
+}
+
+.crew-work__item--cancelled {
+  color: var(--muted);
+}
+
+.statement-totals {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+}
+
+.statement-totals dt {
+  font-size: 0.9375rem;
+}
+
+.statement-totals dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.statement-totals__unpaid dd {
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
 .peer-facts {
   display: grid;
   grid-template-columns: auto 1fr;

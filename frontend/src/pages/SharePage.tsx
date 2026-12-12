@@ -36,6 +36,13 @@ const kindLabels: Record<ShareView['kind'], string> = {
   peer: '案件資料（同業唯讀）',
 }
 
+function printWithFoldsOpen() {
+  document.querySelectorAll('details').forEach((details) => {
+    details.open = true
+  })
+  window.print()
+}
+
 function SharePage() {
   const token = useParams().token ?? ''
   const [view, setView] = useState<ShareView | CrewStatementShare | null>(null)
@@ -61,7 +68,7 @@ function SharePage() {
 
   if (view.kind === 'crew_statement') {
     return (
-      <main className="page share-page">
+      <main className="page share-page share-page--crew">
         <header className="doc-header">
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
@@ -69,10 +76,11 @@ function SharePage() {
           </p>
           <h1>{view.statement.crewName}</h1>
         </header>
-        <CrewStatementView statement={view.statement} />
-        <CrewStatementReply token={token} view={view} onUpdated={setView} />
+        <CrewStatementView statement={view.statement}>
+          <CrewStatementReply token={token} view={view} onUpdated={setView} />
+        </CrewStatementView>
         {view.studio && <StudioFooter studio={view.studio} />}
-        <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
+        <button type="button" className="button button--quiet no-print" onClick={printWithFoldsOpen}>
           列印／存成 PDF
         </button>
       </main>
@@ -81,14 +89,14 @@ function SharePage() {
 
   return (
     <SignerNameContext.Provider value={memory}>
-      <main className="page share-page">
+      <main className={`page share-page${view.kind === 'crew' || view.kind === 'punch' ? ' share-page--crew' : ''}`}>
         <header className="doc-header">
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
             {view.kind === 'payment' && view.payment?.status === 'paid' ? '收款收據' : kindLabels[view.kind]}
           </p>
           <h1>{view.case.name}</h1>
-          {view.case.address && <p className="muted">{view.case.address}</p>}
+          {view.case.address && <p className="muted doc-header__address">{view.case.address}</p>}
           {(view.kind === 'quote' || view.kind === 'progress') && planRange(view.case.startOn, view.case.finishOn) && (
             <p className="muted">{planRange(view.case.startOn, view.case.finishOn)}</p>
           )}
@@ -112,7 +120,7 @@ function SharePage() {
           <SettlementView token={token} record={view.settlement} studio={view.studio} onUpdated={setView} />
         )}
         {view.studio && <StudioFooter studio={view.studio} />}
-        <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
+        <button type="button" className="button button--quiet no-print" onClick={printWithFoldsOpen}>
           列印／存成 PDF
         </button>
       </main>
