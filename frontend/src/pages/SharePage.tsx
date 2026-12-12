@@ -16,6 +16,7 @@ import QuoteView from '../components/share/QuoteView.tsx'
 import SelectionsView from '../components/share/SelectionsView.tsx'
 import SettlementView from '../components/share/SettlementView.tsx'
 import PunchView from '../components/share/PunchView.tsx'
+import PeerView from '../components/share/PeerView.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { planRange } from '../lib/plannedDates.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
@@ -32,6 +33,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   crew: '進場通知',
   settlement: '完工結算單',
   punch: '驗收缺失改善',
+  peer: '案件資料（同業唯讀）',
 }
 
 function SharePage() {
@@ -104,6 +106,7 @@ function SharePage() {
         {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
         {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} onUpdated={setView} />}
         {view.kind === 'punch' && view.punch && <PunchView token={token} punch={view.punch} address={view.case.address} onUpdated={setView} />}
+        {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}
         {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} onUpdated={setView} />}
         {view.kind === 'settlement' && view.settlement && (
           <SettlementView token={token} record={view.settlement} studio={view.studio} onUpdated={setView} />

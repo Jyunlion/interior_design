@@ -137,6 +137,8 @@ func documentVisible(kind store.ShareKind, document store.CaseDocument) bool {
 		return document.ClientVisible
 	case store.ShareCrew:
 		return document.Category == store.DocumentDrawing
+	case store.SharePeer:
+		return true
 	default:
 		return false
 	}
