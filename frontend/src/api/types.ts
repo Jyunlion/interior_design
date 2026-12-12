@@ -426,7 +426,22 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer'
+
+export type PeerCase = {
+  case: Case
+  quotes: Quote[]
+  changeOrders: ChangeOrder[]
+  payments: PaymentMilestone[]
+  designFees: PaymentMilestone[]
+  siteLogs: SiteLog[]
+  selections: Selection[]
+  expenses: Expense[]
+  punchItems: PunchItem[]
+  schedule: CrewAssignment[]
+  documents: CaseDocument[]
+  meetings: MeetingNote[]
+}
 
 export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement'
 
@@ -452,6 +467,7 @@ export type CaseClientTodo = ClientTodo & {
 
 export type ShareView = {
   kind: ShareKind
+  peer?: PeerCase
   case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string }
   quote?: Quote
   changeOrder?: ChangeOrder

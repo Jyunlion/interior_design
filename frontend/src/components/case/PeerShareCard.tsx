@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react'
+import { api, errorMessage } from '../../api/client.ts'
+import { peerShareMessage } from '../../lib/peer.ts'
+import { shareUrl } from '../../lib/share.ts'
+import ErrorText from '../ErrorText.tsx'
+import ShareActions from '../ShareActions.tsx'
+
+function PeerShareCard({ caseId, caseName }: { caseId: number; caseName: string }) {
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api
+      .getPeerLink(caseId)
+      .then((link) => setToken(link.token))
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseId])
+
+  async function run(action: () => Promise<{ token: string }>) {
+    setBusy(true)
+    setError('')
+    try {
+      setToken((await action()).token)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="stack peer-share">
+      <h2>分享給其他設計師</h2>
+      <p className="hint">產生唯讀連結給同事或合作設計師，對方不用登入就能看到這個案件的報價（含成本）、變更單、收支、排程、日誌與照片，但無法修改任何資料。請勿傳給業主。</p>
+      <ErrorText message={error} />
+      {token ? (
+        <>
+          <ShareActions
+            token={token}
+            message={peerShareMessage(caseName, shareUrl(token))}
+            title="唯讀連結已產生，傳給同業"
+            previewLabel="預覽同業畫面"
+            onRevoke={busy ? undefined : () => run(() => api.revokePeerLink(caseId))}
+          />
+          <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => run(() => api.renewPeerLink(caseId))}>
+            重新產生連結（舊連結立即失效）
+          </button>
+        </>
+      ) : (
+        <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => run(() => api.createPeerLink(caseId))}>
+          產生同業唯讀連結
+        </button>
+      )}
+    </section>
+  )
+}
+
+export default PeerShareCard

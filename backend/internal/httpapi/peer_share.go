@@ -1,0 +1,114 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type peerView struct {
+	Case store.CaseWithSummary `json:"case"`
+	store.CaseRecords
+}
+
+func (a *api) registerPeerShare(mux *http.ServeMux) {
+	routes := map[string]http.HandlerFunc{
+		"GET /api/cases/{id}/peer-link":        a.getPeerLink,
+		"POST /api/cases/{id}/peer-link":       a.createPeerLink,
+		"POST /api/cases/{id}/peer-link/renew": a.renewPeerLink,
+		"DELETE /api/cases/{id}/peer-link":     a.revokePeerLink,
+	}
+	for pattern, handler := range routes {
+		mux.HandleFunc(pattern, a.requireDesigner(handler))
+	}
+}
+
+func (a *api) peerCaseID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return 0, false
+	}
+	if _, err := a.store.GetCase(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return 0, false
+	}
+	return id, true
+}
+
+func (a *api) getPeerLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := a.peerCaseID(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, shareLinkResponse{Token: a.store.PeerShareToken(r.Context(), id)})
+}
+
+func (a *api) createPeerLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := a.peerCaseID(w, r)
+	if !ok {
+		return
+	}
+	token, err := a.store.EnsureShareLink(r.Context(), id, store.SharePeer, id)
+	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
+}
+
+func (a *api) renewPeerLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := a.peerCaseID(w, r)
+	if !ok {
+		return
+	}
+	token, err := a.store.RenewPeerShareLink(r.Context(), id)
+	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
+}
+
+func (a *api) revokePeerLink(w http.ResponseWriter, r *http.Request) {
+	id, ok := a.peerCaseID(w, r)
+	if !ok {
+		return
+	}
+	respond(w, http.StatusOK, shareLinkResponse{}, a.store.RevokePeerShareLink(r.Context(), id))
+}
+
+func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage, error) {
+	export, err := a.buildCaseExport(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	records := export.CaseRecords
+	records.Signatures = []store.Signature{}
+	raw, err := json.Marshal(peerView{Case: export.Case, CaseRecords: records})
+	if err != nil {
+		return nil, err
+	}
+	var decoded any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return nil, err
+	}
+	return json.Marshal(withoutLinkTokens(decoded))
+}
+
+func withoutLinkTokens(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		for key, nested := range typed {
+			if strings.HasSuffix(strings.ToLower(key), "token") {
+				delete(typed, key)
+				continue
+			}
+			typed[key] = withoutLinkTokens(nested)
+		}
+	case []any:
+		for index, nested := range typed {
+			typed[index] = withoutLinkTokens(nested)
+		}
+	}
+	return value
+}
+
+func (a *api) peerLink(r *http.Request) bool {
+	link, err := a.store.ResolveShareLink(r.Context(), r.PathValue("token"))
+	return err == nil && link.Kind == store.SharePeer
+}

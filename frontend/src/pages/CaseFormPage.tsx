@@ -4,6 +4,7 @@ import { api, caseExportUrl, casePhotosUrl, errorMessage } from '../api/client.t
 import type { Case, CaseInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
+import PeerShareCard from '../components/case/PeerShareCard.tsx'
 import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -265,6 +266,7 @@ function CaseFormPage() {
           <p className="hint">施工日誌、變更單、驗收缺失與選材的照片，依類別分資料夾、日誌照片以日期命名，完工可以整包交給業主。支出收據不會放進去。</p>
         </section>
       )}
+      {existing && <PeerShareCard caseId={existing.id} caseName={existing.name} />}
       {existing && (
         <CaseLifecycle
           caseData={existing}

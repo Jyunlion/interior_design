@@ -74,6 +74,10 @@ func (l *writeLimiter) sweep(now time.Time) {
 
 func (a *api) limitShareWrite(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if a.peerLink(r) {
+			writeError(w, http.StatusForbidden, "read_only_link", "這是唯讀分享連結，無法修改資料")
+			return
+		}
 		allowed, wait := a.shareWrites.allow(
 			limitKey{name: "ip:" + clientIP(r), rule: shareWritesPerIP},
 			limitKey{name: "link:" + r.PathValue("token"), rule: shareWritesPerLink},
