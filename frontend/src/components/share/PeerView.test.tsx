@@ -1,0 +1,64 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { Case, PeerCase, Quote } from '../../api/types.ts'
+import PeerView from './PeerView.tsx'
+
+const caseData = {
+  id: 7,
+  name: '林宅',
+  clientName: '林小姐',
+  clientPhone: '0912000111',
+  address: '台北市',
+  areaPing: 30,
+  notes: '',
+  siteRules: '',
+  startOn: '',
+  finishOn: '',
+  summary: { contractTotal: 1000000, paidTotal: 300000 },
+} as unknown as Case
+
+const quote = {
+  id: 1,
+  version: 2,
+  status: 'confirmed',
+  discount: 0,
+  total: 1000000,
+  items: [
+    { trade: '水電', name: '全室配線', unit: '式', quantityMilli: 1000, unitPrice: 400000, unitCost: 300000, brandModel: '', note: '', amount: 400000 },
+    { trade: '木作', name: '系統櫃', unit: '式', quantityMilli: 1000, unitPrice: 600000, brandModel: '', note: '', amount: 600000 },
+  ],
+} as unknown as Quote
+
+const peer: PeerCase = {
+  case: caseData,
+  quotes: [quote],
+  changeOrders: [],
+  payments: [],
+  designFees: [],
+  siteLogs: [{ id: 3, caseId: 7, logDate: '2026-12-05', summary: '水電配管完成', concealedWork: true, photoIds: [9], createdAt: '' }],
+  selections: [],
+  expenses: [
+    { id: 4, caseId: 7, advanceId: null, createdAt: '', spentOn: '2026-12-02', payee: '冠軍建材', trade: '泥作', amount: 380000, note: '', paid: true, paidOn: '', photoIds: [11], reimbursable: false },
+  ],
+  punchItems: [],
+  schedule: [],
+  documents: [],
+  meetings: [],
+}
+
+describe('PeerView', () => {
+  it('shows costs, money and photos read-only without any edit control', () => {
+    render(<PeerView token="peer-token" peer={peer} />)
+
+    expect(screen.getByText(/唯讀檢視/)).toBeInTheDocument()
+    expect(screen.getByText('林小姐・0912000111')).toBeInTheDocument()
+    expect(screen.getByText('毛利（62%）')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('報價單（1）'))
+    expect(screen.getByText(/估計成本/)).toHaveTextContent('估計成本 NT$ 300,000・毛利 NT$ 700,000（1 項未填成本）')
+    expect(screen.getByRole('img', { name: '冠軍建材 收據' })).toHaveAttribute('src', '/api/share/peer-token/photos/11?size=thumb')
+    expect(screen.getByRole('img', { name: '2026-12-05 施工照片' })).toBeInTheDocument()
+    expect(screen.queryByText('工程請款（0）')).not.toBeInTheDocument()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+  })
+})

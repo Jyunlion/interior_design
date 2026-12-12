@@ -3073,3 +3073,34 @@ html {
   font-weight: 400;
   color: var(--muted);
 }
+
+.peer-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.peer-facts dt {
+  color: var(--muted);
+}
+
+.peer-facts dd {
+  margin: 0;
+}
+
+.peer-section {
+  border-top: 1px solid var(--rule);
+}
+
+.peer-doc + .peer-doc {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--rule);
+}
+
+.peer-share {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}

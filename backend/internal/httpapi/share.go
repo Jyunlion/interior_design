@@ -94,6 +94,7 @@ type shareView struct {
 	Crew        *shareCrew              `json:"crew,omitempty"`
 	Settlement  *store.SettlementRecord `json:"settlement,omitempty"`
 	Punch       *sharePunch             `json:"punch,omitempty"`
+	Peer        json.RawMessage         `json:"peer,omitempty"`
 }
 
 type shareCrew struct {
@@ -286,6 +287,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.SharePunch:
 		view.Case.ClientName = ""
 		view.Punch, err = a.buildPunch(ctx, link)
+		return view, err
+	case store.SharePeer:
+		view.Peer, err = a.buildPeerView(ctx, link.CaseID)
 		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
@@ -568,6 +572,9 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 func photoVisible(link store.ShareLink, photo store.Photo) bool {
+	if link.Kind == store.SharePeer {
+		return photo.CaseID == link.CaseID
+	}
 	if photo.CaseID != link.CaseID || photo.ExpenseID != nil {
 		return false
 	}

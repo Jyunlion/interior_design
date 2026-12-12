@@ -21,6 +21,7 @@ const (
 	ShareCrew        ShareKind = "crew"
 	ShareSettlement  ShareKind = "settlement"
 	SharePunch       ShareKind = "punch"
+	SharePeer        ShareKind = "peer"
 
 	ShareCrewStatement ShareKind = "crew_statement"
 )
