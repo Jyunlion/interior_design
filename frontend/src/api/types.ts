@@ -762,6 +762,7 @@ export type CrewContactDetail = {
   statementOpens: CrewStatementOpens
   latestStatementReply: CrewStatementReply | null
   scheduleToken: string
+  scheduleLastOpenedAt: string | null
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
@@ -1297,6 +1298,7 @@ export type CrewStatementShare = {
 }
 
 export type CrewScheduleVisit = {
+  id: number
   trade: string
   caseName: string
   address: string

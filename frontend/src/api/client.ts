@@ -493,6 +493,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
   submitClientRequest: (token: string, input: ClientRequestInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
+  confirmCrewScheduleVisit: (token: string, visitId: number, name: string) =>
+    request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/confirm`, { name }),
   replyCrewStatement: (token: string, input: CrewStatementReplyInput) =>
     request<CrewStatementShare>('POST', `/share/${encodeURIComponent(token)}/statement-reply`, crewStatementReplyInput(input)),
   uploadTransferPhoto: (token: string, file: File) => {

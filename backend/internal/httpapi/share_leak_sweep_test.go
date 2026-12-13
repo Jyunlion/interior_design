@@ -104,6 +104,8 @@ type leakSweepSeed struct {
 	crewBPhoto    int64
 	internalDoc   int64
 	appointmentID int64
+	crewAVisit    int64
+	crewBVisit    int64
 }
 
 func (seed *leakSweepSeed) link(kind store.ShareKind, token string) {
@@ -195,6 +197,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewA.ID), nil, http.StatusOK, &linkA)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewB.ID), nil, http.StatusOK, &linkB)
 	seed.link(store.ShareCrew, linkA.Token)
+	seed.crewAVisit, seed.crewBVisit = crewA.ID, crewB.ID
 	seed.tokens[linkB.Token] = store.ShareCrew
 	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/crew-requests", map[string]any{"name": "甲師傅", "item": value(canaryCrewARequest), "quantity": "3 支"}, http.StatusCreated, nil)
 	var crewBPhoto store.Photo
@@ -295,6 +298,11 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 		fetch(base+"/calendar.ics", http.StatusOK)
 	case store.ShareCrewSchedule:
 		fetch(base+"/schedule.ics", http.StatusOK)
+		client.do(http.MethodPost, fmt.Sprintf("%s/visits/%d/confirm", base, seed.crewBVisit), map[string]string{"name": "甲師傅"}, http.StatusNotFound, nil)
+		confirmPath := fmt.Sprintf("%s/visits/%d/confirm", base, seed.crewAVisit)
+		var confirmed json.RawMessage
+		client.do(http.MethodPost, confirmPath, map[string]string{"name": "甲師傅"}, http.StatusOK, &confirmed)
+		bodies[confirmPath] = string(confirmed)
 	case store.ShareProgress:
 		fetch(fmt.Sprintf("%s/appointments/%d/calendar.ics", base, seed.appointmentID), http.StatusOK)
 	}

@@ -91,7 +91,8 @@ type CrewContactDetail struct {
 	StatementOpens       CrewStatementOpens  `json:"statementOpens"`
 	LatestStatementReply *CrewStatementReply `json:"latestStatementReply"`
 
-	ScheduleToken string `json:"scheduleToken"`
+	ScheduleToken        string     `json:"scheduleToken"`
+	ScheduleLastOpenedAt *time.Time `json:"scheduleLastOpenedAt"`
 }
 
 type CrewImportResult struct {
@@ -398,6 +399,9 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		return CrewContactDetail{}, err
 	}
 	if detail.ScheduleToken, err = s.CrewScheduleToken(ctx, id); err != nil {
+		return CrewContactDetail{}, err
+	}
+	if detail.ScheduleLastOpenedAt, err = s.CrewScheduleLastOpened(ctx, id); err != nil {
 		return CrewContactDetail{}, err
 	}
 	return detail, nil

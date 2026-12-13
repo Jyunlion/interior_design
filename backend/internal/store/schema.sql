@@ -734,3 +734,5 @@ FROM (
 ) g, payment_milestones m
 WHERE r.batch_id IS NULL AND m.id = r.milestone_id AND m.case_id = g.case_id AND r.reported_at = g.reported_at
   AND r.reported_by = g.reported_by AND r.transferred_on = g.transferred_on AND r.account_last5 = g.account_last5 AND r.note = g.note;
+
+ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS schedule_last_opened_at TEXT;
