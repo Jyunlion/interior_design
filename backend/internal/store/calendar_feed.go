@@ -18,6 +18,7 @@ type CalendarFeedEntries struct {
 	Appointments []Appointment
 
 	BillingReady []BillingReadyMilestone
+	Deposits     []DepositDue
 }
 
 func (s *Store) CalendarFeedToken(ctx context.Context) (string, error) {
@@ -78,6 +79,9 @@ func (s *Store) CalendarFeedEntries(ctx context.Context, from, to string) (Calen
 		return CalendarFeedEntries{}, err
 	}
 	if entries.BillingReady, err = s.listBillingReady(ctx); err != nil {
+		return CalendarFeedEntries{}, err
+	}
+	if entries.Deposits, err = s.listDepositsDue(ctx, true); err != nil {
 		return CalendarFeedEntries{}, err
 	}
 	entries.Todos, err = s.queryTodos(ctx, `c.archived_at IS NULL AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on >= ? AND t.due_on <= ?`, from, to)

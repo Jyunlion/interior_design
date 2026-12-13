@@ -88,6 +88,8 @@ import { paymentInput } from './inputs.ts'
 import type { PaymentInput } from './types.ts'
 import { paymentRecordDeleteInput, paymentRecordUpdateInput } from './inputs.ts'
 import { markExpensesPaidInput } from './inputs.ts'
+import { depositInput, depositRefundInput } from './inputs.ts'
+import type { Deposit, DepositInput, DepositRefundInput } from './types.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
 import { appointmentInput } from './inputs.ts'
@@ -312,6 +314,12 @@ export const api = {
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
   deleteExpense: (id: number) => request<void>('DELETE', `/expenses/${id}`),
   markExpensesPaid: (input: MarkExpensesPaidInput) => request<{ updated: number }>('POST', '/expenses/paid', markExpensesPaidInput(input)),
+  listDeposits: (caseId: number) => request<Deposit[]>('GET', `/cases/${caseId}/deposits`),
+  createDeposit: (caseId: number, input: DepositInput) => request<Deposit>('POST', `/cases/${caseId}/deposits`, depositInput(input)),
+  updateDeposit: (id: number, input: DepositInput) => request<Deposit>('PUT', `/deposits/${id}`, depositInput(input)),
+  deleteDeposit: (id: number) => request<void>('DELETE', `/deposits/${id}`),
+  refundDeposit: (id: number, input: DepositRefundInput) => request<Deposit>('POST', `/deposits/${id}/refund`, depositRefundInput(input)),
+  undoDepositRefund: (id: number) => request<Deposit>('DELETE', `/deposits/${id}/refund`),
   listSelections: (caseId: number) => request<Selection[]>('GET', `/cases/${caseId}/selections`),
   createSelection: (caseId: number, input: SelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, selectionInput(input)),
   updateSelection: (id: number, input: SelectionInput) => request<Selection>('PUT', `/selections/${id}`, selectionInput(input)),

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, DepositDue, ReceivablesOverview } from '../api/types.ts'
+import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -208,6 +209,42 @@ function BillingReadySection({ ready }: { ready: BillingReadyMilestone[] }) {
   )
 }
 
+function DepositsDueSection({ total, deposits }: { total: number; deposits: DepositDue[] }) {
+  return (
+    <section className="stack" aria-label="押金待退">
+      <h2 className="section-title">
+        押金待退 <Money amount={total} /> <span className="muted">管委會、房東押金，完工後記得拿回來</span>
+      </h2>
+      <ul className="group">
+        {deposits.map((d) => (
+          <li key={d.depositId}>
+            <Link className="group__link" to={`/cases/${d.caseId}?tab=deposits`}>
+              <span className="group__main">
+                <span className="group__title">
+                  {d.caseName}・{d.payee}
+                  {d.overdue && (
+                    <>
+                      {' '}
+                      <span className="badge badge--overdue">到期未退</span>
+                    </>
+                  )}
+                </span>
+                <span className="muted">
+                  {formatPlanDay(d.paidOn)} 付{d.expectedRefundOn ? `，預計 ${formatPlanDay(d.expectedRefundOn)} 退` : '，未填預計退還日'}
+                </span>
+              </span>
+              <Money amount={d.amount} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function ReceivablesPage() {
   const [overview, setOverview] = useState<ReceivablesOverview | null>(null)
   const [cases, setCases] = useState<Case[]>([])
@@ -308,6 +345,7 @@ function ReceivablesPage() {
               </ul>
             </section>
           )}
+          {(overview.deposits ?? []).length > 0 && <DepositsDueSection total={overview.depositsOutstanding ?? 0} deposits={overview.deposits ?? []} />}
           {(overview.unbilledAdvances ?? []).length > 0 && (
             <section className="stack" aria-label="代墊款還沒請">
               <h2 className="section-title">

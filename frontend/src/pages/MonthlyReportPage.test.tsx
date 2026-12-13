@@ -137,6 +137,31 @@ describe('MonthlyReportPage', () => {
     expect(within(screen.getByLabelText('支出明細')).getByText('代墊（向業主請款）')).toBeInTheDocument()
   })
 
+  it('lists deposits apart from income and expenses', async () => {
+    const withDeposits: MonthlyReport = {
+      ...report,
+      depositsPaid: 30000,
+      depositsRefunded: 4200,
+      depositMoves: [
+        { depositId: 1, caseId: 1, caseName: '王宅', payee: '管委會', on: '2026-11-03', amount: 30000, refund: false, withheld: 0, note: '' },
+        { depositId: 2, caseId: 1, caseName: '王宅', payee: '房東', on: '2026-11-20', amount: 4200, refund: true, withheld: 800, note: '' },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withDeposits), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    const section = await screen.findByRole('region', { name: '押金' })
+    expect(within(section).getByRole('heading')).toHaveTextContent('不算收支：付出 NT$ 30,000、退回 NT$ 4,200')
+    const rows = within(section).getAllByRole('row').map((row) => row.textContent)
+    expect(rows).toEqual(['日期案件・對象金額', '11/3王宅・管委會付出押金-30,000', '11/20王宅・房東退回押金，被扣 NT$ 8004,200'])
+  })
+
+  it('omits the deposit section when no deposit moved', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    expect(await screen.findByRole('heading', { name: '2026 年 11 月 收支月報' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '押金' })).toBeNull()
+  })
+
   it('defaults to the current Taipei month and switches months in the URL', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-30T16:30:00Z'))

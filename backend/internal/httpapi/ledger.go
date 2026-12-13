@@ -36,7 +36,7 @@ func (a *api) exportLedger(w http.ResponseWriter, r *http.Request) {
 }
 
 func ledgerRow(entry store.LedgerEntry) []string {
-	kind, status := "收入", "已收"
+	kind, status, note := "收入", "已收", entry.Note
 	if entry.Advance {
 		kind = "代墊款收回"
 	}
@@ -49,6 +49,15 @@ func ledgerRow(entry store.LedgerEntry) []string {
 			status = "未付"
 		}
 	}
+	switch entry.Kind {
+	case store.LedgerDepositPaid:
+		kind, status = "押金支付", "已付"
+	case store.LedgerDepositRefund:
+		kind, status = "押金退還", "已退"
+		if entry.Withheld > 0 {
+			note = strings.TrimSpace("被扣 " + strconv.FormatInt(entry.Withheld, 10) + " 元 " + note)
+		}
+	}
 	return []string{
 		entry.Date,
 		kind,
@@ -58,7 +67,7 @@ func ledgerRow(entry store.LedgerEntry) []string {
 		spreadsheetSafe(entry.Trade),
 		strconv.FormatInt(entry.Amount, 10),
 		status,
-		spreadsheetSafe(strings.ReplaceAll(entry.Note, "\r\n", "\n")),
+		spreadsheetSafe(strings.ReplaceAll(note, "\r\n", "\n")),
 		spreadsheetSafe(entry.ReceiptNo),
 		entry.PaidOn,
 		paymentMethodLabels[entry.Method],

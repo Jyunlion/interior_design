@@ -77,6 +77,10 @@ type MonthlyReport struct {
 	Retention      []RetentionReceivable `json:"retention"`
 
 	ReceivedByMethod []MethodTotal `json:"receivedByMethod"`
+
+	DepositsPaid     int64         `json:"depositsPaid"`
+	DepositsRefunded int64         `json:"depositsRefunded"`
+	DepositMoves     []DepositMove `json:"depositMoves"`
 }
 
 func CurrentReportMonth(now time.Time) string {
@@ -124,6 +128,9 @@ func (s *Store) MonthlyReport(ctx context.Context, month string) (MonthlyReport,
 	if report.Retention, err = s.retentionDueAsOf(ctx, asOf); err != nil {
 		return MonthlyReport{}, err
 	}
+	if report.DepositMoves, err = s.listDepositMoves(ctx, report.From, end.Format(time.DateOnly)); err != nil {
+		return MonthlyReport{}, err
+	}
 	report.summarize()
 	return report, nil
 }
@@ -167,6 +174,13 @@ func (r *MonthlyReport) summarize() {
 		payees[key].Count++
 	}
 	r.Net = r.Received - r.Spent
+	for _, m := range r.DepositMoves {
+		if m.Refund {
+			r.DepositsRefunded += m.Amount
+		} else {
+			r.DepositsPaid += m.Amount
+		}
+	}
 	r.ReceivedByMethod = totalsByMethod(methods, amounts)
 	for _, p := range payees {
 		r.Payees = append(r.Payees, *p)

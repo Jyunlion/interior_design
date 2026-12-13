@@ -63,6 +63,8 @@ export type CaseSummary = {
   clientTodos?: number
   overdueClientTodos?: number
   openClientRequests?: number
+  depositsOutstanding?: number
+  overdueDeposits?: number
   openCrewRequests?: number
 }
 
@@ -848,6 +850,8 @@ export type ReceivablesOverview = {
   recentlyPaid: Payable[]
   unbilledAdvances?: AdvanceDue[]
   billingReady?: BillingReadyMilestone[]
+  depositsOutstanding?: number
+  deposits?: DepositDue[]
 }
 
 export type BillingReadyMilestone = {
@@ -988,6 +992,9 @@ export type MonthlyReport = {
   receivables: Receivable[]
   retention: RetentionReceivable[]
   receivedByMethod?: MethodTotal[]
+  depositsPaid?: number
+  depositsRefunded?: number
+  depositMoves?: DepositMove[]
 }
 
 export type WarrantyItemInput = {
@@ -1122,7 +1129,7 @@ export type SearchResults = {
   groups: SearchGroup[]
 }
 
-export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'billing_ready' | 'payable' | 'crew'
+export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'billing_ready' | 'payable' | 'crew' | 'deposit'
 
 export type CashFlowItem = {
   on: string
@@ -1285,6 +1292,41 @@ export type CrewStatementOpens = {
 
 export type MarkExpensesPaidInput = { ids: number[]; paidOn: string }
 
+export type DepositInput = { payee: string; amount: number; paidOn: string; expectedRefundOn: string; note: string }
+
+export type DepositRefundInput = { refundedOn: string; refundedAmount: number }
+
+export type Deposit = DepositInput & {
+  id: number
+  caseId: number
+  refundedOn: string
+  refundedAmount: number
+  overdue: boolean
+  createdAt: string
+}
+
+export type DepositDue = {
+  depositId: number
+  caseId: number
+  caseName: string
+  payee: string
+  amount: number
+  paidOn: string
+  expectedRefundOn: string
+  overdue: boolean
+}
+
+export type DepositMove = {
+  depositId: number
+  caseId: number
+  caseName: string
+  payee: string
+  on: string
+  amount: number
+  refund: boolean
+  withheld: number
+  note: string
+}
 export type AppointmentInput = {
   startsOn: string
   startsAt: string

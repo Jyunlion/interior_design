@@ -16,6 +16,7 @@ describe('resolveCaseTab', () => {
 
   it('opens expenses inside the money tab', () => {
     expect(resolveCaseTab('expenses')).toEqual({ tab: 'payments', siteView: 'logs', moneyView: 'expenses', changeView: 'changes' })
+    expect(resolveCaseTab('deposits')).toEqual({ tab: 'payments', siteView: 'logs', moneyView: 'deposits', changeView: 'changes' })
     expect(resolveCaseTab('payments').moneyView).toBe('payments')
   })
 

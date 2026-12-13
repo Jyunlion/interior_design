@@ -1,0 +1,81 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Case, Deposit } from '../../api/types.ts'
+import DepositsTab from './DepositsTab.tsx'
+
+const caseData = { id: 7, name: '王宅' } as Case
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+describe('DepositsTab', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('records a deposit to the building committee and marks a partial refund', async () => {
+    let deposits: Deposit[] = []
+    const requests: { method: string; url: string; body?: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        const url = String(input)
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        requests.push({ method, url, body })
+        if (method === 'POST' && url.endsWith('/deposits')) {
+          const created: Deposit = { ...body, id: 1, caseId: 7, refundedOn: '', refundedAmount: 0, overdue: false, createdAt: '' }
+          deposits = [created]
+          return Promise.resolve(jsonResponse(created, 201))
+        }
+        if (method === 'POST' && url.endsWith('/refund')) {
+          deposits = deposits.map((d) => ({ ...d, ...body }))
+          return Promise.resolve(jsonResponse(deposits[0]))
+        }
+        return Promise.resolve(jsonResponse(deposits))
+      }),
+    )
+    const onChanged = vi.fn()
+    render(<DepositsTab caseData={caseData} onChanged={onChanged} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '記一筆押金' }))
+    expect(screen.getByRole('button', { name: '管委會' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '30,000' } })
+    fireEvent.change(screen.getByLabelText('付款日'), { target: { value: '2026-11-20' } })
+    fireEvent.change(screen.getByLabelText(/預計退還日/), { target: { value: '2026-11-01' } })
+    expect(screen.getByText('預計退還日不能早於付款日')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '儲存' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/預計退還日/), { target: { value: '2027-01-31' } })
+    fireEvent.change(screen.getByLabelText('備註（選填）'), { target: { value: '裝修保證金' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+
+    await screen.findByRole('button', { name: '標記已退' })
+    expect(requests.find((r) => r.method === 'POST' && r.url.endsWith('/deposits'))?.body).toEqual({
+      payee: '管委會',
+      amount: 30000,
+      paidOn: '2026-11-20',
+      expectedRefundOn: '2027-01-31',
+      note: '裝修保證金',
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '標記已退' }))
+    fireEvent.change(screen.getByLabelText('退還日'), { target: { value: '2026-11-30' } })
+    fireEvent.change(screen.getByLabelText('實退金額（NT$）'), { target: { value: '28000' } })
+    expect(screen.getByText(/少退/)).toHaveTextContent('2,000')
+    fireEvent.click(screen.getByRole('button', { name: '確定已退' }))
+
+    expect(await screen.findByText(/被扣/)).toHaveTextContent('2,000')
+    expect(requests.find((r) => r.url.endsWith('/refund'))?.body).toEqual({ refundedOn: '2026-11-30', refundedAmount: 28000 })
+    expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('lets the designer type another payee', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    render(<DepositsTab caseData={caseData} onChanged={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: '記一筆押金' }))
+    fireEvent.click(screen.getByRole('button', { name: '其他' }))
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '5000' } })
+    expect(screen.getByRole('button', { name: '儲存' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('對象名稱'), { target: { value: '停車場' } })
+    expect(screen.getByRole('button', { name: '儲存' })).toBeEnabled()
+  })
+})

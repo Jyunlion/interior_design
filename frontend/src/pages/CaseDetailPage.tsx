@@ -6,6 +6,7 @@ import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import DocumentsTab from '../components/case/DocumentsTab.tsx'
 import MeetingsTab from '../components/case/MeetingsTab.tsx'
 import ExpensesTab from '../components/case/ExpensesTab.tsx'
+import DepositsTab from '../components/case/DepositsTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
@@ -49,6 +50,9 @@ function tabDot(caseData: Case, key: CaseTabKey): string | null {
   }
   if (key === 'payments' && caseData.summary.overduePaymentsCount > 0) {
     return 'tabs__dot tabs__dot--danger'
+  }
+  if (key === 'payments' && (caseData.summary.overdueDeposits ?? 0) > 0) {
+    return 'tabs__dot'
   }
   if (key === 'punch' && caseData.summary.openPunchItems > 0) {
     return 'tabs__dot'
@@ -238,12 +242,13 @@ function CaseDetailPage() {
                   onClick={() => showTab(v.key)}
                 >
                   {v.label}
+                  {v.key === 'deposits' && (caseData.summary.overdueDeposits ?? 0) > 0 && <span className="tabs__dot" aria-label="有到期未退的押金" />}
                 </button>
               ))}
             </div>
-            {moneyView === 'payments' ? <PaymentsTab caseData={caseData} onChanged={reload} /> : (
-              <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />
-            )}
+            {moneyView === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
+            {moneyView === 'expenses' && <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />}
+            {moneyView === 'deposits' && <DepositsTab caseData={caseData} onChanged={reload} />}
           </>
         )}
         {tab === 'site' && (
