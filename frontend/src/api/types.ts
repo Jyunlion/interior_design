@@ -1200,6 +1200,12 @@ export type ShareMoneyLine = {
   reportedAmount?: number
   dismissedReport?: DismissedTransferReport
   expected?: ShareMoneyExpected
+  changeOrders?: ShareMoneyChange[]
+}
+
+export type ShareMoneyChange = {
+  number: number
+  amount: number
 }
 
 export type ShareMoneyExpected = {

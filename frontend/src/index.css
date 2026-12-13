@@ -3368,6 +3368,11 @@ html {
   align-self: flex-start;
 }
 
+.decision-sent {
+  display: grid;
+  gap: 4px;
+}
+
 .crew-schedule {
   margin: 0;
   padding: 0;
