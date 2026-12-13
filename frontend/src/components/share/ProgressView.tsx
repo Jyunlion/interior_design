@@ -31,6 +31,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
     flushSync(() => setReporting(true))
     document.getElementById('repair-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
+  const todoTokens = new Set(progress.todos.flatMap((todo) => (todo.token ? [todo.token] : [])))
   if (opened) {
     return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} onClose={closeDocument} />
   }
@@ -87,7 +88,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
           <FinishChangeList changes={progress.finishChanges} />
         </>
       )}
-      <PaymentOverview money={progress.money} />
+      <PaymentOverview money={progress.money} listedTokens={todoTokens} />
       <ClientDocumentList quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
       {progress.selections.length > 0 && (
         <>

@@ -127,6 +127,9 @@ func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []cl
 		}
 		outstanding := max(milestone.Amount-milestone.PaidAmount, 0)
 		reported := pendingReportedAmount(milestone)
+		if len(milestone.TransferReports) > 0 && reported >= outstanding {
+			continue
+		}
 		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: outstanding, DueOn: paymentDueOn(milestone),
 			Overdue: milestone.Status == domain.PaymentOverdue && outstanding > reported, Token: milestone.ShareToken,
 			TransferReported: len(milestone.TransferReports) > 0, ReportedAmount: reported, DismissedReport: milestone.DismissedReport,
