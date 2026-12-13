@@ -77,7 +77,7 @@ function SharePage() {
           </p>
           <h1>{view.schedule.crewName}</h1>
         </header>
-        <CrewScheduleView token={token} schedule={view.schedule} />
+        <CrewScheduleView token={token} schedule={view.schedule} onUpdated={setView} />
         {view.studio && <StudioFooter studio={view.studio} />}
       </main>
     )

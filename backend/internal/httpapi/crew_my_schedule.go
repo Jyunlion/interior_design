@@ -46,6 +46,41 @@ func (a *api) revokeCrewScheduleLink(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) registerCrewScheduleShare(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/share/{token}/schedule.ics", a.crewScheduleCalendar)
+	mux.HandleFunc("POST /api/share/{token}/visits/{id}/confirm", a.limitShareWrite(a.confirmCrewScheduleVisit))
+}
+
+func (a *api) confirmCrewScheduleVisit(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	token := r.PathValue("token")
+	exists, err := a.store.CrewScheduleExists(r.Context(), token)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if !exists {
+		writeError(w, http.StatusNotFound, "link_not_found", "連結已失效，請向設計師索取新連結")
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var request confirmRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	err = a.store.ConfirmCrewScheduleVisit(r.Context(), token, id, taipeiDay(a.store.Now()), requester(r, request.Name))
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "visit_not_found", "這筆進場已更動，請重新整理後再確認")
+		return
+	}
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildCrewScheduleView(r.Context(), token)
+	respond(w, http.StatusOK, view, err)
 }
 
 func (a *api) crewStudio(ctx context.Context) (*store.Studio, error) {
@@ -98,8 +133,12 @@ func (a *api) serveCrewSchedule(w http.ResponseWriter, r *http.Request, token st
 		writeStoreError(w, err)
 		return true
 	}
+	var openRecordedAt time.Time
+	if !a.authenticated(r) && a.recordShareOpen(r.Context(), token) {
+		openRecordedAt = a.store.Now()
+	}
 	body = append(body, '\n')
-	a.shareCache.store(token, body, stamp, time.Time{})
+	a.shareCache.store(token, body, stamp, openRecordedAt)
 	writeShareBody(w, body)
 	return true
 }

@@ -1,13 +1,22 @@
 import { useState } from 'react'
-import { crewScheduleCalendarUrl } from '../../api/client.ts'
+import { api, crewScheduleCalendarUrl, errorMessage } from '../../api/client.ts'
 import type { CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import { webcalUrl } from '../../lib/calendarFeed.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import { copyText } from '../../lib/share.ts'
+import ErrorText from '../ErrorText.tsx'
+import LineBrowserHint from './LineBrowserHint.tsx'
 
-type Props = { token: string; schedule: CrewScheduleShare['schedule'] }
+type Props = { token: string; schedule: CrewScheduleShare['schedule']; onUpdated: (view: CrewScheduleShare) => void }
+
+type VisitCardProps = {
+  visit: CrewScheduleVisit
+  today: string
+  crewName: string
+  onConfirm: () => Promise<void>
+}
 
 function visitStatus(visit: CrewScheduleVisit): { text: string; badge: string } {
   if (visit.rescheduling) {
@@ -20,8 +29,40 @@ function mapUrl(address: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
 }
 
-function VisitCard({ visit, today }: { visit: CrewScheduleVisit; today: string }) {
+function canConfirm(visit: CrewScheduleVisit): boolean {
+  return !visit.confirmed && !visit.rescheduling && visit.crewToken !== ''
+}
+
+function ConfirmVisit({ crewName, onConfirm }: Pick<VisitCardProps, 'crewName' | 'onConfirm'>) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleConfirm() {
+    setBusy(true)
+    try {
+      await onConfirm()
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="stack no-print">
+      <button type="button" className="button button--primary button--block button--large" disabled={busy} onClick={handleConfirm}>
+        確認會到
+      </button>
+      <p className="hint">會以「{crewName}」確認這天可以進場；日期不行請打開進場連結申請改期。</p>
+      <ErrorText message={error} />
+    </div>
+  )
+}
+
+function VisitCard({ visit, today, crewName, onConfirm }: VisitCardProps) {
   const status = visitStatus(visit)
+  const confirmable = canConfirm(visit)
   return (
     <li className="crew-hero" aria-label={`${visit.caseName} ${visit.trade}`}>
       <p className="crew-hero__trade">
@@ -38,8 +79,12 @@ function VisitCard({ visit, today }: { visit: CrewScheduleVisit; today: string }
           </a>
         </p>
       )}
+      {confirmable && <ConfirmVisit crewName={crewName} onConfirm={onConfirm} />}
       {visit.crewToken ? (
-        <a className="button button--primary button--block button--large" href={`/s/${encodeURIComponent(visit.crewToken)}`}>
+        <a
+          className={confirmable ? 'button button--secondary button--block' : 'button button--primary button--block button--large'}
+          href={`/s/${encodeURIComponent(visit.crewToken)}`}
+        >
           打開進場連結
         </a>
       ) : (
@@ -62,6 +107,7 @@ function CalendarSubscribe({ token }: { token: string }) {
       <a className="button button--secondary button--block" href={webcalUrl(url)}>
         加到手機行事曆（自動更新）
       </a>
+      <LineBrowserHint />
       <details>
         <summary>用 Google 日曆或其他行事曆</summary>
         <div className="stack">
@@ -77,18 +123,23 @@ function CalendarSubscribe({ token }: { token: string }) {
   )
 }
 
-function CrewScheduleView({ token, schedule }: Props) {
+function CrewScheduleView({ token, schedule, onUpdated }: Props) {
   const today = todayInTaipei()
+
+  async function confirmVisit(visit: CrewScheduleVisit) {
+    onUpdated(await api.confirmCrewScheduleVisit(token, visit.id, schedule.crewName))
+  }
+
   return (
     <section className="stack">
-      <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，以下是您接下來在各案的進場，排程有變會自動更新。要確認或回報，請點每一筆的「打開進場連結」。</p>
+      <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，以下是您接下來在各案的進場，排程有變會自動更新。能到的話直接按「確認會到」；要改期或回報，請點每一筆的「打開進場連結」。</p>
       <CalendarSubscribe token={token} />
       {schedule.visits.length === 0 ? (
         <p className="empty">目前沒有排定的進場，有新的會出現在這裡。</p>
       ) : (
         <ul className="stack crew-schedule" aria-label="接下來的進場">
-          {schedule.visits.map((visit, index) => (
-            <VisitCard key={`${index}-${visit.startsOn}-${visit.caseName}-${visit.trade}`} visit={visit} today={today} />
+          {schedule.visits.map((visit) => (
+            <VisitCard key={visit.id} visit={visit} today={today} crewName={schedule.crewName} onConfirm={() => confirmVisit(visit)} />
           ))}
         </ul>
       )}

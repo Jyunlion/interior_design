@@ -35,7 +35,10 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 	if affected > 0 {
 		return true, nil
 	}
-	return s.recordCrewStatementOpen(ctx, token)
+	if recorded, err := s.recordCrewStatementOpen(ctx, token); recorded || err != nil {
+		return recorded, err
+	}
+	return s.recordCrewScheduleOpen(ctx, token)
 }
 
 func (s *Store) ListLinkOpens(ctx context.Context, caseID int64) ([]LinkOpen, error) {

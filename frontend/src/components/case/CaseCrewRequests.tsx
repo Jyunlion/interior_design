@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewRequest } from '../../api/types.ts'
-import { crewRequestReply, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
+import { crewRequestReply, lineSentLabel, neededLabel, openCount, requestSummary } from '../../lib/crewRequests.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -9,9 +9,9 @@ import StatusBadge from '../StatusBadge.tsx'
 
 const maxReply = 200
 
-type ReplyProps = { request: CrewRequest; label: string; className: string }
+type ReplyProps = { request: CrewRequest; label: string; className: string; onSent: () => void }
 
-function ReplyToCrew({ request, label, className }: ReplyProps) {
+function ReplyToCrew({ request, label, className, onSent }: ReplyProps) {
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
 
@@ -25,7 +25,7 @@ function ReplyToCrew({ request, label, className }: ReplyProps) {
   }
 
   if (token) {
-    return <ShareActions token={token} message={crewRequestReply(request)} title="回覆師傅" previewLabel="預覽師傅畫面" />
+    return <ShareActions token={token} message={crewRequestReply(request)} title="回覆師傅" previewLabel="預覽師傅畫面" onShared={onSent} />
   }
   return (
     <>
@@ -39,7 +39,7 @@ function ReplyToCrew({ request, label, className }: ReplyProps) {
 
 type Handled = { request: CrewRequest; token: string; linkError: string }
 
-function HandledConfirm({ handled, onDone }: { handled: Handled; onDone: () => void }) {
+function HandledConfirm({ handled, onDone, onSent }: { handled: Handled; onDone: () => void; onSent: () => void }) {
   return (
     <div className="stack" role="status">
       {handled.token ? (
@@ -48,12 +48,13 @@ function HandledConfirm({ handled, onDone }: { handled: Handled; onDone: () => v
           message={crewRequestReply(handled.request)}
           title="已標記處理，傳 LINE 告訴師傅"
           previewLabel="預覽師傅畫面"
+          onShared={onSent}
         />
       ) : (
         <>
           <p className="share-actions__title">已標記處理，傳 LINE 告訴師傅</p>
           <ErrorText message={handled.linkError} />
-          <ReplyToCrew request={handled.request} label="LINE 回覆師傅" className="button--line" />
+          <ReplyToCrew request={handled.request} label="LINE 回覆師傅" className="button--line" onSent={onSent} />
         </>
       )}
       <button type="button" className="button button--quiet button--small" onClick={onDone}>
@@ -71,7 +72,9 @@ async function crewLinkToken(assignmentId: number): Promise<{ token: string; lin
   }
 }
 
-function HandleForm({ request, onDone, onCancel }: { request: CrewRequest; onDone: () => void; onCancel: () => void }) {
+type HandleFormProps = { request: CrewRequest; onHandled: (updated: CrewRequest) => void; onSent: () => void; onDone: () => void; onCancel: () => void }
+
+function HandleForm({ request, onHandled, onSent, onDone, onCancel }: HandleFormProps) {
   const [reply, setReply] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -82,6 +85,7 @@ function HandleForm({ request, onDone, onCancel }: { request: CrewRequest; onDon
     const link = crewLinkToken(request.crewAssignmentId)
     try {
       const updated = await api.handleCrewRequest(request.id, reply.trim())
+      onHandled(updated)
       setHandled({ request: updated, ...(await link) })
     } catch (failure) {
       setError(errorMessage(failure))
@@ -90,7 +94,7 @@ function HandleForm({ request, onDone, onCancel }: { request: CrewRequest; onDon
   }
 
   if (handled) {
-    return <HandledConfirm handled={handled} onDone={onDone} />
+    return <HandledConfirm handled={handled} onDone={onDone} onSent={onSent} />
   }
   return (
     <div className="stack">
@@ -118,11 +122,29 @@ function HandleForm({ request, onDone, onCancel }: { request: CrewRequest; onDon
   )
 }
 
-function RequestItem({ request, onChanged }: { request: CrewRequest; onChanged: () => void }) {
+type LocalRequest = { base: CrewRequest; value: CrewRequest }
+
+function RequestItem({ request: listed, onChanged }: { request: CrewRequest; onChanged: () => void }) {
   const [handling, setHandling] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [local, setLocal] = useState<LocalRequest | null>(null)
+  const request = local?.base === listed ? local.value : listed
   const needed = neededLabel(request.neededOn)
+  const sent = lineSentLabel(request.lineSentAt)
+
+  function update(value: CrewRequest) {
+    setLocal({ base: listed, value })
+  }
+
+  async function recordSent() {
+    try {
+      update(await api.recordCrewRequestLineSent(request.id))
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
 
   async function reopen() {
     setBusy(true)
@@ -147,6 +169,7 @@ function RequestItem({ request, onChanged }: { request: CrewRequest; onChanged: 
         {request.trade}・{request.requester} {formatDateTime(request.createdAt)} 從進場連結回報
       </span>
       {request.reply && <span className="muted">已回覆：{request.reply}</span>}
+      {sent && <span className="reminder-done">{sent}</span>}
       {request.photoIds.length > 0 && (
         <div className="photo-grid">
           {request.photoIds.map((id) => (
@@ -160,6 +183,8 @@ function RequestItem({ request, onChanged }: { request: CrewRequest; onChanged: 
       {handling ? (
         <HandleForm
           request={request}
+          onHandled={update}
+          onSent={recordSent}
           onCancel={() => setHandling(false)}
           onDone={() => {
             setHandling(false)
@@ -178,9 +203,9 @@ function RequestItem({ request, onChanged }: { request: CrewRequest; onChanged: 
             </button>
           )}
           {request.status === 'open' ? (
-            <ReplyToCrew key="ack" request={request} label="先回覆收到" className="button--secondary" />
+            <ReplyToCrew key="ack" request={request} label="先回覆收到" className="button--secondary" onSent={recordSent} />
           ) : (
-            <ReplyToCrew key={`handled-${request.reply}`} request={request} label="LINE 回覆師傅" className="button--line" />
+            <ReplyToCrew key={`handled-${request.reply}`} request={request} label="LINE 回覆師傅" className="button--line" onSent={recordSent} />
           )}
         </div>
       )}

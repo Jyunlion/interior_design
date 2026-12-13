@@ -95,6 +95,23 @@ func TestCrewRequestsMaterialAndDesignerHandlesIt(t *testing.T) {
 	if handled.Status != store.CrewRequestHandled || handled.Reply != "明天早上送到工地" || handled.HandledAt == nil {
 		t.Fatalf("handled: %+v", handled)
 	}
+	if handled.LineSentAt != nil {
+		t.Fatalf("handled request already marked as sent: %+v", handled)
+	}
+	*tc.clock = tc.clock.Add(time.Minute)
+	var sent store.CrewRequest
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/line-sent", pipe.ID), nil, http.StatusOK, &sent)
+	if sent.LineSentAt == nil || !sent.LineSentAt.Equal(*tc.clock) || sent.Status != store.CrewRequestHandled {
+		t.Fatalf("line sent: %+v", sent)
+	}
+	crew.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/line-sent", pipe.ID), nil, http.StatusUnauthorized, nil)
+	tc.do(http.MethodPost, "/api/crew-requests/999999/line-sent", nil, http.StatusNotFound, nil)
+	if _, body := crew.fetch("/api/share/" + link.Token); strings.Contains(string(body), "lineSentAt") {
+		t.Fatalf("crew link shows LINE send time: %s", body)
+	}
+	if exported := tc.rawGet(fmt.Sprintf("/api/cases/%d/export", c.ID)); !strings.Contains(exported, `"lineSentAt":"`) {
+		t.Fatal("case export lacks the LINE send time")
+	}
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", pipe.ID), map[string]string{}, http.StatusConflict, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", requests[0].ID), map[string]string{}, http.StatusOK, nil)
 	tc.do(http.MethodPost, "/api/crew-requests/999999/handle", map[string]string{}, http.StatusNotFound, nil)
@@ -117,7 +134,7 @@ func TestCrewRequestsMaterialAndDesignerHandlesIt(t *testing.T) {
 
 	var reopened store.CrewRequest
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/reopen", pipe.ID), nil, http.StatusOK, &reopened)
-	if reopened.Status != store.CrewRequestOpen || reopened.Reply != "" || reopened.HandledAt != nil {
+	if reopened.Status != store.CrewRequestOpen || reopened.Reply != "" || reopened.HandledAt != nil || reopened.LineSentAt != nil {
 		t.Fatalf("reopened: %+v", reopened)
 	}
 

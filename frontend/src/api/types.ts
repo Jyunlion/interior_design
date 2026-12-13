@@ -208,8 +208,17 @@ export type TransferReport = {
   batchId?: number
 }
 
+export type TransferBatchReceipt = {
+  milestoneId: number
+  milestoneName: string
+  amount: number
+  paidOn: string
+  shareToken: string
+}
+
 export type TransferBatchResult = {
   recorded: number
+  receipts: TransferBatchReceipt[]
 }
 
 export type TransferReportDismissInput = {
@@ -762,6 +771,7 @@ export type CrewContactDetail = {
   statementOpens: CrewStatementOpens
   latestStatementReply: CrewStatementReply | null
   scheduleToken: string
+  scheduleLastOpenedAt: string | null
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
@@ -1297,6 +1307,7 @@ export type CrewStatementShare = {
 }
 
 export type CrewScheduleVisit = {
+  id: number
   trade: string
   caseName: string
   address: string
@@ -1438,6 +1449,7 @@ export type CrewRequest = ShareCrewRequest & {
   crewAssignmentId: number
   trade: string
   crewName: string
+  lineSentAt?: string | null
 }
 
 export type CrewRequestInput = {

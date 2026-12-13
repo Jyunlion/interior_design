@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -59,6 +59,32 @@ describe('receiptMessage', () => {
 
   it('leaves out the receipt number when there is none', () => {
     expect(receiptMessage({ name: '王宅', clientName: '' }, paid)).toBe('您好，「王宅」第 2 期款 NT$ 398,000 已於 2026/12/5 收到，謝謝您！收款收據請看連結：')
+  })
+})
+
+describe('batchReceiptMessage', () => {
+  const receipts = [
+    { milestoneId: 2, milestoneName: '第 2 期', amount: 150000, paidOn: '2026-12-09', shareToken: 'tok2' },
+    { milestoneId: 3, milestoneName: '尾款', amount: 30000, paidOn: '2026-12-09', shareToken: 'tok3' },
+  ]
+  const origin = window.location.origin
+
+  it('thanks the client once with the total and each period receipt link', () => {
+    expect(batchReceiptMessage({ name: '王宅', clientName: '王先生' }, receipts)).toBe(
+      [
+        '王先生您好，「王宅」以下 2 期共 NT$ 180,000 已於 2026/12/9 收到：',
+        '・第 2 期款 NT$ 150,000，收據：',
+        `${origin}/s/tok2`,
+        '・尾款 NT$ 30,000，收據：',
+        `${origin}/s/tok3`,
+        '謝謝您！',
+      ].join('\n'),
+    )
+  })
+
+  it('leaves out the date when the periods were paid on different days', () => {
+    const text = batchReceiptMessage({ name: '王宅', clientName: '' }, [receipts[0], { ...receipts[1], paidOn: '2026-12-10' }])
+    expect(text.startsWith('您好，「王宅」以下 2 期共 NT$ 180,000 都已收到：')).toBe(true)
   })
 })
 

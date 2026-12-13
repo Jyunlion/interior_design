@@ -47,7 +47,8 @@ func (tc *testClient) getScheduleFeed(token, ifNoneMatch string, wantStatus int)
 }
 
 type crewScheduleFixture struct {
-	contactPath, confirmedLink, doneLink, statementLink string
+	contactPath, confirmedLink, doneLink, statementLink      string
+	demolitionID, paintID, mudID, pastID, doneID, archivedID int64
 }
 
 func seedCrewSchedule(tc *testClient) crewScheduleFixture {
@@ -59,17 +60,18 @@ func seedCrewSchedule(tc *testClient) crewScheduleFixture {
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", lin), map[string]any{"name": "林宅", "clientName": "林小姐", "clientPhone": "0922-333-444", "address": "台北市信義路 99 號"}, http.StatusOK, nil)
 	wang := tc.newCase("王宅")
 	confirmed := tc.assign(lin, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-03", EndsOn: "2026-12-05", Note: "先拉總開關"})
-	tc.assign(lin, store.CrewAssignmentInput{Trade: "泥作", CrewName: "陳師傅", CrewPhone: "0933-222-111", StartsOn: "2026-12-04", EndsOn: "2026-12-04"})
-	tc.assign(lin, store.CrewAssignmentInput{Trade: "拆除", CrewName: "水電阿明", StartsOn: "2026-11-28", EndsOn: "2026-12-02"})
-	tc.assign(lin, store.CrewAssignmentInput{Trade: "冷氣", CrewName: "阿明", StartsOn: "2026-11-20", EndsOn: "2026-11-22"})
-	tc.assign(lin, store.CrewAssignmentInput{Trade: "油漆", CrewName: "小張", CrewPhone: "0911000111", StartsOn: "2026-12-10", EndsOn: "2026-12-10"})
+	mud := tc.assign(lin, store.CrewAssignmentInput{Trade: "泥作", CrewName: "陳師傅", CrewPhone: "0933-222-111", StartsOn: "2026-12-04", EndsOn: "2026-12-04"})
+	demolition := tc.assign(lin, store.CrewAssignmentInput{Trade: "拆除", CrewName: "水電阿明", StartsOn: "2026-11-28", EndsOn: "2026-12-02"})
+	past := tc.assign(lin, store.CrewAssignmentInput{Trade: "冷氣", CrewName: "阿明", StartsOn: "2026-11-20", EndsOn: "2026-11-22"})
+	paint := tc.assign(lin, store.CrewAssignmentInput{Trade: "油漆", CrewName: "小張", CrewPhone: "0911000111", StartsOn: "2026-12-10", EndsOn: "2026-12-10"})
 	tc.assign(lin, store.CrewAssignmentInput{Trade: "木作", CrewName: "阿明", StartsOn: "2026-10-01", EndsOn: "2026-10-02"})
 	done := tc.assign(lin, store.CrewAssignmentInput{Trade: "燈具", CrewName: "阿明", StartsOn: "2026-12-01", EndsOn: "2026-12-02"})
-	tc.assign(wang, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-08", EndsOn: "2026-12-08"})
+	archived := tc.assign(wang, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-08", EndsOn: "2026-12-08"})
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", wang), nil, http.StatusOK, nil)
 	tc.addExpense(lin, store.ExpenseInput{SpentOn: "2026-11-25", Payee: "阿明", Trade: "水電", Amount: 77777})
 
-	fixture := crewScheduleFixture{contactPath: fmt.Sprintf("/api/crew-contacts/%d", ming.ID), confirmedLink: tc.assignmentLink(confirmed), doneLink: tc.assignmentLink(done)}
+	fixture := crewScheduleFixture{contactPath: fmt.Sprintf("/api/crew-contacts/%d", ming.ID), confirmedLink: tc.assignmentLink(confirmed), doneLink: tc.assignmentLink(done),
+		demolitionID: demolition, paintID: paint, mudID: mud, pastID: past, doneID: done, archivedID: archived}
 	tc.anonymous().do(http.MethodPost, "/api/share/"+fixture.confirmedLink+"/confirm", map[string]string{"name": "阿明"}, http.StatusOK, nil)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+fixture.doneLink+"/done", map[string]any{"name": "阿明", "photoIds": []int64{}}, http.StatusOK, nil)
 	var statement shareLinkResponse
@@ -130,8 +132,11 @@ func TestCrewScheduleLinkListsUpcomingVisitsAcrossCases(t *testing.T) {
 	if err := json.Unmarshal(raw, &visitKeys); err != nil {
 		t.Fatal(err)
 	}
-	if keys := fmt.Sprint(jsonKeys(t, visitKeys.Schedule.Visits[0])); keys != "[address caseName confirmed crewToken endsOn rescheduling startsOn trade]" {
+	if keys := fmt.Sprint(jsonKeys(t, visitKeys.Schedule.Visits[0])); keys != "[address caseName confirmed crewToken endsOn id rescheduling startsOn trade]" {
 		t.Fatalf("visit keys = %s", keys)
+	}
+	for index := range view.Schedule.Visits {
+		view.Schedule.Visits[index].ID = 0
 	}
 	want := []store.CrewScheduleVisit{
 		{Trade: "拆除", CaseName: "林宅", Address: "台北市信義路 99 號", StartsOn: "2026-11-28", EndsOn: "2026-12-02"},

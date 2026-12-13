@@ -139,6 +139,7 @@ describe('CrewContactPage', () => {
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
       scheduleToken: '',
+      scheduleLastOpenedAt: null,
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
     render(
@@ -178,6 +179,7 @@ describe('CrewContactPage', () => {
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
       scheduleToken: '',
+      scheduleLastOpenedAt: null,
     })
     vi.stubGlobal(
       'fetch',
@@ -235,6 +237,7 @@ describe('CrewContactPage', () => {
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
       scheduleToken: token,
+      scheduleLastOpenedAt: token === 'sched2' ? '2026-12-11T01:30:00Z' : null,
     })
     vi.stubGlobal(
       'fetch',
@@ -266,10 +269,12 @@ describe('CrewContactPage', () => {
     const message = decodeURIComponent(line.getAttribute('href') ?? '')
     expect(message).toContain('阿明師傅您好，這是您在我這邊所有案子接下來的進場行程')
     expect(message).toContain(`${window.location.origin}/s/sched1`)
+    expect(within(card).getByText('師傅還沒開行程連結')).toBeInTheDocument()
 
     fireEvent.click(within(card).getByRole('button', { name: '重新產生連結' }))
     fireEvent.click(within(card).getByRole('button', { name: '確定重新產生' }))
     await vi.waitFor(() => expect(within(card).getByRole('link', { name: '預覽師傅畫面' })).toHaveAttribute('href', `${window.location.origin}/s/sched2`))
+    expect(within(card).getByText('師傅 12/11 09:30 看過行程')).toBeInTheDocument()
 
     fireEvent.click(within(card).getByRole('button', { name: '停用連結' }))
     expect(await within(card).findByRole('button', { name: '產生我的行程連結' })).toBeInTheDocument()
@@ -289,6 +294,7 @@ describe('CrewContactPage', () => {
       statementOpens: { firstOpenedAt: '2026-12-09T01:00:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 2 },
       latestStatementReply: { status: 'question', note: '尾款少算 500', by: '阿明', repliedAt: '2026-12-10T06:10:00Z', paidTotal: 30000, unpaidTotal: 12000 },
       scheduleToken: '',
+      scheduleLastOpenedAt: null,
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
     render(
@@ -319,6 +325,7 @@ describe('CrewContactPage', () => {
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
       scheduleToken: '',
+      scheduleLastOpenedAt: null,
     })
     vi.stubGlobal(
       'fetch',

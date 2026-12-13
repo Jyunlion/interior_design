@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Deposit, DepositInput } from '../../api/types.ts'
 import { depositExpenseDraft, depositPayees, depositTotals, depositWithheld } from '../../lib/deposits.ts'
-import { parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -102,7 +102,15 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
   const [editing, setEditing] = useState(false)
   const [refunding, setRefunding] = useState(false)
   const [expensing, setExpensing] = useState(false)
+  const [offeringExpense, setOfferingExpense] = useState(false)
   const withheld = depositWithheld(deposit)
+  const canExpense = withheld > 0 && deposit.expenseId === null
+  const showOffer = offeringExpense && canExpense && !expensing && !refunding
+
+  function startExpense() {
+    setOfferingExpense(false)
+    setExpensing(true)
+  }
 
   if (editing) {
     return (
@@ -187,14 +195,28 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
           onSubmit={async (refundedOn, refundedAmount) => {
             if (await run(() => api.refundDeposit(deposit.id, { refundedOn, refundedAmount }))) {
               setRefunding(false)
+              setOfferingExpense(refundedAmount < deposit.amount)
             }
           }}
         />
       )}
+      {showOffer && (
+        <div className="notice stack" role="status" aria-label="押金被扣提示">
+          <span>被扣 {formatMoney(withheld)}，記成支出？</span>
+          <div className="button-row">
+            <button type="button" className="button button--primary button--small" onClick={startExpense}>
+              記成支出
+            </button>
+            <button type="button" className="button button--quiet button--small" onClick={() => setOfferingExpense(false)}>
+              不用
+            </button>
+          </div>
+        </div>
+      )}
       {!refunding && !expensing && (
         <div className="button-row">
-          {withheld > 0 && deposit.expenseId === null && (
-            <button type="button" className="button button--primary button--small" onClick={() => setExpensing(true)}>
+          {canExpense && !showOffer && (
+            <button type="button" className="button button--primary button--small" onClick={startExpense}>
               記成支出
             </button>
           )}

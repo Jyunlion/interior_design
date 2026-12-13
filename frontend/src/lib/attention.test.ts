@@ -42,14 +42,75 @@ const base: Case = {
 }
 
 describe('caseCardPath', () => {
-  it('opens the billing tab when a payment is overdue, even behind other flags', () => {
+  const card = (summary: Partial<Case['summary']>) => caseCardPath({ ...base, summary: { ...base.summary, ...summary } })
+
+  it('opens the case without a tab when no flag has its own destination', () => {
     expect(caseCardPath(base)).toBe('/cases/1')
-    const overdue: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, paymentOverdueDays: 13, paymentOverdueCount: 1 } }
-    expect(caseCardPath(overdue)).toBe('/cases/1?tab=payments')
-    const both: Case = { ...overdue, summary: { ...overdue.summary, clientTodos: 2, overdueClientTodos: 1, changeReplyOverdue: 1 } }
-    expect(caseCardPath(both)).toBe('/cases/1?tab=payments')
-    const reported: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, overdueTransferReported: 1, changeReplyOverdue: 1 } }
-    expect(caseCardPath(reported)).toBe('/cases/1')
+    expect(card({ clientTodos: 2, overdueClientTodos: 1 })).toBe('/cases/1')
+    expect(card({ overdueTodos: 2 })).toBe('/cases/1')
+    expect(card({ quoteWaitingDays: 5, quoteOpened: true })).toBe('/cases/1')
+  })
+
+  it.each([
+    ['an overdue payment', { overduePaymentsCount: 1, paymentOverdueDays: 13, paymentOverdueCount: 1 }, 'payments'],
+    ['a change order past its reply deadline', { changeReplyOverdue: 1, pendingChangeTotal: 5000 }, 'changes'],
+    ['a pending transfer report', { pendingTransferReports: 1 }, 'payments'],
+    ['a transfer reported on an overdue payment', { overduePaymentsCount: 1, overdueTransferReported: 1 }, 'payments'],
+    ['an appointment reschedule request', { appointmentRequests: 1 }, 'schedule'],
+    ['an open crew request', { openCrewRequests: 2 }, 'logs'],
+    ['an open client request', { openClientRequests: 1 }, 'changes'],
+    ['an open repair', { openRepairs: 1 }, 'punch'],
+    ['an overdue deposit', { overdueDeposits: 1 }, 'deposits'],
+    ['a deposit without a refund date', { depositsMissingRefundDate: 1 }, 'deposits'],
+    ['retention ready to bill', { retentionDue: 1 }, 'payments'],
+    ['a milestone ready to bill', { billingReady: 1 }, 'payments'],
+    ['a change order awaiting signature', { pendingChangeTotal: 12000, changeWaitingDays: 1 }, 'changes'],
+    ['change orders past 20%', { changeOrderWarning: true }, 'changes'],
+    ['open punch items', { openPunchItems: 3 }, 'punch'],
+    ['pending selections', { pendingSelections: 2 }, 'selections'],
+  ] as [string, Partial<Case['summary']>, string][])('opens the matching tab for %s', (_, summary, tab) => {
+    expect(card(summary)).toBe(`/cases/1?tab=${tab}`)
+  })
+
+  it('follows the precedence list when several flags show at once', () => {
+    const everything: Partial<Case['summary']> = {
+      clientTodos: 2,
+      overdueClientTodos: 1,
+      overduePaymentsCount: 1,
+      paymentOverdueDays: 13,
+      changeReplyOverdue: 1,
+      pendingTransferReports: 1,
+      appointmentRequests: 1,
+      openCrewRequests: 1,
+      openClientRequests: 1,
+      openRepairs: 1,
+      overdueDeposits: 1,
+      retentionDue: 1,
+      pendingChangeTotal: 3000,
+      openPunchItems: 1,
+      pendingSelections: 1,
+      overdueTodos: 1,
+    }
+    const order: [keyof Case['summary'], string][] = [
+      ['paymentOverdueDays', 'payments'],
+      ['changeReplyOverdue', 'changes'],
+      ['pendingTransferReports', 'payments'],
+      ['appointmentRequests', 'schedule'],
+      ['openCrewRequests', 'logs'],
+      ['openClientRequests', 'changes'],
+      ['openRepairs', 'punch'],
+      ['overdueDeposits', 'deposits'],
+      ['retentionDue', 'payments'],
+      ['pendingChangeTotal', 'changes'],
+      ['openPunchItems', 'punch'],
+      ['pendingSelections', 'selections'],
+    ]
+    let remaining = { ...everything }
+    for (const [flag, tab] of order) {
+      expect(card(remaining)).toBe(`/cases/1?tab=${tab}`)
+      remaining = { ...remaining, [flag]: flag === 'paymentOverdueDays' ? undefined : 0 }
+    }
+    expect(card(remaining)).toBe('/cases/1')
   })
 })
 

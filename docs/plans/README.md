@@ -53,12 +53,16 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [e2e-flaky-steps](2026-12-13-e2e-flaky-steps.md) | 修正端對端測試偶發失敗（編輯案件與變更單送出的競態、登入等待） | 自主開發 #203 |
 | [settlement-transfer-report](2026-12-13-settlement-transfer-report.md) | 結算單「我已匯款」分配到已請款各期；案件頁與首頁顯示待確認匯款 | 自主開發 #206 |
 | [crew-my-schedule](2026-12-13-crew-my-schedule.md) | 師傅「我的行程」連結（跨案進場列表）與行事曆訂閱 | 自主開發 #205 |
+| [crew-schedule-confirm](2026-12-13-crew-schedule-confirm.md) | 「我的行程」每筆直接「確認會到」、設計師看到師傅何時看過行程 | 自主開發 #215 |
 | [edit-forms-load-guard](2026-12-13-edit-forms-load-guard.md) | 編輯頁載入完成前不給輸入、存檔不清掉既有資料、忽略過期回應 | 自主開發 #207 |
 | [client-change-order-clarity](2026-12-13-client-change-order-clarity.md) | 業主進度頁註明變更單加減、已付期數可開收據、簽完變更單提示已送出與新完工日 | 自主開發 #204 |
 | [share-leak-sweep](2026-12-13-share-leak-sweep.md) | 每種分享連結的外洩總掃描測試 | 自主開發 #208 |
+| [batch-receipt-message](2026-12-13-batch-receipt-message.md) | 多期一次收款後傳一則合併收款確認（含各期收據連結）；押金少退後直接提示記成支出 | 自主開發 #216 |
 | [case-page-requests](2026-12-13-case-page-requests.md) | 慢網路下案件頁一輪載完（登入檢查與資料同時發、預先讀取、同資料不重複讀） | 自主開發 #213 |
 | [client-receipts-everywhere](2026-12-13-client-receipts-everywhere.md) | 每筆收款入帳即建收據連結（含舊資料補建）、請款頁列出變更單加減 | 自主開發 #212 |
 | [deposit-expense-transfer-batch](2026-12-13-deposit-expense-transfer-batch.md) | 押金被扣一鍵記成支出；結算單分到多期的匯款回報一次確認收款 | 自主開發 #211 |
 | [designer-site-polish](2026-12-13-designer-site-polish.md) | 帶入丈量可選牆面坪數、項目庫加入清掉空白項、請款逾期直達帳務、明天業主可撥打 | 自主開發 #210 |
 | [crew-request-line-reply](2026-12-13-crew-request-line-reply.md) | 叫料標記已處理後馬上「傳到 LINE」帶入回覆；處理前改為次要「先回覆收到」 | 自主開發 #209 |
 | [flaky-focus-quote-prefetch](2026-12-13-flaky-focus-quote-prefetch.md) | 修好丈量頁焦點、項目庫新增兩個偶發失敗測試（根本原因）；報價連結帶案件編號，慢網路一輪載完 | 自主開發 #218 |
+| [case-card-deep-links](2026-12-13-case-card-deep-links.md) | 首頁案件卡各提醒直達對應分頁（優先順序表）；叫料回覆傳 LINE 後標示「已傳 LINE M/D」 | 自主開發 #217 |
+| [appointment-reply-nudge](2026-12-13-appointment-reply-nudge.md) | 業主到場行程標示回覆狀態、LINE 提醒請業主按「可以到」、LINE 內建瀏覽器加入行事曆提示 | 自主開發 #214 |

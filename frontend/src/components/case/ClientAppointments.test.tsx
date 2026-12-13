@@ -71,6 +71,11 @@ describe('ClientAppointments', () => {
     expect(text).toContain('事項：選材')
     expect(text).toContain('地點：冠軍建材')
     expect(text).toContain('/s/tok123')
+    expect(text).toContain('請在連結裡按「可以到」或「想改時間」')
+    expect(within(section).getByText('業主還沒回覆')).toBeTruthy()
+
+    fireEvent.click(within(section).getByRole('button', { name: '顯示已過的行程（1）' }))
+    expect(within(section).getAllByText('業主還沒回覆')).toHaveLength(1)
   })
 
   it('shows client replies and moves the appointment to the requested date in one tap', async () => {
@@ -90,9 +95,14 @@ describe('ClientAppointments', () => {
     expect(within(section).getByText(/業主 王太太 已請求改到/)).toBeTruthy()
     expect(within(section).getByText('「那天要上班」')).toBeTruthy()
     expect(within(section).getAllByRole('button', { name: '改成這個時間' })).toHaveLength(1)
+    expect(within(section).getByText('業主可以到')).toBeTruthy()
+    expect(within(section).getByText('業主想改時間')).toBeTruthy()
+    const okLine = within(section).getAllByRole('link', { name: '傳 LINE 提醒' })[0]
+    expect(decodeURIComponent(okLine.getAttribute('href') ?? '')).not.toContain('可以到')
 
     fireEvent.click(within(section).getByRole('button', { name: '改成這個時間' }))
     await vi.waitFor(() => expect(within(section).queryByText(/已請求改到/)).toBeNull())
+    expect(within(section).getByText('業主還沒回覆')).toBeTruthy()
     expect(requests.some((r) => r.method === 'POST' && r.url.endsWith('/appointments/2/reschedule/accept'))).toBe(true)
   })
 })
