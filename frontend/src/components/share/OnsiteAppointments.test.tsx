@@ -33,6 +33,8 @@ describe('OnsiteAppointments', () => {
     expect(within(section).getByText('地點：案場')).toBeTruthy()
     expect(within(section).getByText('地點：冠軍建材')).toBeTruthy()
     expect(within(section).getByText('請留人開門')).toBeTruthy()
+    expect(within(section).getByRole('link', { name: '把「選材」加入行事曆' })).toHaveAttribute('href', '/api/share/tok/appointments/3/calendar.ics')
+    expect(within(section).queryByRole('link', { name: '把「已過的丈量」加入行事曆' })).toBeNull()
   })
 
   it('renders nothing without upcoming appointments', () => {
