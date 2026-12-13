@@ -33,6 +33,7 @@ const (
 	CashFlowReady      CashFlowKind = "billing_ready"
 	CashFlowPayable    CashFlowKind = "payable"
 	CashFlowCrew       CashFlowKind = "crew"
+	CashFlowDeposit    CashFlowKind = "deposit"
 )
 
 type CashFlowItem struct {
@@ -98,6 +99,7 @@ func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	var items []CashFlowItem
 	collectors := []func(context.Context, time.Time, cashFlowWindow, *CashFlow) ([]CashFlowItem, error){
 		s.cashFlowReceivables, s.cashFlowRetention, s.cashFlowMilestoneEstimates, s.cashFlowPayables, s.cashFlowCrewEstimates,
+		s.cashFlowDeposits,
 	}
 	for _, collect := range collectors {
 		collected, err := collect(ctx, now, window, &flow)
@@ -525,4 +527,27 @@ func (s *Store) spentByTrade(ctx context.Context) (map[caseTrade]int64, error) {
 		return nil, fmt.Errorf("iterate spent by trade: %w", err)
 	}
 	return spent, nil
+}
+
+func (s *Store) cashFlowDeposits(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
+	due, err := s.listDepositsDue(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	items := []CashFlowItem{}
+	for _, d := range due {
+		expected, err := time.Parse(time.DateOnly, d.ExpectedRefundOn)
+		if err != nil {
+			continue
+		}
+		on, ok := window.place(expected)
+		if !ok {
+			continue
+		}
+		items = append(items, CashFlowItem{
+			On: dateString(on), OriginalOn: d.ExpectedRefundOn, Direction: CashIn, Kind: CashFlowDeposit, Overdue: d.Overdue,
+			CaseID: d.CaseID, CaseName: d.CaseName, Label: "押金退還・" + d.Payee, Amount: d.Amount,
+		})
+	}
+	return items, nil
 }

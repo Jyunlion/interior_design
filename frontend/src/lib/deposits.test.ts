@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest'
+import type { Deposit } from '../api/types.ts'
+import { depositTotals, depositWithheld } from './deposits.ts'
+
+const base: Deposit = { id: 1, caseId: 1, payee: '管委會', amount: 30000, paidOn: '2026-11-01', expectedRefundOn: '', note: '', refundedOn: '', refundedAmount: 0, overdue: false, createdAt: '' }
+
+describe('depositTotals', () => {
+  it('sums outstanding deposits and what was withheld on refund', () => {
+    const totals = depositTotals([
+      base,
+      { ...base, id: 2, amount: 10000, overdue: true },
+      { ...base, id: 3, amount: 5000, refundedOn: '2026-12-01', refundedAmount: 4200 },
+    ])
+    expect(totals).toEqual({ outstanding: 40000, outstandingCount: 2, overdueCount: 1, withheld: 800 })
+  })
+
+  it('reports no deduction for deposits not yet refunded', () => {
+    expect(depositWithheld(base)).toBe(0)
+    expect(depositWithheld({ ...base, refundedOn: '2026-12-01', refundedAmount: 30000 })).toBe(0)
+    expect(depositWithheld({ ...base, refundedOn: '2026-12-01', refundedAmount: 0 })).toBe(30000)
+  })
+})

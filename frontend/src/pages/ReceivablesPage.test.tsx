@@ -141,6 +141,30 @@ describe('ReceivablesPage', () => {
     expect(within(screen.getByRole('region', { name: '待收款' })).getByText('代墊')).toBeInTheDocument()
   })
 
+  it('lists deposits waiting to be refunded with their total', async () => {
+    const withDeposits: ReceivablesOverview = {
+      ...overview,
+      depositsOutstanding: 40000,
+      deposits: [
+        { depositId: 1, caseId: 3, caseName: '林宅', payee: '房東', amount: 10000, paidOn: '2026-11-01', expectedRefundOn: '2026-11-25', overdue: true },
+        { depositId: 2, caseId: 3, caseName: '林宅', payee: '管委會', amount: 30000, paidOn: '2026-12-01', expectedRefundOn: '', overdue: false },
+      ],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withDeposits)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '押金待退' })
+    expect(within(section).getByRole('heading')).toHaveTextContent('40,000')
+    expect(within(section).getByRole('link', { name: /林宅・房東.*到期未退/ })).toHaveAttribute('href', '/cases/3?tab=deposits')
+    expect(within(section).getByText(/未填預計退還日/)).toBeInTheDocument()
+  })
+
   it('shows the shortfall of a part-paid milestone', async () => {
     const withPartial: ReceivablesOverview = {
       ...overview,

@@ -53,6 +53,7 @@ const kindLabels: Record<CashFlowKind, string> = {
   billing_ready: '已達請款條件',
   payable: '還沒付',
   crew: '依報價成本推算',
+  deposit: '押金預計退還',
 }
 
 const paymentDueDays = 7
@@ -64,6 +65,9 @@ function addDays(isoDate: string, days: number): string {
 }
 
 export function itemNote(item: CashFlowItem): string {
+  if (item.overdue && item.kind === 'deposit') {
+    return `押金逾期未退（原預計 ${monthDay(item.originalOn)} 退）`
+  }
   if (item.overdue) {
     return `逾期（原應 ${monthDay(item.originalOn)} 收）`
   }
@@ -86,7 +90,8 @@ export function itemNote(item: CashFlowItem): string {
 }
 
 export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind'>): string {
-  const tab = item.kind === 'payable' ? 'expenses' : item.kind === 'crew' ? 'schedule' : 'payments'
+  const tabs: Partial<Record<CashFlowKind, string>> = { payable: 'expenses', crew: 'schedule', deposit: 'deposits' }
+  const tab = tabs[item.kind] ?? 'payments'
   return `/cases/${item.caseId}?tab=${tab}`
 }
 

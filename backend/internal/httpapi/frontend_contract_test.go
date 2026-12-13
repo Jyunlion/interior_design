@@ -49,6 +49,8 @@ var frontendInputTypes = map[string]any{
 	"PaymentRecordUpdateInput":   store.PaymentRecordUpdateInput{},
 	"PaymentRecordDeleteInput":   store.PaymentRecordDeleteInput{},
 	"MarkExpensesPaidInput":      store.MarkExpensesPaidInput{},
+	"DepositInput":               store.DepositInput{},
+	"DepositRefundInput":         store.DepositRefundInput{},
 }
 
 var (

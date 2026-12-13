@@ -277,6 +277,34 @@ function ReportBody({ report }: { report: MonthlyReport }) {
         </table>
       </ReportSection>
 
+      {(report.depositMoves ?? []).length > 0 && (
+        <ReportSection title="押金" note={`不算收支：付出 ${formatMoney(report.depositsPaid ?? 0)}、退回 ${formatMoney(report.depositsRefunded ?? 0)}`}>
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th className="date">日期</th>
+                <th>案件・對象</th>
+                <th className="num">金額</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(report.depositMoves ?? []).map((m) => (
+                <tr key={`${m.depositId}-${m.refund ? 'refund' : 'paid'}`}>
+                  <td className="date">{shortDate(m.on)}</td>
+                  <td>
+                    {m.caseName}・{m.payee}
+                    <span className="report-table__sub">{m.refund ? (m.withheld > 0 ? `退回押金，被扣 ${formatMoney(m.withheld)}` : '退回押金') : '付出押金'}</span>
+                  </td>
+                  <td className="num">
+                    <Amount value={m.refund ? m.amount : -m.amount} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ReportSection>
+      )}
+
       <ReportSection title="本月發生未付" note={`依支出日，計至 ${shortDate(report.asOf)} 未付`} empty={report.unpaidExpenses.length === 0 ? '本月發生的支出都付清了。' : undefined}>
         <table className="report-table">
           <thead>

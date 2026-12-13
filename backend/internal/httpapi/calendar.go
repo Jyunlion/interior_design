@@ -175,6 +175,11 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 	for _, ready := range entries.BillingReady {
 		window.add(billingReadyEvent(ready))
 	}
+	for _, deposit := range entries.Deposits {
+		if deposit.ExpectedRefundOn != "" {
+			window.add(depositRefundEvent(deposit))
+		}
+	}
 	for _, todo := range entries.Todos {
 		window.add(ical.Event{
 			UID:      fmt.Sprintf("todo-%d", todo.ID),
@@ -183,6 +188,15 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 		})
 	}
 	return window.events
+}
+
+func depositRefundEvent(deposit store.DepositDue) ical.Event {
+	return ical.Event{
+		UID:         fmt.Sprintf("deposit-%d-refund", deposit.DepositID),
+		Summary:     fmt.Sprintf("押金該退了｜%s %s %s", deposit.CaseName, deposit.Payee, formatNTD(deposit.Amount)),
+		Description: fmt.Sprintf("%s 付給%s的押金預計今天退還；拿回來後記得在案件帳務標記已退。", deposit.PaidOn, deposit.Payee),
+		StartsOn:    parseDay(deposit.ExpectedRefundOn),
+	}
 }
 
 func billingReadyEvent(ready store.BillingReadyMilestone) ical.Event {
