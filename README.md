@@ -68,7 +68,7 @@
 | 前端 | React + TypeScript + Vite | `frontend/` |
 | 文件 | Markdown | `docs/`（索引見 [docs/README.md](docs/README.md)） |
 
-安裝、執行、測試等指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。
+安裝、執行、測試等指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上，透過真的 Go 後端與 PostgreSQL 跑一遍「登入→項目庫→建案→報價→業主簽名確認→設定付款節點並請款→業主連結看到應付金額→編輯案件」，並要求過程中沒有任何 API 回 4xx/5xx；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。
 
 ## 部署與設定
 
@@ -105,7 +105,7 @@
 
 分支：每個變更開自己的分支、PR 到 `develop`，在本機跑完整檢查、GitHub CI 也通過後由 AI 合併（會自動部署到測試站）。要上線時跟 AI 說「上線」或「發布」，AI 會開一個「發布 PR」到 `main`，來源是從 `develop` 切出的暫時分支 `release/<日期>`（不直接用 `develop`：repo 開了「合併後自動刪除來源分支」，用 `develop` 當來源容易被刪掉；repo 公開後 `protect-develop` ruleset 也會擋下刪除）。發布 PR 列出尚未上線的變更，由擁有者審查後用「Create a merge commit」合併（不要 squash），合併後自動刪掉的只有 `release/*`。`main` 有新 commit 且 CI 通過後，`.github/workflows/deploy.yml` 會自動部署；也可以在 Actions → Deploy → Run workflow 手動執行。GitHub secrets 沒設齊時會自動跳過部署。
 
-`develop` 有新 commit 時，`.github/workflows/deploy-dev.yml` 直接部署到測試站（見下方「測試站」）。repo 自 2026-12-11 起公開，Actions 不限分鐘數，所以每個 PR（功能 PR 到 `develop`、發布 PR 到 `main`）都跑完整 CI（後端、前端、漏洞掃描、workflow 檢查、Docker 建置），只改文件的 PR 不跑；PR 合併進 `main` 後只再跑後端與前端檢查，通過才部署正式站。需要時可在 Actions → CI → Run workflow 手動跑任一分支。
+`develop` 有新 commit 時，`.github/workflows/deploy-dev.yml` 直接部署到測試站（見下方「測試站」）。repo 自 2026-12-11 起公開，Actions 不限分鐘數，所以每個 PR（功能 PR 到 `develop`、發布 PR 到 `main`）都跑完整 CI（後端、前端、端對端測試、漏洞掃描、workflow 檢查、Docker 建置），只改文件的 PR 不跑；PR 合併進 `main` 後只再跑後端與前端檢查，通過才部署正式站。需要時可在 Actions → CI → Run workflow 手動跑任一分支。
 
 套件更新：`.github/dependabot.yml` 讓 Dependabot 每週一 09:00（台北時間）對 `develop` 開更新 PR，涵蓋 Go 模組、npm、`Dockerfile` 基底映像與 GitHub Actions；各類的 minor/patch 合成一個 PR，每類最多同時 3 個。Go 與 Node 的大版本（`golang:1.26-alpine`、`node:24-alpine`）要連同 `go.mod`、`ci.yml`、golangci-lint 一起手動升級，所以 Dependabot 不提。後端測試 `internal/repocheck` 會檢查 `go.mod`（`go`、`toolchain`）、`Dockerfile`、`ci.yml` 與 `AGENTS.md` 寫的 Go 小版本和 golangci-lint 版本一致，也檢查 `Dockerfile` 的 `node:<N>-alpine` 與各 workflow 的 `node-version` 大版本一致，漏改一處 CI 就會失敗；CI 的 `workflows` job 用 actionlint 檢查 `.github/workflows/`、用 zizmor 做 GitHub Actions 安全檢查（設定在 `.github/zizmor.yml`），並用 check-jsonschema 檢查 `dependabot.yml`。Dependabot 對新版本有 7 天冷卻期，避開剛發布就被撤回或遭植入惡意程式的版本。這些 PR 的標題是英文 `chore(deps): ...`，不受中文 commit 標題規則限制；CI 通過後由 AI 合併。
 
