@@ -9,7 +9,9 @@ import StatusBadge from '../StatusBadge.tsx'
 
 const maxReply = 200
 
-function ReplyToCrew({ request }: { request: CrewRequest }) {
+type ReplyProps = { request: CrewRequest; label: string; className: string }
+
+function ReplyToCrew({ request, label, className }: ReplyProps) {
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
 
@@ -28,33 +30,72 @@ function ReplyToCrew({ request }: { request: CrewRequest }) {
   return (
     <>
       <ErrorText message={error} />
-      <button type="button" className="button button--line button--small" onClick={share}>
-        LINE 回覆師傅
+      <button type="button" className={`button button--small ${className}`} onClick={share}>
+        {label}
       </button>
     </>
   )
+}
+
+type Handled = { request: CrewRequest; token: string; linkError: string }
+
+function HandledConfirm({ handled, onDone }: { handled: Handled; onDone: () => void }) {
+  return (
+    <div className="stack" role="status">
+      {handled.token ? (
+        <ShareActions
+          token={handled.token}
+          message={crewRequestReply(handled.request)}
+          title="已標記處理，傳 LINE 告訴師傅"
+          previewLabel="預覽師傅畫面"
+        />
+      ) : (
+        <>
+          <p className="share-actions__title">已標記處理，傳 LINE 告訴師傅</p>
+          <ErrorText message={handled.linkError} />
+          <ReplyToCrew request={handled.request} label="LINE 回覆師傅" className="button--line" />
+        </>
+      )}
+      <button type="button" className="button button--quiet button--small" onClick={onDone}>
+        完成
+      </button>
+    </div>
+  )
+}
+
+async function crewLinkToken(assignmentId: number): Promise<{ token: string; linkError: string }> {
+  try {
+    return { token: (await api.crewAssignmentLink(assignmentId)).token, linkError: '' }
+  } catch (failure) {
+    return { token: '', linkError: errorMessage(failure) }
+  }
 }
 
 function HandleForm({ request, onDone, onCancel }: { request: CrewRequest; onDone: () => void; onCancel: () => void }) {
   const [reply, setReply] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [handled, setHandled] = useState<Handled | null>(null)
 
   async function submit() {
     setBusy(true)
+    const link = crewLinkToken(request.crewAssignmentId)
     try {
-      await api.handleCrewRequest(request.id, reply.trim())
-      onDone()
+      const updated = await api.handleCrewRequest(request.id, reply.trim())
+      setHandled({ request: updated, ...(await link) })
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
     }
   }
 
+  if (handled) {
+    return <HandledConfirm handled={handled} onDone={onDone} />
+  }
   return (
     <div className="stack">
       <label className="field">
-        <span>回覆師傅（選填，會顯示在師傅連結）</span>
+        <span>回覆師傅（選填，會顯示在師傅連結，也會帶進 LINE）</span>
         <textarea
           className="input"
           rows={2}
@@ -69,7 +110,7 @@ function HandleForm({ request, onDone, onCancel }: { request: CrewRequest; onDon
         <button type="button" className="button button--primary button--small" disabled={busy} onClick={submit}>
           標記已處理
         </button>
-        <button type="button" className="button button--quiet button--small" onClick={onCancel}>
+        <button type="button" className="button button--quiet button--small" disabled={busy} onClick={onCancel}>
           取消
         </button>
       </div>
@@ -136,7 +177,11 @@ function RequestItem({ request, onChanged }: { request: CrewRequest; onChanged: 
               改回待處理
             </button>
           )}
-          <ReplyToCrew key={`${request.status}-${request.reply}`} request={request} />
+          {request.status === 'open' ? (
+            <ReplyToCrew key="ack" request={request} label="先回覆收到" className="button--secondary" />
+          ) : (
+            <ReplyToCrew key={`handled-${request.reply}`} request={request} label="LINE 回覆師傅" className="button--line" />
+          )}
         </div>
       )}
     </li>
