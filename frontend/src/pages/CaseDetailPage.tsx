@@ -51,6 +51,9 @@ function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   if (key === 'changes' && summary.pendingChangeTotal !== 0) {
     return { className: 'tabs__dot', label: '需要處理' }
   }
+  if (key === 'payments' && (summary.pendingTransferReports ?? 0) > 0) {
+    return { className: 'tabs__dot', label: '業主已回報匯款，待確認' }
+  }
   if (key === 'payments' && summary.overduePaymentsCount > 0) {
     return { className: 'tabs__dot tabs__dot--danger', label: '需要處理' }
   }
@@ -184,6 +187,14 @@ function CaseDetailPage() {
         {changeTotal !== 0 && (
           <p className={summary.changeOrderWarning ? 'text-warning' : 'muted'}>
             {summary.pendingChangeTotal !== 0 ? '追加減（含待簽）' : '追加減'} <Money amount={changeTotal} />，佔原報價 {summary.changeOrderPercent.toFixed(1)}%
+          </p>
+        )}
+        {(summary.pendingTransferReports ?? 0) > 0 && tab !== 'payments' && (
+          <p className="notice notice--action" role="status">
+            <span>業主已回報匯款，待確認{(summary.pendingTransferReports ?? 0) > 1 ? `（${summary.pendingTransferReports} 筆）` : ''}</span>
+            <button type="button" className="button button--secondary button--small" onClick={() => showTab(caseTabParam('payments'))}>
+              到帳務確認收款
+            </button>
           </p>
         )}
         {summary.overduePaymentsCount > 0 && <p className="error-text">有 {summary.overduePaymentsCount} 筆請款逾期未付，到「帳務」確認。</p>}

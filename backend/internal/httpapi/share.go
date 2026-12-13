@@ -96,6 +96,8 @@ type shareView struct {
 	Settlement  *store.SettlementRecord `json:"settlement,omitempty"`
 	Punch       *sharePunch             `json:"punch,omitempty"`
 	Peer        json.RawMessage         `json:"peer,omitempty"`
+
+	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 }
 
 type shareCrew struct {
@@ -285,8 +287,16 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareSettlement:
 		record, err := a.store.GetSettlement(ctx, link.TargetID)
+		if err != nil {
+			return shareView{}, err
+		}
 		view.Settlement = shareSettlement(record)
-		return view, err
+		if settlementTakesTransfers(record) {
+			transfer, err := a.store.SettlementTransfer(ctx, link.CaseID)
+			view.Transfer = &transfer
+			return view, err
+		}
+		return view, nil
 	case store.SharePunch:
 		view.Case.ClientName = ""
 		view.Punch, err = a.buildPunch(ctx, link)
@@ -404,6 +414,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.PaymentOverdueDays = 0
 	summary.PaymentOverdueCount = 0
 	summary.OverdueTransferReported = 0
+	summary.PendingTransferReports = 0
 	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -600,7 +611,7 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 		return false
 	}
 	if photo.TransferMilestoneID != nil {
-		return link.Kind == store.SharePayment && *photo.TransferMilestoneID == link.TargetID
+		return link.Kind == store.ShareSettlement || (link.Kind == store.SharePayment && *photo.TransferMilestoneID == link.TargetID)
 	}
 	switch link.Kind {
 	case store.ShareChangeOrder:

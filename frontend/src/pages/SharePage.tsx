@@ -117,7 +117,7 @@ function SharePage() {
         {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}
         {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} onUpdated={setView} />}
         {view.kind === 'settlement' && view.settlement && (
-          <SettlementView token={token} record={view.settlement} studio={view.studio} onUpdated={setView} />
+          <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} onUpdated={setView} />
         )}
         {view.studio && <StudioFooter studio={view.studio} />}
         <button type="button" className="button button--quiet no-print" onClick={printWithFoldsOpen}>

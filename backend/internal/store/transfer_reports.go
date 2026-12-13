@@ -120,31 +120,51 @@ func (s *Store) ReportTransfer(ctx context.Context, milestoneID int64, input Tra
 		if input.Amount <= 0 || input.Amount > amount-paidAmount {
 			return fmt.Errorf("%w: transfer amount must not exceed the amount due", ErrInvalid)
 		}
-		var pending int
-		if err := tx.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM payment_transfer_reports WHERE milestone_id = ? AND resolution = ''`, milestoneID).Scan(&pending); err != nil {
-			return fmt.Errorf("count pending transfer reports: %w", err)
+		pending, _, err := pendingTransferLoad(ctx, tx, milestoneID)
+		if err != nil {
+			return err
 		}
 		if pending >= MaxPendingTransferReports {
 			return fmt.Errorf("%w: too many pending transfer reports", ErrWrongState)
-		}
-		reporter := strings.TrimSpace(clientName)
-		if reporter == "" {
-			reporter = defaultTransferReporter
 		}
 		photoID, err := claimTransferPhoto(ctx, tx, milestoneID, input.PhotoIDs)
 		if err != nil {
 			return err
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO payment_transfer_reports (milestone_id, amount, transferred_on, account_last5, note, reported_by, reported_at, photo_id)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			milestoneID, input.Amount, input.TransferredOn, input.AccountLast5, input.Note, truncateRunes(reporter, 40), now, photoID); err != nil {
-			return fmt.Errorf("insert transfer report: %w", err)
+		if err := insertTransferReport(ctx, tx, milestoneID, input.Amount, input, transferReporter(clientName), now, photoID); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
+}
+
+func transferReporter(clientName string) string {
+	reporter := strings.TrimSpace(clientName)
+	if reporter == "" {
+		reporter = defaultTransferReporter
+	}
+	return truncateRunes(reporter, 40)
+}
+
+func pendingTransferLoad(ctx context.Context, tx *Tx, milestoneID int64) (int, int64, error) {
+	var count int
+	var amount int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM payment_transfer_reports WHERE milestone_id = ? AND resolution = ''`, milestoneID).Scan(&count, &amount); err != nil {
+		return 0, 0, fmt.Errorf("count pending transfer reports: %w", err)
+	}
+	return count, amount, nil
+}
+
+func insertTransferReport(ctx context.Context, tx *Tx, milestoneID, amount int64, input TransferReportInput, reporter, now string, photoID sql.NullInt64) error {
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO payment_transfer_reports (milestone_id, amount, transferred_on, account_last5, note, reported_by, reported_at, photo_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		milestoneID, amount, input.TransferredOn, input.AccountLast5, input.Note, reporter, now, photoID); err != nil {
+		return fmt.Errorf("insert transfer report: %w", err)
+	}
+	return nil
 }
 
 func claimTransferPhoto(ctx context.Context, tx *Tx, milestoneID int64, photoIDs []int64) (sql.NullInt64, error) {

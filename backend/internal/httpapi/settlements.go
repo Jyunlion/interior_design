@@ -38,3 +38,7 @@ func shareSettlement(record store.SettlementRecord) *store.SettlementRecord {
 	record.ShareToken = ""
 	return &record
 }
+
+func settlementTakesTransfers(record store.SettlementRecord) bool {
+	return record.ConfirmedAt != nil && !record.Superseded
+}

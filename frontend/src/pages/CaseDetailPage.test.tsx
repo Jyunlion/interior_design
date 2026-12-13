@@ -123,4 +123,30 @@ describe('CaseDetailPage', () => {
     const siteTab = await screen.findByRole('tab', { name: /工地/ })
     expect(siteTab).toContainElement(screen.getByLabelText('師傅要的東西 2 項待處理'))
   })
+
+  it('points the designer to 帳務 when the client reported a transfer that is not overdue', async () => {
+    HTMLElement.prototype.scrollIntoView = () => {}
+    const reported = { ...caseData, summary: { ...caseData.summary, pendingTransferReports: 2 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? reported : String(input).includes('/payments') ? { milestones: [], designFees: [], advances: [] } : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('業主已回報匯款，待確認（2 筆）')).toBeInTheDocument()
+    const paymentsTab = screen.getByRole('tab', { name: /帳務/ })
+    expect(paymentsTab).toContainElement(screen.getByLabelText('業主已回報匯款，待確認'))
+    fireEvent.click(screen.getByRole('button', { name: '到帳務確認收款' }))
+    expect(paymentsTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByText('業主已回報匯款，待確認（2 筆）')).not.toBeInTheDocument()
+  })
 })

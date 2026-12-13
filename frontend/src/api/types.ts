@@ -71,6 +71,7 @@ export type CaseSummary = {
   paymentOverdueDays?: number
   paymentOverdueCount?: number
   overdueTransferReported?: number
+  pendingTransferReports?: number
 }
 
 export type Case = CaseInput & {
@@ -517,6 +518,7 @@ export type ShareView = {
   studio?: Studio
   contract?: { quoteTotal: number; otherApprovedChange: number }
   settlement?: SettlementRecord
+  settlementTransfer?: SettlementTransfer
   punch?: SharePunch
 }
 
@@ -1433,3 +1435,10 @@ export type AppointmentReminder = Appointment & { clientName: string; caseAddres
 export type CrewRequestReminder = CrewRequest & { caseName: string }
 
 export type DayReminders = { crews: CrewReminder[]; appointments: AppointmentReminder[]; crewRequests: CrewRequestReminder[] }
+
+export type SettlementTransfer = {
+  lines: { name: string; due: number; reported: number }[]
+  reportable: number
+  reported: number
+  dismissedReport?: DismissedTransferReport
+}
