@@ -52,6 +52,7 @@ var tableLabels = map[string]string{
 	"client_requests":            "業主需求",
 	"settlements":                "結算",
 	"case_warranty_items":        "分項保固",
+	"case_measurements":          "丈量尺寸",
 	"case_finish_changes":        "完工日異動",
 	"crew_leftover_reports":      "師傅補做回報",
 	"crew_requests":              "師傅叫料與準備事項",

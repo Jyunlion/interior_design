@@ -153,6 +153,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "確認磁磚色號", DueOn: "2026-12-20"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), map[string]any{"heldOn": "2026-12-01", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/warranty-items", caseID), map[string]any{"items": []map[string]any{{"trade": "浴室防水", "months": 60, "note": ""}}}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{{"name": "主臥", "lengthCm": 420, "widthCm": 360, "heightCm": 280, "note": "含衣櫃"}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-imports", caseID), map[string]string{"text": crewExport}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-days/2026-11-30/digest", caseID), nil, http.StatusOK, nil)
 

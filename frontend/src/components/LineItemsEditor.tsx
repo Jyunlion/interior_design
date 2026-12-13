@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client.ts'
-import type { CatalogItem, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
+import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
 import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUntouchedBlank, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
+import MeasurementPicker from './MeasurementPicker.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
 import Money from './Money.tsx'
 
@@ -16,6 +17,7 @@ type Props = {
   allowDeduction?: boolean
   areaPing?: number
   needsCheck?: (item: DraftItem) => boolean
+  spaces?: Measurement[]
 }
 
 function usedTrades(items: DraftItem[]): string[] {
@@ -47,7 +49,7 @@ function extrasSummary(item: DraftItem): string {
   return parts.join('・')
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [] }: Props) {
   const [picking, setPicking] = useState(false)
   const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
   const [bundleNotice, setBundleNotice] = useState('')
@@ -245,6 +247,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         <input className="input" value={item.unit} onChange={(e) => update(item.key, { unit: e.target.value })} />
                       </label>
                     </div>
+                    {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch) => update(item.key, patch)} />}
                     <div className="unit-picks" role="group" aria-label="常用單位">
                       {units.map((unit) => (
                         <button

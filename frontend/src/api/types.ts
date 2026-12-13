@@ -1317,3 +1317,12 @@ export type CrewRequestInput = {
 export type CrewRequestHandleInput = {
   reply: string
 }
+export type MeasurementInput = {
+  name: string
+  lengthCm: number
+  widthCm: number
+  heightCm: number
+  note: string
+}
+
+export type Measurement = MeasurementInput
