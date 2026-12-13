@@ -54,6 +54,7 @@ var tableLabels = map[string]string{
 	"case_warranty_items":        "分項保固",
 	"case_finish_changes":        "完工日異動",
 	"crew_leftover_reports":      "師傅補做回報",
+	"crew_requests":              "師傅叫料與準備事項",
 	"quote_bundles":              "報價組合",
 	"studio_care_guides":         "保養須知",
 	"site_log_phrases":           "日誌常用片語",

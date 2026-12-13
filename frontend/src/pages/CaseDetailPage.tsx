@@ -16,6 +16,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
+import CaseCrewRequests from '../components/case/CaseCrewRequests.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
@@ -185,6 +186,7 @@ function CaseDetailPage() {
       {!caseData.archivedAt && <SettlementPrompt caseData={caseData} />}
       {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
       {!caseData.archivedAt && <CaseTodos caseId={caseData.id} />}
+      {!caseData.archivedAt && <CaseCrewRequests caseId={caseData.id} onChanged={reload} />}
       <div ref={tabsAnchor} className="tabs-anchor" />
       <nav className="tabs" role="tablist">
         {caseTabs.map((t) => {
