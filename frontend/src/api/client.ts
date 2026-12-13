@@ -343,6 +343,7 @@ export const api = {
   handleCrewRequest: (id: number, reply: string) =>
     request<CrewRequest>('POST', `/crew-requests/${id}/handle`, crewRequestHandleInput({ reply })),
   reopenCrewRequest: (id: number) => request<CrewRequest>('POST', `/crew-requests/${id}/reopen`),
+  recordCrewRequestLineSent: (id: number) => request<CrewRequest>('POST', `/crew-requests/${id}/line-sent`),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)

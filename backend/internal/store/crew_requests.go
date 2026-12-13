@@ -55,10 +55,11 @@ type CrewRequest struct {
 	Reply            string            `json:"reply"`
 	CreatedAt        time.Time         `json:"createdAt"`
 	HandledAt        *time.Time        `json:"handledAt"`
+	LineSentAt       *time.Time        `json:"lineSentAt"`
 	PhotoIDs         []int64           `json:"photoIds"`
 }
 
-const crewRequestColumns = `r.id, r.case_id, r.crew_assignment_id, a.trade, a.crew_name, r.item, r.quantity, r.needed_on, r.requester, r.status, r.reply, r.created_at, r.handled_at`
+const crewRequestColumns = `r.id, r.case_id, r.crew_assignment_id, a.trade, a.crew_name, r.item, r.quantity, r.needed_on, r.requester, r.status, r.reply, r.created_at, r.handled_at, r.line_sent_at`
 
 const crewRequestFrom = ` FROM crew_requests r JOIN crew_assignments a ON a.id = r.crew_assignment_id`
 
@@ -93,13 +94,14 @@ func (s *Store) normalizedCrewRequest(input CrewRequestInput) (CrewRequestInput,
 func scanCrewRequest(row interface{ Scan(...any) error }) (CrewRequest, error) {
 	var request CrewRequest
 	var createdAt string
-	var handledAt sql.NullString
+	var handledAt, lineSentAt sql.NullString
 	if err := row.Scan(&request.ID, &request.CaseID, &request.CrewAssignmentID, &request.Trade, &request.CrewName, &request.Item, &request.Quantity,
-		&request.NeededOn, &request.Requester, &request.Status, &request.Reply, &createdAt, &handledAt); err != nil {
+		&request.NeededOn, &request.Requester, &request.Status, &request.Reply, &createdAt, &handledAt, &lineSentAt); err != nil {
 		return CrewRequest{}, err
 	}
 	request.CreatedAt = mustParseTime(createdAt)
 	request.HandledAt = parseTime(handledAt)
+	request.LineSentAt = parseTime(lineSentAt)
 	return request, nil
 }
 
@@ -240,14 +242,14 @@ func (s *Store) HandleCrewRequest(ctx context.Context, id int64, input CrewReque
 		return CrewRequest{}, fmt.Errorf("%w: crew request reply is too long", ErrInvalid)
 	}
 	return s.setCrewRequestStatus(ctx, id, CrewRequestOpen, func(tx *Tx, now string) error {
-		_, err := tx.ExecContext(ctx, `UPDATE crew_requests SET status = ?, reply = ?, handled_at = ? WHERE id = ?`, CrewRequestHandled, reply, now, id)
+		_, err := tx.ExecContext(ctx, `UPDATE crew_requests SET status = ?, reply = ?, handled_at = ?, line_sent_at = NULL WHERE id = ?`, CrewRequestHandled, reply, now, id)
 		return err
 	})
 }
 
 func (s *Store) ReopenCrewRequest(ctx context.Context, id int64) (CrewRequest, error) {
 	return s.setCrewRequestStatus(ctx, id, CrewRequestHandled, func(tx *Tx, _ string) error {
-		_, err := tx.ExecContext(ctx, `UPDATE crew_requests SET status = ?, reply = '', handled_at = NULL WHERE id = ?`, CrewRequestOpen, id)
+		_, err := tx.ExecContext(ctx, `UPDATE crew_requests SET status = ?, reply = '', handled_at = NULL, line_sent_at = NULL WHERE id = ?`, CrewRequestOpen, id)
 		return err
 	})
 }
@@ -270,6 +272,17 @@ func (s *Store) setCrewRequestStatus(ctx context.Context, id int64, from CrewReq
 	})
 	if err != nil {
 		return CrewRequest{}, err
+	}
+	return s.GetCrewRequest(ctx, id)
+}
+
+func (s *Store) RecordCrewRequestLineSent(ctx context.Context, id int64) (CrewRequest, error) {
+	result, err := s.db.ExecContext(ctx, `UPDATE crew_requests SET line_sent_at = ? WHERE id = ?`, s.timestamp(), id)
+	if err != nil {
+		return CrewRequest{}, fmt.Errorf("record crew request LINE send: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return CrewRequest{}, ErrNotFound
 	}
 	return s.GetCrewRequest(ctx, id)
 }

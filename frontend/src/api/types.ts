@@ -1449,6 +1449,7 @@ export type CrewRequest = ShareCrewRequest & {
   crewAssignmentId: number
   trade: string
   crewName: string
+  lineSentAt?: string | null
 }
 
 export type CrewRequestInput = {

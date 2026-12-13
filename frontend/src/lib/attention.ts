@@ -1,5 +1,5 @@
-import type { Case } from '../api/types.ts'
-import { caseTabParam } from './caseTabs.ts'
+import type { Case, CaseSummary } from '../api/types.ts'
+import type { CaseTabKey, MoneyView, SiteView } from './caseTabs.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { finishOverdueDays } from './plannedDates.ts'
 
@@ -105,8 +105,26 @@ function permitFlag(c: Case): CaseFlag | null {
   }
 }
 
+type CardDestination = Exclude<CaseTabKey, 'site' | 'quotes'> | SiteView | MoneyView
+
+const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
+  { tab: 'payments', when: (s) => Boolean(s.paymentOverdueDays) },
+  { tab: 'changes', when: (s) => Boolean(s.changeReplyOverdue) },
+  { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
+  { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests) },
+  { tab: 'logs', when: (s) => Boolean(s.openCrewRequests) },
+  { tab: 'changes', when: (s) => Boolean(s.openClientRequests) },
+  { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
+  { tab: 'deposits', when: (s) => Boolean(s.overdueDeposits || s.depositsMissingRefundDate) },
+  { tab: 'payments', when: (s) => Boolean(s.retentionDue || s.billingReady) },
+  { tab: 'changes', when: (s) => s.pendingChangeTotal !== 0 || s.changeOrderWarning },
+  { tab: 'punch', when: (s) => s.openPunchItems > 0 },
+  { tab: 'selections', when: (s) => s.pendingSelections > 0 },
+]
+
 export function caseCardPath(c: Case): string {
-  return c.summary.paymentOverdueDays ? `/cases/${c.id}?tab=${caseTabParam('payments')}` : `/cases/${c.id}`
+  const destination = cardDestinations.find((d) => d.when(c.summary))
+  return destination ? `/cases/${c.id}?tab=${destination.tab}` : `/cases/${c.id}`
 }
 
 export function needsAttention(c: Case): boolean {

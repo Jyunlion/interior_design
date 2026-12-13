@@ -139,6 +139,7 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-requests", store.CrewRequestInput{Name: "阿明", Item: "PVC 管", Quantity: "20 支", PhotoIDs: []int64{materialPhoto}}, http.StatusCreated, &requestView)
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-requests", store.CrewRequestInput{Name: "阿明", Item: "需要先清場"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", requestView.Crew.Requests[0].ID), store.CrewRequestHandleInput{Reply: "明天早上送到"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/line-sent", requestView.Crew.Requests[0].ID), nil, http.StatusOK, nil)
 
 	photo := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "水電配管完成", PhotoIDs: []int64{photo.ID}}, http.StatusCreated, nil)
@@ -216,6 +217,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["case_deposits"], "expense_id") || !anyRowHas(t, tables["payment_transfer_reports"], "batch_id") {
 		t.Fatal("seed data must include a deposit deduction expense and a settlement transfer batch")
+	}
+	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
+		t.Fatal("seed data must include a crew request reply sent on LINE")
 	}
 	if !anyRowHas(t, tables["payment_milestones"], "last_reminded_at") {
 		t.Fatal("seed data must include a payment reminder")
