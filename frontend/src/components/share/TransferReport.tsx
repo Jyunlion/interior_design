@@ -12,9 +12,10 @@ const maxPhotos = 1
 
 type TransferReportProps = { token: string; payment: PaymentMilestone; onUpdated: (view: ShareView) => void }
 
-function TransferForm({ token, payment, onUpdated, onCancel }: TransferReportProps & { onCancel: () => void }) {
-  const shortfall = paymentShortfall(payment)
-  const [amount, setAmount] = useState(String(suggestedTransferAmount(payment)))
+type TransferFormProps = { token: string; limit: number; suggested: number; onUpdated: (view: ShareView) => void; onCancel: () => void }
+
+export function TransferForm({ token, limit: shortfall, suggested, onUpdated, onCancel }: TransferFormProps) {
+  const [amount, setAmount] = useState(String(suggested))
   const [transferredOn, setTransferredOn] = useState(todayInTaipei())
   const [accountLast5, setAccountLast5] = useState('')
   const [note, setNote] = useState('')
@@ -107,7 +108,8 @@ function TransferReport({ token, payment, onUpdated }: TransferReportProps) {
     return (
       <TransferForm
         token={token}
-        payment={payment}
+        limit={paymentShortfall(payment)}
+        suggested={suggestedTransferAmount(payment)}
         onCancel={() => setWriting(false)}
         onUpdated={(view) => {
           setWriting(false)

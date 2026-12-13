@@ -74,6 +74,7 @@ type CaseSummary struct {
 	PaymentOverdueDays        int `json:"paymentOverdueDays,omitempty"`
 	PaymentOverdueCount       int `json:"paymentOverdueCount,omitempty"`
 	OverdueTransferReported   int `json:"overdueTransferReported,omitempty"`
+	PendingTransferReports    int `json:"pendingTransferReports,omitempty"`
 	DepositsMissingRefundDate int `json:"depositsMissingRefundDate,omitempty"`
 }
 
@@ -356,7 +357,13 @@ func (s *Store) withOverduePayments(ctx context.Context, cases []CaseWithSummary
 	}
 	for _, r := range receivables {
 		summary := summaries[r.CaseID]
-		if summary == nil || r.DaysOverdue == 0 {
+		if summary == nil {
+			continue
+		}
+		if r.TransferReported {
+			summary.PendingTransferReports++
+		}
+		if r.DaysOverdue == 0 {
 			continue
 		}
 		if r.TransferReported {

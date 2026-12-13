@@ -17,7 +17,7 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     const count = (summary.paymentOverdueCount ?? 0) > 1 ? `（${summary.paymentOverdueCount} 筆）` : ''
     flags.push({ label: `請款逾期 ${summary.paymentOverdueDays} 天${count}`, tone: 'danger' })
   }
-  if (summary.overdueTransferReported) {
+  if (summary.pendingTransferReports || summary.overdueTransferReported) {
     flags.push({ label: '業主已回報匯款，待確認', tone: 'attention' })
   }
   if (summary.retentionDue) {

@@ -70,6 +70,11 @@ describe('caseFlags', () => {
     expect(needsAttention(reported)).toBe(true)
   })
 
+  it('flags a pending transfer report even before the payment is overdue', () => {
+    const reported: Case = { ...base, summary: { ...base.summary, pendingTransferReports: 1 } }
+    expect(caseFlags(reported)).toEqual([{ label: '業主已回報匯款，待確認', tone: 'attention' }])
+  })
+
   it('flags retention that can be requested on an accepted case', () => {
     const one: Case = { ...base, acceptedAt: '2025-12-01T02:00:00Z', summary: { ...base.summary, retentionDue: 1 } }
     expect(caseFlags(one).map((flag) => flag.label)).toEqual(['保留款可以請款了'])
