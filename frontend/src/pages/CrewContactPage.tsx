@@ -6,6 +6,7 @@ import AppNav from '../components/AppNav.tsx'
 import CopyLineId from '../components/CopyLineId.tsx'
 import CrewAliasSuggestions from '../components/CrewAliasSuggestions.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
+import CrewScheduleLink from '../components/CrewScheduleLink.tsx'
 import CrewStatementLink from '../components/CrewStatementLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -186,6 +187,7 @@ function CrewContactPage() {
         </section>
       )}
       {detail && <CrewAliasSuggestions contactId={id} name={detail.contact.name} suggestions={detail.payeeSuggestions} onChanged={load} />}
+      {detail && <CrewScheduleLink contactId={id} name={detail.contact.name} token={detail.scheduleToken} onChanged={load} />}
       {detail && <CrewStatementLink contactId={id} name={detail.contact.name} token={detail.statementToken} detail={detail} onChanged={load} />}
       <AppNav />
     </main>

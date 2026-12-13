@@ -3367,3 +3367,18 @@ html {
 .add-to-calendar {
   align-self: flex-start;
 }
+
+.crew-schedule {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-schedule__address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}

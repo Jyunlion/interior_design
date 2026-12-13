@@ -1,0 +1,78 @@
+import { useState } from 'react'
+import { api, errorMessage } from '../api/client.ts'
+import { crewScheduleMessage } from '../lib/crews.ts'
+import { shareUrl } from '../lib/share.ts'
+import ErrorText from './ErrorText.tsx'
+import ShareActions from './ShareActions.tsx'
+
+type Props = {
+  contactId: number
+  name: string
+  token: string
+  onChanged: () => void
+}
+
+function CrewScheduleLink({ contactId, name, token, onChanged }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [confirmingRenew, setConfirmingRenew] = useState(false)
+  const [error, setError] = useState('')
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
+    try {
+      await action()
+      setError('')
+      setConfirmingRenew(false)
+      onChanged()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card stack" aria-label="師傅我的行程">
+      <h2 className="section-title">我的行程連結</h2>
+      <p className="hint">
+        傳一個連結給{name}，列出他在所有進行中案子接下來的進場（日期、工種、案名、地址、是否已確認），每筆可點進該案的進場連結；也能訂閱到手機行事曆。不會顯示金額、業主姓名電話或其他師傅的電話。還沒傳過進場連結的那筆會顯示「設計師還沒傳進場連結」。
+      </p>
+      <ErrorText message={error} />
+      {!token && (
+        <button type="button" className="button button--primary" disabled={busy} onClick={() => run(() => api.crewScheduleLink(contactId))}>
+          產生我的行程連結
+        </button>
+      )}
+      {token && (
+        <>
+          <ShareActions
+            token={token}
+            title={`傳我的行程給${name}`}
+            message={crewScheduleMessage(name, shareUrl(token))}
+            previewLabel="預覽師傅畫面"
+            onRevoke={() => run(() => api.revokeCrewScheduleLink(contactId))}
+          />
+          {confirmingRenew ? (
+            <div className="notice notice--warning stack">
+              <p>重新產生後，舊的行程連結和已訂閱的行事曆都會失效，師傅要重新訂閱。</p>
+              <div className="button-row">
+                <button type="button" className="button button--secondary button--small" onClick={() => setConfirmingRenew(false)}>
+                  取消
+                </button>
+                <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => run(() => api.crewScheduleLink(contactId))}>
+                  確定重新產生
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="button button--quiet button--small" onClick={() => setConfirmingRenew(true)}>
+              重新產生連結
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+export default CrewScheduleLink
