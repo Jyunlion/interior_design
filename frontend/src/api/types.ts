@@ -208,8 +208,17 @@ export type TransferReport = {
   batchId?: number
 }
 
+export type TransferBatchReceipt = {
+  milestoneId: number
+  milestoneName: string
+  amount: number
+  paidOn: string
+  shareToken: string
+}
+
 export type TransferBatchResult = {
   recorded: number
+  receipts: TransferBatchReceipt[]
 }
 
 export type TransferReportDismissInput = {

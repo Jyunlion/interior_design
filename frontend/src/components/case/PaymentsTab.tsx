@@ -180,7 +180,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} />
-      {payments && <TransferBatches milestones={[...payments.designFees, ...payments.milestones, ...payments.advances]} onChanged={refresh} onError={setError} />}
+      {payments && <TransferBatches caseData={caseData} milestones={[...payments.designFees, ...payments.milestones, ...payments.advances]} onChanged={refresh} onError={setError} />}
       {payments && (
         <DesignFees
           caseData={caseData}
