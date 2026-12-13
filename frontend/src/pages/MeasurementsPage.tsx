@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import MeasuredCaseArea from '../components/MeasuredCaseArea.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import {
   blankMeasurement,
@@ -126,10 +127,12 @@ function MeasurementsPage() {
           {drafts.length === 0 ? (
             <p className="empty">現場量好各空間的長、寬（公分），自動算坪數與周長；報價時點項目就能「帶入丈量」。不規則的空間可以拆成幾個長方形。</p>
           ) : (
-            <p className="hint">
-              共 {saved.length} 個空間，地坪合計 {formatTenths(total)} 坪
-              {caseData && caseData.areaPing > 0 ? `（案件登記 ${caseData.areaPing} 坪）` : ''}
-            </p>
+            <>
+              <p className="hint">
+                共 {saved.length} 個空間，地坪合計 {formatTenths(total)} 坪
+              </p>
+              {caseData && <MeasuredCaseArea caseData={caseData} totalTenths={total} onUpdated={setCaseData} />}
+            </>
           )}
           {drafts.map((draft) => {
             const valid = draftMeasurement(draft)
