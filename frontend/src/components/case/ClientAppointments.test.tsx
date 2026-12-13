@@ -27,6 +27,10 @@ function stubApi(initial: Appointment[], initialToken: string) {
         appointments = [...appointments, created]
         return Promise.resolve(jsonResponse(created, 201))
       }
+      if (method === 'POST' && url.endsWith('/reschedule/accept')) {
+        appointments = appointments.map((a) => (a.reply ? { ...a, startsOn: a.reply.startsOn, reply: null } : a))
+        return Promise.resolve(jsonResponse(appointments[0]))
+      }
       if (method === 'POST' && url.endsWith('/progress-link')) {
         token = 'tok123'
         return Promise.resolve(jsonResponse({ token }))
@@ -42,7 +46,7 @@ describe('ClientAppointments', () => {
 
   it('adds an appointment with a quick-pick title and creates the progress link before the LINE reminder', async () => {
     const today = todayInTaipei()
-    const past = { id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, -3), startsAt: '', title: '丈量', place: '', note: '' }
+    const past = { id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, -3), startsAt: '', title: '丈量', place: '', note: '', reply: null }
     const requests = stubApi([past], '')
     render(<ClientAppointments caseData={caseData} />)
 
@@ -67,5 +71,28 @@ describe('ClientAppointments', () => {
     expect(text).toContain('事項：選材')
     expect(text).toContain('地點：冠軍建材')
     expect(text).toContain('/s/tok123')
+  })
+
+  it('shows client replies and moves the appointment to the requested date in one tap', async () => {
+    const today = todayInTaipei()
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', startsAt: '09:30', place: '', note: '' }
+    const requested = addDays(today, 6)
+    const requests = stubApi(
+      [
+        { ...base, id: 1, startsOn: addDays(today, 2), title: '丈量', reply: { status: 'ok', by: '王太太', at: '', startsOn: '', startsAt: '', message: '' } },
+        { ...base, id: 2, startsOn: addDays(today, 3), title: '選材', reply: { status: 'reschedule', by: '王太太', at: '', startsOn: requested, startsAt: '', message: '那天要上班' } },
+      ],
+      'tok',
+    )
+    render(<ClientAppointments caseData={caseData} />)
+    const section = await screen.findByRole('region', { name: '業主到場' })
+    expect(await within(section).findByText(/業主 王太太 已回覆可以到/)).toBeTruthy()
+    expect(within(section).getByText(/業主 王太太 已請求改到/)).toBeTruthy()
+    expect(within(section).getByText('「那天要上班」')).toBeTruthy()
+    expect(within(section).getAllByRole('button', { name: '改成這個時間' })).toHaveLength(1)
+
+    fireEvent.click(within(section).getByRole('button', { name: '改成這個時間' }))
+    await vi.waitFor(() => expect(within(section).queryByText(/已請求改到/)).toBeNull())
+    expect(requests.some((r) => r.method === 'POST' && r.url.endsWith('/appointments/2/reschedule/accept'))).toBe(true)
   })
 })

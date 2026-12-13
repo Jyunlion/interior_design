@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { Activity, ActivityKind } from '../api/types.ts'
 import { formatDateTime } from '../lib/format.ts'
+import AppointmentReplyActions from './AppointmentReplyActions.tsx'
 import NextTradeNotify from './NextTradeNotify.tsx'
 
 const verbs: Record<ActivityKind, string> = {
@@ -21,6 +22,8 @@ const verbs: Record<ActivityKind, string> = {
   crew_statement_reply: '',
   punch_fix_reported: '回報',
   crew_request: '要',
+  appointment_ok: '回覆可以到',
+  appointment_reschedule: '想把',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -39,6 +42,8 @@ const tabs: Record<ActivityKind, string> = {
   crew_statement_reply: '',
   punch_fix_reported: 'punch',
   crew_request: '',
+  appointment_ok: 'schedule',
+  appointment_reschedule: 'schedule',
 }
 
 function activityPath(activity: Activity): string {
@@ -55,6 +60,7 @@ function isWarning(activity: Activity): boolean {
   return (
     activity.kind === 'change_order_rejected' ||
     activity.kind === 'crew_reschedule' ||
+    activity.kind === 'appointment_reschedule' ||
     (activity.kind === 'crew_statement_reply' && activity.title !== '對帳無誤')
   )
 }
@@ -68,6 +74,9 @@ function detailLabel(kind: ActivityKind): string {
       return '說明'
     case 'transfer_reported':
       return '備註'
+    case 'appointment_ok':
+    case 'appointment_reschedule':
+      return '留言'
     default:
       return '原因'
   }
@@ -114,6 +123,11 @@ function RecentActivity() {
                 ›
               </span>
             </Link>
+            {activity.kind === 'appointment_reschedule' && activity.appointment && (
+              <div className="activity-next">
+                <AppointmentReplyActions appointment={activity.appointment} onResolved={() => undefined} />
+              </div>
+            )}
             {activity.nextTrade && (
               <div className="activity-next">
                 <NextTradeNotify caseName={activity.caseName} notice={activity.nextTrade} />

@@ -69,6 +69,7 @@ type CaseSummary struct {
 	DepositsOutstanding  int64   `json:"depositsOutstanding,omitempty"`
 	OverdueDeposits      int     `json:"overdueDeposits,omitempty"`
 	OpenCrewRequests     int     `json:"openCrewRequests,omitempty"`
+	AppointmentRequests  int     `json:"appointmentRequests,omitempty"`
 
 	PaymentOverdueDays      int `json:"paymentOverdueDays,omitempty"`
 	PaymentOverdueCount     int `json:"paymentOverdueCount,omitempty"`
@@ -280,7 +281,8 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM client_requests cr WHERE cr.case_id = cases.id AND cr.status = ?),
 	COALESCE((SELECT SUM(amount) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = ''), 0),
 	(SELECT COUNT(*) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = '' AND d.expected_refund_on <> '' AND d.expected_refund_on < ?),
-	(SELECT COUNT(*) FROM crew_requests kr WHERE kr.case_id = cases.id AND kr.status = ?)`
+	(SELECT COUNT(*) FROM crew_requests kr WHERE kr.case_id = cases.id AND kr.status = ?),
+	(SELECT COUNT(*) FROM case_appointments ap WHERE ap.case_id = cases.id AND ap.reply_status = ?)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
@@ -288,7 +290,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
 		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
 		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, QuoteSent, ChangeOrderSent,
-		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen}
+		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, AppointmentReplyReschedule}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -303,7 +305,8 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
-			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests)
+			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests,
+			&summary.AppointmentRequests)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}

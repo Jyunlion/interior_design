@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -26,16 +27,17 @@ type AppointmentInput struct {
 }
 
 type Appointment struct {
-	ID          int64     `json:"id"`
-	CaseID      int64     `json:"caseId"`
-	CaseName    string    `json:"caseName"`
-	CaseAddress string    `json:"-"`
-	StartsOn    string    `json:"startsOn"`
-	StartsAt    string    `json:"startsAt"`
-	Title       string    `json:"title"`
-	Place       string    `json:"place"`
-	Note        string    `json:"note"`
-	CreatedAt   time.Time `json:"createdAt"`
+	ID          int64             `json:"id"`
+	CaseID      int64             `json:"caseId"`
+	CaseName    string            `json:"caseName"`
+	CaseAddress string            `json:"-"`
+	StartsOn    string            `json:"startsOn"`
+	StartsAt    string            `json:"startsAt"`
+	Title       string            `json:"title"`
+	Place       string            `json:"place"`
+	Note        string            `json:"note"`
+	Reply       *AppointmentReply `json:"reply"`
+	CreatedAt   time.Time         `json:"createdAt"`
 }
 
 func (input AppointmentInput) normalized() (AppointmentInput, error) {
@@ -71,18 +73,26 @@ func (input AppointmentInput) normalized() (AppointmentInput, error) {
 	return input, nil
 }
 
-const appointmentColumns = `a.id, a.case_id, c.name, c.address, a.starts_on, a.starts_at, a.title, a.place, a.note, a.created_at`
+const appointmentColumns = `a.id, a.case_id, c.name, c.address, a.starts_on, a.starts_at, a.title, a.place, a.note, a.created_at,
+	a.reply_status, a.reply_by, a.reply_at, a.reply_starts_on, a.reply_starts_at, a.reply_message`
 
 const appointmentOrder = ` ORDER BY a.starts_on, a.starts_at, a.id`
 
 func scanAppointment(row interface{ Scan(...any) error }) (Appointment, error) {
 	var appointment Appointment
 	var createdAt string
+	var reply AppointmentReply
+	var repliedAt sql.NullString
 	if err := row.Scan(&appointment.ID, &appointment.CaseID, &appointment.CaseName, &appointment.CaseAddress, &appointment.StartsOn,
-		&appointment.StartsAt, &appointment.Title, &appointment.Place, &appointment.Note, &createdAt); err != nil {
+		&appointment.StartsAt, &appointment.Title, &appointment.Place, &appointment.Note, &createdAt,
+		&reply.Status, &reply.By, &repliedAt, &reply.StartsOn, &reply.StartsAt, &reply.Message); err != nil {
 		return Appointment{}, err
 	}
 	appointment.CreatedAt = mustParseTime(createdAt)
+	if at := parseTime(repliedAt); at != nil && reply.Status != "" {
+		reply.At = *at
+		appointment.Reply = &reply
+	}
 	return appointment, nil
 }
 
@@ -173,8 +183,12 @@ func (s *Store) UpdateAppointment(ctx context.Context, id int64, input Appointme
 		return Appointment{}, err
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE case_appointments SET starts_on = ?, starts_at = ?, title = ?, place = ?, note = ? WHERE id = ?`,
-		input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note, id)
+		`UPDATE case_appointments SET starts_on = ?, starts_at = ?, title = ?, place = ?, note = ?,
+		 reply_status = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_status ELSE '' END,
+		 reply_at = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_at END
+		 WHERE id = ?`,
+		input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note,
+		input.StartsOn, input.StartsAt, input.StartsOn, input.StartsAt, id)
 	if err != nil {
 		return Appointment{}, fmt.Errorf("update appointment: %w", err)
 	}

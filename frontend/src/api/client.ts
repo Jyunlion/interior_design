@@ -93,8 +93,8 @@ import { depositInput, depositRefundInput } from './inputs.ts'
 import type { Deposit, DepositInput, DepositRefundInput } from './types.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
-import { appointmentInput } from './inputs.ts'
-import type { Appointment, AppointmentInput, CaseAppointments, DayReminders } from './types.ts'
+import { appointmentInput, appointmentReplyInput } from './inputs.ts'
+import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, DayReminders } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
@@ -361,6 +361,10 @@ export const api = {
     request<Appointment>('POST', `/cases/${caseId}/appointments`, appointmentInput(input)),
   updateAppointment: (id: number, input: AppointmentInput) => request<Appointment>('PUT', `/appointments/${id}`, appointmentInput(input)),
   deleteAppointment: (id: number) => request<void>('DELETE', `/appointments/${id}`),
+  resolveAppointmentReschedule: (id: number, accept: boolean) =>
+    request<Appointment>('POST', `/appointments/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
+  replyAppointment: (token: string, id: number, input: AppointmentReplyInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/appointments/${id}/reply`, appointmentReplyInput(input)),
   dayReminders: (day: string) => request<DayReminders>('GET', `/day-reminders?day=${encodeURIComponent(day)}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getPeerLink: (caseId: number) => request<{ token: string }>('GET', `/cases/${caseId}/peer-link`),
