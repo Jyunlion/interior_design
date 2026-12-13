@@ -1,0 +1,64 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"testing"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
+	tc := newTestClient(t)
+	tc.anonymous().do(http.MethodGet, "/api/day-reminders?day=2026-12-14", nil, http.StatusUnauthorized, nil)
+	tc.login()
+	var home store.Case
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "王宅", "clientName": "王大明", "address": "台北市信義路 1 號"}, http.StatusCreated, &home)
+	other := tc.newCase("林宅")
+
+	var plumbing, tiling, finished store.CrewAssignment
+	schedule := fmt.Sprintf("/api/cases/%d/schedule", home.ID)
+	tc.do(http.MethodPost, schedule, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-14", EndsOn: "2026-12-16"}, http.StatusCreated, &plumbing)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", other), store.CrewAssignmentInput{Trade: "泥作", StartsOn: "2026-12-14"}, http.StatusCreated, &tiling)
+	tc.do(http.MethodPost, schedule, store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-12", EndsOn: "2026-12-15"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, schedule, store.CrewAssignmentInput{Trade: "拆除", StartsOn: "2026-12-14"}, http.StatusCreated, &finished)
+	if _, err := tc.store.ReportCrewDone(context.Background(), finished.ID, store.CrewDoneInput{Name: "老張"}); err != nil {
+		t.Fatal(err)
+	}
+	var crewLink shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", plumbing.ID), nil, http.StatusOK, &crewLink)
+
+	var measure store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", home.ID), store.AppointmentInput{StartsOn: "2026-12-14", StartsAt: "10:00", Title: "丈量"}, http.StatusCreated, &measure)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", other), store.AppointmentInput{StartsOn: "2026-12-14", Title: "選材"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", home.ID), store.AppointmentInput{StartsOn: "2026-12-15", Title: "驗收"}, http.StatusCreated, nil)
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", home.ID), nil, http.StatusOK, &progress)
+
+	var reminders store.DayReminders
+	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-14", nil, http.StatusOK, &reminders)
+	if len(reminders.Crews) != 2 || reminders.Crews[0].ID != tiling.ID || reminders.Crews[1].ID != plumbing.ID {
+		t.Fatalf("crews = %+v", reminders.Crews)
+	}
+	if reminders.Crews[1].ShareToken != crewLink.Token || reminders.Crews[0].ShareToken != "" || reminders.Crews[1].CaseAddress != "台北市信義路 1 號" {
+		t.Fatalf("crew tokens = %+v", reminders.Crews)
+	}
+	if len(reminders.Appointments) != 2 {
+		t.Fatalf("appointments = %+v", reminders.Appointments)
+	}
+	second, first := reminders.Appointments[0], reminders.Appointments[1]
+	if first.ID != measure.ID || first.ClientName != "王大明" || first.Address != "台北市信義路 1 號" || first.ProgressToken != progress.Token {
+		t.Fatalf("first appointment = %+v", first)
+	}
+	if second.ProgressToken != "" || second.CaseName != "林宅" {
+		t.Fatalf("second appointment = %+v", second)
+	}
+
+	tc.do(http.MethodGet, "/api/day-reminders?day=tomorrow", nil, http.StatusBadRequest, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", other), nil, http.StatusOK, nil)
+	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-15", nil, http.StatusOK, &reminders)
+	if len(reminders.Crews) != 0 || len(reminders.Appointments) != 1 {
+		t.Fatalf("next day = %+v", reminders)
+	}
+}

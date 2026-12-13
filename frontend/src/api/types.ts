@@ -1412,3 +1412,9 @@ export type MeasurementInput = {
 }
 
 export type Measurement = MeasurementInput
+
+export type CrewReminder = CrewAssignment & { shareToken: string }
+
+export type AppointmentReminder = Appointment & { clientName: string; caseAddress: string; progressToken: string }
+
+export type DayReminders = { crews: CrewReminder[]; appointments: AppointmentReminder[] }

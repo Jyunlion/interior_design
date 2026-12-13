@@ -3329,6 +3329,11 @@ html {
   color: var(--ink);
 }
 
+.reminder-done {
+  color: var(--ok);
+  font-weight: 600;
+}
+
 .onsite__status,
 .appointment__reply {
   display: flex;
