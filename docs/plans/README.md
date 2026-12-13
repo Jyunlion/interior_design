@@ -47,3 +47,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [measurements-in-changes](2026-12-13-measurements-in-changes.md) | 變更單帶入丈量、丈量合計設為案件坪數 | 自主開發 #197 |
 | [client-appointment-reply](2026-12-13-client-appointment-reply.md) | 業主回覆到場行程（可以到／想改時間） | 自主開發 #194 |
 | [search-new-records](2026-12-13-search-new-records.md) | 搜尋叫料、到場行程、押金與丈量；編輯頁顯示丈量合計 | 自主開發 #202 |
+| [client-transfer-status](2026-12-13-client-transfer-status.md) | 業主回報匯款後顯示等待確認、不算待您處理、款項金額只醒目一次 | 自主開發 #199 |

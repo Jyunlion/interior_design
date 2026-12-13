@@ -7,7 +7,16 @@ import StatusBadge from '../StatusBadge.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import TransferReport from './TransferReport.tsx'
 import { formatDate, formatMoney } from '../../lib/format.ts'
-import { dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal } from '../../lib/payments.ts'
+import { dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
+
+const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
+
+function bankHint(canReport: boolean, payment: PaymentMilestone, reported: boolean): string | undefined {
+  if (!canReport || !payment.requestedAt) {
+    return undefined
+  }
+  return reported || payment.dismissedReport ? '' : reportButtonHint
+}
 
 type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void }
 
@@ -17,13 +26,16 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentVie
   const shortfall = paymentShortfall(payment)
   const dueText = reported ? remainingDueText(payment, Math.max(shortfall - reportedAmount, 0)) : paymentDueText(payment, payment.dismissedReport ? '重新回報' : undefined)
   const partlyPaid = payment.status !== 'paid' && payment.paidAmount > 0
-  const badge = partlyPaid ? 'partial' : payment.status === 'overdue' ? 'requested' : payment.status
+  const fullyReported = reported && payment.status !== 'paid' && shortfall - reportedAmount <= 0
+  const badge = fullyReported ? 'received' : partlyPaid ? 'partial' : payment.status === 'overdue' ? 'requested' : payment.status
+  const badgeLabels: Record<string, string> = { received: transferReportedLabel, requested: '待付款' }
+  const canReport = Boolean(token && onUpdated)
   return (
     <section className="stack">
       <div className="card stack">
         <div className="row">
           <strong>{payment.name}</strong>
-          <StatusBadge status={badge} label={badge === 'requested' ? '待付款' : undefined} />
+          <StatusBadge status={badge} label={badgeLabels[badge]} />
         </div>
         <p className="share-page__amount">
           <Money amount={payment.amount} />
@@ -51,7 +63,7 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentVie
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
       </div>
       {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
-      {payment.status !== 'paid' && <BankAccount studio={studio} />}
+      {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}
       {token && onUpdated && <TransferReport token={token} payment={payment} onUpdated={onUpdated} />}
     </section>
   )
