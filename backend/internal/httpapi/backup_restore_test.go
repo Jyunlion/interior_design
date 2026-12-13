@@ -130,6 +130,11 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/done", map[string]any{"name": "阿明", "unfinishedItemKeys": []string{items[1].Key}}, http.StatusOK, &crewView)
 	*tc.clock = tc.clock.Add(time.Hour)
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/leftover-done", map[string]any{"name": "阿明", "itemKeys": []string{crewView.Crew.Unfinished[0].Key}}, http.StatusOK, nil)
+	materialPhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-request-photos")
+	var requestView shareView
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-requests", store.CrewRequestInput{Name: "阿明", Item: "PVC 管", Quantity: "20 支", PhotoIDs: []int64{materialPhoto}}, http.StatusCreated, &requestView)
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-requests", store.CrewRequestInput{Name: "阿明", Item: "需要先清場"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", requestView.Crew.Requests[0].ID), store.CrewRequestHandleInput{Reply: "明天早上送到"}, http.StatusOK, nil)
 
 	photo := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "水電配管完成", PhotoIDs: []int64{photo.ID}}, http.StatusCreated, nil)
@@ -149,6 +154,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "確認磁磚色號", DueOn: "2026-12-20"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), map[string]any{"heldOn": "2026-12-01", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/warranty-items", caseID), map[string]any{"items": []map[string]any{{"trade": "浴室防水", "months": 60, "note": ""}}}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{{"name": "主臥", "lengthCm": 420, "widthCm": 360, "heightCm": 280, "note": "含衣櫃"}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-imports", caseID), map[string]string{"text": crewExport}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-days/2026-11-30/digest", caseID), nil, http.StatusOK, nil)
 

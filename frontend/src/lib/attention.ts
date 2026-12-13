@@ -43,6 +43,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.openClientRequests) {
     flags.push({ label: `業主想調整 ${summary.openClientRequests} 項`, tone: 'attention' })
   }
+  if (summary.openCrewRequests) {
+    flags.push({ label: `師傅要的東西 ${summary.openCrewRequests} 項`, tone: 'attention' })
+  }
   if (summary.openRepairs) {
     flags.push({ label: `業主報修 ${summary.openRepairs} 項`, tone: 'attention' })
   }

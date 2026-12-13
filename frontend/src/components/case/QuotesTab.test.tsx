@@ -47,6 +47,21 @@ describe('QuotesTab', () => {
     expect(await screen.findByText('業主 12/10 14:05 已讀')).toBeInTheDocument()
   })
 
+  it('links to the measurements with the measured floor area', async () => {
+    const spaces = [{ name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 0, note: '' }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/measurements') ? spaces : []))),
+    )
+    render(
+      <MemoryRouter>
+        <QuotesTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('1 個空間・地坪合計 6.4 坪，報價可帶入數量')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /丈量尺寸/ })).toHaveAttribute('href', '/cases/7/measurements')
+  })
+
   it('creates the first quote by copying a past case', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)

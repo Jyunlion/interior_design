@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, Quote } from '../api/types.ts'
+import type { Case, Measurement, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
@@ -47,6 +47,7 @@ function QuotePage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [areaCheck, setAreaCheck] = useState<AreaCheck | null>(null)
+  const [spaces, setSpaces] = useState<Measurement[]>([])
   const findOpen = useLinkOpens(quote?.caseId ?? 0)
 
   useEffect(() => {
@@ -73,6 +74,10 @@ function QuotePage() {
         setCaseData(loadedCase)
         if (loaded.status === 'draft') {
           setAreaCheck(areaCheckFor(loaded.areaCheck, loadedCase.areaPing))
+          api
+            .listMeasurements(loaded.caseId)
+            .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
+            .catch(() => undefined)
         }
       })
       .catch((failure) => setError(errorMessage(failure)))
@@ -213,6 +218,7 @@ function QuotePage() {
           items={drafts}
           areaPing={caseData?.areaPing ?? 0}
           needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
+          spaces={spaces}
           onChange={(next) => {
             setDrafts(next)
             markEdited()

@@ -74,6 +74,8 @@ import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
 import { punchDispatchInput, punchFixInput } from './inputs.ts'
+import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
+import type { CrewRequest, CrewRequestInput } from './types.ts'
 import type { PunchDispatch, PunchFixInput } from './types.ts'
 import { createQuoteInput } from './inputs.ts'
 import type { CreateQuoteInput } from './types.ts'
@@ -90,6 +92,8 @@ import { depositInput, depositRefundInput } from './inputs.ts'
 import type { Deposit, DepositInput, DepositRefundInput } from './types.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
+import type { Measurement, MeasurementInput } from './types.ts'
+import { measurementInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -218,6 +222,9 @@ export const api = {
   listWarrantyItems: (caseId: number) => request<WarrantyItem[]>('GET', `/cases/${caseId}/warranty-items`),
   replaceWarrantyItems: (caseId: number, items: WarrantyItemInput[]) =>
     request<WarrantyItem[]>('PUT', `/cases/${caseId}/warranty-items`, { items: items.map(warrantyItemInput) }),
+  listMeasurements: (caseId: number) => request<Measurement[]>('GET', `/cases/${caseId}/measurements`),
+  replaceMeasurements: (caseId: number, items: MeasurementInput[]) =>
+    request<Measurement[]>('PUT', `/cases/${caseId}/measurements`, { items: items.map(measurementInput) }),
   requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),
   withdrawPaymentRequest: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/withdraw`),
   markPaid: (id: number, input: PaymentInput) => request<PaymentMilestone>('POST', `/payments/${id}/paid`, paymentInput(input)),
@@ -251,6 +258,10 @@ export const api = {
   declineClientRequest: (id: number, reply: string) =>
     request<ClientRequest>('POST', `/client-requests/${id}/decline`, clientRequestReplyInput({ reply })),
   reopenClientRequest: (id: number) => request<ClientRequest>('POST', `/client-requests/${id}/reopen`),
+  listCrewRequests: (caseId: number) => request<CrewRequest[]>('GET', `/cases/${caseId}/crew-requests`),
+  handleCrewRequest: (id: number, reply: string) =>
+    request<CrewRequest>('POST', `/crew-requests/${id}/handle`, crewRequestHandleInput({ reply })),
+  reopenCrewRequest: (id: number) => request<CrewRequest>('POST', `/crew-requests/${id}/reopen`),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)
@@ -369,6 +380,13 @@ export const api = {
   },
   reportPunchFix: (token: string, itemId: number, input: PunchFixInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/punch-items/${itemId}/fix`, punchFixInput(input)),
+  uploadCrewRequestPhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/crew-request-photos`, form)
+  },
+  submitCrewRequest: (token: string, input: CrewRequestInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-requests`, crewRequestInput(input)),
   reportCrewDone: (token: string, input: CrewDoneInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
   reportCrewLeftoverDone: (token: string, input: CrewLeftoverInput) =>

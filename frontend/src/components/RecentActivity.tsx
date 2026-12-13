@@ -20,6 +20,7 @@ const verbs: Record<ActivityKind, string> = {
   transfer_reported: '回報已匯款',
   crew_statement_reply: '',
   punch_fix_reported: '回報',
+  crew_request: '要',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -37,11 +38,15 @@ const tabs: Record<ActivityKind, string> = {
   transfer_reported: 'payments',
   crew_statement_reply: '',
   punch_fix_reported: 'punch',
+  crew_request: '',
 }
 
 function activityPath(activity: Activity): string {
   if (activity.kind === 'crew_statement_reply') {
     return `/crews/${activity.crewContactId}`
+  }
+  if (activity.kind === 'crew_request') {
+    return `/cases/${activity.caseId}`
   }
   return `/cases/${activity.caseId}?tab=${tabs[activity.kind]}`
 }
@@ -52,6 +57,24 @@ function isWarning(activity: Activity): boolean {
     activity.kind === 'crew_reschedule' ||
     (activity.kind === 'crew_statement_reply' && activity.title !== '對帳無誤')
   )
+}
+
+function detailLabel(kind: ActivityKind): string {
+  switch (kind) {
+    case 'crew_done':
+    case 'crew_leftover_done':
+    case 'punch_fix_reported':
+    case 'client_request':
+      return '說明'
+    case 'transfer_reported':
+      return '備註'
+    default:
+      return '原因'
+  }
+}
+
+function activityDetail(activity: Activity): string {
+  return activity.kind === 'crew_request' ? activity.detail : `${detailLabel(activity.kind)}：${activity.detail}`
 }
 
 const shownCount = 5
@@ -82,7 +105,7 @@ function RecentActivity() {
                 <span className={isWarning(activity) ? 'group__title text-danger' : 'group__title'}>
                   {[activity.by, verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
                 </span>
-                {activity.detail && <span className="muted">{activity.kind === 'crew_done' || activity.kind === 'crew_leftover_done' || activity.kind === 'punch_fix_reported' || activity.kind === 'client_request' ? '說明' : activity.kind === 'transfer_reported' ? '備註' : '原因'}：{activity.detail}</span>}
+                {activity.detail && <span className="muted">{activityDetail(activity)}</span>}
                 <span className="muted">
                   {activity.caseName}・{formatDateTime(activity.at)}
                 </span>

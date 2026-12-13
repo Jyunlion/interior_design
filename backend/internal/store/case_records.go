@@ -22,6 +22,8 @@ type CaseRecords struct {
 	ClientRequests []ClientRequest    `json:"clientRequests"`
 	Settlements    []SettlementRecord `json:"settlements"`
 	Deposits       []Deposit          `json:"deposits"`
+	CrewRequests   []CrewRequest      `json:"crewRequests"`
+	Measurements   []Measurement      `json:"measurements"`
 }
 
 type caseRecordSets struct {
@@ -44,6 +46,8 @@ type caseRecordSets struct {
 	clientRequests byCase[ClientRequest]
 	settlements    byCase[SettlementRecord]
 	deposits       byCase[Deposit]
+	crewRequests   byCase[CrewRequest]
+	measurements   byCase[Measurement]
 }
 
 func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
@@ -104,6 +108,8 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.clientRequests, err = s.listClientRequests(ctx, scope); return err },
 		func() (err error) { sets.settlements, err = s.listSettlements(ctx, scope); return err },
 		func() (err error) { sets.deposits, err = s.listDeposits(ctx, scope); return err },
+		func() (err error) { sets.crewRequests, err = s.listCrewRequests(ctx, scope); return err },
+		func() (err error) { sets.measurements, err = s.listMeasurements(ctx, scope); return err },
 	}
 	for _, load := range loaders {
 		if err := load(); err != nil {
@@ -134,5 +140,7 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		ClientRequests: sets.clientRequests.of(caseID),
 		Settlements:    sets.settlements.of(caseID),
 		Deposits:       sets.deposits.of(caseID),
+		CrewRequests:   sets.crewRequests.of(caseID),
+		Measurements:   sets.measurements.of(caseID),
 	}
 }

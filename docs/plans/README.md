@@ -37,3 +37,6 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [case-expenses](2026-12-10-case-expenses.md) | 案件支出與毛利 | 自主開發 #47 |
 | [large-data-benchmark](2026-12-11-large-data-benchmark.md) | 大量資料效能量測與索引、全部備份批次讀取 | 自主開發 #178、#181 |
 | [refundable-deposits](2026-12-13-refundable-deposits.md) | 押金（裝修保證金）追蹤與到期提醒 | 自主開發 #191 |
+| [crew-material-requests](2026-12-13-crew-material-requests.md) | 師傅在進場連結叫料／請人準備 | 自主開發 #190 |
+| [site-measurements](2026-12-13-site-measurements.md) | 現場丈量與帶入報價數量 | 自主開發 #192 |
+| [e2e-core-journey](2026-12-13-e2e-core-journey.md) | 核心流程端對端測試（Playwright + 真後端） | 自主開發 #193 |

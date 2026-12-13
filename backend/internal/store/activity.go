@@ -23,6 +23,7 @@ const (
 	ActivityTransferReported    ActivityKind = "transfer_reported"
 	ActivityCrewStatementReply  ActivityKind = "crew_statement_reply"
 	ActivityPunchFixReported    ActivityKind = "punch_fix_reported"
+	ActivityCrewRequest         ActivityKind = "crew_request"
 )
 
 type Activity struct {
@@ -113,6 +114,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          p.fix_reported_by, p.fix_reported_at, p.fix_note, p.id
 		   FROM punch_items p JOIN cases c ON c.id = p.case_id
 		   WHERE p.fix_reported_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '：' || kr.item || CASE WHEN kr.quantity = '' THEN '' ELSE ' ' || kr.quantity END,
+		          kr.requester, kr.created_at,
+		          CASE WHEN kr.needed_on = '' THEN '' ELSE to_char(CAST(kr.needed_on AS DATE), 'FMMM/FMDD') || ' 前要' END, kr.id
+		   FROM crew_requests kr JOIN crew_assignments a ON a.id = kr.crew_assignment_id JOIN cases c ON c.id = kr.case_id
+		   WHERE kr.created_at > ? AND kr.status = ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -129,6 +136,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityTransferReported, since,
 		ActivityCrewStatementReply, CrewStatementOK, since,
 		ActivityPunchFixReported, since,
+		ActivityCrewRequest, since, CrewRequestOpen,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
