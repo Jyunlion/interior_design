@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Deposit, DepositInput } from '../../api/types.ts'
-import { depositPayees, depositTotals, depositWithheld } from '../../lib/deposits.ts'
+import { depositExpenseDraft, depositPayees, depositTotals, depositWithheld } from '../../lib/deposits.ts'
 import { parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
+import { ExpenseForm, type PayeeChoices } from './ExpensesTab.tsx'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -87,7 +88,7 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
       {deposits.length > 0 && (
         <ul className="group">
           {deposits.map((deposit) => (
-            <DepositRow key={deposit.id} deposit={deposit} run={run} />
+            <DepositRow key={deposit.id} caseId={caseData.id} deposit={deposit} run={run} />
           ))}
         </ul>
       )}
@@ -95,9 +96,12 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
   )
 }
 
-function DepositRow({ deposit, run }: { deposit: Deposit; run: Run }) {
+const depositPayeeChoices: PayeeChoices = { options: [], tradeOf: () => undefined, contacts: [], onAliasAdded: () => {} }
+
+function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit; run: Run }) {
   const [editing, setEditing] = useState(false)
   const [refunding, setRefunding] = useState(false)
+  const [expensing, setExpensing] = useState(false)
   const withheld = depositWithheld(deposit)
 
   if (editing) {
@@ -151,7 +155,30 @@ function DepositRow({ deposit, run }: { deposit: Deposit; run: Run }) {
               ，被扣 <Money amount={withheld} />
             </>
           )}
+          {deposit.expenseId !== null && (
+            <>
+              {' '}
+              <span className="badge">已記成支出</span>
+            </>
+          )}
         </p>
+      )}
+      {expensing && (
+        <>
+          <p className="hint">被扣的錢記成這案的支出，會算進成本與毛利。確認內容後再存。</p>
+          <ExpenseForm
+            caseId={caseId}
+            initial={depositExpenseDraft(deposit)}
+            payees={depositPayeeChoices}
+            submitLabel="記成支出"
+            onCancel={() => setExpensing(false)}
+            onSubmit={async (input) => {
+              if (await run(() => api.createDepositExpense(deposit.id, input))) {
+                setExpensing(false)
+              }
+            }}
+          />
+        </>
       )}
       {refunding && (
         <RefundForm
@@ -164,8 +191,13 @@ function DepositRow({ deposit, run }: { deposit: Deposit; run: Run }) {
           }}
         />
       )}
-      {!refunding && (
+      {!refunding && !expensing && (
         <div className="button-row">
+          {withheld > 0 && deposit.expenseId === null && (
+            <button type="button" className="button button--primary button--small" onClick={() => setExpensing(true)}>
+              記成支出
+            </button>
+          )}
           {!deposit.refundedOn && (
             <button type="button" className="button button--primary button--small" onClick={() => setRefunding(true)}>
               標記已退

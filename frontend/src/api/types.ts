@@ -205,6 +205,11 @@ export type TransferReport = {
   reportedBy: string
   reportedAt: string
   photoId?: number
+  batchId?: number
+}
+
+export type TransferBatchResult = {
+  recorded: number
 }
 
 export type TransferReportDismissInput = {
@@ -1346,6 +1351,7 @@ export type Deposit = DepositInput & {
   refundedOn: string
   refundedAmount: number
   overdue: boolean
+  expenseId: number | null
   createdAt: string
 }
 

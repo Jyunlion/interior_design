@@ -14,6 +14,7 @@ func (a *api) registerDeposits(mux *http.ServeMux) {
 		"DELETE /api/deposits/{id}":        a.deleteDeposit,
 		"POST /api/deposits/{id}/refund":   a.refundDeposit,
 		"DELETE /api/deposits/{id}/refund": a.undoDepositRefund,
+		"POST /api/deposits/{id}/expense":  a.createDepositExpense,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -87,4 +88,17 @@ func (a *api) undoDepositRefund(w http.ResponseWriter, r *http.Request) {
 	}
 	deposit, err := a.store.UndoDepositRefund(r.Context(), id)
 	respond(w, http.StatusOK, deposit, err)
+}
+
+func (a *api) createDepositExpense(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ExpenseInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	deposit, err := a.store.CreateDepositExpense(r.Context(), id, input)
+	respond(w, http.StatusCreated, deposit, err)
 }

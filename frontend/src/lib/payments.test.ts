@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
+import { dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -135,6 +135,23 @@ describe('transfer reports', () => {
   it('summarises the report for the designer with the last five digits', () => {
     expect(transferReportSummary(report)).toBe('陳先生 12/11 回報已匯款 NT$ 30,000（末五碼 12345）')
     expect(transferReportSummary({ ...report, accountLast5: '' })).toBe('陳先生 12/11 回報已匯款 NT$ 30,000')
+    expect(transferReportSummary(report, '回報結算單匯款')).toBe('陳先生 12/11 回報結算單匯款 NT$ 30,000（末五碼 12345）')
+  })
+
+  it('groups pending reports from one settlement submission across payments', () => {
+    const batches = transferBatches([
+      { name: '設計費尾款', status: 'requested', transferReports: [{ ...report, id: 5, amount: 10000, batchId: 5 }] },
+      { name: '第 3 期', status: 'partial', transferReports: [{ ...report, id: 6, amount: 20000, batchId: 5 }, { ...report, id: 7 }] },
+      { name: '第 4 期', status: 'requested', transferReports: [{ ...report, id: 8, batchId: 8 }] },
+      { name: '第 5 期', status: 'paid', transferReports: [{ ...report, id: 9, batchId: 8 }] },
+    ])
+    expect(batches).toHaveLength(1)
+    expect(batches[0].batchId).toBe(5)
+    expect(batches[0].total).toBe(30000)
+    expect(batches[0].parts.map((p) => [p.milestoneName, p.report.amount])).toEqual([
+      ['設計費尾款', 10000],
+      ['第 3 期', 20000],
+    ])
   })
 
   it('suggests what is left after earlier reports, or the whole shortfall', () => {

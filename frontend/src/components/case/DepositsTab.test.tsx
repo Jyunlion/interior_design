@@ -23,7 +23,7 @@ describe('DepositsTab', () => {
         const body = init?.body ? JSON.parse(String(init.body)) : undefined
         requests.push({ method, url, body })
         if (method === 'POST' && url.endsWith('/deposits')) {
-          const created: Deposit = { ...body, id: 1, caseId: 7, refundedOn: '', refundedAmount: 0, overdue: false, createdAt: '' }
+          const created: Deposit = { ...body, id: 1, caseId: 7, refundedOn: '', refundedAmount: 0, overdue: false, expenseId: null, createdAt: '' }
           deposits = [created]
           return Promise.resolve(jsonResponse(created, 201))
         }
@@ -68,6 +68,60 @@ describe('DepositsTab', () => {
     expect(onChanged).toHaveBeenCalled()
   })
 
+  it('records the withheld part of a refunded deposit as one case expense', async () => {
+    const refunded: Deposit = { id: 3, caseId: 7, payee: '管委會', amount: 30000, paidOn: '2026-11-20', expectedRefundOn: '', note: '裝修保證金', refundedOn: '2026-12-01', refundedAmount: 25000, overdue: false, expenseId: null, createdAt: '' }
+    let deposits: Deposit[] = [refunded]
+    const requests: { method: string; url: string; body?: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        const url = String(input)
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        requests.push({ method, url, body })
+        if (method === 'POST' && url.endsWith('/deposits/3/expense')) {
+          deposits = [{ ...refunded, expenseId: 40 }]
+          return Promise.resolve(jsonResponse(deposits[0], 201))
+        }
+        return Promise.resolve(jsonResponse(deposits))
+      }),
+    )
+    const onChanged = vi.fn()
+    render(<DepositsTab caseData={caseData} onChanged={onChanged} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '記成支出' }))
+    expect((screen.getByLabelText('金額（NT$）') as HTMLInputElement).value).toBe('5000')
+    expect((screen.getByLabelText('付給誰') as HTMLInputElement).value).toBe('管委會')
+    expect((screen.getByLabelText('工種（選填）') as HTMLInputElement).value).toBe('其他')
+    expect((screen.getByLabelText('日期') as HTMLInputElement).value).toBe('2026-12-01')
+    expect((screen.getByLabelText('備註（選填）') as HTMLInputElement).value).toBe('押金被扣（裝修保證金）')
+    fireEvent.change(screen.getByLabelText('備註（選填）'), { target: { value: '押金被扣（地板刮傷）' } })
+    fireEvent.click(screen.getByRole('button', { name: '記成支出' }))
+
+    expect(await screen.findByText('已記成支出')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '記成支出' })).toBeNull()
+    expect(requests.find((r) => r.url.endsWith('/deposits/3/expense'))?.body).toEqual({
+      spentOn: '2026-12-01',
+      payee: '管委會',
+      trade: '其他',
+      amount: 5000,
+      note: '押金被扣（地板刮傷）',
+      paid: true,
+      paidOn: '2026-12-01',
+      photoIds: [],
+      reimbursable: false,
+    })
+    expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('offers no expense action for a deposit refunded in full', async () => {
+    const deposit: Deposit = { id: 1, caseId: 7, payee: '房東', amount: 20000, paidOn: '2026-11-20', expectedRefundOn: '', note: '', refundedOn: '2026-12-01', refundedAmount: 20000, overdue: false, expenseId: null, createdAt: '' }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([deposit]))))
+    render(<DepositsTab caseData={caseData} onChanged={() => {}} />)
+    await screen.findByRole('button', { name: '取消已退' })
+    expect(screen.queryByRole('button', { name: '記成支出' })).toBeNull()
+  })
+
   it('lets the designer type another payee', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
     render(<DepositsTab caseData={caseData} onChanged={() => {}} />)
@@ -80,7 +134,7 @@ describe('DepositsTab', () => {
   })
 
   it('reminds to fill the expected refund date once the case is accepted', async () => {
-    const deposit: Deposit = { id: 1, caseId: 7, payee: '管委會', amount: 30000, paidOn: '2026-11-20', expectedRefundOn: '', note: '', refundedOn: '', refundedAmount: 0, overdue: false, createdAt: '' }
+    const deposit: Deposit = { id: 1, caseId: 7, payee: '管委會', amount: 30000, paidOn: '2026-11-20', expectedRefundOn: '', note: '', refundedOn: '', refundedAmount: 0, overdue: false, expenseId: null, createdAt: '' }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([deposit, { ...deposit, id: 2, expectedRefundOn: '2027-01-31' }]))))
     const { unmount } = render(<DepositsTab caseData={caseData} onChanged={() => {}} />)
     await screen.findAllByRole('button', { name: '標記已退' })
