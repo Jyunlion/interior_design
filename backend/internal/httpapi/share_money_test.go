@@ -191,3 +191,35 @@ func TestShareMoneyExpectedTiming(t *testing.T) {
 		t.Fatalf("without planned dates:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestShareMoneyShowsChangeOrderDeltasAndReceiptLinks(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(100000)
+	ms := tc.setMilestones(caseID, 50000, 40000, 10000)
+	first := tc.requestPayment(ms[0].ID)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), store.PaymentInput{PaidAmount: 50000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
+	tc.approvedChangeOrder(caseID, "取消天花板", -1000, 15000)
+	tc.approvedChangeOrder(caseID, "加做書櫃", 1000, 12000)
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
+
+	money, body := tc.progressMoney(progress.Token)
+	lines := money.Construction.Lines
+	if lines[0].Status != domain.PaymentPaid || lines[0].Token == "" || lines[0].Token != first.ShareToken {
+		t.Fatalf("paid line should link to its receipt: %+v (want token %q)", lines[0], first.ShareToken)
+	}
+	deltas := func(line shareMoneyLine) string { return fmt.Sprint(line.ChangeOrders) }
+	if got := deltas(lines[0]); got != "[]" {
+		t.Errorf("paid line deltas = %s", got)
+	}
+	if got := deltas(lines[1]); got != "[{1 -5000} {2 12000}]" || lines[1].Amount != 47000 {
+		t.Errorf("second line = %s amount %d", got, lines[1].Amount)
+	}
+	if got := deltas(lines[2]); got != "[{1 -10000}]" || lines[2].Amount != 0 {
+		t.Errorf("third line = %s amount %d", got, lines[2].Amount)
+	}
+	if strings.Contains(body, "unitCost") {
+		t.Error("progress link leaks costs")
+	}
+}
