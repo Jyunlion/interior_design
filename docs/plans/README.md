@@ -56,3 +56,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [edit-forms-load-guard](2026-12-13-edit-forms-load-guard.md) | 編輯頁載入完成前不給輸入、存檔不清掉既有資料、忽略過期回應 | 自主開發 #207 |
 | [client-change-order-clarity](2026-12-13-client-change-order-clarity.md) | 業主進度頁註明變更單加減、已付期數可開收據、簽完變更單提示已送出與新完工日 | 自主開發 #204 |
 | [share-leak-sweep](2026-12-13-share-leak-sweep.md) | 每種分享連結的外洩總掃描測試 | 自主開發 #208 |
+| [case-page-requests](2026-12-13-case-page-requests.md) | 慢網路下案件頁一輪載完（登入檢查與資料同時發、預先讀取、同資料不重複讀） | 自主開發 #213 |

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { api } from '../api/client.ts'
+import { probablySignedIn } from '../lib/sessionHint.ts'
 
 type AuthState = 'checking' | 'in' | 'out'
 
 function RequireLogin() {
   const [state, setState] = useState<AuthState>('checking')
+  const [optimistic] = useState(probablySignedIn)
   const location = useLocation()
 
   useEffect(() => {
@@ -19,7 +21,7 @@ function RequireLogin() {
     }
   }, [])
 
-  if (state === 'checking') {
+  if (state === 'checking' && !optimistic) {
     return <p className="page muted">載入中…</p>
   }
   if (state === 'out') {

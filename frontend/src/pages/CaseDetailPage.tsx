@@ -30,6 +30,7 @@ import { warrantyVisitMessage } from '../lib/warranty.ts'
 import { planStatus } from '../lib/plannedDates.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
+import { prefetchCasePage } from '../lib/casePrefetch.ts'
 
 
 function mapUrl(address: string): string {
@@ -116,6 +117,7 @@ function CaseDetailPage() {
   const [error, setError] = useState('')
   const tabsAnchor = useRef<HTMLDivElement>(null)
   const [tabSwitches, setTabSwitches] = useState(0)
+  const [firstView] = useState(() => resolveCaseTab(searchParams.get('tab')))
 
   useEffect(() => {
     if (tabSwitches > 0) {
@@ -135,6 +137,7 @@ function CaseDetailPage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
 
+  useEffect(() => prefetchCasePage(caseId, firstView), [caseId, firstView])
   useEffect(reload, [reload])
 
   if (!caseData) {
