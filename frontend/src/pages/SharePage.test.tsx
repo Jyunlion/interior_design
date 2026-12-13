@@ -566,6 +566,7 @@ describe('SharePage', () => {
     expect(screen.getByRole('region', { name: '工地須知' })).toHaveTextContent('管理室 02-2700-1234')
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
     expect(screen.getByRole('link', { name: '用地圖導航到工地' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('台中市西區民生路 1 號')))
+    expect(within(screen.getByRole('region', { name: '進場資訊' })).getByRole('link', { name: '把進場日期加入行事曆' })).toHaveAttribute('href', '/api/share/abc/calendar.ics')
     expect(screen.getByLabelText('您的姓名')).toHaveValue('阿明')
     expect(screen.getByRole('button', { name: '已經做完了？回報完工' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '可以進場，確認' }))

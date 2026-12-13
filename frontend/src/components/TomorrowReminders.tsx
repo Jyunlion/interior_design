@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { AppointmentReminder, CrewReminder, DayReminders } from '../api/types.ts'
+import type { AppointmentReminder, CrewReminder, CrewRequestReminder, DayReminders } from '../api/types.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
 import {
   appointmentReminderKey,
@@ -88,7 +88,7 @@ function TomorrowReminders() {
       .catch(() => setData(null))
   }, [tomorrow])
 
-  if (!data || data.crews.length + data.appointments.length === 0) {
+  if (!data || data.crews.length + data.appointments.length + data.crewRequests.length === 0) {
     return null
   }
 
@@ -160,18 +160,36 @@ function TomorrowReminders() {
     )
   }
 
+  function crewRequestRow(request: CrewRequestReminder) {
+    return (
+      <li key={`crew-request-${request.id}`} className="crew-row">
+        <Link className="group__link" to={`/cases/${request.caseId}`}>
+          <span className="group__main">
+            <span className="group__title">叫料：{[request.item, request.quantity].filter(Boolean).join(' ')}</span>
+            <span className="muted">{[request.caseName, request.trade, request.crewName || request.requester].filter(Boolean).join('・')}・明天要</span>
+          </span>
+          <span className="chevron" aria-hidden="true">
+            ›
+          </span>
+        </Link>
+      </li>
+    )
+  }
+
   const keys = [...data.appointments.map(appointmentReminderKey), ...data.crews.map(crewReminderKey)]
   const left = keys.filter((key) => !reminded.includes(key)).length
 
   return (
-    <section className="stack" aria-label="明天要提醒的人">
+    <section className="stack" aria-label="明天要提醒的人與要備的料">
       <h2 className="section-title">
-        明天 <span className="muted">{left === 0 ? '都提醒過了' : `還有 ${left} 個沒提醒`}</span>
+        明天{' '}
+        {keys.length > 0 && <span className="muted">{left === 0 ? '都提醒過了' : `還有 ${left} 個沒提醒`}</span>}
       </h2>
       <ErrorText message={error} />
       <ul className="group">
         {data.appointments.map(appointmentRow)}
         {data.crews.map(crewRow)}
+        {data.crewRequests.map(crewRequestRow)}
       </ul>
     </section>
   )

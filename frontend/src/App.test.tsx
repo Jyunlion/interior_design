@@ -25,7 +25,7 @@ describe('App', () => {
         return Promise.resolve(jsonResponse({ authenticated: true }))
       }
       if (url.includes('/api/day-reminders')) {
-        return Promise.resolve(jsonResponse({ crews: [], appointments: [] }))
+        return Promise.resolve(jsonResponse({ crews: [], appointments: [], crewRequests: [] }))
       }
       return Promise.resolve(jsonResponse([]))
     })

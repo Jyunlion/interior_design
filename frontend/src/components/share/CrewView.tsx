@@ -1,7 +1,8 @@
-import { api } from '../../api/client.ts'
+import { api, crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
+import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import CrewDone from './CrewDone.tsx'
 import CrewNeighbors from './CrewNeighbors.tsx'
@@ -29,7 +30,7 @@ const stageLabels: Record<CrewStage, { text: string; badge: string }> = {
   done: { text: '已回報完工', badge: 'confirmed' },
 }
 
-function CrewSummary({ crew, address }: { crew: ShareCrew; address: string }) {
+function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew; address: string }) {
   const stage = stageLabels[crewStage(crew)]
   return (
     <section className="crew-hero" aria-label="進場資訊">
@@ -40,6 +41,7 @@ function CrewSummary({ crew, address }: { crew: ShareCrew; address: string }) {
       </p>
       <p className="crew-hero__dates">{formatDayRange(crew.startsOn, crew.endsOn)}</p>
       <SiteMapLink address={address} />
+      {!crew.doneAt && <AddToCalendarLink href={crewVisitCalendarUrl(token)} label="把進場日期加入行事曆" />}
     </section>
   )
 }
@@ -84,7 +86,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
   )
   return (
     <section className="stack crew-share">
-      <CrewSummary crew={crew} address={address} />
+      <CrewSummary token={token} crew={crew} address={address} />
       {punchWaiting && punchList}
       <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} />
       {crew.siteRules && (

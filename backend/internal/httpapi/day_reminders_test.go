@@ -62,3 +62,53 @@ func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
 		t.Fatalf("next day = %+v", reminders)
 	}
 }
+
+func TestDayRemindersListsOpenCrewRequestsNeededThatDay(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	crew := tc.anonymous()
+	home := tc.newCase("王宅")
+	other := tc.newCase("林宅")
+	plumbing := tc.crewLink(home, "水電")
+	carpentry := tc.crewLink(other, "木作")
+	request := func(token, item, neededOn string) store.CrewRequest {
+		crew.do(http.MethodPost, "/api/share/"+token+"/crew-requests", map[string]any{"name": "李師傅", "item": item, "quantity": "10 支", "neededOn": neededOn}, http.StatusCreated, nil)
+		for _, caseID := range []int64{home, other} {
+			var listed []store.CrewRequest
+			tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/crew-requests", caseID), nil, http.StatusOK, &listed)
+			for _, created := range listed {
+				if created.Item == item {
+					return created
+				}
+			}
+		}
+		t.Fatalf("crew request %q not created", item)
+		return store.CrewRequest{}
+	}
+	pipe := request(plumbing, "PVC 管", "2026-12-14")
+	handled := request(plumbing, "水電膠帶", "2026-12-14")
+	request(plumbing, "開關面板", "2026-12-15")
+	request(plumbing, "插座", "")
+	archived := request(carpentry, "角材", "2026-12-14")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", handled.ID), map[string]any{"reply": "明天帶過去"}, http.StatusOK, nil)
+
+	var reminders store.DayReminders
+	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-14", nil, http.StatusOK, &reminders)
+	if len(reminders.CrewRequests) != 2 || reminders.CrewRequests[0].ID != pipe.ID || reminders.CrewRequests[1].ID != archived.ID {
+		t.Fatalf("crew requests = %+v", reminders.CrewRequests)
+	}
+	first := reminders.CrewRequests[0]
+	if first.CaseName != "王宅" || first.CaseID != home || first.Trade != "水電" || first.Item != "PVC 管" || first.Quantity != "10 支" || first.PhotoIDs == nil {
+		t.Fatalf("first crew request = %+v", first)
+	}
+
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", other), nil, http.StatusOK, nil)
+	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-14", nil, http.StatusOK, &reminders)
+	if len(reminders.CrewRequests) != 1 || reminders.CrewRequests[0].ID != pipe.ID {
+		t.Fatalf("archived case requests should be hidden: %+v", reminders.CrewRequests)
+	}
+	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-20", nil, http.StatusOK, &reminders)
+	if reminders.CrewRequests == nil || len(reminders.CrewRequests) != 0 {
+		t.Fatalf("empty day = %+v", reminders.CrewRequests)
+	}
+}

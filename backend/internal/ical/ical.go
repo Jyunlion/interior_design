@@ -20,6 +20,7 @@ type Event struct {
 	EndsOn      time.Time
 	StartsAt    time.Time
 	Duration    time.Duration
+	Busy        bool
 }
 
 type Calendar struct {
@@ -27,6 +28,7 @@ type Calendar struct {
 	TimeZone string
 	Stamp    time.Time
 	Events   []Event
+	Download bool
 }
 
 func (c Calendar) Encode() string {
@@ -36,10 +38,12 @@ func (c Calendar) Encode() string {
 	writeLine(&b, "PRODID:-//interior-design//calendar feed//ZH-TW")
 	writeLine(&b, "CALSCALE:GREGORIAN")
 	writeLine(&b, "METHOD:PUBLISH")
-	writeLine(&b, "X-WR-CALNAME:"+EscapeText(c.Name))
-	writeLine(&b, "X-WR-TIMEZONE:"+c.TimeZone)
-	writeLine(&b, "REFRESH-INTERVAL;VALUE=DURATION:PT1H")
-	writeLine(&b, "X-PUBLISHED-TTL:PT1H")
+	if !c.Download {
+		writeLine(&b, "X-WR-CALNAME:"+EscapeText(c.Name))
+		writeLine(&b, "X-WR-TIMEZONE:"+c.TimeZone)
+		writeLine(&b, "REFRESH-INTERVAL;VALUE=DURATION:PT1H")
+		writeLine(&b, "X-PUBLISHED-TTL:PT1H")
+	}
 	stamp := c.Stamp.UTC().Format(utcLayout)
 	for _, event := range c.Events {
 		writeEvent(&b, event, stamp)
@@ -70,7 +74,11 @@ func writeEvent(b *strings.Builder, event Event, stamp string) {
 	if event.Description != "" {
 		writeLine(b, "DESCRIPTION:"+EscapeText(event.Description))
 	}
-	writeLine(b, "TRANSP:TRANSPARENT")
+	if event.Busy {
+		writeLine(b, "TRANSP:OPAQUE")
+	} else {
+		writeLine(b, "TRANSP:TRANSPARENT")
+	}
 	writeLine(b, "END:VEVENT")
 }
 
