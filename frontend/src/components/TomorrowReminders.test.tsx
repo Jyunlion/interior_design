@@ -11,7 +11,7 @@ function crew(id: number, trade: string, crewName: string, shareToken: string): 
 const reminders: DayReminders = {
   crews: [crew(1, '水電', '阿明', 'crew-a'), crew(2, '泥作', '', '')],
   appointments: [
-    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', clientName: '王大明', caseAddress: '', progressToken: '' },
+    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', reply: null, clientName: '王大明', caseAddress: '', progressToken: '' },
   ],
 }
 

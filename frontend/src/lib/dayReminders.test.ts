@@ -29,6 +29,7 @@ const appointment: AppointmentReminder = {
   id: 3,
   caseId: 1,
   caseName: '王宅',
+  reply: null,
   createdAt: '2026-12-01T00:00:00Z',
   startsOn: '2026-12-14',
   startsAt: '10:00',
