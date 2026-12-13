@@ -53,6 +53,33 @@ describe('MeasurementsPage', () => {
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ items: saved })
   })
 
+  it('focuses the new room when a quick pick is tapped right after the rooms load', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/measurements') ? [] : { id: 7, name: '王宅', areaPing: 0 }))),
+    )
+    const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    actEnvironment.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      const tapped = new Promise<void>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const group = screen.queryByRole('group', { name: '新增空間' })
+          if (group) {
+            observer.disconnect()
+            within(group).getByRole('button', { name: '客廳' }).click()
+            resolve()
+          }
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+      })
+      renderPage()
+      await tapped
+      await waitFor(() => expect(screen.getByLabelText('長 cm')).toHaveFocus())
+    } finally {
+      actEnvironment.IS_REACT_ACT_ENVIRONMENT = true
+    }
+  })
+
   it('stops on a missing width and marks the field', async () => {
     vi.stubGlobal(
       'fetch',
