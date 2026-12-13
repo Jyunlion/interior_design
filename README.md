@@ -70,7 +70,7 @@
 | 前端 | React + TypeScript + Vite | `frontend/` |
 | 文件 | Markdown | `docs/`（索引見 [docs/README.md](docs/README.md)） |
 
-安裝、執行、測試等指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上，透過真的 Go 後端與 PostgreSQL 跑一遍「登入→項目庫→建案→報價→業主簽名確認→設定付款節點並請款→業主連結看到應付金額→編輯案件」，並要求過程中沒有任何 API 回 4xx/5xx；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。
+安裝、執行、測試等指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上，透過真的 Go 後端與 PostgreSQL 跑一遍「登入→項目庫→建案→報價→業主簽名確認→設定付款節點並請款→業主連結看到應付金額→編輯案件」，另有「變更單追加＋減項→業主簽名同意→合約金額更新」與「請款→業主回報匯款→設計師確認收款→業主連結顯示已收款」兩支，各自建案、可平行執行，並要求過程中沒有任何 API 回 4xx/5xx；CI 失敗時可在該次執行下載 `playwright-report` 紀錄；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。
 
 ## 部署與設定
 

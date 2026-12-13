@@ -1,35 +1,11 @@
-import { expect, test, type Page, type Response } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-
-const runId = Date.now().toString(36)
-const caseName = `E2E 林宅 ${runId}`
-const catalogName = `E2E 插座迴路 ${runId}`
-
-function failedApiCalls(page: Page): string[] {
-  const failures: string[] = []
-  page.on('response', (response: Response) => {
-    if (response.url().includes('/api/') && response.status() >= 400) {
-      failures.push(`${response.status()} ${response.request().method()} ${response.url()}`)
-    }
-  })
-  return failures
-}
-
-async function signOnPad(page: Page) {
-  const pad = page.getByRole('img', { name: '簽名區' })
-  await pad.scrollIntoViewIfNeeded()
-  const box = await pad.boundingBox()
-  if (!box) {
-    throw new Error('signature pad is not visible')
-  }
-  await page.mouse.move(box.x + 20, box.y + box.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(box.x + box.width / 2, box.y + 15, { steps: 8 })
-  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 15, { steps: 8 })
-  await page.mouse.up()
-}
+import { failedApiCalls, signOnPad, uniqueSuffix } from './journey.ts'
 
 test('designer quotes, client confirms, designer bills, client sees amount due', async ({ page, browser }) => {
+  const runId = uniqueSuffix()
+  const caseName = `E2E 林宅 ${runId}`
+  const catalogName = `E2E 插座迴路 ${runId}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
 
