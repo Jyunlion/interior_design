@@ -58,5 +58,6 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [share-leak-sweep](2026-12-13-share-leak-sweep.md) | 每種分享連結的外洩總掃描測試 | 自主開發 #208 |
 | [case-page-requests](2026-12-13-case-page-requests.md) | 慢網路下案件頁一輪載完（登入檢查與資料同時發、預先讀取、同資料不重複讀） | 自主開發 #213 |
 | [client-receipts-everywhere](2026-12-13-client-receipts-everywhere.md) | 每筆收款入帳即建收據連結（含舊資料補建）、請款頁列出變更單加減 | 自主開發 #212 |
+| [deposit-expense-transfer-batch](2026-12-13-deposit-expense-transfer-batch.md) | 押金被扣一鍵記成支出；結算單分到多期的匯款回報一次確認收款 | 自主開發 #211 |
 | [designer-site-polish](2026-12-13-designer-site-polish.md) | 帶入丈量可選牆面坪數、項目庫加入清掉空白項、請款逾期直達帳務、明天業主可撥打 | 自主開發 #210 |
 | [crew-request-line-reply](2026-12-13-crew-request-line-reply.md) | 叫料標記已處理後馬上「傳到 LINE」帶入回覆；處理前改為次要「先回覆收到」 | 自主開發 #209 |

@@ -22,6 +22,7 @@ import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentRecordEditor from './PaymentRecordEditor.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
 import DeletedPayments from './DeletedPayments.tsx'
+import TransferBatches from './TransferBatches.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -179,6 +180,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} />
+      {payments && <TransferBatches milestones={[...payments.designFees, ...payments.milestones, ...payments.advances]} onChanged={refresh} onError={setError} />}
       {payments && (
         <DesignFees
           caseData={caseData}

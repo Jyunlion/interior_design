@@ -146,16 +146,9 @@ func (s *Store) getExpense(ctx context.Context, id int64) (Expense, error) {
 }
 
 func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseInput) (Expense, error) {
-	input, err := input.normalized()
+	input, err := s.newExpenseInput(input)
 	if err != nil {
 		return Expense{}, err
-	}
-	today := s.today()
-	if err := input.checkPaidOn(today); err != nil {
-		return Expense{}, err
-	}
-	if input.Paid && input.PaidOn == "" {
-		input.PaidOn = today
 	}
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
@@ -163,12 +156,7 @@ func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseIn
 			return err
 		}
 		now := s.timestamp()
-		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, paid, paid_on, created_at, reimbursable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), nullableDate(input.PaidOn), now, input.Reimbursable).Scan(&id); err != nil {
-			return fmt.Errorf("insert expense: %w", err)
-		}
-		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerExpense, id); err != nil {
+		if id, err = insertExpense(ctx, tx, caseID, input, now); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -177,6 +165,34 @@ func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseIn
 		return Expense{}, err
 	}
 	return s.getExpense(ctx, id)
+}
+
+func (s *Store) newExpenseInput(input ExpenseInput) (ExpenseInput, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return input, err
+	}
+	today := s.today()
+	if err := input.checkPaidOn(today); err != nil {
+		return input, err
+	}
+	if input.Paid && input.PaidOn == "" {
+		input.PaidOn = today
+	}
+	return input, nil
+}
+
+func insertExpense(ctx context.Context, tx *Tx, caseID int64, input ExpenseInput, now string) (int64, error) {
+	var id int64
+	if err := tx.QueryRowContext(ctx,
+		`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, paid, paid_on, created_at, reimbursable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), nullableDate(input.PaidOn), now, input.Reimbursable).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert expense: %w", err)
+	}
+	if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerExpense, id); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 func (s *Store) UpdateExpense(ctx context.Context, id int64, input ExpenseInput) (Expense, error) {

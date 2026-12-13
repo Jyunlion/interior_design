@@ -103,14 +103,20 @@ func (s *Store) ReportSettlementTransfer(ctx context.Context, caseID int64, inpu
 		}
 		now := s.timestamp()
 		reporter := transferReporter(clientName)
+		ids := make([]int64, 0, len(allocations))
 		for _, allocation := range allocations {
 			var photoID sql.NullInt64
 			if allocation.milestoneID == photoMilestone {
 				photoID = sql.NullInt64{Int64: input.PhotoIDs[0], Valid: true}
 			}
-			if err := insertTransferReport(ctx, tx, allocation.milestoneID, allocation.amount, input, reporter, now, photoID); err != nil {
+			id, err := insertTransferReport(ctx, tx, allocation.milestoneID, allocation.amount, input, reporter, now, photoID)
+			if err != nil {
 				return err
 			}
+			ids = append(ids, id)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE payment_transfer_reports SET batch_id = ? WHERE id = ANY(?)`, ids[0], ids); err != nil {
+			return fmt.Errorf("group settlement transfer reports: %w", err)
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})

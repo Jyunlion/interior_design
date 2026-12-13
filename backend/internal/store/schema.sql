@@ -719,3 +719,18 @@ SELECT rtrim(translate(encode(decode(replace(gen_random_uuid()::text, '-', '') |
 FROM payment_milestones m
 WHERE m.paid_amount > 0
   AND NOT EXISTS (SELECT 1 FROM share_links l WHERE l.kind = 'payment' AND l.target_id = m.id);
+
+ALTER TABLE case_deposits ADD COLUMN IF NOT EXISTS expense_id BIGINT REFERENCES case_expenses(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS case_deposits_expense ON case_deposits (expense_id);
+ALTER TABLE payment_transfer_reports ADD COLUMN IF NOT EXISTS batch_id BIGINT;
+CREATE INDEX IF NOT EXISTS payment_transfer_reports_batch ON payment_transfer_reports (batch_id) WHERE batch_id IS NOT NULL;
+UPDATE payment_transfer_reports r SET batch_id = g.first_id
+FROM (
+    SELECT m.case_id, t.reported_at, t.reported_by, t.transferred_on, t.account_last5, t.note, MIN(t.id) AS first_id
+    FROM payment_transfer_reports t JOIN payment_milestones m ON m.id = t.milestone_id
+    WHERE t.batch_id IS NULL
+    GROUP BY m.case_id, t.reported_at, t.reported_by, t.transferred_on, t.account_last5, t.note
+    HAVING COUNT(*) > 1
+) g, payment_milestones m
+WHERE r.batch_id IS NULL AND m.id = r.milestone_id AND m.case_id = g.case_id AND r.reported_at = g.reported_at
+  AND r.reported_by = g.reported_by AND r.transferred_on = g.transferred_on AND r.account_last5 = g.account_last5 AND r.note = g.note;

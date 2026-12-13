@@ -237,7 +237,7 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
 
 const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, paidOn: todayInTaipei(), photoIds: [], reimbursable: false })
 
-type PayeeChoices = {
+export type PayeeChoices = {
   options: PayeeOption[]
   tradeOf: (payee: string, trade: string) => string | undefined
   contacts: CrewContact[]
@@ -254,7 +254,7 @@ type FormProps = {
   onCancel: () => void
 }
 
-function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onSubmit, onCancel }: FormProps) {
+export function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState<ExpenseInput>(initial ?? emptyInput())
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '')
   const [busy, setBusy] = useState(false)

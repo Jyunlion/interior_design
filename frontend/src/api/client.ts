@@ -85,7 +85,7 @@ import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import { transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
-import type { TransferReportInput } from './types.ts'
+import type { TransferBatchResult, TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentInput } from './inputs.ts'
 import type { PaymentInput } from './types.ts'
@@ -313,6 +313,7 @@ export const api = {
     request<PaymentMilestone>('POST', `/transfer-reports/${id}/record`, paymentInput(input)),
   dismissTransferReport: (id: number, reason: string) =>
     request<PaymentMilestone>('POST', `/transfer-reports/${id}/dismiss`, transferReportDismissInput({ reason })),
+  recordTransferBatch: (batchId: number) => request<TransferBatchResult>('POST', `/transfer-batches/${batchId}/record`),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),
   updatePaymentRecord: (id: number, input: PaymentRecordUpdateInput) =>
     request<PaymentMilestone>('PUT', `/payment-records/${id}`, paymentRecordUpdateInput(input)),
@@ -398,6 +399,7 @@ export const api = {
   deleteDeposit: (id: number) => request<void>('DELETE', `/deposits/${id}`),
   refundDeposit: (id: number, input: DepositRefundInput) => request<Deposit>('POST', `/deposits/${id}/refund`, depositRefundInput(input)),
   undoDepositRefund: (id: number) => request<Deposit>('DELETE', `/deposits/${id}/refund`),
+  createDepositExpense: (id: number, input: ExpenseInput) => request<Deposit>('POST', `/deposits/${id}/expense`, expenseInput(input)),
   listSelections: (caseId: number) => request<Selection[]>('GET', `/cases/${caseId}/selections`),
   createSelection: (caseId: number, input: SelectionInput) => request<Selection>('POST', `/cases/${caseId}/selections`, selectionInput(input)),
   updateSelection: (id: number, input: SelectionInput) => request<Selection>('PUT', `/selections/${id}`, selectionInput(input)),
