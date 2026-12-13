@@ -66,6 +66,7 @@ import type {
   SearchResults,
 } from './types.ts'
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
+import { rememberSignedIn } from '../lib/sessionHint.ts'
 import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
 import { advanceBillInput, clientRequestInput, clientRequestReplyInput } from './inputs.ts'
 import type { QuoteBundle, QuoteBundleInput, QuoteBundleItems } from './types.ts'
@@ -119,7 +120,7 @@ export function isRetryableError(error: unknown): boolean {
   return !(error instanceof ApiError) || error.retryable
 }
 
-async function send(path: string, init: RequestInit): Promise<Response> {
+async function fetchApi(path: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(`/api${path}`, init)
   } catch {
@@ -127,7 +128,71 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+type SharedGet = { promise: Promise<unknown>; keepUntil: number | null; prefetched: boolean }
+
+const prefetchKeepMs = 5000
+const sharedGets = new Map<string, SharedGet>()
+let prefetching = false
+
+export function prefetch(start: () => void) {
+  prefetching = true
+  try {
+    start()
+  } finally {
+    prefetching = false
+  }
+}
+
+export function forgetSharedRequests() {
+  sharedGets.clear()
+}
+
+function reusableGet(path: string): SharedGet | undefined {
+  const shared = sharedGets.get(path)
+  if (shared && (shared.keepUntil === null || Date.now() < shared.keepUntil)) {
+    return shared
+  }
+  return undefined
+}
+
+function sharedGet<T>(path: string): Promise<T> {
+  const reusable = reusableGet(path)
+  if (reusable) {
+    reusable.prefetched ||= prefetching
+    return reusable.promise as Promise<T>
+  }
+  const promise = send<T>('GET', path)
+  const shared: SharedGet = { promise, keepUntil: null, prefetched: prefetching }
+  sharedGets.set(path, shared)
+  promise.then(
+    () => {
+      if (sharedGets.get(path) !== shared) {
+        return
+      }
+      if (shared.prefetched) {
+        shared.keepUntil = Date.now() + prefetchKeepMs
+      } else {
+        sharedGets.delete(path)
+      }
+    },
+    () => {
+      if (sharedGets.get(path) === shared) {
+        sharedGets.delete(path)
+      }
+    },
+  )
+  return promise
+}
+
+function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (method === 'GET') {
+    return sharedGet<T>(path)
+  }
+  sharedGets.clear()
+  return send<T>(method, path, body)
+}
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const init: RequestInit = { method, credentials: 'same-origin' }
   if (body instanceof FormData) {
     init.body = body
@@ -135,7 +200,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     init.headers = { 'Content-Type': 'application/json' }
     init.body = JSON.stringify(body)
   }
-  const response = await send(path, init)
+  const response = await fetchApi(path, init)
   if (response.status === 204) {
     return undefined as T
   }
@@ -148,6 +213,16 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T
 }
 
+function remembered(auth: { authenticated: boolean }): { authenticated: boolean } {
+  rememberSignedIn(auth.authenticated)
+  return auth
+}
+
+function signOut(path: string): Promise<{ authenticated: boolean }> {
+  rememberSignedIn(false)
+  return request<{ authenticated: boolean }>('POST', path)
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     return error.message
@@ -157,10 +232,10 @@ export function errorMessage(error: unknown): string {
 
 export const api = {
   health: () => request<{ status: string; siteLabel?: string }>('GET', '/health'),
-  me: () => request<{ authenticated: boolean }>('GET', '/auth/me'),
-  login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }),
-  logout: () => request<{ authenticated: boolean }>('POST', '/auth/logout'),
-  logoutAll: () => request<{ authenticated: boolean }>('POST', '/auth/logout-all'),
+  me: () => request<{ authenticated: boolean }>('GET', '/auth/me').then(remembered),
+  login: (password: string) => request<{ authenticated: boolean }>('POST', '/auth/login', { password }).then(remembered),
+  logout: () => signOut('/auth/logout'),
+  logoutAll: () => signOut('/auth/logout-all'),
 
   listActivity: () => request<Activity[]>('GET', '/activity'),
   receivables: () => request<ReceivablesOverview>('GET', '/receivables'),

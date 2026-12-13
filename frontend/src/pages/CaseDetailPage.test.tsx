@@ -149,4 +149,46 @@ describe('CaseDetailPage', () => {
     expect(paymentsTab).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByText('業主已回報匯款，待確認（2 筆）')).not.toBeInTheDocument()
   })
+
+  it.each(['quotes', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch'])(
+    'starts every read of the %s view together with the case, so a slow network costs one round',
+    async (tab) => {
+      let releaseCase: () => void = () => undefined
+      const caseAnswered = new Promise<void>((done) => {
+        releaseCase = done
+      })
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/cases/1')) {
+          await caseAnswered
+        }
+        const body = url.endsWith('/api/cases/1')
+          ? caseData
+          : url.endsWith('/payments')
+            ? { milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }
+            : url.endsWith('/appointments')
+              ? { appointments: [], progressToken: '' }
+              : []
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(
+        <MemoryRouter initialEntries={[`/cases/1?tab=${tab}`]}>
+          <Routes>
+            <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      await new Promise((done) => setTimeout(done, 0))
+      const before = fetchMock.mock.calls.length
+      expect(before).toBeGreaterThan(1)
+
+      releaseCase()
+      await screen.findByRole('tab', { name: /報價/ })
+      await new Promise((done) => setTimeout(done, 50))
+
+      const late = fetchMock.mock.calls.slice(before).map(([input]) => String(input))
+      expect(late).toEqual([])
+    },
+  )
 })
