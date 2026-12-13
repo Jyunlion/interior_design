@@ -57,3 +57,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [client-change-order-clarity](2026-12-13-client-change-order-clarity.md) | 業主進度頁註明變更單加減、已付期數可開收據、簽完變更單提示已送出與新完工日 | 自主開發 #204 |
 | [share-leak-sweep](2026-12-13-share-leak-sweep.md) | 每種分享連結的外洩總掃描測試 | 自主開發 #208 |
 | [client-receipts-everywhere](2026-12-13-client-receipts-everywhere.md) | 每筆收款入帳即建收據連結（含舊資料補建）、請款頁列出變更單加減 | 自主開發 #212 |
+| [crew-request-line-reply](2026-12-13-crew-request-line-reply.md) | 叫料標記已處理後馬上「傳到 LINE」帶入回覆；處理前改為次要「先回覆收到」 | 自主開發 #209 |
