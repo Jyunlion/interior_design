@@ -59,7 +59,7 @@ func StatusOfPayment(requestedAt, paidAt *time.Time, now time.Time) PaymentStatu
 		return PaymentPaid
 	case requestedAt == nil:
 		return PaymentPending
-	case now.Sub(*requestedAt) > PaymentDueDays*24*time.Hour:
+	case PaymentIsOverdue(*requestedAt, now):
 		return PaymentOverdue
 	default:
 		return PaymentRequested
@@ -73,4 +73,13 @@ func PaymentDueOn(requestedAt time.Time) time.Time {
 func PaymentDaysOverdue(requestedAt, now time.Time) int {
 	days := int(calendarDay(now.In(Taipei)).Sub(PaymentDueOn(requestedAt)).Hours() / 24)
 	return max(days, 0)
+}
+
+func PaymentIsOverdue(requestedAt, now time.Time) bool {
+	return PaymentDaysOverdue(requestedAt, now) > 0
+}
+
+func PaymentOverdueRequestedBefore(now time.Time) time.Time {
+	today := now.In(Taipei)
+	return time.Date(today.Year(), today.Month(), today.Day()-PaymentDueDays, 0, 0, 0, 0, Taipei)
 }

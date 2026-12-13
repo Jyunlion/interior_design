@@ -208,3 +208,32 @@ func TestDeletingACaseRemovesItsDeposits(t *testing.T) {
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusNoContent, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/deposits/%d", deposit.ID), map[string]any{"payee": "管委會", "amount": 1, "paidOn": "2026-11-20"}, http.StatusNotFound, nil)
 }
+
+func TestAcceptedCaseCountsDepositsWithoutRefundDate(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("陳宅")
+	noDate := tc.addDeposit(caseID, map[string]any{"payee": "管委會", "amount": 30000, "paidOn": "2026-11-20", "expectedRefundOn": "", "note": ""})
+	tc.addDeposit(caseID, map[string]any{"payee": "房東", "amount": 10000, "paidOn": "2026-11-20", "expectedRefundOn": "2027-03-01", "note": ""})
+	refunded := tc.addDeposit(caseID, map[string]any{"payee": "管委會", "amount": 5000, "paidOn": "2026-11-20", "expectedRefundOn": "", "note": ""})
+	tc.do(http.MethodPost, fmt.Sprintf("/api/deposits/%d/refund", refunded.ID), map[string]any{"refundedOn": "2026-12-01", "refundedAmount": 5000}, http.StatusOK, nil)
+	if summary := tc.caseSummary(caseID); summary.DepositsMissingRefundDate != 0 {
+		t.Fatalf("before acceptance: %d", summary.DepositsMissingRefundDate)
+	}
+
+	tc.acceptCase(caseID)
+	if summary := tc.caseSummary(caseID); summary.DepositsMissingRefundDate != 1 {
+		t.Fatalf("after acceptance: %d", summary.DepositsMissingRefundDate)
+	}
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
+	if body := tc.anonymous().rawGet("/api/share/" + progress.Token); strings.Contains(body, "depositsMissingRefundDate") {
+		t.Fatal("progress share view leaks depositsMissingRefundDate")
+	}
+
+	tc.do(http.MethodPut, fmt.Sprintf("/api/deposits/%d", noDate.ID),
+		map[string]any{"payee": "管委會", "amount": 30000, "paidOn": "2026-11-20", "expectedRefundOn": "2027-01-31", "note": ""}, http.StatusOK, nil)
+	if summary := tc.caseSummary(caseID); summary.DepositsMissingRefundDate != 0 {
+		t.Fatalf("after filling the date: %d", summary.DepositsMissingRefundDate)
+	}
+}

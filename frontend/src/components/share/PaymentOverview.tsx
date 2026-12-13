@@ -1,6 +1,6 @@
 import type { ShareMoney, ShareMoneyExpected, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { formatMoney, todayInTaipei } from '../../lib/format.ts'
-import { dismissedReportBrief, remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
+import { dismissedReportBrief, remainingAfterReports, transferPendingText, transferReportedLabel } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
 
 function monthDay(isoDate: string): string {
@@ -76,7 +76,18 @@ function transferReportedDetail(line: ShareMoneyLine): string {
   return remaining > 0 ? `${pending}・尚差 ${formatMoney(remaining)}・付款期限 ${monthDay(line.dueOn ?? '')}` : pending
 }
 
+function fullyReported(line: ShareMoneyLine): boolean {
+  return Boolean(line.transferReported) && line.status !== 'paid' && stillDue(line) <= 0
+}
+
+function reportedAmountDetail(line: ShareMoneyLine): string {
+  return line.reportedAmount ? `回報金額 ${formatMoney(line.reportedAmount)}` : ''
+}
+
 function lineState(line: ShareMoneyLine, today: string): LineState {
+  if (fullyReported(line)) {
+    return { badge: 'received', label: transferReportedLabel, detail: reportedAmountDetail(line) }
+  }
   const state = baseLineState(line, today)
   return line.transferReported && line.status !== 'paid' ? { ...state, detail: transferReportedDetail(line) } : state
 }
@@ -178,14 +189,20 @@ function Totals({ section, totalLabel }: { section: ShareMoneySection; totalLabe
 
 const billedStatuses = new Set(['requested', 'partial', 'overdue'])
 
+function dueLineDetail(line: ShareMoneyLine): string {
+  if (fullyReported(line)) {
+    return transferReportedLabel
+  }
+  return line.transferReported ? transferReportedDetail(line) : `付款期限 ${monthDay(line.dueOn ?? '')}`
+}
+
 function DueLine({ line }: { line: ShareMoneyLine }) {
-  const detail = line.transferReported ? transferReportedDetail(line) : `付款期限 ${monthDay(line.dueOn ?? '')}`
   const shown = stillDue(line) || outstanding(line)
   const body = (
     <>
       <span className="group__main">
         <span className="group__title">{line.name}</span>
-        <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{detail}</span>
+        <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{dueLineDetail(line)}</span>
         {line.dismissedReport && <span className="text-warning">{dismissedReportBrief(line.dismissedReport)}{line.token && '，可打開重新回報'}</span>}
         {line.token && <span className="muted">查看請款單與匯款資訊</span>}
       </span>
@@ -202,9 +219,10 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
   return <li>{line.token ? <a className="group__link" href={`/s/${line.token}`}>{body}</a> : <div className="group__link">{body}</div>}</li>
 }
 
-function DueNow({ money }: { money: ShareMoney }) {
+function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: ReadonlySet<string> }) {
   const billed = [...money.construction.lines, ...money.designFees.lines, ...money.advances.lines].filter((line) => billedStatuses.has(line.status))
   const due = billed.filter((line) => stillDue(line) > 0)
+  const unlisted = billed.filter((line) => !line.token || !listedTokens.has(line.token))
   const total = due.reduce((sum, line) => sum + stillDue(line), 0)
   const firstDue = due.map((line) => line.dueOn ?? '').filter(Boolean).sort()[0]
   return (
@@ -220,9 +238,9 @@ function DueNow({ money }: { money: ShareMoney }) {
       ) : (
         <p className="money-due__none">目前沒有待付款</p>
       )}
-      {billed.length > 0 && (
+      {unlisted.length > 0 && (
         <ul className="group">
-          {billed.map((line, index) => (
+          {unlisted.map((line, index) => (
             <DueLine key={`${line.name}-${index}`} line={line} />
           ))}
         </ul>
@@ -268,7 +286,11 @@ function OtherSection({ id, title, section, note, today }: { id: string; title: 
   )
 }
 
-function PaymentOverview({ money, today = todayInTaipei() }: { money: ShareMoney; today?: string }) {
+const noTokens: ReadonlySet<string> = new Set()
+
+type PaymentOverviewProps = { money: ShareMoney; today?: string; listedTokens?: ReadonlySet<string> }
+
+function PaymentOverview({ money, today = todayInTaipei(), listedTokens = noTokens }: PaymentOverviewProps) {
   const hasLines = money.construction.lines.length + money.designFees.lines.length + money.advances.lines.length > 0
   if (!hasLines && !money.contractReady) {
     return null
@@ -276,7 +298,7 @@ function PaymentOverview({ money, today = todayInTaipei() }: { money: ShareMoney
   return (
     <section className="card stack money-card" aria-labelledby="money-card-title">
       <h2 id="money-card-title">款項</h2>
-      <DueNow money={money} />
+      <DueNow money={money} listedTokens={listedTokens} />
       <Construction money={money} today={today} />
       <OtherSection id="money-design" title="設計費" section={money.designFees} note="另計，不含在工程款內。" today={today} />
       <OtherSection id="money-advances" title="代墊款" section={money.advances} note="設計師代您先付的費用，明細請看各請款單。" today={today} />

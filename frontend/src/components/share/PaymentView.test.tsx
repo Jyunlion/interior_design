@@ -1,9 +1,21 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PaymentMilestone, ShareView } from '../../api/types.ts'
+import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
 import PaymentView from './PaymentView.tsx'
 
 const caseInfo = { name: '王宅', address: '', clientName: '王先生' }
+
+const studio: Studio = {
+  name: '木森設計',
+  phone: '',
+  lineId: '',
+  taxId: '',
+  address: '',
+  bankName: '國泰世華 013',
+  bankAccount: '012-345-678',
+  accountName: '木森設計',
+  targetMarginPercent: 0,
+}
 
 const requested: PaymentMilestone = {
   id: 1,
@@ -149,8 +161,19 @@ describe('PaymentView', () => {
       await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(reportedView))
     })
 
+    it('points to the 我已匯款 button instead of asking for the account digits on LINE', () => {
+      render(<PaymentView payment={requested} caseInfo={caseInfo} studio={studio} token="pay" onUpdated={vi.fn()} />)
+      expect(screen.getByText('匯款後請按下方「我已匯款」，填好金額就會通知設計師。')).toBeInTheDocument()
+      expect(screen.queryByText(/LINE 告訴設計師/)).toBeNull()
+      expect(screen.getByText('待付款')).toBeInTheDocument()
+    })
+
     it('shows the reported transfer instead of the deadline', () => {
-      render(<PaymentView payment={{ ...requested, status: 'overdue', transferReports: [report] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
+      render(<PaymentView payment={{ ...requested, status: 'overdue', transferReports: [report] }} caseInfo={caseInfo} studio={studio} token="pay" onUpdated={vi.fn()} />)
+      expect(screen.getByText('已回報匯款・等待設計師確認')).toHaveClass('badge--received')
+      expect(screen.queryByText('待付款')).toBeNull()
+      expect(screen.queryByText(/我已匯款」/)).toBeNull()
+      expect(screen.queryByText(/LINE 告訴設計師/)).toBeNull()
       expect(screen.getByText('您已回報匯款 NT$ 400,000（等待設計師確認）')).toBeTruthy()
       expect(screen.queryByText(/付款期限/)).toBeNull()
       expect(screen.queryByText(/本期尚差/)).toBeNull()
@@ -159,7 +182,9 @@ describe('PaymentView', () => {
     })
 
     it('keeps the deadline and says what is still due after a partial report', () => {
-      render(<PaymentView payment={{ ...requested, transferReports: [{ ...report, amount: 100000 }, { ...report, id: 10, amount: 50000 }] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} />)
+      render(<PaymentView payment={{ ...requested, transferReports: [{ ...report, amount: 100000 }, { ...report, id: 10, amount: 50000 }] }} caseInfo={caseInfo} studio={studio} token="pay" onUpdated={vi.fn()} />)
+      expect(screen.getByText('待付款')).toBeInTheDocument()
+      expect(screen.queryByText(/我已匯款」/)).toBeNull()
       expect(screen.getByText('您已回報匯款 NT$ 150,000（等待設計師確認）')).toBeTruthy()
       expect(screen.getByText('本期尚差 NT$ 250,000，請於 12/18（五）前付款')).toBeTruthy()
     })
