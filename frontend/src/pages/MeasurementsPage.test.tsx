@@ -67,4 +67,49 @@ describe('MeasurementsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('「主臥」的寬請填 1 到 10000 的整數公分')
     await waitFor(() => expect(screen.getByLabelText('寬 cm')).toHaveAttribute('aria-invalid', 'true'))
   })
+  it('sets an empty case area to the measured total, sending only case input fields', async () => {
+    const input = { name: '王宅', clientName: '王先生', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', notes: '', warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '2027-01-31', siteRules: '' }
+    const caseData = { ...input, id: 7, createdAt: '2026-12-01T00:00:00Z', acceptedBy: '', summary: {} }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/measurements')) {
+        return Promise.resolve(jsonResponse([{ name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 0, note: '' }, { name: '主臥', lengthCm: 420, widthCm: 360, heightCm: 0, note: '' }]))
+      }
+      return Promise.resolve(jsonResponse(init?.method === 'PUT' ? { ...caseData, areaPing: 11 } : caseData))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    expect(await screen.findByText('共 2 個空間，地坪合計 11.0 坪')).toBeInTheDocument()
+    expect(screen.getByText('案件坪數：還沒填')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '設為案件坪數' }))
+    expect(await screen.findByText('已將案件坪數設為 11.0 坪')).toBeInTheDocument()
+    expect(screen.getByText('案件坪數：11 坪')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '設為案件坪數' })).toBeNull()
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(String(put?.[0])).toMatch(/\/api\/cases\/7$/)
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ ...input, areaPing: 11, finishChangeReason: '' })
+  })
+
+  it('asks before replacing a different case area', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/measurements')) {
+        return Promise.resolve(jsonResponse([{ name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 0, note: '' }]))
+      }
+      return Promise.resolve(jsonResponse({ id: 7, name: '王宅', areaPing: init?.method === 'PUT' ? 6.4 : 30 }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    expect(await screen.findByText('案件坪數：30 坪')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '設為案件坪數' }))
+    const dialog = within(screen.getByRole('alertdialog', { name: '更新案件坪數' }))
+    expect(dialog.getByText('案件坪數會從 30 坪改成丈量合計 6.4 坪。')).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: '不改' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: '設為案件坪數' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定更新' }))
+    expect(await screen.findByText('案件坪數：6.4 坪')).toBeInTheDocument()
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ name: '王宅', areaPing: 6.4 })
+  })
 })

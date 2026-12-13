@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, ChangeOrder, ChangeOrderInput, ClientRequest } from '../api/types.ts'
+import type { Case, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
@@ -42,6 +42,7 @@ function ChangeOrderPage() {
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [clientRequests, setClientRequests] = useState<ClientRequest[]>([])
+  const [spaces, setSpaces] = useState<Measurement[]>([])
   const [startsNew] = useState(() => !params.orderId && lineDraft === null)
   const [restored, setRestored] = useState(() => (startsNew && caseId ? loadLocalChangeOrder(caseId) : null))
   const [title, setTitle] = useState(lineDraft?.title ?? restored?.title ?? '')
@@ -100,6 +101,10 @@ function ChangeOrderPage() {
     if (caseId) {
       api.getCase(caseId).then(setCaseData).catch(() => undefined)
       api.listClientRequests(caseId).then(setClientRequests).catch(() => undefined)
+      api
+        .listMeasurements(caseId)
+        .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
+        .catch(() => undefined)
     }
   }, [caseId])
 
@@ -232,7 +237,7 @@ function ChangeOrderPage() {
             </select>
           </label>
           {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延並記進工期調整紀錄。</p>}
-          <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction />
+          <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} />
           <h2>現場照片</h2>
           <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
           {caseId > 0 && (
