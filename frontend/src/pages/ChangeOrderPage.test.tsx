@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetTargetMargin } from '../lib/targetMargin.ts'
@@ -247,5 +247,37 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByRole('alertdialog')).toHaveTextContent('變更單回到草稿可以修改，改好再按「送給業主簽認」')
     fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
     await waitFor(() => expect(posts).toEqual(['/api/change-orders/9/withdraw']))
+  })
+
+  it('keeps the share link after sending a new change order even when the reload of the created draft answers late', async () => {
+    const sent = { ...saved, status: 'sent', total: 12000, shareToken: 'co-token' }
+    let answerReload: (() => void) | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          return url.endsWith('/send') ? respond(sent) : respond(saved, 201)
+        }
+        if (url.endsWith('/change-orders/9')) {
+          return new Promise<Response>((resolve) => {
+            answerReload = () => resolve(new Response(JSON.stringify(saved), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+          })
+        }
+        if (url.endsWith('/studio')) {
+          return respond({ error: 'down' }, 500)
+        }
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '12000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+
+    await act(async () => answerReload?.())
+    expect(screen.getByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '送給業主簽認' })).not.toBeInTheDocument()
   })
 })
