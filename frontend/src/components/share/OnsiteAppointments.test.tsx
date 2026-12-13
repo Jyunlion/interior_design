@@ -37,6 +37,19 @@ describe('OnsiteAppointments', () => {
     expect(within(section).queryByRole('link', { name: '把「已過的丈量」加入行事曆' })).toBeNull()
   })
 
+  it('tells LINE users to open the default browser but still offers the calendar link', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36 Line/14.19.1/IAB')
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ id: 4, title: '驗收' })]} />)
+    expect(screen.getByRole('link', { name: '把「驗收」加入行事曆' })).toHaveAttribute('href', '/api/share/tok/appointments/4/calendar.ics')
+    expect(screen.getByText('LINE 裡無法直接加入行事曆，請點右上角「⋯」選「以預設瀏覽器開啟」')).toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+
+  it('shows no LINE hint in a normal browser', () => {
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ id: 4, title: '驗收' })]} />)
+    expect(screen.queryByText(/以預設瀏覽器開啟/)).toBeNull()
+  })
+
   it('renders nothing without upcoming appointments', () => {
     const { container } = render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[]} />)
     expect(container.innerHTML).toBe('')

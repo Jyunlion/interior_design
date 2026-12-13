@@ -36,6 +36,9 @@ func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", home.ID), nil, http.StatusOK, &progress)
 
+	tc.anonymous().do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", progress.Token, measure.ID),
+		map[string]any{"name": "王太太", "status": "ok"}, http.StatusOK, nil)
+
 	var reminders store.DayReminders
 	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-14", nil, http.StatusOK, &reminders)
 	if len(reminders.Crews) != 2 || reminders.Crews[0].ID != tiling.ID || reminders.Crews[1].ID != plumbing.ID {
@@ -50,6 +53,9 @@ func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
 	second, first := reminders.Appointments[0], reminders.Appointments[1]
 	if first.ID != measure.ID || first.ClientName != "王大明" || first.ClientPhone != "0912-345-678" || first.Address != "台北市信義路 1 號" || first.ProgressToken != progress.Token {
 		t.Fatalf("first appointment = %+v", first)
+	}
+	if first.Reply == nil || first.Reply.Status != store.AppointmentReplyOK || first.Reply.By != "王太太" || second.Reply != nil {
+		t.Fatalf("appointment replies = %+v / %+v", first.Reply, second.Reply)
 	}
 	if second.ProgressToken != "" || second.CaseName != "林宅" || second.ClientPhone != "" {
 		t.Fatalf("second appointment = %+v", second)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { AppointmentReminder, CrewReminder, CrewRequestReminder, DayReminders } from '../api/types.ts'
@@ -14,6 +14,7 @@ import {
 import { todayInTaipei } from '../lib/format.ts'
 import { addDays } from '../lib/schedule.ts'
 import { lineShareUrl } from '../lib/share.ts'
+import AppointmentReplyBadge from './AppointmentReplyBadge.tsx'
 import ErrorText from './ErrorText.tsx'
 
 type RowProps = {
@@ -21,6 +22,7 @@ type RowProps = {
   title: string
   detail: string
   warning?: string
+  status?: ReactNode
   reminded: boolean
   who: string
   message: string | null
@@ -30,7 +32,7 @@ type RowProps = {
   onReminded: () => void
 }
 
-function ReminderRow({ to, title, detail, warning, reminded, who, message, busy, phone, onCreateLink, onReminded }: RowProps) {
+function ReminderRow({ to, title, detail, warning, status, reminded, who, message, busy, phone, onCreateLink, onReminded }: RowProps) {
   return (
     <li className="crew-row">
       <Link className="group__link" to={to}>
@@ -38,6 +40,7 @@ function ReminderRow({ to, title, detail, warning, reminded, who, message, busy,
           <span className="group__title">{title}</span>
           <span className="muted">{detail}</span>
           {warning && <span className="text-danger">{warning}</span>}
+          {status && <span>{status}</span>}
           {reminded && <span className="reminder-done">✓ 今天已提醒</span>}
         </span>
         <span className="chevron" aria-hidden="true">
@@ -145,6 +148,7 @@ function TomorrowReminders() {
         to={`/cases/${appointment.caseId}?tab=schedule`}
         title={`業主到場：${appointment.title}`}
         detail={[appointment.caseName, appointmentWhen(appointment), appointment.place].filter(Boolean).join('・')}
+        status={<AppointmentReplyBadge reply={appointment.reply} />}
         reminded={reminded.includes(key)}
         who={`業主${appointment.title}`}
         message={token ? appointmentReminderMessage(appointment, token) : null}
