@@ -46,9 +46,8 @@ function CaseFormPage() {
     if (id === null) {
       return
     }
-    api
-      .getCase(id)
-      .then((c) => {
+    Promise.all([api.getCase(id), api.listWarrantyItems(id)])
+      .then(([c, items]) => {
         setExisting(c)
         setForm({
           name: c.name,
@@ -67,11 +66,8 @@ function CaseFormPage() {
         })
         setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
+        setWarrantyItems(warrantyItemDrafts(items))
       })
-      .catch((failure) => setError(errorMessage(failure)))
-    api
-      .listWarrantyItems(id)
-      .then((items) => setWarrantyItems(warrantyItemDrafts(items)))
       .catch((failure) => setError(errorMessage(failure)))
   }, [id])
 
@@ -116,6 +112,15 @@ function CaseFormPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (id !== null && !existing) {
+    return (
+      <main className="page">
+        <PageHeader title="編輯案件" backTo={`/cases/${id}`} />
+        {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+      </main>
+    )
   }
 
   return (

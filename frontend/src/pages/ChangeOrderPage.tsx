@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
@@ -54,9 +54,10 @@ function ChangeOrderPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
+  const createdHere = useRef<number | null>(null)
 
   useEffect(() => {
-    if (orderId === null) {
+    if (orderId === null || orderId === createdHere.current) {
       return
     }
     api
@@ -137,6 +138,7 @@ function ChangeOrderPage() {
       setError('')
       setNotice('已儲存')
       if (orderId === null) {
+        createdHere.current = saved.id
         setOrderId(saved.id)
         navigate(`/change-orders/${saved.id}`, { replace: true })
       }
