@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Crew } from '../../api/types.ts'
 import ScheduleTab from './ScheduleTab.tsx'
 
+vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
+
 const caseData = { id: 7, name: '陳宅' } as Case
 const crews: Crew[] = [{ name: '阿明', trade: '水電', phone: '0912-345-678', lastSeen: '2026-12-11' }]
 

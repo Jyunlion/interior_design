@@ -97,3 +97,20 @@ func TestEncodeAllDayEvents(t *testing.T) {
 		}
 	}
 }
+
+func TestEncodeTimedEventInUTC(t *testing.T) {
+	taipei := time.FixedZone("Asia/Taipei", 8*60*60)
+	calendar := Calendar{Name: "行事曆", TimeZone: "Asia/Taipei", Stamp: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC), Events: []Event{{
+		UID: "appointment-1", Summary: "丈量", StartsOn: day("2026-12-15"),
+		StartsAt: time.Date(2026, 12, 15, 9, 30, 0, 0, taipei), Duration: time.Hour,
+	}}}
+	encoded := calendar.Encode()
+	for _, want := range []string{"DTSTART:20261215T013000Z\r\n", "DTEND:20261215T023000Z\r\n"} {
+		if !strings.Contains(encoded, want) {
+			t.Fatalf("missing %q in %s", want, encoded)
+		}
+	}
+	if strings.Contains(encoded, "VALUE=DATE") {
+		t.Fatalf("timed event should not be all-day: %s", encoded)
+	}
+}

@@ -6,7 +6,10 @@ import (
 	"unicode/utf8"
 )
 
-const maxLineOctets = 75
+const (
+	maxLineOctets = 75
+	utcLayout     = "20060102T150405Z"
+)
 
 type Event struct {
 	UID         string
@@ -15,6 +18,8 @@ type Event struct {
 	Location    string
 	StartsOn    time.Time
 	EndsOn      time.Time
+	StartsAt    time.Time
+	Duration    time.Duration
 }
 
 type Calendar struct {
@@ -35,7 +40,7 @@ func (c Calendar) Encode() string {
 	writeLine(&b, "X-WR-TIMEZONE:"+c.TimeZone)
 	writeLine(&b, "REFRESH-INTERVAL;VALUE=DURATION:PT1H")
 	writeLine(&b, "X-PUBLISHED-TTL:PT1H")
-	stamp := c.Stamp.UTC().Format("20060102T150405Z")
+	stamp := c.Stamp.UTC().Format(utcLayout)
 	for _, event := range c.Events {
 		writeEvent(&b, event, stamp)
 	}
@@ -51,8 +56,13 @@ func writeEvent(b *strings.Builder, event Event, stamp string) {
 	writeLine(b, "BEGIN:VEVENT")
 	writeLine(b, "UID:"+event.UID)
 	writeLine(b, "DTSTAMP:"+stamp)
-	writeLine(b, "DTSTART;VALUE=DATE:"+event.StartsOn.Format("20060102"))
-	writeLine(b, "DTEND;VALUE=DATE:"+endsOn.AddDate(0, 0, 1).Format("20060102"))
+	if event.StartsAt.IsZero() {
+		writeLine(b, "DTSTART;VALUE=DATE:"+event.StartsOn.Format("20060102"))
+		writeLine(b, "DTEND;VALUE=DATE:"+endsOn.AddDate(0, 0, 1).Format("20060102"))
+	} else {
+		writeLine(b, "DTSTART:"+event.StartsAt.UTC().Format(utcLayout))
+		writeLine(b, "DTEND:"+event.StartsAt.Add(event.Duration).UTC().Format(utcLayout))
+	}
 	writeLine(b, "SUMMARY:"+EscapeText(event.Summary))
 	if event.Location != "" {
 		writeLine(b, "LOCATION:"+EscapeText(event.Location))

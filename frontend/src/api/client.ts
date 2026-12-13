@@ -92,6 +92,8 @@ import { depositInput, depositRefundInput } from './inputs.ts'
 import type { Deposit, DepositInput, DepositRefundInput } from './types.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
+import { appointmentInput } from './inputs.ts'
+import type { Appointment, AppointmentInput, CaseAppointments } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
@@ -350,6 +352,13 @@ export const api = {
   updateTodo: (id: number, input: TodoInput) => request<Todo>('PUT', `/todos/${id}`, todoInput(input)),
   setTodoDone: (id: number, done: boolean) => request<Todo>('POST', `/todos/${id}/${done ? 'done' : 'reopen'}`),
   deleteTodo: (id: number) => request<void>('DELETE', `/todos/${id}`),
+  listCaseAppointments: (caseId: number) => request<CaseAppointments>('GET', `/cases/${caseId}/appointments`),
+  listAppointments: (from: string, to: string) =>
+    request<Appointment[]>('GET', `/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  createAppointment: (caseId: number, input: AppointmentInput) =>
+    request<Appointment>('POST', `/cases/${caseId}/appointments`, appointmentInput(input)),
+  updateAppointment: (id: number, input: AppointmentInput) => request<Appointment>('PUT', `/appointments/${id}`, appointmentInput(input)),
+  deleteAppointment: (id: number) => request<void>('DELETE', `/appointments/${id}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getPeerLink: (caseId: number) => request<{ token: string }>('GET', `/cases/${caseId}/peer-link`),
   createPeerLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/peer-link`),
