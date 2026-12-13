@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ChangeOrder, CrewStatementShare, PunchItem, Quote, ShareView } from '../api/types.ts'
+import type { ChangeOrder, CrewScheduleShare, CrewStatementShare, PunchItem, Quote, ShareView } from '../api/types.ts'
 import SharePage from './SharePage.tsx'
 
 const quote: Quote = {
@@ -342,6 +342,43 @@ describe('SharePage', () => {
     renderShare()
     expect(await screen.findByText('目前還沒有款項紀錄。')).toBeInTheDocument()
     expect(screen.getByText('師傅對帳單')).toBeInTheDocument()
+  })
+
+  it('lists the crew schedule across cases with links and a calendar subscription', async () => {
+    const schedule: CrewScheduleShare = {
+      kind: 'crew_schedule',
+      studio: { name: '木與光設計', phone: '02-1234-5678', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: 0 },
+      schedule: {
+        crewName: '阿明',
+        visits: [
+          { trade: '拆除', caseName: '林宅', address: '台北市信義路 99 號', startsOn: '2000-01-01', endsOn: '2999-01-02', confirmed: true, rescheduling: false, crewToken: 'crew-a' },
+          { trade: '油漆', caseName: '王宅', address: '', startsOn: '2999-03-04', endsOn: '2999-03-04', confirmed: false, rescheduling: false, crewToken: '' },
+        ],
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(schedule))))
+    renderShare()
+    expect(await screen.findByRole('heading', { name: '阿明' })).toBeInTheDocument()
+    expect(screen.getByText(/木與光設計・/)).toHaveTextContent('木與光設計・我的行程')
+    const lin = screen.getByRole('listitem', { name: '林宅 拆除' })
+    expect(within(lin).getByText('進行中')).toBeInTheDocument()
+    expect(within(lin).getByText('已確認進場')).toBeInTheDocument()
+    expect(within(lin).getByRole('link', { name: '打開進場連結' })).toHaveAttribute('href', '/s/crew-a')
+    expect(within(lin).getByRole('link', { name: '導航' }).getAttribute('href')).toContain(encodeURIComponent('台北市信義路 99 號'))
+    const wang = screen.getByRole('listitem', { name: '王宅 油漆' })
+    expect(within(wang).getByText('還沒確認')).toBeInTheDocument()
+    expect(within(wang).queryByText('進行中')).toBeNull()
+    expect(within(wang).queryByRole('link')).toBeNull()
+    expect(within(wang).getByText(/設計師還沒傳進場連結/)).toBeInTheDocument()
+    expect(within(wang).getByText('3/4（一）')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '加到手機行事曆（自動更新）' }).getAttribute('href')).toMatch(/^webcal:\/\/.+\/api\/share\/abc\/schedule\.ics$/)
+  })
+
+  it('tells the crew when nothing is scheduled', async () => {
+    const schedule: CrewScheduleShare = { kind: 'crew_schedule', schedule: { crewName: '老李', visits: [] } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(schedule))))
+    renderShare()
+    expect(await screen.findByText('目前沒有排定的進場，有新的會出現在這裡。')).toBeInTheDocument()
   })
 
   it('lets the crew reply to the statement with a question', async () => {

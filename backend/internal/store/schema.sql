@@ -709,3 +709,6 @@ ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS reply_message TEXT NOT NU
 
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
 ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS remind_count INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS schedule_token TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS crew_contacts_schedule_token ON crew_contacts (schedule_token);

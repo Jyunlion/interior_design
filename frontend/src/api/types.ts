@@ -756,6 +756,7 @@ export type CrewContactDetail = {
   statementToken: string
   statementOpens: CrewStatementOpens
   latestStatementReply: CrewStatementReply | null
+  scheduleToken: string
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
@@ -1288,6 +1289,26 @@ export type CrewStatementShare = {
     unpaidTotal: number
   }
   latestReply: CrewStatementReply | null
+}
+
+export type CrewScheduleVisit = {
+  trade: string
+  caseName: string
+  address: string
+  startsOn: string
+  endsOn: string
+  confirmed: boolean
+  rescheduling: boolean
+  crewToken: string
+}
+
+export type CrewScheduleShare = {
+  kind: 'crew_schedule'
+  studio?: Studio
+  schedule: {
+    crewName: string
+    visits: CrewScheduleVisit[]
+  }
 }
 
 export type CrewStatementReplyStatus = 'ok' | 'question'

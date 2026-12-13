@@ -24,6 +24,7 @@ const (
 	SharePeer        ShareKind = "peer"
 
 	ShareCrewStatement ShareKind = "crew_statement"
+	ShareCrewSchedule  ShareKind = "crew_schedule"
 )
 
 type ShareLink struct {

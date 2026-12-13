@@ -33,6 +33,7 @@ type api struct {
 	dataVersion   *dataVersion
 	calendarCache *calendarFeedCache
 	shareCache    *shareViewCache
+	crewFeeds     *crewFeedCache
 }
 
 type healthResponse struct {
@@ -51,6 +52,7 @@ func NewRouter(cfg Config) http.Handler {
 		a.dataVersion = &dataVersion{}
 		a.calendarCache = newCalendarFeedCache(a.dataVersion, cfg.Store.Now)
 		a.shareCache = newShareViewCache(a.dataVersion, cfg.Store.Now, shareCacheEntries)
+		a.crewFeeds = newCrewFeedCache(a.dataVersion, cfg.Store.Now, shareCacheEntries)
 	}
 	a.clientErrors = newWriteLimiter(time.Now)
 	mux := http.NewServeMux()
