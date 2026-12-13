@@ -1,27 +1,42 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
-import type { PaymentMilestone } from '../../api/types.ts'
+import type { Case, PaymentMilestone, TransferBatchReceipt } from '../../api/types.ts'
 import { formatMoney } from '../../lib/format.ts'
-import { transferBatches, transferReportSummary, type TransferBatch } from '../../lib/payments.ts'
+import { batchReceiptMessage, transferBatches, transferReportSummary, type TransferBatch } from '../../lib/payments.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import ShareActions from '../ShareActions.tsx'
 
-type Props = { milestones: PaymentMilestone[]; onChanged: () => void; onError: (message: string) => void }
+type Props = { caseData: Pick<Case, 'name' | 'clientName'>; milestones: PaymentMilestone[]; onChanged: () => void; onError: (message: string) => void }
 
-function TransferBatches({ milestones, onChanged, onError }: Props) {
+function TransferBatches({ caseData, milestones, onChanged, onError }: Props) {
+  const [receipts, setReceipts] = useState<TransferBatchReceipt[]>([])
   const batches = transferBatches(milestones)
-  if (batches.length === 0) {
+  if (batches.length === 0 && receipts.length === 0) {
     return null
   }
   return (
     <section className="stack" aria-label="結算單匯款回報">
+      {receipts.length > 0 && (
+        <div className="transfer-report stack" aria-label="合併收款確認">
+          <ShareActions
+            message={batchReceiptMessage(caseData, receipts)}
+            title={`已記 ${receipts.length} 期收款，傳一則收款確認給業主（含各期收據連結）`}
+          />
+          <button type="button" className="button button--quiet button--small" onClick={() => setReceipts([])}>
+            完成
+          </button>
+        </div>
+      )}
       {batches.map((batch) => (
-        <BatchCard key={batch.batchId} batch={batch} onChanged={onChanged} onError={onError} />
+        <BatchCard key={batch.batchId} batch={batch} onRecorded={setReceipts} onChanged={onChanged} onError={onError} />
       ))}
     </section>
   )
 }
 
-function BatchCard({ batch, onChanged, onError }: { batch: TransferBatch; onChanged: () => void; onError: (message: string) => void }) {
+type CardProps = { batch: TransferBatch; onRecorded: (receipts: TransferBatchReceipt[]) => void; onChanged: () => void; onError: (message: string) => void }
+
+function BatchCard({ batch, onRecorded, onChanged, onError }: CardProps) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const { report, parts, total } = batch
@@ -29,8 +44,9 @@ function BatchCard({ batch, onChanged, onError }: { batch: TransferBatch; onChan
   async function recordAll() {
     setBusy(true)
     try {
-      await api.recordTransferBatch(batch.batchId)
+      const result = await api.recordTransferBatch(batch.batchId)
       setConfirming(false)
+      onRecorded(result.receipts)
       onError('')
       onChanged()
     } catch (failure) {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Deposit } from '../../api/types.ts'
 import DepositsTab from './DepositsTab.tsx'
@@ -63,9 +63,65 @@ describe('DepositsTab', () => {
     expect(screen.getByText(/少退/)).toHaveTextContent('2,000')
     fireEvent.click(screen.getByRole('button', { name: '確定已退' }))
 
-    expect(await screen.findByText(/被扣/)).toHaveTextContent('2,000')
+    const offer = await screen.findByLabelText('押金被扣提示')
+    expect(offer).toHaveTextContent('被扣 NT$ 2,000，記成支出？')
+    expect(screen.getAllByRole('button', { name: '記成支出' })).toHaveLength(1)
     expect(requests.find((r) => r.url.endsWith('/refund'))?.body).toEqual({ refundedOn: '2026-11-30', refundedAmount: 28000 })
     expect(onChanged).toHaveBeenCalled()
+
+    fireEvent.click(within(offer).getByRole('button', { name: '記成支出' }))
+    expect(screen.queryByLabelText('押金被扣提示')).toBeNull()
+    expect((screen.getByLabelText('金額（NT$）') as HTMLInputElement).value).toBe('2000')
+    expect((screen.getByLabelText('付給誰') as HTMLInputElement).value).toBe('管委會')
+    expect((screen.getByLabelText('日期') as HTMLInputElement).value).toBe('2026-11-30')
+  })
+
+  it('lets the designer dismiss the withheld expense offer after a partial refund', async () => {
+    const open: Deposit = { id: 2, caseId: 7, payee: '房東', amount: 20000, paidOn: '2026-11-20', expectedRefundOn: '', note: '', refundedOn: '', refundedAmount: 0, overdue: false, expenseId: null, createdAt: '' }
+    let deposits: Deposit[] = [open]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        if (init?.method === 'POST' && String(input).endsWith('/refund')) {
+          deposits = [{ ...open, ...body }]
+          return Promise.resolve(jsonResponse(deposits[0]))
+        }
+        return Promise.resolve(jsonResponse(deposits))
+      }),
+    )
+    render(<DepositsTab caseData={caseData} onChanged={() => {}} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '標記已退' }))
+    fireEvent.change(screen.getByLabelText('退還日'), { target: { value: '2026-11-30' } })
+    fireEvent.change(screen.getByLabelText('實退金額（NT$）'), { target: { value: '19000' } })
+    fireEvent.click(screen.getByRole('button', { name: '確定已退' }))
+    fireEvent.click(within(await screen.findByLabelText('押金被扣提示')).getByRole('button', { name: '不用' }))
+    expect(screen.queryByLabelText('押金被扣提示')).toBeNull()
+    expect(screen.getByRole('button', { name: '記成支出' })).toBeInTheDocument()
+  })
+
+  it('offers no expense after a full refund', async () => {
+    const open: Deposit = { id: 2, caseId: 7, payee: '房東', amount: 20000, paidOn: '2026-11-20', expectedRefundOn: '', note: '', refundedOn: '', refundedAmount: 0, overdue: false, expenseId: null, createdAt: '' }
+    let deposits: Deposit[] = [open]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        if (init?.method === 'POST' && String(input).endsWith('/refund')) {
+          deposits = [{ ...open, ...body }]
+          return Promise.resolve(jsonResponse(deposits[0]))
+        }
+        return Promise.resolve(jsonResponse(deposits))
+      }),
+    )
+    render(<DepositsTab caseData={caseData} onChanged={() => {}} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '標記已退' }))
+    fireEvent.change(screen.getByLabelText('退還日'), { target: { value: '2026-11-30' } })
+    fireEvent.click(screen.getByRole('button', { name: '確定已退' }))
+    await screen.findByRole('button', { name: '取消已退' })
+    expect(screen.queryByLabelText('押金被扣提示')).toBeNull()
   })
 
   it('records the withheld part of a refunded deposit as one case expense', async () => {

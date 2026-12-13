@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import { crewScheduleMessage } from '../lib/crews.ts'
+import { formatShortDateTime } from '../lib/format.ts'
 import { shareUrl } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
@@ -9,10 +10,15 @@ type Props = {
   contactId: number
   name: string
   token: string
+  lastOpenedAt: string | null
   onChanged: () => void
 }
 
-function CrewScheduleLink({ contactId, name, token, onChanged }: Props) {
+function openedText(lastOpenedAt: string | null): string {
+  return lastOpenedAt ? `師傅 ${formatShortDateTime(lastOpenedAt)} 看過行程` : '師傅還沒開行程連結'
+}
+
+function CrewScheduleLink({ contactId, name, token, lastOpenedAt, onChanged }: Props) {
   const [busy, setBusy] = useState(false)
   const [confirmingRenew, setConfirmingRenew] = useState(false)
   const [error, setError] = useState('')
@@ -35,8 +41,9 @@ function CrewScheduleLink({ contactId, name, token, onChanged }: Props) {
     <section className="card stack" aria-label="師傅我的行程">
       <h2 className="section-title">我的行程連結</h2>
       <p className="hint">
-        傳一個連結給{name}，列出他在所有進行中案子接下來的進場（日期、工種、案名、地址、是否已確認），每筆可點進該案的進場連結；也能訂閱到手機行事曆。不會顯示金額、業主姓名電話或其他師傅的電話。還沒傳過進場連結的那筆會顯示「設計師還沒傳進場連結」。
+        傳一個連結給{name}，列出他在所有進行中案子接下來的進場（日期、工種、案名、地址、是否已確認），已傳過進場連結的那筆可以直接按「確認會到」，也能點進該案的進場連結；也能訂閱到手機行事曆。不會顯示金額、業主姓名電話或其他師傅的電話。還沒傳過進場連結的那筆會顯示「設計師還沒傳進場連結」。
       </p>
+      {token && <p className="muted">{openedText(lastOpenedAt)}</p>}
       <ErrorText message={error} />
       {!token && (
         <button type="button" className="button button--primary" disabled={busy} onClick={() => run(() => api.crewScheduleLink(contactId))}>
