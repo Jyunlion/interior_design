@@ -63,6 +63,7 @@ describe('TomorrowReminders', () => {
     expect(await screen.findByRole('heading', { name: '明天 還有 3 個沒提醒' })).toBeInTheDocument()
     expect(calls).toEqual(['GET /api/day-reminders?day=2026-12-11'])
     expect(screen.getByRole('link', { name: '撥打給業主丈量' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(screen.getByText('業主還沒回覆')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '撥打給阿明' })).toBeNull()
 
     const remindMing = screen.getByRole('link', { name: '用 LINE 提醒阿明' })
@@ -82,6 +83,7 @@ describe('TomorrowReminders', () => {
     const text = decodeURIComponent(remindClient.getAttribute('href') ?? '')
     expect(text).toContain('王大明您好')
     expect(text).toContain('/s/progress-1')
+    expect(text).toContain('按「可以到」或「想改時間」')
     expect(calls).toContain('POST /api/cases/1/progress-link')
   })
 
@@ -99,6 +101,19 @@ describe('TomorrowReminders', () => {
     const { container } = renderBlock()
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows the client reply and drops the reply nudge once they replied', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const replied = { status: 'reschedule' as const, by: '王太太', at: '', startsOn: '2026-12-13', startsAt: '', message: '' }
+    const appointment = { ...reminders.appointments[0], progressToken: 'progress-1', reply: replied }
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [appointment], crewRequests: [] })))
+    renderBlock()
+    expect(await screen.findByText('業主想改時間')).toBeInTheDocument()
+    const text = decodeURIComponent(screen.getByRole('link', { name: '用 LINE 提醒業主丈量' }).getAttribute('href') ?? '')
+    expect(text).toContain('/s/progress-1')
+    expect(text).not.toContain('可以到')
   })
 
   it('lists crew requests needed tomorrow without counting them as reminders', async () => {
