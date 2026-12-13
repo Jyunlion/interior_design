@@ -3356,3 +3356,10 @@ html {
   background: var(--tape-soft);
   color: var(--ink);
 }
+
+.overdue-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 16px 12px;
+}

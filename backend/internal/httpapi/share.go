@@ -253,6 +253,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.SharePayment:
 		payment, err := a.store.GetPayment(ctx, link.TargetID)
+		payment = payment.WithoutReminder()
 		view.Payment = &payment
 		return view, err
 	case store.ShareProgress:
@@ -399,6 +400,9 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.BillingReady = 0
 	summary.DepositsOutstanding = 0
 	summary.OverdueDeposits = 0
+	summary.PaymentOverdueDays = 0
+	summary.PaymentOverdueCount = 0
+	summary.OverdueTransferReported = 0
 	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -453,7 +457,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	}
 	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: triggered, DesignFees: designFees, Advances: advances,
 		StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()})
-	return shareProgress{Quote: quote, CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: payments, Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: designFees, Selections: selections,
+	return shareProgress{Quote: quote, CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments)}, nil
 }

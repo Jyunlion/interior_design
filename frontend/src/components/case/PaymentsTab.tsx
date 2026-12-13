@@ -7,7 +7,7 @@ import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } fro
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type SplitPreset, splitByPercents, splitPresets, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, transferReportSummary } from '../../lib/payments.ts'
+import { dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -1008,6 +1008,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         {milestone.status !== 'pending' && milestone.trigger && milestone.trigger.kind !== '' && <span className="muted">請款時機：{triggerName(milestone.trigger)}</span>}
         {milestone.status !== 'pending' && (milestone.retentionMonths ?? 0) > 0 && <span className="muted">保留款（驗收後 {milestone.retentionMonths} 個月）</span>}
         {awaiting && <span className="muted">{openedLabel(opened)}</span>}
+        {awaiting && milestone.lastRemindedAt && <span className="muted">{remindedText(milestone)}</span>}
         {milestone.status === 'paid' && (milestone.shareToken || receiptToken) && <span className="muted">{receiptOpenedLabel(opened, milestone)}</span>}
         {received && !editingReceipt && (
           <div className="row">

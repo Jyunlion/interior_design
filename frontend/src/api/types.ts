@@ -67,6 +67,9 @@ export type CaseSummary = {
   overdueDeposits?: number
   openCrewRequests?: number
   appointmentRequests?: number
+  paymentOverdueDays?: number
+  paymentOverdueCount?: number
+  overdueTransferReported?: number
 }
 
 export type Case = CaseInput & {
@@ -249,6 +252,8 @@ export type PaymentMilestone = {
   transferReports?: TransferReport[]
   dismissedReport?: DismissedTransferReport
   deletedPayments?: DeletedPayment[]
+  lastRemindedAt?: string
+  remindCount?: number
 }
 
 export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted'
@@ -805,6 +810,13 @@ export type Receivable = {
   daysOutstanding: number
   status: PaymentStatus
   kind?: MilestoneKind
+  clientName?: string
+  dueOn?: string
+  daysOverdue?: number
+  transferReported?: boolean
+  lastRemindedAt?: string | null
+  remindCount?: number
+  shareToken?: string
 }
 
 export type RetentionReceivable = {

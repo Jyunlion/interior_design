@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, CrewContact, DepositDue, ReceivablesOverview } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, DepositDue, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -14,7 +14,7 @@ import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
-import { paymentMethodLabel } from '../lib/payments.ts'
+import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 
 function monthLabel(month: string): string {
@@ -209,6 +209,56 @@ function BillingReadySection({ ready }: { ready: BillingReadyMilestone[] }) {
   )
 }
 
+function OverdueSection({ overdue, studio, onReminded }: { overdue: Receivable[]; studio: Studio | null; onReminded: (id: number) => void }) {
+  const total = overdue.reduce((sum, r) => sum + r.amount, 0)
+  return (
+    <section className="stack" aria-label="逾期未付">
+      <h2 className="section-title">
+        逾期未付 <span className="muted">共 {formatMoney(total)}，逾期越久越上面</span>
+      </h2>
+      <ul className="group">
+        {overdue.map((r) => (
+          <li key={r.milestoneId}>
+            <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+              <span className="group__main">
+                <span className="group__title">
+                  {r.caseName}・{r.name}
+                </span>
+                <span className="text-danger">{overdueDaysText(r)}</span>
+                {(r.paidAmount ?? 0) > 0 && (
+                  <span className="text-warning">
+                    已收 {formatMoney(r.paidAmount ?? 0)}，尚差 {formatMoney(r.amount)}
+                  </span>
+                )}
+                {!r.transferReported && <span className="muted">{remindedText(r)}</span>}
+              </span>
+              <Money amount={r.amount} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+            <div className="overdue-nudge">
+              {r.transferReported ? (
+                <span className="badge badge--warning">業主已回報匯款，待確認</span>
+              ) : (
+                <a
+                  className="button button--line button--small"
+                  href={lineShareUrl(overdueNudgeMessage(r, studio))}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => onReminded(r.milestoneId)}
+                >
+                  {(r.remindCount ?? 0) > 0 ? '再傳催款訊息' : '傳催款訊息'}
+                </a>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function DepositsDueSection({ total, deposits }: { total: number; deposits: DepositDue[] }) {
   return (
     <section className="stack" aria-label="押金待退">
@@ -251,8 +301,13 @@ function ReceivablesPage() {
   const [error, setError] = useState('')
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
+  const [studio, setStudio] = useState<Studio | null>(null)
 
   useEffect(() => {
+    api
+      .getStudio()
+      .then(setStudio)
+      .catch(() => setStudio(null))
     api
       .listCases(false)
       .then(setCases)
@@ -272,6 +327,16 @@ function ReceivablesPage() {
 
   useEffect(load, [load])
 
+  async function recordReminder(id: number) {
+    try {
+      await api.recordPaymentReminder(id)
+      setError('')
+      load()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
   async function markPaid(dues: PayeeDues, paidOn: string) {
     try {
       await api.markExpensesPaid({ ids: dues.items.map((item) => item.expenseId), paidOn })
@@ -290,6 +355,9 @@ function ReceivablesPage() {
       {overview && (
         <>
           <Figures overview={overview} />
+          {overduePayments(overview.receivables).length > 0 && (
+            <OverdueSection overdue={overduePayments(overview.receivables)} studio={studio} onReminded={recordReminder} />
+          )}
           <ul className="group" aria-label="現金流預估">
             <li>
               <Link className="group__link" to="/money/cash-flow">

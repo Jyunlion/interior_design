@@ -20,6 +20,14 @@ type Receivable struct {
 	DaysOutstanding int                  `json:"daysOutstanding"`
 	Status          domain.PaymentStatus `json:"status"`
 	Kind            MilestoneKind        `json:"kind"`
+
+	ClientName       string     `json:"clientName"`
+	DueOn            string     `json:"dueOn"`
+	DaysOverdue      int        `json:"daysOverdue"`
+	TransferReported bool       `json:"transferReported"`
+	LastRemindedAt   *time.Time `json:"lastRemindedAt"`
+	RemindCount      int        `json:"remindCount"`
+	ShareToken       string     `json:"shareToken"`
 }
 
 type RetentionReceivable struct {
@@ -107,6 +115,9 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
+	if err := s.attachReceivableTokens(ctx, receivables); err != nil {
+		return ReceivablesOverview{}, err
+	}
 	overview.Receivables = receivables
 	for _, r := range receivables {
 		overview.Outstanding += r.Amount
@@ -170,7 +181,9 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 
 func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivable, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.kind
+		`SELECT m.id, c.id, c.name, m.name, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.kind,
+		   c.client_name, m.last_reminded_at, m.remind_count,
+		   EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = '')
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL
 		 ORDER BY m.requested_at, m.id`)
@@ -181,8 +194,9 @@ func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivabl
 	result := []Receivable{}
 	for rows.Next() {
 		var r Receivable
-		var requestedAt sql.NullString
-		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &r.Kind); err != nil {
+		var requestedAt, remindedAt sql.NullString
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &r.Kind,
+			&r.ClientName, &remindedAt, &r.RemindCount, &r.TransferReported); err != nil {
 			return nil, fmt.Errorf("scan receivable: %w", err)
 		}
 		requested := parseTime(requestedAt)
@@ -192,12 +206,29 @@ func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivabl
 		r.RequestedAt = *requested
 		r.DaysOutstanding = int(now.Sub(*requested).Hours() / 24)
 		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, now)
+		r.DueOn = domain.PaymentDueOn(*requested).Format(time.DateOnly)
+		r.DaysOverdue = domain.PaymentDaysOverdue(*requested, now)
+		r.LastRemindedAt = parseTime(remindedAt)
 		result = append(result, r)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate receivables: %w", err)
 	}
 	return result, nil
+}
+
+func (s *Store) attachReceivableTokens(ctx context.Context, receivables []Receivable) error {
+	if len(receivables) == 0 {
+		return nil
+	}
+	tokens, err := activeShareTokensForCase(ctx, s.db, SharePayment, everyCase)
+	if err != nil {
+		return err
+	}
+	for i := range receivables {
+		receivables[i].ShareToken = tokens[receivables[i].MilestoneID]
+	}
+	return nil
 }
 
 func (s *Store) listRetentionDue(ctx context.Context, now time.Time) ([]RetentionReceivable, error) {

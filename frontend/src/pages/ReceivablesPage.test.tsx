@@ -346,4 +346,79 @@ describe('ReceivablesPage', () => {
     expect(await screen.findByTestId('location')).toHaveTextContent('/crews/8')
     expect(posted).toEqual([{ name: '小林', trades: ['木作'], phone: '', lineId: '', note: '', aliases: [] }])
   })
+
+  it('lists overdue payments with a nudge that records the reminder, but not for reported transfers', async () => {
+    const withOverdue: ReceivablesOverview = {
+      ...overview,
+      receivables: [
+        {
+          milestoneId: 2,
+          caseId: 1,
+          caseName: '王宅',
+          clientName: '王太太',
+          name: '第 2 期',
+          amount: 100000,
+          paidAmount: 300000,
+          requestedAt: '2026-12-01T02:00:00Z',
+          daysOutstanding: 19,
+          status: 'overdue',
+          dueOn: '2026-12-08',
+          daysOverdue: 12,
+          remindCount: 1,
+          lastRemindedAt: '2026-12-10T01:05:00Z',
+          shareToken: 'pay2',
+        },
+        {
+          milestoneId: 5,
+          caseId: 4,
+          caseName: '陳宅',
+          name: '設計費',
+          amount: 50000,
+          requestedAt: '2026-12-02T02:00:00Z',
+          daysOutstanding: 18,
+          status: 'overdue',
+          dueOn: '2026-12-09',
+          daysOverdue: 11,
+          transferReported: true,
+          shareToken: 'pay5',
+        },
+        { milestoneId: 6, caseId: 4, caseName: '陳宅', name: '第 1 期', amount: 80000, requestedAt: '2026-12-12T02:00:00Z', daysOutstanding: 1, status: 'requested', dueOn: '2026-12-19', daysOverdue: 0 },
+      ],
+    }
+    const reminded: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/reminded') && init?.method === 'POST') {
+          reminded.push(url)
+          return respond({})
+        }
+        if (url.includes('/api/studio')) {
+          return respond({ name: '木與光', phone: '', lineId: '', taxId: '', address: '', bankName: '台灣銀行', bankAccount: '123456789', accountName: '', targetMarginPercent: 0 })
+        }
+        return respond(url.includes('/api/cases') ? [] : withOverdue)
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '逾期未付' })
+    const rows = within(section).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByText('原訂 12/8（二）付款，逾期 12 天')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('已收 NT$ 300,000，尚差 NT$ 100,000')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('上次提醒 12/10 09:05')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('業主已回報匯款，待確認')).toBeInTheDocument()
+    expect(within(rows[1]).queryByRole('link', { name: /催款/ })).toBeNull()
+    const nudge = await within(rows[0]).findByRole('link', { name: '再傳催款訊息' })
+    await waitFor(() => expect(new URL(nudge.getAttribute('href') ?? '').searchParams.get('text')).toContain('匯款帳號：台灣銀行 123456789'))
+    const text = new URL(nudge.getAttribute('href') ?? '').searchParams.get('text') ?? ''
+    expect(text).toContain('王太太您好，再跟您確認一下「王宅」第 2 期款（已收 NT$ 300,000）尚待付款 NT$ 100,000')
+    expect(text).toContain('/s/pay2')
+    fireEvent.click(nudge)
+    await waitFor(() => expect(reminded).toEqual(['/api/payments/2/reminded']))
+  })
 })

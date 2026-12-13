@@ -53,9 +53,21 @@ describe('caseFlags', () => {
   })
 
   it('lists overdue payments and pending change orders before informational flags', () => {
-    const c: Case = { ...base, needsPermit: true, summary: { ...base.summary, overduePaymentsCount: 2, pendingChangeTotal: 7200 } }
-    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['逾期未付 2 筆', '變更單待簽 NT$ 7,200', '需室內裝修許可'])
+    const c: Case = {
+      ...base,
+      needsPermit: true,
+      summary: { ...base.summary, overduePaymentsCount: 2, paymentOverdueDays: 12, paymentOverdueCount: 2, pendingChangeTotal: 7200 },
+    }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['請款逾期 12 天（2 筆）', '變更單待簽 NT$ 7,200', '需室內裝修許可'])
     expect(needsAttention(c)).toBe(true)
+  })
+
+  it('shows days overdue for a single late payment and does not nag when the client reported a transfer', () => {
+    const one: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, paymentOverdueDays: 3, paymentOverdueCount: 1 } }
+    expect(caseFlags(one)).toEqual([{ label: '請款逾期 3 天', tone: 'danger' }])
+    const reported: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, overdueTransferReported: 1 } }
+    expect(caseFlags(reported)).toEqual([{ label: '業主已回報匯款，待確認', tone: 'attention' }])
+    expect(needsAttention(reported)).toBe(true)
   })
 
   it('flags retention that can be requested on an accepted case', () => {

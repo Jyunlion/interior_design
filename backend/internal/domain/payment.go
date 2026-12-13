@@ -69,3 +69,8 @@ func StatusOfPayment(requestedAt, paidAt *time.Time, now time.Time) PaymentStatu
 func PaymentDueOn(requestedAt time.Time) time.Time {
 	return calendarDay(requestedAt.In(Taipei)).AddDate(0, 0, PaymentDueDays)
 }
+
+func PaymentDaysOverdue(requestedAt, now time.Time) int {
+	days := int(calendarDay(now.In(Taipei)).Sub(PaymentDueOn(requestedAt)).Hours() / 24)
+	return max(days, 0)
+}
