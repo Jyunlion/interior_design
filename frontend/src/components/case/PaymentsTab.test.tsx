@@ -623,6 +623,16 @@ describe('PaymentsTab payment requests', () => {
     const calls = stubMilestones([first, second], (_method, url, milestones) =>
       url.endsWith('/transfer-batches/7/record') ? milestones.map((m) => ({ ...m, status: 'partial', paidAmount: m.transferReports?.[0]?.amount ?? 0, transferReports: [] })) : null,
     )
+    const recordMilestones = vi.mocked(fetch).getMockImplementation()!
+    const receipts = [
+      { milestoneId: 21, milestoneName: '中期款', amount: 150000, paidOn: '2026-12-09', shareToken: 'tok' },
+      { milestoneId: 22, milestoneName: '尾款', amount: 30000, paidOn: '2026-12-09', shareToken: 'tok2' },
+    ]
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const response = await recordMilestones(input, init)
+      return String(input).endsWith('/transfer-batches/7/record') ? jsonResponse({ recorded: 2, receipts }) : response
+    })
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
     expect(await screen.findByText('王小姐 12/10 回報結算單匯款 NT$ 180,000（末五碼 54321）')).toBeInTheDocument()
@@ -639,6 +649,17 @@ describe('PaymentsTab payment requests', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定全部收款' }))
     await vi.waitFor(() => expect(calls).toContain('POST /api/transfer-batches/7/record'))
     await vi.waitFor(() => expect(screen.queryByLabelText('結算單匯款')).toBeNull())
+    const confirmation = screen.getByLabelText('合併收款確認')
+    expect(confirmation).toHaveTextContent('已記 2 期收款')
+    const line = within(confirmation).getByRole('link', { name: '傳到 LINE' })
+    const text = decodeURIComponent(line.getAttribute('href')!.split('text=')[1])
+    expect(text).toContain('王小姐您好，「王宅」以下 2 期共 NT$ 180,000 已於 2026/12/9 收到：')
+    expect(text).toContain(`・中期款 NT$ 150,000，收據：\n${window.location.origin}/s/tok\n`)
+    expect(text).toContain(`・尾款 NT$ 30,000，收據：\n${window.location.origin}/s/tok2\n謝謝您！`)
+    expect(open).not.toHaveBeenCalled()
+    fireEvent.click(within(confirmation).getByRole('button', { name: '完成' }))
+    expect(screen.queryByLabelText('合併收款確認')).toBeNull()
+    open.mockRestore()
   })
 
   it('records the payment method and only asks transfers for the account last 5 digits', async () => {

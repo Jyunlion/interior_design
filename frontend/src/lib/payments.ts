@@ -1,4 +1,4 @@
-import type { Case, DismissedTransferReport, MilestonePayment, PaymentAdjustment, PaymentMethod, PaymentMilestone, Receivable, ShareMoneyChange, Studio, TransferReport } from '../api/types.ts'
+import type { Case, DismissedTransferReport, TransferBatchReceipt, MilestonePayment, PaymentAdjustment, PaymentMethod, PaymentMilestone, Receivable, ShareMoneyChange, Studio, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatDate, formatMoney, formatShortDateTime } from './format.ts'
 import { formatDay } from './schedule.ts'
@@ -65,6 +65,14 @@ export function receiptMessage(caseData: Pick<Case, 'name' | 'clientName'>, mile
   const shortfall = paymentShortfall(milestone)
   const rest = shortfall > 0 ? `本期尚待付款 ${formatMoney(shortfall)}，` : ''
   return `${greeting}，${received}，謝謝您！${rest}收款收據${number}請看連結：`
+}
+
+export function batchReceiptMessage(caseData: Pick<Case, 'name' | 'clientName'>, receipts: TransferBatchReceipt[]): string {
+  const total = receipts.reduce((sum, receipt) => sum + receipt.amount, 0)
+  const days = new Set(receipts.map((receipt) => receipt.paidOn))
+  const when = days.size === 1 ? `已於 ${formatDate(receipts[0].paidOn)} 收到` : '都已收到'
+  const lines = receipts.map((receipt) => `・${paymentLabel(receipt.milestoneName)} ${formatMoney(receipt.amount)}，收據：\n${shareUrl(receipt.shareToken)}`)
+  return [`${clientGreeting(caseData)}，「${caseData.name}」以下 ${receipts.length} 期共 ${formatMoney(total)} ${when}：`, ...lines, '謝謝您！'].join('\n')
 }
 
 export function monthDayInTaipei(iso: string): string {

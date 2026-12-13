@@ -56,6 +56,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [edit-forms-load-guard](2026-12-13-edit-forms-load-guard.md) | 編輯頁載入完成前不給輸入、存檔不清掉既有資料、忽略過期回應 | 自主開發 #207 |
 | [client-change-order-clarity](2026-12-13-client-change-order-clarity.md) | 業主進度頁註明變更單加減、已付期數可開收據、簽完變更單提示已送出與新完工日 | 自主開發 #204 |
 | [share-leak-sweep](2026-12-13-share-leak-sweep.md) | 每種分享連結的外洩總掃描測試 | 自主開發 #208 |
+| [batch-receipt-message](2026-12-13-batch-receipt-message.md) | 多期一次收款後傳一則合併收款確認（含各期收據連結）；押金少退後直接提示記成支出 | 自主開發 #216 |
 | [case-page-requests](2026-12-13-case-page-requests.md) | 慢網路下案件頁一輪載完（登入檢查與資料同時發、預先讀取、同資料不重複讀） | 自主開發 #213 |
 | [client-receipts-everywhere](2026-12-13-client-receipts-everywhere.md) | 每筆收款入帳即建收據連結（含舊資料補建）、請款頁列出變更單加減 | 自主開發 #212 |
 | [deposit-expense-transfer-batch](2026-12-13-deposit-expense-transfer-batch.md) | 押金被扣一鍵記成支出；結算單分到多期的匯款回報一次確認收款 | 自主開發 #211 |
