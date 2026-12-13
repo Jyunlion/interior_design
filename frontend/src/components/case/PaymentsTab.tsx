@@ -842,6 +842,16 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
     }
   }
 
+  async function recordReminder() {
+    try {
+      await api.recordPaymentReminder(milestone.id)
+      onError('')
+      onChanged()
+    } catch (failure) {
+      onError(errorMessage(failure))
+    }
+  }
+
   async function handleWithdraw() {
     try {
       await api.withdrawPaymentRequest(milestone.id)
@@ -1134,7 +1144,14 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
             </div>
           </div>
         )}
-        {milestone.shareToken && awaiting && !receiptToken && !dismissed?.dismissedReport && <ShareActions token={milestone.shareToken} message={message} title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'} />}
+        {milestone.shareToken && awaiting && !receiptToken && !dismissed?.dismissedReport && (
+          <ShareActions
+            token={milestone.shareToken}
+            message={message}
+            title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'}
+            onShared={milestone.status === 'overdue' ? recordReminder : undefined}
+          />
+        )}
       </div>
     </li>
   )

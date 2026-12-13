@@ -400,6 +400,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.BillingReady = 0
 	summary.DepositsOutstanding = 0
 	summary.OverdueDeposits = 0
+	summary.DepositsMissingRefundDate = 0
 	summary.PaymentOverdueDays = 0
 	summary.PaymentOverdueCount = 0
 	summary.OverdueTransferReported = 0
