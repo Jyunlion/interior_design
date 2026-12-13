@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -14,6 +14,21 @@ describe('items', () => {
     const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
     const bad = { ...blankItem(), name: '天花板', quantity: '0', unitPrice: '3800' }
     expect(toLineItems([ok, bad]).error).toBe('第 2 項：數量要大於 0，最多三位小數')
+  })
+
+  it('names only the missing fields of an item', () => {
+    const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
+    expect(toLineItems([ok, { ...blankItem(), unitPrice: '100' }]).error).toBe('第 2 項缺名稱')
+    expect(toLineItems([{ ...ok, unit: ' ' }]).error).toBe('第 1 項缺單位')
+    expect(toLineItems([{ ...blankItem(), unit: '' }]).error).toBe('第 1 項缺名稱與單位')
+  })
+
+  it('drops untouched blank items when appending', () => {
+    const blank = blankItem('木作')
+    const typed = { ...blankItem(), note: '待確認' }
+    const named = { ...blankItem(), name: '油漆' }
+    const added = { ...blankItem(), name: '天花板' }
+    expect(appendReplacingBlanks([blank, typed, named], [added])).toEqual([typed, named, added])
   })
 
   it('restores deduction flag from saved items', () => {

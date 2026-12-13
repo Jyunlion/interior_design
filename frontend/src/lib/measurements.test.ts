@@ -14,13 +14,14 @@ const living = { name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, not
 
 describe('measurementMetrics', () => {
   it('computes ping, m², perimeter in 台尺 and wall area to one decimal', () => {
-    expect(measurementMetrics(living)).toEqual({ pingTenths: 64, areaTenths: 213, perimeterTenths: 614, wallTenths: 521 })
+    expect(measurementMetrics(living)).toEqual({ pingTenths: 64, areaTenths: 213, perimeterTenths: 614, wallTenths: 521, wallPingTenths: 158 })
     expect(metricsText(measurementMetrics(living))).toBe('6.4 坪・21.3 m²・周長 61.4 尺・牆面 52.1 m²')
   })
 
   it('skips the wall area without a ceiling height', () => {
     const metrics = measurementMetrics({ lengthCm: 300, widthCm: 150, heightCm: 0 })
     expect(metrics.wallTenths).toBeNull()
+    expect(metrics.wallPingTenths).toBeNull()
     expect(metricsText(metrics)).toBe('1.4 坪・4.5 m²・周長 29.7 尺')
   })
 
@@ -59,7 +60,11 @@ describe('nextSpaceName', () => {
 
 describe('quantityOptions', () => {
   it('matches the item unit and rounds quantities to one decimal', () => {
-    expect(quantityOptions(living, '坪')).toEqual([{ kind: 'ping', label: '坪數', unit: '坪', quantityMilli: 6400 }])
+    expect(quantityOptions(living, '坪')).toEqual([
+      { kind: 'ping', label: '地坪', unit: '坪', quantityMilli: 6400 },
+      { kind: 'wallPing', label: '牆面', unit: '坪', quantityMilli: 15800 },
+    ])
+    expect(quantityOptions({ ...living, heightCm: 0 }, '坪').map((o) => o.kind)).toEqual(['ping'])
     expect(quantityOptions(living, '尺').map((o) => o.kind)).toEqual(['perimeter'])
     expect(quantityOptions(living, 'm²').map((o) => o.kind)).toEqual(['area', 'wall'])
     expect(quantityOptions({ ...living, heightCm: 0 }, '式').map((o) => o.kind)).toEqual(['ping', 'perimeter', 'area'])

@@ -149,6 +149,7 @@ function TomorrowReminders() {
         who={`業主${appointment.title}`}
         message={token ? appointmentReminderMessage(appointment, token) : null}
         busy={busy === key}
+        phone={appointment.clientPhone}
         onCreateLink={() =>
           createLink(key, async () => {
             const link = await api.progressLink(appointment.caseId)

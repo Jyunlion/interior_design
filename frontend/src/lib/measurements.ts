@@ -21,9 +21,10 @@ export type MeasurementMetrics = {
   areaTenths: number
   perimeterTenths: number
   wallTenths: number | null
+  wallPingTenths: number | null
 }
 
-export type MeasurementKind = 'ping' | 'perimeter' | 'area' | 'wall'
+export type MeasurementKind = 'ping' | 'perimeter' | 'area' | 'wall' | 'wallPing'
 
 export type QuantityOption = {
   kind: MeasurementKind
@@ -50,11 +51,13 @@ export function formatTenths(value: number): string {
 export function measurementMetrics(m: Pick<Measurement, 'lengthCm' | 'widthCm' | 'heightCm'>): MeasurementMetrics {
   const areaCm2 = m.lengthCm * m.widthCm
   const perimeterCm = 2 * (m.lengthCm + m.widthCm)
+  const wallCm2 = perimeterCm * m.heightCm
   return {
     pingTenths: tenths(areaCm2 / cm2PerPing),
     areaTenths: tenths(areaCm2 / 10000),
     perimeterTenths: tenths(perimeterCm / cmPerChi),
-    wallTenths: m.heightCm > 0 ? tenths((perimeterCm * m.heightCm) / 10000) : null,
+    wallTenths: m.heightCm > 0 ? tenths(wallCm2 / 10000) : null,
+    wallPingTenths: m.heightCm > 0 ? tenths(wallCm2 / cm2PerPing) : null,
   }
 }
 
@@ -152,18 +155,21 @@ const unitKinds: Record<string, MeasurementKind> = { 坪: 'ping', 尺: 'perimete
 export function quantityOptions(m: Measurement, unit: string): QuantityOption[] {
   const metrics = measurementMetrics(m)
   const all: QuantityOption[] = [
-    { kind: 'ping', label: '坪數', unit: '坪', quantityMilli: metrics.pingTenths * 100 },
+    { kind: 'ping', label: '地坪', unit: '坪', quantityMilli: metrics.pingTenths * 100 },
     { kind: 'perimeter', label: '周長', unit: '尺', quantityMilli: metrics.perimeterTenths * 100 },
     { kind: 'area', label: '面積', unit: 'm²', quantityMilli: metrics.areaTenths * 100 },
   ]
   if (metrics.wallTenths !== null) {
     all.push({ kind: 'wall', label: '牆面', unit: 'm²', quantityMilli: metrics.wallTenths * 100 })
   }
+  if (metrics.wallPingTenths !== null) {
+    all.push({ kind: 'wallPing', label: '牆面', unit: '坪', quantityMilli: metrics.wallPingTenths * 100 })
+  }
   const matched = unitKinds[unit.trim()]
   if (!matched) {
     return all
   }
-  return all.filter((option) => option.kind === matched || (matched === 'area' && option.kind === 'wall'))
+  return all.filter((option) => option.kind === matched || (matched === 'area' && option.kind === 'wall') || (matched === 'ping' && option.kind === 'wallPing'))
 }
 
 export function pickedUnit(currentUnit: string, option: QuantityOption): string {
