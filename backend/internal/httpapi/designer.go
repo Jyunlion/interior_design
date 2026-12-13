@@ -123,6 +123,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerPeerShare(mux)
 	a.registerRepairs(mux)
 	a.registerClientRequests(mux)
+	a.registerCrewRequests(mux)
 	a.registerTransferReports(mux)
 	a.registerCrewShare(mux)
 	a.registerCrewStatementShare(mux)

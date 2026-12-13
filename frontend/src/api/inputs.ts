@@ -57,5 +57,8 @@ export const punchDispatchInput = only<PunchDispatchInput>({ trade: true })
 export const punchFixInput = only<PunchFixInput>({ name: true, note: true, photoIds: true })
 import type { PaymentRecordDeleteInput } from './types.ts'
 export const paymentRecordDeleteInput = only<PaymentRecordDeleteInput>({ reason: true })
+import type { CrewRequestHandleInput, CrewRequestInput } from './types.ts'
+export const crewRequestInput = only<CrewRequestInput>({ name: true, item: true, quantity: true, neededOn: true, photoIds: true })
+export const crewRequestHandleInput = only<CrewRequestHandleInput>({ reply: true })
 import type { MeasurementInput } from './types.ts'
 export const measurementInput = only<MeasurementInput>({ name: true, lengthCm: true, widthCm: true, heightCm: true, note: true })
