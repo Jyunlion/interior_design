@@ -7,6 +7,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteBundleManager from '../components/QuoteBundleManager.tsx'
+import { useLatestRequest } from '../lib/useLatestRequest.ts'
 
 type Editing = { kind: 'none' } | { kind: 'new' } | { kind: 'item'; id: number }
 
@@ -15,20 +16,23 @@ function CatalogPage() {
   const [items, setItems] = useState<CatalogItem[]>([])
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<Editing>({ kind: 'none' })
+  const startRequest = useLatestRequest()
 
   useEffect(() => {
     const timer = setTimeout(() => {
+      const isLatest = startRequest()
       api
         .listCatalog(query)
-        .then(setItems)
-        .catch((failure) => setError(errorMessage(failure)))
+        .then((listed) => isLatest() && setItems(listed))
+        .catch((failure) => isLatest() && setError(errorMessage(failure)))
     }, 200)
     return () => clearTimeout(timer)
-  }, [query])
+  }, [query, startRequest])
 
   async function save(action: () => Promise<CatalogItem>): Promise<boolean> {
     try {
       const saved = await action()
+      startRequest()
       setItems((current) => [saved, ...current.filter((item) => item.id !== saved.id)])
       setEditing({ kind: 'none' })
       setError('')
@@ -42,6 +46,7 @@ function CatalogPage() {
   async function handleDelete(id: number) {
     try {
       await api.deleteCatalogItem(id)
+      startRequest()
       setItems((current) => current.filter((item) => item.id !== id))
       setEditing({ kind: 'none' })
       setError('')

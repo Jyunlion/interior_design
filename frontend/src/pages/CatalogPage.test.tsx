@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogItem } from '../api/types.ts'
@@ -22,13 +22,15 @@ describe('CatalogPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('adds a new item with a price', async () => {
-    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+    const stored: CatalogItem[] = []
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
         expect(body).toEqual({ trade: '油漆', name: '全室乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', unitCost: 900 })
-        return Promise.resolve(jsonResponse({ ...body, id: 2, useCount: 0 }, 201))
+        stored.push({ ...body, id: 2, useCount: 0 })
+        return Promise.resolve(jsonResponse(stored[0], 201))
       }
-      return Promise.resolve(jsonResponse([]))
+      return Promise.resolve(jsonResponse(String(input).includes('/catalog') ? [...stored] : []))
     })
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
@@ -43,6 +45,40 @@ describe('CatalogPage', () => {
     fireEvent.change(screen.getByLabelText('成本單價（選填，只有你看得到）'), { target: { value: '900' } })
     fireEvent.click(screen.getByRole('button', { name: '加入項目庫' }))
     expect(await screen.findByText('全室乳膠漆')).toBeTruthy()
+  })
+
+  it('keeps an item added while the first list is still loading', async () => {
+    let releaseList = () => {}
+    const listHeld = new Promise<void>((resolve) => {
+      releaseList = resolve
+    })
+    const requested: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        requested.push(url)
+        if (init?.method === 'POST') {
+          return jsonResponse({ ...JSON.parse(String(init.body)), id: 2, useCount: 0 }, 201)
+        }
+        if (url.startsWith('/api/catalog')) {
+          await listHeld
+        }
+        return jsonResponse([])
+      }),
+    )
+    renderPage()
+    await waitFor(() => expect(requested).toContain('/api/catalog?q='))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 新增項目' }))
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '油漆' } })
+    fireEvent.change(screen.getByLabelText('單位'), { target: { value: '坪' } })
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '全室乳膠漆' } })
+    fireEvent.change(screen.getByLabelText('單價（NT$）'), { target: { value: '1200' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入項目庫' }))
+    expect(await screen.findByText('全室乳膠漆')).toBeInTheDocument()
+    releaseList()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByText('全室乳膠漆')).toBeInTheDocument()
   })
 
   it('updates a price and deletes only after confirming', async () => {
