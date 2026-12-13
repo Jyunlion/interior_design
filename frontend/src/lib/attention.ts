@@ -66,6 +66,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.overdueDeposits) {
     flags.push({ label: `押金到期未退 ${summary.overdueDeposits} 筆`, tone: 'attention' })
   }
+  if (summary.depositsMissingRefundDate) {
+    flags.push({ label: `押金未填退還日 ${summary.depositsMissingRefundDate} 筆`, tone: 'attention' })
+  }
   if (summary.overdueTodos) {
     flags.push({ label: `待辦逾期 ${summary.overdueTodos} 項`, tone: 'attention' })
   }

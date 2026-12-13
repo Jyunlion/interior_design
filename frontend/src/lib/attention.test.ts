@@ -112,6 +112,12 @@ describe('caseFlags', () => {
     expect(caseFlags({ ...base, summary: { ...base.summary, depositsOutstanding: 30000 } })).toEqual([])
   })
 
+  it('flags accepted cases with deposits missing an expected refund date', () => {
+    const c: Case = { ...base, summary: { ...base.summary, depositsMissingRefundDate: 2, depositsOutstanding: 30000 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['押金未填退還日 2 筆'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
   it('flags open client repair reports as needing attention', () => {
     const c: Case = { ...base, summary: { ...base.summary, openRepairs: 1 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['業主報修 1 項'])

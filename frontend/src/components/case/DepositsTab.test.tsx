@@ -78,4 +78,16 @@ describe('DepositsTab', () => {
     fireEvent.change(screen.getByLabelText('對象名稱'), { target: { value: '停車場' } })
     expect(screen.getByRole('button', { name: '儲存' })).toBeEnabled()
   })
+
+  it('reminds to fill the expected refund date once the case is accepted', async () => {
+    const deposit: Deposit = { id: 1, caseId: 7, payee: '管委會', amount: 30000, paidOn: '2026-11-20', expectedRefundOn: '', note: '', refundedOn: '', refundedAmount: 0, overdue: false, createdAt: '' }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([deposit, { ...deposit, id: 2, expectedRefundOn: '2027-01-31' }]))))
+    const { unmount } = render(<DepositsTab caseData={caseData} onChanged={() => {}} />)
+    await screen.findAllByRole('button', { name: '標記已退' })
+    expect(screen.queryByText(/還沒填預計退還日/)).toBeNull()
+    unmount()
+
+    render(<DepositsTab caseData={{ ...caseData, acceptedAt: '2026-12-10T02:00:00Z' }} onChanged={() => {}} />)
+    expect(await screen.findByText('已驗收，1 筆押金還沒填預計退還日，補上才會提醒你去要。')).toBeInTheDocument()
+  })
 })
