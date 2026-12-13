@@ -1,0 +1,61 @@
+import { expect, type Browser, type BrowserContext, type Page, type Response } from '@playwright/test'
+
+export function uniqueSuffix(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+}
+
+export function failedApiCalls(page: Page): string[] {
+  const failures: string[] = []
+  page.on('response', (response: Response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) {
+      failures.push(`${response.status()} ${response.request().method()} ${response.url()}`)
+    }
+  })
+  return failures
+}
+
+export async function signOnPad(page: Page) {
+  const pad = page.getByRole('img', { name: '簽名區' })
+  await pad.scrollIntoViewIfNeeded()
+  const box = await pad.boundingBox()
+  if (!box) {
+    throw new Error('signature pad is not visible')
+  }
+  await page.mouse.move(box.x + 20, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + 15, { steps: 8 })
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 15, { steps: 8 })
+  await page.mouse.up()
+}
+
+export async function openClient(browser: Browser): Promise<{ client: BrowserContext; clientPage: Page; clientFailures: string[] }> {
+  const client = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const clientPage = await client.newPage()
+  return { client, clientPage, clientFailures: failedApiCalls(clientPage) }
+}
+
+type SeedItem = { trade: string; name: string; unit: string; quantity: number; unitPrice: number }
+
+async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: string, data?: unknown): Promise<T> {
+  const response = await page.request.fetch(`/api${path}`, { method, data })
+  expect(response.ok(), `${method} ${path} → ${response.status()} ${await response.text()}`).toBe(true)
+  return (await response.json()) as T
+}
+
+export async function seedConfirmedQuote(page: Page, caseName: string, items: SeedItem[]): Promise<number> {
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐', clientPhone: '0912-345-678' })
+  const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/quotes`)
+  const lineItems = items.map((item) => ({
+    trade: item.trade,
+    name: item.name,
+    unit: item.unit,
+    quantityMilli: item.quantity * 1000,
+    unitPrice: item.unitPrice,
+    brandModel: '',
+    note: '',
+  }))
+  await apiCall(page, 'PUT', `/quotes/${quote.id}`, { items: lineItems, terms: '', discount: 0 })
+  const sent = await apiCall<{ shareToken: string }>(page, 'POST', `/quotes/${quote.id}/send`)
+  await apiCall(page, 'POST', `/share/${encodeURIComponent(sent.shareToken)}/confirm`, { name: '林美華' })
+  return created.id
+}
