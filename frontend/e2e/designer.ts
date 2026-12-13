@@ -5,8 +5,10 @@ export const designerPassword = 'e2e-designer-password'
 export async function logIn(page: Page) {
   await page.goto('/login')
   await page.getByLabel('密碼').fill(designerPassword)
+  const loggedIn = page.waitForResponse((response) => response.url().endsWith('/api/auth/login'))
   await page.getByRole('button', { name: '登入' }).click()
-  await expect(page.getByRole('heading', { name: '案件', level: 1 })).toBeVisible()
+  expect((await loggedIn).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: '案件', level: 1, exact: true })).toBeVisible()
 }
 
 export async function skipStudioGateIfShown(page: Page, done: Locator) {

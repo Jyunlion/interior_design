@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 

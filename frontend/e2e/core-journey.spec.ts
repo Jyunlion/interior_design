@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
 import { failedApiCalls, signOnPad, uniqueSuffix } from './journey.ts'
 
@@ -100,7 +100,9 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await page.getByLabel('坪數').fill('28.5')
     await page.getByLabel('預計開工').fill('2027-01-04')
     await page.getByLabel('預計完工').fill('2027-03-31')
+    const saved = page.waitForResponse((response) => response.request().method() === 'PUT' && /\/api\/cases\/\d+$/.test(response.url()))
     await page.getByRole('button', { name: '儲存', exact: true }).click()
+    expect((await saved).status()).toBe(200)
     await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
     await expect(page.getByText('台北市大安區和平東路一段 1 號')).toBeVisible()
   })
