@@ -111,6 +111,15 @@ function CaseFormPage() {
     }
   }
 
+  if (id !== null && !existing) {
+    return (
+      <main className="page page--with-bar">
+        <PageHeader title="編輯案件" backTo={`/cases/${id}`} />
+        {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+      </main>
+    )
+  }
+
   return (
     <main className="page page--with-bar">
       <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id === null ? '/' : `/cases/${id}`} />

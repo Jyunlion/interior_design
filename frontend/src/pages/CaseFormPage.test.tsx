@@ -233,4 +233,31 @@ describe('CaseFormPage', () => {
     expect(screen.queryByText(/丈量合計/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '帶入坪數' })).not.toBeInTheDocument()
   })
+
+  it('waits for the case before showing the edit form so typed values are not overwritten', async () => {
+    let releaseCase: (value: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url === '/api/cases/3') {
+          return new Promise<Response>((resolve) => {
+            releaseCase = resolve
+          })
+        }
+        return Promise.resolve(new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('載入中…')).toBeInTheDocument()
+    expect(screen.queryByLabelText('地址')).not.toBeInTheDocument()
+    releaseCase(new Response(JSON.stringify({ id: 3, name: '王宅', address: '舊地址', areaPing: 0, warrantyStart: '', warrantyMonths: 12, finishOn: '', summary: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    expect(await screen.findByLabelText('地址')).toHaveValue('舊地址')
+  })
 })
