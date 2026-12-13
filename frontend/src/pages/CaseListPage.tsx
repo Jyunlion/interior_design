@@ -13,13 +13,13 @@ import TapeMeasure from '../components/TapeMeasure.tsx'
 import UpcomingCrews from '../components/UpcomingCrews.tsx'
 import UpcomingAppointments from '../components/UpcomingAppointments.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
-import { caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
+import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
 
 function CaseCard({ c }: { c: Case }) {
   const flags = caseFlags(c)
   return (
     <li>
-      <Link className="case-card" to={`/cases/${c.id}`}>
+      <Link className="case-card" to={caseCardPath(c)}>
         <span className="case-card__top">
           <span className="group__main">
             <span className="group__title">{c.name}</span>

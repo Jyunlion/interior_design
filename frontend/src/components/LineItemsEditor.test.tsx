@@ -186,7 +186,7 @@ describe('LineItemsEditor', () => {
     expect(screen.queryByRole('button', { name: '依工種排列（業主看到的順序）' })).not.toBeInTheDocument()
   })
 
-  it('adds several catalog items before closing the picker', async () => {
+  it('adds several catalog items before closing the picker, dropping the untouched blank row', async () => {
     const catalog = [
       { id: 1, trade: '木作', name: '天花板', unit: '坪', unitPrice: 3800, brandModel: '', unitCost: 0, useCount: 3 },
       { id: 2, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', unitCost: 0, useCount: 2 },
@@ -195,7 +195,8 @@ describe('LineItemsEditor', () => {
       'fetch',
       vi.fn(() => Promise.resolve(new Response(JSON.stringify(catalog), { headers: { 'Content-Type': 'application/json' } }))),
     )
-    render(<Harness initial={[]} />)
+    render(<Harness />)
+    expect(screen.getByText(/未命名/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '從項目庫加入' }))
     const sheet = within(screen.getByRole('dialog'))
     fireEvent.click(await sheet.findByRole('button', { name: /天花板/ }))
@@ -204,6 +205,7 @@ describe('LineItemsEditor', () => {
     expect(sheet.getByText('已加入 ×2')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '完成（3）' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText(/未命名/)).not.toBeInTheDocument()
     expect(screen.getByText('合計').textContent).toContain('NT$ 8,800')
   })
 
@@ -365,9 +367,10 @@ describe('LineItemsEditor measurements', () => {
     expect(picker.getByText('先選空間')).toBeInTheDocument()
     fireEvent.click(picker.getByRole('button', { name: '客廳 6.4坪' }))
     expect(picker.queryByRole('button', { name: /周長/ })).toBeNull()
-    fireEvent.click(picker.getByRole('button', { name: '坪數 6.4 坪' }))
+    expect(picker.getAllByRole('button', { name: / 坪$/ }).map((b) => b.textContent)).toEqual(['地坪 6.4 坪', '牆面 15.8 坪'])
+    fireEvent.click(picker.getByRole('button', { name: '地坪 6.4 坪' }))
     expect(screen.getByLabelText('數量')).toHaveValue('6.4')
-    expect(screen.getByRole('status')).toHaveTextContent('已帶入客廳坪數 6.4 坪')
+    expect(screen.getByRole('status')).toHaveTextContent('已帶入客廳地坪 6.4 坪')
 
     fireEvent.change(screen.getByLabelText('單位'), { target: { value: '式' } })
     fireEvent.click(screen.getByRole('button', { name: '帶入丈量' }))

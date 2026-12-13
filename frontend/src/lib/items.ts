@@ -66,8 +66,9 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
     const quantity = parseQuantity(draft.quantity)
     const unitPrice = parseMoney(draft.unitPrice)
     const label = `第 ${index + 1} 項`
-    if (!draft.name.trim() || !draft.unit.trim()) {
-      return { items: [], error: `${label}：請填寫名稱與單位` }
+    const missing = [draft.name.trim() ? '' : '名稱', draft.unit.trim() ? '' : '單位'].filter(Boolean)
+    if (missing.length > 0) {
+      return { items: [], error: `${label}缺${missing.join('與')}` }
     }
     if (quantity === null || quantity <= 0) {
       return { items: [], error: `${label}：數量要大於 0，最多三位小數` }
@@ -102,6 +103,10 @@ export function draftAmount(draft: DraftItem): number {
 
 export function isUntouchedBlank(item: DraftItem): boolean {
   return !item.name.trim() && !item.unitPrice.trim() && !item.brandModel.trim() && !item.note.trim()
+}
+
+export function appendReplacingBlanks(items: DraftItem[], added: DraftItem[]): DraftItem[] {
+  return [...items.filter((item) => !isUntouchedBlank(item)), ...added]
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case } from '../api/types.ts'
-import { caseFlags, caseStage, matchesQuery, needsAttention } from './attention.ts'
+import { caseCardPath, caseFlags, caseStage, matchesQuery, needsAttention } from './attention.ts'
 
 const base: Case = {
   id: 1,
@@ -40,6 +40,18 @@ const base: Case = {
     changeWaitingDays: null,
   },
 }
+
+describe('caseCardPath', () => {
+  it('opens the billing tab when a payment is overdue, even behind other flags', () => {
+    expect(caseCardPath(base)).toBe('/cases/1')
+    const overdue: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, paymentOverdueDays: 13, paymentOverdueCount: 1 } }
+    expect(caseCardPath(overdue)).toBe('/cases/1?tab=payments')
+    const both: Case = { ...overdue, summary: { ...overdue.summary, clientTodos: 2, overdueClientTodos: 1, changeReplyOverdue: 1 } }
+    expect(caseCardPath(both)).toBe('/cases/1?tab=payments')
+    const reported: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, overdueTransferReported: 1, changeReplyOverdue: 1 } }
+    expect(caseCardPath(reported)).toBe('/cases/1')
+  })
+})
 
 describe('caseFlags', () => {
   it('leads with how many items wait on the client, red only when some are overdue', () => {

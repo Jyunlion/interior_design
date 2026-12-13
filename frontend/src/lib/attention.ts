@@ -1,4 +1,5 @@
 import type { Case } from '../api/types.ts'
+import { caseTabParam } from './caseTabs.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { finishOverdueDays } from './plannedDates.ts'
 
@@ -102,6 +103,10 @@ function permitFlag(c: Case): CaseFlag | null {
     default:
       return null
   }
+}
+
+export function caseCardPath(c: Case): string {
+  return c.summary.paymentOverdueDays ? `/cases/${c.id}?tab=${caseTabParam('payments')}` : `/cases/${c.id}`
 }
 
 export function needsAttention(c: Case): boolean {

@@ -3,7 +3,7 @@ import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUntouchedBlank, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
@@ -150,11 +150,13 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   }
 
   function addFromCatalog(item: CatalogItem) {
-    append(fromCatalog(item, areaPing))
+    const added = fromCatalog(item, areaPing)
+    onChange(appendReplacingBlanks(items, [added]))
+    openItem(added.key)
   }
 
   function addBundle(bundle: QuoteBundle, expanded: QuoteBundleItems) {
-    onChange([...items.filter((item) => !isUntouchedBlank(item)), ...toDraftItems(expanded.items)])
+    onChange(appendReplacingBlanks(items, toDraftItems(expanded.items)))
     openItem(null)
     setSheet('none')
     const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''

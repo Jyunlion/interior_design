@@ -14,6 +14,7 @@ type CrewReminder struct {
 type AppointmentReminder struct {
 	Appointment
 	ClientName    string `json:"clientName"`
+	ClientPhone   string `json:"clientPhone"`
 	Address       string `json:"caseAddress"`
 	ProgressToken string `json:"progressToken"`
 }
@@ -57,7 +58,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	if err != nil {
 		return DayReminders{}, err
 	}
-	clientNames, err := s.clientNames(ctx, caseIDs)
+	clients, err := s.clientContacts(ctx, caseIDs)
 	if err != nil {
 		return DayReminders{}, err
 	}
@@ -72,7 +73,8 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	for _, appointment := range appointments {
 		reminders.Appointments = append(reminders.Appointments, AppointmentReminder{
 			Appointment:   appointment,
-			ClientName:    clientNames[appointment.CaseID],
+			ClientName:    clients[appointment.CaseID].name,
+			ClientPhone:   clients[appointment.CaseID].phone,
 			Address:       appointment.CaseAddress,
 			ProgressToken: progressTokens[appointment.CaseID],
 		})
@@ -129,20 +131,25 @@ func (s *Store) activeShareTokensFor(ctx context.Context, kind ShareKind, target
 	return tokens, err
 }
 
-func (s *Store) clientNames(ctx context.Context, caseIDs []int64) (map[int64]string, error) {
-	names := map[int64]string{}
+type clientContact struct {
+	name  string
+	phone string
+}
+
+func (s *Store) clientContacts(ctx context.Context, caseIDs []int64) (map[int64]clientContact, error) {
+	contacts := map[int64]clientContact{}
 	if len(caseIDs) == 0 {
-		return names, nil
+		return contacts, nil
 	}
-	err := eachRow(ctx, s.db, "client names", `SELECT id, client_name FROM cases WHERE id = ANY(?)`, []any{caseIDs},
+	err := eachRow(ctx, s.db, "client contacts", `SELECT id, client_name, client_phone FROM cases WHERE id = ANY(?)`, []any{caseIDs},
 		func(row rowScanner) error {
 			var id int64
-			var name string
-			if err := row.Scan(&id, &name); err != nil {
+			var contact clientContact
+			if err := row.Scan(&id, &contact.name, &contact.phone); err != nil {
 				return err
 			}
-			names[id] = name
+			contacts[id] = contact
 			return nil
 		})
-	return names, err
+	return contacts, err
 }
