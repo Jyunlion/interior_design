@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetTargetMargin } from '../lib/targetMargin.ts'
@@ -109,6 +109,39 @@ describe('ChangeOrderPage new order draft', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await screen.findByText('已儲存')
     expect(bodies[0]).toMatchObject({ title: '追加壁磚', extraDays: 7, replyDays: 3 })
+  })
+
+  it('fills a deduction item from the site measurements and keeps it a deduction', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return respond(saved, 201)
+        }
+        if (url.endsWith('/measurements')) {
+          return respond([{ name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 0, note: '' }])
+        }
+        if (url.endsWith('/client-requests')) {
+          return respond([])
+        }
+        return respond(url.includes('/change-orders/') ? saved : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    const item = { key: 'x', trade: '木作', name: '取消客廳地板', unit: '坪', quantity: '1', unitPrice: '3000', brandModel: '', note: '', deduction: true }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '取消地板', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: /取消客廳地板/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '帶入丈量' }))
+    const picker = within(screen.getByRole('group', { name: '帶入丈量' }))
+    fireEvent.click(picker.getByRole('button', { name: '坪數 6.4 坪' }))
+    expect(screen.getByLabelText('數量')).toHaveValue('6.4')
+    expect(screen.getByRole('button', { name: '減項' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText('已儲存')
+    expect(bodies[0]).toMatchObject({ items: [expect.objectContaining({ unit: '坪', quantityMilli: -6400 })] })
   })
 
   it('shows the estimated margin of the restored items', () => {

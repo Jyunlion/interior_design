@@ -82,6 +82,7 @@ import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import { transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
+import { caseInput } from './inputs.ts'
 import type { TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentInput } from './inputs.ts'
@@ -173,9 +174,9 @@ export const api = {
   disableCalendarFeed: () => request<void>('DELETE', '/calendar-feed'),
   listCases: (archived = false) => request<Case[]>('GET', archived ? '/cases?archived=true' : '/cases'),
   getCase: (id: number) => request<Case>('GET', `/cases/${id}`),
-  createCase: (input: CaseInput) => request<Case>('POST', '/cases', input),
+  createCase: (input: CaseInput) => request<Case>('POST', '/cases', caseInput(input)),
   updateCase: (id: number, input: CaseInput, finishChangeReason = '') =>
-    request<Case>('PUT', `/cases/${id}`, { ...input, finishChangeReason }),
+    request<Case>('PUT', `/cases/${id}`, { ...caseInput(input), finishChangeReason }),
   listFinishChanges: (caseId: number) => request<FinishChange[]>('GET', `/cases/${caseId}/finish-changes`),
   archiveCase: (id: number) => request<Case>('POST', `/cases/${id}/archive`),
   unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),
