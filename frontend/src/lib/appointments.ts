@@ -21,9 +21,18 @@ export function upcomingAppointments<T extends When>(appointments: T[], today: s
   return appointments.filter((appointment) => appointment.startsOn >= today)
 }
 
+export type ReplyState = { label: string; tone: 'ok' | 'reschedule' | 'none' }
+
+export function appointmentReplyState(reply: Pick<AppointmentReply, 'status'> | null): ReplyState {
+  if (!reply) {
+    return { label: '業主還沒回覆', tone: 'none' }
+  }
+  return reply.status === 'ok' ? { label: '業主可以到', tone: 'ok' } : { label: '業主想改時間', tone: 'reschedule' }
+}
+
 export function appointmentMessage(
   caseData: Pick<Case, 'name' | 'clientName' | 'address'>,
-  appointment: AppointmentInput,
+  appointment: AppointmentInput & { reply?: AppointmentReply | null },
   link: string,
 ): string {
   const place = appointment.place || caseData.address.trim()
@@ -34,6 +43,7 @@ export function appointmentMessage(
     place && `地點：${place}`,
     appointment.note && `備註：${appointment.note}`,
     link && `所有到場行程與施工進度都在這裡：\n${link}`,
+    link && !appointment.reply && '方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！',
   ]
   return lines.filter(Boolean).join('\n')
 }
