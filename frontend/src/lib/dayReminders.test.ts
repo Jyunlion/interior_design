@@ -37,6 +37,7 @@ const appointment: AppointmentReminder = {
   place: '',
   note: '',
   clientName: '王大明',
+  clientPhone: '',
   caseAddress: '台北市信義路 1 號',
   progressToken: 'progress-token',
 }
