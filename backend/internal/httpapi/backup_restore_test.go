@@ -146,6 +146,7 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/punch-items/%d/fix", punchDispatch.Token, tile.ID), store.PunchFixInput{Name: "阿泥", Note: "重新貼好", PhotoIDs: []int64{fixPhoto["id"]}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", tile.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "確認磁磚色號", DueOn: "2026-12-20"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "14:00", Title: "選材", Place: "建材行"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), map[string]any{"heldOn": "2026-12-01", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/warranty-items", caseID), map[string]any{"items": []map[string]any{{"trade": "浴室防水", "months": 60, "note": ""}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-imports", caseID), map[string]string{"text": crewExport}, http.StatusOK, nil)

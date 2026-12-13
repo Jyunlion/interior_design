@@ -26,6 +26,7 @@ import ErrorText from '../ErrorText.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
 import ShareActions from '../ShareActions.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
+import ClientAppointments from './ClientAppointments.tsx'
 
 function emptyInput(): CrewAssignmentInput {
   return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '' }
@@ -81,6 +82,8 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
 
   return (
     <section className="stack">
+      <ClientAppointments caseData={caseData} />
+      <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />
       <AssignmentForm
         crews={crews}

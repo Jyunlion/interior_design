@@ -11,6 +11,7 @@ import DueTodos from '../components/DueTodos.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import UpcomingCrews from '../components/UpcomingCrews.tsx'
+import UpcomingAppointments from '../components/UpcomingAppointments.tsx'
 import { caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
 
 function CaseCard({ c }: { c: Case }) {
@@ -101,6 +102,7 @@ function CaseListPage() {
       {!archived && !query && stage === 'all' && <StudioSetupCard />}
       {!archived && !query && stage === 'all' && <BackupReminder />}
       {!archived && !query && stage === 'all' && <DueTodos />}
+      {!archived && !query && stage === 'all' && <UpcomingAppointments />}
       {!archived && !query && stage === 'all' && <UpcomingCrews />}
       {cases && cases.length > 0 && visible.length === 0 && (
         <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>

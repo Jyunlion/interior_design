@@ -3236,3 +3236,26 @@ html {
   padding-top: 16px;
   border-top: 1px solid var(--rule);
 }
+
+.appointment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.appointment--past {
+  opacity: 0.7;
+}
+
+.onsite__item {
+  border-left: 4px solid var(--tape);
+}
+
+.onsite__when {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--ink);
+}

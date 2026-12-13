@@ -7,6 +7,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
+import OnsiteAppointments from './OnsiteAppointments.tsx'
 import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
 import RepairSection from './RepairSection.tsx'
@@ -35,6 +36,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
   }
   return (
     <section className="stack">
+      <OnsiteAppointments appointments={progress.appointments ?? []} />
       <ClientTodos todos={progress.todos} />
       <ClientRequestSection
         token={token}

@@ -36,3 +36,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [material-selections](2026-12-10-material-selections.md) | 選材確認 | 自主開發 #43、#44 |
 | [case-expenses](2026-12-10-case-expenses.md) | 案件支出與毛利 | 自主開發 #47 |
 | [large-data-benchmark](2026-12-11-large-data-benchmark.md) | 大量資料效能量測與索引、全部備份批次讀取 | 自主開發 #178、#181 |
+| [client-onsite-appointments](2026-12-13-client-onsite-appointments.md) | 業主需要到場的行程 | 自主開發 #189 |

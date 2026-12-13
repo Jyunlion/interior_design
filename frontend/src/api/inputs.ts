@@ -57,3 +57,5 @@ export const punchDispatchInput = only<PunchDispatchInput>({ trade: true })
 export const punchFixInput = only<PunchFixInput>({ name: true, note: true, photoIds: true })
 import type { PaymentRecordDeleteInput } from './types.ts'
 export const paymentRecordDeleteInput = only<PaymentRecordDeleteInput>({ reason: true })
+import type { AppointmentInput } from './types.ts'
+export const appointmentInput = only<AppointmentInput>({ startsOn: true, startsAt: true, title: true, place: true, note: true })

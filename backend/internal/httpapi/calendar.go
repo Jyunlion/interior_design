@@ -182,7 +182,28 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 			StartsOn: parseDay(todo.DueOn),
 		})
 	}
+	for _, appointment := range entries.Appointments {
+		window.add(appointmentEvent(appointment))
+	}
 	return window.events
+}
+
+func appointmentEvent(appointment store.Appointment) ical.Event {
+	location := appointment.Place
+	if location == "" {
+		location = appointment.CaseAddress
+	}
+	event := ical.Event{
+		UID:         fmt.Sprintf("appointment-%d", appointment.ID),
+		Summary:     fmt.Sprintf("業主到場｜%s（%s）", appointment.Title, appointment.CaseName),
+		Description: appointment.Note,
+		Location:    location,
+		StartsOn:    parseDay(appointment.StartsOn),
+	}
+	if at, err := time.ParseInLocation("2006-01-02 15:04", appointment.StartsOn+" "+appointment.StartsAt, domain.Taipei); err == nil {
+		event.StartsAt, event.Duration = at, time.Hour
+	}
+	return event
 }
 
 func billingReadyEvent(ready store.BillingReadyMilestone) ical.Event {

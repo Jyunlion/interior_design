@@ -46,6 +46,7 @@ var tableLabels = map[string]string{
 	"punch_items":                "缺失",
 	"punch_dispatches":           "缺失派給師傅",
 	"case_todos":                 "待辦",
+	"case_appointments":          "業主到場行程",
 	"meeting_notes":              "會議紀錄",
 	"signatures":                 "簽名",
 	"repair_requests":            "報修",
