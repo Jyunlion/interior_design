@@ -22,6 +22,7 @@ type shareAppointment struct {
 func (a *api) registerAppointments(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/appointments":             a.listAppointmentsBetween,
+		"GET /api/day-reminders":            a.dayReminders,
 		"GET /api/cases/{id}/appointments":  a.listAppointments,
 		"POST /api/cases/{id}/appointments": a.createAppointment,
 		"PUT /api/appointments/{id}":        a.updateAppointment,

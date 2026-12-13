@@ -3328,3 +3328,8 @@ html {
   font-weight: 700;
   color: var(--ink);
 }
+
+.reminder-done {
+  color: var(--ok);
+  font-weight: 600;
+}

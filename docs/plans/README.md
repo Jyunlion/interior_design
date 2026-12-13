@@ -41,3 +41,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [site-measurements](2026-12-13-site-measurements.md) | 現場丈量與帶入報價數量 | 自主開發 #192 |
 | [e2e-core-journey](2026-12-13-e2e-core-journey.md) | 核心流程端對端測試（Playwright + 真後端） | 自主開發 #193 |
 | [client-onsite-appointments](2026-12-13-client-onsite-appointments.md) | 業主需要到場的行程 | 自主開發 #189 |
+| [tomorrow-reminders](2026-12-13-tomorrow-reminders.md) | 首頁「明天」前一晚一次提醒與工地分頁叫料紅點 | 自主開發 #195 |

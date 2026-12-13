@@ -1,0 +1,95 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CrewReminder, DayReminders } from '../api/types.ts'
+import TomorrowReminders from './TomorrowReminders.tsx'
+
+function crew(id: number, trade: string, crewName: string, shareToken: string): CrewReminder {
+  return { id, caseId: 1, caseName: '王宅', caseAddress: '', siteRules: '', trade, crewName, crewPhone: '', startsOn: '2026-12-11', endsOn: '2026-12-11', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, shareToken }
+}
+
+const reminders: DayReminders = {
+  crews: [crew(1, '水電', '阿明', 'crew-a'), crew(2, '泥作', '', '')],
+  appointments: [
+    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', clientName: '王大明', caseAddress: '', progressToken: '' },
+  ],
+}
+
+function json(body: unknown) {
+  return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+}
+
+function renderBlock() {
+  return render(
+    <MemoryRouter>
+      <TomorrowReminders />
+    </MemoryRouter>,
+  )
+}
+
+describe('TomorrowReminders', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
+  it('lists tomorrow by Taipei date, creates missing links on tap and marks who was reminded', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        calls.push(`${init?.method ?? 'GET'} ${url}`)
+        if (url.includes('/day-reminders')) {
+          return json(reminders)
+        }
+        if (url.endsWith('/schedule/2/link')) {
+          return json({ token: 'crew-b' })
+        }
+        return json({ token: 'progress-1' })
+      }),
+    )
+    renderBlock()
+
+    expect(await screen.findByRole('heading', { name: '明天 還有 3 個沒提醒' })).toBeInTheDocument()
+    expect(calls).toEqual(['GET /api/day-reminders?day=2026-12-11'])
+
+    const remindMing = screen.getByRole('link', { name: '用 LINE 提醒阿明' })
+    expect(decodeURIComponent(remindMing.getAttribute('href') ?? '')).toContain('/s/crew-a')
+    fireEvent.click(remindMing)
+    expect(screen.getByText('✓ 今天已提醒')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '明天 還有 2 個沒提醒' })).toBeInTheDocument()
+    expect(localStorage.getItem('reminded:2026-12-10')).toBe('["crew-1"]')
+
+    fireEvent.click(screen.getByRole('button', { name: '產生連結再提醒泥作師傅' }))
+    const remindTiler = await screen.findByRole('link', { name: '用 LINE 提醒泥作師傅' })
+    expect(decodeURIComponent(remindTiler.getAttribute('href') ?? '')).toContain('/s/crew-b')
+    expect(calls).toContain('POST /api/schedule/2/link')
+
+    fireEvent.click(screen.getByRole('button', { name: '產生連結再提醒業主丈量' }))
+    const remindClient = await screen.findByRole('link', { name: '用 LINE 提醒業主丈量' })
+    const text = decodeURIComponent(remindClient.getAttribute('href') ?? '')
+    expect(text).toContain('王大明您好')
+    expect(text).toContain('/s/progress-1')
+    expect(calls).toContain('POST /api/cases/1/progress-link')
+  })
+
+  it('keeps earlier reminders from today and shows nothing when tomorrow is empty', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    localStorage.setItem('reminded:2026-12-10', '["crew-1","crew-2","appointment-5"]')
+    vi.stubGlobal('fetch', vi.fn(() => json(reminders)))
+    const { unmount } = renderBlock()
+    expect(await screen.findByRole('heading', { name: '明天 都提醒過了' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '用 LINE 提醒阿明' })).toHaveTextContent('再傳')
+    unmount()
+
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [] })))
+    const { container } = renderBlock()
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+})
