@@ -6,6 +6,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
+import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
 import ErrorText from '../ErrorText.tsx'
 
 type Editing = { id: number | null; input: AppointmentInput }
@@ -179,6 +180,11 @@ function AppointmentSummary({ appointment, today }: { appointment: Appointment; 
           {appointmentWhen(appointment)}
         </span>
       </div>
+      {appointment.startsOn >= today && (
+        <span>
+          <AppointmentReplyBadge reply={appointment.reply} />
+        </span>
+      )}
       {appointment.place && <span className="muted">地點：{appointment.place}</span>}
       {appointment.note && <span className="muted">備註：{appointment.note}</span>}
       {appointment.reply && (
