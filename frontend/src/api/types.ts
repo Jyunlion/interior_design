@@ -1281,3 +1281,13 @@ export type CrewStatementOpens = {
 }
 
 export type MarkExpensesPaidInput = { ids: number[]; paidOn: string }
+
+export type MeasurementInput = {
+  name: string
+  lengthCm: number
+  widthCm: number
+  heightCm: number
+  note: string
+}
+
+export type Measurement = MeasurementInput

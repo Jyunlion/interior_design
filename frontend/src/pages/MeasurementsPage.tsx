@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { Case } from '../api/types.ts'
+import ActionBar from '../components/ActionBar.tsx'
+import ErrorText from '../components/ErrorText.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import {
+  blankMeasurement,
+  draftMeasurement,
+  formatTenths,
+  measurementDrafts,
+  measurementMetrics,
+  metricsText,
+  nextSpaceName,
+  parseMeasurements,
+  spaceNames,
+  totalPingTenths,
+  type MeasurementDraft,
+  type MeasurementField,
+} from '../lib/measurements.ts'
+
+function MeasurementsPage() {
+  const caseId = Number(useParams().caseId)
+  const [caseData, setCaseData] = useState<Case | null>(null)
+  const [drafts, setDrafts] = useState<MeasurementDraft[] | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [invalid, setInvalid] = useState<{ key: string; field: MeasurementField } | null>(null)
+  const [status, setStatus] = useState('')
+  const inputs = useRef(new Map<string, HTMLInputElement>())
+  const focusNext = useRef<string | null>(null)
+
+  useEffect(() => {
+    Promise.all([api.getCase(caseId), api.listMeasurements(caseId)])
+      .then(([loadedCase, items]) => {
+        setCaseData(loadedCase)
+        setDrafts(measurementDrafts(items))
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseId])
+
+  useEffect(() => {
+    if (focusNext.current) {
+      inputs.current.get(focusNext.current)?.focus()
+      focusNext.current = null
+    }
+  }, [drafts])
+
+  function bind(key: string, field: MeasurementField) {
+    const id = `${key}-${field}`
+    return {
+      ref: (element: HTMLInputElement | null) => {
+        if (element) {
+          inputs.current.set(id, element)
+        } else {
+          inputs.current.delete(id)
+        }
+      },
+      'aria-invalid': invalid?.key === key && invalid.field === field ? true : undefined,
+    }
+  }
+
+  function change(next: MeasurementDraft[]) {
+    setDrafts(next)
+    setDirty(true)
+    setStatus('')
+  }
+
+  function update(key: string, patch: Partial<MeasurementDraft>) {
+    if (!drafts) {
+      return
+    }
+    if (invalid?.key === key) {
+      setInvalid(null)
+      setError('')
+    }
+    change(drafts.map((d) => (d.key === key ? { ...d, ...patch } : d)))
+  }
+
+  function add(base: string) {
+    if (!drafts) {
+      return
+    }
+    const draft = blankMeasurement(base ? nextSpaceName(drafts, base) : '')
+    focusNext.current = `${draft.key}-${base ? 'length' : 'name'}`
+    change([...drafts, draft])
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!drafts) {
+      return
+    }
+    const parsed = parseMeasurements(drafts)
+    if ('error' in parsed) {
+      setError(parsed.error)
+      setInvalid({ key: parsed.key, field: parsed.field })
+      inputs.current.get(`${parsed.key}-${parsed.field}`)?.focus()
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const saved = await api.replaceMeasurements(caseId, parsed.items)
+      setDrafts(measurementDrafts(saved))
+      setDirty(false)
+      setStatus(`已儲存 ${saved.length} 個空間`)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saved = (drafts ?? []).map(draftMeasurement).filter((m) => m !== null)
+  const total = totalPingTenths(saved)
+
+  return (
+    <main className="page page--with-bar">
+      <PageHeader title="丈量尺寸" backTo={`/cases/${caseId}`} />
+      {caseData && <p className="muted">{caseData.name}</p>}
+      {drafts && (
+        <form className="stack" onSubmit={handleSubmit}>
+          {drafts.length === 0 ? (
+            <p className="empty">現場量好各空間的長、寬（公分），自動算坪數與周長；報價時點項目就能「帶入丈量」。不規則的空間可以拆成幾個長方形。</p>
+          ) : (
+            <p className="hint">
+              共 {saved.length} 個空間，地坪合計 {formatTenths(total)} 坪
+              {caseData && caseData.areaPing > 0 ? `（案件登記 ${caseData.areaPing} 坪）` : ''}
+            </p>
+          )}
+          {drafts.map((draft) => {
+            const valid = draftMeasurement(draft)
+            return (
+              <fieldset key={draft.key} className="card measure-card">
+                <legend className="visually-hidden">{draft.name || '未命名空間'}</legend>
+                <div className="measure-card__head">
+                  <label className="field">
+                    <span>空間</span>
+                    <input className="input" value={draft.name} maxLength={20} placeholder="例：客廳" {...bind(draft.key, 'name')} onChange={(e) => update(draft.key, { name: e.target.value })} />
+                  </label>
+                  <button
+                    type="button"
+                    className="button button--danger-text button--small"
+                    aria-label={`刪除${draft.name || '這個空間'}`}
+                    onClick={() => change(drafts.filter((d) => d.key !== draft.key))}
+                  >
+                    刪除
+                  </button>
+                </div>
+                <div className="measure-card__sizes">
+                  <label className="field">
+                    <span>長 cm</span>
+                    <input className="input" inputMode="numeric" pattern="[0-9]*" value={draft.length} {...bind(draft.key, 'length')} onChange={(e) => update(draft.key, { length: e.target.value })} />
+                  </label>
+                  <label className="field">
+                    <span>寬 cm</span>
+                    <input className="input" inputMode="numeric" pattern="[0-9]*" value={draft.width} {...bind(draft.key, 'width')} onChange={(e) => update(draft.key, { width: e.target.value })} />
+                  </label>
+                  <label className="field">
+                    <span>天花高 cm</span>
+                    <input className="input" inputMode="numeric" pattern="[0-9]*" value={draft.height} placeholder="選填" {...bind(draft.key, 'height')} onChange={(e) => update(draft.key, { height: e.target.value })} />
+                  </label>
+                </div>
+                <p className={valid ? 'measure-card__metrics' : 'hint'} aria-live="polite">
+                  {valid ? metricsText(measurementMetrics(valid)) : '填長、寬就會算出坪數與周長'}
+                </p>
+                <label className="field">
+                  <span>備註（選填）</span>
+                  <input className="input" value={draft.note} maxLength={100} placeholder="例：含走道、扣柱子" onChange={(e) => update(draft.key, { note: e.target.value })} />
+                </label>
+              </fieldset>
+            )
+          })}
+          <div className="stack">
+            <strong>新增空間</strong>
+            <div className="measure-names" role="group" aria-label="新增空間">
+              {spaceNames.map((name) => (
+                <button key={name} type="button" className="chip-link" onClick={() => add(name)}>
+                  {name}
+                </button>
+              ))}
+              <button type="button" className="chip-link" onClick={() => add('')}>
+                其他
+              </button>
+            </div>
+            <p className="hint">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；有填天花高才算牆面積。都取到小數一位。</p>
+          </div>
+          <ErrorText message={error} reveal />
+          <ActionBar status={status}>
+            <Link className="button button--secondary" to={`/cases/${caseId}`}>
+              回報價
+            </Link>
+            <button className="button button--primary" type="submit" disabled={busy || !dirty}>
+              儲存丈量
+            </button>
+          </ActionBar>
+        </form>
+      )}
+      {!drafts && <ErrorText message={error} />}
+    </main>
+  )
+}
+
+export default MeasurementsPage
