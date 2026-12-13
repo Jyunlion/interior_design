@@ -65,6 +65,9 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
         </dl>
       )}
       {totals.overdueCount > 0 && <p className="notice notice--warning">有 {totals.overdueCount} 筆押金已過預計退還日還沒拿回來，記得去要。</p>}
+      {caseData.acceptedAt && totals.missingRefundDateCount > 0 && (
+        <p className="notice notice--warning">已驗收，{totals.missingRefundDateCount} 筆押金還沒填預計退還日，補上才會提醒你去要。</p>
+      )}
       {adding ? (
         <DepositForm
           submitLabel="儲存"

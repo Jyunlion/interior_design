@@ -47,4 +47,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [measurements-in-changes](2026-12-13-measurements-in-changes.md) | 變更單帶入丈量、丈量合計設為案件坪數 | 自主開發 #197 |
 | [client-appointment-reply](2026-12-13-client-appointment-reply.md) | 業主回覆到場行程（可以到／想改時間） | 自主開發 #194 |
 | [add-to-calendar](2026-12-13-add-to-calendar.md) | 師傅／業主「加入行事曆」與「明天」列出叫料 | 自主開發 #200 |
+| [overdue-rule-consistency](2026-12-13-overdue-rule-consistency.md) | 逾期判斷全站一致（台北日期）、帳務提醒計次、押金未填退還日提醒 | 自主開發 #201 |
 | [client-transfer-status](2026-12-13-client-transfer-status.md) | 業主回報匯款後顯示等待確認、不算待您處理、款項金額只醒目一次 | 自主開發 #199 |
