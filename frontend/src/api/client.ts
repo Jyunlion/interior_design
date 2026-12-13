@@ -94,7 +94,7 @@ import type { Deposit, DepositInput, DepositRefundInput } from './types.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
 import { appointmentInput } from './inputs.ts'
-import type { Appointment, AppointmentInput, CaseAppointments } from './types.ts'
+import type { Appointment, AppointmentInput, CaseAppointments, DayReminders } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
@@ -361,6 +361,7 @@ export const api = {
     request<Appointment>('POST', `/cases/${caseId}/appointments`, appointmentInput(input)),
   updateAppointment: (id: number, input: AppointmentInput) => request<Appointment>('PUT', `/appointments/${id}`, appointmentInput(input)),
   deleteAppointment: (id: number) => request<void>('DELETE', `/appointments/${id}`),
+  dayReminders: (day: string) => request<DayReminders>('GET', `/day-reminders?day=${encodeURIComponent(day)}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getPeerLink: (caseId: number) => request<{ token: string }>('GET', `/cases/${caseId}/peer-link`),
   createPeerLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/peer-link`),

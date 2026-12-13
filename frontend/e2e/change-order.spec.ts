@@ -1,0 +1,65 @@
+import { expect, test, type Page } from '@playwright/test'
+import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { failedApiCalls, openClient, seedConfirmedQuote, signOnPad, uniqueSuffix } from './journey.ts'
+
+async function fillOpenItem(page: Page, name: string, unitPrice: string) {
+  await page.getByLabel('項目名稱').fill(name)
+  await page.getByLabel('單價（元）').fill(unitPrice)
+}
+
+test('designer sends an add-and-deduct change order, client signs, contract total follows', async ({ page, browser }) => {
+  const caseName = `E2E 陳宅變更 ${uniqueSuffix()}`
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '木作', name: '客廳造型天花板', unit: '坪', quantity: 10, unitPrice: 8000 }])
+
+  const signLink = await test.step('build and send a change order with one add and one deduction', async () => {
+    await page.goto(`/cases/${caseId}?tab=changes`)
+    await page.getByRole('link', { name: '開變更單' }).click()
+    await expect(page.getByRole('heading', { name: '新增變更單' })).toBeVisible()
+    await page.getByLabel('標題').fill('拆除後發現給水管老舊')
+    await page.getByLabel('原因說明').fill('更換給水管，主臥線板取消')
+    await fillOpenItem(page, '更換老舊給水管', '12000')
+    await page.getByRole('button', { name: '完成這一項' }).click()
+    await page.getByRole('button', { name: '新增空白項目' }).click()
+    await fillOpenItem(page, '取消主臥線板', '3000')
+    await page.getByRole('button', { name: '減項', exact: true }).click()
+    await page.getByRole('button', { name: '完成這一項' }).click()
+    await expect(page.getByText('淨額NT$ 9,000')).toBeVisible()
+
+    await page.getByRole('button', { name: '送給業主簽認' }).click()
+    const shareCard = page.getByRole('region', { name: '業主連結' })
+    await skipStudioGateIfShown(page, shareCard)
+    const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
+    expect(href).toMatch(/\/s\/[\w-]+$/)
+    return new URL(href ?? '', page.url()).pathname
+  })
+
+  const { client, clientPage, clientFailures } = await openClient(browser)
+
+  await test.step('client reviews the impact and signs', async () => {
+    await clientPage.goto(signLink)
+    await expect(clientPage.getByRole('heading', { name: /拆除後發現給水管老舊/ })).toBeVisible()
+    const impact = clientPage.getByRole('definition').filter({ hasText: 'NT$ 89,000' })
+    await expect(impact).toBeVisible()
+    await clientPage.getByLabel('您的姓名').fill('林美華')
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我同意這份變更' }).click()
+    await expect(clientPage.getByText(/林美華 已於 .+同意/)).toBeVisible()
+    await expect(clientPage.getByText('目前合約金額')).toBeVisible()
+  })
+
+  await test.step('designer sees the signature and the new contract total', async () => {
+    await page.reload()
+    await expect(page.getByText(/林美華 於 .+同意/)).toBeVisible()
+    await expect(page.getByRole('img', { name: '林美華 的簽名' })).toBeVisible()
+    await page.getByRole('link', { name: '返回' }).click()
+    await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
+    await expect(page.getByRole('img', { name: /合約 NT\$ 89,000/ })).toBeVisible()
+    await expect(page.getByText(/^追加減 NT\$ 9,000/)).toBeVisible()
+  })
+
+  await client.close()
+  expect(designerFailures).toEqual([])
+  expect(clientFailures).toEqual([])
+})

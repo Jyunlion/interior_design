@@ -24,6 +24,9 @@ describe('App', () => {
       if (url.endsWith('/api/auth/me')) {
         return Promise.resolve(jsonResponse({ authenticated: true }))
       }
+      if (url.includes('/api/day-reminders')) {
+        return Promise.resolve(jsonResponse({ crews: [], appointments: [] }))
+      }
       return Promise.resolve(jsonResponse([]))
     })
     vi.stubGlobal('fetch', fetchMock)
