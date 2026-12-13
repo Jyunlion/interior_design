@@ -1,4 +1,4 @@
-import type { ShareMoney, ShareMoneyExpected, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
+import type { ShareMoney, ShareMoneyChange, ShareMoneyExpected, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { formatMoney, todayInTaipei } from '../../lib/format.ts'
 import { dismissedReportBrief, remainingAfterReports, transferPendingText, transferReportedLabel } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
@@ -43,6 +43,28 @@ function expectedLabel(expected: ShareMoneyExpected | undefined, today: string):
   const [thisYear, thisMonth] = today.split('-').map(Number)
   const needsYear = year !== thisYear && month >= thisMonth
   return `預計${needsYear ? ` ${year} 年` : ''} ${month} 月${monthPart(day)}請款`
+}
+
+const maxListedChanges = 3
+
+function changeDirection(amount: number): string {
+  return `${amount > 0 ? '加' : '減'} ${formatMoney(Math.abs(amount))}`
+}
+
+function changeOrderNotes(changes: ShareMoneyChange[] | undefined): string[] {
+  if (!changes || changes.length === 0) {
+    return []
+  }
+  if (changes.length <= maxListedChanges) {
+    return changes.map((change) => `含變更單 #${change.number} ${changeDirection(change.amount)}`)
+  }
+  const total = changes.reduce((sum, change) => sum + change.amount, 0)
+  const numbers = changes.map((change) => `#${change.number}`).join('、')
+  return [total === 0 ? `含變更單 ${numbers}，追加減相抵` : `含變更單 ${numbers} 合計${changeDirection(total)}`]
+}
+
+function linkHint(line: ShareMoneyLine): string {
+  return line.status === 'paid' ? '查看收據' : '查看請款單與匯款資訊'
 }
 
 type LineState = { badge: string; label: string; detail: string }
@@ -128,7 +150,12 @@ function LineBody({ line, today }: { line: ShareMoneyLine; today: string }) {
           <span className={`badge badge--${state.badge}`}>{state.label}</span>
           {state.detail && <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{state.detail}</span>}
         </span>
-        {line.token && <span className="muted">查看請款單與匯款資訊</span>}
+        {changeOrderNotes(line.changeOrders).map((note) => (
+          <span key={note} className="muted">
+            {note}
+          </span>
+        ))}
+        {line.token && <span className="muted">{linkHint(line)}</span>}
       </span>
       <span className="group__aside">
         <Money amount={line.amount} />

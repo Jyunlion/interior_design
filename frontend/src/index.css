@@ -3367,3 +3367,8 @@ html {
 .add-to-calendar {
   align-self: flex-start;
 }
+
+.decision-sent {
+  display: grid;
+  gap: 4px;
+}
