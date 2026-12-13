@@ -259,7 +259,7 @@ function CaseFormPage() {
           <a className="button button--secondary button--block" href={caseExportUrl(existing.id)} download>
             下載案件資料（JSON）
           </a>
-          <p className="hint">包含報價、變更單與簽認紀錄、請款、施工日誌、驗收缺失與排程，可自行留存備份（照片不含在內）。</p>
+          <p className="hint">包含報價、變更單與簽認紀錄、請款、施工日誌、驗收缺失、排程與丈量尺寸，可自行留存備份（照片不含在內）。</p>
           <a className="button button--secondary button--block" href={casePhotosUrl(existing.id)} download>
             下載案件照片（zip）
           </a>
