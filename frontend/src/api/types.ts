@@ -63,6 +63,7 @@ export type CaseSummary = {
   clientTodos?: number
   overdueClientTodos?: number
   openClientRequests?: number
+  openCrewRequests?: number
 }
 
 export type Case = CaseInput & {
@@ -529,6 +530,7 @@ export type ShareCrew = {
   neighbors: CrewNeighbor[]
   work: CrewWork
   punchItems?: SharePunchItem[]
+  requests?: ShareCrewRequest[]
 }
 
 export type CrewWork = {
@@ -774,7 +776,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request'
 
 export type Activity = {
   kind: ActivityKind
@@ -1301,3 +1303,45 @@ export type Appointment = AppointmentInput & {
 }
 
 export type CaseAppointments = { appointments: Appointment[]; progressToken: string }
+export type CrewRequestStatus = 'open' | 'handled'
+
+export type ShareCrewRequest = {
+  id: number
+  item: string
+  quantity: string
+  neededOn: string
+  requester: string
+  status: CrewRequestStatus
+  reply: string
+  createdAt: string
+  handledAt: string | null
+  photoIds: number[]
+}
+
+export type CrewRequest = ShareCrewRequest & {
+  caseId: number
+  crewAssignmentId: number
+  trade: string
+  crewName: string
+}
+
+export type CrewRequestInput = {
+  name: string
+  item: string
+  quantity: string
+  neededOn: string
+  photoIds: number[]
+}
+
+export type CrewRequestHandleInput = {
+  reply: string
+}
+export type MeasurementInput = {
+  name: string
+  lengthCm: number
+  widthCm: number
+  heightCm: number
+  note: string
+}
+
+export type Measurement = MeasurementInput

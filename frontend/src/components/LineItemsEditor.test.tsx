@@ -346,3 +346,41 @@ describe('LineItemsEditor', () => {
     expect(names()).toEqual(['天花板', '踢腳板'])
   })
 })
+
+describe('LineItemsEditor measurements', () => {
+  it('sets the quantity from a measured space by the item unit', () => {
+    const spaces = [
+      { name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, note: '' },
+      { name: '主臥', lengthCm: 420, widthCm: 360, heightCm: 0, note: '' },
+    ]
+    function MeasuredHarness() {
+      const [items, setItems] = useState<DraftItem[]>([{ ...blankItem('木作'), name: '平釘天花板', unit: '坪' }])
+      return <LineItemsEditor items={items} onChange={setItems} spaces={spaces} />
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('[]', { headers: { 'Content-Type': 'application/json' } }))))
+    render(<MeasuredHarness />)
+    fireEvent.click(screen.getByRole('button', { name: /平釘天花板/ }))
+    fireEvent.click(screen.getByRole('button', { name: '帶入丈量' }))
+    const picker = within(screen.getByRole('group', { name: '帶入丈量' }))
+    expect(picker.getByText('先選空間')).toBeInTheDocument()
+    fireEvent.click(picker.getByRole('button', { name: '客廳 6.4坪' }))
+    expect(picker.queryByRole('button', { name: /周長/ })).toBeNull()
+    fireEvent.click(picker.getByRole('button', { name: '坪數 6.4 坪' }))
+    expect(screen.getByLabelText('數量')).toHaveValue('6.4')
+    expect(screen.getByRole('status')).toHaveTextContent('已帶入客廳坪數 6.4 坪')
+
+    fireEvent.change(screen.getByLabelText('單位'), { target: { value: '式' } })
+    fireEvent.click(screen.getByRole('button', { name: '帶入丈量' }))
+    const reopened = within(screen.getByRole('group', { name: '帶入丈量' }))
+    fireEvent.click(reopened.getByRole('button', { name: '客廳 6.4坪' }))
+    fireEvent.click(reopened.getByRole('button', { name: '周長 61.4 尺' }))
+    expect(screen.getByLabelText('數量')).toHaveValue('61.4')
+    expect(screen.getByLabelText('單位')).toHaveValue('尺')
+  })
+
+  it('hides the picker when the case has no measurements', () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('[]', { headers: { 'Content-Type': 'application/json' } }))))
+    render(<Harness />)
+    expect(screen.queryByRole('button', { name: '帶入丈量' })).toBeNull()
+  })
+})
