@@ -4,12 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 )
 
 const maxCrewScheduleVisits = 200
 
 type CrewScheduleVisit struct {
-	ID           int64  `json:"-"`
+	ID           int64  `json:"id"`
 	Trade        string `json:"trade"`
 	CaseName     string `json:"caseName"`
 	Address      string `json:"address"`
@@ -52,7 +53,7 @@ func (s *Store) RevokeCrewScheduleLink(ctx context.Context, contactID int64) err
 
 func (s *Store) setCrewScheduleToken(ctx context.Context, contactID int64, token any) error {
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_contacts SET schedule_token = ?, updated_at = ? WHERE id = ?`, token, s.timestamp(), contactID)
+		`UPDATE crew_contacts SET schedule_token = ?, schedule_last_opened_at = NULL, updated_at = ? WHERE id = ?`, token, s.timestamp(), contactID)
 	if err != nil {
 		return fmt.Errorf("set crew schedule link: %w", err)
 	}
@@ -106,4 +107,59 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		return nil, fmt.Errorf("iterate crew schedule: %w", err)
 	}
 	return visits, nil
+}
+
+func (s *Store) CrewScheduleLastOpened(ctx context.Context, contactID int64) (*time.Time, error) {
+	var last sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT schedule_last_opened_at FROM crew_contacts WHERE id = ?`, contactID).Scan(&last)
+	if err != nil {
+		return nil, notFoundIfNoRows(err)
+	}
+	return parseTime(last), nil
+}
+
+func (s *Store) recordCrewScheduleOpen(ctx context.Context, token string) (bool, error) {
+	now := s.Now()
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE crew_contacts SET schedule_last_opened_at = ?
+		 WHERE schedule_token = ? AND (schedule_last_opened_at IS NULL OR schedule_last_opened_at <= ?)`,
+		formatTime(now), token, formatTime(now.Add(-LinkVisitWindow)))
+	if err != nil {
+		return false, fmt.Errorf("record crew schedule open: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("record crew schedule open: %w", err)
+	}
+	return affected > 0, nil
+}
+
+func (s *Store) CrewScheduleExists(ctx context.Context, token string) (bool, error) {
+	if token == "" {
+		return false, nil
+	}
+	var exists bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM crew_contacts WHERE schedule_token = ?)`, token).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("find crew schedule link: %w", err)
+	}
+	return exists, nil
+}
+
+func (s *Store) ConfirmCrewScheduleVisit(ctx context.Context, token string, assignmentID int64, from string, by Requester) error {
+	if token == "" {
+		return ErrNotFound
+	}
+	var id int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT a.id
+		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
+		 WHERE k.schedule_token = ? AND a.id = ? AND c.archived_at IS NULL AND a.ends_on >= ? AND a.done_at IS NULL
+		   AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL)`,
+		token, assignmentID, from, ShareCrew).Scan(&id)
+	if err != nil {
+		return notFoundIfNoRows(err)
+	}
+	_, err = s.ConfirmCrewAssignment(ctx, id, by)
+	return err
 }

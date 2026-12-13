@@ -351,8 +351,8 @@ describe('SharePage', () => {
       schedule: {
         crewName: '阿明',
         visits: [
-          { trade: '拆除', caseName: '林宅', address: '台北市信義路 99 號', startsOn: '2000-01-01', endsOn: '2999-01-02', confirmed: true, rescheduling: false, crewToken: 'crew-a' },
-          { trade: '油漆', caseName: '王宅', address: '', startsOn: '2999-03-04', endsOn: '2999-03-04', confirmed: false, rescheduling: false, crewToken: '' },
+          { id: 1, trade: '拆除', caseName: '林宅', address: '台北市信義路 99 號', startsOn: '2000-01-01', endsOn: '2999-01-02', confirmed: true, rescheduling: false, crewToken: 'crew-a' },
+          { id: 2, trade: '油漆', caseName: '王宅', address: '', startsOn: '2999-03-04', endsOn: '2999-03-04', confirmed: false, rescheduling: false, crewToken: '' },
         ],
       },
     }
@@ -372,6 +372,40 @@ describe('SharePage', () => {
     expect(within(wang).getByText(/設計師還沒傳進場連結/)).toBeInTheDocument()
     expect(within(wang).getByText('3/4（一）')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '加到手機行事曆（自動更新）' }).getAttribute('href')).toMatch(/^webcal:\/\/.+\/api\/share\/abc\/schedule\.ics$/)
+    expect(screen.queryByRole('button', { name: '確認會到' })).toBeNull()
+  })
+
+  it('lets the crew confirm a sent visit straight from the schedule', async () => {
+    const visit = { trade: '水電', caseName: '林宅', address: '', startsOn: '2999-01-01', endsOn: '2999-01-02', confirmed: false, rescheduling: false, crewToken: 'crew-a' }
+    const schedule: CrewScheduleShare = {
+      kind: 'crew_schedule',
+      schedule: {
+        crewName: '阿明',
+        visits: [
+          { ...visit, id: 7 },
+          { ...visit, id: 8, trade: '冷氣', rescheduling: true, crewToken: 'crew-b' },
+        ],
+      },
+    }
+    const posted: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push({ url: String(input), body: JSON.parse(String(init.body)) })
+          return Promise.resolve(jsonResponse({ ...schedule, schedule: { ...schedule.schedule, visits: [{ ...visit, id: 7, confirmed: true }, schedule.schedule.visits[1]] } }))
+        }
+        return Promise.resolve(jsonResponse(schedule))
+      }),
+    )
+    renderShare()
+    const card = await screen.findByRole('listitem', { name: '林宅 水電' })
+    expect(within(screen.getByRole('listitem', { name: '林宅 冷氣' })).queryByRole('button', { name: '確認會到' })).toBeNull()
+    expect(within(card).getByText(/會以「阿明」確認/)).toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: '確認會到' }))
+    expect(await within(card).findByText('已確認進場')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: '確認會到' })).toBeNull()
+    expect(posted).toEqual([{ url: '/api/share/abc/visits/7/confirm', body: { name: '阿明' } }])
   })
 
   it('tells the crew when nothing is scheduled', async () => {
