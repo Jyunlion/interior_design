@@ -83,6 +83,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareCrew:          {visible: []leakCanary{canaryCrewANote, canaryCrewARequest}},
 	store.SharePunch:         {},
 	store.ShareCrewStatement: {visible: []leakCanary{canaryCrewAExpense}},
+	store.ShareCrewSchedule:  {tokenKinds: []store.ShareKind{store.ShareCrew}},
 	store.SharePeer: {
 		visible: []leakCanary{
 			canaryUnitCost, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
@@ -218,6 +219,11 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	var statementB shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/statement-link", contactB.ID), nil, http.StatusOK, &statementB)
 	seed.tokens[statementB.Token] = store.ShareCrewStatement
+	var schedule, scheduleB shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/schedule-link", contactA.ID), nil, http.StatusOK, &schedule)
+	seed.link(store.ShareCrewSchedule, schedule.Token)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/schedule-link", contactB.ID), nil, http.StatusOK, &scheduleB)
+	seed.tokens[scheduleB.Token] = store.ShareCrewSchedule
 
 	var meeting store.MeetingNote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), store.MeetingInput{HeldOn: "2026-11-25", Title: "第一次會議", Attendees: "陳小姐", Body: "確認動線"}, http.StatusCreated, &meeting)
@@ -287,6 +293,8 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 		fetch(base+"/document", http.StatusOK)
 	case store.ShareCrew:
 		fetch(base+"/calendar.ics", http.StatusOK)
+	case store.ShareCrewSchedule:
+		fetch(base+"/schedule.ics", http.StatusOK)
 	case store.ShareProgress:
 		fetch(fmt.Sprintf("%s/appointments/%d/calendar.ics", base, seed.appointmentID), http.StatusOK)
 	}

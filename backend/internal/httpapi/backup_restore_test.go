@@ -96,6 +96,7 @@ func seedEveryBackupTable(tc *testClient) {
 	var statementLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/statement-link", contact.ID), nil, http.StatusOK, &statementLink)
 	tc.anonymous().do(http.MethodGet, "/api/share/"+statementLink.Token, nil, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/schedule-link", contact.ID), nil, http.StatusOK, nil)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+statementLink.Token+"/statement-reply", store.CrewStatementReplyInput{Status: store.CrewStatementQuestion, Note: "尾款金額不對", Name: "阿明"}, http.StatusCreated, nil)
 	tc.calendarFeedToken(http.MethodPost)
 

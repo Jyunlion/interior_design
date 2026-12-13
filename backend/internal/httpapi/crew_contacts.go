@@ -18,6 +18,8 @@ func (a *api) registerCrewContacts(mux *http.ServeMux) {
 
 		"POST /api/crew-contacts/{id}/statement-link":   a.rotateCrewStatementLink,
 		"DELETE /api/crew-contacts/{id}/statement-link": a.revokeCrewStatementLink,
+		"POST /api/crew-contacts/{id}/schedule-link":    a.rotateCrewScheduleLink,
+		"DELETE /api/crew-contacts/{id}/schedule-link":  a.revokeCrewScheduleLink,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

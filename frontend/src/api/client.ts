@@ -19,6 +19,7 @@ import type {
   CrewContact,
   CrewContactDetail,
   CrewStatementShare,
+  CrewScheduleShare,
   CrewContactInput,
   CrewImportResult,
   LineDay,
@@ -339,6 +340,8 @@ export const api = {
   addCrewAlias: (id: number, alias: string) => request<CrewContact>('POST', `/crew-contacts/${id}/aliases`, crewAliasInput({ alias })),
   crewStatementLink: (id: number) => request<{ token: string }>('POST', `/crew-contacts/${id}/statement-link`),
   revokeCrewStatementLink: (id: number) => request<void>('DELETE', `/crew-contacts/${id}/statement-link`),
+  crewScheduleLink: (id: number) => request<{ token: string }>('POST', `/crew-contacts/${id}/schedule-link`),
+  revokeCrewScheduleLink: (id: number) => request<void>('DELETE', `/crew-contacts/${id}/schedule-link`),
   listCaseSchedule: (caseId: number) => request<CaseCrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
@@ -376,7 +379,7 @@ export const api = {
   issueSettlement: (caseId: number) => request<SettlementRecord>('POST', `/cases/${caseId}/settlement`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
-  getShare: (token: string) => request<ShareView | CrewStatementShare>('GET', `/share/${encodeURIComponent(token)}`),
+  getShare: (token: string) => request<ShareView | CrewStatementShare | CrewScheduleShare>('GET', `/share/${encodeURIComponent(token)}`),
   confirmShare: (token: string, name: string, extra: { choices?: number[]; signature?: string } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
   uploadSharePhoto: (token: string, file: File) => {
@@ -478,6 +481,10 @@ export function shareProgressDocumentUrl(token: string, id: number): string {
 
 export function crewVisitCalendarUrl(token: string): string {
   return `/api/share/${encodeURIComponent(token)}/calendar.ics`
+}
+
+export function crewScheduleCalendarUrl(token: string): string {
+  return `/api/share/${encodeURIComponent(token)}/schedule.ics`
 }
 
 export function appointmentCalendarUrl(token: string, id: number): string {

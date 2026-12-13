@@ -138,6 +138,7 @@ describe('CrewContactPage', () => {
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
+      scheduleToken: '',
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
     render(
@@ -176,6 +177,7 @@ describe('CrewContactPage', () => {
       statementToken: token,
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
+      scheduleToken: '',
     })
     vi.stubGlobal(
       'fetch',
@@ -218,6 +220,62 @@ describe('CrewContactPage', () => {
     expect(requests).toContain('DELETE /api/crew-contacts/1/statement-link')
   })
 
+  it('creates, sends and revokes the crew schedule link', async () => {
+    const requests: string[] = []
+    let token = ''
+    const detail = (): CrewContactDetail => ({
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 0,
+      unpaidTotal: 0,
+      recentPaid: [],
+      payeeSuggestions: [],
+      statementToken: '',
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
+      scheduleToken: token,
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        requests.push(`${method} ${String(input)}`)
+        if (String(input).endsWith('/schedule-link')) {
+          if (method === 'DELETE') {
+            token = ''
+            return Promise.resolve(new Response(null, { status: 204 }))
+          }
+          token = token ? 'sched2' : 'sched1'
+          return Promise.resolve(jsonResponse({ token }))
+        }
+        return Promise.resolve(jsonResponse(detail()))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '師傅我的行程' })
+    fireEvent.click(within(card).getByRole('button', { name: '產生我的行程連結' }))
+    const line = await within(card).findByRole('link', { name: '傳到 LINE' })
+    expect(requests).toContain('POST /api/crew-contacts/1/schedule-link')
+    const message = decodeURIComponent(line.getAttribute('href') ?? '')
+    expect(message).toContain('阿明師傅您好，這是您在我這邊所有案子接下來的進場行程')
+    expect(message).toContain(`${window.location.origin}/s/sched1`)
+
+    fireEvent.click(within(card).getByRole('button', { name: '重新產生連結' }))
+    fireEvent.click(within(card).getByRole('button', { name: '確定重新產生' }))
+    await vi.waitFor(() => expect(within(card).getByRole('link', { name: '預覽師傅畫面' })).toHaveAttribute('href', `${window.location.origin}/s/sched2`))
+
+    fireEvent.click(within(card).getByRole('button', { name: '停用連結' }))
+    expect(await within(card).findByRole('button', { name: '產生我的行程連結' })).toBeInTheDocument()
+    expect(requests).toContain('DELETE /api/crew-contacts/1/schedule-link')
+  })
+
   it('shows when the crew opened the statement and their latest reply', async () => {
     const detail: CrewContactDetail = {
       contact: ming,
@@ -230,6 +288,7 @@ describe('CrewContactPage', () => {
       statementToken: 'tok1',
       statementOpens: { firstOpenedAt: '2026-12-09T01:00:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 2 },
       latestStatementReply: { status: 'question', note: '尾款少算 500', by: '阿明', repliedAt: '2026-12-10T06:10:00Z', paidTotal: 30000, unpaidTotal: 12000 },
+      scheduleToken: '',
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
     render(
@@ -259,6 +318,7 @@ describe('CrewContactPage', () => {
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
+      scheduleToken: '',
     })
     vi.stubGlobal(
       'fetch',
