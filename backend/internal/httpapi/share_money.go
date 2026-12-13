@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -27,6 +28,13 @@ type shareMoneyLine struct {
 	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
 
 	Expected *shareMoneyExpected `json:"expected,omitempty"`
+
+	ChangeOrders []shareMoneyChange `json:"changeOrders,omitempty"`
+}
+
+type shareMoneyChange struct {
+	Number int64 `json:"number"`
+	Amount int64 `json:"amount"`
 }
 
 type shareMoneyExpected struct {
@@ -123,9 +131,10 @@ func billedAdvances(milestones []store.PaymentMilestone) []store.PaymentMileston
 func moneyLines(milestones []store.PaymentMilestone) []shareMoneyLine {
 	lines := make([]shareMoneyLine, 0, len(milestones))
 	for _, milestone := range milestones {
-		line := shareMoneyLine{Name: milestone.Name, Amount: milestone.Amount, Status: milestone.Status}
+		line := shareMoneyLine{Name: milestone.Name, Amount: milestone.Amount, Status: milestone.Status, ChangeOrders: changeOrderDeltas(milestone.Adjustments)}
 		switch milestone.Status {
 		case domain.PaymentPaid:
+			line.Token = milestone.ShareToken
 			line.PaidOn = milestone.PaidAt.In(taipei).Format(time.DateOnly)
 			line.PaidAmount = milestone.PaidAmount
 			line.WaivedAmount = milestone.WaivedAmount
@@ -148,6 +157,19 @@ func moneyLines(milestones []store.PaymentMilestone) []shareMoneyLine {
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+func changeOrderDeltas(adjustments []store.PaymentAdjustment) []shareMoneyChange {
+	var changes []shareMoneyChange
+	for _, adjustment := range adjustments {
+		index := slices.IndexFunc(changes, func(change shareMoneyChange) bool { return change.Number == adjustment.ChangeOrderNumber })
+		if index < 0 {
+			changes = append(changes, shareMoneyChange{Number: adjustment.ChangeOrderNumber})
+			index = len(changes) - 1
+		}
+		changes[index].Amount += adjustment.Amount
+	}
+	return slices.DeleteFunc(changes, func(change shareMoneyChange) bool { return change.Amount == 0 })
 }
 
 func lastPaidOn(milestone store.PaymentMilestone) string {
