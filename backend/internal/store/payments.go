@@ -624,6 +624,9 @@ func (s *Store) recordPayment(ctx context.Context, tx *Tx, id int64, payment pay
 	if err != nil {
 		return 0, fmt.Errorf("mark paid: %w", err)
 	}
+	if _, err := ensureShareLink(ctx, tx, progress.caseID, SharePayment, id, now); err != nil {
+		return 0, err
+	}
 	return paymentID, touchCase(ctx, tx, progress.caseID, now)
 }
 

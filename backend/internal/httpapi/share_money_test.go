@@ -85,7 +85,7 @@ func TestProgressShowsPaymentOverview(t *testing.T) {
 		t.Fatalf("construction totals: %+v held %d", money.Construction, money.RetentionHeld)
 	}
 	want := strings.Join([]string{
-		"第 1 期|200000|paid|due=|paid=2026-12-01/200000|AB-1|ret=false//false|token=false",
+		"第 1 期|200000|paid|due=|paid=2026-12-01/200000|AB-1|ret=false//false|token=true",
 		"第 2 期|280000|requested|due=2026-12-08|paid=/0||ret=false//false|token=true",
 		"第 3 期|50000|pending|due=|paid=/0||ret=true//false|token=false",
 	}, "\n")
@@ -221,5 +221,29 @@ func TestShareMoneyShowsChangeOrderDeltasAndReceiptLinks(t *testing.T) {
 	}
 	if strings.Contains(body, "unitCost") {
 		t.Error("progress link leaks costs")
+	}
+}
+
+func TestProgressOpensReceiptForMilestonePaidWithoutRequest(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(100000)
+	ms := tc.setMilestones(caseID, 60000, 40000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID), store.PaymentInput{PaidAmount: 60000, PaidOn: "2026-12-01", ReceiptNo: "AB-1"}, http.StatusOK, nil)
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
+
+	money, _ := tc.progressMoney(progress.Token)
+	lines := money.Construction.Lines
+	if lines[0].Status != domain.PaymentPaid || lines[0].Token == "" {
+		t.Fatalf("paid line without a request should link to its receipt: %+v", lines[0])
+	}
+	if lines[1].Token != "" {
+		t.Errorf("unpaid, unrequested line should have no link: %+v", lines[1])
+	}
+	var view shareView
+	tc.anonymous().do(http.MethodGet, "/api/share/"+lines[0].Token, nil, http.StatusOK, &view)
+	if view.Kind != store.SharePayment || view.Payment == nil || view.Payment.ID != ms[0].ID || view.Payment.ReceiptNo != "AB-1" {
+		t.Fatalf("receipt view = %+v", view)
 	}
 }

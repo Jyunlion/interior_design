@@ -1,4 +1,4 @@
-import type { Case, DismissedTransferReport, MilestonePayment, PaymentMethod, PaymentMilestone, Receivable, Studio, TransferReport } from '../api/types.ts'
+import type { Case, DismissedTransferReport, MilestonePayment, PaymentAdjustment, PaymentMethod, PaymentMilestone, Receivable, ShareMoneyChange, Studio, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatDate, formatMoney, formatShortDateTime } from './format.ts'
 import { formatDay } from './schedule.ts'
@@ -241,4 +241,30 @@ export function transferBatches(milestones: Pick<PaymentMilestone, 'name' | 'sta
   return [...batches.entries()]
     .filter(([, parts]) => parts.length > 1)
     .map(([batchId, parts]) => ({ batchId, parts, total: parts.reduce((sum, part) => sum + part.report.amount, 0), report: parts[0].report }))
+}
+
+const maxListedChanges = 3
+
+function changeDirection(amount: number): string {
+  return `${amount > 0 ? '加' : '減'} ${formatMoney(Math.abs(amount))}`
+}
+
+export function changeOrderNotes(changes: ShareMoneyChange[] | undefined): string[] {
+  if (!changes || changes.length === 0) {
+    return []
+  }
+  if (changes.length <= maxListedChanges) {
+    return changes.map((change) => `含變更單 #${change.number} ${changeDirection(change.amount)}`)
+  }
+  const total = changes.reduce((sum, change) => sum + change.amount, 0)
+  const numbers = changes.map((change) => `#${change.number}`).join('、')
+  return [total === 0 ? `含變更單 ${numbers}，追加減相抵` : `含變更單 ${numbers} 合計${changeDirection(total)}`]
+}
+
+export function changeOrderDeltas(adjustments: PaymentAdjustment[] | undefined): ShareMoneyChange[] {
+  const totals = new Map<number, number>()
+  for (const adjustment of adjustments ?? []) {
+    totals.set(adjustment.changeOrderNumber, (totals.get(adjustment.changeOrderNumber) ?? 0) + adjustment.amount)
+  }
+  return [...totals].filter(([, amount]) => amount !== 0).map(([number, amount]) => ({ number, amount }))
 }

@@ -1,6 +1,6 @@
-import type { ShareMoney, ShareMoneyChange, ShareMoneyExpected, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
+import type { ShareMoney, ShareMoneyExpected, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { formatMoney, todayInTaipei } from '../../lib/format.ts'
-import { dismissedReportBrief, remainingAfterReports, transferPendingText, transferReportedLabel } from '../../lib/payments.ts'
+import { changeOrderNotes, dismissedReportBrief, remainingAfterReports, transferPendingText, transferReportedLabel } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
 
 function monthDay(isoDate: string): string {
@@ -43,24 +43,6 @@ function expectedLabel(expected: ShareMoneyExpected | undefined, today: string):
   const [thisYear, thisMonth] = today.split('-').map(Number)
   const needsYear = year !== thisYear && month >= thisMonth
   return `預計${needsYear ? ` ${year} 年` : ''} ${month} 月${monthPart(day)}請款`
-}
-
-const maxListedChanges = 3
-
-function changeDirection(amount: number): string {
-  return `${amount > 0 ? '加' : '減'} ${formatMoney(Math.abs(amount))}`
-}
-
-function changeOrderNotes(changes: ShareMoneyChange[] | undefined): string[] {
-  if (!changes || changes.length === 0) {
-    return []
-  }
-  if (changes.length <= maxListedChanges) {
-    return changes.map((change) => `含變更單 #${change.number} ${changeDirection(change.amount)}`)
-  }
-  const total = changes.reduce((sum, change) => sum + change.amount, 0)
-  const numbers = changes.map((change) => `#${change.number}`).join('、')
-  return [total === 0 ? `含變更單 ${numbers}，追加減相抵` : `含變更單 ${numbers} 合計${changeDirection(total)}`]
 }
 
 function linkHint(line: ShareMoneyLine): string {
