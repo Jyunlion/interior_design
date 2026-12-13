@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, Quote, ShareView } from '../../api/types.ts'
 import ChangeOrderView from './ChangeOrderView.tsx'
@@ -201,5 +202,73 @@ describe('change order reply', () => {
     expect(screen.getByRole('dialog', { name: '現場照片（1／2）' })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('change order decision feedback', () => {
+  const pending = changeOrder({ status: 'sent', decidedAt: null, decidedBy: '', signed: false, photoIds: [], extraDays: 2 })
+
+  function Harness({ initial }: { initial: ChangeOrder }) {
+    const [view, setView] = useState<{ order: ChangeOrder; finishOn: string }>({ order: initial, finishOn: '2026-12-20' })
+    return (
+      <ChangeOrderView
+        token="co"
+        order={view.order}
+        finishOn={view.finishOn}
+        onUpdated={(next) => setView({ order: next.changeOrder ?? view.order, finishOn: next.case.finishOn ?? '' })}
+      />
+    )
+  }
+
+  function respondWith(order: ChangeOrder, finishOn: string) {
+    const body: ShareView = { kind: 'change_order', case: { name: '王宅', address: '', clientName: '王先生', finishOn }, changeOrder: order }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('confirms an approval was sent and shows the new finish date', async () => {
+    const context = { scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn() }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,c2ln')
+    respondWith({ ...pending, status: 'approved', decidedBy: '王大明', decidedAt: '2026-12-13T09:56:19Z', signed: true }, '2026-12-22')
+    render(<Harness initial={pending} />)
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
+    const pad = screen.getByRole('img', { name: '簽名區' })
+    fireEvent.pointerDown(pad, { pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(pad, { pointerId: 1, clientX: 40, clientY: 20 })
+    fireEvent.pointerUp(pad, { pointerId: 1 })
+    fireEvent.click(screen.getByRole('button', { name: '我同意這份變更' }))
+
+    const banner = await screen.findByRole('status')
+    expect(banner).toHaveTextContent('已送出，設計師會收到通知')
+    expect(banner).toHaveTextContent('預計完工日改為 12/22（二）')
+    expect(banner.parentElement?.firstElementChild).toBe(banner)
+    expect(screen.getByText(/王大明 已於/)).toHaveTextContent(/\d{2}:\d{2}:\d{2} 同意$/)
+  })
+
+  it('confirms a rejection was sent without a finish date', async () => {
+    respondWith({ ...pending, status: 'rejected', decidedBy: '王大明', decidedAt: '2026-12-13T09:56:19Z', rejectReason: '太貴了' }, '2026-12-20')
+    render(<Harness initial={pending} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '我不同意' }))
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
+    fireEvent.click(screen.getByRole('button', { name: '送出不同意' }))
+
+    const banner = await screen.findByRole('status')
+    expect(banner).toHaveTextContent('已送出，設計師會收到通知')
+    expect(banner).not.toHaveTextContent('預計完工日')
+    expect(screen.getByText(/王大明 已於/)).toHaveTextContent(/\d{2}:\d{2}:\d{2} 退回：太貴了$/)
+  })
+
+  it('does not show the sent banner when opening an already decided change order', () => {
+    render(<ChangeOrderView token="co" order={changeOrder({ extraDays: 2 })} finishOn="2026-12-22" onUpdated={() => {}} />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })
