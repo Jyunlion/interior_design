@@ -246,6 +246,60 @@ describe('SharePage', () => {
     expect(screen.queryByRole('button', { name: '送給設計師' })).not.toBeInTheDocument()
   })
 
+  it('shows the amount due once when 待您處理 already links the milestone', async () => {
+    const empty = { lines: [], total: 0, paid: 0, remaining: 0 }
+    const progress: NonNullable<ShareView['progress']> = {
+      siteLogs: [],
+      changeOrders: [],
+      payments: [],
+      summary: {
+        confirmedQuoteTotal: 500000,
+        approvedChangeTotal: 0,
+        pendingChangeTotal: 0,
+        contractTotal: 500000,
+        changeOrderPercent: 0,
+        changeOrderWarning: false,
+        paidTotal: 0,
+        overduePaymentsCount: 0,
+        signedDocumentsCount: 0,
+        openPunchItems: 0,
+        pendingSelections: 0,
+        quoteWaitingDays: null,
+        changeWaitingDays: null,
+      },
+      money: {
+        contractReady: true,
+        construction: { lines: [{ name: '第 2 期', amount: 144740, status: 'requested', dueOn: '2026-12-18', token: 'pay-2' }], total: 500000, paid: 0, remaining: 500000 },
+        retentionHeld: 0,
+        designFees: empty,
+        advances: empty,
+        paidTotal: 0,
+        remainingTotal: 500000,
+      },
+      upcoming: [],
+      schedule: [],
+      selections: [],
+      finishChanges: [],
+      canRepair: false,
+      documents: [],
+      designFees: [],
+      repairs: [],
+      canRequest: false,
+      requests: [],
+      todos: [{ kind: 'payment', title: '第 2 期', amount: 144740, dueOn: '2026-12-18', overdue: false, token: 'pay-2' }],
+      warranty: null,
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ kind: 'progress', case: sentView.case, progress }))))
+    renderShare()
+
+    const todos = await screen.findByRole('region', { name: /待您處理/ })
+    expect(within(todos).getByRole('link')).toHaveAttribute('href', '/s/pay-2')
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(due.querySelector('.money-due__amount')).toHaveTextContent('144,740')
+    expect(within(due).getByText('請在 2026/12/18 前付款')).toBeInTheDocument()
+    expect(within(due).queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('shows a crew statement with paid dates, unpaid items and totals', async () => {
     const statement: CrewStatementShare = {
       kind: 'crew_statement',
