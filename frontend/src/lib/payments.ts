@@ -103,9 +103,9 @@ export function remainingDueText(milestone: Pick<PaymentMilestone, 'status' | 'd
     : `${still}，請於 ${formatDay(milestone.dueOn)}前付款`
 }
 
-export function transferReportSummary(report: TransferReport): string {
+export function transferReportSummary(report: TransferReport, action = '回報已匯款'): string {
   const last5 = report.accountLast5 ? `（末五碼 ${report.accountLast5}）` : ''
-  return `${report.reportedBy} ${monthDayInTaipei(report.reportedAt)} 回報已匯款 ${formatMoney(report.amount)}${last5}`
+  return `${report.reportedBy} ${monthDayInTaipei(report.reportedAt)} ${action} ${formatMoney(report.amount)}${last5}`
 }
 
 export function suggestedTransferAmount(milestone: Pick<PaymentMilestone, 'amount' | 'paidAmount' | 'status' | 'transferReports'>): number {
@@ -217,6 +217,30 @@ export function overdueNudgeMessage(receivable: Receivable, studio: Pick<Studio,
 
 export function overduePayments(receivables: Receivable[]): Receivable[] {
   return receivables.filter((r) => (r.daysOverdue ?? 0) > 0).sort((a, b) => (b.daysOverdue ?? 0) - (a.daysOverdue ?? 0))
+}
+
+export type TransferBatchPart = { milestoneName: string; report: TransferReport }
+
+export type TransferBatch = { batchId: number; parts: TransferBatchPart[]; total: number; report: TransferReport }
+
+export function transferBatches(milestones: Pick<PaymentMilestone, 'name' | 'status' | 'transferReports'>[]): TransferBatch[] {
+  const batches = new Map<number, TransferBatchPart[]>()
+  for (const milestone of milestones) {
+    if (milestone.status === 'paid') {
+      continue
+    }
+    for (const report of milestone.transferReports ?? []) {
+      if (report.batchId === undefined) {
+        continue
+      }
+      const parts = batches.get(report.batchId) ?? []
+      parts.push({ milestoneName: milestone.name, report })
+      batches.set(report.batchId, parts)
+    }
+  }
+  return [...batches.entries()]
+    .filter(([, parts]) => parts.length > 1)
+    .map(([batchId, parts]) => ({ batchId, parts, total: parts.reduce((sum, part) => sum + part.report.amount, 0), report: parts[0].report }))
 }
 
 const maxListedChanges = 3

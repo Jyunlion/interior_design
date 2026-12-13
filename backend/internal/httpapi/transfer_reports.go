@@ -10,6 +10,7 @@ import (
 func (a *api) registerTransferReports(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/transfer-reports/{id}/record", a.requireDesigner(a.recordTransferReport))
 	mux.HandleFunc("POST /api/transfer-reports/{id}/dismiss", a.requireDesigner(a.dismissTransferReport))
+	mux.HandleFunc("POST /api/transfer-batches/{id}/record", a.requireDesigner(a.recordTransferBatch))
 	mux.HandleFunc("POST /api/share/{token}/transfer", a.limitShareWrite(a.reportTransfer))
 	mux.HandleFunc("POST /api/share/{token}/transfer-photos", a.limitShareWrite(a.uploadTransferPhoto))
 }
@@ -118,4 +119,13 @@ func (a *api) dismissTransferReport(w http.ResponseWriter, r *http.Request) {
 	}
 	milestone, err := a.store.DismissTransferReport(r.Context(), id, input)
 	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) recordTransferBatch(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	result, err := a.store.RecordTransferBatch(r.Context(), id)
+	respond(w, http.StatusOK, result, err)
 }

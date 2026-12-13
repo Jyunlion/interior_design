@@ -1,4 +1,5 @@
-import type { Deposit } from '../api/types.ts'
+import type { Deposit, ExpenseInput } from '../api/types.ts'
+import { otherTradeLabel } from './phrases.ts'
 
 export const depositPayees = ['管委會', '房東'] as const
 
@@ -25,4 +26,18 @@ export function depositTotals(deposits: Deposit[]): DepositTotals {
 
 export function depositWithheld(d: Pick<Deposit, 'amount' | 'refundedOn' | 'refundedAmount'>): number {
   return d.refundedOn ? d.amount - d.refundedAmount : 0
+}
+
+export function depositExpenseDraft(d: Deposit): ExpenseInput {
+  return {
+    spentOn: d.refundedOn,
+    payee: d.payee,
+    trade: otherTradeLabel,
+    amount: depositWithheld(d),
+    note: d.note ? `押金被扣（${d.note}）` : '押金被扣',
+    paid: true,
+    paidOn: d.refundedOn,
+    photoIds: [],
+    reimbursable: false,
+  }
 }

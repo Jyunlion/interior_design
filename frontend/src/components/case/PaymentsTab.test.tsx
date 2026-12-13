@@ -616,6 +616,31 @@ describe('PaymentsTab payment requests', () => {
     expect(await screen.findByText(/匯款（末五碼 12345）/)).toBeInTheDocument()
   })
 
+  it('confirms every part of one settlement transfer at once after a confirmation step', async () => {
+    const report = { id: 7, amount: 150000, transferredOn: '2026-12-09', accountLast5: '54321', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z', batchId: 7 }
+    const first: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', name: '中期款', transferReports: [report] }
+    const second: PaymentMilestone = { ...base, id: 22, position: 1, status: 'requested', requestedAt: '2026-12-02T00:00:00Z', shareToken: 'tok2', name: '尾款', transferReports: [{ ...report, id: 8, amount: 30000 }] }
+    const calls = stubMilestones([first, second], (_method, url, milestones) =>
+      url.endsWith('/transfer-batches/7/record') ? milestones.map((m) => ({ ...m, status: 'partial', paidAmount: m.transferReports?.[0]?.amount ?? 0, transferReports: [] })) : null,
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('王小姐 12/10 回報結算單匯款 NT$ 180,000（末五碼 54321）')).toBeInTheDocument()
+    const batch = screen.getByLabelText('結算單匯款')
+    expect(batch).toHaveTextContent('分到 2 期')
+    expect(batch).toHaveTextContent('中期款')
+    expect(batch).toHaveTextContent('NT$ 30,000')
+    expect(screen.getAllByRole('button', { name: '確認收款' })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: '全部確認收款' }))
+    expect(screen.getByText(/確認 2 期共 NT\$ 180,000 都已入帳/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(calls).not.toContain('POST /api/transfer-batches/7/record')
+    fireEvent.click(screen.getByRole('button', { name: '全部確認收款' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定全部收款' }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/transfer-batches/7/record'))
+    await vi.waitFor(() => expect(screen.queryByLabelText('結算單匯款')).toBeNull())
+  })
+
   it('records the payment method and only asks transfers for the account last 5 digits', async () => {
     const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok' }
     const calls = stubMilestones([requested], (_method, url, milestones) =>

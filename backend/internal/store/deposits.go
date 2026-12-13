@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -33,6 +34,7 @@ type Deposit struct {
 	RefundedOn     string    `json:"refundedOn"`
 	RefundedAmount int64     `json:"refundedAmount"`
 	Overdue        bool      `json:"overdue"`
+	ExpenseID      *int64    `json:"expenseId"`
 	CreatedAt      time.Time `json:"createdAt"`
 }
 
@@ -96,15 +98,19 @@ func depositOverdue(expectedRefundOn, refundedOn, today string) bool {
 	return refundedOn == "" && expectedRefundOn != "" && expectedRefundOn < today
 }
 
-const depositColumns = `id, case_id, payee, amount, paid_on, expected_refund_on, note, refunded_on, refunded_amount, created_at`
+const depositColumns = `id, case_id, payee, amount, paid_on, expected_refund_on, note, refunded_on, refunded_amount, created_at, expense_id`
 
 func scanDeposit(row interface{ Scan(...any) error }, today string) (Deposit, error) {
 	var deposit Deposit
 	var createdAt string
+	var expenseID sql.NullInt64
 	err := row.Scan(&deposit.ID, &deposit.CaseID, &deposit.Payee, &deposit.Amount, &deposit.PaidOn, &deposit.ExpectedRefundOn, &deposit.Note,
-		&deposit.RefundedOn, &deposit.RefundedAmount, &createdAt)
+		&deposit.RefundedOn, &deposit.RefundedAmount, &createdAt, &expenseID)
 	if err != nil {
 		return Deposit{}, err
+	}
+	if expenseID.Valid {
+		deposit.ExpenseID = &expenseID.Int64
 	}
 	deposit.CreatedAt = mustParseTime(createdAt)
 	deposit.Overdue = depositOverdue(deposit.ExpectedRefundOn, deposit.RefundedOn, today)
@@ -174,12 +180,13 @@ type lockedDeposit struct {
 	paidOn         string
 	refundedOn     string
 	refundedAmount int64
+	expenseID      sql.NullInt64
 }
 
 func lockDeposit(ctx context.Context, tx *Tx, id int64) (lockedDeposit, error) {
 	var d lockedDeposit
-	err := tx.QueryRowContext(ctx, `SELECT case_id, amount, paid_on, refunded_on, refunded_amount FROM case_deposits WHERE id = ? FOR UPDATE`, id).
-		Scan(&d.caseID, &d.amount, &d.paidOn, &d.refundedOn, &d.refundedAmount)
+	err := tx.QueryRowContext(ctx, `SELECT case_id, amount, paid_on, refunded_on, refunded_amount, expense_id FROM case_deposits WHERE id = ? FOR UPDATE`, id).
+		Scan(&d.caseID, &d.amount, &d.paidOn, &d.refundedOn, &d.refundedAmount, &d.expenseID)
 	if err != nil {
 		return lockedDeposit{}, notFoundIfNoRows(err)
 	}
@@ -259,6 +266,38 @@ func (s *Store) UndoDepositRefund(ctx context.Context, id int64) (Deposit, error
 			return fmt.Errorf("undo deposit refund: %w", err)
 		}
 		return touchCase(ctx, tx, current.caseID, s.timestamp())
+	})
+	if err != nil {
+		return Deposit{}, err
+	}
+	return s.GetDeposit(ctx, id)
+}
+
+func (s *Store) CreateDepositExpense(ctx context.Context, id int64, input ExpenseInput) (Deposit, error) {
+	input, err := s.newExpenseInput(input)
+	if err != nil {
+		return Deposit{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		current, err := lockDeposit(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if current.refundedOn == "" || current.refundedAmount >= current.amount {
+			return fmt.Errorf("%w: only a refunded deposit with a deduction can become an expense", ErrWrongState)
+		}
+		if current.expenseID.Valid {
+			return fmt.Errorf("%w: deposit deduction is already an expense", ErrWrongState)
+		}
+		now := s.timestamp()
+		expenseID, err := insertExpense(ctx, tx, current.caseID, input, now)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE case_deposits SET expense_id = ? WHERE id = ?`, expenseID, id); err != nil {
+			return fmt.Errorf("link deposit expense: %w", err)
+		}
+		return touchCase(ctx, tx, current.caseID, now)
 	})
 	if err != nil {
 		return Deposit{}, err

@@ -42,6 +42,7 @@ type TransferReport struct {
 	ReportedBy    string    `json:"reportedBy"`
 	ReportedAt    time.Time `json:"reportedAt"`
 	PhotoID       *int64    `json:"photoId,omitempty"`
+	BatchID       *int64    `json:"batchId,omitempty"`
 }
 
 type TransferReportDismissInput struct {
@@ -132,7 +133,7 @@ func (s *Store) ReportTransfer(ctx context.Context, milestoneID int64, input Tra
 			return err
 		}
 		now := s.timestamp()
-		if err := insertTransferReport(ctx, tx, milestoneID, input.Amount, input, transferReporter(clientName), now, photoID); err != nil {
+		if _, err := insertTransferReport(ctx, tx, milestoneID, input.Amount, input, transferReporter(clientName), now, photoID); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
@@ -157,14 +158,15 @@ func pendingTransferLoad(ctx context.Context, tx *Tx, milestoneID int64) (int, i
 	return count, amount, nil
 }
 
-func insertTransferReport(ctx context.Context, tx *Tx, milestoneID, amount int64, input TransferReportInput, reporter, now string, photoID sql.NullInt64) error {
-	if _, err := tx.ExecContext(ctx,
+func insertTransferReport(ctx context.Context, tx *Tx, milestoneID, amount int64, input TransferReportInput, reporter, now string, photoID sql.NullInt64) (int64, error) {
+	var id int64
+	if err := tx.QueryRowContext(ctx,
 		`INSERT INTO payment_transfer_reports (milestone_id, amount, transferred_on, account_last5, note, reported_by, reported_at, photo_id)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		milestoneID, amount, input.TransferredOn, input.AccountLast5, input.Note, reporter, now, photoID); err != nil {
-		return fmt.Errorf("insert transfer report: %w", err)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		milestoneID, amount, input.TransferredOn, input.AccountLast5, input.Note, reporter, now, photoID).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert transfer report: %w", err)
 	}
-	return nil
+	return id, nil
 }
 
 func claimTransferPhoto(ctx context.Context, tx *Tx, milestoneID int64, photoIDs []int64) (sql.NullInt64, error) {
@@ -304,21 +306,24 @@ func hasPendingTransferReport(ctx context.Context, tx *Tx, milestoneID int64) (b
 func pendingTransferReports(ctx context.Context, q queryer, filter string, args ...any) (map[int64][]TransferReport, error) {
 	result := map[int64][]TransferReport{}
 	err := eachRow(ctx, q, "transfer reports",
-		`SELECT r.milestone_id, r.id, r.amount, r.transferred_on, r.account_last5, r.note, r.reported_by, r.reported_at, r.photo_id
+		`SELECT r.milestone_id, r.id, r.amount, r.transferred_on, r.account_last5, r.note, r.reported_by, r.reported_at, r.photo_id, r.batch_id
 		 FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id
 		 WHERE `+filter+` AND r.resolution = '' AND m.paid_at IS NULL ORDER BY r.reported_at, r.id`, args,
 		func(row rowScanner) error {
 			var milestoneID int64
 			var report TransferReport
 			var reportedAt string
-			var photoID sql.NullInt64
+			var photoID, batchID sql.NullInt64
 			if err := row.Scan(&milestoneID, &report.ID, &report.Amount, &report.TransferredOn, &report.AccountLast5, &report.Note,
-				&report.ReportedBy, &reportedAt, &photoID); err != nil {
+				&report.ReportedBy, &reportedAt, &photoID, &batchID); err != nil {
 				return err
 			}
 			report.ReportedAt = mustParseTime(reportedAt)
 			if photoID.Valid {
 				report.PhotoID = &photoID.Int64
+			}
+			if batchID.Valid {
+				report.BatchID = &batchID.Int64
 			}
 			result[milestoneID] = append(result[milestoneID], report)
 			return nil
