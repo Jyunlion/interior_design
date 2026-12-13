@@ -7,6 +7,7 @@ import { crewGreeting } from '../../lib/greeting.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import { copyText } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import LineBrowserHint from './LineBrowserHint.tsx'
 
 type Props = { token: string; schedule: CrewScheduleShare['schedule']; onUpdated: (view: CrewScheduleShare) => void }
 
@@ -106,6 +107,7 @@ function CalendarSubscribe({ token }: { token: string }) {
       <a className="button button--secondary button--block" href={webcalUrl(url)}>
         加到手機行事曆（自動更新）
       </a>
+      <LineBrowserHint />
       <details>
         <summary>用 Google 日曆或其他行事曆</summary>
         <div className="stack">

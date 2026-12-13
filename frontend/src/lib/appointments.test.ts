@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appointmentDayLabel, appointmentMessage, appointmentReplyMessage, appointmentWhen, replyDateChips, replyStatusText, rescheduledTime, upcomingAppointments } from './appointments.ts'
+import { appointmentDayLabel, appointmentMessage, appointmentReplyMessage, appointmentReplyState, appointmentWhen, replyDateChips, replyStatusText, rescheduledTime, upcomingAppointments } from './appointments.ts'
 
 const base = { startsOn: '2026-12-19', startsAt: '', title: '丈量', place: '', note: '' }
 
@@ -23,11 +23,25 @@ describe('appointments', () => {
   it('builds a LINE reminder with place falling back to the case address', () => {
     const caseData = { name: '王宅', clientName: '王小姐', address: '台北市信義路 1 號' }
     expect(appointmentMessage(caseData, { ...base, startsAt: '09:30', note: '請帶鑰匙' }, 'https://x/s/abc')).toBe(
-      '王小姐您好，提醒您「王宅」有一個需要您親自到場的行程：\n日期：12/19（六） 09:30\n事項：丈量\n地點：台北市信義路 1 號\n備註：請帶鑰匙\n所有到場行程與施工進度都在這裡：\nhttps://x/s/abc',
+      '王小姐您好，提醒您「王宅」有一個需要您親自到場的行程：\n日期：12/19（六） 09:30\n事項：丈量\n地點：台北市信義路 1 號\n備註：請帶鑰匙\n所有到場行程與施工進度都在這裡：\nhttps://x/s/abc\n方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！',
     )
     expect(appointmentMessage({ ...caseData, address: '' }, { ...base, place: '冠軍建材' }, '')).toBe(
       '王小姐您好，提醒您「王宅」有一個需要您親自到場的行程：\n日期：12/19（六）\n事項：丈量\n地點：冠軍建材',
     )
+  })
+
+  it('asks for a reply on the link only until the client replied', () => {
+    const caseData = { name: '王宅', clientName: '', address: '' }
+    const replied = { status: 'ok' as const, by: '王太太', at: '', startsOn: '', startsAt: '', message: '' }
+    expect(appointmentMessage(caseData, { ...base, reply: null }, 'https://x/s/abc')).toContain('按「可以到」或「想改時間」')
+    expect(appointmentMessage(caseData, { ...base, reply: replied }, 'https://x/s/abc')).not.toContain('可以到')
+    expect(appointmentMessage(caseData, { ...base, reply: { ...replied, status: 'reschedule' } }, 'https://x/s/abc')).not.toContain('可以到')
+  })
+
+  it('labels the reply state for the designer', () => {
+    expect(appointmentReplyState(null)).toEqual({ label: '業主還沒回覆', tone: 'none' })
+    expect(appointmentReplyState({ status: 'ok' })).toEqual({ label: '業主可以到', tone: 'ok' })
+    expect(appointmentReplyState({ status: 'reschedule' })).toEqual({ label: '業主想改時間', tone: 'reschedule' })
   })
 })
 
