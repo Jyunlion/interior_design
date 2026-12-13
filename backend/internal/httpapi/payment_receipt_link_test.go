@@ -24,14 +24,14 @@ func TestReceiptLinkForMilestonePaidWithoutRequest(t *testing.T) {
 
 	var paid store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", first), store.PaymentInput{PaidAmount: 300000, PaidOn: "2026-12-01", ReceiptNo: "AB-12345678"}, http.StatusOK, &paid)
-	if paid.ShareToken != "" {
-		t.Fatalf("marking paid without a request should not create a link, got %q", paid.ShareToken)
+	if paid.ShareToken == "" {
+		t.Fatal("marking paid without a request should still create a receipt link")
 	}
 
 	var linked store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/receipt-link", first), nil, http.StatusOK, &linked)
-	if linked.ShareToken == "" || linked.Status != domain.PaymentPaid || linked.PaidAmount != 300000 {
-		t.Fatalf("receipt link = %+v", linked)
+	if linked.ShareToken != paid.ShareToken || linked.Status != domain.PaymentPaid || linked.PaidAmount != 300000 {
+		t.Fatalf("receipt link = %+v, want the link made when paid (%q)", linked, paid.ShareToken)
 	}
 	var again store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/receipt-link", first), nil, http.StatusOK, &again)

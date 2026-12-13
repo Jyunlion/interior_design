@@ -17,7 +17,7 @@
 - `ChangeOrderView`：本次在頁面上同意或退回後，區塊最上方顯示綠色提示「已送出，設計師會收到通知」，同意且有增加工期時加一行「預計完工日改為 M/D（週）」，用回傳的 `case.finishOn`（後端同意時已延後）；並捲到區塊頂端。
 
 ## 假設
-- 已付但從沒請款也沒產生收據連結的期數不在 GET 時自動建立連結（GET 不寫資料），這種期數仍不可點；設計師可在款項分頁產生收據連結。
+- 已付但從沒請款也沒產生收據連結的期數不在 GET 時自動建立連結（GET 不寫資料）；後來由 #212 改成記收款時就建立連結，見 [client-receipts-everywhere](2026-12-13-client-receipts-everywhere.md)。
 
 ## 驗證方式
 - `TestShareMoneyShowsChangeOrderDeltasAndReceiptLinks`；`PaymentOverview.test.tsx`、`ProgressDocuments.test.tsx` 新增案例；wf-verify 全套。

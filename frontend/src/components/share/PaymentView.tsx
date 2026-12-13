@@ -1,5 +1,4 @@
 import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
-import AdjustmentList from '../AdjustmentList.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import BankAccount from '../BankAccount.tsx'
 import Money from '../Money.tsx'
@@ -7,7 +6,7 @@ import StatusBadge from '../StatusBadge.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import TransferReport from './TransferReport.tsx'
 import { formatDate, formatMoney } from '../../lib/format.ts'
-import { dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
+import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
 
 const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
 
@@ -16,6 +15,20 @@ function bankHint(canReport: boolean, payment: PaymentMilestone, reported: boole
     return undefined
   }
   return reported || payment.dismissedReport ? '' : reportButtonHint
+}
+
+function ChangeOrderNotes({ payment }: { payment: PaymentMilestone }) {
+  const notes = changeOrderNotes(changeOrderDeltas(payment.adjustments))
+  if (notes.length === 0) {
+    return null
+  }
+  return (
+    <ul className="adjustments" aria-label="本期含的變更單">
+      {notes.map((note) => (
+        <li key={note}>{note}</li>
+      ))}
+    </ul>
+  )
 }
 
 type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void }
@@ -40,7 +53,7 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentVie
         <p className="share-page__amount">
           <Money amount={payment.amount} />
         </p>
-        <AdjustmentList adjustments={payment.adjustments} />
+        <ChangeOrderNotes payment={payment} />
         {payment.advanceItems && payment.advanceItems.length > 0 && (
           <>
             <p className="muted">以下是設計師幫您代墊的款項：</p>

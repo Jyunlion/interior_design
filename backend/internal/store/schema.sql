@@ -712,3 +712,10 @@ ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS remind_count INTEGER NOT
 
 ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS schedule_token TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS crew_contacts_schedule_token ON crew_contacts (schedule_token);
+
+INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+SELECT rtrim(translate(encode(decode(replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''), 'hex'), 'base64'), '+/', '-_'), '='),
+       m.case_id, 'payment', m.id, COALESCE(m.paid_recorded_at, (SELECT MAX(p.recorded_at) FROM milestone_payments p WHERE p.milestone_id = m.id), m.paid_at)
+FROM payment_milestones m
+WHERE m.paid_amount > 0
+  AND NOT EXISTS (SELECT 1 FROM share_links l WHERE l.kind = 'payment' AND l.target_id = m.id);
