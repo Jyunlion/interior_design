@@ -521,6 +521,31 @@ describe('PaymentsTab payment requests', () => {
     expect(await screen.findByText('上次提醒 12/10 09:05，共 2 次')).toBeInTheDocument()
   })
 
+  it('records a reminder when the overdue payment link is sent to LINE', async () => {
+    const overdue: PaymentMilestone = { ...base, status: 'overdue', requestedAt: '2026-12-01T00:00:00Z', dueOn: '2026-12-08', shareToken: 'tok' }
+    const calls = stubMilestones([overdue], (_method, url, milestones) =>
+      url.endsWith('/reminded') ? milestones.map((m) => ({ ...m, lastRemindedAt: '2026-12-10T01:05:00Z', remindCount: 1 })) : null,
+    )
+    const onChanged = vi.fn()
+    render(<PaymentsTab caseData={caseData} onChanged={onChanged} />)
+
+    expect(await screen.findByText('提醒付款連結')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: '傳到 LINE' }))
+    expect(await screen.findByText('上次提醒 12/10 09:05')).toBeInTheDocument()
+    expect(calls).toContain('POST /api/payments/21/reminded')
+    expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('does not count the first payment request notice as a reminder', async () => {
+    const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-11T00:00:00Z', dueOn: '2026-12-18', shareToken: 'tok' }
+    const calls = stubMilestones([requested], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('請款通知連結')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: '傳到 LINE' }))
+    expect(calls.some((call) => call.endsWith('/reminded'))).toBe(false)
+  })
+
   it('does not offer withdrawal once a payment is recorded', async () => {
     const paid: PaymentMilestone = { ...base, status: 'paid', requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-02T00:00:00Z', paidAmount: 30000, shareToken: 'tok' }
     stubMilestones([paid], () => null)
