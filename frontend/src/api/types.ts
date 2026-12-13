@@ -1463,7 +1463,7 @@ export type Measurement = MeasurementInput
 
 export type CrewReminder = CrewAssignment & { shareToken: string }
 
-export type AppointmentReminder = Appointment & { clientName: string; caseAddress: string; progressToken: string }
+export type AppointmentReminder = Appointment & { clientName: string; clientPhone: string; caseAddress: string; progressToken: string }
 
 export type CrewRequestReminder = CrewRequest & { caseName: string }
 

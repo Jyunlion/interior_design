@@ -11,7 +11,7 @@ function crew(id: number, trade: string, crewName: string, shareToken: string): 
 const reminders: DayReminders = {
   crews: [crew(1, '水電', '阿明', 'crew-a'), crew(2, '泥作', '', '')],
   appointments: [
-    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', reply: null, clientName: '王大明', caseAddress: '', progressToken: '' },
+    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', reply: null, clientName: '王大明', clientPhone: '0912-345-678', caseAddress: '', progressToken: '' },
   ],
   crewRequests: [],
 }
@@ -62,6 +62,8 @@ describe('TomorrowReminders', () => {
 
     expect(await screen.findByRole('heading', { name: '明天 還有 3 個沒提醒' })).toBeInTheDocument()
     expect(calls).toEqual(['GET /api/day-reminders?day=2026-12-11'])
+    expect(screen.getByRole('link', { name: '撥打給業主丈量' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(screen.queryByRole('link', { name: '撥打給阿明' })).toBeNull()
 
     const remindMing = screen.getByRole('link', { name: '用 LINE 提醒阿明' })
     expect(decodeURIComponent(remindMing.getAttribute('href') ?? '')).toContain('/s/crew-a')

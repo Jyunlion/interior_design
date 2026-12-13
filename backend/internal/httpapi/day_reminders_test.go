@@ -14,7 +14,7 @@ func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
 	tc.anonymous().do(http.MethodGet, "/api/day-reminders?day=2026-12-14", nil, http.StatusUnauthorized, nil)
 	tc.login()
 	var home store.Case
-	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "王宅", "clientName": "王大明", "address": "台北市信義路 1 號"}, http.StatusCreated, &home)
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "王宅", "clientName": "王大明", "clientPhone": "0912-345-678", "address": "台北市信義路 1 號"}, http.StatusCreated, &home)
 	other := tc.newCase("林宅")
 
 	var plumbing, tiling, finished store.CrewAssignment
@@ -48,10 +48,10 @@ func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
 		t.Fatalf("appointments = %+v", reminders.Appointments)
 	}
 	second, first := reminders.Appointments[0], reminders.Appointments[1]
-	if first.ID != measure.ID || first.ClientName != "王大明" || first.Address != "台北市信義路 1 號" || first.ProgressToken != progress.Token {
+	if first.ID != measure.ID || first.ClientName != "王大明" || first.ClientPhone != "0912-345-678" || first.Address != "台北市信義路 1 號" || first.ProgressToken != progress.Token {
 		t.Fatalf("first appointment = %+v", first)
 	}
-	if second.ProgressToken != "" || second.CaseName != "林宅" {
+	if second.ProgressToken != "" || second.CaseName != "林宅" || second.ClientPhone != "" {
 		t.Fatalf("second appointment = %+v", second)
 	}
 
