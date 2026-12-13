@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
+import { api, appointmentCalendarUrl, errorMessage } from '../../api/client.ts'
 import type { AppointmentReplyStatus, ShareAppointment } from '../../api/types.ts'
 import {
   appointmentDayLabel,
@@ -12,6 +12,7 @@ import {
 import { todayInTaipei } from '../../lib/format.ts'
 import { useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
+import AddToCalendarLink from './AddToCalendarLink.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type Props = UpdateProps & { appointments: ShareAppointment[] }
@@ -37,6 +38,7 @@ function OnsiteAppointments({ token, appointments, onUpdated }: Props) {
               <span className="group__title">{appointment.title}</span>
               <span className="muted">地點：{appointment.place || '案場'}</span>
               {appointment.note && <span className="muted">{appointment.note}</span>}
+              <AddToCalendarLink href={appointmentCalendarUrl(token, appointment.id)} label={`把「${appointment.title}」加入行事曆`} />
               <AppointmentReplyControl token={token} appointment={appointment} today={today} onUpdated={onUpdated} />
             </li>
           )

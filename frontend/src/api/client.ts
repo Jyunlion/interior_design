@@ -476,6 +476,14 @@ export function shareProgressDocumentUrl(token: string, id: number): string {
   return `/api/share/${encodeURIComponent(token)}/documents/${id}`
 }
 
+export function crewVisitCalendarUrl(token: string): string {
+  return `/api/share/${encodeURIComponent(token)}/calendar.ics`
+}
+
+export function appointmentCalendarUrl(token: string, id: number): string {
+  return `/api/share/${encodeURIComponent(token)}/appointments/${id}/calendar.ics`
+}
+
 export function sharePhotoUrl(token: string, id: number): string {
   return `/api/share/${encodeURIComponent(token)}/photos/${id}`
 }

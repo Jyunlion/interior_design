@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { CrewReminder, DayReminders } from '../api/types.ts'
+import type { CrewReminder, CrewRequestReminder, DayReminders } from '../api/types.ts'
 import TomorrowReminders from './TomorrowReminders.tsx'
 
 function crew(id: number, trade: string, crewName: string, shareToken: string): CrewReminder {
@@ -13,6 +13,12 @@ const reminders: DayReminders = {
   appointments: [
     { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', reply: null, clientName: '王大明', caseAddress: '', progressToken: '' },
   ],
+  crewRequests: [],
+}
+
+const pipeRequest: CrewRequestReminder = {
+  id: 9, caseId: 3, caseName: '林宅', crewAssignmentId: 4, trade: '水電', crewName: '阿明', item: 'PVC 管', quantity: '10 支', neededOn: '2026-12-11',
+  requester: '阿明', status: 'open', reply: '', createdAt: '2026-12-09T00:00:00Z', handledAt: null, photoIds: [],
 }
 
 function json(body: unknown) {
@@ -87,9 +93,20 @@ describe('TomorrowReminders', () => {
     expect(screen.getByRole('link', { name: '用 LINE 提醒阿明' })).toHaveTextContent('再傳')
     unmount()
 
-    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [] })))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [], crewRequests: [] })))
     const { container } = renderBlock()
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('lists crew requests needed tomorrow without counting them as reminders', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [], crewRequests: [pipeRequest] })))
+    renderBlock()
+    expect(await screen.findByRole('heading', { name: '明天' })).toBeInTheDocument()
+    const row = screen.getByRole('link', { name: /叫料：PVC 管 10 支/ })
+    expect(row).toHaveAttribute('href', '/cases/3')
+    expect(row).toHaveTextContent('林宅・水電・阿明・明天要')
   })
 })

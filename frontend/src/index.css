@@ -3363,3 +3363,7 @@ html {
   gap: 8px;
   padding: 0 16px 12px;
 }
+
+.add-to-calendar {
+  align-self: flex-start;
+}
