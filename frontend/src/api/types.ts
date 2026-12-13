@@ -1429,4 +1429,6 @@ export type CrewReminder = CrewAssignment & { shareToken: string }
 
 export type AppointmentReminder = Appointment & { clientName: string; caseAddress: string; progressToken: string }
 
-export type DayReminders = { crews: CrewReminder[]; appointments: AppointmentReminder[] }
+export type CrewRequestReminder = CrewRequest & { caseName: string }
+
+export type DayReminders = { crews: CrewReminder[]; appointments: AppointmentReminder[]; crewRequests: CrewRequestReminder[] }

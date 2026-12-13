@@ -136,6 +136,18 @@ func (s *Store) UpcomingAppointments(ctx context.Context, caseID int64) ([]Appoi
 	return s.queryAppointments(ctx, `a.case_id = ? AND a.starts_on >= ?`, caseID, today)
 }
 
+func (s *Store) UpcomingCaseAppointment(ctx context.Context, caseID, id int64) (Appointment, error) {
+	today := s.Now().In(domain.Taipei).Format(time.DateOnly)
+	appointments, err := s.queryAppointments(ctx, `a.case_id = ? AND a.id = ? AND a.starts_on >= ?`, caseID, id, today)
+	if err != nil {
+		return Appointment{}, err
+	}
+	if len(appointments) == 0 {
+		return Appointment{}, ErrNotFound
+	}
+	return appointments[0], nil
+}
+
 func (s *Store) ListAppointmentsBetween(ctx context.Context, from, to string) ([]Appointment, error) {
 	for _, day := range []string{from, to} {
 		if _, err := time.Parse(time.DateOnly, day); err != nil {

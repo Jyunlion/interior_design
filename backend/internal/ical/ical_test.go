@@ -114,3 +114,20 @@ func TestEncodeTimedEventInUTC(t *testing.T) {
 		t.Fatalf("timed event should not be all-day: %s", encoded)
 	}
 }
+
+func TestEncodeDownloadOmitsSubscriptionHeadersAndMarksBusy(t *testing.T) {
+	calendar := Calendar{TimeZone: "Asia/Taipei", Stamp: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC), Download: true, Events: []Event{
+		{UID: "crew-visit-1@x", Summary: "進場", StartsOn: day("2026-12-14"), Busy: true},
+	}}
+	encoded := calendar.Encode()
+	for _, unwanted := range []string{"X-WR-CALNAME", "REFRESH-INTERVAL", "X-PUBLISHED-TTL", "TRANSP:TRANSPARENT"} {
+		if strings.Contains(encoded, unwanted) {
+			t.Fatalf("download must not contain %q: %s", unwanted, encoded)
+		}
+	}
+	for _, want := range []string{"METHOD:PUBLISH\r\n", "TRANSP:OPAQUE\r\n", "DTSTART;VALUE=DATE:20261214\r\nDTEND;VALUE=DATE:20261215\r\n"} {
+		if !strings.Contains(encoded, want) {
+			t.Fatalf("missing %q in %s", want, encoded)
+		}
+	}
+}
