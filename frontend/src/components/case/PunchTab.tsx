@@ -5,6 +5,7 @@ import type { Case, PunchDispatch, PunchItem, PunchItemInput } from '../../api/t
 import { acceptanceMessage } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { awaitingConfirmation, openItemsByTrade, punchMessage, type TradeGroup } from '../../lib/punch.ts'
+import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -21,15 +22,20 @@ function PunchTab({ caseData, onChanged }: Props) {
   const [dispatched, setDispatched] = useState<{ group: TradeGroup; dispatch: PunchDispatch } | null>(null)
   const [error, setError] = useState('')
 
+  const startRequest = useLatestRequest()
+
   const load = useCallback(() => {
+    const isLatest = startRequest()
     api
       .listPunchItems(caseData.id)
       .then((result) => {
-        setItems(result)
-        setLoaded(true)
+        if (isLatest()) {
+          setItems(result)
+          setLoaded(true)
+        }
       })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
+      .catch((failure) => isLatest() && setError(errorMessage(failure)))
+  }, [caseData.id, startRequest])
 
   useEffect(load, [load])
 

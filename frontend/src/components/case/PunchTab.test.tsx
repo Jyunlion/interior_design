@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, PunchItem } from '../../api/types.ts'
 import PunchTab from './PunchTab.tsx'
@@ -111,5 +111,41 @@ describe('PunchTab', () => {
     await vi.waitFor(() => expect(calls).toContain('/api/punch-items/2/fixed'))
     fireEvent.click(screen.getByRole('button', { name: '退回請師傅再修' }))
     await vi.waitFor(() => expect(calls).toContain('/api/punch-items/2/reopen'))
+  })
+  it('ignores a reload that answers after a newer one when marking items fixed quickly', async () => {
+    let items: PunchItem[] = [crack, { ...crack, id: 2, location: '客浴', description: '門關不緊' }]
+    const reloads: (() => void)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          const id = Number(url.split('/')[3])
+          items = items.map((item) => (item.id === id ? { ...item, status: 'fixed', fixedAt: '2026-12-13T00:00:00Z' } : item))
+          return json(items.find((item) => item.id === id))
+        }
+        if (!url.includes('/punch-items')) {
+          return json([])
+        }
+        const snapshot = items
+        if (snapshot.every((item) => item.status === 'open')) {
+          return json(snapshot)
+        }
+        return new Promise<Response>((resolve) => {
+          reloads.push(() => resolve(new Response(JSON.stringify(snapshot), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+        })
+      }),
+    )
+    render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+    const [first, second] = await screen.findAllByRole('button', { name: '已改善' })
+
+    fireEvent.click(first)
+    await vi.waitFor(() => expect(reloads).toHaveLength(1))
+    fireEvent.click(second)
+    await vi.waitFor(() => expect(reloads).toHaveLength(2))
+
+    await act(async () => reloads[1]())
+    await act(async () => reloads[0]())
+    expect(screen.getAllByRole('button', { name: '重新列為待改善' })).toHaveLength(2)
   })
 })
