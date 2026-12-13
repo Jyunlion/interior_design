@@ -1,18 +1,29 @@
-import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ShareAppointment } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 
+const noop = () => undefined
+
+function appointment(patch: Partial<ShareAppointment>): ShareAppointment {
+  return { id: 1, startsOn: todayInTaipei(), startsAt: '', title: '丈量', place: '', note: '', reply: null, ...patch }
+}
+
 describe('OnsiteAppointments', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('lists today and later only, with the place defaulting to the site', () => {
     const today = todayInTaipei()
     render(
       <OnsiteAppointments
+        token="tok"
+        onUpdated={noop}
         appointments={[
-          { startsOn: addDays(today, -1), startsAt: '', title: '已過的丈量', place: '', note: '' },
-          { startsOn: today, startsAt: '10:00', title: '水電確認', place: '', note: '請留人開門' },
-          { startsOn: addDays(today, 5), startsAt: '', title: '選材', place: '冠軍建材', note: '' },
+          appointment({ id: 1, startsOn: addDays(today, -1), title: '已過的丈量' }),
+          appointment({ id: 2, startsOn: today, startsAt: '10:00', title: '水電確認', note: '請留人開門' }),
+          appointment({ id: 3, startsOn: addDays(today, 5), title: '選材', place: '冠軍建材' }),
         ]}
       />,
     )
@@ -25,7 +36,56 @@ describe('OnsiteAppointments', () => {
   })
 
   it('renders nothing without upcoming appointments', () => {
-    const { container } = render(<OnsiteAppointments appointments={[]} />)
+    const { container } = render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[]} />)
     expect(container.innerHTML).toBe('')
+  })
+
+  it('sends a reschedule request with a quick date and shows the reply status', async () => {
+    const today = todayInTaipei()
+    const requests: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push({ url: String(input), body: JSON.parse(String(init?.body)) })
+        return Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    const onUpdated = vi.fn()
+    render(<OnsiteAppointments token="tok" onUpdated={onUpdated} appointments={[appointment({ id: 7, startsOn: addDays(today, 3), title: '選材' })]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '想改時間' }))
+    const form = screen.getByRole('form', { name: '想改時間：選材' })
+    fireEvent.click(within(form).getByRole('button', { name: '明天' }))
+    fireEvent.change(within(form).getByLabelText('時間（選填）'), { target: { value: '14:00' } })
+    fireEvent.change(within(form).getByLabelText('想說的話（選填）'), { target: { value: '那天要上班' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送出想改的時間' }))
+    expect(await within(form).findByText('請輸入您的姓名')).toBeTruthy()
+    fireEvent.change(within(form).getByLabelText('您的姓名'), { target: { value: '王太太' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送出想改的時間' }))
+
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    expect(requests[0]).toEqual({
+      url: '/api/share/tok/appointments/7/reply',
+      body: { name: '王太太', status: 'reschedule', startsOn: addDays(today, 1), startsAt: '14:00', message: '那天要上班' },
+    })
+  })
+
+  it('shows the current reply and lets the client change it', async () => {
+    const today = todayInTaipei()
+    const reply = { status: 'reschedule' as const, by: '王太太', at: '', startsOn: addDays(today, 4), startsAt: '', message: '週末方便' }
+    const requests: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ startsOn: addDays(today, 2), reply })]} />)
+    expect(screen.getByRole('status').textContent).toContain('已請求改到')
+    expect(screen.getByText('「週末方便」')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '改提其他時間' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '可以到' }))
+    await vi.waitFor(() => expect(requests).toEqual([{ name: '王太太', status: 'ok', startsOn: '', startsAt: '', message: '' }]))
   })
 })

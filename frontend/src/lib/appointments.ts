@@ -1,4 +1,4 @@
-import type { AppointmentInput, Case } from '../api/types.ts'
+import type { AppointmentInput, AppointmentReply, Case } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { addDays, formatDay } from './schedule.ts'
 
@@ -36,4 +36,48 @@ export function appointmentMessage(
     link && `所有到場行程與施工進度都在這裡：\n${link}`,
   ]
   return lines.filter(Boolean).join('\n')
+}
+
+type ReplyTime = Pick<AppointmentReply, 'startsOn' | 'startsAt'>
+
+export const maxReplyMessageLength = 100
+
+export function replyDateChips(appointment: Pick<AppointmentInput, 'startsOn'>, today: string): { label: string; value: string }[] {
+  const later = addDays(appointment.startsOn, 7)
+  return [
+    { label: '明天', value: addDays(today, 1) },
+    { label: '後天', value: addDays(today, 2) },
+    { label: '這個週末', value: nextSaturday(today) },
+    { label: '晚一週', value: later },
+  ]
+}
+
+function nextSaturday(today: string): string {
+  const [year, month, day] = today.split('-').map(Number)
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+  return addDays(today, weekday === 6 ? 7 : 6 - weekday)
+}
+
+export function replyStatusText(reply: AppointmentReply | null): string {
+  if (!reply) {
+    return ''
+  }
+  return reply.status === 'ok' ? '已回覆可以到' : `已請求改到 ${appointmentWhen(reply)}`
+}
+
+export function rescheduledTime(appointment: Pick<AppointmentInput, 'startsAt'>, reply: ReplyTime): When {
+  return { startsOn: reply.startsOn, startsAt: reply.startsAt || appointment.startsAt }
+}
+
+export function appointmentReplyMessage(
+  caseData: Pick<Case, 'name'>,
+  appointment: Pick<AppointmentInput, 'title' | 'startsOn' | 'startsAt'>,
+  reply: Pick<AppointmentReply, 'by' | 'startsOn' | 'startsAt'>,
+  accepted: boolean,
+): string {
+  const greeting = reply.by.trim() ? `${reply.by.trim()}您好` : '您好'
+  if (accepted) {
+    return `${greeting}，「${caseData.name}」的${appointment.title}已改到 ${appointmentWhen(rescheduledTime(appointment, reply))}，到時見！`
+  }
+  return `${greeting}，收到您想把「${caseData.name}」的${appointment.title}改到 ${appointmentWhen(reply)}，我確認後再跟您說。`
 }

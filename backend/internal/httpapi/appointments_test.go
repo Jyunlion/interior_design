@@ -101,7 +101,7 @@ func TestProgressShowsUpcomingAppointmentsWithoutLeaks(t *testing.T) {
 	titles := []string{}
 	for _, appointment := range view.Progress.Appointments {
 		titles = append(titles, appointment["title"].(string))
-		for _, hidden := range []string{"id", "caseId", "createdAt"} {
+		for _, hidden := range []string{"caseId", "createdAt"} {
 			if _, ok := appointment[hidden]; ok {
 				t.Errorf("share appointment should not expose %q: %v", hidden, appointment)
 			}
@@ -141,5 +141,93 @@ func TestCalendarFeedListsClientAppointments(t *testing.T) {
 		if !strings.Contains(unfolded, want) {
 			t.Errorf("feed missing %q\n%s", want, unfolded)
 		}
+	}
+}
+
+func TestClientRepliesToAppointmentAndDesignerResolves(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 13, 17, 0, 0, 0, time.UTC)
+	caseID := tc.newCase("王宅")
+	otherID := tc.newCase("李宅")
+	path := fmt.Sprintf("/api/cases/%d/appointments", caseID)
+	var tiles, measure, past, foreign store.Appointment
+	tc.do(http.MethodPost, path, store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "14:00", Title: "選材"}, http.StatusCreated, &tiles)
+	tc.do(http.MethodPost, path, store.AppointmentInput{StartsOn: "2026-12-18", Title: "丈量"}, http.StatusCreated, &measure)
+	tc.do(http.MethodPost, path, store.AppointmentInput{StartsOn: "2026-12-10", Title: "過去的行程"}, http.StatusCreated, &past)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", otherID), store.AppointmentInput{StartsOn: "2026-12-20", Title: "別案"}, http.StatusCreated, &foreign)
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
+	client := tc.anonymous()
+	reply := func(id int64) string { return fmt.Sprintf("/api/share/%s/appointments/%d/reply", link.Token, id) }
+
+	client.do(http.MethodPost, reply(tiles.ID), store.AppointmentReplyInput{Name: " ", Status: store.AppointmentReplyOK}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, reply(tiles.ID), store.AppointmentReplyInput{Name: "王太太", Status: "maybe"}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, reply(tiles.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-12"}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, reply(tiles.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-22", StartsAt: "9am"}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, reply(tiles.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-22", Message: strings.Repeat("長", 101)}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, reply(tiles.ID), map[string]any{"name": "王太太", "status": "ok", "extra": 1}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, reply(foreign.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyOK}, http.StatusNotFound, nil)
+	client.do(http.MethodPost, reply(past.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyOK}, http.StatusConflict, nil)
+
+	var view shareView
+	client.do(http.MethodPost, reply(measure.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyOK, StartsOn: "2026-12-30"}, http.StatusOK, &view)
+	if got := view.Progress.Appointments[0]; got.ID != measure.ID || got.Reply == nil || got.Reply.Status != store.AppointmentReplyOK || got.Reply.StartsOn != "" {
+		t.Fatalf("ok reply = %+v", got)
+	}
+	*tc.clock = tc.clock.Add(time.Hour)
+	client.do(http.MethodPost, reply(tiles.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-22", Message: " 那天要上班 "}, http.StatusOK, &view)
+	if got := view.Progress.Appointments[1].Reply; got == nil || got.StartsOn != "2026-12-22" || got.Message != "那天要上班" || got.By != "王太太" {
+		t.Fatalf("reschedule reply = %+v", got)
+	}
+
+	var cases []store.CaseWithSummary
+	tc.do(http.MethodGet, "/api/cases", nil, http.StatusOK, &cases)
+	for _, c := range cases {
+		if c.ID == caseID && c.Summary.AppointmentRequests != 1 {
+			t.Fatalf("summary = %+v", c.Summary)
+		}
+	}
+	var activities []store.Activity
+	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activities)
+	got := []string{}
+	for _, activity := range activities {
+		got = append(got, string(activity.Kind)+":"+activity.By+":"+activity.Title+":"+activity.Detail)
+	}
+	if fmt.Sprint(got) != "[appointment_reschedule:王太太:選材改到 12/22:那天要上班 appointment_ok:王太太:丈量 12/18:]" {
+		t.Fatalf("activity = %v", got)
+	}
+	if activities[0].Appointment == nil || activities[0].Appointment.ID != tiles.ID || activities[1].Appointment != nil {
+		t.Fatalf("activity appointment = %+v", activities)
+	}
+
+	tc.do(http.MethodPost, fmt.Sprintf("/api/appointments/%d/reschedule/accept", measure.ID), nil, http.StatusConflict, nil)
+	var accepted store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/appointments/%d/reschedule/accept", tiles.ID), nil, http.StatusOK, &accepted)
+	if accepted.StartsOn != "2026-12-22" || accepted.StartsAt != "14:00" || accepted.Reply != nil {
+		t.Fatalf("accepted = %+v", accepted)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/appointments/%d/reschedule/accept", tiles.ID), nil, http.StatusConflict, nil)
+
+	client.do(http.MethodPost, reply(tiles.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-23", StartsAt: "10:30"}, http.StatusOK, nil)
+	var dismissed store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/appointments/%d/reschedule/dismiss", tiles.ID), nil, http.StatusOK, &dismissed)
+	if dismissed.StartsOn != "2026-12-22" || dismissed.Reply != nil {
+		t.Fatalf("dismissed = %+v", dismissed)
+	}
+	client.do(http.MethodPost, reply(tiles.ID), store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-23", StartsAt: "10:30"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/appointments/%d/reschedule/accept", tiles.ID), nil, http.StatusOK, &accepted)
+	if accepted.StartsOn != "2026-12-23" || accepted.StartsAt != "10:30" {
+		t.Fatalf("accepted with time = %+v", accepted)
+	}
+
+	var edited store.Appointment
+	tc.do(http.MethodPut, fmt.Sprintf("/api/appointments/%d", measure.ID), store.AppointmentInput{StartsOn: "2026-12-18", Title: "丈量", Note: "帶平面圖"}, http.StatusOK, &edited)
+	if edited.Reply == nil {
+		t.Fatalf("editing only the note should keep the reply: %+v", edited)
+	}
+	tc.do(http.MethodPut, fmt.Sprintf("/api/appointments/%d", measure.ID), store.AppointmentInput{StartsOn: "2026-12-18", StartsAt: "10:00", Title: "丈量"}, http.StatusOK, &edited)
+	if edited.Reply != nil {
+		t.Fatalf("changing the time should clear the reply: %+v", edited)
 	}
 }

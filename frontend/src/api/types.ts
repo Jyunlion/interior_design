@@ -66,6 +66,7 @@ export type CaseSummary = {
   depositsOutstanding?: number
   overdueDeposits?: number
   openCrewRequests?: number
+  appointmentRequests?: number
 }
 
 export type Case = CaseInput & {
@@ -778,7 +779,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule'
 
 export type Activity = {
   kind: ActivityKind
@@ -790,6 +791,7 @@ export type Activity = {
   detail: string
   nextTrade: NextTradeNotice | null
   crewContactId?: number
+  appointment?: Appointment
 }
 
 export type Receivable = {
@@ -1335,12 +1337,35 @@ export type AppointmentInput = {
   note: string
 }
 
-export type ShareAppointment = AppointmentInput
+export type AppointmentReplyStatus = 'ok' | 'reschedule'
+
+export type AppointmentReplyInput = {
+  name: string
+  status: AppointmentReplyStatus
+  startsOn: string
+  startsAt: string
+  message: string
+}
+
+export type AppointmentReply = {
+  status: AppointmentReplyStatus
+  by: string
+  at: string
+  startsOn: string
+  startsAt: string
+  message: string
+}
+
+export type ShareAppointment = AppointmentInput & {
+  id: number
+  reply: AppointmentReply | null
+}
 
 export type Appointment = AppointmentInput & {
   id: number
   caseId: number
   caseName: string
+  reply: AppointmentReply | null
   createdAt: string
 }
 

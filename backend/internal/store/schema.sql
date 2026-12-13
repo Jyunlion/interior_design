@@ -700,3 +700,9 @@ CREATE TABLE IF NOT EXISTS case_measurements (
     note TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS case_measurements_case ON case_measurements (case_id, position);
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS reply_status TEXT NOT NULL DEFAULT '';
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS reply_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS reply_at TEXT;
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS reply_starts_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS reply_starts_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS reply_message TEXT NOT NULL DEFAULT '';

@@ -1,0 +1,128 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+type AppointmentReplyStatus string
+
+const (
+	AppointmentReplyOK         AppointmentReplyStatus = "ok"
+	AppointmentReplyReschedule AppointmentReplyStatus = "reschedule"
+
+	maxAppointmentReplyMessageRunes = 100
+	maxAppointmentReplyNameRunes    = 40
+)
+
+type AppointmentReplyInput struct {
+	Name     string                 `json:"name"`
+	Status   AppointmentReplyStatus `json:"status"`
+	StartsOn string                 `json:"startsOn"`
+	StartsAt string                 `json:"startsAt"`
+	Message  string                 `json:"message"`
+}
+
+type AppointmentReply struct {
+	Status   AppointmentReplyStatus `json:"status"`
+	By       string                 `json:"by"`
+	At       time.Time              `json:"at"`
+	StartsOn string                 `json:"startsOn"`
+	StartsAt string                 `json:"startsAt"`
+	Message  string                 `json:"message"`
+}
+
+func (s *Store) normalizedAppointmentReply(input AppointmentReplyInput) (AppointmentReplyInput, error) {
+	input.Name = truncateRunes(strings.TrimSpace(input.Name), maxAppointmentReplyNameRunes)
+	input.StartsOn = strings.TrimSpace(input.StartsOn)
+	input.StartsAt = strings.TrimSpace(input.StartsAt)
+	input.Message = strings.TrimSpace(input.Message)
+	if input.Name == "" {
+		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	}
+	if utf8.RuneCountInString(input.Message) > maxAppointmentReplyMessageRunes {
+		return input, fmt.Errorf("%w: appointment reply message is too long", ErrInvalid)
+	}
+	switch input.Status {
+	case AppointmentReplyOK:
+		input.StartsOn, input.StartsAt = "", ""
+		return input, nil
+	case AppointmentReplyReschedule:
+	default:
+		return input, fmt.Errorf("%w: appointment reply status is invalid", ErrInvalid)
+	}
+	if _, err := time.Parse(time.DateOnly, input.StartsOn); err != nil {
+		return input, fmt.Errorf("%w: preferred appointment date must be YYYY-MM-DD", ErrInvalid)
+	}
+	if input.StartsOn < s.Now().In(domain.Taipei).Format(time.DateOnly) {
+		return input, fmt.Errorf("%w: preferred appointment date is in the past", ErrInvalid)
+	}
+	if input.StartsAt != "" {
+		if _, err := time.Parse(appointmentTimeLayout, input.StartsAt); err != nil {
+			return input, fmt.Errorf("%w: appointment time must be HH:MM", ErrInvalid)
+		}
+	}
+	return input, nil
+}
+
+func (s *Store) ReplyAppointment(ctx context.Context, caseID, id int64, input AppointmentReplyInput) (Appointment, error) {
+	current, err := s.getAppointment(ctx, id)
+	if err != nil {
+		return Appointment{}, err
+	}
+	if current.CaseID != caseID {
+		return Appointment{}, ErrNotFound
+	}
+	if current.StartsOn < s.Now().In(domain.Taipei).Format(time.DateOnly) {
+		return Appointment{}, fmt.Errorf("%w: appointment is over", ErrWrongState)
+	}
+	input, err = s.normalizedAppointmentReply(input)
+	if err != nil {
+		return Appointment{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE case_appointments SET reply_status = ?, reply_by = ?, reply_at = ?, reply_starts_on = ?, reply_starts_at = ?, reply_message = ?
+			 WHERE id = ?`,
+			input.Status, input.Name, now, input.StartsOn, input.StartsAt, input.Message, id); err != nil {
+			return fmt.Errorf("reply appointment: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return Appointment{}, err
+	}
+	return s.getAppointment(ctx, id)
+}
+
+func (s *Store) ResolveAppointmentReschedule(ctx context.Context, id int64, accept bool) (Appointment, error) {
+	current, err := s.getAppointment(ctx, id)
+	if err != nil {
+		return Appointment{}, err
+	}
+	if current.Reply == nil || current.Reply.Status != AppointmentReplyReschedule {
+		return Appointment{}, fmt.Errorf("%w: no appointment reschedule request", ErrWrongState)
+	}
+	query := `UPDATE case_appointments SET reply_status = '', reply_at = NULL WHERE id = ? AND reply_status = ?`
+	if accept {
+		query = `UPDATE case_appointments SET starts_on = reply_starts_on,
+		 starts_at = CASE WHEN reply_starts_at = '' THEN starts_at ELSE reply_starts_at END,
+		 reply_status = '', reply_at = NULL WHERE id = ? AND reply_status = ?`
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if _, err := tx.ExecContext(ctx, query, id, AppointmentReplyReschedule); err != nil {
+			return fmt.Errorf("resolve appointment reschedule: %w", err)
+		}
+		return touchCase(ctx, tx, current.CaseID, s.timestamp())
+	})
+	if err != nil {
+		return Appointment{}, err
+	}
+	return s.getAppointment(ctx, id)
+}
