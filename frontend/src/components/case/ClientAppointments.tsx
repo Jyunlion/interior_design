@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Appointment, AppointmentInput, Case } from '../../api/types.ts'
-import { appointmentDayLabel, appointmentMessage, appointmentTitles, appointmentWhen, upcomingAppointments } from '../../lib/appointments.ts'
+import { appointmentDayLabel, appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText, upcomingAppointments } from '../../lib/appointments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
+import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import ErrorText from '../ErrorText.tsx'
 
 type Editing = { id: number | null; input: AppointmentInput }
@@ -97,6 +98,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
                   today={today}
                   initial={editing.input}
                   submitLabel="儲存"
+                  replyNotice={appointment.reply !== null}
                   onSubmit={save}
                   onCancel={() => setEditing(null)}
                 />
@@ -104,6 +106,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
             ) : (
               <li key={appointment.id} className="group__item appointment">
                 <AppointmentSummary appointment={appointment} today={today} />
+                <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
                 <div className="appointment__actions">
                   {link ? (
                     <a
@@ -146,6 +149,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
           {past.map((appointment) => (
             <li key={appointment.id} className="group__item appointment appointment--past">
               <AppointmentSummary appointment={appointment} today={today} />
+              <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
               <div className="appointment__actions">
                 <button
                   type="button"
@@ -164,7 +168,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
   )
 }
 
-function AppointmentSummary({ appointment, today }: { appointment: AppointmentInput; today: string }) {
+function AppointmentSummary({ appointment, today }: { appointment: Appointment; today: string }) {
   const dayLabel = appointmentDayLabel(appointment.startsOn, today)
   return (
     <>
@@ -177,6 +181,12 @@ function AppointmentSummary({ appointment, today }: { appointment: AppointmentIn
       </div>
       {appointment.place && <span className="muted">地點：{appointment.place}</span>}
       {appointment.note && <span className="muted">備註：{appointment.note}</span>}
+      {appointment.reply && (
+        <p className={`appointment__reply appointment__reply--${appointment.reply.status}`}>
+          業主 {appointment.reply.by} {replyStatusText(appointment.reply)}
+          {appointment.reply.message && <span className="muted">「{appointment.reply.message}」</span>}
+        </p>
+      )}
     </>
   )
 }
@@ -185,11 +195,12 @@ type FormProps = {
   today: string
   initial: AppointmentInput
   submitLabel: string
+  replyNotice?: boolean
   onSubmit: (input: AppointmentInput) => Promise<void>
   onCancel: () => void
 }
 
-function AppointmentForm({ today, initial, submitLabel, onSubmit, onCancel }: FormProps) {
+function AppointmentForm({ today, initial, submitLabel, replyNotice = false, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState(initial)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<AppointmentInput>) => setInput((current) => ({ ...current, ...patch }))
@@ -248,6 +259,7 @@ function AppointmentForm({ today, initial, submitLabel, onSubmit, onCancel }: Fo
           <input className="input" type="time" value={input.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
         </label>
       </div>
+      {replyNotice && <p className="hint">改日期或時間會清掉業主的回覆，記得再傳 LINE 提醒。</p>}
       <label className="field">
         <span>地點（選填，不填就是案場）</span>
         <input className="input" maxLength={200} placeholder="例：冠軍建材台北店" value={input.place} onChange={(e) => set({ place: e.target.value })} />

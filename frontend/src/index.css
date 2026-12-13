@@ -3333,3 +3333,26 @@ html {
   color: var(--ok);
   font-weight: 600;
 }
+
+.onsite__status,
+.appointment__reply {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  font-weight: 600;
+}
+
+.onsite__status--ok,
+.appointment__reply--ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.onsite__status--reschedule,
+.appointment__reply--reschedule {
+  background: var(--tape-soft);
+  color: var(--ink);
+}

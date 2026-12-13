@@ -28,6 +28,7 @@ var frontendInputTypes = map[string]any{
 	"CrewAssignmentInput":        store.CrewAssignmentInput{},
 	"TodoInput":                  store.TodoInput{},
 	"AppointmentInput":           store.AppointmentInput{},
+	"AppointmentReplyInput":      store.AppointmentReplyInput{},
 	"RepairInput":                store.RepairInput{},
 	"MeetingInput":               store.MeetingInput{},
 	"CrewDoneInput":              store.CrewDoneInput{},

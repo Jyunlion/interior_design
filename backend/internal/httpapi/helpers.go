@@ -241,6 +241,14 @@ var messages = map[string]string{
 	"too many pending transfer reports":              "您已回報 3 筆匯款，請等設計師確認後再回報",
 	"transfer report is already handled":             "這筆匯款回報已經處理過了",
 	"client has reported a transfer":                 "業主已回報匯款，請先確認收款或刪除回報後再撤回",
+
+	"appointment reply message is too long":         "想說的話請在 100 字以內",
+	"appointment reply status is invalid":           "請選擇可以到或想改時間",
+	"preferred appointment date must be YYYY-MM-DD": "請選擇想改的日期",
+	"preferred appointment date is in the past":     "想改的日期不能早於今天",
+	"appointment time must be HH:MM":                "時間格式不正確",
+	"appointment is over":                           "這個行程已經過了，請直接和設計師聯絡",
+	"no appointment reschedule request":             "業主沒有請求改時間，或已經處理過了",
 }
 
 func translate(err error, fallback string) string {

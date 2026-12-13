@@ -24,6 +24,8 @@ const (
 	ActivityCrewStatementReply  ActivityKind = "crew_statement_reply"
 	ActivityPunchFixReported    ActivityKind = "punch_fix_reported"
 	ActivityCrewRequest         ActivityKind = "crew_request"
+	ActivityAppointmentOK       ActivityKind = "appointment_ok"
+	ActivityAppointmentChange   ActivityKind = "appointment_reschedule"
 )
 
 type Activity struct {
@@ -36,7 +38,8 @@ type Activity struct {
 	Detail   string       `json:"detail"`
 	SourceID int64        `json:"-"`
 
-	CrewContactID int64 `json:"crewContactId,omitempty"`
+	CrewContactID int64        `json:"crewContactId,omitempty"`
+	Appointment   *Appointment `json:"appointment,omitempty"`
 }
 
 const (
@@ -120,6 +123,14 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          CASE WHEN kr.needed_on = '' THEN '' ELSE to_char(CAST(kr.needed_on AS DATE), 'FMMM/FMDD') || ' 前要' END, kr.id
 		   FROM crew_requests kr JOIN crew_assignments a ON a.id = kr.crew_assignment_id JOIN cases c ON c.id = kr.case_id
 		   WHERE kr.created_at > ? AND kr.status = ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CASE WHEN ap.reply_status = ? THEN CAST(? AS TEXT) ELSE CAST(? AS TEXT) END, c.id, c.name,
+		          CASE WHEN ap.reply_status = ? THEN ap.title || ' ' || to_char(CAST(ap.starts_on AS DATE), 'FMMM/FMDD')
+		               ELSE ap.title || '改到 ' || to_char(CAST(ap.reply_starts_on AS DATE), 'FMMM/FMDD') ||
+		                    CASE WHEN ap.reply_starts_at = '' THEN '' ELSE ' ' || ap.reply_starts_at END END,
+		          ap.reply_by, ap.reply_at, ap.reply_message, ap.id
+		   FROM case_appointments ap JOIN cases c ON c.id = ap.case_id
+		   WHERE ap.reply_at > ? AND ap.reply_status <> '' AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -137,6 +148,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewStatementReply, CrewStatementOK, since,
 		ActivityPunchFixReported, since,
 		ActivityCrewRequest, since, CrewRequestOpen,
+		AppointmentReplyOK, ActivityAppointmentOK, ActivityAppointmentChange, AppointmentReplyOK, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -157,6 +169,21 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate activity: %w", err)
+	}
+	_ = rows.Close()
+	return s.withActivityAppointments(ctx, activities)
+}
+
+func (s *Store) withActivityAppointments(ctx context.Context, activities []Activity) ([]Activity, error) {
+	for i, activity := range activities {
+		if activity.Kind != ActivityAppointmentChange {
+			continue
+		}
+		appointment, err := s.getAppointment(ctx, activity.SourceID)
+		if err != nil {
+			return nil, err
+		}
+		activities[i].Appointment = &appointment
 	}
 	return activities, nil
 }
