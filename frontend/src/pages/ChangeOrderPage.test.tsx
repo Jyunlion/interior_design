@@ -280,4 +280,37 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByRole('region', { name: '業主連結' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '送給業主簽認' })).not.toBeInTheDocument()
   })
+  it('keeps an existing change order out of reach until it has loaded so typing is not overwritten and saving cannot replace its items', async () => {
+    const existing = { ...saved, total: 12000, items: [{ trade: '水電', name: '給水管', unit: '式', quantity: 1, unitPrice: 12000, amount: 12000, brandModel: '', note: '', deduction: false }] }
+    let answerOrder: (() => void) | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/change-orders/9')) {
+          return new Promise<Response>((resolve) => {
+            answerOrder = () => resolve(new Response(JSON.stringify(existing), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+          })
+        }
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('載入中…')).toBeInTheDocument()
+    expect(screen.queryByLabelText('標題')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '儲存' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '送給業主簽認' })).not.toBeInTheDocument()
+
+    await act(async () => answerOrder?.())
+    expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('標題')).toHaveValue('更換給水管')
+    expect(screen.getByRole('button', { name: '儲存' })).toBeInTheDocument()
+  })
 })
