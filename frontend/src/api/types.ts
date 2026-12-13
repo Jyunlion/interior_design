@@ -493,6 +493,7 @@ export type ShareView = {
     careGuides?: CareGuide[]
     money: ShareMoney
     quote?: Quote | null
+    appointments?: ShareAppointment[]
   }
   acceptance?: {
     items: PunchItem[]
@@ -1284,6 +1285,24 @@ export type CrewStatementOpens = {
 
 export type MarkExpensesPaidInput = { ids: number[]; paidOn: string }
 
+export type AppointmentInput = {
+  startsOn: string
+  startsAt: string
+  title: string
+  place: string
+  note: string
+}
+
+export type ShareAppointment = AppointmentInput
+
+export type Appointment = AppointmentInput & {
+  id: number
+  caseId: number
+  caseName: string
+  createdAt: string
+}
+
+export type CaseAppointments = { appointments: Appointment[]; progressToken: string }
 export type CrewRequestStatus = 'open' | 'handled'
 
 export type ShareCrewRequest = {

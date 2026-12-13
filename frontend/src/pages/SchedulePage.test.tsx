@@ -22,7 +22,8 @@ describe('SchedulePage', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         urls.push(String(input))
-        const body = [assignment(1, '水電', '2026-12-10', '2026-12-11'), assignment(2, '泥作', '2026-12-15', '2026-12-15', '林宅')]
+        const visit = { id: 5, caseId: 3, caseName: '陳宅', startsOn: '2026-12-12', startsAt: '10:00', title: '選材', place: '建材行', note: '', createdAt: '' }
+        const body = String(input).includes('/appointments?') ? [visit] : [assignment(1, '水電', '2026-12-10', '2026-12-11'), assignment(2, '泥作', '2026-12-15', '2026-12-15', '林宅')]
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -35,6 +36,9 @@ describe('SchedulePage', () => {
     expect(await screen.findByRole('heading', { name: '今天 12/10（四） 1 組' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '明天 12/11（五） 1 組' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '12/15（二） 1 組' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '12/12（六）' })).toBeInTheDocument()
+    expect(screen.getByText('業主到場：選材')).toBeInTheDocument()
+    expect(screen.getByText('陳宅・12/12（六） 10:00・建材行')).toBeInTheDocument()
     expect(urls[0]).toContain('from=2026-12-10&to=2026-12-23')
     fireEvent.click(screen.getByRole('button', { name: '後兩週 ›' }))
     await vi.waitFor(() => expect(urls.at(-1)).toContain('from=2026-12-24&to=2027-01-06'))

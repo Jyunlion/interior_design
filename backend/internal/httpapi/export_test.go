@@ -31,6 +31,7 @@ func TestExportCaseAsJSONDownload(t *testing.T) {
 	tc.approvedChangeOrder(caseID, "加做書櫃", 1000, 12000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-11"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", Title: "驗收"}, http.StatusCreated, nil)
 
 	response, err := tc.client.Get(fmt.Sprintf("%s/api/cases/%d/export", tc.server.URL, caseID))
 	if err != nil {
@@ -48,7 +49,7 @@ func TestExportCaseAsJSONDownload(t *testing.T) {
 		t.Fatal(err)
 	}
 	if export.Case.ID != caseID || len(export.Quotes) != 1 || len(export.Quotes[0].Items) != 1 || len(export.ChangeOrders) != 1 ||
-		len(export.PunchItems) != 1 || len(export.Schedule) != 1 || export.Case.Summary.ContractTotal != 112000 {
+		len(export.PunchItems) != 1 || len(export.Schedule) != 1 || len(export.Appointments) != 1 || export.Case.Summary.ContractTotal != 112000 {
 		t.Fatalf("export = %+v", export)
 	}
 	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/cases/%d/export", caseID), nil, http.StatusUnauthorized, nil)
