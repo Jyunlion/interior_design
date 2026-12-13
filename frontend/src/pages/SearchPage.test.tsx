@@ -141,4 +141,36 @@ describe('SearchPage', () => {
     expect(within(link).getByText('王大明')).toBeInTheDocument()
     expect(within(link).getByText('林公館・2026-12-03・NT$ 12,000')).toBeInTheDocument()
   })
+
+  it('lists deposits, crew requests, client appointments and measurements and opens the screen that shows them', async () => {
+    const hit = { archived: false, snippet: '', parentId: 0, version: 0, amount: 0 }
+    const found: SearchResults = {
+      terms: ['王公館'],
+      synonyms: [],
+      groups: [
+        { kind: 'deposit', more: false, hits: [{ ...hit, id: 61, caseId: 5, caseName: '王公館', title: '管委會', snippet: '裝修保證金', date: '2026-11-20', status: 'refunded', amount: 30000 }] },
+        { kind: 'crew_request', more: false, hits: [{ ...hit, id: 62, caseId: 5, caseName: '王公館', title: 'PVC 管 20 支', date: '2026-12-13', status: 'open' }] },
+        { kind: 'appointment', more: false, hits: [{ ...hit, id: 63, caseId: 5, caseName: '王公館', title: '選磁磚', date: '2026-12-20', status: 'reschedule' }] },
+        { kind: 'measurement', more: false, hits: [{ ...hit, id: 64, caseId: 5, caseName: '王公館', title: '主臥', snippet: '含衣櫃', date: '', status: '' }] },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(found))))
+    render(
+      <MemoryRouter initialEntries={['/search?q=王公館']}>
+        <SearchPage />
+      </MemoryRouter>,
+    )
+    const deposit = within(await screen.findByRole('region', { name: '押金' })).getByRole('link')
+    expect(deposit).toHaveAttribute('href', '/cases/5?tab=deposits')
+    expect(deposit).toHaveTextContent('王公館・2026-11-20・NT$ 30,000・已退回')
+    const request = within(screen.getByRole('region', { name: '師傅叫料' })).getByRole('link')
+    expect(request).toHaveAttribute('href', '/cases/5?tab=logs')
+    expect(request).toHaveTextContent('王公館・2026-12-13・待處理')
+    const appointment = within(screen.getByRole('region', { name: '業主到場行程' })).getByRole('link')
+    expect(appointment).toHaveAttribute('href', '/cases/5?tab=schedule')
+    expect(appointment).toHaveTextContent('王公館・2026-12-20・業主想改時間')
+    const measurement = within(screen.getByRole('region', { name: '丈量尺寸' })).getByRole('link')
+    expect(measurement).toHaveAttribute('href', '/cases/5/measurements')
+    expect(measurement).toHaveTextContent('主臥含衣櫃王公館')
+  })
 })

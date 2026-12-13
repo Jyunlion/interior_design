@@ -163,4 +163,74 @@ describe('CaseFormPage', () => {
     expect(screen.queryByText('坪數請只填數字，例如 32.5')).not.toBeInTheDocument()
     expect(area).not.toHaveAttribute('aria-invalid')
   })
+
+  it('shows the measured total next to the area and fills it only when tapped', async () => {
+    const saved: { url: string; body: unknown }[] = []
+    const existing = { id: 3, name: '王宅', clientName: '', clientPhone: '', address: '', areaPing: 30, needsPermit: false, permitStage: '', notes: '', warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', summary: {} }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (method !== 'GET') {
+          saved.push({ url, body: JSON.parse(String(init?.body)) })
+        }
+        const json = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.endsWith('/warranty-items')) {
+          return json([])
+        }
+        if (url.endsWith('/measurements')) {
+          return json([
+            { name: '客廳', lengthCm: 600, widthCm: 450, heightCm: 0, note: '' },
+            { name: '主臥', lengthCm: 420, widthCm: 360, heightCm: 0, note: '' },
+          ])
+        }
+        return json(existing)
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('丈量合計 12.7 坪')).toBeInTheDocument()
+    const area = screen.getByRole('textbox', { name: /^坪數/ })
+    expect(area).toHaveValue('30')
+    fireEvent.click(screen.getByRole('button', { name: '帶入坪數' }))
+    expect(area).toHaveValue('12.7')
+    expect(screen.queryByRole('button', { name: '帶入坪數' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    const update = saved.find((call) => call.url === '/api/cases/3')
+    expect(update?.body).toEqual({
+      name: '王宅', clientName: '', clientPhone: '', address: '', areaPing: 12.7, needsPermit: false, permitStage: '', notes: '',
+      warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', finishChangeReason: '',
+    })
+  })
+
+  it('shows no measured total when the case has no measurements', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        const body = url.endsWith('/warranty-items') || url.endsWith('/measurements') ? [] : { id: 3, name: '王宅', areaPing: 0, warrantyStart: '', warrantyMonths: 12, finishOn: '', summary: {} }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByDisplayValue('王宅')).toBeInTheDocument()
+    expect(screen.queryByText(/丈量合計/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '帶入坪數' })).not.toBeInTheDocument()
+  })
 })

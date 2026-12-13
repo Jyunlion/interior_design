@@ -26,6 +26,10 @@ const (
 	SearchQuoteItem     SearchKind = "quote_item"
 	SearchSelection     SearchKind = "selection"
 	SearchExpense       SearchKind = "expense"
+	SearchDeposit       SearchKind = "deposit"
+	SearchCrewRequest   SearchKind = "crew_request"
+	SearchAppointment   SearchKind = "appointment"
+	SearchMeasurement   SearchKind = "measurement"
 )
 
 const (
@@ -146,6 +150,29 @@ var searchSources = []searchSource{
 		body:   `concat_ws(E'\n', e.note, e.trade)`,
 		extra:  `kn.names`,
 		sortAt: `e.spent_on || e.created_at`, amount: `e.amount`,
+	},
+	{
+		kind: SearchDeposit, id: `d.id`, title: `d.payee`, cased: true,
+		from:   `case_deposits d JOIN cases c ON c.id = d.case_id LEFT JOIN ` + crewNamesByPayee + ` kn ON kn.payee = d.payee`,
+		body:   `d.note`,
+		extra:  `kn.names`,
+		sortAt: `d.paid_on || d.created_at`, amount: `d.amount`,
+		status: `CASE WHEN d.refunded_on <> '' THEN 'refunded' ELSE 'held' END`,
+	},
+	{
+		kind: SearchCrewRequest, from: `crew_requests q JOIN cases c ON c.id = q.case_id`, id: `q.id`, cased: true,
+		title:  `concat_ws(' ', q.item, NULLIF(q.quantity, ''))`,
+		body:   `concat_ws(E'\n', q.reply, q.requester)`,
+		sortAt: `q.created_at`, status: `q.status`,
+	},
+	{
+		kind: SearchAppointment, from: `case_appointments a JOIN cases c ON c.id = a.case_id`, id: `a.id`, title: `a.title`, cased: true,
+		body:   `concat_ws(E'\n', a.place, a.note, a.reply_message)`,
+		sortAt: `a.starts_on || 'T' || a.starts_at`, status: `a.reply_status`,
+	},
+	{
+		kind: SearchMeasurement, from: `case_measurements m JOIN cases c ON c.id = m.case_id`, id: `m.id`, title: `m.name`, cased: true,
+		body: `m.note`, sortAt: `''`, order: `case_id DESC, id`,
 	},
 	{
 		kind: SearchCrew, from: `crew_contacts k`, id: `k.id`, title: `k.name`,

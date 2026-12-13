@@ -286,3 +286,86 @@ func TestSearchMatchesCaseClientFieldsForEveryRecord(t *testing.T) {
 		t.Fatalf("case fields alone do not list every record = %s", got)
 	}
 }
+
+func TestSearchFindsCrewRequestsAppointmentsDepositsAndMeasurements(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 13, 2, 0, 0, 0, time.UTC)
+	lin := tc.newCase("林公館")
+	wang := tc.newCase("王公館")
+	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "王大明", Trades: []string{"水電"}, Aliases: []string{"阿明"}}, http.StatusCreated, nil)
+
+	crewLink := tc.crewLink(lin, "水電")
+	tc.anonymous().do(http.MethodPost, "/api/share/"+crewLink+"/crew-requests", map[string]any{"name": "阿明", "item": "PVC 管 4 分", "quantity": "20 支"}, http.StatusCreated, nil)
+	var requests []store.CrewRequest
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/crew-requests", lin), nil, http.StatusOK, &requests)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", requests[0].ID), map[string]string{"reply": "明天早上送到工地"}, http.StatusOK, nil)
+
+	var appointment store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", lin), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "14:00", Title: "選磁磚", Place: "冠軍建材台北店", Note: "帶平面圖"}, http.StatusCreated, &appointment)
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", lin), nil, http.StatusOK, &progress)
+	tc.anonymous().do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", progress.Token, appointment.ID),
+		store.AppointmentReplyInput{Name: "林小姐", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-21", Message: "週日比較方便"}, http.StatusOK, nil)
+
+	deposit := tc.addDeposit(wang, map[string]any{"payee": "管委會", "amount": 30000, "paidOn": "2026-11-20", "note": "裝修保證金"})
+	tc.addDeposit(wang, map[string]any{"payee": "阿明", "amount": 5000, "paidOn": "2026-11-22"})
+	tc.do(http.MethodPost, fmt.Sprintf("/api/deposits/%d/refund", deposit.ID), map[string]any{"refundedOn": "2026-12-01", "refundedAmount": 30000}, http.StatusOK, nil)
+
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", wang), map[string]any{"items": []map[string]any{
+		{"name": "主臥", "lengthCm": 420, "widthCm": 360, "note": "含衣櫃"},
+		{"name": "客廳", "lengthCm": 600, "widthCm": 450, "note": "窗邊有樑"},
+	}}, http.StatusOK, nil)
+
+	results := tc.search("PVC")
+	if got := searchSummary(results); got != "crew_request:林公館:PVC 管 4 分 20 支" {
+		t.Fatalf("crew request = %s", got)
+	}
+	hit := results.Groups[0].Hits[0]
+	if hit.ID != requests[0].ID || hit.CaseID != lin || hit.Status != string(store.CrewRequestHandled) || hit.Snippet != "明天早上送到工地" || hit.Date != "2026-12-13" {
+		t.Fatalf("crew request hit = %+v", hit)
+	}
+	if got := searchSummary(tc.search("送到工地")); got != "crew_request:林公館:PVC 管 4 分 20 支" {
+		t.Fatalf("crew request reply = %s", got)
+	}
+
+	results = tc.search("瓷磚")
+	if got := searchSummary(results); got != "appointment:林公館:選磁磚" {
+		t.Fatalf("appointment by synonym = %s", got)
+	}
+	hit = results.Groups[0].Hits[0]
+	if hit.ID != appointment.ID || hit.Date != "2026-12-20" || hit.Status != string(store.AppointmentReplyReschedule) {
+		t.Fatalf("appointment hit = %+v", hit)
+	}
+	if got := searchSummary(tc.search("冠軍建材")); got != "appointment:林公館:選磁磚" {
+		t.Fatalf("appointment place = %s", got)
+	}
+	if got := searchSummary(tc.search("林公館 週日")); got != "appointment:林公館:選磁磚" {
+		t.Fatalf("appointment reply message with case name = %s", got)
+	}
+
+	results = tc.search("保證金")
+	if got := searchSummary(results); got != "deposit:王公館:管委會" {
+		t.Fatalf("deposit note = %s", got)
+	}
+	hit = results.Groups[0].Hits[0]
+	if hit.ID != deposit.ID || hit.Amount != 30000 || hit.Date != "2026-11-20" || hit.Status != "refunded" {
+		t.Fatalf("deposit hit = %+v", hit)
+	}
+	if got := searchSummary(tc.search("王大明")); got != "deposit:王公館:阿明 | crew::王大明" {
+		t.Fatalf("deposit payee alias = %s", got)
+	}
+
+	results = tc.search("王公館 衣櫃")
+	if got := searchSummary(results); got != "measurement:王公館:主臥" || results.Groups[0].Hits[0].Snippet != "含衣櫃" || results.Groups[0].Hits[0].Date != "" {
+		t.Fatalf("measurement = %s %+v", got, results.Groups)
+	}
+	if got := searchSummary(tc.search("客廳")); got != "measurement:王公館:客廳" {
+		t.Fatalf("measurement name = %s", got)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", wang), nil, http.StatusOK, nil)
+	results = tc.search("窗邊")
+	if len(results.Groups) != 1 || !results.Groups[0].Hits[0].Archived {
+		t.Fatalf("archived measurements stay searchable and flagged: %+v", results)
+	}
+}
