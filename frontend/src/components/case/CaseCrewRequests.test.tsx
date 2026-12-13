@@ -40,6 +40,7 @@ describe('CaseCrewRequests', () => {
   function stubApi(handled: (body: string) => CrewRequest, link: () => Promise<Response> = () => json({ token: 'crewtoken' })) {
     const calls: { url: string; body?: string }[] = []
     let current = [open, done]
+    let handledRequest: CrewRequest | null = null
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -47,11 +48,18 @@ describe('CaseCrewRequests', () => {
         const body = init?.body ? String(init.body) : undefined
         calls.push({ url, body })
         if (url.endsWith('/crew-requests/4/handle')) {
-          current = [handled(body ?? ''), done]
-          return json(current[0])
+          handledRequest = handled(body ?? '')
+          current = [handledRequest, done]
+          return json(handledRequest)
         }
         if (url.endsWith('/schedule/9/link')) {
           return link()
+        }
+        const sent = url.match(/\/crew-requests\/(\d+)\/line-sent$/)
+        if (sent) {
+          const id = Number(sent[1])
+          const base = id === 4 && handledRequest ? handledRequest : current.find((request) => request.id === id)
+          return json({ ...base, lineSentAt: '2026-12-13T05:30:00Z' })
         }
         return json(current)
       }),
@@ -134,5 +142,43 @@ describe('CaseCrewRequests', () => {
     fireEvent.click(ack)
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('我收到了，處理好再跟您說')
+  })
+
+  it('shows the request as handled while the LINE confirmation is open and records the LINE send', async () => {
+    const calls = stubApi(() => ({ ...open, status: 'handled', reply: '明天早上送到' }))
+    render(<CaseCrewRequests caseId={7} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '已處理' }))
+    fireEvent.click(screen.getByRole('button', { name: '標記已處理' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    const item = line.closest('li') as HTMLElement
+    expect(within(item).getByText('已處理')).toBeInTheDocument()
+    expect(within(item).queryByText('待處理')).not.toBeInTheDocument()
+    expect(within(item).queryByText(/已傳 LINE/)).not.toBeInTheDocument()
+
+    fireEvent.click(line)
+    expect(await within(item).findByText('✓ 已傳 LINE 12/13')).toBeInTheDocument()
+    expect(calls.filter((call) => call.url.endsWith('/crew-requests/4/line-sent'))).toHaveLength(1)
+    expect(screen.getByText('已標記處理，傳 LINE 告訴師傅')).toBeInTheDocument()
+  })
+
+  it('records a LINE reply to a handled request and shows when it was sent', async () => {
+    const calls = stubApi(() => open)
+    render(<CaseCrewRequests caseId={7} />)
+
+    fireEvent.click(await screen.findByText('已處理 1 項'))
+    const item = screen.getByText('需要先清場').closest('li') as HTMLElement
+    expect(within(item).queryByText(/已傳 LINE/)).not.toBeInTheDocument()
+    fireEvent.click(within(item).getByRole('button', { name: 'LINE 回覆師傅' }))
+    fireEvent.click(await within(item).findByRole('link', { name: '傳到 LINE' }))
+    expect(await within(item).findByText('✓ 已傳 LINE 12/13')).toBeInTheDocument()
+    expect(calls.some((call) => call.url.endsWith('/crew-requests/3/line-sent'))).toBe(true)
+  })
+
+  it('shows an earlier LINE send on a listed request', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => json([open, { ...done, lineSentAt: '2026-12-11T15:30:00Z' }])))
+    render(<CaseCrewRequests caseId={7} />)
+
+    expect(await screen.findByText('✓ 已傳 LINE 12/11')).toBeInTheDocument()
   })
 })

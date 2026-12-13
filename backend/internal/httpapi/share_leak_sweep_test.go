@@ -52,7 +52,7 @@ const (
 var commonDeniedKeys = []string{
 	"unitCost", "targetMarginPercent", "areaCheck", "margins", "margin", "uncostedCrews",
 	"expenses", "expenseTotal", "expenseId", "expenseIds", "unpaidExpenses",
-	"lastRemindedAt", "remindCount",
+	"lastRemindedAt", "remindCount", "lineSentAt",
 	"notes", "clientPhone", "crewPhone",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
 	"bankName", "bankAccount", "accountName",
@@ -90,7 +90,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryCrewARequest, canaryCrewBRequest, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote,
 		},
-		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "areaCheck"},
+		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck"},
 		noTokenKeys: true,
 	},
 }
@@ -196,7 +196,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewB.ID), nil, http.StatusOK, &linkB)
 	seed.link(store.ShareCrew, linkA.Token)
 	seed.tokens[linkB.Token] = store.ShareCrew
-	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/crew-requests", map[string]any{"name": "甲師傅", "item": value(canaryCrewARequest), "quantity": "3 支"}, http.StatusCreated, nil)
+	var crewAView shareView
+	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/crew-requests", map[string]any{"name": "甲師傅", "item": value(canaryCrewARequest), "quantity": "3 支"}, http.StatusCreated, &crewAView)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/line-sent", crewAView.Crew.Requests[0].ID), nil, http.StatusOK, nil)
 	var crewBPhoto store.Photo
 	client.uploadPhotoTo("/api/share/"+linkB.Token+"/crew-request-photos", http.StatusCreated, &crewBPhoto)
 	seed.crewBPhoto = crewBPhoto.ID

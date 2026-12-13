@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewRequest } from '../api/types.ts'
-import { composeItem, crewRequestReply, neededChoices, neededLabel, openCount, requestSummary } from './crewRequests.ts'
+import { composeItem, crewRequestReply, lineSentLabel, neededChoices, neededLabel, openCount, requestSummary } from './crewRequests.ts'
 
 const request: CrewRequest = {
   id: 1,
@@ -45,5 +45,13 @@ describe('crewRequests', () => {
     )
     expect(crewRequestReply({ ...request, status: 'handled', crewName: '大興水電行' })).toContain('大興水電行您好，')
     expect(crewRequestReply({ ...request, status: 'handled', crewName: '' })).toContain('阿明師傅您好，您要的「材料不夠：PVC 管（20 支）」已經處理好了。')
+  })
+})
+
+describe('lineSentLabel', () => {
+  it('shows the Taipei day of the LINE send, or nothing before one', () => {
+    expect(lineSentLabel(null)).toBe('')
+    expect(lineSentLabel(undefined)).toBe('')
+    expect(lineSentLabel('2026-12-13T16:30:00Z')).toBe('✓ 已傳 LINE 12/14')
   })
 })

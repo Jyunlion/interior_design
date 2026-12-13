@@ -1,4 +1,5 @@
 import type { CrewRequest, ShareCrewRequest } from '../api/types.ts'
+import { formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { addDays, formatDay } from './schedule.ts'
 
@@ -46,4 +47,12 @@ export function crewRequestReply(request: CrewRequest): string {
   }
   const answer = request.reply ? `：${request.reply}` : '已經處理好了'
   return `${greeting}，${asked}${answer}。有問題再跟我說，謝謝！連結裡也看得到：`
+}
+
+export function lineSentLabel(lineSentAt: string | null | undefined): string {
+  if (!lineSentAt) {
+    return ''
+  }
+  const [day] = formatShortDateTime(lineSentAt).split(' ')
+  return `✓ 已傳 LINE ${day}`
 }

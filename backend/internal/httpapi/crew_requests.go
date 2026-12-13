@@ -23,9 +23,10 @@ type shareCrewRequest struct {
 
 func (a *api) registerCrewRequests(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases/{id}/crew-requests":   a.listCrewRequests,
-		"POST /api/crew-requests/{id}/handle": a.handleCrewRequest,
-		"POST /api/crew-requests/{id}/reopen": a.reopenCrewRequest,
+		"GET /api/cases/{id}/crew-requests":      a.listCrewRequests,
+		"POST /api/crew-requests/{id}/handle":    a.handleCrewRequest,
+		"POST /api/crew-requests/{id}/reopen":    a.reopenCrewRequest,
+		"POST /api/crew-requests/{id}/line-sent": a.recordCrewRequestLineSent,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -116,4 +117,13 @@ func (a *api) submitCrewRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	view, err := a.buildShareView(r.Context(), link)
 	respond(w, http.StatusCreated, view, err)
+}
+
+func (a *api) recordCrewRequestLineSent(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	request, err := a.store.RecordCrewRequestLineSent(r.Context(), id)
+	respond(w, http.StatusOK, request, err)
 }

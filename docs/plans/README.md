@@ -61,3 +61,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [deposit-expense-transfer-batch](2026-12-13-deposit-expense-transfer-batch.md) | 押金被扣一鍵記成支出；結算單分到多期的匯款回報一次確認收款 | 自主開發 #211 |
 | [designer-site-polish](2026-12-13-designer-site-polish.md) | 帶入丈量可選牆面坪數、項目庫加入清掉空白項、請款逾期直達帳務、明天業主可撥打 | 自主開發 #210 |
 | [crew-request-line-reply](2026-12-13-crew-request-line-reply.md) | 叫料標記已處理後馬上「傳到 LINE」帶入回覆；處理前改為次要「先回覆收到」 | 自主開發 #209 |
+| [case-card-deep-links](2026-12-13-case-card-deep-links.md) | 首頁案件卡各提醒直達對應分頁（優先順序表）；叫料回覆傳 LINE 後標示「已傳 LINE M/D」 | 自主開發 #217 |
