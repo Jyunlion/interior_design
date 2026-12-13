@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import { quotePath } from '../../lib/quoteLinks.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 
@@ -22,7 +23,7 @@ const actions: Record<ClientTodoKind, string> = {
 function clientTodoPath(caseId: number, todo: CaseClientTodo): string {
   switch (todo.kind) {
     case 'quote':
-      return `/quotes/${todo.targetId}`
+      return quotePath(todo.targetId, caseId)
     case 'change_order':
       return `/change-orders/${todo.targetId}`
     case 'payment':

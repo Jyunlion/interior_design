@@ -53,3 +53,11 @@ export function prefetchCasePage(caseId: number, view: CaseTabState): void {
     tabRequests(caseId, view)
   })
 }
+
+export function prefetchQuoteCase(caseId: number): void {
+  prefetch(() => {
+    api.getCase(caseId)
+    api.listMeasurements(caseId)
+    api.listLinkOpens(caseId)
+  })
+}

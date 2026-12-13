@@ -38,3 +38,47 @@ test('editing a case on a slow network keeps its warranty lines', async ({ page 
   expect(items).toEqual([expect.objectContaining({ trade: '防水', months: 60 })])
   expect(failures).toEqual([])
 })
+
+test('a quote opened from its case loads the case alongside the quote, and a wrong hint is ignored', async ({ page }) => {
+  await logIn(page)
+  const caseName = `E2E 報價預載 ${uniqueSuffix()}`
+  const created = await page.request.post('/api/cases', { data: { name: caseName, clientName: '陳先生' } })
+  expect(created.ok()).toBe(true)
+  const caseId = ((await created.json()) as { id: number }).id
+  const quoteResponse = await page.request.post(`/api/cases/${caseId}/quotes`, { data: {} })
+  expect(quoteResponse.ok()).toBe(true)
+  const quoteId = ((await quoteResponse.json()) as { id: number }).id
+
+  await page.goto(`/cases/${caseId}?tab=quotes`)
+  const quoteLink = page.locator(`a[href="/quotes/${quoteId}?case=${caseId}"]`).first()
+  await expect(quoteLink).toBeVisible()
+
+  let releaseQuote: () => void = () => undefined
+  const quoteHeld = new Promise<void>((release) => {
+    releaseQuote = release
+  })
+  const requestedWhileHeld: string[] = []
+  let holding = true
+  page.on('request', (request) => {
+    if (holding && request.method() === 'GET' && request.url().includes('/api/')) {
+      requestedWhileHeld.push(new URL(request.url()).pathname)
+    }
+  })
+  await page.route(`**/api/quotes/${quoteId}`, async (route) => {
+    if (route.request().method() === 'GET') {
+      await quoteHeld
+    }
+    await route.continue()
+  })
+
+  await page.goto(`/quotes/${quoteId}?case=${caseId}`)
+  await expect.poll(() => requestedWhileHeld).toEqual(expect.arrayContaining([`/api/quotes/${quoteId}`, `/api/cases/${caseId}`, `/api/cases/${caseId}/measurements`]))
+  holding = false
+  releaseQuote()
+  await expect(page.getByText(`${caseName}，點項目即可修改`)).toBeVisible()
+  await page.unroute(`**/api/quotes/${quoteId}`)
+
+  await page.goto(`/quotes/${quoteId}?case=${caseId + 100000}`)
+  await expect(page.getByText(`${caseName}，點項目即可修改`)).toBeVisible()
+  await expect(page.getByRole('link', { name: '返回' })).toHaveAttribute('href', `/cases/${caseId}?tab=quotes`)
+})
