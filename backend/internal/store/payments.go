@@ -50,6 +50,9 @@ type PaymentMilestone struct {
 	DismissedReport *DismissedTransferReport `json:"dismissedReport,omitempty"`
 
 	DeletedPayments []DeletedPayment `json:"deletedPayments,omitempty"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
+	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
 type MilestonePayment struct {
@@ -92,7 +95,7 @@ type RetentionInput struct {
 	RetentionMonths int `json:"retentionMonths"`
 }
 
-const milestoneColumns = `m.id, m.case_id, m.position, m.name, m.amount, m.requested_at, m.paid_at, m.paid_amount, m.receipt_no, m.paid_recorded_at, m.retention_months, c.accepted_at, m.kind, m.request_withdrawn_at, m.waived_amount`
+const milestoneColumns = `m.id, m.case_id, m.position, m.name, m.amount, m.requested_at, m.paid_at, m.paid_amount, m.receipt_no, m.paid_recorded_at, m.retention_months, c.accepted_at, m.kind, m.request_withdrawn_at, m.waived_amount, m.last_reminded_at, m.remind_count`
 
 const milestoneFrom = ` FROM payment_milestones m JOIN cases c ON c.id = m.case_id`
 
@@ -175,9 +178,10 @@ func (s *Store) listMilestonesIn(ctx context.Context, scope caseScope, kind Mile
 
 func scanMilestone(row interface{ Scan(...any) error }, now time.Time) (PaymentMilestone, error) {
 	var milestone PaymentMilestone
-	var requestedAt, paidAt, paidRecordedAt, acceptedAt, withdrawnAt sql.NullString
+	var requestedAt, paidAt, paidRecordedAt, acceptedAt, withdrawnAt, remindedAt sql.NullString
 	err := row.Scan(&milestone.ID, &milestone.CaseID, &milestone.Position, &milestone.Name, &milestone.Amount,
-		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo, &paidRecordedAt, &milestone.RetentionMonths, &acceptedAt, &milestone.Kind, &withdrawnAt, &milestone.WaivedAmount)
+		&requestedAt, &paidAt, &milestone.PaidAmount, &milestone.ReceiptNo, &paidRecordedAt, &milestone.RetentionMonths, &acceptedAt, &milestone.Kind, &withdrawnAt, &milestone.WaivedAmount,
+		&remindedAt, &milestone.RemindCount)
 	if err != nil {
 		return PaymentMilestone{}, notFoundIfNoRows(err)
 	}
@@ -185,6 +189,7 @@ func scanMilestone(row interface{ Scan(...any) error }, now time.Time) (PaymentM
 	milestone.PaidAt = parseTime(paidAt)
 	milestone.PaidRecordedAt = parseTime(paidRecordedAt)
 	milestone.WithdrawnAt = parseTime(withdrawnAt)
+	milestone.LastRemindedAt = parseTime(remindedAt)
 	milestone.Status = domain.StatusOfMilestone(milestone.RequestedAt, milestone.PaidAt, milestone.PaidAmount, now)
 	milestone.Payments = []MilestonePayment{}
 	milestone.TransferReports = []TransferReport{}
@@ -415,7 +420,7 @@ func (s *Store) WithdrawPaymentRequest(ctx context.Context, id int64) (PaymentMi
 		}
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE payment_milestones SET requested_at = NULL, request_withdrawn_at = ? WHERE id = ?`, now, id); err != nil {
+			`UPDATE payment_milestones SET requested_at = NULL, request_withdrawn_at = ?, last_reminded_at = NULL, remind_count = 0 WHERE id = ?`, now, id); err != nil {
 			return fmt.Errorf("withdraw payment request: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx,

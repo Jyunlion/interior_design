@@ -122,6 +122,7 @@ func seedEveryBackupTable(tc *testClient) {
 	screenshot := transferInput(5000, tc.clock.In(domain.Taipei).Format(time.DateOnly), "")
 	screenshot.PhotoIDs = []int64{uploadedPhotoID(client, "/api/share/"+second.ShareToken+"/transfer-photos")}
 	client.do(http.MethodPost, transferPath, screenshot, http.StatusCreated, nil)
+	tc.remindPayment(second.ID, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 30000}, http.StatusCreated, nil)
 
 	var crewView shareView
@@ -197,6 +198,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["payment_transfer_reports"], "photo_id") || !anyRowHas(t, tables["photos"], "transfer_milestone_id") {
 		t.Fatal("seed data must include a transfer report with a screenshot")
+	}
+	if !anyRowHas(t, tables["payment_milestones"], "last_reminded_at") {
+		t.Fatal("seed data must include a payment reminder")
 	}
 	for _, excluded := range store.BackupExcludedTables() {
 		if _, ok := tables[excluded]; ok {

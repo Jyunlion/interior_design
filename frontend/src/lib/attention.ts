@@ -13,8 +13,12 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     const overdue = summary.overdueClientTodos ? `，${summary.overdueClientTodos} 項逾期` : ''
     flags.push({ label: `等業主 ${summary.clientTodos} 項${overdue}`, tone: summary.overdueClientTodos ? 'danger' : 'info' })
   }
-  if (summary.overduePaymentsCount > 0) {
-    flags.push({ label: `逾期未付 ${summary.overduePaymentsCount} 筆`, tone: 'danger' })
+  if (summary.paymentOverdueDays) {
+    const count = (summary.paymentOverdueCount ?? 0) > 1 ? `（${summary.paymentOverdueCount} 筆）` : ''
+    flags.push({ label: `請款逾期 ${summary.paymentOverdueDays} 天${count}`, tone: 'danger' })
+  }
+  if (summary.overdueTransferReported) {
+    flags.push({ label: '業主已回報匯款，待確認', tone: 'attention' })
   }
   if (summary.retentionDue) {
     flags.push({ label: summary.retentionDue > 1 ? `保留款可以請款了（${summary.retentionDue} 筆）` : '保留款可以請款了', tone: 'attention' })

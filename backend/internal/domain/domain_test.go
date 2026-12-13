@@ -132,3 +132,21 @@ func TestStatusOfMilestoneWithPartialPayment(t *testing.T) {
 		})
 	}
 }
+
+func TestPaymentDaysOverdueCountsTaipeiDaysPastDueDate(t *testing.T) {
+	requested := time.Date(2026, 12, 10, 17, 30, 0, 0, time.UTC)
+	cases := []struct {
+		now  time.Time
+		want int
+	}{
+		{time.Date(2026, 12, 18, 15, 59, 0, 0, time.UTC), 0},
+		{time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC), 1},
+		{time.Date(2026, 12, 25, 3, 0, 0, 0, time.UTC), 7},
+		{time.Date(2026, 12, 11, 3, 0, 0, 0, time.UTC), 0},
+	}
+	for _, tc := range cases {
+		if got := PaymentDaysOverdue(requested, tc.now); got != tc.want {
+			t.Fatalf("days overdue at %s = %d, want %d", tc.now, got, tc.want)
+		}
+	}
+}

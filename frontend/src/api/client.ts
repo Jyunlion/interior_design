@@ -229,6 +229,7 @@ export const api = {
     request<Measurement[]>('PUT', `/cases/${caseId}/measurements`, { items: items.map(measurementInput) }),
   requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),
   withdrawPaymentRequest: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/withdraw`),
+  recordPaymentReminder: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/reminded`),
   markPaid: (id: number, input: PaymentInput) => request<PaymentMilestone>('POST', `/payments/${id}/paid`, paymentInput(input)),
   waiveShortfall: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/waive-shortfall`),
   recordTransferReport: (id: number, input: PaymentInput) =>

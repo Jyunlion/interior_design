@@ -69,6 +69,10 @@ type CaseSummary struct {
 	DepositsOutstanding  int64   `json:"depositsOutstanding,omitempty"`
 	OverdueDeposits      int     `json:"overdueDeposits,omitempty"`
 	OpenCrewRequests     int     `json:"openCrewRequests,omitempty"`
+
+	PaymentOverdueDays      int `json:"paymentOverdueDays,omitempty"`
+	PaymentOverdueCount     int `json:"paymentOverdueCount,omitempty"`
+	OverdueTransferReported int `json:"overdueTransferReported,omitempty"`
 }
 
 type CaseWithSummary struct {
@@ -315,6 +319,9 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 	if result, err = s.withRetentionDue(ctx, result, now); err != nil {
 		return nil, err
 	}
+	if result, err = s.withOverduePayments(ctx, result, now); err != nil {
+		return nil, err
+	}
 	return s.withBillingReady(ctx, result)
 }
 
@@ -329,6 +336,30 @@ func (s *Store) withRetentionDue(ctx context.Context, cases []CaseWithSummary, n
 	}
 	for i := range cases {
 		cases[i].Summary.RetentionDue = counts[cases[i].ID]
+	}
+	return cases, nil
+}
+
+func (s *Store) withOverduePayments(ctx context.Context, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {
+	receivables, err := s.listReceivables(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	summaries := map[int64]*CaseSummary{}
+	for i := range cases {
+		summaries[cases[i].ID] = &cases[i].Summary
+	}
+	for _, r := range receivables {
+		summary := summaries[r.CaseID]
+		if summary == nil || r.DaysOverdue == 0 {
+			continue
+		}
+		if r.TransferReported {
+			summary.OverdueTransferReported++
+			continue
+		}
+		summary.PaymentOverdueCount++
+		summary.PaymentOverdueDays = max(summary.PaymentOverdueDays, r.DaysOverdue)
 	}
 	return cases, nil
 }

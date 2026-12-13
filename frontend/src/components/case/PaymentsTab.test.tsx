@@ -511,6 +511,16 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.queryByRole('button', { name: '撤回請款' })).toBeNull()
   })
 
+  it('shows when an overdue milestone was last reminded', async () => {
+    const overdue: PaymentMilestone = {
+      ...base, status: 'overdue', requestedAt: '2026-12-01T00:00:00Z', dueOn: '2026-12-08', shareToken: 'tok', lastRemindedAt: '2026-12-10T01:05:00Z', remindCount: 2,
+    }
+    stubMilestones([overdue], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('上次提醒 12/10 09:05，共 2 次')).toBeInTheDocument()
+  })
+
   it('does not offer withdrawal once a payment is recorded', async () => {
     const paid: PaymentMilestone = { ...base, status: 'paid', requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-02T00:00:00Z', paidAmount: 30000, shareToken: 'tok' }
     stubMilestones([paid], () => null)

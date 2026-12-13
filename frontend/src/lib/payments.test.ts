@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { PaymentMilestone } from '../api/types.ts'
-import { dismissedReportBrief, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
+import type { PaymentMilestone, Receivable } from '../api/types.ts'
+import { dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -189,5 +189,64 @@ describe('paymentDeleteEffects', () => {
     expect(paymentDeleteEffects({ amount: 100000, paidAmount: 110000 }, { amount: 10000 })[0]).toContain('這期仍然收清')
     expect(paymentDeleteEffects({ amount: 100000, paidAmount: 99000, waivedAmount: 1000 }, { amount: 99000 })).toContain('原本的折讓 NT$ 1,000 會一併取消')
     expect(paymentDeleteEffects({ amount: 100000, paidAmount: 40000 }, { amount: 40000 }).join()).not.toContain('折讓')
+  })
+})
+
+describe('overdue payment nudges', () => {
+  const overdue: Receivable = {
+    milestoneId: 7,
+    caseId: 3,
+    caseName: '信義林宅',
+    clientName: '林小姐',
+    name: '第 2 期',
+    amount: 120000,
+    paidAmount: 0,
+    requestedAt: '2026-12-01T02:00:00Z',
+    daysOutstanding: 12,
+    status: 'overdue',
+    dueOn: '2026-12-08',
+    daysOverdue: 5,
+    remindCount: 0,
+    lastRemindedAt: null,
+    shareToken: 'tok123',
+  }
+  const studio = { bankName: '台灣銀行 004', bankAccount: '123-456-789', accountName: '木與光設計' }
+
+  it('writes a gentle first reminder with amount, due date, bank account and link', () => {
+    const text = overdueNudgeMessage(overdue, studio)
+    expect(text).toContain('林小姐您好，打擾了～「信義林宅」第 2 期款 NT$ 120,000，原訂付款期限 12/8（二）')
+    expect(text).toContain('如果已經匯款，請忽略這則訊息')
+    expect(text).toContain('\n匯款帳號：台灣銀行 004 123-456-789（戶名 木與光設計）')
+    expect(text.endsWith(`付款明細請看連結：\n${window.location.origin}/s/tok123`)).toBe(true)
+    expect(text).not.toContain('超過')
+  })
+
+  it('thanks for the partial payment and asks only for the shortfall', () => {
+    const text = overdueNudgeMessage({ ...overdue, amount: 40000, paidAmount: 80000 }, null)
+    expect(text).toContain('已收到 NT$ 80,000，謝謝您！本期尚差 NT$ 40,000')
+    expect(text).not.toContain('匯款帳號')
+  })
+
+  it('is firmer but still polite once reminded before', () => {
+    const text = overdueNudgeMessage({ ...overdue, remindCount: 1, paidAmount: 30000, amount: 90000 }, { ...studio, accountName: '' })
+    expect(text).toContain('再跟您確認一下「信義林宅」第 2 期款（已收 NT$ 30,000）尚待付款 NT$ 90,000，原訂付款期限 12/8（二），目前已超過 5 天')
+    expect(text).toContain('謝謝您')
+    expect(text).toContain('\n匯款帳號：台灣銀行 004 123-456-789\n')
+  })
+
+  it('describes overdue days and the last reminder', () => {
+    expect(overdueDaysText(overdue)).toBe('原訂 12/8（二）付款，逾期 5 天')
+    expect(remindedText(overdue)).toBe('還沒傳過催款訊息')
+    expect(remindedText({ lastRemindedAt: '2026-12-10T01:05:00Z', remindCount: 1 })).toBe('上次提醒 12/10 09:05')
+    expect(remindedText({ lastRemindedAt: '2026-12-10T01:05:00Z', remindCount: 3 })).toBe('上次提醒 12/10 09:05，共 3 次')
+  })
+
+  it('lists only receivables past their due date, longest overdue first', () => {
+    const list = overduePayments([
+      { ...overdue, milestoneId: 1, daysOverdue: 0 },
+      { ...overdue, milestoneId: 2, daysOverdue: 2 },
+      { ...overdue, milestoneId: 3, daysOverdue: 9 },
+    ])
+    expect(list.map((r) => r.milestoneId)).toEqual([3, 2])
   })
 })
