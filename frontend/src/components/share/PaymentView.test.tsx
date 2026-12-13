@@ -41,6 +41,25 @@ describe('PaymentView', () => {
     expect(screen.getByRole('status')).toHaveTextContent('設計師尚未確認您 12/9 回報的 NT$ 30,000：金額不符。如已匯款，請按「重新回報」並附上轉帳截圖')
   })
 
+  it('lists change-order deltas absorbed by this milestone in the same wording as the progress link', () => {
+    const adjustments = [
+      { changeOrderId: 11, changeOrderNumber: 1, changeOrderTitle: '取消天花板', amount: -4000 },
+      { changeOrderId: 11, changeOrderNumber: 1, changeOrderTitle: '取消天花板', amount: -2900 },
+      { changeOrderId: 12, changeOrderNumber: 2, changeOrderTitle: '加做書櫃', amount: 12000 },
+      { changeOrderId: 13, changeOrderNumber: 3, changeOrderTitle: '改燈具', amount: 0 },
+    ]
+    render(<PaymentView payment={{ ...requested, adjustments }} caseInfo={caseInfo} />)
+    const list = screen.getByRole('list', { name: '本期含的變更單' })
+    expect(list).toHaveTextContent('含變更單 #1 減 NT$ 6,900')
+    expect(list).toHaveTextContent('含變更單 #2 加 NT$ 12,000')
+    expect(list).not.toHaveTextContent('#3')
+  })
+
+  it('shows no change-order list without adjustments', () => {
+    render(<PaymentView payment={requested} caseInfo={caseInfo} />)
+    expect(screen.queryByRole('list', { name: '本期含的變更單' })).toBeNull()
+  })
+
   it('asks the client to pay by the due date', () => {
     render(<PaymentView payment={requested} caseInfo={caseInfo} />)
     expect(screen.getByText('請於 12/18（五）前付款')).toBeTruthy()
