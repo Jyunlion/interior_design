@@ -77,6 +77,8 @@ export function reportedTransferTotal(milestone: Pick<PaymentMilestone, 'transfe
   return (milestone.transferReports ?? []).reduce((sum, report) => sum + report.amount, 0)
 }
 
+export const transferReportedLabel = '已回報匯款・等待設計師確認'
+
 export function transferPendingText(amount: number | undefined): string {
   return amount ? `已回報匯款 ${formatMoney(amount)}，等待設計師確認` : '已回報匯款，等待設計師確認'
 }

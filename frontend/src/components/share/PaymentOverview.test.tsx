@@ -157,11 +157,27 @@ describe('PaymentOverview', () => {
     }
     render(<PaymentOverview money={reported} />)
     const construction = screen.getByRole('region', { name: '工程款' })
-    expect(within(construction).getByText(`已回報匯款 ${formatMoney(34920)}，等待設計師確認`)).toHaveClass('muted')
+    expect(within(construction).getByText('已回報匯款・等待設計師確認')).toHaveClass('badge--received')
+    expect(within(construction).getByText(`回報金額 ${formatMoney(34920)}`)).toHaveClass('muted')
+    expect(within(construction).queryByText('待付款')).not.toBeInTheDocument()
+    expect(within(construction).queryByText('已逾期')).not.toBeInTheDocument()
     expect(within(construction).queryByText(/付款期限/)).not.toBeInTheDocument()
     const due = screen.getByRole('region', { name: '這次要付' })
     expect(within(due).getByText('目前沒有待付款')).toBeInTheDocument()
-    expect(within(due).getByText(`已回報匯款 ${formatMoney(34920)}，等待設計師確認`)).toBeInTheDocument()
+    expect(within(due).getByText('已回報匯款・等待設計師確認')).toBeInTheDocument()
+    expect(within(due).getByRole('link')).toHaveAttribute('href', '/s/pay')
+  })
+
+  it('shows only the amount and deadline when 待您處理 already lists the milestone', () => {
+    render(<PaymentOverview money={money} today="2026-12-10" listedTokens={new Set(['pay-overdue', 'pay-requested'])} />)
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(340000))
+    expect(within(due).getByText('請在 2026/12/8 前付款')).toBeInTheDocument()
+    expect(within(due).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(due).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(due).getByText('設計費')).toBeInTheDocument()
+    const construction = screen.getByRole('region', { name: '工程款' })
+    expect(within(construction).getByRole('link', { name: /完成 1\/3/ })).toHaveAttribute('href', '/s/pay-overdue')
   })
 
   it('keeps asking for what a partial transfer report leaves unpaid', () => {
