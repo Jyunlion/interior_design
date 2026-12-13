@@ -5,6 +5,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { missingTitles, todoTemplates, type TodoTemplate } from '../../lib/todoTemplates.ts'
 import { dueLabel, dueState, type DueState } from '../../lib/todos.ts'
+import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
 
 const dueClass: Record<DueState, string> = {
@@ -16,17 +17,26 @@ const dueClass: Record<DueState, string> = {
 
 function CaseTodos({ caseId }: { caseId: number }) {
   const [todos, setTodos] = useState<Todo[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [showDone, setShowDone] = useState(false)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const today = todayInTaipei()
 
+  const startRequest = useLatestRequest()
+
   const load = useCallback(() => {
+    const isLatest = startRequest()
     api
       .listTodos(caseId)
-      .then(setTodos)
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseId])
+      .then((result) => {
+        if (isLatest()) {
+          setTodos(result)
+          setLoaded(true)
+        }
+      })
+      .catch((failure) => isLatest() && setError(errorMessage(failure)))
+  }, [caseId, startRequest])
 
   useEffect(load, [load])
 
@@ -62,7 +72,7 @@ function CaseTodos({ caseId }: { caseId: number }) {
         <h2 className="section-title todos__title">
           待辦{open.length > 0 && <span className="muted">{open.length} 項</span>}
         </h2>
-        {!adding && (
+        {loaded && !adding && (
           <button type="button" className="button button--quiet button--small" onClick={() => setAdding(true)}>
             ＋ 新增待辦
           </button>

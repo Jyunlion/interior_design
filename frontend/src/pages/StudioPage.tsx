@@ -9,13 +9,11 @@ import PageHeader from '../components/PageHeader.tsx'
 import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { safeReturnPath } from '../lib/studioProfile.ts'
-import { defaultTargetMarginPercent, rememberTargetMargin } from '../lib/targetMargin.ts'
+import { rememberTargetMargin } from '../lib/targetMargin.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 
-const emptyStudio: Studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: defaultTargetMarginPercent }
-
 function StudioPage() {
-  const [studio, setStudio] = useState<Studio>(emptyStudio)
+  const [studio, setStudio] = useState<Studio | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -54,7 +52,7 @@ function StudioPage() {
   }, [])
 
   function update(patch: Partial<Studio>) {
-    setStudio({ ...studio, ...patch })
+    setStudio((current) => current && { ...current, ...patch })
     setNotice('')
     if ('taxId' in patch) {
       fields.clear('taxId')
@@ -66,6 +64,9 @@ function StudioPage() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (!studio) {
+      return
+    }
     if (studio.taxId.trim() && !/^\d{8}$/.test(studio.taxId.trim())) {
       fields.fail('taxId', '統一編號是 8 位數字')
       return
@@ -98,66 +99,72 @@ function StudioPage() {
       <PageHeader title="工作室資料" backTo={returnTo ?? '/'} />
       <p className="hint">填了才會顯示在報價單、變更單、請款與進度連結的抬頭和頁尾，讓業主知道是誰開的單、怎麼聯絡。</p>
       <form className="stack" onSubmit={handleSubmit}>
-        <label className="field">
-          <span>工作室名稱</span>
-          <input className="input" value={studio.name} maxLength={60} placeholder="例：木與光室內設計" onChange={(e) => update({ name: e.target.value })} />
-        </label>
-        <div className="grid-2">
-          <label className="field">
-            <span>電話</span>
-            <input className="input" type="tel" value={studio.phone} maxLength={30} onChange={(e) => update({ phone: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>LINE ID</span>
-            <input className="input" value={studio.lineId} maxLength={40} onChange={(e) => update({ lineId: e.target.value })} />
-          </label>
-        </div>
-        <label className="field">
-          <span>統一編號（選填）</span>
-          <input
-            className="input"
-            inputMode="numeric"
-            value={studio.taxId}
-            maxLength={8}
-            {...fields.control('taxId')}
-            onChange={(e) => update({ taxId: e.target.value })}
-          />
-          <ErrorText id={fields.errorId('taxId')} message={fields.message('taxId')} />
-        </label>
-        <label className="field">
-          <span>地址（選填）</span>
-          <input className="input" value={studio.address} maxLength={120} onChange={(e) => update({ address: e.target.value })} />
-        </label>
-        <fieldset className="fieldset stack">
-          <legend>匯款帳號（只顯示在請款通知）</legend>
-          <label className="field">
-            <span>銀行與分行</span>
-            <input className="input" value={studio.bankName} maxLength={40} placeholder="例：台灣銀行 信義分行（004）" onChange={(e) => update({ bankName: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>帳號</span>
-            <input className="input" inputMode="numeric" value={studio.bankAccount} maxLength={30} onChange={(e) => update({ bankAccount: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>戶名</span>
-            <input className="input" value={studio.accountName} maxLength={40} onChange={(e) => update({ accountName: e.target.value })} />
-          </label>
-        </fieldset>
-        <label className="field">
-          <span>報價目標毛利率（%，只有你看得到）</span>
-          <input
-            className="input"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={80}
-            value={Number.isNaN(studio.targetMarginPercent) ? '' : studio.targetMarginPercent}
-            {...fields.control('targetMargin')}
-            onChange={(e) => update({ targetMarginPercent: e.target.value === '' ? Number.NaN : Number(e.target.value) })}
-          />
-          <ErrorText id={fields.errorId('targetMargin')} message={fields.message('targetMargin')} />
-        </label>
-        <p className="hint">報價和變更單的預估毛利低於這個比例時會提醒；填 0 就不提醒。</p>
+        {studio ? (
+          <>
+            <label className="field">
+              <span>工作室名稱</span>
+              <input className="input" value={studio.name} maxLength={60} placeholder="例：木與光室內設計" onChange={(e) => update({ name: e.target.value })} />
+            </label>
+            <div className="grid-2">
+              <label className="field">
+                <span>電話</span>
+                <input className="input" type="tel" value={studio.phone} maxLength={30} onChange={(e) => update({ phone: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>LINE ID</span>
+                <input className="input" value={studio.lineId} maxLength={40} onChange={(e) => update({ lineId: e.target.value })} />
+              </label>
+            </div>
+            <label className="field">
+              <span>統一編號（選填）</span>
+              <input
+                className="input"
+                inputMode="numeric"
+                value={studio.taxId}
+                maxLength={8}
+                {...fields.control('taxId')}
+                onChange={(e) => update({ taxId: e.target.value })}
+              />
+              <ErrorText id={fields.errorId('taxId')} message={fields.message('taxId')} />
+            </label>
+            <label className="field">
+              <span>地址（選填）</span>
+              <input className="input" value={studio.address} maxLength={120} onChange={(e) => update({ address: e.target.value })} />
+            </label>
+            <fieldset className="fieldset stack">
+              <legend>匯款帳號（只顯示在請款通知）</legend>
+              <label className="field">
+                <span>銀行與分行</span>
+                <input className="input" value={studio.bankName} maxLength={40} placeholder="例：台灣銀行 信義分行（004）" onChange={(e) => update({ bankName: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>帳號</span>
+                <input className="input" inputMode="numeric" value={studio.bankAccount} maxLength={30} onChange={(e) => update({ bankAccount: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>戶名</span>
+                <input className="input" value={studio.accountName} maxLength={40} onChange={(e) => update({ accountName: e.target.value })} />
+              </label>
+            </fieldset>
+            <label className="field">
+              <span>報價目標毛利率（%，只有你看得到）</span>
+              <input
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={80}
+                value={Number.isNaN(studio.targetMarginPercent) ? '' : studio.targetMarginPercent}
+                {...fields.control('targetMargin')}
+                onChange={(e) => update({ targetMarginPercent: e.target.value === '' ? Number.NaN : Number(e.target.value) })}
+              />
+              <ErrorText id={fields.errorId('targetMargin')} message={fields.message('targetMargin')} />
+            </label>
+            <p className="hint">報價和變更單的預估毛利低於這個比例時會提醒；填 0 就不提醒。</p>
+          </>
+        ) : (
+          !error && <p className="muted">載入中…</p>
+        )}
         <ErrorText message={error} reveal />
         <section className="stack">
           <h2 className="section-title">保養與使用須知</h2>
@@ -213,11 +220,13 @@ function StudioPage() {
             </button>
           )}
         </section>
-        <ActionBar status={notice}>
-          <button className="button button--primary" type="submit" disabled={busy}>
-            {returnTo ? '儲存並回到剛才的頁面' : '儲存'}
-          </button>
-        </ActionBar>
+        {studio && (
+          <ActionBar status={notice}>
+            <button className="button button--primary" type="submit" disabled={busy}>
+              {returnTo ? '儲存並回到剛才的頁面' : '儲存'}
+            </button>
+          </ActionBar>
+        )}
       </form>
     </main>
   )

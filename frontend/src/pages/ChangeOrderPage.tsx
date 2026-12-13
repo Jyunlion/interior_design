@@ -174,6 +174,15 @@ function ChangeOrderPage() {
     }
   }
 
+  if (orderId !== null && !order) {
+    return (
+      <main className="page">
+        <PageHeader title="變更單" backTo={caseId ? `/cases/${caseId}?tab=changes` : '/'} />
+        {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+      </main>
+    )
+  }
+
   const editable = !order || order.status === 'draft'
   const total = editable ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : (order?.total ?? 0)
   const backTo = `/cases/${caseId}?tab=changes`
