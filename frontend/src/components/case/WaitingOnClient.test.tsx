@@ -43,7 +43,7 @@ describe('WaitingOnClient', () => {
     const links = within(section).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/change-orders/21',
-      '/quotes/11',
+      '/quotes/11?case=7',
       '/cases/7?tab=payments',
       '/cases/7?tab=selections',
       '/cases/7?tab=meetings',

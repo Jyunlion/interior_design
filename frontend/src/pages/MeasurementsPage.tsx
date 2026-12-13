@@ -42,19 +42,16 @@ function MeasurementsPage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
 
-  useEffect(() => {
-    if (focusNext.current) {
-      inputs.current.get(focusNext.current)?.focus()
-      focusNext.current = null
-    }
-  }, [drafts])
-
   function bind(key: string, field: MeasurementField) {
     const id = `${key}-${field}`
     return {
       ref: (element: HTMLInputElement | null) => {
         if (element) {
           inputs.current.set(id, element)
+          if (focusNext.current === id) {
+            focusNext.current = null
+            element.focus()
+          }
         } else {
           inputs.current.delete(id)
         }

@@ -39,7 +39,7 @@ describe('searchHitPath', () => {
     expect(searchHitPath('punch', hit)).toBe('/cases/3?tab=punch')
     expect(searchHitPath('repair', hit)).toBe('/cases/3?tab=punch')
     expect(searchHitPath('crew', hit)).toBe('/crews/7')
-    expect(searchHitPath('quote_item', hit)).toBe('/quotes/12')
+    expect(searchHitPath('quote_item', hit)).toBe('/quotes/12?case=3')
     expect(searchHitPath('selection', hit)).toBe('/cases/3?tab=selections')
     expect(searchHitPath('expense', hit)).toBe('/cases/3?tab=expenses')
     expect(searchHitPath('deposit', hit)).toBe('/cases/3?tab=deposits')

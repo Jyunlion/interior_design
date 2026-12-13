@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, Measurement, Quote } from '../api/types.ts'
@@ -23,6 +23,8 @@ import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
+import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
+import { quoteCaseHint } from '../lib/quoteLinks.ts'
 
 function discountText(amount: number): string {
   return amount > 0 ? String(amount) : ''
@@ -35,6 +37,7 @@ function draftTotal(drafts: DraftItem[], discount: string): number {
 
 function QuotePage() {
   const quoteId = Number(useParams().quoteId)
+  const caseHint = quoteCaseHint(useSearchParams()[0].get('case'))
   const studioGate = useStudioGate('contact')
   const [quote, setQuote] = useState<Quote | null>(null)
   const [caseData, setCaseData] = useState<Case | null>(null)
@@ -51,6 +54,9 @@ function QuotePage() {
   const findOpen = useLinkOpens(quote?.caseId ?? 0)
 
   useEffect(() => {
+    if (caseHint) {
+      prefetchQuoteCase(caseHint)
+    }
     api
       .getQuote(quoteId)
       .then(async (loaded) => {
@@ -70,18 +76,20 @@ function QuotePage() {
           setDiscount(discountText(loaded.discount))
           setDirty(startBlank)
         }
-        const loadedCase = await api.getCase(loaded.caseId)
-        setCaseData(loadedCase)
         if (loaded.status === 'draft') {
-          setAreaCheck(areaCheckFor(loaded.areaCheck, loadedCase.areaPing))
           api
             .listMeasurements(loaded.caseId)
             .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
             .catch(() => undefined)
         }
+        const loadedCase = await api.getCase(loaded.caseId)
+        setCaseData(loadedCase)
+        if (loaded.status === 'draft') {
+          setAreaCheck(areaCheckFor(loaded.areaCheck, loadedCase.areaPing))
+        }
       })
       .catch((failure) => setError(errorMessage(failure)))
-  }, [quoteId])
+  }, [quoteId, caseHint])
 
   useEffect(() => {
     if (!quote) {

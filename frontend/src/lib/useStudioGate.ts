@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client.ts'
 import type { Studio } from '../api/types.ts'
+import { rememberTargetMargin } from './targetMargin.ts'
 import { gateSkipped, skipGate, studioGaps, type StudioGateKind } from './studioProfile.ts'
 
 export type StudioGate = {
@@ -16,7 +17,10 @@ export function useStudioGate(kind: StudioGateKind): StudioGate {
   useEffect(() => {
     api
       .getStudio()
-      .then(setStudio)
+      .then((loaded) => {
+        rememberTargetMargin(loaded.targetMarginPercent)
+        setStudio(loaded)
+      })
       .catch(() => setStudio(null))
   }, [])
 

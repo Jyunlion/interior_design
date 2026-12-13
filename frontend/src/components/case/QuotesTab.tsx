@@ -9,6 +9,7 @@ import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { quotePath } from '../../lib/quoteLinks.ts'
 
 function QuotesTab({ caseData }: { caseData: Case }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
@@ -34,7 +35,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   async function handleCreate(copy?: CreateQuoteInput) {
     try {
       const quote = await api.createQuote(caseData.id, copy)
-      navigate(`/quotes/${quote.id}`)
+      navigate(quotePath(quote.id, caseData.id))
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -64,7 +65,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
         <ul className="group">
           {quotes.map((quote) => (
             <li key={quote.id}>
-              <Link className="group__link" to={`/quotes/${quote.id}`}>
+              <Link className="group__link" to={quotePath(quote.id, caseData.id)}>
                 <span className="group__main">
                   <span className="group__title">
                     第 {quote.version} 版 <StatusBadge status={quote.status} />
@@ -85,7 +86,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
       {quotes && (
         <ActionBar>
           {open ? (
-            <Link className="button button--primary" to={`/quotes/${open.id}`}>
+            <Link className="button button--primary" to={quotePath(open.id, caseData.id)}>
               {open.status === 'draft' ? `繼續編輯第 ${open.version} 版報價` : `查看第 ${open.version} 版報價`}
             </Link>
           ) : (

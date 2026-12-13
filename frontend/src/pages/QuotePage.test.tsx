@@ -249,3 +249,91 @@ describe('QuotePage copied from another case', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/quotes/4/area-check', expect.objectContaining({ method: 'DELETE' })))
   })
 })
+
+describe('QuotePage case hint', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function stubSlowServer(held = ['/api/quotes/4']) {
+    const releases = new Map<string, () => void>()
+    const gates = new Map(
+      held.map((url) => [
+        url,
+        new Promise<void>((resolve) => {
+          releases.set(url, resolve)
+        }),
+      ]),
+    )
+    const requested: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        requested.push(url)
+        await gates.get(url)
+        const body =
+          url === '/api/quotes/4'
+            ? quote
+            : url === '/api/studio'
+              ? { name: '木子設計', targetMarginPercent: 30 }
+              : url.endsWith('/measurements') || url.endsWith('/link-opens')
+                ? []
+                : url === '/api/cases/7'
+                  ? { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+                  : { id: 9, name: '李宅', clientName: '李小姐', areaPing: 20 }
+        return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    return { requested, release: (url = '/api/quotes/4') => releases.get(url)?.() }
+  }
+
+  function renderAt(entry: string) {
+    return render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/quotes/:quoteId" element={<QuotePage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('loads the hinted case alongside the quote and reuses those responses', async () => {
+    const { requested, release } = stubSlowServer()
+    renderAt('/quotes/4?case=7')
+    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/quotes/4', '/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-opens'])))
+    release()
+    expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
+    expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/link-opens', '/api/cases/7/measurements'])
+    expect(requested.filter((url) => url === '/api/studio')).toHaveLength(1)
+  })
+
+  it('ignores a hint for another case and loads the case the quote belongs to', async () => {
+    const { requested, release } = stubSlowServer()
+    renderAt('/quotes/4?case=9')
+    await waitFor(() => expect(requested).toContain('/api/cases/9'))
+    release()
+    expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
+    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-opens'])))
+    expect(screen.queryByText(/李宅/)).not.toBeInTheDocument()
+  })
+
+  it('waits for the quote before loading its case when the link has no hint', async () => {
+    const { requested, release } = stubSlowServer()
+    renderAt('/quotes/4')
+    await waitFor(() => expect(requested).toContain('/api/quotes/4'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(requested.filter((url) => url.startsWith('/api/cases/'))).toEqual([])
+    release()
+    expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
+    expect(requested).toContain('/api/cases/7')
+  })
+
+  it('loads the spaces of a draft quote without waiting for its case', async () => {
+    const { requested, release } = stubSlowServer(['/api/quotes/4', '/api/cases/7'])
+    renderAt('/quotes/4')
+    await waitFor(() => expect(requested).toContain('/api/quotes/4'))
+    release()
+    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/cases/7', '/api/cases/7/measurements'])))
+    release('/api/cases/7')
+    expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
+  })
+})

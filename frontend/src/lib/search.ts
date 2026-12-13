@@ -1,4 +1,5 @@
 import type { SearchHit, SearchKind } from '../api/types.ts'
+import { quotePath } from './quoteLinks.ts'
 
 export const searchKindLabels: Record<SearchKind, string> = {
   case: '案件',
@@ -85,7 +86,7 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
     case 'crew':
       return `/crews/${hit.id}`
     case 'quote_item':
-      return `/quotes/${hit.parentId}`
+      return quotePath(hit.parentId, hit.caseId)
     case 'selection':
       return `/cases/${hit.caseId}?tab=selections`
     case 'expense':

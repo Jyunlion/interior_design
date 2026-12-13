@@ -108,7 +108,7 @@ describe('SearchPage', () => {
     expect(await screen.findByText('也找了：滲水、漏雨')).toBeInTheDocument()
     const quoteItems = screen.getByRole('region', { name: '報價項目' })
     const quoteLink = within(quoteItems).getByRole('link')
-    expect(quoteLink).toHaveAttribute('href', '/quotes/12')
+    expect(quoteLink).toHaveAttribute('href', '/quotes/12?case=2')
     expect(within(quoteLink).getByText(/報價第 2 版・業主已確認/)).toBeInTheDocument()
     expect(Array.from(quoteLink.querySelectorAll('mark')).map((mark) => mark.textContent)).toEqual(['滲水'])
     const selections = screen.getByRole('region', { name: '選材' })
