@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, caseExportUrl, casePhotosUrl, errorMessage } from '../api/client.ts'
+import { caseInput } from '../api/inputs.ts'
 import type { Case, CaseInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
@@ -8,6 +9,7 @@ import PeerShareCard from '../components/case/PeerShareCard.tsx'
 import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
 import { permitStages } from '../lib/permit.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
@@ -34,6 +36,7 @@ function CaseFormPage() {
   const [form, setForm] = useState<CaseInput>(emptyCase)
   const [existing, setExisting] = useState<Case | null>(null)
   const [area, setArea] = useState('')
+  const [measuredTenths, setMeasuredTenths] = useState(0)
   const [months, setMonths] = useState('12')
   const [warrantyItems, setWarrantyItems] = useState<WarrantyItemDraft[]>([])
   const [finishChangeReason, setFinishChangeReason] = useState('')
@@ -49,26 +52,16 @@ function CaseFormPage() {
     Promise.all([api.getCase(id), api.listWarrantyItems(id)])
       .then(([c, items]) => {
         setExisting(c)
-        setForm({
-          name: c.name,
-          clientName: c.clientName,
-          clientPhone: c.clientPhone,
-          address: c.address,
-          areaPing: c.areaPing,
-          needsPermit: c.needsPermit,
-          permitStage: c.permitStage,
-          notes: c.notes,
-          warrantyStart: c.warrantyStart,
-          warrantyMonths: c.warrantyMonths,
-          startOn: c.startOn,
-          finishOn: c.finishOn,
-          siteRules: c.siteRules,
-        })
+        setForm(caseInput(c))
         setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
         setWarrantyItems(warrantyItemDrafts(items))
       })
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .listMeasurements(id)
+      .then((items) => setMeasuredTenths(totalPingTenths(items)))
+      .catch(() => setMeasuredTenths(0))
   }, [id])
 
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
@@ -172,6 +165,23 @@ function CaseFormPage() {
           />
           <ErrorText id={fields.errorId('area')} message={fields.message('area')} />
         </label>
+        {measuredTenths > 0 && (
+          <div className="row">
+            <span className="hint">丈量合計 {formatTenths(measuredTenths)} 坪</span>
+            {Number(area) !== measuredTenths / 10 && (
+              <button
+                type="button"
+                className="button button--quiet button--small"
+                onClick={() => {
+                  setArea(formatTenths(measuredTenths))
+                  fields.clear('area')
+                }}
+              >
+                帶入坪數
+              </button>
+            )}
+          </div>
+        )}
         <div className="grid-2">
           <label className="field">
             <span>預計開工</span>

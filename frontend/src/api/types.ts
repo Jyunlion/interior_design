@@ -1116,7 +1116,7 @@ export type SettlementOverview = {
   latest: SettlementRecord | null
 }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'appointment' | 'measurement'
 
 export type SearchHit = {
   id: number
