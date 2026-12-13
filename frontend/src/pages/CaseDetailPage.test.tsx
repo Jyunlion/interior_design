@@ -102,4 +102,25 @@ describe('CaseDetailPage', () => {
     const line = await screen.findByText(/^追加減/)
     expect(line.textContent?.startsWith(text)).toBe(true)
   })
+
+  it('marks the site tab when crews are waiting on requested materials', async () => {
+    const withRequests = { ...caseData, summary: { ...caseData.summary, openCrewRequests: 2 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? withRequests : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const siteTab = await screen.findByRole('tab', { name: /工地/ })
+    expect(siteTab).toContainElement(screen.getByLabelText('師傅要的東西 2 項待處理'))
+  })
 })

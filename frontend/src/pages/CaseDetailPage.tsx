@@ -44,21 +44,27 @@ function expensePrefill(params: URLSearchParams): { payee: string; trade: string
   return { payee: payee ?? '', trade: params.get('trade') ?? '' }
 }
 
-function tabDot(caseData: Case, key: CaseTabKey): string | null {
-  if (key === 'changes' && caseData.summary.pendingChangeTotal !== 0) {
-    return 'tabs__dot'
+type TabDot = { className: string; label: string }
+
+function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
+  const { summary } = caseData
+  if (key === 'changes' && summary.pendingChangeTotal !== 0) {
+    return { className: 'tabs__dot', label: '需要處理' }
   }
-  if (key === 'payments' && caseData.summary.overduePaymentsCount > 0) {
-    return 'tabs__dot tabs__dot--danger'
+  if (key === 'payments' && summary.overduePaymentsCount > 0) {
+    return { className: 'tabs__dot tabs__dot--danger', label: '需要處理' }
   }
-  if (key === 'payments' && (caseData.summary.overdueDeposits ?? 0) > 0) {
-    return 'tabs__dot'
+  if (key === 'payments' && (summary.overdueDeposits ?? 0) > 0) {
+    return { className: 'tabs__dot', label: '需要處理' }
   }
-  if (key === 'punch' && caseData.summary.openPunchItems > 0) {
-    return 'tabs__dot'
+  if (key === 'punch' && summary.openPunchItems > 0) {
+    return { className: 'tabs__dot', label: '需要處理' }
   }
-  if (key === 'site' && caseData.summary.pendingSelections > 0) {
-    return 'tabs__dot'
+  if (key === 'site' && (summary.openCrewRequests ?? 0) > 0) {
+    return { className: 'tabs__dot', label: `師傅要的東西 ${summary.openCrewRequests} 項待處理` }
+  }
+  if (key === 'site' && summary.pendingSelections > 0) {
+    return { className: 'tabs__dot', label: '需要處理' }
   }
   return null
 }
@@ -205,7 +211,7 @@ function CaseDetailPage() {
               onClick={() => showTab(caseTabParam(t.key))}
             >
               {t.label}
-              {dot && <span className={dot} aria-label="需要處理" />}
+              {dot && <span className={dot.className} aria-label={dot.label} />}
             </button>
           )
         })}
