@@ -136,7 +136,7 @@ describe('ChangeOrderPage new order draft', () => {
     fireEvent.click(screen.getByRole('button', { name: /取消客廳地板/ }))
     fireEvent.click(await screen.findByRole('button', { name: '帶入丈量' }))
     const picker = within(screen.getByRole('group', { name: '帶入丈量' }))
-    fireEvent.click(picker.getByRole('button', { name: '坪數 6.4 坪' }))
+    fireEvent.click(picker.getByRole('button', { name: '地坪 6.4 坪' }))
     expect(screen.getByLabelText('數量')).toHaveValue('6.4')
     expect(screen.getByRole('button', { name: '減項' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
