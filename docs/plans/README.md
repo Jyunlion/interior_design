@@ -46,3 +46,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [tomorrow-reminders](2026-12-13-tomorrow-reminders.md) | 首頁「明天」前一晚一次提醒與工地分頁叫料紅點 | 自主開發 #195 |
 | [measurements-in-changes](2026-12-13-measurements-in-changes.md) | 變更單帶入丈量、丈量合計設為案件坪數 | 自主開發 #197 |
 | [client-appointment-reply](2026-12-13-client-appointment-reply.md) | 業主回覆到場行程（可以到／想改時間） | 自主開發 #194 |
+| [e2e-flaky-steps](2026-12-13-e2e-flaky-steps.md) | 修正端對端測試偶發失敗（編輯案件與變更單送出的競態、登入等待） | 自主開發 #203 |
