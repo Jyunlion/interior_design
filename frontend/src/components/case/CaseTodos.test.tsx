@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -83,5 +83,65 @@ describe('CaseTodos', () => {
     await vi.waitFor(() => expect(created).toHaveLength(4))
     expect(created).not.toContain('約業主驗收')
     expect(await within(section).findByText('申請退還管委會裝修保證金')).toBeTruthy()
+  })
+  it('offers adding todos only after the existing ones have loaded so a checklist never duplicates them', async () => {
+    let answerList: (() => void) | undefined
+    const todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answerList = () => resolve(jsonResponse(todos))
+          }),
+      ),
+    )
+    render(<CaseTodos caseId={3} />)
+    const section = screen.getByRole('region', { name: '待辦' })
+    expect(within(section).queryByRole('button', { name: '＋ 新增待辦' })).toBeNull()
+
+    await act(async () => answerList?.())
+    expect(within(section).getByText('約業主驗收')).toBeTruthy()
+    expect(within(section).getByRole('button', { name: '＋ 新增待辦' })).toBeTruthy()
+  })
+
+  it('ignores a reload that answers after a newer one when checking todos off quickly', async () => {
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '' }
+    let todos: Todo[] = [
+      { ...base, id: 1, title: '送圖面', doneAt: null },
+      { ...base, id: 2, title: '叫料', doneAt: null },
+    ]
+    const reloads: (() => void)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          const id = Number(url.split('/')[3])
+          todos = todos.map((todo) => (todo.id === id ? { ...todo, doneAt: '2026-12-13T00:00:00Z' } : todo))
+          return Promise.resolve(jsonResponse(todos.find((todo) => todo.id === id)))
+        }
+        const snapshot = todos
+        if (reloads.length === 0 && snapshot.every((todo) => !todo.doneAt)) {
+          return Promise.resolve(jsonResponse(snapshot))
+        }
+        return new Promise<Response>((resolve) => {
+          reloads.push(() => resolve(jsonResponse(snapshot)))
+        })
+      }),
+    )
+    render(<CaseTodos caseId={3} />)
+    const section = await screen.findByRole('region', { name: '待辦' })
+    await within(section).findByText('叫料')
+
+    fireEvent.click(within(section).getByRole('checkbox', { name: '送圖面' }))
+    await vi.waitFor(() => expect(reloads).toHaveLength(1))
+    fireEvent.click(within(section).getByRole('checkbox', { name: '叫料' }))
+    await vi.waitFor(() => expect(reloads).toHaveLength(2))
+
+    await act(async () => reloads[1]())
+    await act(async () => reloads[0]())
+    expect(within(section).queryByText('送圖面')).toBeNull()
+    expect(within(section).queryByText('叫料')).toBeNull()
   })
 })
