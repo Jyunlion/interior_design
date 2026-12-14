@@ -64,7 +64,7 @@ jobs:
             printf '%s' "$trimmed" | base64 --decode > "$key_file" || true
           fi
           if ! jq -e '.type == "service_account" and (.private_key | length > 0)' "$key_file" >/dev/null 2>&1; then
-            echo "::error::GCP_SA_KEY is not a valid service account key. Store the single-line base64 output of key.json (see README)."
+            echo "::error::GCP_SA_KEY is not a valid service account key. Store the single-line base64 output of key.json (see docs/deploy.md)."
             exit 1
           fi
           gcloud auth activate-service-account --key-file="$key_file" --quiet
