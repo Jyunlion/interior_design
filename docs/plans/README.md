@@ -5,7 +5,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 - 檔名格式：`YYYY-MM-DD-<簡短描述>.md`，內容用繁體中文。
 - 每份計畫開頭有「狀態」；完成後保留在這裡當作決策紀錄，不刪除。
 - 自主開發的小型需求不另寫計畫，需求、決策與 PR 記在 [../autopilot.md](../autopilot.md)。
-- 計畫描述的是當時的做法，之後的改動以程式碼、[README](../../README.md) 功能規劃與 [AGENTS.md](../../AGENTS.md) 為準。
+- 計畫描述的是當時的做法，之後的改動以程式碼、[README](../../README.md)、[deploy.md](../deploy.md) 與 [AGENTS.md](../../AGENTS.md) 為準。
 
 ## 索引
 
