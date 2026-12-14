@@ -46,16 +46,9 @@ only point here. Keep it short: every line costs context in every session.
 <!-- ai-workflow:core:start -->
 ## Language policy
 
-The owner is a Taiwanese engineer. Follow this split strictly:
-
-| Audience | Language | Examples |
-|----------|----------|----------|
-| Human-facing | Traditional Chinese, Taiwan usage (zh-TW) | chat replies, everything under `docs/`, README, commit message bodies/subjects, PR titles/descriptions, review summaries |
-| AI-facing / machine | English | `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, prompts, config, code, identifiers, log messages, error strings |
-
-- zh-TW means Taiwan terminology: 資料 (not 数据), 記憶體 (not 内存), 專案 (not 项目), 程式碼 (not 代码), 執行, 封裝, 物件, 函式, 預設, 設定. Never use Simplified Chinese.
-- Keep technical terms, commands, file paths and identifiers in their original form inside zh-TW text.
-- Conventional Commit types stay in English: `feat: 新增登入 API`.
+- **Human-facing text in Traditional Chinese, Taiwan usage (zh-TW):** chat replies, everything under `docs/`, README, commits, PRs, review summaries. Use Taiwan terms (資料, 記憶體, 專案, 程式碼, 執行, 封裝, 物件, 函式, 預設, 設定); never Simplified Chinese.
+- **AI-facing and machine text in English:** `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, prompts, config, code, identifiers, log messages, error strings.
+- Keep technical terms, commands, file paths and identifiers unchanged inside zh-TW text.
 
 ## Involvement mode
 
@@ -77,7 +70,7 @@ Everything else, including installing packages, opening PRs and merging into `de
 
 ## Workflow
 
-Default loop for any non-trivial change: **Explore → Tidy docs → Plan → Implement → Verify → Review → Sync docs → Explain → Ship**. A typo-sized fix goes straight to Implement + Verify. Run each step's skill on your own initiative; the owner does not need to name it. Skills live in `.agents/skills/<name>/SKILL.md`; if your tool does not auto-load them, read the matching file when its step comes up.
+Default loop for any non-trivial change: **Explore → Tidy docs → Plan → Implement → Verify → Review → Sync docs → Explain → Ship**. A typo-sized fix skips Tidy docs, Plan, Review and Explain, but never the Sync docs assessment. Run each step's skill on your own initiative; the owner does not need to name it. Skills live in `.agents/skills/<name>/SKILL.md`; if your tool does not auto-load them, read the matching file when its step comes up.
 
 1. **Explore** — read the relevant code, tests and docs first. Do not guess at APIs; open the file.
 2. **Tidy docs** — `wf-docs` mode A: verify and condense the docs the task relies on.
@@ -85,7 +78,7 @@ Default loop for any non-trivial change: **Explore → Tidy docs → Plan → Im
 4. **Implement** — small, focused steps following existing patterns. No unrelated refactors or drive-by reformatting.
 5. **Verify** — `wf-verify`. Never claim something works without running it.
 6. **Review** — `wf-review` on your own diff.
-7. **Sync docs** — `wf-docs` mode B.
+7. **Sync docs** — `wf-docs` mode B, after every finished item, however small: assess whether related docs need updating, tidying or condensing, and make the needed changes in the same PR.
 8. **Explain** — `wf-explain`: complete zh-TW briefing of flow and business logic. Involved mode stops here for approval.
 9. **Ship** — `wf-ship`: full local checks, PR into `develop`, merge, delete the branch.
 10. **Release** — `wf-release`, only when the owner asks to go live (「上線」「發布」).
