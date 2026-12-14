@@ -51,25 +51,23 @@ Goal: the owner fully understands what will be shipped, how it flows and which b
 - 修改：`path` — 改了什麼
 - 刪除：`path` — 原因
 - 新增套件：`name` — 用途與理由
-- 分支（全授權與自主開發模式）：`branch` — 用途、PR 連結
+- 文件：<wf-docs 模式 B 更新的文件>
+- 分支：`branch` — 用途、PR 連結
 
 ### 五、驗證與審查
 <wf-verify 的結果表格，以及 wf-review 的剩餘發現；沒跑的項目與原因>
 
-### 六、文件更新
-<wf-docs 模式 B 改了哪些文件>
-
-### 七、風險與限制
+### 六、風險與限制
 - <已知限制、效能或資安疑慮、尚未處理的情境、上線注意事項>
 
-### 八、需要你確認
-1. <需要擁有者拍板的商業規則或取捨>
-2. （參與模式）確認無誤後，請回覆「可以交付」，我會合併進 `develop`，測試站會自動更新。（全授權模式）已合併進 `develop`，測試站會自動更新；請先看「重大決策」與「需要你執行或核准」。要上線時請說「上線」。
+### 七、下一步
+- 參與模式：<需要擁有者拍板的事項>；確認無誤請回覆「可以交付」，我會合併進 `develop`。
+- 全授權模式：已合併進 `develop`，測試站會自動更新。要上線時請說「上線」。
 ```
 
 ## Rules
 
 - **Complete over brief** for flow and business rules: every rule the code enforces must appear in section 三, including validations, limits, defaults, calculations, permissions and state transitions. Other sections stay concise.
-- Scale to the change: for a trivial change (typo, copy text, config value), a 2–4 line briefing without the template is enough; in Involved mode still wait for approval.
+- Scale to the change: typo-sized fixes skip this skill (see Workflow in `AGENTS.md`). For other small changes (copy text, a config value), a 2–4 line briefing without the template is enough; in Involved mode still wait for approval.
 - Never claim a rule is tested unless a test actually covers it.
 - Use business language first and code references second, so the owner can judge correctness without reading code.
