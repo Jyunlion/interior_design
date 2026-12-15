@@ -36,9 +36,11 @@ type Quote struct {
 	Terms       string          `json:"terms"`
 	Signed      bool            `json:"signed"`
 	AreaCheck   *QuoteAreaCheck `json:"areaCheck,omitempty"`
+	ValidUntil  string          `json:"validUntil"`
+	Expired     bool            `json:"expired"`
 }
 
-var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes")
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until`
 
 func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
@@ -46,7 +48,7 @@ func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var createdAt string
 	var areaPing sql.NullFloat64
 	var areaItems []byte
-	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed)
+	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil)
 	if err != nil {
 		return Quote{}, err
 	}
@@ -68,6 +70,7 @@ func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 		return Quote{}, err
 	}
 	quote.Items = viewItems(items)
+	quote.Expired = quote.ExpiredOn(s.today())
 	if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
 		quote.ShareToken = activeShareToken(ctx, s.db, ShareQuote, id)
 	}
@@ -102,12 +105,14 @@ func (s *Store) listQuotes(ctx context.Context, scope caseScope) (byCase[Quote],
 	}
 	defer func() { _ = rows.Close() }()
 	quotes := byCase[Quote]{}
+	today := s.today()
 	for rows.Next() {
 		quote, err := scanQuote(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan quote: %w", err)
 		}
 		quote.Items = viewItems(items[quote.ID])
+		quote.Expired = quote.ExpiredOn(today)
 		if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
 			quote.ShareToken = tokens[quote.ID]
 		}
@@ -252,7 +257,7 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 			if err := learnCatalog(ctx, tx, items, now); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ? WHERE id = ?`, now, id); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ?, valid_until = ? WHERE id = ?`, now, s.defaultValidUntil(), id); err != nil {
 				return fmt.Errorf("record quote sent time: %w", err)
 			}
 		}
@@ -280,7 +285,7 @@ func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
 			return fmt.Errorf("%w: only a sent quote can be withdrawn", ErrWrongState)
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ? WHERE id = ?`, QuoteDraft, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ?, valid_until = '' WHERE id = ?`, QuoteDraft, id); err != nil {
 			return fmt.Errorf("withdraw quote: %w", err)
 		}
 		if err := revokeShareLinks(ctx, tx, ShareQuote, id, now); err != nil {
@@ -309,6 +314,9 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 		}
 		if status != QuoteSent {
 			return fmt.Errorf("%w: quote is not awaiting confirmation", ErrWrongState)
+		}
+		if err := s.ensureQuoteValid(ctx, tx, id); err != nil {
+			return err
 		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,

@@ -23,8 +23,9 @@ export function changeOrderSummary(items: Pick<LineItemView, 'quantityMilli'>[],
   return `本單${counts}，合計${changeAmountText(total)}`
 }
 
-export function quoteMessage(caseData: MessageCase, quote: Pick<Quote, 'version' | 'total'>): string {
-  return `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}，請點連結看明細，確認無誤後按「我確認」：`
+export function quoteMessage(caseData: MessageCase, quote: Pick<Quote, 'version' | 'total'> & Partial<Pick<Quote, 'validUntil'>>): string {
+  const validity = quote.validUntil ? `，報價有效至 ${formatDay(quote.validUntil)}` : ''
+  return `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}${validity}，請點連結看明細，確認無誤後按「我確認」：`
 }
 
 export function changeOrderMessage(caseData: MessageCase, order: Pick<ChangeOrder, 'number' | 'title' | 'total' | 'replyBy'>): string {

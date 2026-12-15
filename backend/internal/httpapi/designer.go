@@ -84,6 +84,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/quotes/{id}":                    a.updateQuote,
 		"POST /api/quotes/{id}/send":              a.sendQuote,
 		"POST /api/quotes/{id}/withdraw":          a.withdrawQuote,
+		"PUT /api/quotes/{id}/valid-until":        a.setQuoteValidUntil,
 		"DELETE /api/quotes/{id}/area-check":      a.dismissQuoteAreaCheck,
 		"GET /api/cases/{id}/change-orders":       a.listChangeOrders,
 		"POST /api/cases/{id}/change-orders":      a.createChangeOrder,
@@ -350,6 +351,19 @@ func (a *api) sendQuote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	quote, err := a.store.SendQuote(r.Context(), id)
+	respond(w, http.StatusOK, quote, err)
+}
+
+func (a *api) setQuoteValidUntil(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.QuoteValidUntilInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	quote, err := a.store.SetQuoteValidUntil(r.Context(), id, input)
 	respond(w, http.StatusOK, quote, err)
 }
 

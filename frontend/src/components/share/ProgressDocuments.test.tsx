@@ -21,6 +21,8 @@ const quote: Quote = {
   createdAt: '2026-11-01T00:00:00Z',
   terms: '保固一年',
   signed: true,
+  validUntil: '',
+  expired: false,
 }
 
 function changeOrder(overrides: Partial<ChangeOrder>): ChangeOrder {

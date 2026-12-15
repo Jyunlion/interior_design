@@ -49,6 +49,12 @@ describe('quoteMessage', () => {
       '您好，「林太太 中和浴室翻新」第 1 版報價共 NT$ 180,000，請點連結看明細，確認無誤後按「我確認」：',
     )
   })
+
+  it('says until when the quote is valid', () => {
+    expect(quoteMessage(wang, { version: 1, total: 500000, validUntil: '2026-12-31' })).toBe(
+      '王先生您好，「王宅」第 1 版報價共 NT$ 500,000，報價有效至 12/31（四），請點連結看明細，確認無誤後按「我確認」：',
+    )
+  })
 })
 
 describe('changeOrderMessage', () => {

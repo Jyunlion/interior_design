@@ -769,3 +769,4 @@ CREATE TABLE IF NOT EXISTS client_intake_photos (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS client_intake_photos_intake ON client_intake_photos (intake_id);
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS valid_until TEXT NOT NULL DEFAULT '';

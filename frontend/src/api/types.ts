@@ -119,6 +119,8 @@ export type Quote = {
   terms: string
   signed: boolean
   areaCheck?: QuoteAreaCheck | null
+  validUntil: string
+  expired: boolean
 }
 
 export type QuoteAreaCheck = {
@@ -1547,4 +1549,8 @@ export type ClientIntakeShare = {
   kind: 'client_intake'
   studio?: Studio
   intake: ClientIntakeForm
+}
+
+export type QuoteValidUntilInput = {
+  validUntil: string
 }
