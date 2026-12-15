@@ -171,26 +171,42 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
   const tradeChoices = usedTrades(items)
 
-  function tradePicks(item: DraftItem) {
+  function tradeField(item: DraftItem) {
     const current = item.trade.trim()
     const keptPrevious = inherited?.key === item.key && current !== '' && current === inherited.trade
+    const inputId = `item-trade-${item.key}`
     return (
-      <div className={`unit-picks trade-picks${keptPrevious ? ' trade-picks--inherited' : ''}`} role="group" aria-label="換工種">
-        <span className="trade-picks__label">{keptPrevious ? '沿用上一項' : '工種'}</span>
-        {tradeChoices.map((trade) => (
-          <button
-            key={trade}
-            type="button"
-            className={`chip-link${current === trade ? ' chip-link--active' : ''}`}
-            aria-pressed={current === trade}
-            onClick={() => update(item.key, { trade })}
-          >
-            {trade}
-          </button>
-        ))}
-        <button type="button" className="chip-link" onClick={() => pickOtherTrade(item.key)}>
-          其他
-        </button>
+      <div className={`trade-field${keptPrevious ? ' trade-field--inherited' : ''}`}>
+        <div className="trade-field__head">
+          <label htmlFor={inputId}>工種</label>
+          {keptPrevious && <span className="trade-field__inherited">沿用上一項</span>}
+        </div>
+        {tradeChoices.length > 0 && (
+          <div className="unit-picks" role="group" aria-label="換工種">
+            {tradeChoices.map((trade) => (
+              <button
+                key={trade}
+                type="button"
+                className={`chip-link${current === trade ? ' chip-link--active' : ''}`}
+                aria-pressed={current === trade}
+                onClick={() => update(item.key, { trade })}
+              >
+                {trade}
+              </button>
+            ))}
+            <button type="button" className="chip-link" onClick={() => pickOtherTrade(item.key)}>
+              其他
+            </button>
+          </div>
+        )}
+        <input
+          id={inputId}
+          ref={tradeInputRef}
+          className="input"
+          value={item.trade}
+          placeholder="拆除、水電、木作…"
+          onChange={(e) => update(item.key, { trade: e.target.value })}
+        />
       </div>
     )
   }
@@ -204,7 +220,6 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
             const moreOpen = open && (moreOverride ?? hasExtras(item))
             const moreId = `item-more-${item.key}`
             const flagged = needsCheck?.(item) ?? false
-            const showTradePicks = open && tradeChoices.length > 0
             return (
               <li
                 key={item.key}
@@ -238,7 +253,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         onChange={(e) => update(item.key, { name: e.target.value })}
                       />
                     </label>
-                    {showTradePicks && tradePicks(item)}
+                    {tradeField(item)}
                     <div className="grid-2">
                       <label className="field">
                         <span>數量</span>
@@ -263,33 +278,21 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         </button>
                       ))}
                     </div>
-                    <div className="grid-2">
-                      <div className="item-row__price">
-                        <label className="field">
-                          <span>單價（元）</span>
-                          <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
-                        </label>
-                        {allowDeduction && (
-                          <button
-                            type="button"
-                            className={`chip-link item-row__deduction${item.deduction ? ' chip-link--active' : ''}`}
-                            aria-pressed={item.deduction}
-                            onClick={() => update(item.key, { deduction: !item.deduction })}
-                          >
-                            減項
-                          </button>
-                        )}
-                      </div>
+                    <div className="item-row__price">
                       <label className="field">
-                        <span>工種</span>
-                        <input
-                          ref={open ? tradeInputRef : undefined}
-                          className="input"
-                          value={item.trade}
-                          placeholder="木作、水電…"
-                          onChange={(e) => update(item.key, { trade: e.target.value })}
-                        />
+                        <span>單價（元）</span>
+                        <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
                       </label>
+                      {allowDeduction && (
+                        <button
+                          type="button"
+                          className={`chip-link item-row__deduction${item.deduction ? ' chip-link--active' : ''}`}
+                          aria-pressed={item.deduction}
+                          onClick={() => update(item.key, { deduction: !item.deduction })}
+                        >
+                          減項
+                        </button>
+                      )}
                     </div>
                     <button
                       type="button"

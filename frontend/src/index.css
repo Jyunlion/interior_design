@@ -3023,26 +3023,37 @@ html {
   color: var(--ink);
 }
 
-.trade-picks {
+.trade-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trade-field__head {
+  display: flex;
   align-items: center;
-}
-
-.trade-picks__label {
-  flex: none;
-  color: var(--muted);
+  gap: 8px;
   font-size: 0.875rem;
+  color: var(--muted);
 }
 
-.trade-picks--inherited {
-  padding: 4px 8px;
+.trade-field__inherited {
+  padding: 2px 8px;
+  background: var(--tape);
+  color: var(--ink);
+  border-radius: var(--radius-control);
+  font-weight: 700;
+}
+
+.trade-field--inherited {
+  padding: 6px 8px;
   background: var(--tape-soft);
   border-left: 4px solid var(--tape);
   border-radius: var(--radius-control);
 }
 
-.trade-picks--inherited .trade-picks__label {
+.trade-field--inherited .trade-field__head {
   color: var(--ink);
-  font-weight: 700;
 }
 
 .payment-delete {

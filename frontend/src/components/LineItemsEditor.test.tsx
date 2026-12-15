@@ -85,7 +85,12 @@ describe('LineItemsEditor', () => {
     const tiles = { ...blankItem('泥作'), name: '浴室壁磚' }
     render(<Harness initial={[tiles, cabinet]} />)
     fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
-    expect(screen.getByText('沿用上一項')).toBeInTheDocument()
+    const inherited = screen.getByText('沿用上一項')
+    const tradeField = inherited.closest('.trade-field') as HTMLElement
+    expect(tradeField).toHaveClass('trade-field--inherited')
+    expect(within(tradeField).getByLabelText('工種')).toHaveValue('系統櫃')
+    expect(within(tradeField).getByRole('group', { name: '換工種' })).toBeInTheDocument()
+    expect(screen.getAllByText('工種')).toHaveLength(1)
     expect(screen.getByLabelText('項目名稱')).toHaveFocus()
     const picks = within(screen.getByRole('group', { name: '換工種' }))
     expect(picks.getAllByRole('button').map((button) => button.textContent)).toEqual(['泥作', '系統櫃', '其他'])
@@ -297,6 +302,31 @@ describe('LineItemsEditor', () => {
     fireEvent.click(await sheet.findByRole('button', { name: /崁燈/ }))
     expect(sheet.getByText('可以繼續點選加入，選完按「完成」回報價改數量。')).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: '完成（1）' })).toBeInTheDocument()
+  })
+
+  it('fills an empty item library with the starter items from the picker', async () => {
+    let stocked = false
+    const starter = { id: 3, trade: '拆除', name: '地坪磁磚打除', unit: '坪', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        expect(String(input)).toContain('/api/catalog/starter')
+        stocked = true
+        return Promise.resolve(new Response(JSON.stringify({ added: 50 }), { headers: { 'Content-Type': 'application/json' } }))
+      }
+      return Promise.resolve(new Response(JSON.stringify(stocked ? [starter] : []), { headers: { 'Content-Type': 'application/json' } }))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Harness initial={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: '從項目庫加入' }))
+    const sheet = within(screen.getByRole('dialog'))
+    fireEvent.click(await sheet.findByRole('button', { name: /加入常用項目範本/ }))
+    expect(await sheet.findByText(/已加入 50 項常用項目/)).toBeInTheDocument()
+    const pick = await sheet.findByRole('button', { name: /地坪磁磚打除/ })
+    expect(pick).toHaveTextContent('未定價')
+    fireEvent.click(pick)
+    fireEvent.click(screen.getByRole('button', { name: '完成（1）' }))
+    expect(screen.getByLabelText('單價（元）')).toHaveValue('')
+    expect(screen.getByText(/未填單價/)).toBeInTheDocument()
   })
 
   it('hides the deduction toggle on quotes', () => {

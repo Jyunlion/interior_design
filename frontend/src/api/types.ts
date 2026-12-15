@@ -1657,3 +1657,7 @@ export type ShareInstallments = {
   thisTime: number
   after: number
 }
+
+export type StarterCatalogResult = {
+  added: number
+}

@@ -148,4 +148,27 @@ describe('CatalogPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
     expect(await screen.findByText('報價套組（0）')).toBeTruthy()
   })
+
+  it('offers the starter items when the library is empty and later only fills gaps', async () => {
+    let stocked = false
+    const starter: CatalogItem = { id: 5, trade: '拆除', name: '地坪磁磚打除', unit: '坪', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST' && String(input).includes('/catalog/starter')) {
+        const added = stocked ? 0 : 48
+        stocked = true
+        return Promise.resolve(jsonResponse({ added }))
+      }
+      return Promise.resolve(jsonResponse(String(input).includes('/catalog') && stocked ? [starter] : []))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /加入常用項目範本/ }))
+    expect(await screen.findByText(/已加入 48 項常用項目/)).toBeInTheDocument()
+    expect(await screen.findByText('地坪磁磚打除')).toBeInTheDocument()
+    expect(screen.getByText('未定價')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /加入常用項目範本/ })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '補上常用項目範本（只加沒有的）' }))
+    expect(await screen.findByText('常用項目範本都已經在項目庫裡了。')).toBeInTheDocument()
+  })
 })

@@ -4,9 +4,10 @@ import type { CatalogInput, CatalogItem } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CatalogItemForm from '../components/CatalogItemForm.tsx'
 import ErrorText from '../components/ErrorText.tsx'
-import Money from '../components/Money.tsx'
+import CatalogPrice from '../components/CatalogPrice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteBundleManager from '../components/QuoteBundleManager.tsx'
+import StarterCatalogButton from '../components/StarterCatalogButton.tsx'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
 
 type Editing = { kind: 'none' } | { kind: 'new' } | { kind: 'item'; id: number }
@@ -16,6 +17,9 @@ function CatalogPage() {
   const [items, setItems] = useState<CatalogItem[]>([])
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<Editing>({ kind: 'none' })
+  const [loaded, setLoaded] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [notice, setNotice] = useState('')
   const startRequest = useLatestRequest()
 
   useEffect(() => {
@@ -23,11 +27,22 @@ function CatalogPage() {
       const isLatest = startRequest()
       api
         .listCatalog(query)
-        .then((listed) => isLatest() && setItems(listed))
+        .then((listed) => {
+          if (isLatest()) {
+            setItems(listed)
+            setLoaded(true)
+          }
+        })
         .catch((failure) => isLatest() && setError(errorMessage(failure)))
     }, 200)
     return () => clearTimeout(timer)
-  }, [query, startRequest])
+  }, [query, reloadKey, startRequest])
+
+  function starterAdded(message: string) {
+    setNotice(message)
+    setError('')
+    setReloadKey((key) => key + 1)
+  }
 
   async function save(action: () => Promise<CatalogItem>): Promise<boolean> {
     try {
@@ -72,8 +87,16 @@ function CatalogPage() {
       {editing.kind === 'new' && (
         <CatalogItemForm submitLabel="加入項目庫" onSubmit={(input: CatalogInput) => save(() => api.createCatalogItem(input))} onCancel={cancel} />
       )}
-      {items.length === 0 && !error && editing.kind !== 'new' && (
-        <p className="empty">{query.trim() ? `找不到「${query.trim()}」。` : '項目庫還是空的。可以先新增常用項目，或等第一份報價送出後自動建立。'}</p>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      {loaded && items.length === 0 && !error && editing.kind !== 'new' && (
+        <p className="empty">{query.trim() ? `找不到「${query.trim()}」。` : '項目庫還是空的。先加入常用項目範本，報價時點選就好，不用每項手打；之後送出的報價也會自動存進來。'}</p>
+      )}
+      {loaded && items.length === 0 && !query.trim() && !error && editing.kind !== 'new' && (
+        <StarterCatalogButton prominent onAdded={starterAdded} onError={setError} />
       )}
       {items.length > 0 && (
         <ul className="group">
@@ -98,7 +121,7 @@ function CatalogPage() {
                   </span>
                 </span>
                 <span className="group__aside">
-                  <Money amount={item.unitPrice} />
+                  <CatalogPrice amount={item.unitPrice} />
                   <button
                     type="button"
                     className="button button--small button--quiet"
@@ -113,6 +136,7 @@ function CatalogPage() {
           )}
         </ul>
       )}
+      {items.length > 0 && !query.trim() && <StarterCatalogButton onAdded={starterAdded} onError={setError} />}
       <AppNav />
     </main>
   )

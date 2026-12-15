@@ -50,7 +50,7 @@ export function fromCatalog(item: CatalogItem, areaPing = 0): DraftItem {
     name: item.name,
     unit: item.unit,
     quantity: useArea ? formatQuantity(Math.round(areaPing * 1000)) : '1',
-    unitPrice: String(item.unitPrice),
+    unitPrice: item.unitPrice > 0 ? String(item.unitPrice) : '',
     brandModel: item.brandModel,
     note: '',
     deduction: false,
@@ -151,9 +151,30 @@ function tradeKey(trade: string): string {
   return trade.trim() || '其他'
 }
 
+const siteOrder: string[][] = [
+  ['拆除'],
+  ['保護'],
+  ['水電', '給排水', '配電'],
+  ['泥作', '磁磚', '砌磚', '粉光'],
+  ['防水'],
+  ['木作', '天花板'],
+  ['油漆', '塗裝', '批土'],
+  ['系統櫃', '系統'],
+  ['燈具', '電器', '家電', '燈'],
+  ['清潔'],
+]
+
+const unknownTradeStage = siteOrder.length - 1.5
+
+export function siteStage(trade: string): number {
+  const stage = siteOrder.findIndex((keywords) => keywords.some((keyword) => trade.includes(keyword)))
+  return stage === -1 ? unknownTradeStage : stage
+}
+
 export function orderByTrade<T extends { trade: string }>(items: T[]): T[] {
   const trades = [...new Set(items.map((item) => tradeKey(item.trade)))]
-  return trades.flatMap((trade) => items.filter((item) => tradeKey(item.trade) === trade))
+  const ordered = trades.map((trade, index) => ({ trade, index, stage: siteStage(trade) })).sort((a, b) => a.stage - b.stage || a.index - b.index)
+  return ordered.flatMap(({ trade }) => items.filter((item) => tradeKey(item.trade) === trade))
 }
 
 export function isOrderedByTrade<T extends { trade: string }>(items: T[]): boolean {
