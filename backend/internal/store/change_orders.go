@@ -48,6 +48,9 @@ type ChangeOrder struct {
 	ExtraDays    int               `json:"extraDays"`
 	ReplyDays    int               `json:"replyDays"`
 	ReplyBy      string            `json:"replyBy"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
+	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
 func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
@@ -70,19 +73,20 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by`
+var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count`
 
 func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
-	var decidedAt, sentAt sql.NullString
+	var decidedAt, sentAt, remindedAt sql.NullString
 	var createdAt string
 	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy)
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount)
 	if err != nil {
 		return ChangeOrder{}, err
 	}
 	order.DecidedAt = parseTime(decidedAt)
 	order.SentAt = parseTime(sentAt)
+	order.LastRemindedAt = parseTime(remindedAt)
 	order.CreatedAt = mustParseTime(createdAt)
 	return order, nil
 }
@@ -286,7 +290,7 @@ func (s *Store) WithdrawChangeOrder(ctx context.Context, id int64) (ChangeOrder,
 			return fmt.Errorf("%w: only a sent change order can be withdrawn", ErrWrongState)
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET status = ? WHERE id = ?`, ChangeOrderDraft, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET status = ?, last_reminded_at = NULL, remind_count = 0 WHERE id = ?`, ChangeOrderDraft, id); err != nil {
 			return fmt.Errorf("withdraw change order: %w", err)
 		}
 		if err := revokeShareLinks(ctx, tx, ShareChangeOrder, id, now); err != nil {

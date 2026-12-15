@@ -311,20 +311,8 @@ func (s *Store) RecordCrewClaim(ctx context.Context, id int64, input CrewClaimRe
 		if err := lockPendingCrewClaim(ctx, tx, id); err != nil {
 			return err
 		}
-		photoIDs, err := photoIDsFor(ctx, tx, photoOwnerCrewClaim, id)
-		if err != nil {
-			return err
-		}
-		expenseInput.PhotoIDs = photoIDs
-		now := s.timestamp()
-		if expenseID, err = insertExpense(ctx, tx, claim.CaseID, expenseInput, now); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE crew_claims SET status = ?, expense_id = ?, resolved_at = ? WHERE id = ?`,
-			CrewClaimRecorded, expenseID, now, id); err != nil {
-			return fmt.Errorf("record crew claim: %w", err)
-		}
-		return touchCase(ctx, tx, claim.CaseID, now)
+		expenseID, err = recordCrewClaimExpense(ctx, tx, claim, expenseInput, s.timestamp())
+		return err
 	})
 	if err != nil {
 		return CrewClaim{}, Expense{}, err
@@ -335,6 +323,23 @@ func (s *Store) RecordCrewClaim(ctx context.Context, id int64, input CrewClaimRe
 	}
 	claim, err = s.GetCrewClaim(ctx, id)
 	return claim, expense, err
+}
+
+func recordCrewClaimExpense(ctx context.Context, tx *Tx, claim CrewClaim, expenseInput ExpenseInput, now string) (int64, error) {
+	photoIDs, err := photoIDsFor(ctx, tx, photoOwnerCrewClaim, claim.ID)
+	if err != nil {
+		return 0, err
+	}
+	expenseInput.PhotoIDs = photoIDs
+	expenseID, err := insertExpense(ctx, tx, claim.CaseID, expenseInput, now)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE crew_claims SET status = ?, expense_id = ?, resolved_at = ? WHERE id = ?`,
+		CrewClaimRecorded, expenseID, now, claim.ID); err != nil {
+		return 0, fmt.Errorf("record crew claim: %w", err)
+	}
+	return expenseID, touchCase(ctx, tx, claim.CaseID, now)
 }
 
 func (s *Store) ReturnCrewClaim(ctx context.Context, id int64, input CrewClaimReturnInput) (CrewClaim, error) {

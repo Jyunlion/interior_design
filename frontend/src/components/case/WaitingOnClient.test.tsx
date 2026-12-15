@@ -40,7 +40,10 @@ describe('WaitingOnClient', () => {
 
     const section = await screen.findByRole('region', { name: /等業主處理/ })
     expect(String(fetchMock.mock.calls[0][0])).toContain('/api/cases/7/client-todos')
-    const links = within(section).getAllByRole('link')
+    const links = within(section)
+      .getAllByRole('link')
+      .filter((link) => link.textContent !== 'LINE 提醒業主')
+    expect(within(section).getAllByRole('link', { name: 'LINE 提醒業主' })).toHaveLength(1)
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/change-orders/21',
       '/quotes/11?case=7',
@@ -104,6 +107,49 @@ describe('WaitingOnClient', () => {
     }
   })
 
+  it('reminds the client about an overdue change order on LINE without offering an extension', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const posts: string[] = []
+    const todos: CaseClientTodo[] = [
+      {
+        kind: 'change_order', title: '#2 加做書櫃', amount: 12000, dueOn: '2026-12-12', overdue: true, token: 'co', targetId: 21, since: '2026-12-09T02:00:00Z',
+        waitingDays: 6, extraDays: 3,
+      },
+      { kind: 'change_order', title: '#3 換燈具', amount: 3000, dueOn: '2026-12-20', overdue: false, token: 'co3', targetId: 22, waitingDays: 1 },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push(String(input))
+          return Promise.resolve(new Response(JSON.stringify({ id: 21, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(JSON.stringify(todos), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter>
+          <WaitingOnClient caseData={{ ...caseData, name: '林宅', clientName: '林先生' }} />
+        </MemoryRouter>,
+      )
+      const section = await screen.findByRole('region', { name: /等業主處理/ })
+      const reminders = within(section).getAllByRole('link', { name: 'LINE 提醒業主' })
+      expect(reminders).toHaveLength(1)
+      expect(within(section).queryByRole('button', { name: '延長 30 天' })).toBeNull()
+      const text = decodeURIComponent(reminders[0].getAttribute('href') ?? '')
+      expect(text).toContain('林先生您好，之前傳給您的變更單「#2 加做書櫃」回覆期限是 12/12（六）')
+      expect(text).toContain('追加 NT$ 12,000，完工日會延後 3 天')
+      expect(text).toContain('/s/co')
+      fireEvent.click(reminders[0])
+      expect(await within(section).findByText('上次提醒 12/15・共 1 次')).toBeTruthy()
+      expect(posts).toEqual(['/api/change-orders/21/reminded'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('reminds the client about an expiring quote on LINE and shows the last reminder', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
@@ -111,7 +157,7 @@ describe('WaitingOnClient', () => {
     const todos: CaseClientTodo[] = [
       {
         kind: 'quote', title: '報價單 第 1 版', amount: 500000, dueOn: '2026-12-17', overdue: false, token: 'q', targetId: 11, since: '2026-11-17T02:00:00Z',
-        waitingDays: 28, lastRemindedAt: '2026-12-12T03:00:00Z',
+        waitingDays: 28, lastRemindedAt: '2026-12-12T03:00:00Z', remindCount: 3,
       },
       { kind: 'quote', title: '報價單 第 2 版', amount: 400000, dueOn: '2026-12-31', overdue: false, token: 'q2', targetId: 12, waitingDays: 14 },
     ]
@@ -120,7 +166,7 @@ describe('WaitingOnClient', () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         if (init?.method === 'POST') {
           posts.push(String(input))
-          return Promise.resolve(new Response(JSON.stringify({ id: 11, lastRemindedAt: '2026-12-15T02:00:00Z' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+          return Promise.resolve(new Response(JSON.stringify({ id: 11, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 4 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
         }
         return Promise.resolve(new Response(JSON.stringify(todos), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       }),
@@ -137,9 +183,9 @@ describe('WaitingOnClient', () => {
       const text = decodeURIComponent(reminders[0].getAttribute('href') ?? '')
       expect(text).toContain('林先生您好，之前傳給您的報價有效到 12/17（四）')
       expect(text).toContain('/s/q')
-      expect(within(section).getByText('上次提醒 12/12')).toBeTruthy()
+      expect(within(section).getByText('上次提醒 12/12・共 3 次')).toBeTruthy()
       fireEvent.click(reminders[0])
-      expect(await within(section).findByText('上次提醒 12/15')).toBeTruthy()
+      expect(await within(section).findByText('上次提醒 12/15・共 4 次')).toBeTruthy()
       expect(posts).toEqual(['/api/quotes/11/reminded'])
     } finally {
       vi.useRealTimers()

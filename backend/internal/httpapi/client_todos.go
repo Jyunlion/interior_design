@@ -16,6 +16,8 @@ type designerClientTodo struct {
 	OpenedAt    *time.Time `json:"openedAt,omitempty"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
+	RemindCount    int        `json:"remindCount,omitempty"`
+	ExtraDays      int        `json:"extraDays,omitempty"`
 }
 
 var todoShareKinds = map[clientTodoKind]store.ShareKind{
@@ -60,7 +62,8 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 	today := dateOnlyIn(a.store.Now())
 	entries := make([]designerClientTodo, len(todos))
 	for i, todo := range todos {
-		entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since, LastRemindedAt: todo.remindedAt}
+		entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since, LastRemindedAt: todo.remindedAt,
+			RemindCount: todo.remindCount, ExtraDays: todo.extraDays}
 		if todo.since != nil {
 			entry.WaitingDays = int(today.Sub(dateOnlyIn(*todo.since)).Hours() / 24)
 		}

@@ -103,7 +103,7 @@ function IntakeReminder({ intake, onChanged, onError }: { intake: ClientIntake; 
       >
         LINE 提醒填寫
       </a>
-      {intake.lastRemindedAt && <span className="muted">{remindedOnText(intake.lastRemindedAt)}</span>}
+      {intake.lastRemindedAt && <span className="muted">{remindedOnText(intake.lastRemindedAt, intake.remindCount)}</span>}
     </div>
   )
 }

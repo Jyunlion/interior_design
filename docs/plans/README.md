@@ -82,7 +82,9 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [public-write-hardening](2026-12-15-public-write-hardening.md) | 免登入寫入端點安全檢查：照片上傳檢查檔頭、縮圖先估算解碼大小防解壓縮炸彈，補連結隔離／停用／大小上限回歸測試 | 自主開發 #239 |
 | [unpriced-items-warning](2026-12-15-unpriced-items-warning.md) | 報價／變更單未填單價的項目標「未定價」、底部提示並可跳過去、儲存時列出；項目庫「未定價」篩選與刪除沒用過的 0 元項目 | 自主開發 #238 |
 | [crew-claim-resubmit](2026-12-15-crew-claim-resubmit.md) | 師傅被退回的請款「修改後重送」（帶入原金額、明細、單據，新請款連回原請款，原請款標「已重送」）；通訊錄直接記成支出或退回 | 自主開發 #237 |
+| [crew-claims-batch-record](2026-12-15-crew-claims-batch-record.md) | 通訊錄「全部記成支出」：師傅 2 筆以上待核對請款一次記成各案支出（同一交易，可一起標已付款），一則 LINE 附對帳單；對帳單退回後已重送的標「已重送」 | 自主開發 #241 |
 | [invoice-reminder-format](2026-12-15-invoice-reminder-format.md) | 收支頁頂端「N 筆收款還沒開發票」一鍵跳到清單；統一發票號碼前後端都轉成 `AB-12345678`，開立發票時格式不對提示但不擋 | 自主開發 #230 |
 | [client-reminder-texts](2026-12-15-client-reminder-texts.md) | 報價快到期／已過期「LINE 提醒業主」、需求調查未填滿 2 天「LINE 提醒填寫」，記錄上次提醒日 | 自主開發 #236 |
 | [margin-estimate-current](2026-12-15-margin-estimate-current.md) | 支出分頁與收支頁各案毛利分成「預估毛利」（報價成本）與「目前・支出還沒記完／實際毛利」（驗收後），沒填成本顯示「報價沒填成本」 | 自主開發 #231 |
+| [change-order-reminder](2026-12-15-change-order-reminder.md) | 變更單超過回覆期限「LINE 提醒業主」（金額與完工日影響、簽名連結），報價、需求調查、變更單提醒都記次數並顯示「上次提醒 M/D・共 N 次」 | 自主開發 #240 |
 | [photo-pixel-resize](2026-12-15-photo-pixel-resize.md) | 上傳前除了檔案大小，長邊超過 2400 px 的高畫素照片也縮小，48–50MP 小檔照片也能產生縮圖 | 自主開發 #242 |

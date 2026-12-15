@@ -48,7 +48,7 @@ const (
 	maxIntakeAreaPing       = 10000
 	maxIntakeBudget         = 1_000_000_000
 	clientIntakeListLimit   = 200
-	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at`
+	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count`
 	clientIntakeFormColumns = `id, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, submitted_at, converted_at`
 )
 
@@ -93,6 +93,7 @@ type ClientIntake struct {
 	OpenCount    int        `json:"openCount"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt"`
+	RemindCount    int        `json:"remindCount"`
 }
 
 type ClientIntakeForm struct {
@@ -163,7 +164,7 @@ func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error)
 	var caseID sql.NullInt64
 	err := row.Scan(&intake.ID, &intake.Token, &intake.Label, &intake.Note, &intake.ContactName, &intake.Phone, &intake.Address,
 		&intake.AreaPing, &intake.Budget, &intake.HouseType, &intake.Spaces, &intake.FinishBy,
-		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt)
+		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt, &intake.RemindCount)
 	if err != nil {
 		return ClientIntake{}, err
 	}

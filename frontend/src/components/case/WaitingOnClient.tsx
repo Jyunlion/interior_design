@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { quoteExpiryLabel } from '../../lib/attention.ts'
-import { quoteReminderMessage, remindedOnText } from '../../lib/clientReminders.ts'
+import { changeOrderReminderMessage, quoteReminderMessage, remindedOnText } from '../../lib/clientReminders.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { extendedValidUntil, formatValidUntil, quoteExpiresInDays } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
@@ -63,6 +63,10 @@ function canExtend(todo: CaseClientTodo, today: string): boolean {
   return todo.kind === 'quote' && Boolean(todo.dueOn) && (todo.overdue || expiresIn(todo, today) !== null)
 }
 
+function canRemind(todo: CaseClientTodo, today: string): boolean {
+  return canExtend(todo, today) || (todo.kind === 'change_order' && todo.overdue)
+}
+
 function dueText(todo: CaseClientTodo, today: string): string {
   if (!todo.dueOn) {
     return ''
@@ -110,9 +114,11 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
 
   async function recordReminder(todo: CaseClientTodo) {
     try {
-      const quote = await api.recordQuoteReminder(todo.targetId)
+      const reminded = todo.kind === 'change_order' ? await api.recordChangeOrderReminder(todo.targetId) : await api.recordQuoteReminder(todo.targetId)
       setTodos((current) =>
-        current.map((t) => (t.kind === 'quote' && t.targetId === todo.targetId ? { ...t, lastRemindedAt: quote.lastRemindedAt } : t)),
+        current.map((t) =>
+          t.kind === todo.kind && t.targetId === todo.targetId ? { ...t, lastRemindedAt: reminded.lastRemindedAt, remindCount: reminded.remindCount } : t,
+        ),
       )
       setError('')
     } catch (failure) {
@@ -121,7 +127,15 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
   }
 
   function reminderMessage(todo: CaseClientTodo): string {
-    return quoteReminderMessage(caseData, { validUntil: todo.dueOn ?? '', expired: todo.overdue }, shareUrl(todo.token ?? ''))
+    const link = shareUrl(todo.token ?? '')
+    if (todo.kind === 'change_order') {
+      return changeOrderReminderMessage(
+        caseData,
+        { label: todo.title, total: todo.amount ?? 0, replyBy: todo.dueOn ?? '', extraDays: todo.extraDays ?? 0 },
+        link,
+      )
+    }
+    return quoteReminderMessage(caseData, { validUntil: todo.dueOn ?? '', expired: todo.overdue }, link)
   }
 
   useEffect(() => {
@@ -158,14 +172,14 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                 )}
                 {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
                 <span className={todo.openedAt ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
-                {canExtend(todo, today) && todo.lastRemindedAt && <span className="muted">{remindedOnText(todo.lastRemindedAt)}</span>}
+                {canRemind(todo, today) && todo.lastRemindedAt && <span className="muted">{remindedOnText(todo.lastRemindedAt, todo.remindCount)}</span>}
               </span>
               <span className="group__aside">
                 {todo.amount ? <Money amount={todo.amount} /> : null}
                 <span className="chevron" aria-hidden="true">›</span>
               </span>
             </Link>
-            {canExtend(todo, today) && (
+            {canRemind(todo, today) && (
               <div className="waiting-client__actions">
                 <a
                   className="button button--line button--small"
@@ -176,14 +190,16 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                 >
                   LINE 提醒業主
                 </a>
-                <button
-                  type="button"
-                  className={`button button--small ${todo.overdue ? 'button--primary' : 'button--secondary'}`}
-                  disabled={extending !== null}
-                  onClick={() => void extend(todo)}
-                >
-                  延長 30 天
-                </button>
+                {canExtend(todo, today) && (
+                  <button
+                    type="button"
+                    className={`button button--small ${todo.overdue ? 'button--primary' : 'button--secondary'}`}
+                    disabled={extending !== null}
+                    onClick={() => void extend(todo)}
+                  >
+                    延長 30 天
+                  </button>
+                )}
               </div>
             )}
           </li>

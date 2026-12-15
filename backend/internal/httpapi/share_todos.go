@@ -37,9 +37,11 @@ type clientTodo struct {
 
 	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
 
-	targetID   int64
-	since      *time.Time
-	remindedAt *time.Time
+	targetID    int64
+	since       *time.Time
+	remindedAt  *time.Time
+	remindCount int
+	extraDays   int
 }
 
 type clientTodoSources = store.ClientTodoSources
@@ -86,14 +88,15 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	for _, quote := range sources.Quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
-				DueOn: quote.ValidUntil, Overdue: quote.ExpiredOn(today), targetID: quote.ID, since: quote.SentAt, remindedAt: quote.LastRemindedAt})
+				DueOn: quote.ValidUntil, Overdue: quote.ExpiredOn(today), targetID: quote.ID, since: quote.SentAt, remindedAt: quote.LastRemindedAt, remindCount: quote.RemindCount})
 		}
 	}
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
 		order := sources.ChangeOrders[i]
 		if order.Status == store.ChangeOrderSent {
 			todos = append(todos, clientTodo{Kind: todoChangeOrder, Title: fmt.Sprintf("#%d %s", order.Number, order.Title), Amount: order.Total,
-				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken, targetID: order.ID, since: order.SentAt})
+				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken, targetID: order.ID, since: order.SentAt,
+				remindedAt: order.LastRemindedAt, remindCount: order.RemindCount, extraDays: order.ExtraDays})
 		}
 	}
 	todos = append(todos, paymentTodos(todoPayment, sources.Payments)...)
