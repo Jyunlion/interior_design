@@ -48,7 +48,7 @@ const (
 	maxIntakeAreaPing       = 10000
 	maxIntakeBudget         = 1_000_000_000
 	clientIntakeListLimit   = 200
-	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count`
+	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at`
 	clientIntakeFormColumns = `id, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, submitted_at, converted_at`
 )
 
@@ -91,6 +91,8 @@ type ClientIntake struct {
 	ConvertedAt  *time.Time `json:"convertedAt"`
 	LastOpenedAt *time.Time `json:"lastOpenedAt"`
 	OpenCount    int        `json:"openCount"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt"`
 }
 
 type ClientIntakeForm struct {
@@ -157,11 +159,11 @@ func (intake *ClientIntake) refreshStatus() {
 func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error) {
 	var intake ClientIntake
 	var createdAt string
-	var submittedAt, updatedAt, disabledAt, convertedAt, lastOpenedAt sql.NullString
+	var submittedAt, updatedAt, disabledAt, convertedAt, lastOpenedAt, remindedAt sql.NullString
 	var caseID sql.NullInt64
 	err := row.Scan(&intake.ID, &intake.Token, &intake.Label, &intake.Note, &intake.ContactName, &intake.Phone, &intake.Address,
 		&intake.AreaPing, &intake.Budget, &intake.HouseType, &intake.Spaces, &intake.FinishBy,
-		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount)
+		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt)
 	if err != nil {
 		return ClientIntake{}, err
 	}
@@ -171,6 +173,7 @@ func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error)
 	intake.DisabledAt = parseTime(disabledAt)
 	intake.ConvertedAt = parseTime(convertedAt)
 	intake.LastOpenedAt = parseTime(lastOpenedAt)
+	intake.LastRemindedAt = parseTime(remindedAt)
 	if caseID.Valid {
 		intake.CaseID = &caseID.Int64
 	}

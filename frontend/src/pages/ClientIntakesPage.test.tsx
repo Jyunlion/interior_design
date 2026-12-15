@@ -27,6 +27,7 @@ const submitted: ClientIntake = {
   convertedAt: null,
   lastOpenedAt: null,
   openCount: 0,
+  lastRemindedAt: null,
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -78,5 +79,41 @@ describe('ClientIntakesPage', () => {
     expect(await screen.findByText('已看過、未填')).toBeInTheDocument()
     expect(screen.getByText(/看過，對方還沒填$/)).toBeInTheDocument()
     expect(screen.getByText('林小姐').closest('details')).toHaveAttribute('open')
+  })
+
+  it('offers a friendly LINE reminder for links left unfilled for two days', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const stale: ClientIntake = { ...submitted, id: 7, token: 'tok7', label: '林小姐', contactName: '', status: 'waiting', submittedAt: null, updatedAt: null, createdAt: '2026-12-13T01:00:00Z' }
+    const fresh: ClientIntake = { ...stale, id: 8, token: 'tok8', label: '張先生', createdAt: '2026-12-14T03:00:00Z' }
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push(String(input))
+          return jsonResponse({ ...stale, lastRemindedAt: '2026-12-15T02:00:00Z' })
+        }
+        return jsonResponse([stale, fresh])
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter>
+          <ClientIntakesPage />
+        </MemoryRouter>,
+      )
+      await screen.findByText('林小姐')
+      const reminders = screen.getAllByRole('link', { name: 'LINE 提醒填寫' })
+      expect(reminders).toHaveLength(1)
+      const text = decodeURIComponent(reminders[0].getAttribute('href') ?? '')
+      expect(text).toContain('林小姐您好，之前傳給您的裝修需求調查')
+      expect(text).toContain('/s/tok7')
+      fireEvent.click(reminders[0])
+      expect(await screen.findByText('上次提醒 12/15')).toBeTruthy()
+      expect(posts).toEqual(['/api/client-intakes/7/reminded'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

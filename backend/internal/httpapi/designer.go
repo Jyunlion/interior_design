@@ -86,6 +86,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/quotes/{id}/send":              a.sendQuote,
 		"POST /api/quotes/{id}/withdraw":          a.withdrawQuote,
 		"PUT /api/quotes/{id}/valid-until":        a.setQuoteValidUntil,
+		"POST /api/quotes/{id}/reminded":          a.recordQuoteReminder,
 		"DELETE /api/quotes/{id}/area-check":      a.dismissQuoteAreaCheck,
 		"GET /api/cases/{id}/change-orders":       a.listChangeOrders,
 		"POST /api/cases/{id}/change-orders":      a.createChangeOrder,
@@ -359,6 +360,15 @@ func (a *api) sendQuote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	quote, err := a.store.SendQuote(r.Context(), id)
+	respond(w, http.StatusOK, quote, err)
+}
+
+func (a *api) recordQuoteReminder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	quote, err := a.store.RecordQuoteReminder(r.Context(), id)
 	respond(w, http.StatusOK, quote, err)
 }
 

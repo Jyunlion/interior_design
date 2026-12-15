@@ -6,8 +6,9 @@ import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import { intakeMessage, intakeStatus, intakeSummary, intakeTitle } from '../lib/clientIntakes.ts'
+import { intakeNeedsReminder, intakeReminderMessage, remindedOnText } from '../lib/clientReminders.ts'
 import { formatShortDateTime } from '../lib/format.ts'
-import { shareUrl } from '../lib/share.ts'
+import { lineShareUrl, shareUrl } from '../lib/share.ts'
 
 function CreateIntakeForm({ onCreated }: { onCreated: (intake: ClientIntake) => void }) {
   const [label, setLabel] = useState('')
@@ -82,7 +83,32 @@ function intakeTime(intake: ClientIntake): string {
   return `${formatShortDateTime(intake.createdAt)} 產生，對方還沒填`
 }
 
-function IntakeItem({ intake, open, onChanged }: { intake: ClientIntake; open: boolean; onChanged: (intake: ClientIntake) => void }) {
+function IntakeReminder({ intake, onChanged, onError }: { intake: ClientIntake; onChanged: (intake: ClientIntake) => void; onError: (message: string) => void }) {
+  async function record() {
+    try {
+      onChanged(await intakeApi.recordReminder(intake.id))
+    } catch (failure) {
+      onError(errorMessage(failure))
+    }
+  }
+
+  return (
+    <div className="row">
+      <a
+        className="button button--line button--small"
+        href={lineShareUrl(intakeReminderMessage(intake.label, shareUrl(intake.token)))}
+        target="_blank"
+        rel="noreferrer"
+        onClick={() => void record()}
+      >
+        LINE 提醒填寫
+      </a>
+      {intake.lastRemindedAt && <span className="muted">{remindedOnText(intake.lastRemindedAt)}</span>}
+    </div>
+  )
+}
+
+function IntakeItem({ intake, open, now, onChanged }: { intake: ClientIntake; open: boolean; now: Date; onChanged: (intake: ClientIntake) => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const status = intakeStatus(intake)
@@ -114,6 +140,7 @@ function IntakeItem({ intake, open, onChanged }: { intake: ClientIntake; open: b
           {intake.note && <p className="muted pre-wrap">備註：{intake.note}</p>}
           {intake.submittedAt && <IntakeAnswers intake={intake} />}
           <ErrorText message={error} />
+          {intakeNeedsReminder(intake, now) && <IntakeReminder intake={intake} onChanged={onChanged} onError={setError} />}
           {intake.status === 'submitted' && (
             <Link className="button button--primary button--block" to={`/cases/new?intake=${intake.id}`}>
               建立案件
@@ -149,6 +176,7 @@ function ClientIntakesPage() {
   const [searchParams] = useSearchParams()
   const [openId, setOpenId] = useState<number | null>(Number(searchParams.get('open')) || null)
   const [error, setError] = useState('')
+  const [now] = useState(() => new Date())
 
   useEffect(() => {
     intakeApi
@@ -175,7 +203,7 @@ function ClientIntakesPage() {
       {intakes && intakes.length > 0 && (
         <ul className="group" aria-label="需求調查">
           {intakes.map((intake) => (
-            <IntakeItem key={intake.id} intake={intake} open={intake.id === openId || intake.status === 'submitted'} onChanged={replace} />
+            <IntakeItem key={intake.id} intake={intake} now={now} open={intake.id === openId || intake.status === 'submitted'} onChanged={replace} />
           ))}
         </ul>
       )}
