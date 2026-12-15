@@ -1520,7 +1520,7 @@ export type MeasurementInput = {
 
 export type Measurement = MeasurementInput
 
-export type CrewReminder = CrewAssignment & { shareToken: string }
+export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewWorkItem[] }
 
 export type AppointmentReminder = Appointment & { clientName: string; clientPhone: string; caseAddress: string; progressToken: string }
 
@@ -1709,3 +1709,5 @@ export type CrewClaimBatchRecordInput = {
 }
 
 export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: number }
+
+export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string }

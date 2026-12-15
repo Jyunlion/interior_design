@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewWorkItem } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewWorkItem } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -17,7 +17,7 @@ import {
   rescheduleConflictNotice,
   unlistedCrews,
 } from '../../lib/crews.ts'
-import { designerPayLine } from '../../lib/crewPay.ts'
+import { applyLastPay, designerPayLine, type LastPayHint, lastPayHint, type PayField } from '../../lib/crewPay.ts'
 import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
@@ -94,6 +94,7 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
       <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />
       <AssignmentForm
+        caseId={caseData.id}
         crews={crews}
         contacts={contacts}
         submitLabel="加入排程"
@@ -161,7 +162,37 @@ function useBookingConflicts(booking: Booking, excludeId?: number): CrewAssignme
   return bookingConflicts(nearby, { crewName, startsOn, endsOn }, excludeId)
 }
 
+function useLastPay(caseId: number | undefined, crewName: string, trade: string, onLoaded: (hint: LastPayHint | null) => void): LastPayHint | null {
+  const [last, setLast] = useState<CrewLastPay | null>(null)
+  const name = crewName.trim()
+
+  useEffect(() => {
+    if (caseId === undefined) {
+      return
+    }
+    let current = true
+    const timer = window.setTimeout(() => {
+      const loaded = name ? api.crewLastPay(caseId, name, trade.trim()).then((response) => response.last ?? null) : Promise.resolve(null)
+      loaded
+        .catch(() => null)
+        .then((found) => {
+          if (current) {
+            setLast(found)
+            onLoaded(lastPayHint(found, trade))
+          }
+        })
+    }, 300)
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
+  }, [caseId, name, trade, onLoaded])
+
+  return caseId === undefined ? null : lastPayHint(last, trade)
+}
+
 type FormProps = {
+  caseId?: number
   crews: Crew[]
   contacts: CrewContact[]
   editingId?: number
@@ -171,13 +202,17 @@ type FormProps = {
   onCancel?: () => void
 }
 
-function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ caseId, crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
-  const [pay, setPay] = useState(initial?.agreedPay ? String(initial.agreedPay) : '')
+  const [payField, setPayField] = useState<PayField>({ text: initial?.agreedPay ? String(initial.agreedPay) : '', auto: false })
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<CrewAssignmentInput>) => setInput((current) => ({ ...current, ...patch }))
   const conflicts = useBookingConflicts(input, editingId)
+  const prefillPay = useCallback((hint: LastPayHint | null) => setPayField((field) => applyLastPay(field, hint)), [])
+  const lastPay = useLastPay(editingId === undefined ? caseId : undefined, input.crewName, input.trade, prefillPay)
+  const pay = payField.text
+  const setPay = (text: string) => setPayField({ text, auto: false })
   const agreedPay = agreedPayOf(pay)
 
   async function handleSubmit(event: FormEvent) {
@@ -190,7 +225,7 @@ function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSu
     setBusy(false)
     if (saved && !onCancel) {
       setInput({ ...emptyInput(), startsOn: input.startsOn })
-      setPay('')
+      setPayField({ text: '', auto: false })
     }
   }
 
@@ -274,6 +309,7 @@ function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSu
       <label className="field">
         <span>議定工錢（選填，NT$）</span>
         <input className="input" inputMode="numeric" placeholder="例：65000" value={pay} onChange={(e) => setPay(e.target.value)} />
+        {lastPay && <span className="hint">{lastPay.text}</span>}
         <span className="hint">只有這位師傅的進場連結看得到，請款時會顯示還可請多少；業主看不到。</span>
       </label>
       <ErrorText message={agreedPay === undefined ? '議定工錢請填大於 0 的整數，或留空' : ''} />

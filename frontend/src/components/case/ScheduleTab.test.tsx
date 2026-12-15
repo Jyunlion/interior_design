@@ -371,4 +371,53 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0]).toMatchObject({ trade: '泥作', agreedPay: 65000 })
   })
+
+  it('prefills the agreed pay from the same crew and trade last time, keeping manual edits', async () => {
+    const posted: unknown[] = []
+    const asked: string[] = []
+    const history: Record<string, { amount: number; trade: string; caseId: number; caseName: string; startsOn: string }> = {
+      阿明: { amount: 65000, trade: '水電', caseId: 3, caseName: '王宅', startsOn: '2026-11-03' },
+      阿華: { amount: 30000, trade: '泥作', caseId: 7, caseName: '陳宅', startsOn: '2026-12-01' },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://localhost')
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({}, 201))
+        }
+        if (url.pathname.endsWith('/cases/7/crew-last-pay')) {
+          asked.push(`${url.searchParams.get('crewName')}|${url.searchParams.get('trade')}`)
+          return Promise.resolve(jsonResponse({ last: history[url.searchParams.get('crewName') ?? ''] ?? null }))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await screen.findByText(/還沒有排程/)
+    const pay = screen.getByLabelText(/^議定工錢/) as HTMLInputElement
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '水電' } })
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    await vi.waitFor(() => expect(pay.value).toBe('65000'))
+    expect(screen.getByText('上次 NT$ 65,000（王宅 11/3），已帶入，可以改')).toBeInTheDocument()
+    expect(asked).toContain('阿明|水電')
+
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿華' } })
+    expect(await screen.findByText('上次做泥作 NT$ 30,000（陳宅 12/1），工種不同沒帶入')).toBeInTheDocument()
+    expect(pay.value).toBe('')
+
+    fireEvent.change(pay, { target: { value: '40000' } })
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    expect(await screen.findByText(/上次 NT\$ 65,000/)).toBeInTheDocument()
+    expect(pay.value).toBe('40000')
+
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ trade: '水電', crewName: '阿明', agreedPay: 40000 })
+  })
 })

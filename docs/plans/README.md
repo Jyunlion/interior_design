@@ -97,3 +97,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [acceptance-settlement-reminder](2026-12-15-acceptance-settlement-reminder.md) | 驗收簽名、完工結算單傳出滿 3 天業主還沒簽時「LINE 提醒業主」並記次數；驗收從連結建立或最後一項缺失改善完起算 | 自主開發 #252 |
 | [expected-pay-overdue](2026-12-15-expected-pay-overdue.md) | 未付款項到預計付款日時首頁提醒「N 筆該付款了」、收支頁應付款最上面列出已過幾天；師傅通訊錄「全部記成支出」可填一個預計付款日 | 自主開發 #250 |
 | [blank-row-reuse](2026-12-15-blank-row-reuse.md) | 「新增空白項目」改為打開現有完全沒填的空白列；還原草稿不自動展開項目；項目摘要列顯示「收起 ︿」／「﹀」 | 自主開發 #251 |
+| [crew-repeat-pay-reminder](2026-12-15-crew-repeat-pay-reminder.md) | 再排同一位師傅時帶入同工種上次議定工錢並提示「上次 NT$ X」、首頁明天提醒 LINE 列施工項目、師傅通訊錄與案件頁記成支出／退回後待核對數與分頁紅點立即更新 | 自主開發 #249 |

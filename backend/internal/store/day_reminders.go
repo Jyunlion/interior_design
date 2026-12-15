@@ -3,12 +3,14 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
 type CrewReminder struct {
 	CrewAssignment
-	ShareToken string `json:"shareToken"`
+	ShareToken string         `json:"shareToken"`
+	Work       []CrewWorkItem `json:"work"`
 }
 
 type AppointmentReminder struct {
@@ -43,8 +45,12 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 		return DayReminders{}, err
 	}
 	assignmentIDs := make([]int64, 0, len(assignments))
+	crewCaseIDs := make([]int64, 0, len(assignments))
+	crewTrades := make([]string, 0, len(assignments))
 	for _, a := range assignments {
 		assignmentIDs = append(assignmentIDs, a.ID)
+		crewCaseIDs = append(crewCaseIDs, a.CaseID)
+		crewTrades = append(crewTrades, strings.TrimSpace(a.Trade))
 	}
 	caseIDs := make([]int64, 0, len(appointments))
 	for _, appointment := range appointments {
@@ -62,13 +68,21 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	if err != nil {
 		return DayReminders{}, err
 	}
+	crewWork, err := s.crewWorkItems(ctx, crewCaseIDs, crewTrades)
+	if err != nil {
+		return DayReminders{}, err
+	}
 	crewRequests, err := s.crewRequestsNeededOn(ctx, day)
 	if err != nil {
 		return DayReminders{}, err
 	}
 	reminders := DayReminders{Crews: make([]CrewReminder, 0, len(assignments)), Appointments: make([]AppointmentReminder, 0, len(appointments)), CrewRequests: crewRequests}
 	for _, a := range assignments {
-		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID]})
+		work := crewWork[crewWorkKey{caseID: a.CaseID, trade: strings.TrimSpace(a.Trade)}]
+		if work == nil {
+			work = []CrewWorkItem{}
+		}
+		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work})
 	}
 	for _, appointment := range appointments {
 		reminders.Appointments = append(reminders.Appointments, AppointmentReminder{

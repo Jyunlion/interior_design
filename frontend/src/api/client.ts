@@ -13,6 +13,7 @@ import type {
   ChangeOrder,
   ChangeOrderInput,
   Crew,
+  CrewLastPay,
   CaseCrewAssignment,
   CrewAssignment,
   CrewAssignmentInput,
@@ -437,6 +438,8 @@ export const api = {
   listSchedule: (from: string, to: string) =>
     request<CrewAssignment[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   listCrews: () => request<Crew[]>('GET', '/crews'),
+  crewLastPay: (caseId: number, crewName: string, trade: string) =>
+    request<{ last: CrewLastPay | null }>('GET', `/cases/${caseId}/crew-last-pay?${new URLSearchParams({ crewName, trade })}`),
   listCrewContacts: () => request<CrewContact[]>('GET', '/crew-contacts'),
   getCrewContact: (id: number) => request<CrewContactDetail>('GET', `/crew-contacts/${id}`),
   createCrewContact: (input: CrewContactInput) => request<CrewContact>('POST', '/crew-contacts', crewContactInput(input)),
