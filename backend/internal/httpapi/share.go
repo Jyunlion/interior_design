@@ -307,6 +307,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareMeeting:
 		note, err := a.store.GetMeeting(ctx, link.TargetID)
+		note = note.ForClient()
 		note.ShareToken = ""
 		view.Meeting = &note
 		return view, err

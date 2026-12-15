@@ -441,6 +441,8 @@ export type MeetingNote = MeetingInput & {
   confirmedAt: string | null
   confirmedBy: string
   shareToken: string
+  lastRemindedAt?: string
+  remindCount?: number
 }
 
 export type DocumentCategory = 'drawing' | 'contract' | 'other'
@@ -1700,3 +1702,5 @@ export type CrewClaimBatchRecordInput = {
   paid: boolean
   paidOn: string
 }
+
+export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: number }
