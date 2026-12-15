@@ -185,7 +185,7 @@ func dateString(t time.Time) string {
 }
 
 func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
-	receivables, err := s.listReceivables(ctx, now)
+	receivables, err := s.listReceivables(ctx, everyCase, now)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window c
 }
 
 func (s *Store) cashFlowRetention(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
-	pending, err := s.listPendingRetention(ctx)
+	pending, err := s.listPendingRetention(ctx, everyCase)
 	if err != nil {
 		return nil, err
 	}
