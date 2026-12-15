@@ -1528,9 +1528,11 @@ export type ShareCrewClaim = {
   createdAt: string
   resolvedAt: string | null
   photoIds: number[]
+  resubmitted: boolean
+  resubmission: boolean
 }
 
-export type CrewClaim = Omit<ShareCrewClaim, 'status'> & {
+export type CrewClaim = Omit<ShareCrewClaim, 'status' | 'resubmission'> & {
   caseId: number
   crewAssignmentId: number
   trade: string
@@ -1538,6 +1540,7 @@ export type CrewClaim = Omit<ShareCrewClaim, 'status'> & {
   status: CrewClaimStatus
   expenseId: number | null
   expensePaid: boolean
+  resubmittedFrom: number | null
 }
 
 export type CrewClaimInput = {
@@ -1545,6 +1548,7 @@ export type CrewClaimInput = {
   amount: number
   description: string
   photoIds: number[]
+  resubmittedFrom: number | null
 }
 
 export type CrewClaimRecordInput = {
@@ -1640,6 +1644,10 @@ export type CrewContactClaim = {
   id: number
   caseId: number
   caseName: string
+  crewAssignmentId: number
+  crewName: string
+  claimant: string
+  resubmitted: boolean
   trade: string
   amount: number
   description: string

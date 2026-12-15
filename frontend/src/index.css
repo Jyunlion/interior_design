@@ -3494,6 +3494,10 @@ html {
   font-size: 0.8125rem;
 }
 
+.crew-contact-claim__actions {
+  padding: 0 16px 14px;
+}
+
 .waiting-client__actions {
   flex-wrap: wrap;
   gap: 8px;
