@@ -18,6 +18,9 @@ test('client reports a transfer, designer records it as received, client sees pa
     await skipStudioGateIfShown(page, requested)
     const href = await requested.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)
+    await expect(page.getByRole('link', { name: '傳到 LINE：簽約請款' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '下一期：木作進場' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^請款：木作進場/ })).toHaveCount(0)
     return new URL(href ?? '', page.url()).pathname
   })
 
@@ -38,6 +41,8 @@ test('client reports a transfer, designer records it as received, client sees pa
     await page.reload()
     const report = milestone.getByLabel('業主匯款回報')
     await expect(report.getByText(/林小姐 .+ 回報已匯款 NT\$ 24,000（末五碼 54321）/)).toBeVisible()
+    await expect(milestone.getByRole('button', { name: '記錄收款' })).toHaveCount(0)
+    await expect(milestone.getByRole('button', { name: '其他金額或方式' })).toBeVisible()
     await report.getByRole('button', { name: '確認收款' }).click()
     await expect(page.getByText('依業主回報填入，請對過存摺或網銀再確認。')).toBeVisible()
     await expect(milestone.getByLabel('金額', { exact: true })).toHaveValue('24000')
