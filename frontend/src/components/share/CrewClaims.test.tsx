@@ -125,3 +125,21 @@ describe('CrewClaims', () => {
     expect(screen.getByText(/修改後重送$/)).toBeInTheDocument()
   })
 })
+
+describe('CrewClaims agreed pay', () => {
+  it('shows what is left of the agreed pay and warns without blocking a bigger claim', () => {
+    render(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 30000 }, claims: [] }} onUpdated={() => {}} />)
+    expect(screen.getByText('議定 NT$ 65,000、已請 NT$ 30,000、還可請 NT$ 35,000')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
+    fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '35000' } })
+    expect(screen.queryByText(/比還可請的/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '40000' } })
+    expect(screen.getByText(/這筆比還可請的 NT\$ 35,000 多/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '送給設計師核對' })).toBeEnabled()
+  })
+
+  it('shows no pay line when the designer set no agreed pay', () => {
+    render(<CrewClaims token="abc" crew={{ ...crew, pay: null, claims: [] }} onUpdated={() => {}} />)
+    expect(screen.queryByText(/議定/)).not.toBeInTheDocument()
+  })
+})

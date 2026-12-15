@@ -9,8 +9,10 @@ import {
   designerClaimStatus,
   parseClaimAmount,
 } from '../../lib/crewClaims.ts'
+import { expectedPayOnError } from '../../lib/expenses.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
 import PaidOnField from '../PaidOnField.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -29,6 +31,7 @@ function RecordForm({ claim, onDone, onCancel }: { claim: ActionableClaim; onDon
   const [note, setNote] = useState(claim.description)
   const [paid, setPaid] = useState(false)
   const [paidOn, setPaidOn] = useState(todayInTaipei())
+  const [expectedPayOn, setExpectedPayOn] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -43,9 +46,14 @@ function RecordForm({ claim, onDone, onCancel }: { claim: ActionableClaim; onDon
       setError('付款日不能晚於今天')
       return
     }
+    const expectedError = paid ? '' : expectedPayOnError(expectedPayOn, spentOn)
+    if (expectedError) {
+      setError(expectedError)
+      return
+    }
     setBusy(true)
     try {
-      onDone(await api.recordCrewClaim(claim.id, { amount: parsed, spentOn, payee: payee.trim(), note: note.trim(), paid, paidOn: paid ? paidOn : '' }))
+      onDone(await api.recordCrewClaim(claim.id, { amount: parsed, spentOn, payee: payee.trim(), note: note.trim(), paid, paidOn: paid ? paidOn : '', expectedPayOn: paid ? '' : expectedPayOn }))
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
@@ -76,7 +84,7 @@ function RecordForm({ claim, onDone, onCancel }: { claim: ActionableClaim; onDon
         <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
         已付款（已經匯給師傅）
       </label>
-      {paid && <PaidOnField value={paidOn} onChange={setPaidOn} />}
+      {paid ? <PaidOnField value={paidOn} onChange={setPaidOn} /> : <ExpectedPayOnField value={expectedPayOn} spentOn={spentOn} onChange={setExpectedPayOn} />}
       <p className="hint">
         會記成「{claim.trade}」{paid ? '已付款' : '未付款'}支出，單據照片一起帶過去。
       </p>

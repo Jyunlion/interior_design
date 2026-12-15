@@ -330,8 +330,8 @@ describe('SharePage', () => {
             paid: 30000,
             unpaid: 12000,
             entries: [
-              { spentOn: '2026-11-25', trade: '水電', note: '尾款', amount: 12000, paid: false, paidOn: '', claimedOn: '2026-11-24' },
-              { spentOn: '2026-11-10', trade: '水電', note: '第一期', amount: 30000, paid: true, paidOn: '2026-11-12', claimedOn: '' },
+              { spentOn: '2026-11-25', trade: '水電', note: '尾款', amount: 12000, paid: false, paidOn: '', claimedOn: '2026-11-24', expectedPayOn: '2026-12-20' },
+              { spentOn: '2026-11-10', trade: '水電', note: '第一期', amount: 30000, paid: true, paidOn: '2026-11-12', claimedOn: '', expectedPayOn: '' },
             ],
           },
         ],
@@ -353,6 +353,8 @@ describe('SharePage', () => {
     const lin = screen.getByRole('region', { name: '林宅' })
     expect(within(lin).getByText('水電・尾款')).toBeInTheDocument()
     expect(within(lin).getByText('未付')).toBeInTheDocument()
+    expect(within(lin).getByText('預計 12/20 匯款')).toBeInTheDocument()
+    expect(within(lin).getAllByText(/預計/)).toHaveLength(1)
     expect(within(lin).getByText('已付・2026/11/12')).toBeInTheDocument()
     expect(within(lin).getByText(/您的請款 11\/24/)).toBeInTheDocument()
     expect(within(lin).getAllByText(/您的請款/)).toHaveLength(1)
