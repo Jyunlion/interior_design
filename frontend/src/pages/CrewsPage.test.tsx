@@ -136,9 +136,9 @@ describe('CrewContactPage', () => {
       payeeSuggestions: [],
       recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10', note: '' }],
       claims: [
-        { id: 21, caseId: 8, caseName: '林辦公室', trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' },
-        { id: 20, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料代墊', status: 'returned', returnReason: '已含在第一期', createdAt: '2026-12-01T02:00:00Z' },
-        { id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 30000, description: '第一期', status: 'paid', returnReason: '', createdAt: '2026-11-30T02:00:00Z' },
+        { id: 21, caseId: 8, caseName: '林辦公室', crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' },
+        { id: 20, caseId: 7, caseName: '王宅', crewAssignmentId: 30, crewName: '阿明', claimant: '阿明', resubmitted: true, trade: '水電', amount: 800, description: '材料代墊', status: 'returned', returnReason: '已含在第一期', createdAt: '2026-12-01T02:00:00Z' },
+        { id: 19, caseId: 7, caseName: '王宅', crewAssignmentId: 30, crewName: '', claimant: '阿明', resubmitted: false, trade: '水電', amount: 30000, description: '第一期', status: 'paid', returnReason: '', createdAt: '2026-11-30T02:00:00Z' },
       ],
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
@@ -175,7 +175,62 @@ describe('CrewContactPage', () => {
     expect(within(links[0]).getByText('NT$ 12,000')).toBeInTheDocument()
     expect(within(links[0]).getByText('冷氣・2026/12/12・室內機安裝')).toBeInTheDocument()
     expect(within(links[1]).getByText('退回原因：已含在第一期')).toBeInTheDocument()
+    expect(within(links[1]).getByText('師傅已修改後重送')).toBeInTheDocument()
     expect(within(links[2]).getByText('已付款')).toBeInTheDocument()
+    expect(within(claims).getAllByRole('button', { name: '記成支出' })).toHaveLength(1)
+  })
+
+  it('records or returns a pending claim right from the crew page', async () => {
+    const pendingClaim = { id: 21, caseId: 8, caseName: '林辦公室', crewAssignmentId: 31, crewName: '', claimant: '明哥', resubmitted: false, trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending' as const, returnReason: '', createdAt: '2026-12-12T02:00:00Z' }
+    const detail: CrewContactDetail = {
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 0,
+      unpaidTotal: 0,
+      payeeSuggestions: [],
+      recentPaid: [],
+      claims: [pendingClaim],
+      statementToken: '',
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
+      scheduleToken: '',
+      scheduleLastOpenedAt: null,
+    }
+    const calls: { url: string; body?: string }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        calls.push({ url, body: init?.body ? String(init.body) : undefined })
+        if (url.endsWith('/crew-claims/21/record')) {
+          return Promise.resolve(jsonResponse({ ...pendingClaim, status: 'recorded', expenseId: 5, expensePaid: false, photoIds: [], resolvedAt: null, resubmittedFrom: null }))
+        }
+        if (url.endsWith('/schedule/31/link')) {
+          return Promise.resolve(jsonResponse({ token: 'crewtoken' }))
+        }
+        return Promise.resolve(jsonResponse(detail))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const claims = await screen.findByRole('region', { name: '師傅請款' })
+    expect(within(claims).getByRole('button', { name: '退回' })).toBeInTheDocument()
+    fireEvent.click(within(claims).getByRole('button', { name: '記成支出' }))
+    expect(within(claims).getByLabelText('付給誰')).toHaveValue('明哥')
+    expect(within(claims).getByText('會記成「冷氣」未付款支出，單據照片一起帶過去。')).toBeInTheDocument()
+    fireEvent.click(within(claims).getByRole('button', { name: '確定記成支出' }))
+    expect(await within(claims).findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
+    const record = calls.find((call) => call.url.endsWith('/crew-claims/21/record'))
+    expect(JSON.parse(record?.body ?? '{}')).toMatchObject({ amount: 12000, payee: '明哥', note: '室內機安裝' })
+    const loads = calls.filter((call) => call.url.endsWith('/crew-contacts/1')).length
+    fireEvent.click(within(claims).getByRole('button', { name: '完成' }))
+    await vi.waitFor(() => expect(calls.filter((call) => call.url.endsWith('/crew-contacts/1')).length).toBe(loads + 1))
   })
 
   it('creates, sends, renews and revokes the crew statement link', async () => {

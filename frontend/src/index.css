@@ -3531,3 +3531,7 @@ html {
 .item-row__name .badge--warning {
   margin-left: 6px;
 }
+
+.crew-contact-claim__actions {
+  padding: 0 16px 14px;
+}

@@ -152,6 +152,8 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-claims", store.CrewClaimInput{Name: "阿明", Amount: 800, Description: "材料代墊"}, http.StatusCreated, &claimView)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-claims/%d/record", claimView.Crew.Claims[1].ID), store.CrewClaimRecordInput{Amount: 35000, SpentOn: "2026-12-01"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-claims/%d/return", claimView.Crew.Claims[0].ID), store.CrewClaimReturnInput{Reason: "已含在第一期"}, http.StatusOK, nil)
+	returnedClaimID := claimView.Crew.Claims[0].ID
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-claims", store.CrewClaimInput{Name: "阿明", Amount: 600, Description: "材料代墊（扣掉後）", ResubmittedFrom: &returnedClaimID}, http.StatusCreated, nil)
 
 	photo := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "水電配管完成", PhotoIDs: []int64{photo.ID}}, http.StatusCreated, nil)
@@ -232,6 +234,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["crew_claims"], "expense_id") || !anyRowHas(t, tables["photos"], "crew_claim_id") {
 		t.Fatal("seed data must include a crew claim recorded as an expense with its receipt photo")
+	}
+	if !anyRowHas(t, tables["crew_claims"], "resubmitted_from") {
+		t.Fatal("seed data must include a resubmitted crew claim")
 	}
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
 		t.Fatal("seed data must include a crew request reply sent on LINE")
