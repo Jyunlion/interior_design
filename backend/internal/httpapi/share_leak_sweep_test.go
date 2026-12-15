@@ -83,7 +83,7 @@ type shareLeakRule struct {
 }
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
-	store.ShareQuote:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments"}},
+	store.ShareQuote:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff"}},
 	store.ShareChangeOrder:   {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:       {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments"}},
 	store.ShareProgress:      {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck}, tokenKinds: clientLinkKinds},
@@ -287,6 +287,15 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &settlement)
 	tc.remindSettlement(settlement.ID, http.StatusOK)
 	seed.link(store.ShareSettlement, settlement.ShareToken)
+
+	var revised store.Quote
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &revised)
+	raised := item("水電", "全室配線", "式", 1000, 450000)
+	raised["unitCost"] = 271828
+	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", revised.ID), map[string]any{"items": []map[string]any{raised, costed}}, http.StatusOK, &revised)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", revised.ID), nil, http.StatusOK, &revised)
+	seed.tokens[seed.links[store.ShareQuote]] = store.ShareQuote
+	seed.link(store.ShareQuote, revised.ShareToken)
 
 	intake := tc.newIntake("王小姐", value(canaryIntakeNote))
 	tc.do(http.MethodPost, fmt.Sprintf("/api/client-intakes/%d/reminded", intake.ID), nil, http.StatusOK, nil)

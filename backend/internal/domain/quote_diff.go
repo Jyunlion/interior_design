@@ -1,0 +1,104 @@
+package domain
+
+type QuoteDiffItem struct {
+	Trade         string `json:"trade"`
+	Name          string `json:"name"`
+	Unit          string `json:"unit"`
+	QuantityMilli int64  `json:"quantityMilli"`
+	UnitPrice     int64  `json:"unitPrice"`
+	Amount        int64  `json:"amount"`
+}
+
+type QuoteDiffChange struct {
+	Before QuoteDiffItem `json:"before"`
+	After  QuoteDiffItem `json:"after"`
+}
+
+type QuoteVersionDiff struct {
+	PreviousVersion int64             `json:"previousVersion"`
+	Added           []QuoteDiffItem   `json:"added"`
+	Removed         []QuoteDiffItem   `json:"removed"`
+	Changed         []QuoteDiffChange `json:"changed"`
+	DiscountBefore  int64             `json:"discountBefore"`
+	DiscountAfter   int64             `json:"discountAfter"`
+	TotalBefore     int64             `json:"totalBefore"`
+	TotalAfter      int64             `json:"totalAfter"`
+	TotalDelta      int64             `json:"totalDelta"`
+}
+
+type QuoteSide struct {
+	Version  int64
+	Items    []LineItem
+	Discount int64
+}
+
+func DiffQuotes(previous, current QuoteSide) QuoteVersionDiff {
+	diff := QuoteVersionDiff{
+		PreviousVersion: previous.Version,
+		Added:           []QuoteDiffItem{},
+		Removed:         []QuoteDiffItem{},
+		Changed:         []QuoteDiffChange{},
+		DiscountBefore:  previous.Discount,
+		DiscountAfter:   current.Discount,
+		TotalBefore:     Total(previous.Items) - previous.Discount,
+		TotalAfter:      Total(current.Items) - current.Discount,
+	}
+	diff.TotalDelta = diff.TotalAfter - diff.TotalBefore
+	matches := matchQuoteItems(previous.Items, current.Items)
+	for i, item := range current.Items {
+		before, found := matches[i]
+		if !found {
+			diff.Added = append(diff.Added, diffItem(item))
+			continue
+		}
+		if change, differs := itemChange(previous.Items[before], item); differs {
+			diff.Changed = append(diff.Changed, change)
+		}
+	}
+	matched := make(map[int]bool, len(matches))
+	for _, before := range matches {
+		matched[before] = true
+	}
+	for i, item := range previous.Items {
+		if !matched[i] {
+			diff.Removed = append(diff.Removed, diffItem(item))
+		}
+	}
+	return diff
+}
+
+func matchQuoteItems(previous, current []LineItem) map[int]int {
+	matches := map[int]int{}
+	used := make([]bool, len(previous))
+	sameKey := func(a, b LineItem) bool { return a.Trade == b.Trade && a.Name == b.Name && a.Unit == b.Unit }
+	sameName := func(a, b LineItem) bool { return a.Name == b.Name }
+	for _, same := range []func(a, b LineItem) bool{sameKey, sameName} {
+		for i, item := range current {
+			if _, done := matches[i]; done {
+				continue
+			}
+			for j, candidate := range previous {
+				if !used[j] && same(candidate, item) {
+					matches[i] = j
+					used[j] = true
+					break
+				}
+			}
+		}
+	}
+	return matches
+}
+
+func itemChange(before, after LineItem) (QuoteDiffChange, bool) {
+	change := QuoteDiffChange{Before: diffItem(before), After: diffItem(after)}
+	differs := change.Before.QuantityMilli != change.After.QuantityMilli ||
+		change.Before.UnitPrice != change.After.UnitPrice ||
+		change.Before.Amount != change.After.Amount ||
+		change.Before.Trade != change.After.Trade ||
+		change.Before.Unit != change.After.Unit
+	return change, differs
+}
+
+func diffItem(item LineItem) QuoteDiffItem {
+	return QuoteDiffItem{Trade: item.Trade, Name: item.Name, Unit: item.Unit, QuantityMilli: item.QuantityMilli, UnitPrice: item.UnitPrice, Amount: item.Amount()}
+}

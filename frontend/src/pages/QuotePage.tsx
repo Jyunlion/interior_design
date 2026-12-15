@@ -14,6 +14,7 @@ import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import QuoteValidity from '../components/QuoteValidity.tsx'
+import QuoteVersionDiff from '../components/QuoteVersionDiff.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -322,6 +323,7 @@ function QuotePage() {
           </button>
         </div>
       )}
+      {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
       {quote.status === 'draft' ? (
         <LineItemsEditor
           editorRef={editor}
