@@ -18,12 +18,12 @@ function authAnswer(authenticated: boolean) {
   return () => answer(new Response(JSON.stringify({ authenticated }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 }
 
-function renderGuarded() {
+function renderGuarded(onSignedIn?: () => void) {
   render(
     <MemoryRouter initialEntries={['/cases/1']}>
       <Routes>
         <Route path="/login" element={<p>登入頁</p>} />
-        <Route element={<RequireLogin />}>
+        <Route element={<RequireLogin onSignedIn={onSignedIn} />}>
           <Route path="/cases/:caseId" element={<p>案件內容</p>} />
         </Route>
       </Routes>
@@ -60,5 +60,28 @@ describe('RequireLogin', () => {
     answer()
     expect(await screen.findByText('登入頁')).toBeInTheDocument()
     expect(probablySignedIn()).toBe(false)
+  })
+
+  it('preloads the other designer pages once the session is confirmed', async () => {
+    vi.stubGlobal('requestIdleCallback', (task: () => void) => setTimeout(task, 0))
+    vi.stubGlobal('cancelIdleCallback', (handle: number) => clearTimeout(handle))
+    const signedIn = vi.fn()
+    const answerIn = authAnswer(true)
+    renderGuarded(signedIn)
+    expect(signedIn).not.toHaveBeenCalled()
+    answerIn()
+    await vi.waitFor(() => expect(signedIn).toHaveBeenCalledTimes(1))
+  })
+
+  it('does not preload designer pages for an expired session', async () => {
+    vi.stubGlobal('requestIdleCallback', (task: () => void) => setTimeout(task, 0))
+    vi.stubGlobal('cancelIdleCallback', (handle: number) => clearTimeout(handle))
+    const signedIn = vi.fn()
+    const answer = authAnswer(false)
+    renderGuarded(signedIn)
+    answer()
+    expect(await screen.findByText('登入頁')).toBeInTheDocument()
+    await new Promise((done) => setTimeout(done, 10))
+    expect(signedIn).not.toHaveBeenCalled()
   })
 })
