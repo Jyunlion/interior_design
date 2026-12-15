@@ -290,6 +290,7 @@ export const api = {
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
   setQuoteValidUntil: (id: number, validUntil: string) =>
     request<Quote>('PUT', `/quotes/${id}/valid-until`, quoteValidUntilInput({ validUntil })),
+  recordQuoteReminder: (id: number) => request<Quote>('POST', `/quotes/${id}/reminded`),
   dismissQuoteAreaCheck: (id: number) => request<Quote>('DELETE', `/quotes/${id}/area-check`),
 
   listChangeOrders: (caseId: number) => request<ChangeOrder[]>('GET', `/cases/${caseId}/change-orders`),
@@ -606,6 +607,7 @@ export const intakeApi = {
   create: (input: ClientIntakeCreateInput) => request<ClientIntake>('POST', '/client-intakes', clientIntakeCreateInput(input)),
   disable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/disable`),
   enable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/enable`),
+  recordReminder: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/reminded`),
   createCase: (id: number, input: CaseInput) => request<Case>('POST', `/client-intakes/${id}/case`, caseInput(input)),
   submit: (token: string, input: ClientIntakeInput) =>
     request<ClientIntakeShare>('PUT', `/share/${encodeURIComponent(token)}/intake`, clientIntakeInput(input)),

@@ -17,13 +17,14 @@ type clientIntakeView struct {
 
 func (a *api) registerClientIntakes(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/client-intakes":               a.listClientIntakes,
-		"POST /api/client-intakes":              a.createClientIntake,
-		"GET /api/client-intakes/{id}":          a.getClientIntake,
-		"POST /api/client-intakes/{id}/disable": a.disableClientIntake,
-		"POST /api/client-intakes/{id}/enable":  a.enableClientIntake,
-		"POST /api/client-intakes/{id}/case":    a.createCaseFromIntake,
-		"GET /api/client-intake-photos/{id}":    a.getClientIntakePhoto,
+		"GET /api/client-intakes":                a.listClientIntakes,
+		"POST /api/client-intakes":               a.createClientIntake,
+		"GET /api/client-intakes/{id}":           a.getClientIntake,
+		"POST /api/client-intakes/{id}/disable":  a.disableClientIntake,
+		"POST /api/client-intakes/{id}/enable":   a.enableClientIntake,
+		"POST /api/client-intakes/{id}/case":     a.createCaseFromIntake,
+		"POST /api/client-intakes/{id}/reminded": a.recordClientIntakeReminder,
+		"GET /api/client-intake-photos/{id}":     a.getClientIntakePhoto,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -70,6 +71,15 @@ func (a *api) setClientIntakeDisabled(w http.ResponseWriter, r *http.Request, di
 		return
 	}
 	intake, err := a.store.SetClientIntakeDisabled(r.Context(), id, disabled)
+	respond(w, http.StatusOK, intake, err)
+}
+
+func (a *api) recordClientIntakeReminder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	intake, err := a.store.RecordClientIntakeReminder(r.Context(), id)
 	respond(w, http.StatusOK, intake, err)
 }
 

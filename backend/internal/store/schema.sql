@@ -799,3 +799,5 @@ CREATE TABLE IF NOT EXISTS crew_name_dismissals (
 );
 ALTER TABLE crew_claims ADD COLUMN IF NOT EXISTS resubmitted_from BIGINT REFERENCES crew_claims(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS crew_claims_resubmitted_from ON crew_claims (resubmitted_from);
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;

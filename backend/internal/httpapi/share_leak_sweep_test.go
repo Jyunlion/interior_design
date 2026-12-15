@@ -161,6 +161,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	costed["unitCost"] = 271828
 	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", quote.ID), map[string]any{"items": []map[string]any{costed, item("木作", "系統櫃", "式", 1000, 600000)}}, http.StatusOK, &quote)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, &quote)
+	tc.remindQuote(quote.ID, http.StatusOK)
 	client.do(http.MethodPost, "/api/share/"+quote.ShareToken+"/confirm", map[string]string{"name": "陳小姐", "signature": sigDataURL}, http.StatusOK, nil)
 	seed.link(store.ShareQuote, quote.ShareToken)
 
@@ -260,6 +261,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.link(store.ShareSettlement, settlement.ShareToken)
 
 	intake := tc.newIntake("王小姐", value(canaryIntakeNote))
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-intakes/%d/reminded", intake.ID), nil, http.StatusOK, nil)
 	client.do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
 	seed.link(store.ShareClientIntake, intake.Token)
 	otherIntake := tc.newIntake("李先生", value(canaryIntakeNote))
