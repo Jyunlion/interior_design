@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimPayee, crewClaimReply, claimStatusLabel, designerClaimStatus, parseClaimAmount, pendingClaimCount } from './crewClaims.ts'
+import { claimMonthDay, claimPayee, crewClaimReply, claimStatusLabel, designerClaimStatus, parseClaimAmount, pendingClaimCount } from './crewClaims.ts'
 
 describe('crew claims', () => {
   it('accepts only positive whole NT$ amounts within the limit', () => {
@@ -29,8 +29,14 @@ describe('crew claims', () => {
   it('writes the LINE note for recorded and returned claims', () => {
     const claim = { crewName: '阿明', claimant: '阿明', amount: 36000, returnReason: '' }
     expect(crewClaimReply({ ...claim, status: 'recorded' })).toBe('阿明師傅您好，您請款的 NT$ 36,000 我核對好也記帳了，付款後連結會顯示「已付款」。連結：')
+    expect(crewClaimReply({ ...claim, status: 'recorded', expensePaid: true })).toBe('阿明師傅您好，您請款的 NT$ 36,000 我核對好也付款了，連結會顯示「已付款」。連結：')
     expect(crewClaimReply({ ...claim, status: 'returned', returnReason: '材料已含在第一期' })).toBe(
       '阿明師傅您好，您請款的 NT$ 36,000 先退回：材料已含在第一期。麻煩再確認後重新送出，謝謝！連結：',
     )
+  })
+
+  it('shortens a claim date to month/day', () => {
+    expect(claimMonthDay('2026-12-10')).toBe('12/10')
+    expect(claimMonthDay('2027-01-05')).toBe('1/5')
   })
 })

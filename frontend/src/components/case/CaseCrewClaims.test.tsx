@@ -76,7 +76,29 @@ describe('CaseCrewClaims', () => {
 
     expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
     const record = calls.find((call) => call.url.endsWith('/crew-claims/4/record'))
-    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 35000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期' })
+    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 35000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: false, paidOn: '' })
+  })
+
+  it('records and marks a claim paid in one step', async () => {
+    const calls = stubApi()
+    render(<CaseCrewClaims caseId={7} />)
+    fireEvent.click(await screen.findByRole('button', { name: '記成支出' }))
+    expect(screen.queryByLabelText(/^付款日/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('已付款（已經匯給師傅）'))
+    const paidOn = screen.getByLabelText(/^付款日/)
+    expect(paidOn).toHaveValue(todayInTaipei())
+    expect(paidOn).toHaveAttribute('max', todayInTaipei())
+    expect(screen.getByText('會記成「水電」已付款支出，單據照片一起帶過去。')).toBeInTheDocument()
+    fireEvent.change(paidOn, { target: { value: '2999-01-01' } })
+    fireEvent.submit(screen.getByRole('form', { name: '記成支出' }))
+    expect(await screen.findByText('付款日不能晚於今天')).toBeInTheDocument()
+    expect(calls.some((call) => call.url.endsWith('/crew-claims/4/record'))).toBe(false)
+
+    fireEvent.change(paidOn, { target: { value: '2026-12-01' } })
+    fireEvent.click(screen.getByRole('button', { name: '確定記成支出' }))
+    expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
+    const record = calls.find((call) => call.url.endsWith('/crew-claims/4/record'))
+    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 36000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: true, paidOn: '2026-12-01' })
   })
 
   it('needs a reason to return a claim', async () => {

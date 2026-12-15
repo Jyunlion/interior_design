@@ -41,6 +41,8 @@ type CrewClaimRecordInput struct {
 	SpentOn string `json:"spentOn"`
 	Payee   string `json:"payee"`
 	Note    string `json:"note"`
+	Paid    bool   `json:"paid"`
+	PaidOn  string `json:"paidOn"`
 }
 
 type CrewClaimReturnInput struct {
@@ -266,7 +268,8 @@ func (s *Store) RecordCrewClaim(ctx context.Context, id int64, input CrewClaimRe
 	if payee == "" {
 		payee = claim.Payee()
 	}
-	expenseInput, err := s.newExpenseInput(ExpenseInput{SpentOn: input.SpentOn, Payee: payee, Trade: strings.TrimSpace(claim.Trade), Amount: input.Amount, Note: note})
+	expenseInput, err := s.newExpenseInput(ExpenseInput{SpentOn: input.SpentOn, Payee: payee, Trade: strings.TrimSpace(claim.Trade), Amount: input.Amount, Note: note,
+		Paid: input.Paid, PaidOn: input.PaidOn})
 	if err != nil {
 		return CrewClaim{}, Expense{}, err
 	}
@@ -344,4 +347,52 @@ func reopenExpenseCrewClaims(ctx context.Context, tx *Tx, expenseID int64) error
 		return fmt.Errorf("reopen expense crew claims: %w", err)
 	}
 	return nil
+}
+
+const crewClaimPayee = `COALESCE(NULLIF(btrim(a.crew_name), ''), cl.claimant)`
+
+const crewClaimMatch = `(` + crewClaimPayee + ` = k.name OR ` + crewClaimPayee + ` = ANY(` + crewAliasesOf + `))`
+
+type CrewContactClaim struct {
+	ID           int64           `json:"id"`
+	CaseID       int64           `json:"caseId"`
+	CaseName     string          `json:"caseName"`
+	Trade        string          `json:"trade"`
+	Amount       int64           `json:"amount"`
+	Description  string          `json:"description"`
+	Status       CrewClaimStatus `json:"status"`
+	ReturnReason string          `json:"returnReason"`
+	CreatedAt    time.Time       `json:"createdAt"`
+}
+
+func (s *Store) crewContactClaims(ctx context.Context, contactID int64) ([]CrewContactClaim, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT cl.id, cl.case_id, c.name, a.trade, cl.amount, cl.description, cl.status, cl.return_reason, COALESCE(e.paid, 0) = 1, cl.created_at
+		 FROM crew_claims cl JOIN crew_assignments a ON a.id = cl.crew_assignment_id JOIN cases c ON c.id = cl.case_id
+		 JOIN crew_contacts k ON `+crewClaimMatch+`
+		 LEFT JOIN case_expenses e ON e.id = cl.expense_id
+		 WHERE k.id = ?
+		 ORDER BY CASE WHEN cl.status = ? THEN 0 ELSE 1 END, cl.created_at DESC, cl.id DESC
+		 LIMIT ?`, contactID, CrewClaimPending, maxCrewContactHistory)
+	if err != nil {
+		return nil, fmt.Errorf("list crew contact claims: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	claims := []CrewContactClaim{}
+	for rows.Next() {
+		var claim CrewContactClaim
+		var paid bool
+		var createdAt string
+		if err := rows.Scan(&claim.ID, &claim.CaseID, &claim.CaseName, &claim.Trade, &claim.Amount, &claim.Description, &claim.Status,
+			&claim.ReturnReason, &paid, &createdAt); err != nil {
+			return nil, fmt.Errorf("scan crew contact claim: %w", err)
+		}
+		claim.Status = CrewClaim{Status: claim.Status, ExpensePaid: paid}.CrewStatus()
+		claim.CreatedAt = mustParseTime(createdAt)
+		claims = append(claims, claim)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate crew contact claims: %w", err)
+	}
+	return claims, nil
 }

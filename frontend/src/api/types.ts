@@ -782,6 +782,7 @@ export type CrewContactDetail = {
   paidTotal: number
   unpaidTotal: number
   recentPaid: Payable[]
+  claims: CrewContactClaim[]
   payeeSuggestions: CrewPayeeSuggestion[]
   statementToken: string
   statementOpens: CrewStatementOpens
@@ -1305,6 +1306,7 @@ export type CrewStatementEntry = {
   amount: number
   paid: boolean
   paidOn: string
+  claimedOn: string
 }
 
 export type CrewStatementCase = {
@@ -1322,6 +1324,7 @@ export type CrewStatementShare = {
     cases: CrewStatementCase[]
     paidTotal: number
     unpaidTotal: number
+    claims: CrewStatementClaim[]
   }
   latestReply: CrewStatementReply | null
 }
@@ -1546,6 +1549,8 @@ export type CrewClaimRecordInput = {
   spentOn: string
   payee: string
   note: string
+  paid: boolean
+  paidOn: string
 }
 
 export type CrewClaimReturnInput = {
@@ -1616,4 +1621,25 @@ export type ClientIntakeShare = {
 
 export type QuoteValidUntilInput = {
   validUntil: string
+}
+
+export type CrewStatementClaim = {
+  caseName: string
+  claimedOn: string
+  amount: number
+  description: string
+  status: 'pending' | 'returned'
+  returnReason: string
+}
+
+export type CrewContactClaim = {
+  id: number
+  caseId: number
+  caseName: string
+  trade: string
+  amount: number
+  description: string
+  status: ShareCrewClaimStatus
+  returnReason: string
+  createdAt: string
 }

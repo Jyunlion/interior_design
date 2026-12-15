@@ -135,6 +135,11 @@ describe('CrewContactPage', () => {
       unpaidTotal: 5000,
       payeeSuggestions: [],
       recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10', note: '' }],
+      claims: [
+        { id: 21, caseId: 8, caseName: '林辦公室', trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' },
+        { id: 20, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料代墊', status: 'returned', returnReason: '已含在第一期', createdAt: '2026-12-01T02:00:00Z' },
+        { id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 30000, description: '第一期', status: 'paid', returnReason: '', createdAt: '2026-11-30T02:00:00Z' },
+      ],
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
@@ -162,6 +167,15 @@ describe('CrewContactPage', () => {
     expect(decodeURIComponent(within(money).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain(
       '阿明師傅您好，以下款項已於 12/10 匯出，共 NT$ 30,000：\n・王宅 水電 NT$ 30,000（12/1）',
     )
+    const claims = screen.getByRole('region', { name: '師傅請款' })
+    expect(within(claims).getByText('3 筆・1 筆待核對')).toBeInTheDocument()
+    const links = within(claims).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/cases/8', '/cases/7', '/cases/7'])
+    expect(within(links[0]).getByText('待核對')).toBeInTheDocument()
+    expect(within(links[0]).getByText('NT$ 12,000')).toBeInTheDocument()
+    expect(within(links[0]).getByText('冷氣・2026/12/12・室內機安裝')).toBeInTheDocument()
+    expect(within(links[1]).getByText('退回原因：已含在第一期')).toBeInTheDocument()
+    expect(within(links[2]).getByText('已付款')).toBeInTheDocument()
   })
 
   it('creates, sends, renews and revokes the crew statement link', async () => {
@@ -174,6 +188,7 @@ describe('CrewContactPage', () => {
       paidTotal: 30000,
       unpaidTotal: 0,
       recentPaid: [],
+      claims: [],
       payeeSuggestions: [],
       statementToken: token,
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
@@ -232,6 +247,7 @@ describe('CrewContactPage', () => {
       paidTotal: 0,
       unpaidTotal: 0,
       recentPaid: [],
+      claims: [],
       payeeSuggestions: [],
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
@@ -289,6 +305,7 @@ describe('CrewContactPage', () => {
       paidTotal: 30000,
       unpaidTotal: 17000,
       recentPaid: [],
+      claims: [],
       payeeSuggestions: [],
       statementToken: 'tok1',
       statementOpens: { firstOpenedAt: '2026-12-09T01:00:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 2 },
@@ -320,6 +337,7 @@ describe('CrewContactPage', () => {
       paidTotal: aliases.length > 0 ? 35000 : 0,
       unpaidTotal: 0,
       recentPaid: [],
+      claims: [],
       payeeSuggestions: aliases.length > 0 ? [] : [{ payee: '水電阿明', count: 2, trades: ['水電'] }],
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },

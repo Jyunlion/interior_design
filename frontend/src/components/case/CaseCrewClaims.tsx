@@ -11,6 +11,7 @@ import {
 } from '../../lib/crewClaims.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import PaidOnField from '../PaidOnField.tsx'
 import Money from '../Money.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -24,6 +25,8 @@ function RecordForm({ claim, onDone, onCancel }: { claim: CrewClaim; onDone: (up
   const [spentOn, setSpentOn] = useState(todayInTaipei())
   const [payee, setPayee] = useState(claimPayee(claim))
   const [note, setNote] = useState(claim.description)
+  const [paid, setPaid] = useState(false)
+  const [paidOn, setPaidOn] = useState(todayInTaipei())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -34,9 +37,13 @@ function RecordForm({ claim, onDone, onCancel }: { claim: CrewClaim; onDone: (up
       setError('請輸入正確的金額（整數元）')
       return
     }
+    if (paid && (!paidOn || paidOn > todayInTaipei())) {
+      setError('付款日不能晚於今天')
+      return
+    }
     setBusy(true)
     try {
-      onDone(await api.recordCrewClaim(claim.id, { amount: parsed, spentOn, payee: payee.trim(), note: note.trim() }))
+      onDone(await api.recordCrewClaim(claim.id, { amount: parsed, spentOn, payee: payee.trim(), note: note.trim(), paid, paidOn: paid ? paidOn : '' }))
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
@@ -63,7 +70,14 @@ function RecordForm({ claim, onDone, onCancel }: { claim: CrewClaim; onDone: (up
         <span>備註</span>
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <p className="hint">會記成「{claim.trade}」未付款支出，單據照片一起帶過去。</p>
+      <label className="checkbox">
+        <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
+        已付款（已經匯給師傅）
+      </label>
+      {paid && <PaidOnField value={paidOn} onChange={setPaidOn} />}
+      <p className="hint">
+        會記成「{claim.trade}」{paid ? '已付款' : '未付款'}支出，單據照片一起帶過去。
+      </p>
       <ErrorText message={error} />
       <div className="button-row">
         <button type="submit" className="button button--primary button--small" disabled={busy}>
