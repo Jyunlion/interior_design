@@ -118,3 +118,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [flaky-unit-tests](2026-12-15-flaky-unit-tests.md) | 負載高時偶發失敗的前端測試：資料載入後才由 effect 捲動的斷言改用 `waitFor` 等 effect 跑完 | 自主開發 #269 |
 | [accepted-margins-csv](2026-12-15-accepted-margins-csv.md) | 月報「本月驗收案件毛利」可下載獨立的「驗收案件毛利 CSV」（不改記帳 CSV 欄位）；收支頁「各案毛利」已完工案件連到支出分頁的各工種預估成本對照 | 自主開發 #275 |
 | [designer-stage-line](2026-12-15-designer-stage-line.md) | 設計師案件頁頂部顯示與業主相同的一行工程階段（目前、下一步、約幾成），「本週進度一鍵整理成 LINE」也帶這一行；沿用 `progressStage`，列表不計算 | 自主開發 #276 |
+| [crew-dispatch-pay-overdue](2026-12-15-crew-dispatch-pay-overdue.md) | 「傳給師傅」可勾「訊息附上議定工錢」（預設不勾）；排程過了結束日沒完工回報標「過了預定完工日還沒回報」，案件卡片列「師傅沒回報完工 N 組」（近 14 天、有師傅連結） | 自主開發 #274 |

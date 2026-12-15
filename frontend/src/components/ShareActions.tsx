@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { copyText, lineShareUrl, messageWithLink, shareUrl } from '../lib/share.ts'
 
 type Props = {
@@ -8,9 +8,10 @@ type Props = {
   onRevoke?: () => void
   previewLabel?: string
   onShared?: () => void
+  extra?: ReactNode
 }
 
-function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared }: Props) {
+function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra }: Props) {
   const [copied, setCopied] = useState(false)
   const url = token ? shareUrl(token) : ''
   const fullMessage = token ? messageWithLink(message, token) : message
@@ -26,6 +27,7 @@ function ShareActions({ token, message, title = '連結已產生，傳給業主'
   return (
     <div className="share-actions">
       <p className="share-actions__title">{title}</p>
+      {extra}
       <a className="button button--line button--block" href={lineShareUrl(fullMessage)} target="_blank" rel="noreferrer" onClick={onShared}>
         傳到 LINE
       </a>
