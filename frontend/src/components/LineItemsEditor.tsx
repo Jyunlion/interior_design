@@ -3,7 +3,7 @@ import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
-import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, itemProblem, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { revealField } from '../lib/reveal.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
@@ -14,7 +14,7 @@ import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 
 export type LineItemsEditorHandle = {
-  revealPrice: (key: string) => void
+  revealItem: (key: string, field: ItemField) => void
 }
 
 type Props = {
@@ -35,6 +35,21 @@ function itemDetail(item: DraftItem): string {
   const price = Number(item.unitPrice.replace(/[,\s]/g, ''))
   const priceText = item.unitPrice.trim() && !Number.isNaN(price) ? formatMoney(price) : '未填單價'
   return `${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
+}
+
+const fieldHints: Record<ItemField, string> = {
+  name: '請填項目名稱；不需要這一項，按「⋯」刪除',
+  unit: '請填單位',
+  quantity: '數量要大於 0，最多三位小數',
+  unitPrice: '單價要是整數元，免費贈送請填 0',
+  unitCost: '成本單價要是整數元，不確定可以留空',
+}
+
+function fieldIssue(item: DraftItem, field: ItemField): string {
+  if (field === 'unitPrice' && isUnpriced(item)) {
+    return '送出前要填單價，免費贈送請填 0'
+  }
+  return itemProblem(item)?.field === field ? fieldHints[field] : ''
 }
 
 function hasExtras(item: DraftItem): boolean {
@@ -68,12 +83,11 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   const revealOpen = useRef(false)
   const openRowRef = useRef<HTMLLIElement>(null)
   const doneButtonRef = useRef<HTMLButtonElement>(null)
-  const nameInputRef = useRef<HTMLInputElement>(null)
+  const fieldRefs = useRef<Partial<Record<ItemField, HTMLInputElement | null>>>({})
   const tradeInputRef = useRef<HTMLInputElement>(null)
   const focusName = useRef(false)
-  const priceInputRef = useRef<HTMLInputElement>(null)
-  const [priceAlert, setPriceAlert] = useState<{ key: string; seq: number } | null>(null)
-  const revealedPriceAlert = useRef(0)
+  const [fieldAlert, setFieldAlert] = useState<{ key: string; field: ItemField; seq: number } | null>(null)
+  const revealedFieldAlert = useRef(0)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
 
   useEffect(() => {
@@ -100,26 +114,51 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     doneButtonRef.current?.scrollIntoView?.({ block: 'nearest' })
     if (focusName.current) {
       focusName.current = false
-      nameInputRef.current?.focus({ preventScroll: true })
+      fieldRefs.current.name?.focus({ preventScroll: true })
     }
   }, [openKey])
 
   useEffect(() => {
-    if (!priceAlert || priceAlert.key !== openKey || revealedPriceAlert.current === priceAlert.seq) {
+    if (!fieldAlert || fieldAlert.key !== openKey || revealedFieldAlert.current === fieldAlert.seq) {
       return
     }
-    revealedPriceAlert.current = priceAlert.seq
-    revealField(priceInputRef.current)
-  }, [priceAlert, openKey])
+    const input = fieldRefs.current[fieldAlert.field]
+    if (!input) {
+      return
+    }
+    revealedFieldAlert.current = fieldAlert.seq
+    revealField(input)
+  }, [fieldAlert, openKey, moreOverride])
 
   useImperativeHandle(editorRef, () => ({
-    revealPrice(key: string) {
-      setPriceAlert((current) => ({ key, seq: (current?.seq ?? 0) + 1 }))
+    revealItem(key: string, field: ItemField) {
+      setFieldAlert((current) => ({ key, field, seq: (current?.seq ?? 0) + 1 }))
       if (openKey !== key) {
         openItem(key)
       }
+      if (field === 'unitCost') {
+        setMoreOverride(true)
+      }
     },
   }))
+
+  function bindField(field: ItemField) {
+    return (input: HTMLInputElement | null) => {
+      fieldRefs.current[field] = input
+    }
+  }
+
+  function fieldError(item: DraftItem, field: ItemField): string {
+    return fieldAlert?.key === item.key && fieldAlert.field === field ? fieldIssue(item, field) : ''
+  }
+
+  function errorProps(item: DraftItem, field: ItemField) {
+    return fieldError(item, field) ? { 'aria-invalid': true, 'aria-describedby': `item-${field}-error-${item.key}` } : {}
+  }
+
+  function fieldErrorText(item: DraftItem, field: ItemField) {
+    return <ErrorText id={`item-${field}-error-${item.key}`} message={fieldError(item, field)} />
+  }
 
   function openItem(key: string | null) {
     revealOpen.current = key !== null
@@ -248,8 +287,6 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
             const moreId = `item-more-${item.key}`
             const flagged = needsCheck?.(item) ?? false
             const unpriced = isUnpriced(item)
-            const priceErrorId = `item-price-error-${item.key}`
-            const priceError = priceAlert?.key === item.key && unpriced ? '送出前要填單價，免費贈送請填 0' : ''
             return (
               <li
                 key={item.key}
@@ -277,24 +314,35 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     <label className="field">
                       <span>項目名稱</span>
                       <input
-                        ref={open ? nameInputRef : undefined}
+                        ref={bindField('name')}
                         className="input"
                         value={item.name}
                         placeholder="例：客廳造型天花板"
+                        {...errorProps(item, 'name')}
                         onChange={(e) => update(item.key, { name: e.target.value })}
                       />
                     </label>
+                    {fieldErrorText(item, 'name')}
                     {tradeField(item)}
                     <div className="grid-2">
                       <label className="field">
                         <span>數量</span>
-                        <input className="input" inputMode="decimal" value={item.quantity} onChange={(e) => update(item.key, { quantity: e.target.value })} />
+                        <input
+                          ref={bindField('quantity')}
+                          className="input"
+                          inputMode="decimal"
+                          value={item.quantity}
+                          {...errorProps(item, 'quantity')}
+                          onChange={(e) => update(item.key, { quantity: e.target.value })}
+                        />
                       </label>
                       <label className="field">
                         <span>單位</span>
-                        <input className="input" value={item.unit} onChange={(e) => update(item.key, { unit: e.target.value })} />
+                        <input ref={bindField('unit')} className="input" value={item.unit} {...errorProps(item, 'unit')} onChange={(e) => update(item.key, { unit: e.target.value })} />
                       </label>
                     </div>
+                    {fieldErrorText(item, 'quantity')}
+                    {fieldErrorText(item, 'unit')}
                     {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch) => update(item.key, patch)} />}
                     <div className="unit-picks" role="group" aria-label="常用單位">
                       {units.map((unit) => (
@@ -313,12 +361,11 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                       <label className="field">
                         <span>單價（元）</span>
                         <input
-                          ref={priceInputRef}
+                          ref={bindField('unitPrice')}
                           className="input"
                           inputMode="numeric"
                           value={item.unitPrice}
-                          aria-invalid={priceError ? true : undefined}
-                          aria-describedby={priceError ? priceErrorId : undefined}
+                          {...errorProps(item, 'unitPrice')}
                           onChange={(e) => update(item.key, { unitPrice: e.target.value })}
                         />
                       </label>
@@ -333,7 +380,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         </button>
                       )}
                     </div>
-                    <ErrorText id={priceErrorId} message={priceError} />
+                    {fieldErrorText(item, 'unitPrice')}
                     <button
                       type="button"
                       className="item-row__more"
@@ -356,8 +403,17 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         </label>
                         <label className="field">
                           <span>成本單價（元，只有你看得到）</span>
-                          <input className="input" inputMode="numeric" value={item.unitCost ?? ''} placeholder="工班或材料報價" onChange={(e) => update(item.key, { unitCost: e.target.value })} />
+                          <input
+                            ref={bindField('unitCost')}
+                            className="input"
+                            inputMode="numeric"
+                            value={item.unitCost ?? ''}
+                            placeholder="工班或材料報價"
+                            {...errorProps(item, 'unitCost')}
+                            onChange={(e) => update(item.key, { unitCost: e.target.value })}
+                          />
                         </label>
+                        {fieldErrorText(item, 'unitCost')}
                       </div>
                     )}
                     <div className="item-row__finish">

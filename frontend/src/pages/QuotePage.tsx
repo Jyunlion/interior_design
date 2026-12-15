@@ -129,7 +129,7 @@ function QuotePage() {
       return false
     }
     setError(unpricedMessage(unpriced))
-    editor.current?.revealPrice(unpriced[0].key)
+    editor.current?.revealItem(unpriced[0].key, 'unitPrice')
     return true
   }
 
@@ -137,9 +137,12 @@ function QuotePage() {
     if (blockUnpriced()) {
       return false
     }
-    const { items, error: conversionError } = toLineItems(drafts)
+    const { items, error: conversionError, invalid } = toLineItems(drafts)
     if (conversionError) {
       setError(conversionError)
+      if (invalid) {
+        editor.current?.revealItem(invalid.key, invalid.field)
+      }
       return false
     }
     const discountAmount = discount.trim() ? parseMoney(discount) : 0
@@ -311,7 +314,7 @@ function QuotePage() {
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
       <ActionBar
         status={notice}
-        notice={quote.status === 'draft' && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealPrice(key)} />}
+        notice={quote.status === 'draft' && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}
       >
         <span className="action-bar__total">
           總計

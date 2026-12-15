@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Quote } from '../api/types.ts'
+import { quoteBasis } from '../lib/localDrafts.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote: Quote = {
@@ -76,6 +77,79 @@ describe('QuotePage unsaved edits', () => {
     expect(await screen.findByDisplayValue('另一台裝置改過')).toBeTruthy()
     expect(screen.queryByText(/還沒儲存的修改/)).toBeNull()
     await waitFor(() => expect(localStorage.getItem('quoteDraft:4')).toBeNull())
+  })
+})
+
+describe('QuotePage restored draft with unnamed items', () => {
+  const empty: Quote = { ...quote, subtotal: 0, total: 0, items: [], terms: '' }
+  const blank = { key: 'old-1', trade: '', name: '', unit: '式', quantity: '1', unitPrice: '', brandModel: '', note: '', deduction: false }
+  const ceiling = { ...blank, key: 'old-2', trade: '木作', name: '天花板', unit: '坪', quantity: '10', unitPrice: '3000' }
+  const puts: unknown[] = []
+
+  function stubSaving() {
+    puts.length = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as { items: Quote['items']; terms: string }
+          puts.push(body)
+          return respond({ ...empty, items: body.items, terms: body.terms, subtotal: 30000, total: 30000 })
+        }
+        return respond(url.includes('/quotes/') ? empty : url.includes('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 })
+      }),
+    )
+  }
+
+  function respond(body: unknown) {
+    return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+  }
+
+  function restore(drafts: unknown[]) {
+    localStorage.setItem('quoteDraft:4', JSON.stringify({ basis: quoteBasis(empty), drafts, terms: '付款三期', discount: '', savedAt: '2026-12-15T14:28:00Z' }))
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('saves without the untouched blank row left from starting the quote', async () => {
+    stubSaving()
+    restore([blank, ceiling])
+    renderPage()
+    expect(await screen.findByText(/已還原 12\/15 22:28 還沒儲存的修改/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存')).toBeInTheDocument()
+    expect(puts).toEqual([expect.objectContaining({ items: [expect.objectContaining({ name: '天花板', quantityMilli: 10000, unitPrice: 3000 })] })])
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('opens an unnamed item at its name when saving stops there, and lets it be deleted', async () => {
+    stubSaving()
+    restore([{ ...blank, unitPrice: '500' }, ceiling])
+    renderPage()
+    const unnamed = await screen.findByRole('button', { name: /第 1 項（未命名）/ })
+    fireEvent.click(unnamed)
+    expect(unnamed).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
+
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('第 1 項缺名稱')).toBeInTheDocument()
+    expect(unnamed).toHaveAttribute('aria-expanded', 'true')
+    const name = screen.getByLabelText('項目名稱')
+    expect(name).toHaveFocus()
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('請填項目名稱；不需要這一項，按「⋯」刪除')).toBeInTheDocument()
+    expect(puts).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: '第 1 項其他動作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '刪除' }))
+    expect(screen.queryByRole('button', { name: /未命名/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存')).toBeInTheDocument()
+    expect(puts).toHaveLength(1)
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendReplacingBlanks, blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, isUnpriced, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, itemProblem, isUnpriced, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -20,7 +20,25 @@ describe('items', () => {
     const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
     expect(toLineItems([ok, { ...blankItem(), unitPrice: '100' }]).error).toBe('第 2 項缺名稱')
     expect(toLineItems([{ ...ok, unit: ' ' }]).error).toBe('第 1 項缺單位')
-    expect(toLineItems([{ ...blankItem(), unit: '' }]).error).toBe('第 1 項缺名稱與單位')
+    expect(toLineItems([{ ...blankItem(), unit: '', unitPrice: '100' }]).error).toBe('第 1 項缺名稱與單位')
+  })
+
+  it('skips untouched blank items on save and keeps the on-screen numbers in errors', () => {
+    const blank = blankItem('木作')
+    const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
+    const nameless = { ...blankItem(), unitPrice: '500' }
+    expect(toLineItems([blank, ok, { ...blankItem(), unit: '' }])).toEqual({ items: toLineItems([ok]).items, error: '' })
+    expect(toLineItems([blank, ok, nameless])).toEqual({ items: [], error: '第 3 項缺名稱', invalid: { key: nameless.key, field: 'name' } })
+  })
+
+  it('points at the field that blocks saving', () => {
+    const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
+    expect(itemProblem(ok)).toBeNull()
+    expect(itemProblem({ ...ok, unit: '' })?.field).toBe('unit')
+    expect(itemProblem({ ...ok, quantity: '0' })?.field).toBe('quantity')
+    expect(itemProblem({ ...ok, unitPrice: '12.5' })?.field).toBe('unitPrice')
+    expect(itemProblem({ ...ok, unitCost: 'abc' })?.field).toBe('unitCost')
+    expect(toLineItems([{ ...blankItem(), unitCost: '800' }]).invalid?.field).toBe('name')
   })
 
   it('drops untouched blank items when appending', () => {

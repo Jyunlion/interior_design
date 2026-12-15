@@ -427,7 +427,7 @@ describe('LineItemsEditor measurements', () => {
       return (
         <>
           <LineItemsEditor editorRef={editor} items={items} onChange={setItems} />
-          <button type="button" onClick={() => editor.current?.revealPrice(unpriced.key)}>
+          <button type="button" onClick={() => editor.current?.revealItem(unpriced.key, 'unitPrice')}>
             跳過去
           </button>
         </>
@@ -445,5 +445,29 @@ describe('LineItemsEditor measurements', () => {
     expect(screen.getByText('送出前要填單價，免費贈送請填 0')).toBeInTheDocument()
     fireEvent.change(price, { target: { value: '300' } })
     expect(screen.queryByText('送出前要填單價，免費贈送請填 0')).toBeNull()
+  })
+  it('opens the extras when a bad cost blocks saving and clears the hint once fixed', () => {
+    const named = { ...blankItem('木作'), name: '天花板', unitPrice: '3800', unitCost: '2千' }
+    function CostHarness() {
+      const [items, setItems] = useState<DraftItem[]>([named])
+      const editor = useRef<LineItemsEditorHandle>(null)
+      return (
+        <>
+          <LineItemsEditor editorRef={editor} items={items} onChange={setItems} />
+          <button type="button" onClick={() => editor.current?.revealItem(named.key, 'unitCost')}>
+            跳過去
+          </button>
+        </>
+      )
+    }
+    render(<CostHarness />)
+    expect(screen.queryByLabelText(/成本單價/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '跳過去' }))
+    const cost = screen.getByLabelText(/成本單價/)
+    expect(cost).toHaveFocus()
+    expect(cost).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('成本單價要是整數元，不確定可以留空')).toBeInTheDocument()
+    fireEvent.change(cost, { target: { value: '2000' } })
+    expect(cost).not.toHaveAttribute('aria-invalid')
   })
 })

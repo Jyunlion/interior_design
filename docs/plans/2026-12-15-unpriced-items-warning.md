@@ -18,7 +18,7 @@
 
 ## 技術設計
 - `DELETE /api/catalog/unpriced` → `{ deleted }`（`store.DeleteUnusedUnpricedCatalog`）。
-- 前端 `lib/items.ts` 的 `isUnpriced`／`unpricedItems`／`unpricedMessage`；`LineItemsEditor` 透過 `editorRef.revealPrice(key)` 打開項目並聚焦單價；`UnpricedNotice` 放進 `ActionBar` 新的 `notice` 位置。
+- 前端 `lib/items.ts` 的 `isUnpriced`／`unpricedItems`／`unpricedMessage`；`LineItemsEditor` 透過 `editorRef.revealItem(key, 'unitPrice')`（原 `revealPrice`，#246 改名）打開項目並聚焦單價；`UnpricedNotice` 放進 `ActionBar` 新的 `notice` 位置。
 
 ## 驗證方式
 - `catalog_test.go`（只刪沒用過的 0 元項目、重跑 0 項、未登入 401）；`items.test.ts`、`LineItemsEditor.test.tsx`、`QuotePage.test.tsx`、`ChangeOrderPage.test.tsx`、`CatalogPage.test.tsx`；wf-verify 全套。
