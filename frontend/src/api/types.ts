@@ -74,6 +74,7 @@ export type CaseSummary = {
   overdueTransferReported?: number
   pendingTransferReports?: number
   pendingCrewClaims?: number
+  overdueCrewReports?: number
   quoteExpiresInDays?: number | null
 }
 

@@ -461,13 +461,23 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
     return `${assignment.doneBy} ${formatShortDateTime(assignment.doneAt)} 回報完工`
   }
   if (past) {
-    return ''
+    return '過了預定完工日還沒回報'
   }
   if (assignment.confirmedAt) {
     return `${assignment.confirmedBy} ${formatShortDateTime(assignment.confirmedAt)} 確認可以進場`
   }
   const open = findOpen('crew', assignment.id)
   return open ? `${openedLabel(open, '師傅')}，還沒確認進場` : ''
+}
+
+function statusClass(assignment: CrewAssignment, past: boolean): string {
+  if (assignment.doneAt) {
+    return 'crew-status crew-status--confirmed'
+  }
+  if (past) {
+    return 'crew-status crew-status--overdue'
+  }
+  return assignment.confirmedAt ? 'crew-status crew-status--confirmed' : 'muted'
 }
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
@@ -478,6 +488,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
   const [linkWork, setLinkWork] = useState<CrewWorkItem[]>([])
   const [reply, setReply] = useState<RescheduleReply | null>(null)
   const [paySaved, setPaySaved] = useState<SavedAgreedPay | null>(null)
+  const [withPay, setWithPay] = useState(false)
   const status = crewStatus(assignment, findOpen, past)
 
   if (editing) {
@@ -519,7 +530,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
         <CrewPayQuickEdit crew={assignment} who={crewWho(assignment)} onSaved={() => run(() => Promise.resolve())} />
       )}
       {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} onResolved={setReply} />}
-      {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
+      {status && <p className={statusClass(assignment, past)}>{status}</p>}
       <UnfinishedWork
         items={assignment.unfinished}
         title="完工回報"
@@ -577,7 +588,13 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
           token={linkToken}
           title="連結已產生，傳給師傅"
           previewLabel="預覽師傅畫面"
-          message={crewMessage(assignment, shareUrl(linkToken), linkWork)}
+          message={crewMessage(assignment, shareUrl(linkToken), linkWork, withPay)}
+          extra={assignment.agreedPay ? (
+            <label className="checkbox">
+              <input type="checkbox" checked={withPay} onChange={(e) => setWithPay(e.target.checked)} />
+              訊息附上議定工錢
+            </label>
+          ) : undefined}
         />
       )}
     </li>

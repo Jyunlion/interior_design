@@ -1,5 +1,6 @@
 import type { CrewAssignment, CrewWorkItem, NextTradeNotice } from '../api/types.ts'
 import { crewWorkLine } from './crewWork.ts'
+import { formatMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -19,7 +20,7 @@ export function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewWorkItem[] = []): string {
+export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewWorkItem[] = [], withPay = false): string {
   const greeting = crewGreeting(assignment.crewName, '師傅您好')
   const lines = [
     `${greeting}，「${assignment.caseName}」${assignment.trade}工程，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
@@ -36,6 +37,9 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   }
   if (assignment.note) {
     lines.push(`備註：${assignment.note}`)
+  }
+  if (withPay && assignment.agreedPay) {
+    lines.push(`工錢：${formatMoney(assignment.agreedPay)}（已講好）`)
   }
   if (link) {
     lines.push(`施工圖和確認進場：${link}`)
