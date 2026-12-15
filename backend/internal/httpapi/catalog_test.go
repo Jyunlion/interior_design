@@ -87,3 +87,35 @@ func TestStarterCatalogFillsOnlyMissingItems(t *testing.T) {
 	}
 	tc.anonymous().do(http.MethodPost, "/api/catalog/starter", nil, http.StatusUnauthorized, nil)
 }
+
+func TestDeleteUnpricedCatalogKeepsPricedAndUsedItems(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "木作", Name: "平釘天花板", Unit: "坪", UnitPrice: 3800}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "清潔", Name: "自建未定價", Unit: "式"}, http.StatusCreated, nil)
+	var starter store.StarterCatalogResult
+	tc.do(http.MethodPost, "/api/catalog/starter", nil, http.StatusOK, &starter)
+	tc.caseWithConfirmedQuote(0)
+
+	var result store.DeletedCatalogResult
+	tc.do(http.MethodDelete, "/api/catalog/unpriced", nil, http.StatusOK, &result)
+	if result.Deleted != starter.Added+1 {
+		t.Fatalf("deleted = %d, want %d", result.Deleted, starter.Added+1)
+	}
+	var items []store.CatalogItem
+	tc.do(http.MethodGet, "/api/catalog?q=", nil, http.StatusOK, &items)
+	names := map[string]bool{}
+	for _, item := range items {
+		names[item.Name] = true
+	}
+	if len(items) != 2 || !names["平釘天花板"] || !names["全室配線"] {
+		t.Fatalf("remaining = %+v, want the priced item and the unpriced item used in a sent quote", items)
+	}
+
+	tc.do(http.MethodDelete, "/api/catalog/unpriced", nil, http.StatusOK, &result)
+	if result.Deleted != 0 {
+		t.Fatalf("second delete removed %d, want 0", result.Deleted)
+	}
+	tc.anonymous().do(http.MethodDelete, "/api/catalog/unpriced", nil, http.StatusUnauthorized, nil)
+}

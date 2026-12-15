@@ -106,7 +106,7 @@ import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointm
 import type { Measurement, MeasurementInput } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
-import type { StarterCatalogResult } from './types.ts'
+import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -273,6 +273,7 @@ export const api = {
   updateCatalogItem: (id: number, input: CatalogInput) => request<CatalogItem>('PUT', `/catalog/${id}`, catalogInput(input)),
   deleteCatalogItem: (id: number) => request<void>('DELETE', `/catalog/${id}`),
   addStarterCatalog: () => request<StarterCatalogResult>('POST', '/catalog/starter'),
+  deleteUnpricedCatalog: () => request<DeletedCatalogResult>('DELETE', '/catalog/unpriced'),
   listQuoteBundles: () => request<QuoteBundle[]>('GET', '/quote-bundles'),
   createQuoteBundle: (input: QuoteBundleInput) => request<QuoteBundle>('POST', '/quote-bundles', quoteBundleInput(input)),
   renameQuoteBundle: (id: number, name: string) => request<QuoteBundle>('PUT', `/quote-bundles/${id}`, quoteBundleNameInput({ name })),

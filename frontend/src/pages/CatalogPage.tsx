@@ -20,6 +20,8 @@ function CatalogPage() {
   const [loaded, setLoaded] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [notice, setNotice] = useState('')
+  const [onlyUnpriced, setOnlyUnpriced] = useState(false)
+  const [confirmingBulk, setConfirmingBulk] = useState(false)
   const startRequest = useLatestRequest()
 
   useEffect(() => {
@@ -70,7 +72,27 @@ function CatalogPage() {
     }
   }
 
+  async function deleteUnpriced() {
+    try {
+      const { deleted } = await api.deleteUnpricedCatalog()
+      startRequest()
+      setItems((current) => current.filter((item) => item.unitPrice > 0 || item.useCount > 0))
+      setNotice(`已刪除 ${deleted} 個未定價項目`)
+      setConfirmingBulk(false)
+      setOnlyUnpriced(false)
+      setError('')
+      setReloadKey((key) => key + 1)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
   const cancel = () => setEditing({ kind: 'none' })
+  const unpriced = items.filter((item) => item.unitPrice === 0)
+  const filtering = onlyUnpriced && unpriced.length > 0
+  const shown = filtering ? unpriced : items
+  const deletable = unpriced.filter((item) => item.useCount === 0).length
+  const kept = unpriced.length - deletable
 
   return (
     <main className="page page--with-bar">
@@ -78,6 +100,21 @@ function CatalogPage() {
       <p className="hint">報價或變更單送出時，用到的項目會自動存進來，單價更新為最近一次。也可以先建好常用項目，或在行情變動時直接改單價。</p>
       <QuoteBundleManager />
       <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {unpriced.length > 0 && (
+        <div className="chip-row" role="group" aria-label="篩選項目庫">
+          <button
+            type="button"
+            className={`chip-link${filtering ? ' chip-link--active' : ''}`}
+            aria-pressed={filtering}
+            onClick={() => {
+              setOnlyUnpriced(!filtering)
+              setConfirmingBulk(false)
+            }}
+          >
+            未定價（{unpriced.length}）
+          </button>
+        </div>
+      )}
       <ErrorText message={error} />
       {editing.kind !== 'new' && (
         <button type="button" className="button button--secondary button--block" onClick={() => setEditing({ kind: 'new' })}>
@@ -98,9 +135,10 @@ function CatalogPage() {
       {loaded && items.length === 0 && !query.trim() && !error && editing.kind !== 'new' && (
         <StarterCatalogButton prominent onAdded={starterAdded} onError={setError} />
       )}
-      {items.length > 0 && (
+      {filtering && <p className="hint">報價加入未定價項目時單價會留空，送出前要填；送出後項目庫會記住單價。</p>}
+      {shown.length > 0 && (
         <ul className="group">
-          {items.map((item) =>
+          {shown.map((item) =>
             editing.kind === 'item' && editing.id === item.id ? (
               <li key={item.id} className="group__item">
                 <CatalogItemForm
@@ -136,7 +174,30 @@ function CatalogPage() {
           )}
         </ul>
       )}
-      {items.length > 0 && !query.trim() && <StarterCatalogButton onAdded={starterAdded} onError={setError} />}
+      {filtering && !query.trim() && deletable > 0 && (
+        <div className="stack">
+          {confirmingBulk ? (
+            <>
+              <p className="notice notice--warning" role="status">
+                刪除 {deletable} 個還沒用過的未定價項目？{kept > 0 ? `用過的 ${kept} 項會保留。` : ''}之後需要可以再「補上常用項目範本」。
+              </p>
+              <div className="button-row button-row--split">
+                <button type="button" className="button button--secondary" onClick={() => setConfirmingBulk(false)}>
+                  不刪了
+                </button>
+                <button type="button" className="button button--danger" onClick={() => void deleteUnpriced()}>
+                  確定刪除
+                </button>
+              </div>
+            </>
+          ) : (
+            <button type="button" className="button button--danger-text button--block" onClick={() => setConfirmingBulk(true)}>
+              刪除這些未定價項目
+            </button>
+          )}
+        </div>
+      )}
+      {items.length > 0 && !query.trim() && !filtering && <StarterCatalogButton onAdded={starterAdded} onError={setError} />}
       <AppNav />
     </main>
   )

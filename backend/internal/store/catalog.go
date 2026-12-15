@@ -136,3 +136,16 @@ func learnCatalog(ctx context.Context, tx *Tx, items []domain.LineItem, now stri
 	}
 	return nil
 }
+
+type DeletedCatalogResult struct {
+	Deleted int `json:"deleted"`
+}
+
+func (s *Store) DeleteUnusedUnpricedCatalog(ctx context.Context) (DeletedCatalogResult, error) {
+	result, err := s.db.ExecContext(ctx, `DELETE FROM catalog_items WHERE unit_price = 0 AND use_count = 0`)
+	if err != nil {
+		return DeletedCatalogResult{}, fmt.Errorf("delete unpriced catalog: %w", err)
+	}
+	deleted, _ := result.RowsAffected()
+	return DeletedCatalogResult{Deleted: int(deleted)}, nil
+}

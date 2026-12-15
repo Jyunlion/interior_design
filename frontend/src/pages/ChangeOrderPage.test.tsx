@@ -111,6 +111,21 @@ describe('ChangeOrderPage new order draft', () => {
     expect(bodies[0]).toMatchObject({ title: '追加壁磚', extraDays: 7, replyDays: 3 })
   })
 
+  it('blocks saving while an item has no price and points to it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).endsWith('/client-requests') ? [] : { id: 7, name: '王宅', clientName: '' })),
+    )
+    const item = { key: 'x', trade: '保護', name: '地面保護工程', unit: '坪', quantity: '20', unitPrice: '', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '追加保護', reason: '', drafts: [item], photoIds: [], extraDays: '', savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    expect(screen.getByRole('button', { name: /還有 1 項未填單價/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('還有 1 項未填單價：第 1 項「地面保護工程」。填好單價才能儲存或送出。')).toBeInTheDocument()
+    expect(screen.getByLabelText('單價（元）')).toHaveFocus()
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  })
+
   it('fills a deduction item from the site measurements and keeps it a deduction', async () => {
     const bodies: unknown[] = []
     vi.stubGlobal(

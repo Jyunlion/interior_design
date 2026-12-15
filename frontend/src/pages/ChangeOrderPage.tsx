@@ -6,7 +6,7 @@ import type { Case, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } 
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
-import LineItemsEditor from '../components/LineItemsEditor.tsx'
+import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
@@ -14,6 +14,7 @@ import PhotoUploader from '../components/PhotoUploader.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
@@ -22,7 +23,7 @@ import { formatDateTime, formatShortDateTime } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
@@ -55,6 +56,7 @@ function ChangeOrderPage() {
   const [notice, setNotice] = useState('')
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
+  const editor = useRef<LineItemsEditorHandle>(null)
 
   useEffect(() => {
     if (orderId === null || orderId === createdHere.current) {
@@ -109,10 +111,23 @@ function ChangeOrderPage() {
     }
   }, [caseId])
 
+  function blockUnpriced(): boolean {
+    const unpriced = unpricedItems(drafts)
+    if (unpriced.length === 0) {
+      return false
+    }
+    setError(unpricedMessage(unpriced))
+    editor.current?.revealPrice(unpriced[0].key)
+    return true
+  }
+
   function buildInput(): ChangeOrderInput | null {
     const days = extraDays.trim() === '' ? 0 : Number(extraDays)
     if (!Number.isInteger(days) || days < 0 || days > 365) {
       setError('工期增加天數請填 0 到 365 的整數')
+      return null
+    }
+    if (blockUnpriced()) {
       return null
     }
     const { items, error: conversionError } = toLineItems(drafts)
@@ -248,7 +263,7 @@ function ChangeOrderPage() {
             </select>
           </label>
           {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延並記進工期調整紀錄。</p>}
-          <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} />
+          <LineItemsEditor editorRef={editor} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} />
           <h2>現場照片</h2>
           <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
           {caseId > 0 && (
@@ -285,7 +300,7 @@ function ChangeOrderPage() {
       )}
       {editable && <StudioGateNotice gate={studioGate} />}
       {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
-      <ActionBar status={notice}>
+      <ActionBar status={notice} notice={editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealPrice(key)} />}>
         <span className="action-bar__total">
           淨額
           <Money amount={total} />
@@ -295,7 +310,7 @@ function ChangeOrderPage() {
             <button type="button" className="button button--secondary" disabled={photosPending > 0} onClick={save}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={() => studioGate.guard(() => void send())}>
+            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={() => blockUnpriced() || studioGate.guard(() => void send())}>
               送給業主簽認
             </button>
           </>
