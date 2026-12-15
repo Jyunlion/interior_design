@@ -94,6 +94,7 @@ rm key.json
 ### 每日自動備份
 
 - 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD.json.gz`（台灣日期，同一天重跑會覆蓋），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料」按「下載最近的自動備份」能下載。
+- 備份成功後接著清理分享連結上傳、7 天以上還沒附到任何紀錄的照片（業主、師傅、轉帳截圖、需求單照片；設計師自己上傳的不動），檔案和資料列一起刪；檔案刪不掉時保留資料列，隔天再試。每次最多各 500 張，結果寫在回應的 `shareUploads` 與結構化 log `share_upload_cleanup`（失敗為 `share_upload_cleanup_failed`）。
 - 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。兩個都設也沒關係，同一天只留一份。
 - 免費額度估算：壓縮後一個案件約 3～40 KB（簽名圖、LINE 對話占最多），50 個案件約 0.2～2 MB，30 份約 6～60 MB；Cloud Storage 免費層（US 區域）5 GB、每月 5,000 次寫入，每天 1 次寫入、1 次刪除遠低於額度。
 - 還沒設定 LINE 每日整理的排程時，在 Cloud Shell 執行（`JOB_TOKEN` 換成 GitHub secret 的值；Cloud Scheduler 每個帳單帳戶每月 3 個工作免費）：
