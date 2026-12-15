@@ -284,29 +284,13 @@ func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, err
 	return milestone, nil
 }
 
-func (s *Store) DefaultPayments(ctx context.Context, caseID int64) ([]MilestoneInput, error) {
-	contractTotal, err := s.contractTotal(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	parts := domain.SplitByTemplate(contractTotal, domain.DefaultMilestones)
+func SuggestedPayments(total int64) []MilestoneInput {
+	parts := domain.SplitByTemplate(total, domain.DefaultMilestones)
 	inputs := make([]MilestoneInput, len(parts))
 	for i, part := range parts {
 		inputs[i] = MilestoneInput{Name: part.Name, Amount: part.Amount}
 	}
-	return inputs, nil
-}
-
-func (s *Store) contractTotal(ctx context.Context, caseID int64) (int64, error) {
-	var total int64
-	err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE((SELECT total FROM quotes q WHERE q.case_id = ? AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
-		   COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = ? AND o.status = ?), 0)`,
-		caseID, QuoteConfirmed, caseID, ChangeOrderApproved).Scan(&total)
-	if err != nil {
-		return 0, fmt.Errorf("contract total: %w", err)
-	}
-	return total, nil
+	return inputs
 }
 
 func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []MilestoneInput) ([]PaymentMilestone, error) {

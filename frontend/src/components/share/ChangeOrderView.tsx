@@ -8,6 +8,7 @@ import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { changeOrderBillingText } from '../../lib/changeOrderBilling.ts'
 import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
@@ -105,6 +106,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
   const rejectForm = useRef<HTMLFormElement>(null)
   const top = useRef<HTMLElement>(null)
   const [submitted, setSubmitted] = useState(false)
+  const billingText = changeOrderBillingText(order.total, order.status, order.billing)
 
   function handleDecided(view: ShareView) {
     setSubmitted(true)
@@ -146,6 +148,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
       {order.items.length > 0 && <p className="change-summary">{changeOrderSummary(order.items, order.total)}</p>}
       <ItemsTable items={order.items} total={order.total} change />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
+      {billingText && <p className="notice">{billingText}</p>}
       <ScheduleImpact order={order} finishOn={finishOn} />
       <PhotoLightbox urls={order.photoIds.map((id) => sharePhotoUrl(token, id))} alt="現場照片" />
       {order.status === 'sent' && readOnly && <ReplyElsewhere order={order} />}

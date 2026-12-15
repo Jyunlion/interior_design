@@ -49,6 +49,8 @@ type ChangeOrder struct {
 	ReplyDays    int               `json:"replyDays"`
 	ReplyBy      string            `json:"replyBy"`
 
+	Billing *ChangeOrderBilling `json:"billing,omitempty"`
+
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
 }
@@ -108,7 +110,8 @@ func (s *Store) loadChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 	if order.Status != ChangeOrderDraft {
 		order.ShareToken = activeShareToken(ctx, s.db, ShareChangeOrder, id)
 	}
-	return order, nil
+	order.Billing, err = s.changeOrderBilling(ctx, order)
+	return order, err
 }
 
 func (s *Store) GetChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {

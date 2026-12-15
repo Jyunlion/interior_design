@@ -956,6 +956,7 @@ describe('SharePage', () => {
       extraDays: 0,
       replyDays: 0,
       replyBy: '',
+      billing: { merged: false, periods: [{ number: 3, name: '完工驗收' }] },
     }
     const view: ShareView = { kind: 'change_order', case: sentView.case, changeOrder: order, contract: { quoteTotal: 100000, otherApprovedChange: 0 } }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
@@ -964,6 +965,7 @@ describe('SharePage', () => {
     expect(await screen.findByText('本變更單減少')).toBeInTheDocument()
     expect(screen.getByText('NT$ 2,000', { selector: 'dd .money' })).toBeInTheDocument()
     expect(screen.getByText('同意後合約減少 NT$ 2,000。')).toBeInTheDocument()
+    expect(screen.getByText('同意後這筆減少會從第 3 期（完工驗收）扣除')).toBeInTheDocument()
   })
 
   it('groups quote items by trade with subtotals', async () => {

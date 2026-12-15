@@ -978,3 +978,60 @@ describe('PaymentsTab studio profile reminder', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+describe('PaymentsTab before the quote is confirmed', () => {
+  beforeEach(() => skipGate('payment'))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const planned: PaymentMilestone = {
+    id: 31, caseId: 4, position: 0, name: '簽約', amount: 108900, requestedAt: null, paidAt: null, paidRecordedAt: null,
+    paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [],
+  }
+
+  function stubPayments(body: Record<string, unknown>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/link-opens') || url.endsWith('/quotes')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: [], ...body }))
+      }),
+    )
+  }
+
+  it('splits by the quote total, says milestones follow the quote and offers no billing yet', async () => {
+    stubPayments({
+      milestones: [planned, { ...planned, id: 32, position: 1, name: '木作進場', amount: 145200 }, { ...planned, id: 33, position: 2, name: '完工驗收', amount: 108900 }],
+      splitBase: { total: 363000, basis: 'quote' },
+    })
+    render(<PaymentsTab caseData={{ ...caseData, summary: { ...caseData.summary, contractTotal: 0 } }} onChanged={() => undefined} />)
+
+    expect(await screen.findByText(/報價還沒確認：分期先依報價金額排/)).toBeInTheDocument()
+    expect(screen.getByText(/點常用分期，金額依報價 NT\$ 363,000 計算/)).toBeInTheDocument()
+    expect(screen.getByText(/合計 NT\$ 363,000／報價 NT\$ 363,000/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^請款：/ })).toBeNull()
+    const timeline = document.querySelector('.timeline') as HTMLElement
+    expect(within(timeline).getAllByText('30%')).toHaveLength(2)
+    expect(within(timeline).getByText('40%')).toBeInTheDocument()
+  })
+
+  it('shows the agreed share and the added change amount on a milestone after confirmation', async () => {
+    stubPayments({
+      milestones: [
+        { ...planned, amount: 160900, adjustments: [{ changeOrderId: 5, changeOrderNumber: 1, changeOrderTitle: '吊櫃', amount: 52000 }] },
+        { ...planned, id: 32, position: 1, name: '木作進場', amount: 145200 },
+        { ...planned, id: 33, position: 2, name: '完工驗收', amount: 108900 },
+      ],
+      splitBase: { total: 415000, basis: 'contract' },
+    })
+    render(<PaymentsTab caseData={{ ...caseData, summary: { ...caseData.summary, contractTotal: 415000 } }} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('30%：NT$ 108,900＋追加 NT$ 52,000')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^請款：簽約/ })).toBeInTheDocument()
+  })
+})

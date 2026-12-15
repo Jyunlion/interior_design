@@ -1,6 +1,6 @@
 import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { expectedLabel, installmentShares, installmentSummary, lineState } from '../../lib/moneyLineState.ts'
+import { agreedBreakdown, agreedLine, agreedShares, expectedLabel, installmentSummary, lineState } from '../../lib/moneyLineState.ts'
 import Money from '../Money.tsx'
 
 function plannedTiming(line: ShareMoneyLine, today: string): string {
@@ -28,7 +28,8 @@ function LineStatus({ line, planned, today }: { line: ShareMoneyLine; planned: b
 type InstallmentScheduleProps = { plan: ShareInstallments; showSummary?: boolean; today?: string }
 
 function InstallmentSchedule({ plan, showSummary = true, today = todayInTaipei() }: InstallmentScheduleProps) {
-  const shares = installmentShares(plan.lines)
+  const agreed = plan.lines.map(agreedLine)
+  const shares = agreedShares(agreed)
   return (
     <section className="card stack installments" aria-labelledby="installments-title">
       <h2 id="installments-title">付款分期</h2>
@@ -37,6 +38,7 @@ function InstallmentSchedule({ plan, showSummary = true, today = todayInTaipei()
       <ol className="group">
         {plan.lines.map((line, index) => {
           const current = index === plan.current
+          const breakdown = agreedBreakdown(agreed[index], shares[index])
           return (
             <li key={`${line.name}-${index}`} className={current ? 'installments__current' : undefined} aria-current={current ? 'step' : undefined}>
               <div className="group__link">
@@ -47,6 +49,7 @@ function InstallmentSchedule({ plan, showSummary = true, today = todayInTaipei()
                     {current && <span className="badge badge--requested installments__this">本期</span>}
                   </span>
                   <LineStatus line={line} planned={plan.planned} today={today} />
+                  {breakdown !== shares[index] && <span className="muted">{breakdown}</span>}
                 </span>
                 <span className="group__aside">
                   <Money amount={line.amount} />

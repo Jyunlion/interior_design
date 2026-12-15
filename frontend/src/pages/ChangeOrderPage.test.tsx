@@ -261,7 +261,7 @@ describe('ChangeOrderPage new order draft', () => {
   })
 
   it('keeps the LINE share in the bottom bar and asks before withdrawing a sent change order', async () => {
-    const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token' }
+    const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token', billing: { merged: false, periods: [{ number: 2, name: '木作進場' }] } }
     const posts: string[] = []
     vi.stubGlobal(
       'fetch',
@@ -286,6 +286,7 @@ describe('ChangeOrderPage new order draft', () => {
     )
     const card = await screen.findByRole('region', { name: '業主連結' })
     await waitFor(() => expect(card).toHaveTextContent('業主還沒開啟連結'))
+    expect(screen.getByText('同意後這筆追加會併入第 2 期（木作進場）請款')).toBeInTheDocument()
     const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
     expect(lineLinks[lineLinks.length - 1].closest('.action-bar')).not.toBeNull()
     const withdraw = screen.getByRole('button', { name: '撤回修改' })
