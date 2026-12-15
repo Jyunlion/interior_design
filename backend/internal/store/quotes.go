@@ -20,24 +20,25 @@ const (
 )
 
 type Quote struct {
-	ID          int64           `json:"id"`
-	CaseID      int64           `json:"caseId"`
-	Version     int64           `json:"version"`
-	Status      QuoteStatus     `json:"status"`
-	Subtotal    int64           `json:"subtotal"`
-	Discount    int64           `json:"discount"`
-	Total       int64           `json:"total"`
-	Items       []LineItemView  `json:"items"`
-	SentAt      *time.Time      `json:"sentAt"`
-	ConfirmedAt *time.Time      `json:"confirmedAt"`
-	ConfirmedBy string          `json:"confirmedBy"`
-	ShareToken  string          `json:"shareToken"`
-	CreatedAt   time.Time       `json:"createdAt"`
-	Terms       string          `json:"terms"`
-	Signed      bool            `json:"signed"`
-	AreaCheck   *QuoteAreaCheck `json:"areaCheck,omitempty"`
-	ValidUntil  string          `json:"validUntil"`
-	Expired     bool            `json:"expired"`
+	ID          int64                    `json:"id"`
+	CaseID      int64                    `json:"caseId"`
+	Version     int64                    `json:"version"`
+	Status      QuoteStatus              `json:"status"`
+	Subtotal    int64                    `json:"subtotal"`
+	Discount    int64                    `json:"discount"`
+	Total       int64                    `json:"total"`
+	Items       []LineItemView           `json:"items"`
+	SentAt      *time.Time               `json:"sentAt"`
+	ConfirmedAt *time.Time               `json:"confirmedAt"`
+	ConfirmedBy string                   `json:"confirmedBy"`
+	ShareToken  string                   `json:"shareToken"`
+	CreatedAt   time.Time                `json:"createdAt"`
+	Terms       string                   `json:"terms"`
+	Signed      bool                     `json:"signed"`
+	AreaCheck   *QuoteAreaCheck          `json:"areaCheck,omitempty"`
+	ValidUntil  string                   `json:"validUntil"`
+	Expired     bool                     `json:"expired"`
+	VersionDiff *domain.QuoteVersionDiff `json:"versionDiff,omitempty"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
@@ -78,7 +79,31 @@ func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 	if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
 		quote.ShareToken = activeShareToken(ctx, s.db, ShareQuote, id)
 	}
+	quote.VersionDiff, err = s.quoteVersionDiff(ctx, quote, items)
+	if err != nil {
+		return Quote{}, err
+	}
 	return quote, nil
+}
+
+func (s *Store) quoteVersionDiff(ctx context.Context, quote Quote, items []domain.LineItem) (*domain.QuoteVersionDiff, error) {
+	var previous domain.QuoteSide
+	var previousID int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, version, discount FROM quotes WHERE case_id = ? AND version < ? AND status IN (?, ?) ORDER BY version DESC LIMIT 1`,
+		quote.CaseID, quote.Version, QuoteSent, QuoteConfirmed).Scan(&previousID, &previous.Version, &previous.Discount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load previous quote: %w", err)
+	}
+	previous.Items, err = loadItems(ctx, s.db, ownerQuote, previousID)
+	if err != nil {
+		return nil, err
+	}
+	diff := domain.DiffQuotes(previous, domain.QuoteSide{Version: quote.Version, Items: items, Discount: quote.Discount})
+	return &diff, nil
 }
 
 func (s *Store) GetQuote(ctx context.Context, id int64) (Quote, error) {
