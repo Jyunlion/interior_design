@@ -1,0 +1,119 @@
+package httpapi
+
+import (
+	"context"
+	"slices"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type shareInstallments struct {
+	Planned  bool             `json:"planned"`
+	Lines    []shareMoneyLine `json:"lines"`
+	Current  *int             `json:"current,omitempty"`
+	Paid     int64            `json:"paid"`
+	ThisTime int64            `json:"thisTime"`
+	After    int64            `json:"after"`
+}
+
+func (a *api) caseShareMoney(ctx context.Context, c store.Case, payments, designFees, advances []store.PaymentMilestone) (shareMoney, error) {
+	totals, ready, err := a.store.PaymentTotals(ctx, c.ID)
+	if err != nil {
+		return shareMoney{}, err
+	}
+	triggered, err := a.store.WithMilestoneTriggers(ctx, c.ID, slices.Clone(payments))
+	if err != nil {
+		return shareMoney{}, err
+	}
+	return buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: triggered, DesignFees: designFees, Advances: advances,
+		StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()}), nil
+}
+
+func (a *api) quoteInstallments(ctx context.Context, c store.Case, quote store.Quote) (*shareInstallments, error) {
+	if quote.Status == store.QuoteDraft {
+		return nil, nil
+	}
+	payments, err := a.store.ListPayments(ctx, c.ID)
+	if err != nil || len(payments) == 0 {
+		return nil, err
+	}
+	money, err := a.caseShareMoney(ctx, c, payments, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if quote.Status != store.QuoteConfirmed {
+		return &shareInstallments{Planned: true, Lines: plannedLines(money.Construction.Lines)}, nil
+	}
+	return &shareInstallments{Lines: withoutLineTokens(money.Construction.Lines), Paid: money.Construction.Paid, After: constructionStillDue(money)}, nil
+}
+
+func (a *api) paymentInstallments(ctx context.Context, c store.Case, payment store.PaymentMilestone) (*shareInstallments, error) {
+	var milestones []store.PaymentMilestone
+	var err error
+	switch payment.Kind {
+	case store.MilestoneConstruction:
+		milestones, err = a.store.ListPayments(ctx, c.ID)
+	case store.MilestoneDesign:
+		milestones, err = a.store.ListDesignFees(ctx, c.ID)
+	default:
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	current := slices.IndexFunc(milestones, func(milestone store.PaymentMilestone) bool { return milestone.ID == payment.ID })
+	if current < 0 {
+		return nil, nil
+	}
+	var money shareMoney
+	if payment.Kind == store.MilestoneConstruction {
+		money, err = a.caseShareMoney(ctx, c, milestones, nil, nil)
+	} else {
+		money, err = a.caseShareMoney(ctx, c, nil, milestones, nil)
+	}
+	if err != nil {
+		return nil, err
+	}
+	section, stillDue := money.DesignFees, money.DesignFees.Remaining
+	if payment.Kind == store.MilestoneConstruction {
+		section, stillDue = money.Construction, constructionStillDue(money)
+	}
+	thisTime := lineOutstanding(section.Lines[current])
+	return &shareInstallments{Lines: withoutLineTokens(section.Lines), Current: &current, Paid: section.Paid, ThisTime: thisTime,
+		After: max(stillDue-thisTime, 0)}, nil
+}
+
+func constructionStillDue(money shareMoney) int64 {
+	if money.ContractReady {
+		return money.Construction.Remaining + money.RetentionHeld
+	}
+	var due int64
+	for _, line := range money.Construction.Lines {
+		due += lineOutstanding(line)
+	}
+	return due
+}
+
+func lineOutstanding(line shareMoneyLine) int64 {
+	if line.Status == domain.PaymentPaid {
+		return 0
+	}
+	return max(line.Amount-line.PaidAmount, 0)
+}
+
+func withoutLineTokens(lines []shareMoneyLine) []shareMoneyLine {
+	stripped := slices.Clone(lines)
+	for i := range stripped {
+		stripped[i].Token = ""
+	}
+	return stripped
+}
+
+func plannedLines(lines []shareMoneyLine) []shareMoneyLine {
+	planned := make([]shareMoneyLine, len(lines))
+	for i, line := range lines {
+		planned[i] = shareMoneyLine{Name: line.Name, Amount: line.Amount, Status: domain.PaymentPending, Retention: line.Retention, Expected: line.Expected}
+	}
+	return planned
+}

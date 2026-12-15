@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -98,6 +97,8 @@ type shareView struct {
 	Peer        json.RawMessage         `json:"peer,omitempty"`
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
+
+	Installments *shareInstallments `json:"installments,omitempty"`
 }
 
 type shareCrew struct {
@@ -248,8 +249,12 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	switch link.Kind {
 	case store.ShareQuote:
 		quote, err := a.store.GetQuote(ctx, link.TargetID)
+		if err != nil {
+			return shareView{}, err
+		}
 		quote = quote.ForClient()
 		view.Quote = &quote
+		view.Installments, err = a.quoteInstallments(ctx, c, quote)
 		return view, err
 	case store.ShareChangeOrder:
 		order, err := a.store.GetChangeOrder(ctx, link.TargetID)
@@ -262,8 +267,12 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.SharePayment:
 		payment, err := a.store.GetPayment(ctx, link.TargetID)
+		if err != nil {
+			return shareView{}, err
+		}
 		payment = payment.WithoutReminder()
 		view.Payment = &payment
+		view.Installments, err = a.paymentInstallments(ctx, c, payment)
 		return view, err
 	case store.ShareProgress:
 		progress, err := a.buildProgress(ctx, link.CaseID)
@@ -460,15 +469,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	totals, ready, err := a.store.PaymentTotals(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
 	careGuides, err := a.caseCareGuides(ctx, c, warrantyItems, schedule)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	triggered, err := a.store.WithMilestoneTriggers(ctx, caseID, slices.Clone(payments))
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -480,8 +481,10 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	money := buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: triggered, DesignFees: designFees, Advances: advances,
-		StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()})
+	money, err := a.caseShareMoney(ctx, c, payments, designFees, advances)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	return shareProgress{Quote: quote, CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: selections,
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments)}, nil
