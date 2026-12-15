@@ -33,7 +33,7 @@ func main() {
 	flag.BoolVar(&opts.seed, "seed", false, "seed an empty database with a large realistic dataset")
 	flag.BoolVar(&opts.measure, "measure", false, "time the main endpoints against the database and count queries")
 	flag.IntVar(&opts.runs, "runs", 5, "timed runs per endpoint")
-	flag.StringVar(&opts.tracePath, "trace", "", "instead of timing, list the SQL statements one GET runs, e.g. /api/cases/{case}/export")
+	flag.StringVar(&opts.tracePath, "trace", "", "instead of timing, list the SQL statements one GET runs, e.g. /api/cases/{case}/export ({case}, {quote}, {crew} and share labels such as {progress} are filled in)")
 	flag.Parse()
 	if err := run(context.Background(), opts); err != nil {
 		log.Fatal(err)
@@ -68,7 +68,12 @@ func run(ctx context.Context, opts options) error {
 		}
 	}
 	if opts.measure {
-		return measure(ctx, dataStore, counter, opts.runs, opts.tracePath, os.Stdout)
+		db, err := sql.Open("pgx", opts.databaseURL)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = db.Close() }()
+		return measure(ctx, db, dataStore, counter, opts.runs, opts.tracePath, os.Stdout)
 	}
 	return nil
 }
