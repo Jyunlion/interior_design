@@ -88,6 +88,7 @@ var messages = map[string]string{
 	"quote has expired":                                       "報價已過期，請聯絡設計師更新",
 	"only a sent quote has a valid-until date":                "送出後才能設定報價有效期限",
 	"only a sent quote can be reminded":                       "只有已送出、還沒確認的報價可以提醒",
+	"only a sent meeting note can be reminded":                "只有已傳給業主、還沒確認的會議紀錄可以提醒",
 	"valid until must be YYYY-MM-DD":                          "請選擇報價有效期限",
 	"valid until is in the past":                              "報價有效期限不能早於今天",
 	"valid until is too far away":                             "報價有效期限最多一年",

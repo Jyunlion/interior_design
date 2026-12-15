@@ -52,8 +52,10 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 		return nil, err
 	}
 	sources.Quotes = quotes
-	sources.SelectionsToken = a.store.ActiveShareToken(ctx, store.ShareSelections, caseID)
-	if sources.SelectionsToken != "" {
+	if sources.SelectionsShare, err = a.store.SelectionsShare(ctx, caseID); err != nil {
+		return nil, err
+	}
+	if sources.SelectionsShare.Token != "" {
 		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
 			return nil, err
 		}
@@ -107,7 +109,7 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 		note := sources.Meetings[i]
 		if note.Status == store.MeetingSent {
 			todos = append(todos, clientTodo{Kind: todoMeeting, Title: note.HeldOn + " " + note.Title, Token: note.ShareToken,
-				targetID: note.ID, since: note.SentAt})
+				targetID: note.ID, since: note.SentAt, remindedAt: note.LastRemindedAt, remindCount: note.RemindCount})
 		}
 	}
 	todos = append(todos, acceptanceTodo(sources)...)
@@ -158,19 +160,32 @@ func paymentDueOn(milestone store.PaymentMilestone) string {
 }
 
 func selectionsTodo(sources clientTodoSources) []clientTodo {
-	if sources.SelectionsToken == "" {
+	share := sources.SelectionsShare
+	if share.Token == "" {
 		return nil
 	}
 	groups := map[string]bool{}
+	var oldest *time.Time
 	for _, selection := range sources.Selections {
 		if selection.Status == store.SelectionDraft {
 			groups[selection.Location+"\x00"+selection.Item] = true
+			if oldest == nil || selection.CreatedAt.Before(*oldest) {
+				oldest = &selection.CreatedAt
+			}
 		}
 	}
 	if len(groups) == 0 {
 		return nil
 	}
-	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: sources.SelectionsToken, targetID: sources.Case.ID}}
+	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: share.Token, targetID: sources.Case.ID,
+		since: laterOf(share.SharedAt, oldest), remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
+}
+
+func laterOf(a, b *time.Time) *time.Time {
+	if a == nil || (b != nil && b.After(*a)) {
+		return b
+	}
+	return a
 }
 
 func acceptanceTodo(sources clientTodoSources) []clientTodo {

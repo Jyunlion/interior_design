@@ -181,6 +181,9 @@ func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM material_selections WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete selection: %w", err)
 		}
+		if err := clearSelectionsReminderWithoutDrafts(ctx, tx, caseID); err != nil {
+			return err
+		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 }
@@ -217,6 +220,9 @@ func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requeste
 			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ? WHERE id = ?`, SelectionDeclined, id); err != nil {
 				return fmt.Errorf("decline selection: %w", err)
 			}
+		}
+		if err := clearSelectionsReminder(ctx, tx, caseID); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})

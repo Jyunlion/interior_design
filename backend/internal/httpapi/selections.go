@@ -8,11 +8,12 @@ import (
 
 func (a *api) registerSelections(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases/{id}/selections":       a.listSelections,
-		"POST /api/cases/{id}/selections":      a.createSelection,
-		"PUT /api/selections/{id}":             a.updateSelection,
-		"DELETE /api/selections/{id}":          a.deleteSelection,
-		"POST /api/cases/{id}/selections-link": a.selectionsLink,
+		"GET /api/cases/{id}/selections":           a.listSelections,
+		"POST /api/cases/{id}/selections":          a.createSelection,
+		"PUT /api/selections/{id}":                 a.updateSelection,
+		"DELETE /api/selections/{id}":              a.deleteSelection,
+		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
+		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -77,4 +78,13 @@ func (a *api) deleteSelection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) recordSelectionsReminder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	reminder, err := a.store.RecordSelectionsReminder(r.Context(), id)
+	respond(w, http.StatusOK, reminder, err)
 }

@@ -75,7 +75,7 @@ func TestDesignerClientTodos(t *testing.T) {
 	if orderTodo.Kind != todoChangeOrder || orderTodo.TargetID != order.ID || orderTodo.Title != "#1 追加插座" || orderTodo.Overdue {
 		t.Fatalf("change order todo: %+v", orderTodo)
 	}
-	if selectionTodo.Kind != todoSelections || selectionTodo.TargetID != c.ID || selectionTodo.Count != 1 || selectionTodo.Since != nil {
+	if selectionTodo.Kind != todoSelections || selectionTodo.TargetID != c.ID || selectionTodo.Count != 1 || selectionTodo.Since == nil || selectionTodo.WaitingDays != 0 {
 		t.Fatalf("selection todo: %+v", selectionTodo)
 	}
 
