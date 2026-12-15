@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -70,5 +71,16 @@ func TestFullExportMatchesPerCaseExports(t *testing.T) {
 		if string(got) != string(want) {
 			t.Fatalf("case %d batched export differs:\n got %s\nwant %s", batched.Case.ID, got, want)
 		}
+	}
+}
+
+func TestFullExportDoesNotWarnAboutOneQueryPerTable(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	tc.busyCase()
+	out := captureLogs(t)
+	tc.fullExport()
+	if strings.Contains(out.String(), "many queries") {
+		t.Fatalf("full export warned: %s", out)
 	}
 }
