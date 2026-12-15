@@ -8,6 +8,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import BackupReminder from '../components/BackupReminder.tsx'
 import StudioSetupCard from '../components/StudioSetupCard.tsx'
 import DueTodos from '../components/DueTodos.tsx'
+import DuePayablesReminder from '../components/DuePayablesReminder.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import UpcomingCrews from '../components/UpcomingCrews.tsx'
@@ -103,6 +104,7 @@ function CaseListPage() {
       )}
       {!archived && !query && stage === 'all' && <StudioSetupCard />}
       {!archived && !query && stage === 'all' && <BackupReminder />}
+      {!archived && !query && stage === 'all' && <DuePayablesReminder />}
       {!archived && !query && stage === 'all' && <DueTodos />}
       {!archived && !query && stage === 'all' && <IntakeNotice />}
       {!archived && !query && stage === 'all' && <UpcomingAppointments />}

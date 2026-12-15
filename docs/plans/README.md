@@ -95,4 +95,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [new-feature-query-counts](2026-12-15-new-feature-query-counts.md) | seedbig 加上本輪新功能資料並量測；師傅通訊錄比對改等值 join、收支頁只算一次案件摘要、完整備份不再誤報查詢過多 | 自主開發 #248 |
 | [restored-draft-blank-item](2026-12-15-restored-draft-blank-item.md) | 報價、變更單儲存時略過完全沒填的空白列；缺名稱、單位、數量、單價或成本格式不對時打開該項並把游標帶到那一欄 | 自主開發 #246 |
 | [share-payments-query-reduction](2026-12-15-share-payments-query-reduction.md) | 三種款項一次讀、同一請求不重讀案件、建議分期只算合約總額：請款分頁 29→14、業主待辦 35→20、進度連結 72→50 次查詢；搜尋與封存列表量過不加索引 | 自主開發 #253 |
+| [expected-pay-overdue](2026-12-15-expected-pay-overdue.md) | 未付款項到預計付款日時首頁提醒「N 筆該付款了」、收支頁應付款最上面列出已過幾天；師傅通訊錄「全部記成支出」可填一個預計付款日 | 自主開發 #250 |
 | [blank-row-reuse](2026-12-15-blank-row-reuse.md) | 「新增空白項目」改為打開現有完全沒填的空白列；還原草稿不自動展開項目；項目摘要列顯示「收起 ︿」／「﹀」 | 自主開發 #251 |

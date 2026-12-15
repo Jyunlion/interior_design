@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { CrewContactClaim } from '../api/types.ts'
 import { crewClaimsBatchReply, crewClaimsTotal } from '../lib/crewClaims.ts'
+import { expectedPayOnError } from '../lib/expenses.ts'
 import { formatMoney, todayInTaipei } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
+import ExpectedPayOnField from './ExpectedPayOnField.tsx'
 import Money from './Money.tsx'
 import PaidOnField from './PaidOnField.tsx'
 import ShareActions from './ShareActions.tsx'
@@ -16,12 +18,13 @@ type Props = {
   onChanged: () => void
 }
 
-type Recorded = { claims: CrewContactClaim[]; paidOn: string | null }
+type Recorded = { claims: CrewContactClaim[]; paidOn: string | null; expectedPayOn: string }
 
 function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChanged }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [paid, setPaid] = useState(false)
   const [paidOn, setPaidOn] = useState(todayInTaipei())
+  const [expectedPayOn, setExpectedPayOn] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [recorded, setRecorded] = useState<Recorded | null>(null)
@@ -42,6 +45,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
             recorded.claims,
             recorded.paidOn ? { paidOn: recorded.paidOn } : null,
             Boolean(statementToken),
+            recorded.expectedPayOn,
           )}
           title="傳 LINE 告訴師傅"
           previewLabel="預覽對帳單"
@@ -62,14 +66,20 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
       setError('付款日不能晚於今天')
       return
     }
+    const expectedError = paid ? '' : expectedPayOnError(expectedPayOn, todayInTaipei())
+    if (expectedError) {
+      setError(expectedError)
+      return
+    }
     setBusy(true)
     try {
       await api.recordCrewContactClaims(contactId, {
         claimIds: pending.map((claim) => claim.id),
         paid,
         paidOn: paid ? paidOn : '',
+        expectedPayOn: paid ? '' : expectedPayOn,
       })
-      setRecorded({ claims: pending, paidOn: paid ? paidOn : null })
+      setRecorded({ claims: pending, paidOn: paid ? paidOn : null, expectedPayOn: paid ? '' : expectedPayOn })
       setConfirming(false)
       setError('')
       onChanged()
@@ -114,7 +124,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
         <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
         已付款（這幾筆都已經匯給師傅）
       </label>
-      {paid && <PaidOnField value={paidOn} onChange={setPaidOn} />}
+      {paid ? <PaidOnField value={paidOn} onChange={setPaidOn} /> : <ExpectedPayOnField value={expectedPayOn} spentOn={todayInTaipei()} onChange={setExpectedPayOn} />}
       <p className="hint">
         每筆記成各案一筆{paid ? '已付款' : '未付款'}
         支出，日期是今天，金額、工種、付款對象和備註照師傅請款，單據照片一起帶過去。要改金額的請用單筆「記成支出」。

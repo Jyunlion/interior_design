@@ -64,6 +64,9 @@ describe('crew claims', () => {
     expect(crewClaimsBatchReply('阿明', claims, null, true)).toBe(
       '阿明師傅您好，您請款的 2 筆我核對好也記帳了：\n・林宅 水電 NT$ 36,000 配管第一期\n・王宅 NT$ 5,000 追加插座\n合計 NT$ 41,000，付款後對帳單會顯示「已付」。對帳單：',
     )
+    expect(crewClaimsBatchReply('阿明', claims, null, false, '2026-12-20')).toBe(
+      '阿明師傅您好，您請款的 2 筆我核對好也記帳了，預計 12/20 匯款：\n・林宅 水電 NT$ 36,000 配管第一期\n・王宅 NT$ 5,000 追加插座\n合計 NT$ 41,000，付款後對帳單會顯示「已付」。謝謝！',
+    )
     expect(crewClaimsBatchReply('阿明', claims, { paidOn: '2026-12-15' }, false)).toBe(
       '阿明師傅您好，您請款的 2 筆我核對好也付款了（12/15 匯出）：\n・林宅 水電 NT$ 36,000 配管第一期\n・王宅 NT$ 5,000 追加插座\n合計 NT$ 41,000，對帳單會顯示「已付」。謝謝！',
     )
