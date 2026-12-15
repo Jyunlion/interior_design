@@ -72,6 +72,7 @@ export type CaseSummary = {
   paymentOverdueCount?: number
   overdueTransferReported?: number
   pendingTransferReports?: number
+  pendingCrewClaims?: number
 }
 
 export type Case = CaseInput & {
@@ -558,6 +559,7 @@ export type ShareCrew = {
   work: CrewWork
   punchItems?: SharePunchItem[]
   requests?: ShareCrewRequest[]
+  claims?: ShareCrewClaim[]
 }
 
 export type CrewWork = {
@@ -806,7 +808,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim'
 
 export type Activity = {
   kind: ActivityKind
@@ -1489,6 +1491,50 @@ export type SettlementTransfer = {
   reportable: number
   reported: number
   dismissedReport?: DismissedTransferReport
+}
+
+export type CrewClaimStatus = 'pending' | 'recorded' | 'returned'
+
+export type ShareCrewClaimStatus = CrewClaimStatus | 'paid'
+
+export type ShareCrewClaim = {
+  id: number
+  amount: number
+  description: string
+  claimant: string
+  status: ShareCrewClaimStatus
+  returnReason: string
+  createdAt: string
+  resolvedAt: string | null
+  photoIds: number[]
+}
+
+export type CrewClaim = Omit<ShareCrewClaim, 'status'> & {
+  caseId: number
+  crewAssignmentId: number
+  trade: string
+  crewName: string
+  status: CrewClaimStatus
+  expenseId: number | null
+  expensePaid: boolean
+}
+
+export type CrewClaimInput = {
+  name: string
+  amount: number
+  description: string
+  photoIds: number[]
+}
+
+export type CrewClaimRecordInput = {
+  amount: number
+  spentOn: string
+  payee: string
+  note: string
+}
+
+export type CrewClaimReturnInput = {
+  reason: string
 }
 
 export type UninvoicedPayment = {

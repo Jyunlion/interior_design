@@ -1,0 +1,347 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type CrewClaimStatus string
+
+const (
+	CrewClaimPending  CrewClaimStatus = "pending"
+	CrewClaimRecorded CrewClaimStatus = "recorded"
+	CrewClaimReturned CrewClaimStatus = "returned"
+	CrewClaimPaid     CrewClaimStatus = "paid"
+)
+
+const (
+	MaxCrewClaimPhotos           = 3
+	MaxCrewClaimAmount           = 99_999_999
+	maxCrewClaimUploads          = maxCrewRequestUploads
+	maxPendingCrewClaimUploads   = maxPendingCrewRequestUploads
+	maxPendingCrewClaims         = 20
+	maxCrewClaimDescriptionRunes = 200
+	maxCrewClaimReasonRunes      = 200
+)
+
+type CrewClaimInput struct {
+	Name        string  `json:"name"`
+	Amount      int64   `json:"amount"`
+	Description string  `json:"description"`
+	PhotoIDs    []int64 `json:"photoIds"`
+}
+
+type CrewClaimRecordInput struct {
+	Amount  int64  `json:"amount"`
+	SpentOn string `json:"spentOn"`
+	Payee   string `json:"payee"`
+	Note    string `json:"note"`
+}
+
+type CrewClaimReturnInput struct {
+	Reason string `json:"reason"`
+}
+
+type CrewClaim struct {
+	ID               int64           `json:"id"`
+	CaseID           int64           `json:"caseId"`
+	CrewAssignmentID int64           `json:"crewAssignmentId"`
+	Trade            string          `json:"trade"`
+	CrewName         string          `json:"crewName"`
+	Amount           int64           `json:"amount"`
+	Description      string          `json:"description"`
+	Claimant         string          `json:"claimant"`
+	Status           CrewClaimStatus `json:"status"`
+	ReturnReason     string          `json:"returnReason"`
+	ExpenseID        *int64          `json:"expenseId"`
+	ExpensePaid      bool            `json:"expensePaid"`
+	CreatedAt        time.Time       `json:"createdAt"`
+	ResolvedAt       *time.Time      `json:"resolvedAt"`
+	PhotoIDs         []int64         `json:"photoIds"`
+}
+
+func (claim CrewClaim) CrewStatus() CrewClaimStatus {
+	if claim.Status == CrewClaimRecorded && claim.ExpensePaid {
+		return CrewClaimPaid
+	}
+	return claim.Status
+}
+
+func (claim CrewClaim) Payee() string {
+	if name := strings.TrimSpace(claim.CrewName); name != "" {
+		return name
+	}
+	return claim.Claimant
+}
+
+const crewClaimColumns = `k.id, k.case_id, k.crew_assignment_id, a.trade, a.crew_name, k.amount, k.description, k.claimant, k.status, k.return_reason,
+	k.expense_id, COALESCE(e.paid, 0) = 1, k.created_at, k.resolved_at`
+
+const crewClaimFrom = ` FROM crew_claims k JOIN crew_assignments a ON a.id = k.crew_assignment_id LEFT JOIN case_expenses e ON e.id = k.expense_id`
+
+func normalizedCrewClaim(input CrewClaimInput) (CrewClaimInput, error) {
+	input.Name = truncateRunes(strings.TrimSpace(input.Name), maxCrewNameRunes)
+	input.Description = strings.TrimSpace(input.Description)
+	if input.Name == "" {
+		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	}
+	if input.Amount <= 0 || input.Amount > MaxCrewClaimAmount {
+		return input, fmt.Errorf("%w: claim amount must be between 1 and %d", ErrInvalid, MaxCrewClaimAmount)
+	}
+	if input.Description == "" {
+		return input, fmt.Errorf("%w: claim description is required", ErrInvalid)
+	}
+	if utf8.RuneCountInString(input.Description) > maxCrewClaimDescriptionRunes {
+		return input, fmt.Errorf("%w: claim description is too long", ErrInvalid)
+	}
+	if len(input.PhotoIDs) > MaxCrewClaimPhotos {
+		return input, fmt.Errorf("%w: at most %d photos", ErrInvalid, MaxCrewClaimPhotos)
+	}
+	return input, nil
+}
+
+func scanCrewClaim(row interface{ Scan(...any) error }) (CrewClaim, error) {
+	var claim CrewClaim
+	var createdAt string
+	var resolvedAt sql.NullString
+	var expenseID sql.NullInt64
+	if err := row.Scan(&claim.ID, &claim.CaseID, &claim.CrewAssignmentID, &claim.Trade, &claim.CrewName, &claim.Amount, &claim.Description,
+		&claim.Claimant, &claim.Status, &claim.ReturnReason, &expenseID, &claim.ExpensePaid, &createdAt, &resolvedAt); err != nil {
+		return CrewClaim{}, err
+	}
+	if expenseID.Valid {
+		claim.ExpenseID = &expenseID.Int64
+	}
+	claim.CreatedAt = mustParseTime(createdAt)
+	claim.ResolvedAt = parseTime(resolvedAt)
+	return claim, nil
+}
+
+func (s *Store) ListCrewClaims(ctx context.Context, caseID int64) ([]CrewClaim, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	claims, err := s.listCrewClaims(ctx, oneCase(caseID))
+	return claims.of(caseID), err
+}
+
+func (s *Store) ListAssignmentCrewClaims(ctx context.Context, assignment CrewAssignment) ([]CrewClaim, error) {
+	claims, err := s.ListCrewClaims(ctx, assignment.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	own := []CrewClaim{}
+	for _, claim := range claims {
+		if claim.CrewAssignmentID == assignment.ID {
+			own = append(own, claim)
+		}
+	}
+	return own, nil
+}
+
+func (s *Store) listCrewClaims(ctx context.Context, scope caseScope) (byCase[CrewClaim], error) {
+	where, args := scope.filter("k.case_id")
+	photos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrewClaim, scope)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+crewClaimColumns+crewClaimFrom+` WHERE `+where+` ORDER BY CASE WHEN k.status = ? THEN 0 ELSE 1 END, k.id DESC`,
+		append(args, CrewClaimPending)...)
+	if err != nil {
+		return nil, fmt.Errorf("list crew claims: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	claims := byCase[CrewClaim]{}
+	for rows.Next() {
+		claim, err := scanCrewClaim(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan crew claim: %w", err)
+		}
+		claim.PhotoIDs = nonNilIDs(photos[claim.ID])
+		claims.add(claim.CaseID, claim)
+	}
+	return claims, rows.Err()
+}
+
+func (s *Store) GetCrewClaim(ctx context.Context, id int64) (CrewClaim, error) {
+	claim, err := scanCrewClaim(s.db.QueryRowContext(ctx, `SELECT `+crewClaimColumns+crewClaimFrom+` WHERE k.id = ?`, id))
+	if err != nil {
+		return CrewClaim{}, notFoundIfNoRows(err)
+	}
+	claim.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerCrewClaim, id)
+	if err != nil {
+		return CrewClaim{}, err
+	}
+	return claim, nil
+}
+
+func (s *Store) SaveCrewClaimPhoto(ctx context.Context, assignment CrewAssignment, contentType string, data io.Reader) (Photo, error) {
+	since := formatTime(s.Now().Add(-pendingClientWindow))
+	var total, pending int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*), COUNT(*) FILTER (WHERE crew_claim_id IS NULL AND created_at > ?) FROM photos WHERE crew_claim_assignment_id = ?`,
+		since, assignment.ID).Scan(&total, &pending)
+	if err != nil {
+		return Photo{}, fmt.Errorf("count crew claim photos: %w", err)
+	}
+	if total >= maxCrewClaimUploads || pending >= maxPendingCrewClaimUploads {
+		return Photo{}, fmt.Errorf("%w: too many crew claim photos", ErrWrongState)
+	}
+	photo, err := s.savePhoto(ctx, assignment.CaseID, contentType, data, photoOrigin{})
+	if err != nil {
+		return Photo{}, err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE photos SET crew_claim_assignment_id = ? WHERE id = ?`, assignment.ID, photo.ID); err != nil {
+		return Photo{}, fmt.Errorf("tag crew claim photo: %w", err)
+	}
+	photo.CrewClaimAssignmentID = &assignment.ID
+	return photo, nil
+}
+
+func (s *Store) CreateCrewClaim(ctx context.Context, assignment CrewAssignment, input CrewClaimInput) (CrewClaim, error) {
+	input, err := normalizedCrewClaim(input)
+	if err != nil {
+		return CrewClaim{}, err
+	}
+	var id int64
+	err = s.inTx(ctx, func(tx *Tx) error {
+		var pending int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM crew_claims WHERE crew_assignment_id = ? AND status = ?`, assignment.ID, CrewClaimPending).Scan(&pending); err != nil {
+			return fmt.Errorf("count pending crew claims: %w", err)
+		}
+		if pending >= maxPendingCrewClaims {
+			return fmt.Errorf("%w: too many pending crew claims", ErrWrongState)
+		}
+		now := s.timestamp()
+		err := tx.QueryRowContext(ctx,
+			`INSERT INTO crew_claims (case_id, crew_assignment_id, amount, description, claimant, status, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			assignment.CaseID, assignment.ID, input.Amount, input.Description, input.Name, CrewClaimPending, now).Scan(&id)
+		if err != nil {
+			return fmt.Errorf("insert crew claim: %w", err)
+		}
+		if err := claimCrewClaimPhotos(ctx, tx, assignment.ID, input.PhotoIDs, id); err != nil {
+			return err
+		}
+		return touchCase(ctx, tx, assignment.CaseID, now)
+	})
+	if err != nil {
+		return CrewClaim{}, err
+	}
+	return s.GetCrewClaim(ctx, id)
+}
+
+func claimCrewClaimPhotos(ctx context.Context, tx *Tx, assignmentID int64, photoIDs []int64, claimID int64) error {
+	for _, photoID := range photoIDs {
+		result, err := tx.ExecContext(ctx,
+			`UPDATE photos SET crew_claim_id = ? WHERE id = ? AND crew_claim_assignment_id = ? AND crew_claim_id IS NULL`,
+			claimID, photoID, assignmentID)
+		if err != nil {
+			return fmt.Errorf("attach crew claim photo: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return fmt.Errorf("%w: photo %d does not belong to this link", ErrInvalid, photoID)
+		}
+	}
+	return nil
+}
+
+func (s *Store) RecordCrewClaim(ctx context.Context, id int64, input CrewClaimRecordInput) (CrewClaim, Expense, error) {
+	claim, err := s.GetCrewClaim(ctx, id)
+	if err != nil {
+		return CrewClaim{}, Expense{}, err
+	}
+	note := strings.TrimSpace(input.Note)
+	if note == "" {
+		note = claim.Description
+	}
+	payee := strings.TrimSpace(input.Payee)
+	if payee == "" {
+		payee = claim.Payee()
+	}
+	expenseInput, err := s.newExpenseInput(ExpenseInput{SpentOn: input.SpentOn, Payee: payee, Trade: strings.TrimSpace(claim.Trade), Amount: input.Amount, Note: note})
+	if err != nil {
+		return CrewClaim{}, Expense{}, err
+	}
+	var expenseID int64
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := lockPendingCrewClaim(ctx, tx, id); err != nil {
+			return err
+		}
+		photoIDs, err := photoIDsFor(ctx, tx, photoOwnerCrewClaim, id)
+		if err != nil {
+			return err
+		}
+		expenseInput.PhotoIDs = photoIDs
+		now := s.timestamp()
+		if expenseID, err = insertExpense(ctx, tx, claim.CaseID, expenseInput, now); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE crew_claims SET status = ?, expense_id = ?, resolved_at = ? WHERE id = ?`,
+			CrewClaimRecorded, expenseID, now, id); err != nil {
+			return fmt.Errorf("record crew claim: %w", err)
+		}
+		return touchCase(ctx, tx, claim.CaseID, now)
+	})
+	if err != nil {
+		return CrewClaim{}, Expense{}, err
+	}
+	expense, err := s.getExpense(ctx, expenseID)
+	if err != nil {
+		return CrewClaim{}, Expense{}, err
+	}
+	claim, err = s.GetCrewClaim(ctx, id)
+	return claim, expense, err
+}
+
+func (s *Store) ReturnCrewClaim(ctx context.Context, id int64, input CrewClaimReturnInput) (CrewClaim, error) {
+	reason := strings.TrimSpace(input.Reason)
+	if reason == "" {
+		return CrewClaim{}, fmt.Errorf("%w: return reason is required", ErrInvalid)
+	}
+	if utf8.RuneCountInString(reason) > maxCrewClaimReasonRunes {
+		return CrewClaim{}, fmt.Errorf("%w: return reason is too long", ErrInvalid)
+	}
+	err := s.inTx(ctx, func(tx *Tx) error {
+		if err := lockPendingCrewClaim(ctx, tx, id); err != nil {
+			return err
+		}
+		var caseID int64
+		now := s.timestamp()
+		if err := tx.QueryRowContext(ctx, `UPDATE crew_claims SET status = ?, return_reason = ?, resolved_at = ? WHERE id = ? RETURNING case_id`,
+			CrewClaimReturned, reason, now, id).Scan(&caseID); err != nil {
+			return fmt.Errorf("return crew claim: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return CrewClaim{}, err
+	}
+	return s.GetCrewClaim(ctx, id)
+}
+
+func lockPendingCrewClaim(ctx context.Context, tx *Tx, id int64) error {
+	var status CrewClaimStatus
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM crew_claims WHERE id = ? FOR UPDATE`, id).Scan(&status); err != nil {
+		return notFoundIfNoRows(err)
+	}
+	if status != CrewClaimPending {
+		return fmt.Errorf("%w: crew claim is %s", ErrWrongState, status)
+	}
+	return nil
+}
+
+func reopenExpenseCrewClaims(ctx context.Context, tx *Tx, expenseID int64) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE crew_claims SET status = ?, expense_id = NULL, resolved_at = NULL WHERE expense_id = ?`,
+		CrewClaimPending, expenseID); err != nil {
+		return fmt.Errorf("reopen expense crew claims: %w", err)
+	}
+	return nil
+}

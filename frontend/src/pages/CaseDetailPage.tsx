@@ -18,6 +18,7 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
 import CaseCrewRequests from '../components/case/CaseCrewRequests.tsx'
+import CaseCrewClaims from '../components/case/CaseCrewClaims.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
@@ -54,6 +55,9 @@ function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   }
   if (key === 'payments' && (summary.pendingTransferReports ?? 0) > 0) {
     return { className: 'tabs__dot', label: '業主已回報匯款，待確認' }
+  }
+  if (key === 'payments' && (summary.pendingCrewClaims ?? 0) > 0) {
+    return { className: 'tabs__dot', label: `師傅請款 ${summary.pendingCrewClaims} 筆待核對` }
   }
   if (key === 'payments' && summary.overduePaymentsCount > 0) {
     return { className: 'tabs__dot tabs__dot--danger', label: '需要處理' }
@@ -211,6 +215,7 @@ function CaseDetailPage() {
       {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
       {!caseData.archivedAt && <CaseTodos caseId={caseData.id} />}
       {!caseData.archivedAt && <CaseCrewRequests caseId={caseData.id} onChanged={reload} />}
+      {!caseData.archivedAt && <CaseCrewClaims caseId={caseData.id} onChanged={reload} />}
       <div ref={tabsAnchor} className="tabs-anchor" />
       <nav className="tabs" role="tablist">
         {caseTabs.map((t) => {

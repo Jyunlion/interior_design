@@ -26,6 +26,7 @@ const (
 	ActivityCrewRequest         ActivityKind = "crew_request"
 	ActivityAppointmentOK       ActivityKind = "appointment_ok"
 	ActivityAppointmentChange   ActivityKind = "appointment_reschedule"
+	ActivityCrewClaim           ActivityKind = "crew_claim"
 )
 
 type Activity struct {
@@ -131,6 +132,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          ap.reply_by, ap.reply_at, ap.reply_message, ap.id
 		   FROM case_appointments ap JOIN cases c ON c.id = ap.case_id
 		   WHERE ap.reply_at > ? AND ap.reply_status <> '' AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || ' NT$ ' || to_char(kc.amount, 'FM999,999,999,990'),
+		          kc.claimant, kc.created_at, kc.description, kc.id
+		   FROM crew_claims kc JOIN crew_assignments a ON a.id = kc.crew_assignment_id JOIN cases c ON c.id = kc.case_id
+		   WHERE kc.created_at > ? AND kc.status = ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -149,6 +155,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityPunchFixReported, since,
 		ActivityCrewRequest, since, CrewRequestOpen,
 		AppointmentReplyOK, ActivityAppointmentOK, ActivityAppointmentChange, AppointmentReplyOK, since,
+		ActivityCrewClaim, since, CrewClaimPending,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
