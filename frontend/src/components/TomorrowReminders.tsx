@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { AppointmentReminder, CrewReminder, CrewRequestReminder, DayReminders } from '../api/types.ts'
+import type { AppointmentReminder, CrewAssignment, CrewReminder, CrewRequestReminder, DayReminders } from '../api/types.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
 import {
   appointmentReminderKey,
@@ -15,6 +15,7 @@ import { todayInTaipei } from '../lib/format.ts'
 import { addDays } from '../lib/schedule.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import AppointmentReplyBadge from './AppointmentReplyBadge.tsx'
+import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 import ErrorText from './ErrorText.tsx'
 
 type RowProps = {
@@ -22,8 +23,8 @@ type RowProps = {
   title: string
   detail: string
   warning?: string
-  caution?: string
   status?: ReactNode
+  below?: ReactNode
   reminded: boolean
   who: string
   message: string | null
@@ -33,7 +34,7 @@ type RowProps = {
   onReminded: () => void
 }
 
-function ReminderRow({ to, title, detail, warning, caution, status, reminded, who, message, busy, phone, onCreateLink, onReminded }: RowProps) {
+function ReminderRow({ to, title, detail, warning, status, below, reminded, who, message, busy, phone, onCreateLink, onReminded }: RowProps) {
   return (
     <li className="crew-row">
       <Link className="group__link" to={to}>
@@ -41,7 +42,6 @@ function ReminderRow({ to, title, detail, warning, caution, status, reminded, wh
           <span className="group__title">{title}</span>
           <span className="muted">{detail}</span>
           {warning && <span className="text-danger">{warning}</span>}
-          {caution && <span className="text-warning">{caution}</span>}
           {status && <span>{status}</span>}
           {reminded && <span className="reminder-done">✓ 今天已提醒</span>}
         </span>
@@ -72,6 +72,7 @@ function ReminderRow({ to, title, detail, warning, caution, status, reminded, wh
           </a>
         )}
       </span>
+      {below}
     </li>
   )
 }
@@ -114,6 +115,10 @@ function TomorrowReminders() {
     setBusy('')
   }
 
+  function paySaved(id: number, saved: CrewAssignment) {
+    setData((current) => current && { ...current, crews: current.crews.map((entry) => (entry.id === id ? { ...entry, agreedPay: saved.agreedPay } : entry)) })
+  }
+
   function crewRow(crew: CrewReminder) {
     const key = crewReminderKey(crew)
     const token = crewTokens[crew.id] || crew.shareToken
@@ -125,7 +130,7 @@ function TomorrowReminders() {
         title={`${crew.trade}${crew.crewName ? `・${crew.crewName}` : ''}`}
         detail={`${crew.caseName}・師傅進場${crew.confirmedAt ? '・師傅已確認' : ''}`}
         warning={crew.reschedule ? '師傅要求改期，請到排程處理' : undefined}
-        caution={crew.agreedPay === null ? '還沒講好工錢' : undefined}
+        below={crew.agreedPay === null ? <CrewPayQuickEdit crew={crew} who={who} onSaved={(saved) => paySaved(crew.id, saved)} /> : undefined}
         reminded={reminded.includes(key)}
         who={who}
         message={token ? crewReminderMessage(crew, token) : null}

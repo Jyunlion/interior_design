@@ -14,6 +14,7 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"GET /api/cases/{id}/schedule":               a.listCaseSchedule,
 		"POST /api/cases/{id}/schedule":              a.createCrewAssignment,
 		"PUT /api/schedule/{id}":                     a.updateCrewAssignment,
+		"PUT /api/schedule/{id}/agreed-pay":          a.setCrewAgreedPay,
 		"DELETE /api/schedule/{id}":                  a.deleteCrewAssignment,
 		"POST /api/schedule/{id}/link":               a.crewAssignmentLink,
 		"POST /api/schedule/{id}/reschedule/accept":  a.resolveCrewReschedule(true),
@@ -76,6 +77,19 @@ func (a *api) updateCrewAssignment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assignment, err := a.store.UpdateCrewAssignment(r.Context(), id, input)
+	respond(w, http.StatusOK, assignment, err)
+}
+
+func (a *api) setCrewAgreedPay(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewAgreedPayInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	assignment, err := a.store.SetCrewAgreedPay(r.Context(), id, input)
 	respond(w, http.StatusOK, assignment, err)
 }
 

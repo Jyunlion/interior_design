@@ -3630,3 +3630,35 @@ html {
   padding: 0;
   list-style: none;
 }
+
+.crew-row:has(> .crew-row__pay) {
+  flex-wrap: wrap;
+}
+
+.crew-row__pay {
+  flex-basis: 100%;
+  padding: 0 16px 12px;
+}
+
+.crew-pay-mark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-left: 4px solid var(--tape);
+  border-radius: var(--radius-control);
+  background: var(--tape-soft);
+  color: #8a5a00;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.crew-pay-mark__action {
+  font-weight: 400;
+  white-space: nowrap;
+}

@@ -1714,3 +1714,5 @@ export type CrewClaimBatchRecordInput = {
 export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: number }
 
 export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string }
+
+export type CrewAgreedPayInput = { agreedPay: number | null }
