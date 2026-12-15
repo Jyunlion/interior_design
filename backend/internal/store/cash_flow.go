@@ -479,13 +479,13 @@ func (s *Store) upcomingCrews(ctx context.Context, today time.Time) (map[caseTra
 func (s *Store) estimatedCostByTrade(ctx context.Context) (map[caseTrade]int64, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT q.case_id, li.trade, li.quantity_milli, li.unit_cost
-		 FROM line_items li JOIN quotes q ON li.owner_kind = ? AND li.owner_id = q.id
-		 WHERE li.unit_cost > 0 AND q.status = ?
+		 FROM line_items li JOIN quotes q ON li.owner_kind = ? AND li.owner_id = q.id JOIN cases c ON c.id = q.case_id
+		 WHERE c.archived_at IS NULL AND li.unit_cost > 0 AND q.status = ?
 		   AND q.version = (SELECT MAX(latest.version) FROM quotes latest WHERE latest.case_id = q.case_id AND latest.status = ?)
 		 UNION ALL
 		 SELECT o.case_id, li.trade, li.quantity_milli, li.unit_cost
-		 FROM line_items li JOIN change_orders o ON li.owner_kind = ? AND li.owner_id = o.id
-		 WHERE li.unit_cost > 0 AND o.status = ?`,
+		 FROM line_items li JOIN change_orders o ON li.owner_kind = ? AND li.owner_id = o.id JOIN cases c ON c.id = o.case_id
+		 WHERE c.archived_at IS NULL AND li.unit_cost > 0 AND o.status = ?`,
 		ownerQuote, QuoteConfirmed, QuoteConfirmed, ownerChangeOrder, ChangeOrderApproved)
 	if err != nil {
 		return nil, fmt.Errorf("sum estimated costs: %w", err)
