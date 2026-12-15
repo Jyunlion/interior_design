@@ -37,6 +37,7 @@ type CrewAssignment struct {
 	PhotoIDs    []int64                `json:"photoIds"`
 	Reschedule  *CrewRescheduleRequest `json:"reschedule"`
 	ClaimedPay  int64                  `json:"claimedPay"`
+	PayAck      *CrewPayAck            `json:"payAck"`
 	CrewAssignmentInput
 }
 
@@ -46,7 +47,7 @@ const (
 )
 
 const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note, a.done_unfinished,
-	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay,
+	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount,
 	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned')`
 
 const maxScheduleRangeDays = 62
@@ -84,11 +85,14 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var confirmedAt, doneAt, rescheduleAt sql.NullString
 	var reschedule CrewRescheduleRequest
 	var unfinished string
-	var agreedPay sql.NullInt64
+	var agreedPay, payAckedAmount sql.NullInt64
+	var payAckedAt sql.NullString
+	var payAckedBy string
 	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
-		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &a.ClaimedPay)
+		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &a.ClaimedPay)
 	a.AgreedPay = nullableID(agreedPay)
+	a.PayAck = crewPayAck(payAckedAt, payAckedBy, payAckedAmount)
 	if err == nil {
 		a.Unfinished, err = decodeUnfinished(unfinished)
 	}

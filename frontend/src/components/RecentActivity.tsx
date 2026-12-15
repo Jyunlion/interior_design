@@ -27,6 +27,7 @@ const verbs: Record<ActivityKind, string> = {
   crew_claim: '請款',
   intake_submitted: '',
   client_todo_done: '完成了',
+  crew_pay_ack: '同意',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -50,6 +51,7 @@ const tabs: Record<ActivityKind, string> = {
   crew_claim: '',
   intake_submitted: '',
   client_todo_done: '',
+  crew_pay_ack: 'schedule',
 }
 
 function activityPath(activity: Activity): string {

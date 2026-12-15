@@ -68,6 +68,7 @@ var frontendInputTypes = map[string]any{
 	"CrewAgreedPayInput":         store.CrewAgreedPayInput{},
 	"ClientTodoDoneInput":        store.ClientTodoDoneInput{},
 	"TodoAckInput":               store.TodoAckInput{},
+	"CrewPayAckInput":            store.CrewPayAckInput{},
 }
 
 var (

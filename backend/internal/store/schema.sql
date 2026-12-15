@@ -824,3 +824,6 @@ ALTER TABLE photos ADD COLUMN IF NOT EXISTS client_todo_id BIGINT;
 CREATE INDEX IF NOT EXISTS photos_client_todo ON photos (client_todo_id) WHERE client_todo_id IS NOT NULL;
 ALTER TABLE case_todos ADD COLUMN IF NOT EXISTS designer_ack_at TEXT;
 ALTER TABLE case_todos ADD COLUMN IF NOT EXISTS designer_ack_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_acked_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_acked_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_acked_amount BIGINT;

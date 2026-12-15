@@ -129,15 +129,16 @@ type shareCrew struct {
 }
 
 type shareCrewPay struct {
-	Agreed  int64 `json:"agreed"`
-	Claimed int64 `json:"claimed"`
+	Agreed  int64             `json:"agreed"`
+	Claimed int64             `json:"claimed"`
+	Ack     *store.CrewPayAck `json:"ack"`
 }
 
 func crewPay(assignment store.CrewAssignment) *shareCrewPay {
 	if assignment.AgreedPay == nil {
 		return nil
 	}
-	return &shareCrewPay{Agreed: *assignment.AgreedPay, Claimed: assignment.ClaimedPay}
+	return &shareCrewPay{Agreed: *assignment.AgreedPay, Claimed: assignment.ClaimedPay, Ack: assignment.PayAck}
 }
 
 type shareContract struct {
