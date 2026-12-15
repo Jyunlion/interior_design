@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyLastPay, claimOverAgreed, crewPayLine, crewPayRemaining, designerPayLine, lastPayHint } from './crewPay.ts'
+import { applyLastPay, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayLine, lastPayHint } from './crewPay.ts'
 
 describe('crewPay', () => {
   it('shows agreed, claimed and what is left to claim', () => {
@@ -26,6 +26,7 @@ describe('crewPay', () => {
     expect(lastPayHint(last, ' 水電 ')).toEqual({ text: '上次 NT$ 65,000（王宅 11/3），已帶入，可以改', prefill: 65000 })
     expect(lastPayHint(last, '泥作')).toEqual({ text: '上次做水電 NT$ 65,000（王宅 11/3），工種不同沒帶入', prefill: null })
     expect(lastPayHint(null, '水電')).toBeNull()
+    expect(contactLastPayLine(last)).toBe('上次議定 NT$ 65,000（王宅 11/3）')
   })
 
   it('replaces only empty or prefilled pay', () => {

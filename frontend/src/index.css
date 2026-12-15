@@ -3618,3 +3618,11 @@ html {
 .due-payable__confirm {
   padding: 0 16px 12px;
 }
+
+.crew-last-pays {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
