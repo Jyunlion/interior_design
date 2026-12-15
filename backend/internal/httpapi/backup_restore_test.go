@@ -119,7 +119,8 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.approvedChangeOrder(caseID, "加做書櫃", 1000, 12000)
 	wrong := tc.recordPayment(milestones[0].ID, 3000, "2026-12-01", "R-000")
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payment-records/%d/delete", wrong.Payments[0].ID), store.PaymentRecordDeleteInput{Reason: "金額打錯"}, http.StatusOK, nil)
-	tc.recordPayment(milestones[0].ID, 30000, "2026-12-01", "R-001")
+	paid := tc.recordPayment(milestones[0].ID, 30000, "2026-12-01", "R-001")
+	tc.setInvoiceNotNeeded(paid.Payments[0], true)
 	second := tc.requestPayment(milestones[1].ID)
 	transferPath := "/api/share/" + second.ShareToken + "/transfer"
 	var transferView shareView
@@ -234,6 +235,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
 		t.Fatal("seed data must include a crew request reply sent on LINE")
 	}
+	if !anyRowIsTrue(t, tables["milestone_payments"], "invoice_not_needed") {
+		t.Fatal("seed data must include a payment marked as needing no invoice")
+	}
 	if !anyRowHas(t, tables["payment_milestones"], "last_reminded_at") {
 		t.Fatal("seed data must include a payment reminder")
 	}
@@ -291,6 +295,20 @@ func anyRowHas(t *testing.T, rows json.RawMessage, column string) bool {
 	}
 	for _, row := range decoded {
 		if row[column] != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func anyRowIsTrue(t *testing.T, rows json.RawMessage, column string) bool {
+	t.Helper()
+	var decoded []map[string]any
+	if err := json.Unmarshal(rows, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range decoded {
+		if row[column] == true {
 			return true
 		}
 	}

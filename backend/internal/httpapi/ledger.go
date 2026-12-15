@@ -9,7 +9,7 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-var ledgerHeader = []string{"日期", "類型", "案件", "對象", "項目", "工種", "金額", "狀態", "備註", "發票／收據號碼", "付款日", "付款方式", "末五碼"}
+var ledgerHeader = []string{"日期", "類型", "案件", "對象", "項目", "工種", "金額", "狀態", "備註", "發票／收據號碼", "付款日", "付款方式", "末五碼", "發票狀態"}
 
 func (a *api) exportLedger(w http.ResponseWriter, r *http.Request) {
 	month := r.URL.Query().Get("month")
@@ -72,6 +72,20 @@ func ledgerRow(entry store.LedgerEntry) []string {
 		entry.PaidOn,
 		paymentMethodLabels[entry.Method],
 		entry.AccountLast5,
+		invoiceStatus(entry),
+	}
+}
+
+func invoiceStatus(entry store.LedgerEntry) string {
+	switch {
+	case entry.Kind != store.LedgerIncome:
+		return ""
+	case strings.TrimSpace(entry.ReceiptNo) != "":
+		return "已開"
+	case entry.InvoiceNotNeeded:
+		return "不用開"
+	default:
+		return "未開"
 	}
 }
 

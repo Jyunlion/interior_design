@@ -120,6 +120,34 @@ describe('MonthlyReportPage', () => {
     expect(screen.queryByRole('region', { name: '收款依付款方式' })).toBeNull()
   })
 
+  it('counts the month collections still waiting for an invoice when the studio issues invoices', async () => {
+    const withInvoices: MonthlyReport = {
+      ...report,
+      studio: { ...report.studio, issuesInvoices: true },
+      uninvoicedCount: 2,
+      uninvoicedTotal: 45000,
+      collections: [...report.collections, { milestoneId: 9, caseId: 1, caseName: '王宅', clientName: '', name: '代墊款', paidOn: '2026-11-30', paidAmount: 32000, receiptNo: '', advance: true, invoiceNotNeeded: true }],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withInvoices), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    const section = await screen.findByRole('region', { name: '還沒開發票' })
+    expect(section).toHaveTextContent('2 筆，共 45,000 元')
+    expect(within(screen.getByLabelText('收款明細')).getByText('不用開')).toBeInTheDocument()
+  })
+
+  it('says every collection is invoiced, and hides the section for studios without invoices', async () => {
+    const done: MonthlyReport = { ...report, studio: { ...report.studio, issuesInvoices: true }, uninvoicedCount: 0, uninvoicedTotal: 0 }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(done), { headers: { 'Content-Type': 'application/json' } }))))
+    const { unmount } = renderPage('/money/report?month=2026-11')
+    expect(await within(await screen.findByRole('region', { name: '還沒開發票' })).findByText('本月收款都開好發票了。')).toBeInTheDocument()
+    unmount()
+
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, uninvoicedCount: 3, uninvoicedTotal: 1 }), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    expect(await screen.findByRole('heading', { name: '2026 年 11 月 收支月報' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '還沒開發票' })).toBeNull()
+  })
+
   it('breaks out advances from the cash totals', async () => {
     const withAdvances: MonthlyReport = {
       ...report,
