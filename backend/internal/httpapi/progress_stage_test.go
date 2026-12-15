@@ -120,3 +120,37 @@ func TestProgressLinkShowsStageWithoutCrewDetails(t *testing.T) {
 		t.Fatalf("accepted stage = %s", stageLine(view.Progress.Stage))
 	}
 }
+
+func TestDesignerCaseShowsStageOnlyOnCasePage(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 16, 17, 0, 0, 0, time.UTC)
+	caseID := tc.newCase("林宅")
+	var detail caseDetail
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &detail)
+	if detail.Stage != nil {
+		t.Fatalf("case without schedule or start date has stage %s", stageLine(detail.Stage))
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{
+		Trade: "水電", CrewName: "王水電", StartsOn: "2026-12-16", EndsOn: "2026-12-18",
+	}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{
+		Trade: "泥作", CrewName: "李泥作", StartsOn: "2026-12-19", EndsOn: "2026-12-21",
+	}, http.StatusCreated, nil)
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &detail)
+	if got := stageLine(detail.Stage); got != "working start= current=[水電 2026-12-16~2026-12-18] next=[泥作 2026-12-19~2026-12-21] 0%" {
+		t.Fatalf("designer stage = %s", got)
+	}
+	if detail.Name != "林宅" || detail.Summary.ClientTodos != 0 {
+		t.Fatalf("case detail lost case fields: %+v", detail.CaseWithSummary)
+	}
+
+	var list []map[string]json.RawMessage
+	tc.do(http.MethodGet, "/api/cases", nil, http.StatusOK, &list)
+	if len(list) != 1 {
+		t.Fatalf("cases = %d", len(list))
+	}
+	if _, ok := list[0]["stage"]; ok {
+		t.Fatal("case list should not compute stages")
+	}
+}

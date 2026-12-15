@@ -51,7 +51,7 @@ function emptyInput(): CrewAssignmentInput {
   return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '', agreedPay: null }
 }
 
-function ScheduleTab({ caseData }: { caseData: Case }) {
+function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [assignments, setAssignments] = useState<CaseCrewAssignment[] | null>(null)
   const [pastCrews, setPastCrews] = useState<Crew[]>([])
   const [contacts, setContacts] = useState<CrewContact[]>([])
@@ -87,6 +87,7 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
       await action()
       setError('')
       load()
+      onChanged?.()
       return true
     } catch (failure) {
       setError(errorMessage(failure))

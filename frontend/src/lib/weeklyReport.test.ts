@@ -56,6 +56,18 @@ describe('weeklyReport', () => {
     )
   })
 
+  it('adds the current stage and percentage after this week\'s logs', () => {
+    const stage = {
+      phase: 'working' as const,
+      current: [{ trade: '水電', startsOn: '2026-12-08', endsOn: '2026-12-12' }],
+      next: [{ trade: '木作', startsOn: '2026-12-14', endsOn: '2026-12-20' }],
+      percent: 35,
+    }
+    const report = weeklyReport({ name: '王宅', clientName: '', stage }, [], [], today)
+    expect(report).toContain('・本週沒有施工\n\n目前：水電進行中・下一步：木作 12/14・約 35%\n\n有問題')
+    expect(weeklyReport({ name: '王宅', clientName: '', stage: null }, [], [], today)).not.toContain('目前')
+  })
+
   it('mentions the planned finish date until it passes or the client accepts', () => {
     const report = (c: { finishOn: string; acceptedAt?: string | null }) => weeklyReport({ name: '王宅', clientName: '', ...c }, [], [], today)
     expect(report({ finishOn: '2027-02-28' })).toContain('\n\n預計 2027/2/28 完工。\n\n有問題隨時跟我說')

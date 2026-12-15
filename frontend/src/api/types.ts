@@ -88,6 +88,7 @@ export type Case = CaseInput & {
   acceptanceSigned: boolean
   warranty: Warranty | null
   summary: CaseSummary
+  stage?: ProgressStage | null
 }
 
 export type CatalogInput = {

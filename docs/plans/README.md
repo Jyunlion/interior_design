@@ -116,4 +116,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [progress-stage-card](2026-12-15-progress-stage-card.md) | 進度連結最上方階段卡：目前進行中的工種與日期、下一步進場、約完成幾成（已回報完工天數 ÷ 排定天數）；開工前、完工待驗收、已驗收各有說法 | 自主開發 #261 |
 | [trade-cost-variance](2026-12-15-trade-cost-variance.md) | 完工案件支出分頁改成各工種「預估成本／實際支出／差額」表（超支標紅、含合計）；月報新增「本月驗收案件毛利」：預估毛利 vs 實際毛利與合計 | 自主開發 #270 |
 | [flaky-unit-tests](2026-12-15-flaky-unit-tests.md) | 負載高時偶發失敗的前端測試：資料載入後才由 effect 捲動的斷言改用 `waitFor` 等 effect 跑完 | 自主開發 #269 |
+| [designer-stage-line](2026-12-15-designer-stage-line.md) | 設計師案件頁頂部顯示與業主相同的一行工程階段（目前、下一步、約幾成），「本週進度一鍵整理成 LINE」也帶這一行；沿用 `progressStage`，列表不計算 | 自主開發 #276 |
 | [crew-dispatch-pay-overdue](2026-12-15-crew-dispatch-pay-overdue.md) | 「傳給師傅」可勾「訊息附上議定工錢」（預設不勾）；排程過了結束日沒完工回報標「過了預定完工日還沒回報」，案件卡片列「師傅沒回報完工 N 組」（近 14 天、有師傅連結） | 自主開發 #274 |
