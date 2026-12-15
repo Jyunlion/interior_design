@@ -52,6 +52,29 @@ export function crewsOnDay(assignments: CrewAssignment[], isoDate: string): Crew
   return assignments.filter((a) => a.startsOn <= isoDate && isoDate <= a.endsOn)
 }
 
+export function doneOnDay(assignment: CrewAssignment, isoDate: string): boolean {
+  return assignment.doneAt !== null && taipeiDay(assignment.doneAt) === isoDate
+}
+
+function isSunday(isoDate: string): boolean {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 0
+}
+
+function listedOnDay(assignment: CrewAssignment, isoDate: string): boolean {
+  if (assignment.doneAt !== null && isoDate > taipeiDay(assignment.doneAt)) {
+    return false
+  }
+  if (isSunday(isoDate)) {
+    return isoDate === assignment.startsOn || isoDate === assignment.endsOn || doneOnDay(assignment, isoDate)
+  }
+  return true
+}
+
+export function scheduledCrewsOnDay(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
+  return crewsOnDay(assignments, isoDate).filter((a) => listedOnDay(a, isoDate))
+}
+
 export function crewLabel(assignment: Pick<CrewAssignment, 'trade' | 'crewName'>): string {
   return assignment.crewName ? `${assignment.trade}（${assignment.crewName}）` : assignment.trade
 }
@@ -70,7 +93,7 @@ export function taipeiDay(iso: string): string {
 }
 
 export function crewReportsOn(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
-  return assignments.filter((a) => a.doneAt !== null && taipeiDay(a.doneAt) === isoDate)
+  return assignments.filter((a) => doneOnDay(a, isoDate))
 }
 
 export function addCrewReport(summary: string, report: CrewAssignment): string {

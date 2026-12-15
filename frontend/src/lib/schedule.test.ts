@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, formatDayRange, nextTradeMessage, rescheduleReply } from './schedule.ts'
+import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, doneOnDay, formatDayRange, nextTradeMessage, rescheduleReply, scheduledCrewsOnDay } from './schedule.ts'
 
 const assignment: CrewAssignment = {
   id: 1,
@@ -116,5 +116,19 @@ describe('next trade notice', () => {
       '師傅您好，王宅的水電已完工（12/10），您的木作可以照 1/5 進場，詳情與施工圖請看連結：L',
     )
     expect(nextTradeMessage('王宅', { ...notice, crewName: '大同工程行' }, 'L').startsWith('大同工程行您好，')).toBe(true)
+  })
+
+  it('stops listing a crew after the completion day and skips Sundays inside the schedule', () => {
+    const ming = { ...assignment, id: 7, startsOn: '2026-12-21', endsOn: '2026-12-28' }
+    const listed = (crew: CrewAssignment) => ['2026-12-20', '2026-12-21', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'].filter((day) => scheduledCrewsOnDay([crew], day).length > 0)
+    expect(listed(ming)).toEqual(['2026-12-21', '2026-12-26', '2026-12-28'])
+    const done = { ...ming, doneAt: '2026-12-23T02:00:00Z' }
+    expect(['2026-12-22', '2026-12-23', '2026-12-24'].filter((day) => scheduledCrewsOnDay([done], day).length > 0)).toEqual(['2026-12-22', '2026-12-23'])
+    expect(doneOnDay(done, '2026-12-23')).toBe(true)
+    expect(doneOnDay(done, '2026-12-22')).toBe(false)
+    expect(doneOnDay(ming, '2026-12-23')).toBe(false)
+    expect(scheduledCrewsOnDay([{ ...ming, doneAt: '2026-12-27T03:00:00Z' }], '2026-12-27')).toHaveLength(1)
+    expect(scheduledCrewsOnDay([{ ...ming, startsOn: '2026-12-27' }], '2026-12-27')).toHaveLength(1)
+    expect(scheduledCrewsOnDay([{ ...ming, doneAt: '2026-12-19T03:00:00Z' }], '2026-12-21')).toEqual([])
   })
 })

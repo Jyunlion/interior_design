@@ -3843,3 +3843,7 @@ html {
 .today-tasks__active {
   background: var(--tape-soft);
 }
+
+.crew-row__done {
+  align-self: flex-start;
+}
