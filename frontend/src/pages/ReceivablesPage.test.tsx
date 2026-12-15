@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../lib/format.ts'
+import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
 import type { Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 
@@ -426,6 +427,7 @@ describe('ReceivablesPage', () => {
 describe('ReceivablesPage uninvoiced payments', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    forgetIssuesInvoices()
   })
 
   const studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: 20 }
@@ -458,6 +460,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     expect(await screen.findByText('王宅・第 2 期')).toBeInTheDocument()
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/studio'))).toBe(true))
     expect(screen.queryByRole('region', { name: '還沒開發票' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/筆收款還沒開發票/)).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/uninvoiced-payments'))).toBe(false)
   })
 
@@ -502,5 +505,45 @@ describe('ReceivablesPage uninvoiced payments', () => {
     fireEvent.change(within(section).getByLabelText('收款月份（不選就是全部）'), { target: { value: '2026-12' } })
     await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
     expect(within(section).getByText('林宅・設計費')).toBeInTheDocument()
+  })
+
+  it('puts a jump to the uninvoiced list at the top that counts down as numbers are filled', async () => {
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    stubMoney(true)
+    const jump = await screen.findByText('2 筆收款還沒開發票')
+    const figures = screen.getByRole('region', { name: '收款總覽' })
+    expect(jump.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '去填號碼' }))
+    const section = screen.getByRole('region', { name: '還沒開發票' })
+    expect(scrolled).toEqual([section])
+
+    fireEvent.click(within(section).getByRole('button', { name: '林宅・設計費 不用開發票' }))
+    expect(await screen.findByText('1 筆收款還沒開發票')).toBeInTheDocument()
+    fireEvent.change(within(section).getByLabelText('收款月份（不選就是全部）'), { target: { value: '2026-12' } })
+    await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
+    expect(screen.getByText('1 筆收款還沒開發票')).toBeInTheDocument()
+  })
+
+  it('normalizes a typed uniform invoice number and hints when the format is off', async () => {
+    const fetchMock = stubMoney(true)
+    const section = await screen.findByRole('region', { name: '還沒開發票' })
+    const field = await within(section).findByRole('textbox', { name: '王宅・第 1 期 發票號碼' })
+    fireEvent.focus(field)
+    fireEvent.change(field, { target: { value: '收據12' } })
+    fireEvent.blur(field)
+    expect(within(section).getByText('統一發票號碼是 2 個英文字母加 8 個數字')).toBeInTheDocument()
+    expect(field).toHaveValue('收據12')
+    fireEvent.change(field, { target: { value: 'ab12345678' } })
+    fireEvent.blur(field)
+    expect(field).toHaveValue('AB-12345678')
+    expect(within(section).queryByText('統一發票號碼是 2 個英文字母加 8 個數字')).not.toBeInTheDocument()
+    fireEvent.change(field, { target: { value: 'cd 87654321' } })
+    fireEvent.click(within(section).getAllByRole('button', { name: '儲存' })[0])
+    await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
+    const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/api/payment-records/31') && init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ receiptNo: 'CD-87654321' })
   })
 })
