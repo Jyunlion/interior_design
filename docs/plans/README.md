@@ -95,3 +95,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [new-feature-query-counts](2026-12-15-new-feature-query-counts.md) | seedbig 加上本輪新功能資料並量測；師傅通訊錄比對改等值 join、收支頁只算一次案件摘要、完整備份不再誤報查詢過多 | 自主開發 #248 |
 | [restored-draft-blank-item](2026-12-15-restored-draft-blank-item.md) | 報價、變更單儲存時略過完全沒填的空白列；缺名稱、單位、數量、單價或成本格式不對時打開該項並把游標帶到那一欄 | 自主開發 #246 |
 | [acceptance-settlement-reminder](2026-12-15-acceptance-settlement-reminder.md) | 驗收簽名、完工結算單傳出滿 3 天業主還沒簽時「LINE 提醒業主」並記次數；驗收從連結建立或最後一項缺失改善完起算 | 自主開發 #252 |
+| [blank-row-reuse](2026-12-15-blank-row-reuse.md) | 「新增空白項目」改為打開現有完全沒填的空白列；還原草稿不自動展開項目；項目摘要列顯示「收起 ︿」／「﹀」 | 自主開發 #251 |

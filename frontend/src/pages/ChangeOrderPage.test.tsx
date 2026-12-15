@@ -143,6 +143,7 @@ describe('ChangeOrderPage new order draft', () => {
     const nameless = { ...blank, key: 'c', unitPrice: '800' }
     localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '', drafts: [blank, pipe, nameless], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
     renderNew()
+    expect(document.querySelectorAll('.item-row__summary[aria-expanded="true"]')).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: /給水管/ }))
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('第 3 項缺名稱')).toBeInTheDocument()
