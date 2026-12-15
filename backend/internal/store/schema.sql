@@ -797,3 +797,5 @@ CREATE TABLE IF NOT EXISTS crew_name_dismissals (
     name TEXT PRIMARY KEY,
     dismissed_at TEXT NOT NULL
 );
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;

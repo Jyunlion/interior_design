@@ -21,6 +21,8 @@ type designerTodoResponse struct {
 	Since       *time.Time     `json:"since"`
 	WaitingDays int            `json:"waitingDays"`
 	OpenedAt    *time.Time     `json:"openedAt"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt"`
 }
 
 func (tc *testClient) designerTodos(caseID int64) []designerTodoResponse {

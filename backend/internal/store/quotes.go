@@ -38,22 +38,25 @@ type Quote struct {
 	AreaCheck   *QuoteAreaCheck `json:"areaCheck,omitempty"`
 	ValidUntil  string          `json:"validUntil"`
 	Expired     bool            `json:"expired"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 }
 
-var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until`
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at`
 
 func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
-	var confirmedAt, sentAt sql.NullString
+	var confirmedAt, sentAt, remindedAt sql.NullString
 	var createdAt string
 	var areaPing sql.NullFloat64
 	var areaItems []byte
-	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil)
+	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil, &remindedAt)
 	if err != nil {
 		return Quote{}, err
 	}
 	quote.ConfirmedAt = parseTime(confirmedAt)
 	quote.SentAt = parseTime(sentAt)
+	quote.LastRemindedAt = parseTime(remindedAt)
 	quote.CreatedAt = mustParseTime(createdAt)
 	quote.Subtotal = quote.Total + quote.Discount
 	quote.AreaCheck = parseAreaCheck(areaPing, areaItems)
@@ -289,7 +292,7 @@ func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
 			return fmt.Errorf("%w: only a sent quote can be withdrawn", ErrWrongState)
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ?, valid_until = '' WHERE id = ?`, QuoteDraft, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ?, valid_until = '', last_reminded_at = NULL WHERE id = ?`, QuoteDraft, id); err != nil {
 			return fmt.Errorf("withdraw quote: %w", err)
 		}
 		if err := revokeShareLinks(ctx, tx, ShareQuote, id, now); err != nil {

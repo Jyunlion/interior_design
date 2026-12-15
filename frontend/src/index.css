@@ -3493,3 +3493,8 @@ html {
 .installments__no {
   font-size: 0.8125rem;
 }
+
+.waiting-client__actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}

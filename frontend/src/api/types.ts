@@ -123,6 +123,7 @@ export type Quote = {
   areaCheck?: QuoteAreaCheck | null
   validUntil: string
   expired: boolean
+  lastRemindedAt?: string
 }
 
 export type QuoteAreaCheck = {
@@ -501,6 +502,7 @@ export type CaseClientTodo = ClientTodo & {
   since?: string
   waitingDays: number
   openedAt?: string
+  lastRemindedAt?: string
 }
 
 export type ShareView = {
@@ -1605,6 +1607,7 @@ export type ClientIntake = ClientIntakeAnswers & {
   convertedAt: string | null
   lastOpenedAt: string | null
   openCount: number
+  lastRemindedAt: string | null
 }
 
 export type ClientIntakeForm = ClientIntakeAnswers & {

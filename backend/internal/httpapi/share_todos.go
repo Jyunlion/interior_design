@@ -37,8 +37,9 @@ type clientTodo struct {
 
 	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
 
-	targetID int64
-	since    *time.Time
+	targetID   int64
+	since      *time.Time
+	remindedAt *time.Time
 }
 
 type clientTodoSources = store.ClientTodoSources
@@ -85,7 +86,7 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	for _, quote := range sources.Quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
-				DueOn: quote.ValidUntil, Overdue: quote.ExpiredOn(today), targetID: quote.ID, since: quote.SentAt})
+				DueOn: quote.ValidUntil, Overdue: quote.ExpiredOn(today), targetID: quote.ID, since: quote.SentAt, remindedAt: quote.LastRemindedAt})
 		}
 	}
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
