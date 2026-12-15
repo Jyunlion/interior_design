@@ -3792,3 +3792,19 @@ html {
   color: var(--ink);
   font-weight: 600;
 }
+
+.todo--acking {
+  flex-wrap: wrap;
+}
+
+.todo__ack-form {
+  flex-basis: 100%;
+  padding-bottom: 12px;
+}
+
+.client-task__ack {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

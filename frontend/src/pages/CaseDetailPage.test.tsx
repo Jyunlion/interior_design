@@ -220,7 +220,7 @@ describe('CaseDetailPage', () => {
   )
   it('refreshes 等業主處理 and the case right after a todo is handed to the client', async () => {
     let forClient = false
-    const todo = { id: 5, caseId: 1, caseName: '王宅', title: '請挑選浴室磁磚花色', dueOn: '', createdAt: '', doneAt: null, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }
+    const todo = { id: 5, caseId: 1, caseName: '王宅', title: '請挑選浴室磁磚花色', dueOn: '', createdAt: '', doneAt: null, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }
     const caseLoads: string[] = []
     vi.stubGlobal(
       'fetch',

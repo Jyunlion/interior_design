@@ -122,7 +122,7 @@ describe('ClientTodos', () => {
   })
 
   it('keeps tasks the client finished as 已完成 without counting them', () => {
-    const doneTasks = [{ id: 9, title: '確認冷氣位置', doneOn: '2026-12-15', photoIds: [41] }]
+    const doneTasks = [{ id: 9, title: '確認冷氣位置', doneOn: '2026-12-15', photoIds: [41], acked: false, ackNote: '' }]
     render(<ClientTodos token="tok" onUpdated={() => undefined} todos={[]} doneTasks={doneTasks} />)
     const section = screen.getByRole('region', { name: /待您處理/ })
     expect(section.querySelector('.badge')).toBeNull()
@@ -130,5 +130,17 @@ describe('ClientTodos', () => {
     expect(section).toHaveTextContent('已完成 12/15')
     expect(within(section).queryByRole('button')).toBeNull()
     expect(within(section).getByRole('link')).toHaveAttribute('href', '/api/share/tok/photos/41')
+    expect(section).not.toHaveTextContent('設計師已收到')
+  })
+
+  it('shows the designer acknowledgement under a finished task', () => {
+    const doneTasks = [
+      { id: 9, title: '確認冷氣位置', doneOn: '2026-12-15', photoIds: [], acked: true, ackNote: 'B 款下週叫貨' },
+      { id: 10, title: '挑磁磚', doneOn: '2026-12-15', photoIds: [], acked: true, ackNote: '' },
+    ]
+    render(<ClientTodos token="tok" onUpdated={() => undefined} todos={[]} doneTasks={doneTasks} />)
+    const section = screen.getByRole('region', { name: /待您處理/ })
+    expect(within(section).getByText('設計師已收到：B 款下週叫貨')).toBeTruthy()
+    expect(within(section).getByText('設計師已收到')).toBeTruthy()
   })
 })

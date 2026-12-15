@@ -195,6 +195,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "請挑選浴室磁磚花色", ForClient: true}, http.StatusCreated, &clientTodo)
 	tilePhoto := uploadedPhotoID(client, "/api/share/"+progress.Token+"/photos")
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/todos/%d/done", progress.Token, clientTodo.ID), store.ClientTodoDoneInput{Name: "王太太", Reply: "選 B 款", PhotoIDs: []int64{tilePhoto}}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/todos/%d/ack", clientTodo.ID), store.TodoAckInput{Note: "B 款下週叫貨"}, http.StatusOK, nil)
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", progress.Token, appointment.ID),
 		store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-21", StartsAt: "10:00", Message: "週日比較方便"}, http.StatusOK, nil)
 	var acceptance shareLinkResponse
@@ -260,6 +261,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowIsTrue(t, tables["case_todos"], "for_client") || !anyRowContains(t, tables["case_todos"], "client_reply", "選 B 款") {
 		t.Fatal("seed data must include a client-assigned todo the client finished with a reply")
+	}
+	if !anyRowHas(t, tables["case_todos"], "designer_ack_at") || !anyRowContains(t, tables["case_todos"], "designer_ack_note", "B 款下週叫貨") {
+		t.Fatal("seed data must include a client-finished todo the designer acknowledged with a note")
 	}
 	if !anyRowHas(t, tables["photos"], "client_todo_id") {
 		t.Fatal("seed data must include a photo the client attached to a finished todo")
