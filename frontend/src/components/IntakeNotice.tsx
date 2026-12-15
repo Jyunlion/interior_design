@@ -2,30 +2,49 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { intakeApi } from '../api/client.ts'
 import type { ClientIntake } from '../api/types.ts'
-import { awaitingCase, intakeTitle } from '../lib/clientIntakes.ts'
+import { awaitingCase, intakeTitle, recentlyOpenedUnfilled } from '../lib/clientIntakes.ts'
+import { formatShortDateTime } from '../lib/format.ts'
+
+function openedText(opened: ClientIntake[]): string {
+  if (opened.length === 1) {
+    return `${intakeTitle(opened[0])} ${formatShortDateTime(opened[0].lastOpenedAt ?? '')} 看過需求調查，還沒填`
+  }
+  return `${opened.length} 位新客看過需求調查、還沒填`
+}
 
 function IntakeNotice() {
-  const [waiting, setWaiting] = useState<ClientIntake[]>([])
+  const [intakes, setIntakes] = useState<ClientIntake[]>([])
 
   useEffect(() => {
     intakeApi
       .list()
-      .then((intakes) => setWaiting(awaitingCase(intakes)))
-      .catch(() => setWaiting([]))
+      .then(setIntakes)
+      .catch(() => setIntakes([]))
   }, [])
 
-  if (waiting.length === 0) {
-    return null
-  }
+  const waiting = awaitingCase(intakes)
+  const opened = recentlyOpenedUnfilled(intakes, new Date())
   return (
-    <p className="notice notice--action">
-      <span>
-        {waiting.length === 1 ? `${intakeTitle(waiting[0])} 填好需求調查了` : `${waiting.length} 位新客填好需求調查了`}
-      </span>
-      <Link className="button button--secondary button--small" to="/intakes">
-        查看
-      </Link>
-    </p>
+    <>
+      {waiting.length > 0 && (
+        <p className="notice notice--action">
+          <span>
+            {waiting.length === 1 ? `${intakeTitle(waiting[0])} 填好需求調查了` : `${waiting.length} 位新客填好需求調查了`}
+          </span>
+          <Link className="button button--secondary button--small" to="/intakes">
+            查看
+          </Link>
+        </p>
+      )}
+      {opened.length > 0 && (
+        <p className="notice notice--action">
+          <span>{openedText(opened)}</span>
+          <Link className="button button--secondary button--small" to={opened.length === 1 ? `/intakes?open=${opened[0].id}` : '/intakes'}>
+            查看
+          </Link>
+        </p>
+      )}
+    </>
   )
 }
 

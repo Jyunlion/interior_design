@@ -25,6 +25,8 @@ const submitted: ClientIntake = {
   disabledAt: null,
   caseId: null,
   convertedAt: null,
+  lastOpenedAt: null,
+  openCount: 0,
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -63,5 +65,18 @@ describe('ClientIntakesPage', () => {
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ label: '陳先生', note: '' })
     const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
     expect(decodeURIComponent(lineLinks[0].getAttribute('href') ?? '')).toContain('陳先生您好')
+  })
+
+  it('shows when the prospect last opened an unfilled link and opens the linked intake', async () => {
+    const opened: ClientIntake = { ...submitted, id: 6, label: '林小姐', contactName: '', status: 'waiting', submittedAt: null, updatedAt: null, lastOpenedAt: '2026-12-14T06:30:00Z', openCount: 2 }
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse([opened])))
+    render(
+      <MemoryRouter initialEntries={['/intakes?open=6']}>
+        <ClientIntakesPage />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('已看過、未填')).toBeInTheDocument()
+    expect(screen.getByText(/看過，對方還沒填$/)).toBeInTheDocument()
+    expect(screen.getByText('林小姐').closest('details')).toHaveAttribute('open')
   })
 })

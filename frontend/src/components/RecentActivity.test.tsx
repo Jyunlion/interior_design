@@ -153,4 +153,17 @@ describe('RecentActivity', () => {
     expect((await screen.findByText('阿德 回報 水電補完 2 項')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
     expect(screen.getByText('說明：插座補好了')).toBeInTheDocument()
   })
+
+  it('links a prospect intake reply to the intake list', async () => {
+    const activities: Activity[] = [
+      { kind: 'intake_submitted', caseId: 0, caseName: '新客需求調查', title: '修改了需求調查', by: '王小姐', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null, intakeId: 7 },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('王小姐 修改了需求調查')).closest('a')).toHaveAttribute('href', '/intakes?open=7')
+  })
 })

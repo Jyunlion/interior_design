@@ -81,3 +81,18 @@ export function caseDraftFromIntake(intake: ClientIntake): Partial<CaseInput> {
 export function awaitingCase(intakes: ClientIntake[]): ClientIntake[] {
   return intakes.filter((intake) => intake.status === 'submitted')
 }
+
+export const openedNoticeDays = 7
+
+export function openedUnfilled(intake: ClientIntake): boolean {
+  return intake.status === 'waiting' && intake.lastOpenedAt !== null
+}
+
+export function intakeStatus(intake: ClientIntake): { text: string; badge: string } {
+  return openedUnfilled(intake) ? { text: '已看過、未填', badge: 'requested' } : statusLabels[intake.status]
+}
+
+export function recentlyOpenedUnfilled(intakes: ClientIntake[], now: Date): ClientIntake[] {
+  const since = now.getTime() - openedNoticeDays * 24 * 60 * 60 * 1000
+  return intakes.filter((intake) => openedUnfilled(intake) && new Date(intake.lastOpenedAt ?? 0).getTime() >= since)
+}
