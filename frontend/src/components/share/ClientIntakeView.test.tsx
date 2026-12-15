@@ -25,6 +25,11 @@ function jsonResponse(body: unknown) {
 describe('ClientIntakeView', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('says only the name is required', () => {
+    render(<ClientIntakeView token="tok" intake={blank} onUpdated={vi.fn()} />)
+    expect(screen.getByText('見面前先讓設計師了解您的需求。除了稱呼，其他都可以先不填，之後還能再改。')).toBeInTheDocument()
+  })
+
   it('submits answers with the budget in NT$', async () => {
     const bodies: unknown[] = []
     const submitted = { ...blank, contactName: '王小姐', budget: 1500000, houseType: 'old', submittedAt: '2026-12-02T01:00:00Z' }

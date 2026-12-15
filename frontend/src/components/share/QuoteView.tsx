@@ -1,5 +1,5 @@
 import { api, shareSignatureUrl } from '../../api/client.ts'
-import type { Quote } from '../../api/types.ts'
+import type { Quote, ShareInstallments } from '../../api/types.ts'
 import ItemsTable from '../ItemsTable.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import QuoteTerms from '../QuoteTerms.tsx'
@@ -7,15 +7,17 @@ import StatusBadge from '../StatusBadge.tsx'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import ConfirmForm from './ConfirmForm.tsx'
+import InstallmentSchedule from './InstallmentSchedule.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type QuoteViewProps = UpdateProps & {
   quote: Quote
   signatureSrc?: string
   readOnly?: boolean
+  installments?: ShareInstallments
 }
 
-function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false }: QuoteViewProps) {
+function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments }: QuoteViewProps) {
   return (
     <section className="stack">
       <p className="row">
@@ -32,6 +34,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false }: 
       )}
       <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
       {quote.terms && <QuoteTerms terms={quote.terms} />}
+      {installments && <InstallmentSchedule plan={installments} />}
       {quote.status === 'sent' && !quote.expired && !readOnly && (
         <ConfirmForm
           label="我確認這份報價"

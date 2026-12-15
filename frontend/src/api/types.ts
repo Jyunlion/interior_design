@@ -510,6 +510,7 @@ export type ShareView = {
   quote?: Quote
   changeOrder?: ChangeOrder
   payment?: PaymentMilestone
+  installments?: ShareInstallments
   progress?: {
     siteLogs: SiteLog[]
     changeOrders: ChangeOrder[]
@@ -1642,6 +1643,15 @@ export type CrewContactClaim = {
   status: ShareCrewClaimStatus
   returnReason: string
   createdAt: string
+}
+
+export type ShareInstallments = {
+  planned: boolean
+  lines: ShareMoneyLine[]
+  current?: number
+  paid: number
+  thisTime: number
+  after: number
 }
 
 export type StarterCatalogResult = {
