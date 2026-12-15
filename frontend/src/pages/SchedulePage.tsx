@@ -7,7 +7,7 @@ import AppointmentList from '../components/AppointmentList.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays, crewsOnDay, formatDay } from '../lib/schedule.ts'
+import { addDays, doneOnDay, formatDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
 
 const spanDays = 14
 
@@ -45,7 +45,7 @@ function SchedulePage() {
   }, [from, to])
 
   const days = Array.from({ length: spanDays }, (_, index) => addDays(from, index))
-    .map((day) => ({ day, crews: crewsOnDay(assignments ?? [], day), visits: appointments.filter((a) => a.startsOn === day) }))
+    .map((day) => ({ day, crews: scheduledCrewsOnDay(assignments ?? [], day), visits: appointments.filter((a) => a.startsOn === day) }))
     .filter((entry) => entry.crews.length > 0 || entry.visits.length > 0)
 
   return (
@@ -89,6 +89,7 @@ function SchedulePage() {
                         {crew.crewName && `・${crew.crewName}`}
                       </span>
                       <span className="muted">{crew.caseName}</span>
+                      {doneOnDay(crew, day) && <span className="badge badge--confirmed crew-row__done">已完工</span>}
                       {crew.reschedule && <span className="text-danger">師傅要求改期</span>}
                     </span>
                     <span className="chevron" aria-hidden="true">

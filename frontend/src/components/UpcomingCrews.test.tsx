@@ -99,4 +99,24 @@ describe('UpcomingCrews', () => {
     expect(await screen.findByRole('heading', { name: '今天進場 1 組' })).toBeInTheDocument()
     expect(screen.queryByText('還沒講好工錢')).toBeNull()
   })
+
+  it('hides crews that finished before today and marks today\'s completion', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-23T02:00:00Z'))
+    const body = [
+      { ...assignment(1, '水電', '2026-12-21', '2026-12-28'), crewName: '阿明', doneAt: '2026-12-22T09:00:00Z' },
+      { ...assignment(2, '木作', '2026-12-21', '2026-12-28'), crewName: '阿華', doneAt: '2026-12-23T01:00:00Z' },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <UpcomingCrews />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: '今天進場 1 組' })).toBeInTheDocument()
+    expect(screen.queryByText(/阿明/)).not.toBeInTheDocument()
+    expect(screen.getByText('已完工')).toBeInTheDocument()
+  })
 })
+

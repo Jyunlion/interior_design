@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CrewAssignment } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import { doneOnDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 
 function UpcomingCrews() {
@@ -12,7 +13,7 @@ function UpcomingCrews() {
   useEffect(() => {
     api
       .listSchedule(today, today)
-      .then(setAssignments)
+      .then((result) => setAssignments(scheduledCrewsOnDay(result, today)))
       .catch(() => setAssignments([]))
   }, [today])
 
@@ -46,6 +47,7 @@ function UpcomingCrews() {
                   {assignment.caseName}
                   {assignment.confirmedAt && '・師傅已確認'}
                 </span>
+                {doneOnDay(assignment, today) && <span className="badge badge--confirmed crew-row__done">已完工</span>}
                 {assignment.reschedule && <span className="text-danger">師傅要求改期，請到排程處理</span>}
               </span>
               <span className="chevron" aria-hidden="true">
