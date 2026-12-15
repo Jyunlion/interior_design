@@ -35,7 +35,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [receivables-overview](2026-12-10-receivables-overview.md) | 收款總覽頁（後來擴充成「收支」頁） | 自主開發 #15 |
 | [material-selections](2026-12-10-material-selections.md) | 選材確認 | 自主開發 #43、#44 |
 | [case-expenses](2026-12-10-case-expenses.md) | 案件支出與毛利 | 自主開發 #47 |
-| [large-data-benchmark](2026-12-11-large-data-benchmark.md) | 大量資料效能量測與索引、全部備份批次讀取 | 自主開發 #178、#181 |
+| [large-data-benchmark](2026-12-11-large-data-benchmark.md) | 大量資料效能量測與索引、全部備份批次讀取；`cmd/snapshot` 回應快照比對 | 自主開發 #178、#181、#264 |
 | [refundable-deposits](2026-12-13-refundable-deposits.md) | 押金（裝修保證金）追蹤與到期提醒 | 自主開發 #191 |
 | [crew-material-requests](2026-12-13-crew-material-requests.md) | 師傅在進場連結叫料／請人準備 | 自主開發 #190 |
 | [site-measurements](2026-12-13-site-measurements.md) | 現場丈量與帶入報價數量 | 自主開發 #192 |

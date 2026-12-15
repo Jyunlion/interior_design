@@ -23,6 +23,7 @@ type options struct {
 	measure         bool
 	runs            int
 	tracePath       string
+	today           string
 }
 
 func main() {
@@ -34,6 +35,7 @@ func main() {
 	flag.BoolVar(&opts.measure, "measure", false, "time the main endpoints against the database and count queries")
 	flag.IntVar(&opts.runs, "runs", 5, "timed runs per endpoint")
 	flag.StringVar(&opts.tracePath, "trace", "", "instead of timing, list the SQL statements one GET runs, e.g. /api/cases/{case}/export ({case}, {quote}, {crew} and share labels such as {progress} are filled in)")
+	flag.StringVar(&opts.today, "today", "", "seed as if today were this date (YYYY-MM-DD, midnight UTC) so two seeded databases are identical; default now")
 	flag.Parse()
 	if err := run(context.Background(), opts); err != nil {
 		log.Fatal(err)
@@ -84,8 +86,12 @@ func seedDatabase(ctx context.Context, opts options) error {
 		return err
 	}
 	defer func() { _ = db.Close() }()
+	today, err := seedClock(opts.today)
+	if err != nil {
+		return err
+	}
 	started := time.Now()
-	if err := seed(ctx, db, opts.cases, opts.siteLogsPerCase, time.Now()); err != nil {
+	if err := seed(ctx, db, opts.cases, opts.siteLogsPerCase, today); err != nil {
 		return err
 	}
 	if _, err := db.ExecContext(ctx, `ANALYZE`); err != nil {
@@ -93,4 +99,15 @@ func seedDatabase(ctx context.Context, opts options) error {
 	}
 	log.Printf("seeded %d cases in %s", opts.cases, time.Since(started).Round(time.Millisecond))
 	return nil
+}
+
+func seedClock(today string) (time.Time, error) {
+	if today == "" {
+		return time.Now(), nil
+	}
+	parsed, err := time.Parse(time.DateOnly, today)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("parse -today: %w", err)
+	}
+	return parsed, nil
 }
