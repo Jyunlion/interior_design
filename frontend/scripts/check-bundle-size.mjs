@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
@@ -26,5 +26,16 @@ for (const kind of Object.keys(budgetsKB)) {
   const line = `${kind}: ${totals[kind].toFixed(2)} kB gzip (budget ${budgetsKB[kind]} kB)${over ? ' OVER BUDGET' : ''}`
   if (over) console.error(line)
   else console.log(line)
+}
+
+const entryPaths = new Set(assets.map((asset) => asset.path))
+const lazyChunks = readdirSync(join(distDir, 'assets'))
+  .map((name) => `assets/${name}`)
+  .filter((path) => path.endsWith('.js') && !entryPaths.has(path))
+  .map((path) => ({ path, kB: gzipKB(path) }))
+  .sort((a, b) => b.kB - a.kB)
+if (lazyChunks.length > 0) {
+  const largest = lazyChunks.slice(0, 5).map((chunk) => `${chunk.path} ${chunk.kB.toFixed(2)} kB`)
+  console.log(`lazy chunks (not in budget): ${lazyChunks.length}, largest: ${largest.join(', ')}`)
 }
 process.exit(failed ? 1 : 0)
