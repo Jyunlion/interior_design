@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CaseDetailPage from './CaseDetailPage.tsx'
@@ -191,4 +191,42 @@ describe('CaseDetailPage', () => {
       expect(late).toEqual([])
     },
   )
+  it('refreshes 等業主處理 and the case right after a todo is handed to the client', async () => {
+    let forClient = false
+    const todo = { id: 5, caseId: 1, caseName: '王宅', title: '請挑選浴室磁磚花色', dueOn: '', createdAt: '', doneAt: null, clientDoneBy: '', clientReply: '' }
+    const caseLoads: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        let body: unknown = []
+        if (init?.method === 'PUT') {
+          forClient = true
+          body = { ...todo, forClient }
+        } else if (url.endsWith('/api/cases/1')) {
+          caseLoads.push(url)
+          body = caseData
+        } else if (url.endsWith('/todos')) {
+          body = [{ ...todo, forClient }]
+        } else if (url.endsWith('/client-todos')) {
+          body = forClient ? [{ kind: 'task', targetId: 5, title: todo.title, waitingDays: 0 }] : []
+        }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const todos = await screen.findByRole('region', { name: '待辦' })
+    fireEvent.click(await within(todos).findByRole('button', { name: '給業主：請挑選浴室磁磚花色' }))
+
+    const waiting = await screen.findByRole('region', { name: /等業主處理/ })
+    expect(within(waiting).getByText('設計師交辦')).toBeInTheDocument()
+    expect(caseLoads).toHaveLength(2)
+  })
 })

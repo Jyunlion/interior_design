@@ -41,6 +41,7 @@ type shareProgress struct {
 	Money         shareMoney               `json:"money"`
 	Quote         *store.Quote             `json:"quote"`
 	Appointments  []shareAppointment       `json:"appointments"`
+	Stage         *shareStage              `json:"stage"`
 }
 
 type shareWarranty struct {
@@ -454,7 +455,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	summary.PaymentOverdueCount = 0
 	summary.OverdueTransferReported = 0
 	summary.PendingTransferReports = 0
-	schedule, upcoming, err := a.caseSchedule(ctx, caseID)
+	schedule, upcoming, stage, err := a.caseSchedule(ctx, c)
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -497,7 +498,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments)}, nil
+		Appointments: shareAppointments(appointments), Stage: stage}, nil
 }
 
 func (a *api) caseCareGuides(ctx context.Context, c store.Case, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) ([]store.CareGuide, error) {
@@ -528,10 +529,10 @@ func confirmedSelections(selections []store.Selection) []store.Selection {
 	return confirmed
 }
 
-func (a *api) caseSchedule(ctx context.Context, caseID int64) ([]shareScheduleItem, []shareScheduleItem, error) {
-	assignments, err := a.store.ListCaseSchedule(ctx, caseID)
+func (a *api) caseSchedule(ctx context.Context, c store.Case) ([]shareScheduleItem, []shareScheduleItem, *shareStage, error) {
+	assignments, err := a.store.ListCaseSchedule(ctx, c.ID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	today := a.store.Now().In(taipei)
 	from := today.Format(time.DateOnly)
@@ -545,7 +546,7 @@ func (a *api) caseSchedule(ctx context.Context, caseID int64) ([]shareScheduleIt
 			upcoming = append(upcoming, item)
 		}
 	}
-	return all, upcoming, nil
+	return all, upcoming, progressStage(c, assignments, from), nil
 }
 
 func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {

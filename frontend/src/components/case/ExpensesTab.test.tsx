@@ -231,6 +231,48 @@ describe('ExpensesTab', () => {
     expect(rows[1].textContent).toContain('剩 NT$ 80,000')
   })
 
+  it('compares estimated cost with actual spending per trade once the case is completed', async () => {
+    const quote = {
+      id: 1,
+      version: 1,
+      status: 'confirmed',
+      items: [
+        { trade: '水電', amount: 200000, quantityMilli: 1000, unitCost: 100000 },
+        { trade: '木作', amount: 150000, quantityMilli: 1000, unitCost: 90000 },
+        { trade: '泥作', amount: 80000, quantityMilli: 1000 },
+      ],
+    }
+    const expense = (id: number, trade: string, amount: number) => ({ id, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade, amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/quotes')) {
+          return Promise.resolve(jsonResponse([quote]))
+        }
+        if (url.endsWith('/change-orders') || url.endsWith('/crew-contacts')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse([expense(1, '水電', 120000), expense(2, '木作', 80000), expense(3, '泥作', 50000)]))
+      }),
+    )
+    render(<ExpensesTab caseData={{ ...caseData, acceptedAt: null, archivedAt: '2026-12-12T00:00:00Z' } as Case} onChanged={() => undefined} />)
+    const table = await screen.findByRole('region', { name: '各工種預估成本對照' })
+    expect(screen.queryByRole('region', { name: '各工種預算' })).toBeNull()
+    const rows = within(table).getAllByRole('row')
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '工種預估成本實際支出差額',
+      '水電NT$ 100,000NT$ 120,000超支 NT$ 20,000',
+      '木作NT$ 90,000NT$ 80,000省 NT$ 10,000',
+      '泥作沒填成本NT$ 50,000—',
+      '合計NT$ 190,000NT$ 250,000超支 NT$ 60,000',
+    ])
+    expect(within(rows[1]).getAllByRole('cell')[3]).toHaveClass('text-danger')
+    expect(within(rows[2]).getAllByRole('cell')[3]).not.toHaveClass('text-danger')
+    expect(within(rows[4]).getAllByRole('cell')[2]).not.toHaveClass('text-danger')
+    expect(within(table).getByText('有 1 項報價沒填成本，那幾個工種的差額只供參考，不標紅。')).toBeInTheDocument()
+  })
+
   it('shows the estimated margin from quote costs next to the current one', async () => {
     const quote = { id: 1, version: 1, status: 'confirmed', items: [{ trade: '水電', amount: 200000, quantityMilli: 1000, unitCost: 120000 }, { trade: '泥作', amount: 100000, quantityMilli: 1000 }] }
     const order = { id: 2, status: 'approved', items: [{ trade: '水電', amount: 50000, quantityMilli: 1000, unitCost: 30000 }] }

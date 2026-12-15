@@ -1,4 +1,4 @@
-import type { ChangeOrder, Expense, Payable, Quote } from '../api/types.ts'
+import type { ChangeOrder, Expense, Payable, Quote, ReportAcceptedCase } from '../api/types.ts'
 import { formatMoney, lineAmount, todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDay } from './schedule.ts'
@@ -216,4 +216,48 @@ export function duePayableText(expectedPayOn: string, today: string): string {
 
 export function duePayablesReminder(due: Payable[]): string {
   return `${due.length} 筆該付款了（合計 ${formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}）`
+}
+
+export type CostVarianceRow = { trade: string; estimatedCost: number; spent: number; difference: number; missingCost: number; over: boolean }
+
+export type CostVariance = { rows: CostVarianceRow[]; total: CostVarianceRow }
+
+function varianceRow(trade: string, estimatedCost: number, spent: number, missingCost: number): CostVarianceRow {
+  const difference = spent - estimatedCost
+  return { trade, estimatedCost, spent, difference, missingCost, over: missingCost === 0 && difference > 0 }
+}
+
+export function costVariance(trades: TradeBudget[]): CostVariance {
+  const rows = trades.map((t) => varianceRow(t.trade, t.estimatedCost, t.spent, t.missingCost))
+  const sum = (pick: (row: CostVarianceRow) => number) => rows.reduce((total, row) => total + pick(row), 0)
+  return { rows, total: varianceRow('合計', sum((r) => r.estimatedCost), sum((r) => r.spent), sum((r) => r.missingCost)) }
+}
+
+export type AcceptedCaseMargins = { estimate: Margin | null; actual: Margin; overCost: boolean }
+
+export function acceptedCaseMargins(c: Pick<ReportAcceptedCase, 'contractTotal' | 'estimatedCost' | 'missingCostItems' | 'expenseTotal'>): AcceptedCaseMargins {
+  const estimate = c.estimatedCost > 0 ? grossMargin(c.contractTotal, c.estimatedCost) : null
+  return {
+    estimate,
+    actual: grossMargin(c.contractTotal, c.expenseTotal),
+    overCost: estimate !== null && c.missingCostItems === 0 && c.expenseTotal > c.estimatedCost,
+  }
+}
+
+export type AcceptedCaseTotals = AcceptedCaseMargins & { contractTotal: number; estimatedCost: number; expenseTotal: number; missingCostItems: number; uncostedCases: number }
+
+export function acceptedCaseTotals(cases: ReportAcceptedCase[]): AcceptedCaseTotals {
+  const sum = (pick: (c: ReportAcceptedCase) => number) => cases.reduce((total, c) => total + pick(c), 0)
+  const totals = {
+    contractTotal: sum((c) => c.contractTotal),
+    estimatedCost: sum((c) => c.estimatedCost),
+    expenseTotal: sum((c) => c.expenseTotal),
+    missingCostItems: sum((c) => c.missingCostItems),
+    uncostedCases: cases.filter((c) => c.estimatedCost === 0).length,
+  }
+  const margins = acceptedCaseMargins(totals)
+  if (totals.uncostedCases > 0) {
+    return { ...totals, ...margins, estimate: null, overCost: false }
+  }
+  return { ...totals, ...margins }
 }

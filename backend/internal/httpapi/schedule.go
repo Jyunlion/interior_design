@@ -77,7 +77,11 @@ func (a *api) updateCrewAssignment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assignment, err := a.store.UpdateCrewAssignment(r.Context(), id, input)
-	respond(w, http.StatusOK, assignment, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, crewAgreedPaySaved{CrewAssignment: assignment, ShareToken: a.store.ActiveShareToken(r.Context(), store.ShareCrew, id)})
 }
 
 func (a *api) setCrewAgreedPay(w http.ResponseWriter, r *http.Request) {
