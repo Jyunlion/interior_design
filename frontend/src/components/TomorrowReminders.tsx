@@ -22,6 +22,7 @@ type RowProps = {
   title: string
   detail: string
   warning?: string
+  caution?: string
   status?: ReactNode
   reminded: boolean
   who: string
@@ -32,7 +33,7 @@ type RowProps = {
   onReminded: () => void
 }
 
-function ReminderRow({ to, title, detail, warning, status, reminded, who, message, busy, phone, onCreateLink, onReminded }: RowProps) {
+function ReminderRow({ to, title, detail, warning, caution, status, reminded, who, message, busy, phone, onCreateLink, onReminded }: RowProps) {
   return (
     <li className="crew-row">
       <Link className="group__link" to={to}>
@@ -40,6 +41,7 @@ function ReminderRow({ to, title, detail, warning, status, reminded, who, messag
           <span className="group__title">{title}</span>
           <span className="muted">{detail}</span>
           {warning && <span className="text-danger">{warning}</span>}
+          {caution && <span className="text-warning">{caution}</span>}
           {status && <span>{status}</span>}
           {reminded && <span className="reminder-done">✓ 今天已提醒</span>}
         </span>
@@ -123,6 +125,7 @@ function TomorrowReminders() {
         title={`${crew.trade}${crew.crewName ? `・${crew.crewName}` : ''}`}
         detail={`${crew.caseName}・師傅進場${crew.confirmedAt ? '・師傅已確認' : ''}`}
         warning={crew.reschedule ? '師傅要求改期，請到排程處理' : undefined}
+        caution={crew.agreedPay === null ? '還沒講好工錢' : undefined}
         reminded={reminded.includes(key)}
         who={who}
         message={token ? crewReminderMessage(crew, token) : null}
