@@ -827,3 +827,7 @@ ALTER TABLE case_todos ADD COLUMN IF NOT EXISTS designer_ack_note TEXT NOT NULL 
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_acked_at TEXT;
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_acked_by TEXT NOT NULL DEFAULT '';
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_acked_amount BIGINT;
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS link_upload BOOLEAN NOT NULL DEFAULT false;
+UPDATE photos SET link_upload = true WHERE NOT link_upload AND (client_upload OR transfer_milestone_id IS NOT NULL OR crew_request_assignment_id IS NOT NULL OR crew_claim_assignment_id IS NOT NULL OR crew_assignment_id IS NOT NULL OR punch_fix_item_id IS NOT NULL);
+CREATE INDEX IF NOT EXISTS photos_link_upload ON photos (created_at) WHERE link_upload;
+CREATE INDEX IF NOT EXISTS client_intake_photos_unkept ON client_intake_photos (created_at) WHERE NOT kept;

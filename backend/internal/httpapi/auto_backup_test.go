@@ -27,13 +27,18 @@ type backupTestEnv struct {
 
 func newBackupTestEnv(t *testing.T) backupTestEnv {
 	t.Helper()
+	return newBackupTestEnvWithPhotos(t, func(photos blob.Store) blob.Store { return photos })
+}
+
+func newBackupTestEnvWithPhotos(t *testing.T, wrap func(blob.Store) blob.Store) backupTestEnv {
+	t.Helper()
 	url := storetest.SchemaURL(t)
 	blobsDir := t.TempDir()
 	photos, err := blob.NewDir(blobsDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dataStore, err := store.Open(context.Background(), url, photos)
+	dataStore, err := store.Open(context.Background(), url, wrap(photos))
 	if err != nil {
 		t.Fatal(err)
 	}
