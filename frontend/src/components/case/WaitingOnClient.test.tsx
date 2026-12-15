@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseClientTodo } from '../../api/types.ts'
@@ -66,6 +66,68 @@ describe('WaitingOnClient', () => {
     renderCard()
     const section = await screen.findByRole('region', { name: /等業主處理/ })
     expect(within(section).getByText('報價有效至 12/31（四）・已過期，業主不能簽').className).toBe('text-danger')
+  })
+
+  it('warns about a quote expiring soon and extends it 30 days in one tap', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const puts: { url: string; body: unknown }[] = []
+    const todos: CaseClientTodo[] = [
+      { kind: 'quote', title: '報價單 第 1 版', amount: 500000, dueOn: '2026-12-17', overdue: false, token: 'q', targetId: 11, since: '2026-11-17T02:00:00Z', waitingDays: 28 },
+      { kind: 'quote', title: '報價單 第 2 版', amount: 400000, dueOn: '2026-12-31', overdue: false, token: 'q2', targetId: 12, since: '2026-12-01T02:00:00Z', waitingDays: 14 },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body))
+          puts.push({ url: String(input), body })
+          return Promise.resolve(new Response(JSON.stringify({ id: 11, validUntil: body.validUntil, expired: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(JSON.stringify(todos), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    try {
+      renderCard()
+      const section = await screen.findByRole('region', { name: /等業主處理/ })
+      expect(within(section).getByText('報價有效至 12/17（四）・報價 2 天後到期').className).toBe('text-warning')
+      expect(within(section).getByText('報價有效至 12/31（四）').className).toBe('muted')
+      const buttons = within(section).getAllByRole('button', { name: '延長 30 天' })
+      expect(buttons).toHaveLength(1)
+      fireEvent.click(buttons[0])
+      expect(await within(section).findByRole('status')).toHaveTextContent('報價有效期限已延長到 2027/01/16')
+      expect(puts).toEqual([{ url: '/api/quotes/11/valid-until', body: { validUntil: '2027-01-16' } }])
+      expect(within(section).getByText('報價有效至 1/16（六）').className).toBe('muted')
+      expect(within(section).queryByRole('button', { name: '延長 30 天' })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('extends an expired quote from today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          bodies.push(JSON.parse(String(init.body)))
+          return Promise.resolve(new Response(JSON.stringify({ id: 11, validUntil: '2027-01-14', expired: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        }
+        const todos = [{ kind: 'quote', title: '報價單', dueOn: '2026-12-10', overdue: true, token: 'q', targetId: 11, waitingDays: 40 }]
+        return Promise.resolve(new Response(JSON.stringify(todos), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    try {
+      renderCard()
+      fireEvent.click(await screen.findByRole('button', { name: '延長 30 天' }))
+      await screen.findByRole('status')
+      expect(bodies).toEqual([{ validUntil: '2027-01-14' }])
+      expect(screen.queryByText(/已過期/)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('hides itself when the client has nothing to do', async () => {
