@@ -39,7 +39,8 @@ describe('SelectionsTab', () => {
       return Promise.resolve(jsonResponse(list))
     })
     vi.stubGlobal('fetch', fetchMock)
-    render(<SelectionsTab caseData={caseData} />)
+    const onChanged = vi.fn()
+    render(<SelectionsTab caseData={caseData} onChanged={onChanged} />)
 
     const locked = (await screen.findByText('主臥・牆面漆')).closest('li') as HTMLElement
     expect(within(locked).getByText(/陳小姐 於/)).toBeTruthy()
@@ -56,6 +57,7 @@ describe('SelectionsTab', () => {
     const added = (await screen.findByText('客浴・地磚')).closest('li') as HTMLElement
     expect(within(added).getByText('待確認')).toBeTruthy()
     expect(screen.getByText(/目前有 1 項待業主確認/)).toBeTruthy()
+    expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
   it('labels options and starts another option for the same item', async () => {
@@ -93,7 +95,8 @@ describe('SelectionsTab', () => {
         return Promise.resolve(jsonResponse([draft]))
       }),
     )
-    render(<SelectionsTab caseData={{ ...caseData, clientName: '陳小姐' }} />)
+    const onChanged = vi.fn()
+    render(<SelectionsTab caseData={{ ...caseData, clientName: '陳小姐' }} onChanged={onChanged} />)
 
     const reminder = await screen.findByRole('region', { name: '選材確認提醒' })
     expect(reminder).toHaveTextContent('選材連結傳出 4 天，還有 1 項業主還沒確認')
@@ -105,6 +108,7 @@ describe('SelectionsTab', () => {
     fireEvent.click(link)
     expect(await within(reminder).findByText('上次提醒 12/15・共 2 次')).toBeTruthy()
     expect(posts).toEqual(['/api/cases/7/selections-reminded'])
+    expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
   it('stays quiet while the selections link is fresh', async () => {

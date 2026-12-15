@@ -15,7 +15,7 @@ const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '',
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
-function SelectionsTab({ caseData }: { caseData: Case }) {
+function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [selections, setSelections] = useState<Selection[]>([])
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState<SelectionInput | null>(null)
@@ -44,6 +44,7 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
       await action()
       setError('')
       load()
+      onChanged?.()
       return true
     } catch (failure) {
       setError(errorMessage(failure))
@@ -59,6 +60,7 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
       const reminder = await api.recordSelectionsReminder(caseData.id)
       setWaiting((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt ?? undefined, remindCount: reminder.remindCount })
       setError('')
+      onChanged?.()
     } catch (failure) {
       setError(errorMessage(failure))
     }

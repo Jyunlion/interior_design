@@ -22,11 +22,11 @@ function json(body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 }
 
-function renderRequests(orders: ChangeOrder[] = []) {
+function renderRequests(orders: ChangeOrder[] = [], onChanged = vi.fn()) {
   return render(
     <MemoryRouter initialEntries={['/cases/7']}>
       <Routes>
-        <Route path="/cases/:id" element={<CaseClientRequests caseId={7} clientName="王太太" orders={orders} />} />
+        <Route path="/cases/:id" element={<CaseClientRequests caseId={7} clientName="王太太" orders={orders} onChanged={onChanged} />} />
         <Route path="/change-orders/:orderId" element={<p>變更單頁</p>} />
       </Routes>
     </MemoryRouter>,
@@ -53,13 +53,15 @@ describe('CaseClientRequests', () => {
       return json([received])
     })
     vi.stubGlobal('fetch', fetchMock)
-    renderRequests()
+    const onChanged = vi.fn()
+    renderRequests([], onChanged)
 
     expect(await screen.findByText('床頭兩側各加一組插座')).toBeInTheDocument()
     expect(screen.getByText(/1 項待回覆/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '業主附的照片' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '轉成變更單草稿' }))
     expect(await screen.findByText('變更單頁')).toBeInTheDocument()
+    expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
   it('declines with a reply the client will see', async () => {
@@ -76,7 +78,8 @@ describe('CaseClientRequests', () => {
       return json([declined ? { ...received, status: 'declined', reply: '樑下高度不夠' } : received])
     })
     vi.stubGlobal('fetch', fetchMock)
-    renderRequests()
+    const onChanged = vi.fn()
+    renderRequests([], onChanged)
 
     fireEvent.click(await screen.findByRole('button', { name: '不處理' }))
     fireEvent.click(screen.getByRole('button', { name: '送出回覆' }))
@@ -84,6 +87,7 @@ describe('CaseClientRequests', () => {
     fireEvent.change(screen.getByLabelText('回覆業主（會顯示在進度連結）'), { target: { value: '樑下高度不夠' } })
     fireEvent.click(screen.getByRole('button', { name: '送出回覆' }))
     expect(await screen.findByText('已回覆：樑下高度不夠')).toBeInTheDocument()
+    expect(onChanged).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('button', { name: '轉成變更單草稿' })).not.toBeInTheDocument()
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
     const text = decodeURIComponent(line.getAttribute('href') ?? '')
@@ -103,11 +107,13 @@ describe('CaseClientRequests', () => {
       return json([reopened ? received : declined])
     })
     vi.stubGlobal('fetch', fetchMock)
-    renderRequests()
+    const onChanged = vi.fn()
+    renderRequests([], onChanged)
 
     expect(await screen.findByRole('button', { name: '傳回覆到 LINE' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '改回待回覆' }))
     expect(await screen.findByRole('button', { name: '轉成變更單草稿' })).toBeInTheDocument()
+    expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
   it('shows the change order outcome and offers a LINE message while it waits for sign-off', async () => {

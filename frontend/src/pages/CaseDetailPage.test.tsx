@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CaseDetailPage from './CaseDetailPage.tsx'
+import { settleEffects } from '../test/settle.ts'
 
 const caseData = {
   id: 1,
@@ -69,6 +70,7 @@ describe('CaseDetailPage', () => {
     )
 
     const paymentsTab = await screen.findByRole('tab', { name: '帳務' })
+    await settleEffects()
     expect(scrolled).toHaveLength(0)
 
     fireEvent.click(paymentsTab)
@@ -253,5 +255,39 @@ describe('CaseDetailPage', () => {
     const waiting = await screen.findByRole('region', { name: /等業主處理/ })
     expect(within(waiting).getByText('設計師交辦')).toBeInTheDocument()
     expect(caseLoads).toHaveLength(2)
+  })
+
+  it('marks pending selections on the case page right after one is added', async () => {
+    let added = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        let body: unknown = []
+        if (init?.method === 'POST' && url.endsWith('/selections')) {
+          added = true
+          body = { id: 2, caseId: 1, location: '客浴', item: '地磚', spec: '霧面灰', note: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '' }
+        } else if (url.endsWith('/api/cases/1')) {
+          body = { ...caseData, summary: { ...caseData.summary, pendingSelections: added ? 1 : 0 } }
+        }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1?tab=selections']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
+    expect(screen.queryByLabelText('有待業主確認的選材')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('位置'), { target: { value: '客浴' } })
+    fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })
+    fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '霧面灰' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
+
+    expect(await screen.findByLabelText('有待業主確認的選材')).toBeInTheDocument()
   })
 })
