@@ -1,11 +1,12 @@
-import type { ClientTodo, CrewAssignment, SiteLog } from '../api/types.ts'
+import type { ClientTodo, CrewAssignment, ProgressStage, SiteLog } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatMoney } from './format.ts'
 import { remainingAfterReports, transferPendingText } from './payments.ts'
 import { formatPlanDay } from './plannedDates.ts'
+import { stageSummaryLine } from './progressStage.ts'
 import { addDays, formatDay, formatDayRange } from './schedule.ts'
 
-type ReportCase = { name: string; clientName: string; finishOn?: string; acceptedAt?: string | null }
+type ReportCase = { name: string; clientName: string; finishOn?: string; acceptedAt?: string | null; stage?: ProgressStage | null }
 
 export const reportDays = 7
 
@@ -110,6 +111,9 @@ export function weeklyReport(caseData: ReportCase, logs: SiteLog[], assignments:
   const lines = [`${greeting}，「${caseData.name}」本週（${range}）施工進度：`]
   const recent = logsThisWeek(logs, today)
   lines.push(...(recent.length > 0 ? recent.map(logLine) : ['・本週沒有施工']))
+  if (caseData.stage) {
+    lines.push('', stageSummaryLine(caseData.stage))
+  }
   const upcoming = comingUp(assignments, today)
   if (upcoming.length > 0) {
     lines.push('', '接下來一週預定：', ...upcoming.map((a) => assignmentLine(a, today)))

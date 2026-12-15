@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -63,6 +64,14 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, today strin
 		stage.Next = []shareScheduleItem{}
 	}
 	return stage
+}
+
+func (a *api) designerCaseStage(ctx context.Context, c store.Case) (*shareStage, error) {
+	assignments, err := a.store.ListCaseSchedule(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	return progressStage(c, assignments, a.store.Now().In(taipei).Format(time.DateOnly)), nil
 }
 
 func completedDayPercent(assignments []store.CrewAssignment) int {
