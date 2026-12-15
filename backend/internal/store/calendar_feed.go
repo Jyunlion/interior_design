@@ -72,10 +72,10 @@ func (s *Store) CalendarFeedEntries(ctx context.Context, from, to string) (Calen
 	if entries.Cases, err = s.activeCases(ctx); err != nil {
 		return CalendarFeedEntries{}, err
 	}
-	if entries.Receivables, err = s.listReceivables(ctx, s.Now()); err != nil {
+	if entries.Receivables, err = s.listReceivables(ctx, everyCase, s.Now()); err != nil {
 		return CalendarFeedEntries{}, err
 	}
-	if entries.Retention, err = s.listPendingRetention(ctx); err != nil {
+	if entries.Retention, err = s.listPendingRetention(ctx, everyCase); err != nil {
 		return CalendarFeedEntries{}, err
 	}
 	if entries.BillingReady, err = s.listBillingReady(ctx); err != nil {
