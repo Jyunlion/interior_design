@@ -68,6 +68,8 @@ type Payable struct {
 	SpentOn   string `json:"spentOn"`
 	PaidOn    string `json:"paidOn"`
 	Note      string `json:"note"`
+
+	ExpectedPayOn string `json:"expectedPayOn"`
 }
 
 const recentPaidDays = 30
@@ -335,16 +337,25 @@ func (s *Store) spentBetween(ctx context.Context, from, to time.Time) (int64, er
 
 func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, COALESCE(e.expected_pay_on, '')
 		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
 		 WHERE e.paid = 0
 		 ORDER BY e.spent_on, e.id`)
 }
 
+func (s *Store) ListDuePayables(ctx context.Context) ([]Payable, error) {
+	today := s.Now().In(domain.Taipei).Format(time.DateOnly)
+	return s.queryPayables(ctx,
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, e.expected_pay_on
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 WHERE e.paid = 0 AND e.expected_pay_on IS NOT NULL AND e.expected_pay_on <= ?
+		 ORDER BY e.expected_pay_on, e.spent_on, e.id`, today)
+}
+
 func (s *Store) listRecentlyPaid(ctx context.Context, now time.Time, payees []string) ([]Payable, error) {
 	since := now.In(domain.Taipei).AddDate(0, 0, -recentPaidDays).Format(time.DateOnly)
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note, ''
 		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
 		 WHERE e.paid = 1 AND e.paid_on >= ? AND (? OR e.payee = ANY(?::text[]))
 		 ORDER BY e.paid_on DESC, e.payee, e.spent_on, e.id`, since, payees == nil, append([]string{}, payees...))
@@ -359,7 +370,7 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 	payables := []Payable{}
 	for rows.Next() {
 		var p Payable
-		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note); err != nil {
+		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note, &p.ExpectedPayOn); err != nil {
 			return nil, fmt.Errorf("scan payable: %w", err)
 		}
 		payables = append(payables, p)

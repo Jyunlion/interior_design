@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, CrewContact, DepositDue, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, DepositDue, Payable, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -13,7 +13,7 @@ import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import UninvoicedPayments from '../components/UninvoicedPayments.tsx'
-import { caseMargins, currentMarginLabel, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
+import { caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
@@ -297,6 +297,32 @@ function DepositsDueSection({ total, deposits }: { total: number; deposits: Depo
   )
 }
 
+function DuePayablesSection({ due, today }: { due: Payable[]; today: string }) {
+  return (
+    <section className="stack" aria-label="該付款了">
+      <h3 className="section-title">
+        該付款了 <span className="muted">已到預計付款日，共 {formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}</span>
+      </h3>
+      <ul className="group">
+        {due.map((p) => (
+          <li key={p.expenseId}>
+            <Link className="group__link" to={`/cases/${p.caseId}?tab=expenses`}>
+              <span className="group__main">
+                <span className="group__title">{[p.payee, p.caseName, p.trade].filter(Boolean).join('・')}</span>
+                <span className={p.expectedPayOn === today ? 'text-warning' : 'text-danger'}>{duePayableText(p.expectedPayOn ?? '', today)}</span>
+              </span>
+              <Money amount={p.amount} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function jumpToUninvoiced() {
   document.getElementById('uninvoiced')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
@@ -348,6 +374,16 @@ function ReceivablesPage() {
   }, [])
 
   useEffect(load, [load])
+
+  const { hash } = useLocation()
+  const loaded = overview !== null
+  useEffect(() => {
+    if (loaded && hash === '#payables') {
+      document.getElementById('payables')?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [loaded, hash])
+  const today = todayInTaipei()
+  const due = duePayables(overview?.payables ?? [], today)
 
   async function recordReminder(id: number) {
     try {
@@ -509,10 +545,11 @@ function ReceivablesPage() {
             </section>
           )}
           {overview.payables.length > 0 && (
-            <section className="stack" aria-label="應付款">
+            <section className="stack" aria-label="應付款" id="payables">
               <h2 className="section-title">
                 應付款 <span className="muted">依對象合計，可傳對帳明細</span>
               </h2>
+              {due.length > 0 && <DuePayablesSection due={due} today={today} />}
               {payablesByPayee(overview.payables).map((dues) => (
                 <div key={dues.payee} className="card stack">
                   <div className="row">

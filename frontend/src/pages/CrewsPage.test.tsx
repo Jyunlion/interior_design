@@ -287,7 +287,7 @@ describe('CrewContactPage', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: '確定記成 2 筆支出' }))
     const done = await within(claims).findByRole('status', { name: '全部記成支出完成' })
     const record = calls.find((call) => call.url.endsWith('/crew-contacts/1/claims/record'))
-    expect(JSON.parse(record?.body ?? '{}')).toEqual({ claimIds: [21, 22], paid: true, paidOn: '2026-12-01' })
+    expect(JSON.parse(record?.body ?? '{}')).toEqual({ claimIds: [21, 22], paid: true, paidOn: '2026-12-01', expectedPayOn: '' })
     expect(decodeURIComponent(within(done).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain(
       '阿明師傅您好，您請款的 2 筆我核對好也付款了（12/1 匯出）：\n・林辦公室 冷氣 NT$ 12,000 室內機安裝\n・王宅 水電 NT$ 3,000 追加插座\n合計 NT$ 15,000，對帳單會顯示「已付」。對帳單：\n',
     )
@@ -295,6 +295,64 @@ describe('CrewContactPage', () => {
     expect(within(claims).getByText('3 筆')).toBeInTheDocument()
     fireEvent.click(within(done).getByRole('button', { name: '完成' }))
     expect(within(claims).queryByRole('button', { name: /全部記成支出/ })).not.toBeInTheDocument()
+  })
+
+  it('sets one expected pay date for all claims recorded as unpaid', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
+    const claim = { crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, returnReason: '', createdAt: '2026-12-12T02:00:00Z', status: 'pending' as const }
+    const detail: CrewContactDetail = {
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 0,
+      unpaidTotal: 0,
+      payeeSuggestions: [],
+      recentPaid: [],
+      claims: [
+        { ...claim, id: 21, caseId: 8, caseName: '林辦公室', trade: '冷氣', amount: 12000, description: '室內機安裝' },
+        { ...claim, id: 22, caseId: 7, caseName: '王宅', trade: '水電', amount: 3000, description: '追加插座' },
+      ],
+      statementToken: '',
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
+      scheduleToken: '',
+      scheduleLastOpenedAt: null,
+    }
+    const bodies: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/crew-contacts/1/claims/record')) {
+          bodies.push(String(init?.body))
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse(detail))
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/crews/1']}>
+          <Routes>
+            <Route path="/crews/:crewId" element={<CrewContactPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const claims = await screen.findByRole('region', { name: '師傅請款' })
+      fireEvent.click(within(claims).getByRole('button', { name: /全部記成支出/ }))
+      const confirm = within(claims).getByRole('generic', { name: '全部記成支出' })
+      const expected = within(confirm).getByLabelText(/預計付款日/)
+      fireEvent.change(expected, { target: { value: '2026-12-14' } })
+      fireEvent.click(within(confirm).getByRole('button', { name: '確定記成 2 筆支出' }))
+      expect(await within(confirm).findByText('預計付款日不能早於支出日期')).toBeInTheDocument()
+      expect(bodies).toHaveLength(0)
+      fireEvent.change(expected, { target: { value: '2026-12-20' } })
+      fireEvent.click(within(confirm).getByRole('button', { name: '確定記成 2 筆支出' }))
+      const done = await within(claims).findByRole('status', { name: '全部記成支出完成' })
+      expect(JSON.parse(bodies[0])).toEqual({ claimIds: [21, 22], paid: false, paidOn: '', expectedPayOn: '2026-12-20' })
+      expect(decodeURIComponent(within(done).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('我核對好也記帳了，預計 12/20 匯款：')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('offers recording all claims only when two or more are pending', async () => {
