@@ -136,6 +136,9 @@ func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string,
 	if err != nil {
 		return Photo{}, err
 	}
+	if err := checkPhotoContent(contentType, content); err != nil {
+		return Photo{}, err
+	}
 	if err := s.photos.Put(ctx, fileName, contentType, content); err != nil {
 		return Photo{}, fmt.Errorf("store photo: %w", err)
 	}
