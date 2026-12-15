@@ -43,6 +43,7 @@ describe('InstallmentSchedule', () => {
     expect(third).toHaveTextContent('保固期滿後請款')
     expect(screen.queryByText('未請款')).not.toBeInTheDocument()
     expect(screen.queryByText(/已付/)).not.toBeInTheDocument()
+    expect(screen.getByText('金額會隨報價調整，以確認後為準。')).toBeInTheDocument()
   })
 
   it('marks this period and shows each period status', () => {
@@ -55,6 +56,7 @@ describe('InstallmentSchedule', () => {
     expect(second).toHaveTextContent('待付款')
     expect(first).not.toHaveAttribute('aria-current')
     expect(third).toHaveTextContent('保留款')
+    expect(screen.queryByText('金額會隨報價調整，以確認後為準。')).not.toBeInTheDocument()
   })
 
   it('leaves out this time once the period is paid, and summarises a confirmed quote', () => {

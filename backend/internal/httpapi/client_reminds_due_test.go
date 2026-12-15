@@ -44,8 +44,9 @@ func TestCaseSummaryCountsClientRemindersDue(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", waiting), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", waiting), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", waiting), nil, http.StatusOK, nil)
-	milestones := tc.setMilestones(waiting, 60000, 40000)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", milestones[0].ID), nil, http.StatusOK, nil)
+	var fee store.PaymentMilestone
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", waiting), store.MilestoneInput{Name: "設計費", Amount: 60000}, http.StatusCreated, &fee)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", fee.ID), nil, http.StatusOK, nil)
 
 	settling, settlement := tc.pendingSettlementCase()
 	quiet := tc.newCase("沒有等業主")

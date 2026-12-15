@@ -46,6 +46,7 @@ func TestReceiptOpenRightAfterPaymentIsRecordedDespiteRecentOpen(t *testing.T) {
 	tc.login()
 	var home store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "收據宅", "clientName": "陳先生"}, http.StatusCreated, &home)
+	tc.confirmedQuoteVersion(home.ID, item("木作", "系統櫃", "式", 1000, 300000))
 	first := tc.setMilestones(home.ID, 300000)[0].ID
 	var requested store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", first), nil, http.StatusOK, &requested)

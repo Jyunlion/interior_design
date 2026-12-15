@@ -152,6 +152,7 @@ func TestDesignerSeesClientTodos(t *testing.T) {
 		"title": "還在估價", "items": []map[string]any{item("木作", "層板", "式", 1000, 8000)},
 	}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	tc.confirmedQuoteVersion(c.ID, item("木作", "系統櫃", "式", 1000, 500000))
 	milestones := tc.setMilestones(c.ID, 300000, 200000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", milestones[0].ID), nil, http.StatusOK, nil)
 

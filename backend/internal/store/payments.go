@@ -408,6 +408,11 @@ func (s *Store) RequestPayment(ctx context.Context, id int64) (PaymentMilestone,
 		if paid {
 			return fmt.Errorf("%w: milestone is already paid", ErrWrongState)
 		}
+		if !requested {
+			if err := requireConfirmedQuoteForConstruction(ctx, tx, id); err != nil {
+				return err
+			}
+		}
 		now := s.timestamp()
 		if !requested {
 			if _, err := tx.ExecContext(ctx, `UPDATE payment_milestones SET requested_at = ? WHERE id = ?`, now, id); err != nil {
@@ -744,6 +749,20 @@ func listMilestonePayments(ctx context.Context, db queryer, filter string, args 
 		return nil, fmt.Errorf("iterate milestone payments: %w", err)
 	}
 	return result, nil
+}
+
+func requireConfirmedQuoteForConstruction(ctx context.Context, tx *Tx, id int64) error {
+	var waiting bool
+	err := tx.QueryRowContext(ctx,
+		`SELECT m.kind = ? AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = m.case_id AND q.status = ?)
+		 FROM payment_milestones m WHERE m.id = ?`, MilestoneConstruction, QuoteConfirmed, id).Scan(&waiting)
+	if err != nil {
+		return notFoundIfNoRows(err)
+	}
+	if waiting {
+		return fmt.Errorf("%w: quote is not confirmed yet", ErrWrongState)
+	}
+	return nil
 }
 
 func paymentState(ctx context.Context, tx *Tx, id int64) (int64, bool, bool, error) {

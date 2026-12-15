@@ -125,6 +125,7 @@ var messages = map[string]string{
 	"payment is part of a confirmed settlement":               "業主已確認的結算單包含這筆收款，不能刪除",
 	"delete reason is too long":                               "刪除原因請在 100 字以內",
 	"milestone is not requested":                              "這筆款項還沒請款，不用撤回",
+	"quote is not confirmed yet":                              "報價還沒確認，業主簽名後才能請款",
 	"milestone already has a recorded payment":                "已記錄部分收款，不能撤回請款；差額可以繼續收或設為折讓",
 	"only a partly paid milestone can waive its shortfall":    "只有部分收款的款項可以把差額設為折讓",
 	"paid date must be YYYY-MM-DD":                            "收款日期格式錯誤",
