@@ -149,7 +149,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryIntakeNote: "INTAKENOTECANARY",
 			canaryCrewAPay:   "314159", canaryCrewBPay: "161803",
 			canaryClientTodo: "ASSIGNEDTASKCANARY", canaryClientReply: "CLIENTREPLYCANARY",
-			canaryTodoAck: "TODOACKCANARY",
+			canaryTodoAck:     "TODOACKCANARY",
 			canaryCrewAPayAck: "PAYACKACANARY", canaryCrewBPayAck: "PAYACKBCANARY",
 		},
 		links:  map[store.ShareKind]string{},
