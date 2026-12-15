@@ -167,17 +167,24 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 	if err != nil {
 		return Case{}, err
 	}
-	now := s.timestamp()
+	id, err := insertCase(ctx, s.db, input, s.timestamp())
+	if err != nil {
+		return Case{}, err
+	}
+	return s.GetCase(ctx, id)
+}
+
+func insertCase(ctx context.Context, q scopeQueryer, input CaseInput, now string) (int64, error) {
 	var id int64
-	err = s.db.QueryRowContext(ctx,
+	err := q.QueryRowContext(ctx,
 		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, site_rules, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
 		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, now, now).Scan(&id)
 	if err != nil {
-		return Case{}, fmt.Errorf("insert case: %w", err)
+		return 0, fmt.Errorf("insert case: %w", err)
 	}
-	return s.GetCase(ctx, id)
+	return id, nil
 }
 
 func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finishChangeReason string) (Case, error) {

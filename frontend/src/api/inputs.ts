@@ -75,3 +75,6 @@ import type { CrewClaimInput, CrewClaimRecordInput, CrewClaimReturnInput } from 
 export const crewClaimInput = only<CrewClaimInput>({ name: true, amount: true, description: true, photoIds: true })
 export const crewClaimRecordInput = only<CrewClaimRecordInput>({ amount: true, spentOn: true, payee: true, note: true })
 export const crewClaimReturnInput = only<CrewClaimReturnInput>({ reason: true })
+import type { ClientIntakeCreateInput, ClientIntakeInput } from './types.ts'
+export const clientIntakeCreateInput = only<ClientIntakeCreateInput>({ label: true, note: true })
+export const clientIntakeInput = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, houseType: true, spaces: true, finishBy: true, photoIds: true })

@@ -23,6 +23,7 @@ import QuotePage from './pages/QuotePage.tsx'
 import SharePage from './pages/SharePage.tsx'
 import SiteLogFormPage from './pages/SiteLogFormPage.tsx'
 import SearchPage from './pages/SearchPage.tsx'
+import ClientIntakesPage from './pages/ClientIntakesPage.tsx'
 
 function App() {
   return (
@@ -57,6 +58,7 @@ function App() {
           <Route path="/studio" element={<StudioPage />} />
           <Route path="/studio/care-guides" element={<CareGuidesPage />} />
           <Route path="/search" element={<SearchPage />} />
+          <Route path="/intakes" element={<ClientIntakesPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

@@ -44,6 +44,7 @@
 
 - 進度連結：待您處理、需要您到場（可回覆與加入行事曆）、施工期間橫條圖、日誌與照片、已確認選材、款項總覽
 - 想追加或修改的地方（可轉成變更單草稿）、驗收缺失與簽名驗收、保固卡、保養須知、拍照報修
+- 新客需求調查：成案前傳給潛在業主填預算、坪數、屋況、空間需求、希望完工時間與現況照片，設計師一鍵帶入新增案件
 
 **師傅連結**
 
@@ -62,7 +63,7 @@
 | 前端 | React + TypeScript + Vite | `frontend/` |
 | 部署 | Cloud Run + Neon + Cloud Storage（免費額度） | [docs/deploy.md](docs/deploy.md) |
 
-安裝、執行、測試指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上透過真的後端與 PostgreSQL 跑核心流程（建案→報價→業主簽名→請款）、變更單與匯款回報；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。所有文件的用途見 [docs/README.md](docs/README.md)。
+安裝、執行、測試指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上透過真的後端與 PostgreSQL 跑核心流程（建案→報價→業主簽名→請款）、變更單、匯款回報與師傅連結（看不到金額、確認進場、叫料、完工回報未完成項）；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。所有文件的用途見 [docs/README.md](docs/README.md)。
 
 ## AI 協作
 
