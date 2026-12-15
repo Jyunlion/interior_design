@@ -174,7 +174,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 ## 查錯誤日誌
 
-後端日誌是 Cloud Logging 能直接解析的 JSON（`severity`、`message`、`httpRequest`）。只記錄 5xx 錯誤（含錯誤原因與 panic 堆疊）、超過 2 秒的慢請求，以及單一請求跑超過 100 次 SQL 查詢的請求（`message="many queries"`，附查詢次數與路由樣式如 `GET /api/cases/{id}/export`，用來及早發現 N+1），正常請求不記錄；網址中的分享連結 token、行事曆私密網址會換成 `***`，查詢字串與請求內容一律不記錄。手機或瀏覽器上的畫面錯誤會送到 `POST /api/client-errors`，記成 `message="client error"`（每個 IP 每分鐘最多 5 筆、每頁最多 5 筆）。
+後端日誌是 Cloud Logging 能直接解析的 JSON（`severity`、`message`、`httpRequest`）。只記錄 5xx 錯誤（含錯誤原因與 panic 堆疊）、超過 2 秒的慢請求，以及單一請求跑超過 100 次 SQL 查詢的請求（`message="many queries"`，附查詢次數與路由樣式如 `GET /api/cases/{id}/export`，用來及早發現 N+1；完整備份 `GET /api/export` 與每日自動備份每張資料表固定讀一次，門檻是 300 次），正常請求不記錄；網址中的分享連結 token、行事曆私密網址會換成 `***`，查詢字串與請求內容一律不記錄。手機或瀏覽器上的畫面錯誤會送到 `POST /api/client-errors`，記成 `message="client error"`（每個 IP 每分鐘最多 5 筆、每頁最多 5 筆）。
 
 在 Cloud Shell 查最近一天的錯誤：
 
