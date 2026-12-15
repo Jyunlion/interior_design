@@ -33,7 +33,7 @@ test('crew asks to reschedule from the crew link and the designer accepts the ne
   const crewLink = await test.step('designer schedules the tiler and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
-    await page.getByLabel('工種').fill('泥作')
+    await page.getByLabel('工種', { exact: true }).fill('泥作')
     await page.getByLabel('師傅', { exact: true }).fill('阿強')
     await page.getByLabel('進場日').fill(plannedStart)
     await page.getByLabel('完成日（選填）').fill(plannedEnd)

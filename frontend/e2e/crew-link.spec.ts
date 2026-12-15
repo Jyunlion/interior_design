@@ -38,7 +38,7 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   const crewLink = await test.step('designer schedules the plumber and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
-    await page.getByLabel('工種').fill('水電')
+    await page.getByLabel('工種', { exact: true }).fill('水電')
     await page.getByLabel('師傅', { exact: true }).fill('阿明')
     await page.getByLabel('備註（會一起傳給師傅）').fill('停車在後巷')
     await page.getByRole('button', { name: '加入排程' }).click()

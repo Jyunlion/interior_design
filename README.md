@@ -65,7 +65,7 @@
 | 前端 | React + TypeScript + Vite | `frontend/` |
 | 部署 | Cloud Run + Neon + Cloud Storage（免費額度） | [docs/deploy.md](docs/deploy.md) |
 
-安裝、執行、測試指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上透過真的後端與 PostgreSQL 跑核心流程（建案→報價→業主簽名→請款）、變更單、匯款回報與師傅連結（看不到金額、確認進場、叫料、完工回報未完成項、要求改期由設計師接受）；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。所有文件的用途見 [docs/README.md](docs/README.md)。
+安裝、執行、測試指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上透過真的後端與 PostgreSQL 跑核心流程（建案→報價→業主簽名→請款）、變更單、匯款回報與師傅連結（看不到金額、確認進場、叫料、完工回報未完成項、要求改期由設計師接受、請款附照片由設計師記成已付支出並出現在對帳單）、新客需求調查（填寫附照片→建案→照片進第一篇施工日誌）；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。所有文件的用途見 [docs/README.md](docs/README.md)。
 
 ## AI 協作
 
