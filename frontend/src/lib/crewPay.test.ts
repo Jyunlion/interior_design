@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agreedPayMessage, applyLastPay, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayLine, lastPayHint } from './crewPay.ts'
+import { agreedPayChanged, agreedPayMessage, applyLastPay, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayLine, lastPayHint } from './crewPay.ts'
 
 describe('crewPay', () => {
   it('shows agreed, claimed and what is left to claim', () => {
@@ -44,5 +44,14 @@ describe('crewPay', () => {
       '大成工程行您好，王宅 水電 12/16 工錢講好 NT$ 8,000，有問題再跟我說\nhttps://x.test/s/abc',
     )
     expect(agreedPayMessage({ ...crew, crewName: '' }, 65000)).toMatch(/^師傅您好，王宅/)
+  })
+
+  it('treats only a newly set or changed agreed pay as worth confirming', () => {
+    expect(agreedPayChanged(undefined, 65000)).toBe(true)
+    expect(agreedPayChanged(null, 65000)).toBe(true)
+    expect(agreedPayChanged(60000, 65000)).toBe(true)
+    expect(agreedPayChanged(65000, 65000)).toBe(false)
+    expect(agreedPayChanged(65000, null)).toBe(false)
+    expect(agreedPayChanged(undefined, null)).toBe(false)
   })
 })
