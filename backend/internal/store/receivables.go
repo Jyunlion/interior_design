@@ -77,6 +77,8 @@ type CaseMargin struct {
 	CaseName      string `json:"caseName"`
 	ContractTotal int64  `json:"contractTotal"`
 	ExpenseTotal  int64  `json:"expenseTotal"`
+	EstimatedCost int64  `json:"estimatedCost"`
+	Completed     bool   `json:"completed"`
 }
 
 type ReceivablesOverview struct {
@@ -369,13 +371,32 @@ func (s *Store) caseMargins(ctx context.Context) ([]CaseMargin, error) {
 	if err != nil {
 		return nil, err
 	}
+	costs, err := s.estimatedCostByCase(ctx)
+	if err != nil {
+		return nil, err
+	}
 	margins := []CaseMargin{}
 	for _, c := range cases {
 		if c.Summary.ExpenseTotal > 0 {
-			margins = append(margins, CaseMargin{CaseID: c.ID, CaseName: c.Name, ContractTotal: c.Summary.ContractTotal, ExpenseTotal: c.Summary.ExpenseTotal})
+			margins = append(margins, CaseMargin{
+				CaseID: c.ID, CaseName: c.Name, ContractTotal: c.Summary.ContractTotal, ExpenseTotal: c.Summary.ExpenseTotal,
+				EstimatedCost: costs[c.ID], Completed: c.AcceptedAt != nil,
+			})
 		}
 	}
 	return margins, nil
+}
+
+func (s *Store) estimatedCostByCase(ctx context.Context) (map[int64]int64, error) {
+	byTrade, err := s.estimatedCostByTrade(ctx)
+	if err != nil {
+		return nil, err
+	}
+	costs := map[int64]int64{}
+	for key, cost := range byTrade {
+		costs[key.caseID] += cost
+	}
+	return costs, nil
 }
 
 func (s *Store) unbilledTotal(ctx context.Context) (int64, error) {

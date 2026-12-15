@@ -3,8 +3,9 @@ import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, budgetByTrade, costExpenses, expensePayable, grossMargin, paidBatchOf, totalsByPayee, validPaidOn, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
+import { advanceTotals, budgetByTrade, caseMargins, costExpenses, estimatedCost, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import CaseMarginRows from '../CaseMarginRows.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import PaidOnField from '../PaidOnField.tsx'
@@ -70,7 +71,8 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const advances = advanceTotals(expenses)
   const expenseTotal = costs.reduce((sum, e) => sum + e.amount, 0)
   const unpaidTotal = expenses.filter((e) => !e.paid).reduce((sum, e) => sum + e.amount, 0)
-  const margin = grossMargin(contractTotal, expenseTotal)
+  const estimate = estimatedCost(quotes, changeOrders)
+  const margins = caseMargins(contractTotal, estimate.cost, expenseTotal, Boolean(caseData.acceptedAt || caseData.archivedAt))
   const payees = totalsByPayee(expenses)
   const payeeChoices: PayeeChoices = {
     options: payeeOptions(contacts, payees.map((p) => p.payee)),
@@ -127,13 +129,9 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
             </dd>
           </div>
         )}
-        <div className="figure-list__total">
-          <dt>毛利{margin.percent !== null && `（${margin.percent}%）`}</dt>
-          <dd>
-            <Money amount={margin.amount} />
-          </dd>
-        </div>
+        <CaseMarginRows margins={margins} />
       </dl>
+      {margins.estimate && estimate.missingCost > 0 && <p className="hint">報價還有 {estimate.missingCost} 項沒填成本，實際毛利會比預估低。</p>}
       {advances.unbilled > 0 && (
         <p className="notice notice--warning" role="status">
           還有 {advances.unbilledCount} 筆代墊款 <Money amount={advances.unbilled} /> 沒向業主請款。{' '}

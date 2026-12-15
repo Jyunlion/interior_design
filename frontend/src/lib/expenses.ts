@@ -43,6 +43,35 @@ export function grossMargin(contractTotal: number, expenseTotal: number): Margin
   return { amount, percent }
 }
 
+export type CaseMargins = { estimate: Margin | null; current: Margin; completed: boolean }
+
+export function caseMargins(contractTotal: number, estimatedCost: number, expenseTotal: number, completed: boolean): CaseMargins {
+  return {
+    estimate: estimatedCost > 0 ? grossMargin(contractTotal, estimatedCost) : null,
+    current: grossMargin(contractTotal, expenseTotal),
+    completed,
+  }
+}
+
+export function currentMarginLabel(completed: boolean): string {
+  return completed ? '實際毛利' : '目前・支出還沒記完'
+}
+
+export const missingEstimateLabel = '報價沒填成本'
+
+export function withPercent(label: string, margin: Margin): string {
+  return margin.percent === null ? label : `${label}（${margin.percent}%）`
+}
+
+export type EstimatedCost = { cost: number; missingCost: number }
+
+export function estimatedCost(quotes: Quote[], changeOrders: ChangeOrder[]): EstimatedCost {
+  return budgetByTrade(quotes, changeOrders, []).reduce(
+    (total, trade) => ({ cost: total.cost + trade.estimatedCost, missingCost: total.missingCost + trade.missingCost }),
+    { cost: 0, missingCost: 0 },
+  )
+}
+
 export const untradedLabel = '未分工種'
 
 export type TradeBudget = { trade: string; budget: number; spent: number; remaining: number; estimatedCost: number; missingCost: number }

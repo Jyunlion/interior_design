@@ -84,3 +84,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-claim-resubmit](2026-12-15-crew-claim-resubmit.md) | 師傅被退回的請款「修改後重送」（帶入原金額、明細、單據，新請款連回原請款，原請款標「已重送」）；通訊錄直接記成支出或退回 | 自主開發 #237 |
 | [invoice-reminder-format](2026-12-15-invoice-reminder-format.md) | 收支頁頂端「N 筆收款還沒開發票」一鍵跳到清單；統一發票號碼前後端都轉成 `AB-12345678`，開立發票時格式不對提示但不擋 | 自主開發 #230 |
 | [client-reminder-texts](2026-12-15-client-reminder-texts.md) | 報價快到期／已過期「LINE 提醒業主」、需求調查未填滿 2 天「LINE 提醒填寫」，記錄上次提醒日 | 自主開發 #236 |
+| [margin-estimate-current](2026-12-15-margin-estimate-current.md) | 支出分頁與收支頁各案毛利分成「預估毛利」（報價成本）與「目前・支出還沒記完／實際毛利」（驗收後），沒填成本顯示「報價沒填成本」 | 自主開發 #231 |
