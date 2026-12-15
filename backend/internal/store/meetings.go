@@ -42,6 +42,9 @@ type MeetingNote struct {
 	ConfirmedAt *time.Time    `json:"confirmedAt"`
 	ConfirmedBy string        `json:"confirmedBy"`
 	ShareToken  string        `json:"shareToken"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
+	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
 func (input MeetingInput) normalized() (MeetingInput, error) {
@@ -61,20 +64,21 @@ func (input MeetingInput) normalized() (MeetingInput, error) {
 	return input, nil
 }
 
-const meetingColumns = `id, case_id, held_on, title, attendees, body, status, created_at, sent_at, confirmed_at, confirmed_by`
+const meetingColumns = `id, case_id, held_on, title, attendees, body, status, created_at, sent_at, confirmed_at, confirmed_by, last_reminded_at, remind_count`
 
 func scanMeeting(row interface{ Scan(...any) error }) (MeetingNote, error) {
 	var note MeetingNote
 	var createdAt string
-	var sentAt, confirmedAt sql.NullString
+	var sentAt, confirmedAt, remindedAt sql.NullString
 	err := row.Scan(&note.ID, &note.CaseID, &note.HeldOn, &note.Title, &note.Attendees, &note.Body, &note.Status,
-		&createdAt, &sentAt, &confirmedAt, &note.ConfirmedBy)
+		&createdAt, &sentAt, &confirmedAt, &note.ConfirmedBy, &remindedAt, &note.RemindCount)
 	if err != nil {
 		return MeetingNote{}, err
 	}
 	note.CreatedAt = mustParseTime(createdAt)
 	note.SentAt = parseTime(sentAt)
 	note.ConfirmedAt = parseTime(confirmedAt)
+	note.LastRemindedAt = parseTime(remindedAt)
 	return note, nil
 }
 
@@ -183,7 +187,7 @@ func (s *Store) UpdateMeeting(ctx context.Context, id int64, input MeetingInput)
 			return err
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE meeting_notes SET held_on = ?, title = ?, attendees = ?, body = ?, status = ?, sent_at = NULL WHERE id = ?`,
+			`UPDATE meeting_notes SET held_on = ?, title = ?, attendees = ?, body = ?, status = ?, sent_at = NULL, last_reminded_at = NULL, remind_count = 0 WHERE id = ?`,
 			input.HeldOn, input.Title, input.Attendees, input.Body, MeetingDraft, id)
 		if err != nil {
 			return fmt.Errorf("update meeting: %w", err)

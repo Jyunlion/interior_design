@@ -1,4 +1,5 @@
-import type { ClientIntake } from '../api/types.ts'
+import type { ClientIntake, MeetingNote } from '../api/types.ts'
+import { followUpDays } from './attention.ts'
 import { changeAmountText, clientGreeting, type MessageCase } from './clientMessages.ts'
 import { quoteExpiresInDays } from './quoteValidity.ts'
 import { formatDay } from './schedule.ts'
@@ -47,4 +48,32 @@ export function remindedOnText(iso: string | null | undefined, count = 0): strin
   const [, month, day] = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }).split('-').map(Number)
   const times = count > 0 ? `・共 ${count} 次` : ''
   return `上次提醒 ${month}/${day}${times}`
+}
+
+export function waitedTooLong(waitingDays: number): boolean {
+  return waitingDays >= followUpDays
+}
+
+export function daysWaitingSince(iso: string, today: string): number {
+  const sentOn = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
+  return Math.round((Date.parse(today) - Date.parse(sentOn)) / (24 * 60 * 60 * 1000))
+}
+
+export function meetingWaitingDays(note: Pick<MeetingNote, 'status' | 'sentAt' | 'shareToken'>, today: string): number | null {
+  return note.status === 'sent' && note.sentAt && note.shareToken ? daysWaitingSince(note.sentAt, today) : null
+}
+
+type ReminderMeeting = Pick<MeetingNote, 'heldOn' | 'title'>
+
+export function meetingTodoMeeting(title: string): ReminderMeeting {
+  const [heldOn, ...rest] = title.split(' ')
+  return { heldOn, title: rest.join(' ') }
+}
+
+export function meetingReminderMessage(caseData: MessageCase, note: ReminderMeeting, link: string): string {
+  return `${clientGreeting(caseData)}，之前傳給您 ${formatDay(note.heldOn)}「${note.title}」的會議紀錄，不知道您看過了嗎？內容如果跟您記得的有出入或想補充，都歡迎跟我說；確認沒問題的話麻煩點連結按確認，之後施工就照這份進行，謝謝！\n${link}`
+}
+
+export function selectionsReminderMessage(caseData: MessageCase, count: number, link: string): string {
+  return `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？材料需要提早訂貨，早點確認比較不會影響工期；想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！\n${link}`
 }
