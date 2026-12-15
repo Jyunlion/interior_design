@@ -150,22 +150,25 @@ func (s *Store) batchPunchItems(ctx context.Context, ids []int64, sources map[in
 
 func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	return eachRow(ctx, s.db, "share tokens",
-		`SELECT kind, target_id, token FROM share_links
-		 WHERE kind IN (?, ?) AND target_id = ANY(?) AND revoked_at IS NULL ORDER BY created_at`,
+		`SELECT c.id, sel.token, sel.created_at, c.selections_reminded_at, c.selections_remind_count,
+		   acc.token, acc.created_at, c.acceptance_reminded_at, c.acceptance_remind_count
+		 FROM cases c
+		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
+		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
+		 WHERE c.id = ANY(?)`,
 		[]any{ShareSelections, ShareAcceptance, ids},
 		func(row rowScanner) error {
-			var kind ShareKind
-			var targetID int64
-			var token sql.NullString
-			if err := row.Scan(&kind, &targetID, &token); err != nil {
+			var caseID int64
+			var selToken, selAt, selReminded, accToken, accAt, accReminded sql.NullString
+			var selCount, accCount int
+			if err := row.Scan(&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount); err != nil {
 				return err
 			}
-			source := sources[targetID]
-			if kind == ShareSelections {
-				source.SelectionsShare.Token = token.String
-			} else {
-				source.AcceptanceShare.Token = token.String
-			}
+			source := sources[caseID]
+			source.SelectionsShare = SelectionsShare{Token: selToken.String, SharedAt: parseTime(selAt),
+				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(selReminded), RemindCount: selCount}}
+			source.AcceptanceShare = AcceptanceShare{Token: accToken.String, SharedAt: parseTime(accAt),
+				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(accReminded), RemindCount: accCount}}
 			return nil
 		})
 }

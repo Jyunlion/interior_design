@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { quoteExpiryLabel } from '../../lib/attention.ts'
+import { quoteExpiryLabel, waitingClientAnchor } from '../../lib/attention.ts'
 import {
   acceptanceReminderMessage,
   changeOrderReminderMessage,
@@ -19,6 +19,7 @@ import { extendedValidUntil, formatValidUntil, quoteExpiresInDays } from '../../
 import { formatDay } from '../../lib/schedule.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
+import { scrollBehavior } from '../../lib/reveal.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 
@@ -127,6 +128,9 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
   const [extending, setExtending] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
   const today = todayInTaipei()
+  const section = useRef<HTMLElement>(null)
+  const targeted = useLocation().hash === `#${waitingClientAnchor}`
+  const hasTodos = todos.length > 0
 
   async function extend(todo: CaseClientTodo) {
     setExtending(todo.targetId)
@@ -194,6 +198,12 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseData])
 
+  useEffect(() => {
+    if (targeted && hasTodos) {
+      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    }
+  }, [targeted, hasTodos])
+
   if (error && todos.length === 0) {
     return <ErrorText message={error} />
   }
@@ -202,7 +212,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
   }
   const sorted = [...todos].sort((a, b) => Number(b.overdue) - Number(a.overdue))
   return (
-    <section className="client-todos waiting-client" aria-labelledby="waiting-client-title">
+    <section ref={section} id={waitingClientAnchor} className="client-todos waiting-client" aria-labelledby="waiting-client-title">
       <h2 id="waiting-client-title" className="section-title">
         等業主處理 <span className="badge badge--attention">{todos.length}</span>
       </h2>

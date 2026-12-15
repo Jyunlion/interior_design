@@ -62,6 +62,7 @@ export type CaseSummary = {
   changeWaitingDays: number | null
   clientTodos?: number
   overdueClientTodos?: number
+  clientRemindsDue?: number
   openClientRequests?: number
   depositsOutstanding?: number
   overdueDeposits?: number

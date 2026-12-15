@@ -3614,3 +3614,7 @@ html {
   color: var(--primary);
   font-weight: 700;
 }
+
+#waiting-client {
+  scroll-margin-top: calc(var(--header-height) + 8px);
+}

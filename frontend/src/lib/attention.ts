@@ -25,6 +25,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (expiresIn !== undefined && expiresIn !== null) {
     flags.push({ label: quoteExpiryLabel(expiresIn), tone: 'attention' })
   }
+  if (summary.clientRemindsDue) {
+    flags.push({ label: `該提醒業主（${summary.clientRemindsDue} 份）`, tone: 'attention' })
+  }
   if (summary.pendingTransferReports || summary.overdueTransferReported) {
     flags.push({ label: '業主已回報匯款，待確認', tone: 'attention' })
   }
@@ -116,12 +119,15 @@ function permitFlag(c: Case): CaseFlag | null {
   }
 }
 
-type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView
+export const waitingClientAnchor = 'waiting-client'
+
+type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | typeof waitingClientAnchor
 
 const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
   { tab: 'payments', when: (s) => Boolean(s.paymentOverdueDays) },
   { tab: 'changes', when: (s) => Boolean(s.changeReplyOverdue) },
   { tab: 'quotes', when: (s) => s.quoteExpiresInDays !== undefined && s.quoteExpiresInDays !== null },
+  { tab: waitingClientAnchor, when: (s) => Boolean(s.clientRemindsDue) },
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
   { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests) },
   { tab: 'logs', when: (s) => Boolean(s.openCrewRequests) },
@@ -137,6 +143,9 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
 
 export function caseCardPath(c: Case): string {
   const destination = cardDestinations.find((d) => d.when(c.summary))
+  if (destination?.tab === waitingClientAnchor) {
+    return `/cases/${c.id}#${waitingClientAnchor}`
+  }
   return destination ? `/cases/${c.id}?tab=${destination.tab}` : `/cases/${c.id}`
 }
 

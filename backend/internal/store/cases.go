@@ -65,6 +65,7 @@ type CaseSummary struct {
 	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 	ClientTodos          int     `json:"clientTodos,omitempty"`
 	OverdueClientTodos   int     `json:"overdueClientTodos,omitempty"`
+	ClientRemindsDue     int     `json:"clientRemindsDue,omitempty"`
 	OpenClientRequests   int     `json:"openClientRequests,omitempty"`
 	DepositsOutstanding  int64   `json:"depositsOutstanding,omitempty"`
 	OverdueDeposits      int     `json:"overdueDeposits,omitempty"`
