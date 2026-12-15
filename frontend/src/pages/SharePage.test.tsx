@@ -44,6 +44,7 @@ function renderShare() {
 describe('SharePage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
     localStorage.clear()
   })
 
@@ -647,8 +648,10 @@ describe('SharePage', () => {
   })
 
   it('lets the crew ask for new dates instead of confirming', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T02:00:00Z'))
     const neighbors = [{ trade: '木作', startsOn: '2027-01-08', endsOn: '2027-01-12', status: 'pending' as const, previous: false }]
-    const crew = { trade: '水電', crewName: '阿明', startsOn: '2027-12-14', endsOn: '2027-12-16', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors, work: { hasConfirmedQuote: false, items: [] } }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors, work: { hasConfirmedQuote: false, items: [] } }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
     const reschedule = { requestedAt: '2026-12-10T02:00:00Z', by: '阿明', startsOn: '2027-01-05', endsOn: '2027-01-07', reason: '前一場延誤' }
     const requested: ShareView = { ...view, crew: { ...crew, reschedule } }
@@ -667,7 +670,7 @@ describe('SharePage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '無法如期進場' }))
     const form = screen.getByRole('form', { name: '無法如期進場' })
-    expect(within(form).getByLabelText('可以進場的日期')).toHaveValue('2027-12-14')
+    expect(within(form).getByLabelText('可以進場的日期')).toHaveValue('2026-12-14')
     fireEvent.click(within(form).getByRole('button', { name: '送出改期需求' }))
     expect(await within(form).findByText('請改成新的進場日期')).toBeInTheDocument()
     fireEvent.change(within(form).getByLabelText('可以進場的日期'), { target: { value: '2027-01-06' } })
