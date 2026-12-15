@@ -3,7 +3,7 @@ import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
-import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, itemProblem, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
 import { revealField } from '../lib/reveal.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
@@ -25,6 +25,7 @@ type Props = {
   needsCheck?: (item: DraftItem) => boolean
   spaces?: Measurement[]
   editorRef?: Ref<LineItemsEditorHandle>
+  restored?: boolean
 }
 
 function usedTrades(items: DraftItem[]): string[] {
@@ -71,11 +72,11 @@ function extrasSummary(item: DraftItem): string {
   return parts.join('・')
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], editorRef }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], editorRef, restored = false }: Props) {
   const [picking, setPicking] = useState(false)
   const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
   const [bundleNotice, setBundleNotice] = useState('')
-  const [openKey, setOpenKey] = useState<string | null>(() => items.find((item) => !item.name.trim())?.key ?? null)
+  const [openKey, setOpenKey] = useState<string | null>(() => (restored ? null : (items.find((item) => !item.name.trim())?.key ?? null)))
   const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
   const [units, setUnits] = useState<string[]>(() => quickUnits([]))
   const [inherited, setInherited] = useState<{ key: string; trade: string } | null>(null)
@@ -110,12 +111,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       return
     }
     revealOpen.current = false
-    openRowRef.current?.scrollIntoView?.({ block: 'nearest' })
-    doneButtonRef.current?.scrollIntoView?.({ block: 'nearest' })
-    if (focusName.current) {
-      focusName.current = false
-      fieldRefs.current.name?.focus({ preventScroll: true })
-    }
+    revealOpenRow()
   }, [openKey])
 
   useEffect(() => {
@@ -141,6 +137,15 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       }
     },
   }))
+
+  function revealOpenRow() {
+    openRowRef.current?.scrollIntoView?.({ block: 'nearest' })
+    doneButtonRef.current?.scrollIntoView?.({ block: 'nearest' })
+    if (focusName.current) {
+      focusName.current = false
+      fieldRefs.current.name?.focus({ preventScroll: true })
+    }
+  }
 
   function bindField(field: ItemField) {
     return (input: HTMLInputElement | null) => {
@@ -203,6 +208,16 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   }
 
   function addBlank() {
+    const untouched = items.find(isUntouchedBlank)
+    if (untouched) {
+      focusName.current = true
+      if (openKey === untouched.key) {
+        revealOpenRow()
+      } else {
+        openItem(untouched.key)
+      }
+      return
+    }
     const trade = items.at(-1)?.trade.trim() ?? ''
     const item = blankItem(trade)
     focusName.current = true
@@ -307,6 +322,16 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                   </span>
                   <Money amount={draftAmount(item)} />
                   <span className="item-row__detail">{itemDetail(item)}</span>
+                  {open ? (
+                    <span className="item-row__toggle item-row__toggle--open">
+                      收起 <span aria-hidden="true">︿</span>
+                    </span>
+                  ) : (
+                    <span className="item-row__toggle">
+                      <span className="visually-hidden">點開編輯</span>
+                      <span aria-hidden="true">﹀</span>
+                    </span>
+                  )}
                 </button>
                 {open && (
                   <fieldset className="item-row__form">

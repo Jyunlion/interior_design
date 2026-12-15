@@ -3597,3 +3597,20 @@ html {
   background: var(--paper);
   border: 1px solid var(--rule);
 }
+
+.item-row__summary .item-row__detail {
+  grid-column: 1;
+}
+
+.item-row__toggle {
+  grid-column: 2;
+  justify-self: end;
+  color: var(--muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.item-row__toggle--open {
+  color: var(--primary);
+  font-weight: 700;
+}
