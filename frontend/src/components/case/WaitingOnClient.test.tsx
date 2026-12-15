@@ -327,7 +327,7 @@ describe('WaitingOnClient', () => {
     )
     const section = await screen.findByRole('region', { name: /等業主處理/ })
     expect(section.id).toBe('waiting-client')
-    expect(scrolled).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1))
     expect(scrolled.mock.contexts[0]).toBe(section)
   })
 
