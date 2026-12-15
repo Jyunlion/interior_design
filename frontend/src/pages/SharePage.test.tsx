@@ -44,6 +44,7 @@ function renderShare() {
 describe('SharePage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
     localStorage.clear()
   })
 
@@ -647,6 +648,8 @@ describe('SharePage', () => {
   })
 
   it('lets the crew ask for new dates instead of confirming', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T02:00:00Z'))
     const neighbors = [{ trade: '木作', startsOn: '2027-01-08', endsOn: '2027-01-12', status: 'pending' as const, previous: false }]
     const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors, work: { hasConfirmedQuote: false, items: [] } }
     const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
