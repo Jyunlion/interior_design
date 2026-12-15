@@ -252,7 +252,7 @@ function CaseDetailPage() {
                 </button>
               ))}
             </div>
-            {changeView === 'changes' ? <ChangeOrdersTab caseData={caseData} /> : <MeetingsTab caseData={caseData} />}
+            {changeView === 'changes' ? <ChangeOrdersTab caseData={caseData} onChanged={reload} /> : <MeetingsTab caseData={caseData} onChanged={reload} />}
           </>
         )}
         {tab === 'payments' && (
@@ -294,7 +294,7 @@ function CaseDetailPage() {
             </div>
             {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
             {siteView === 'schedule' && <ScheduleTab caseData={caseData} />}
-            {siteView === 'selections' && <SelectionsTab caseData={caseData} />}
+            {siteView === 'selections' && <SelectionsTab caseData={caseData} onChanged={reload} />}
             {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
           </>
         )}

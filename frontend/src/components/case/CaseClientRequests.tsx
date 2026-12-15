@@ -211,7 +211,9 @@ function RequestItem({ request, context, onChanged }: { request: ClientRequest; 
   )
 }
 
-function CaseClientRequests({ caseId, clientName = '', orders = [] }: { caseId: number; clientName?: string; orders?: ChangeOrder[] }) {
+type Props = { caseId: number; clientName?: string; orders?: ChangeOrder[]; onChanged?: () => void }
+
+function CaseClientRequests({ caseId, clientName = '', orders = [], onChanged }: Props) {
   const [requests, setRequests] = useState<ClientRequest[]>([])
   const [error, setError] = useState('')
 
@@ -224,6 +226,11 @@ function CaseClientRequests({ caseId, clientName = '', orders = [] }: { caseId: 
 
   useEffect(load, [load])
 
+  const refresh = () => {
+    load()
+    onChanged?.()
+  }
+
   if (requests.length === 0) {
     return <ErrorText message={error} />
   }
@@ -234,7 +241,7 @@ function CaseClientRequests({ caseId, clientName = '', orders = [] }: { caseId: 
       <ErrorText message={error} />
       <ul className="group">
         {requests.map((request) => (
-          <RequestItem key={request.id} request={request} context={{ caseId, clientName, orders }} onChanged={load} />
+          <RequestItem key={request.id} request={request} context={{ caseId, clientName, orders }} onChanged={refresh} />
         ))}
       </ul>
     </div>

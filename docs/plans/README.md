@@ -116,3 +116,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [progress-stage-card](2026-12-15-progress-stage-card.md) | 進度連結最上方階段卡：目前進行中的工種與日期、下一步進場、約完成幾成（已回報完工天數 ÷ 排定天數）；開工前、完工待驗收、已驗收各有說法 | 自主開發 #261 |
 | [trade-cost-variance](2026-12-15-trade-cost-variance.md) | 完工案件支出分頁改成各工種「預估成本／實際支出／差額」表（超支標紅、含合計）；月報新增「本月驗收案件毛利」：預估毛利 vs 實際毛利與合計 | 自主開發 #270 |
 | [flaky-unit-tests](2026-12-15-flaky-unit-tests.md) | 負載高時偶發失敗的前端測試：資料載入後才由 effect 捲動的斷言改用 `waitFor` 等 effect 跑完 | 自主開發 #269 |
+| [negative-scroll-and-case-reload](2026-12-15-negative-scroll-and-case-reload.md) | 「不該捲動」測試改等 effect 跑完（`settleEffects`）；選材、會議紀錄、驗收提醒、業主想調整變更後案件頁「等業主處理」與提示點立即更新 | 自主開發 #277 |

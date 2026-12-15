@@ -34,7 +34,8 @@ describe('MeetingsTab', () => {
         return Promise.resolve(jsonResponse(notes))
       }),
     )
-    render(<MeetingsTab caseData={caseData} />)
+    const onChanged = vi.fn()
+    render(<MeetingsTab caseData={caseData} onChanged={onChanged} />)
 
     fireEvent.click(await screen.findByRole('button', { name: '新增會議紀錄' }))
     expect(screen.getByLabelText('參與者')).toHaveValue('王先生')
@@ -45,6 +46,7 @@ describe('MeetingsTab', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '傳給業主確認' }))
     expect(await screen.findByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('廚房現場討論的討論結果')))
+    expect(onChanged).toHaveBeenCalledTimes(2)
     expect(requests.find((r) => r.method === 'POST' && r.url.endsWith('/meetings'))?.body).toEqual({
       heldOn: '2026-12-01',
       title: '廚房現場討論',
@@ -74,7 +76,8 @@ describe('MeetingsTab', () => {
       }),
     )
     try {
-      render(<MeetingsTab caseData={caseData} />)
+      const onChanged = vi.fn()
+      render(<MeetingsTab caseData={caseData} onChanged={onChanged} />)
       const reminder = await screen.findByRole('region', { name: '會議紀錄確認提醒' })
       expect(screen.getAllByRole('region', { name: '會議紀錄確認提醒' })).toHaveLength(1)
       expect(reminder).toHaveTextContent('傳出 3 天，業主還沒確認')
@@ -85,6 +88,7 @@ describe('MeetingsTab', () => {
       fireEvent.click(link)
       expect(await screen.findByText('上次提醒 12/15・共 1 次')).toBeTruthy()
       expect(posts).toEqual(['/api/meetings/1/reminded'])
+      expect(onChanged).toHaveBeenCalledTimes(1)
     } finally {
       vi.useRealTimers()
     }

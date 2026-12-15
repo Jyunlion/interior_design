@@ -75,6 +75,7 @@ function PunchTab({ caseData, onChanged }: Props) {
       const reminder = await api.recordAcceptanceReminder(caseData.id)
       setAcceptanceTodo((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt ?? undefined, remindCount: reminder.remindCount })
       setError('')
+      onChanged()
     } catch (failure) {
       setError(errorMessage(failure))
     }

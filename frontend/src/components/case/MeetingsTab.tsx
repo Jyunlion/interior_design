@@ -11,7 +11,7 @@ import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 
-function MeetingsTab({ caseData }: { caseData: Case }) {
+function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [notes, setNotes] = useState<MeetingNote[]>([])
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -34,6 +34,7 @@ function MeetingsTab({ caseData }: { caseData: Case }) {
       await action()
       setError('')
       load()
+      onChanged?.()
       return true
     } catch (failure) {
       setError(errorMessage(failure))
