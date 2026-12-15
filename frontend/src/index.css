@@ -3844,6 +3844,8 @@ html {
   background: var(--tape-soft);
 }
 
+.crew-row__done {
+  align-self: flex-start;
 .name-suggest__list {
   margin: 4px 0 0;
   padding: 0;
