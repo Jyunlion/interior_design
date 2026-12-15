@@ -79,3 +79,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [client-installment-table](2026-12-15-client-installment-table.md) | 業主報價與請款連結附付款分期表（期別、比例、請款時機、狀態），請款連結標本期並寫明已付／這次／之後還有 | 自主開發 #234 |
 | [billing-button-safety](2026-12-15-billing-button-safety.md) | 請款後底部列停在剛請款的那期（傳 LINE＋「下一期」），連點不會請到下一期；有匯款回報時只留「確認收款」，其他收款改「其他金額或方式」 | 自主開發 #229 |
 | [quote-starter-items](2026-12-15-quote-starter-items.md) | 項目庫一鍵加入常用項目範本（50 項、未定價）、「依工種排列」改施工順序、項目卡工種欄位合一 | 自主開發 #232 |
+| [invoice-reminder-format](2026-12-15-invoice-reminder-format.md) | 收支頁頂端「N 筆收款還沒開發票」一鍵跳到清單；統一發票號碼前後端都轉成 `AB-12345678`，開立發票時格式不對提示但不擋 | 自主開發 #230 |

@@ -9,6 +9,7 @@ import { amountOfPercent, parsePercent, percentOf, percentText, type SplitPreset
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
+import { useReceiptNoInput } from '../../lib/receiptNo.ts'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -802,7 +803,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
-  const [receiptNo, setReceiptNo] = useState(milestone.receiptNo)
+  const receiptNo = useReceiptNoInput(milestone.receiptNo)
   const [method, setMethod] = useState<PaymentMethod>('transfer')
   const [accountLast5, setAccountLast5] = useState('')
   const [editingReceipt, setEditingReceipt] = useState(false)
@@ -828,7 +829,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
       onError('帳號末五碼要填 5 個數字，或留空')
       return
     }
-    const input = { paidAmount, paidOn, receiptNo: receiptNo.trim(), method, accountLast5: last5 }
+    const input = { paidAmount, paidOn, receiptNo: receiptNo.normalized, method, accountLast5: last5 }
     let paid: PaymentMilestone
     try {
       paid = fromReport ? await api.recordTransferReport(fromReport.id, input) : await api.markPaid(milestone.id, input)
@@ -908,7 +909,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
 
   async function handleReceiptNo() {
     try {
-      await api.setReceiptNo(milestone.id, receiptNo.trim())
+      await api.setReceiptNo(milestone.id, receiptNo.normalized)
       setEditingReceipt(false)
       onChanged()
     } catch (failure) {
@@ -1074,7 +1075,8 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         )}
         {editingReceipt && (
           <div className="stack">
-            <input className="input" aria-label="發票／收據號碼" maxLength={30} value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} placeholder="例：AB-12345678" />
+            <input className="input" aria-label="發票／收據號碼" {...receiptNo.inputProps} placeholder="例：AB-12345678" />
+            {receiptNo.hint && <p className="hint">{receiptNo.hint}</p>}
             <div className="button-row button-row--split">
               <button type="button" className="button button--secondary" onClick={() => setEditingReceipt(false)}>
                 取消
@@ -1182,8 +1184,9 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
             <PaymentMethodFields method={method} accountLast5={accountLast5} onMethod={setMethod} onAccountLast5={setAccountLast5} />
             <label className="field">
               <span>發票／收據號碼（選填）</span>
-              <input className="input" placeholder="之後也能補，例：AB-12345678" maxLength={30} value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} />
+              <input className="input" placeholder="之後也能補，例：AB-12345678" {...receiptNo.inputProps} />
             </label>
+            {receiptNo.hint && <p className="hint">{receiptNo.hint}</p>}
             <div className="button-row button-row--split">
               <button type="button" className="button button--secondary" onClick={cancelPaying}>
                 取消

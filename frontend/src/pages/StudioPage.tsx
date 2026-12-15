@@ -10,6 +10,7 @@ import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { quoteValidDays as defaultQuoteValidDays } from '../lib/quoteValidity.ts'
 import { safeReturnPath } from '../lib/studioProfile.ts'
+import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 import { rememberTargetMargin } from '../lib/targetMargin.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 
@@ -90,6 +91,7 @@ function StudioPage() {
       const saved = await api.saveStudio(studio)
       setStudio(saved)
       rememberTargetMargin(saved.targetMarginPercent)
+      rememberIssuesInvoices(saved.issuesInvoices)
       setError('')
       if (returnTo) {
         navigate(returnTo)
