@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -154,11 +156,30 @@ func TestProgressLinkHidesClientTodoCounts(t *testing.T) {
 	}
 }
 
-type queryCounter struct{ count atomic.Int64 }
+type queryCounter struct {
+	count      atomic.Int64
+	mu         sync.Mutex
+	statements []string
+}
 
-func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	c.count.Add(1)
+	c.mu.Lock()
+	c.statements = append(c.statements, data.SQL)
+	c.mu.Unlock()
 	return ctx
+}
+
+func (c *queryCounter) since(mark int) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.statements[mark:])
+}
+
+func (c *queryCounter) mark() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.statements)
 }
 
 func (c *queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}

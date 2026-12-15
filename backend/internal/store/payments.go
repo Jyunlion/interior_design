@@ -119,14 +119,16 @@ func (s *Store) ListDesignFees(ctx context.Context, caseID int64) ([]PaymentMile
 }
 
 func (s *Store) listMilestones(ctx context.Context, caseID int64, kind MilestoneKind) ([]PaymentMilestone, error) {
-	milestones, err := s.listMilestonesIn(ctx, oneCase(caseID), kind)
-	return milestones.of(caseID), err
+	sets, err := s.listMilestonesIn(ctx, oneCase(caseID), kind)
+	return sets[kind].of(caseID), err
 }
 
-func (s *Store) listMilestonesIn(ctx context.Context, scope caseScope, kind MilestoneKind) (byCase[PaymentMilestone], error) {
+type milestoneSets map[MilestoneKind]byCase[PaymentMilestone]
+
+func (s *Store) listMilestonesIn(ctx context.Context, scope caseScope, kinds ...MilestoneKind) (milestoneSets, error) {
 	where, args := scope.filter("m.case_id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+milestoneColumns+milestoneFrom+` WHERE `+where+` AND m.kind = ? ORDER BY m.position`, append(args, kind)...)
+		`SELECT `+milestoneColumns+milestoneFrom+` WHERE `+where+` AND m.kind = ANY(?) ORDER BY m.position`, append(args, kindNames(kinds))...)
 	if err != nil {
 		return nil, fmt.Errorf("list payments: %w", err)
 	}
@@ -176,7 +178,40 @@ func (s *Store) listMilestonesIn(ctx context.Context, scope caseScope, kind Mile
 			milestones[i].ShareToken = tokens[milestones[i].ID]
 		}
 	}
-	return groupByCase(milestones, func(m PaymentMilestone) int64 { return m.CaseID }), nil
+	sets := milestoneSets{}
+	for _, kind := range kinds {
+		sets[kind] = byCase[PaymentMilestone]{}
+	}
+	for _, milestone := range milestones {
+		sets[milestone.Kind].add(milestone.CaseID, milestone)
+	}
+	return sets, nil
+}
+
+func kindNames(kinds []MilestoneKind) []string {
+	names := make([]string, len(kinds))
+	for i, kind := range kinds {
+		names[i] = string(kind)
+	}
+	return names
+}
+
+type CaseMilestones struct {
+	Payments   []PaymentMilestone
+	DesignFees []PaymentMilestone
+	Advances   []PaymentMilestone
+}
+
+func (s *Store) ListCaseMilestones(ctx context.Context, caseID int64) (CaseMilestones, error) {
+	sets, err := s.listMilestonesIn(ctx, oneCase(caseID), MilestoneConstruction, MilestoneDesign, MilestoneAdvance)
+	if err != nil {
+		return CaseMilestones{}, err
+	}
+	advances, err := s.withAdvanceItems(ctx, caseID, sets[MilestoneAdvance].of(caseID))
+	if err != nil {
+		return CaseMilestones{}, err
+	}
+	return CaseMilestones{Payments: sets[MilestoneConstruction].of(caseID), DesignFees: sets[MilestoneDesign].of(caseID), Advances: advances}, nil
 }
 
 func scanMilestone(row interface{ Scan(...any) error }, now time.Time) (PaymentMilestone, error) {
@@ -250,16 +285,28 @@ func (s *Store) GetPayment(ctx context.Context, id int64) (PaymentMilestone, err
 }
 
 func (s *Store) DefaultPayments(ctx context.Context, caseID int64) ([]MilestoneInput, error) {
-	summary, err := s.CaseSummary(ctx, caseID)
+	contractTotal, err := s.contractTotal(ctx, caseID)
 	if err != nil {
 		return nil, err
 	}
-	parts := domain.SplitByTemplate(summary.ContractTotal, domain.DefaultMilestones)
+	parts := domain.SplitByTemplate(contractTotal, domain.DefaultMilestones)
 	inputs := make([]MilestoneInput, len(parts))
 	for i, part := range parts {
 		inputs[i] = MilestoneInput{Name: part.Name, Amount: part.Amount}
 	}
 	return inputs, nil
+}
+
+func (s *Store) contractTotal(ctx context.Context, caseID int64) (int64, error) {
+	var total int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE((SELECT total FROM quotes q WHERE q.case_id = ? AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
+		   COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = ? AND o.status = ?), 0)`,
+		caseID, QuoteConfirmed, caseID, ChangeOrderApproved).Scan(&total)
+	if err != nil {
+		return 0, fmt.Errorf("contract total: %w", err)
+	}
+	return total, nil
 }
 
 func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []MilestoneInput) ([]PaymentMilestone, error) {

@@ -92,8 +92,9 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 	loaders := []func() error{
 		func() (err error) { sets.quotes, err = s.listQuotes(ctx, scope); return err },
 		func() (err error) { sets.changeOrders, err = s.listChangeOrders(ctx, scope); return err },
-		func() (err error) {
-			sets.payments, err = s.listMilestonesIn(ctx, scope, MilestoneConstruction)
+		func() error {
+			milestones, err := s.listMilestonesIn(ctx, scope, MilestoneConstruction, MilestoneDesign)
+			sets.payments, sets.designFees = milestones[MilestoneConstruction], milestones[MilestoneDesign]
 			return err
 		},
 		func() (err error) { sets.siteLogs, err = s.listSiteLogs(ctx, scope); return err },
@@ -107,7 +108,6 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.repairs, err = s.listRepairs(ctx, scope); return err },
 		func() (err error) { sets.documents, err = s.listDocuments(ctx, scope); return err },
 		func() (err error) { sets.meetings, err = s.listMeetings(ctx, scope); return err },
-		func() (err error) { sets.designFees, err = s.listMilestonesIn(ctx, scope, MilestoneDesign); return err },
 		func() (err error) { sets.warrantyItems, err = s.listWarrantyItems(ctx, scope, cases); return err },
 		func() (err error) { sets.clientRequests, err = s.listClientRequests(ctx, scope); return err },
 		func() (err error) { sets.settlements, err = s.listSettlements(ctx, scope); return err },

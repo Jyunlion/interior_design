@@ -216,6 +216,9 @@ func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finis
 }
 
 func (s *Store) GetCase(ctx context.Context, id int64) (Case, error) {
+	if c, ok := loadedCase(ctx, id); ok {
+		return c, nil
+	}
 	row := s.db.QueryRowContext(ctx, `SELECT `+caseColumns+` FROM cases WHERE id = ?`, id)
 	c, err := scanCase(row)
 	if err != nil {
