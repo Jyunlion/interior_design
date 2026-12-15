@@ -4,6 +4,8 @@ import { formatMoney } from '../../lib/format.ts'
 import { dismissedReportBrief, remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
+import ClientTaskItem from './ClientTaskItem.tsx'
+import type { UpdateProps } from './updateProps.ts'
 
 const actions: Record<ClientTodoKind, string> = {
   quote: '確認報價',
@@ -15,6 +17,7 @@ const actions: Record<ClientTodoKind, string> = {
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
   settlement: '確認結算單',
+  task: '設計師請您',
 }
 
 function dueText(todo: ClientTodo): string {
@@ -84,7 +87,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
   )
 }
 
-function ClientTodos({ todos }: { todos: ClientTodo[] }) {
+function ClientTodos({ token, todos, onUpdated }: UpdateProps & { todos: ClientTodo[] }) {
   if (todos.length === 0) {
     return null
   }
@@ -95,8 +98,10 @@ function ClientTodos({ todos }: { todos: ClientTodo[] }) {
       </h2>
       <ul className="group">
         {todos.map((todo, index) => (
-          <li key={`${todo.kind}-${todo.token ?? index}`}>
-            {todo.token ? (
+          <li key={`${todo.kind}-${todo.token ?? todo.id ?? index}`}>
+            {todo.kind === 'task' ? (
+              <ClientTaskItem token={token} todo={todo} onUpdated={onUpdated} />
+            ) : todo.token ? (
               <a className="group__link" href={`/s/${todo.token}`}>
                 <TodoBody todo={todo} />
               </a>

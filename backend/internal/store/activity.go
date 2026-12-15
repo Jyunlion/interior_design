@@ -28,6 +28,7 @@ const (
 	ActivityAppointmentChange   ActivityKind = "appointment_reschedule"
 	ActivityCrewClaim           ActivityKind = "crew_claim"
 	ActivityIntakeSubmitted     ActivityKind = "intake_submitted"
+	ActivityClientTodoDone      ActivityKind = "client_todo_done"
 )
 
 type Activity struct {
@@ -145,6 +146,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          ci.contact_name, ci.updated_at, '', ci.id
 		   FROM client_intakes ci
 		   WHERE ci.updated_at > ? AND ci.disabled_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, t.title, t.client_done_by, t.done_at, t.client_reply, t.id
+		   FROM case_todos t JOIN cases c ON c.id = t.case_id
+		   WHERE t.done_at > ? AND t.client_done_by <> '' AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -165,6 +170,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		AppointmentReplyOK, ActivityAppointmentOK, ActivityAppointmentChange, AppointmentReplyOK, since,
 		ActivityCrewClaim, since, CrewClaimPending,
 		ActivityIntakeSubmitted, since,
+		ActivityClientTodoDone, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

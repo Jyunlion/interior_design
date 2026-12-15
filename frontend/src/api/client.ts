@@ -107,8 +107,8 @@ import { depositInput, depositRefundInput } from './inputs.ts'
 import type { Deposit, DepositInput, DepositRefundInput } from './types.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
-import { appointmentInput, appointmentReplyInput } from './inputs.ts'
-import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, DayReminders } from './types.ts'
+import { appointmentInput, appointmentReplyInput, clientTodoDoneInput } from './inputs.ts'
+import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, ClientTodoDoneInput, DayReminders } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
@@ -489,6 +489,8 @@ export const api = {
     request<Appointment>('POST', `/appointments/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
   replyAppointment: (token: string, id: number, input: AppointmentReplyInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/appointments/${id}/reply`, appointmentReplyInput(input)),
+  completeClientTodo: (token: string, id: number, input: ClientTodoDoneInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/todos/${id}/done`, clientTodoDoneInput(input)),
   dayReminders: (day: string) => request<DayReminders>('GET', `/day-reminders?day=${encodeURIComponent(day)}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getPeerLink: (caseId: number) => request<{ token: string }>('GET', `/cases/${caseId}/peer-link`),

@@ -14,7 +14,7 @@ describe('CaseTodos', () => {
 
   it('adds a todo due tomorrow and checks one off', async () => {
     const today = todayInTaipei()
-    const base = { caseId: 3, caseName: '王宅', createdAt: '' }
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', forClient: false, clientDoneBy: '', clientReply: '' }
     let todos: Todo[] = [
       { ...base, id: 1, title: '叫冷氣行報價', dueOn: addDays(today, -2), doneAt: null },
       { ...base, id: 2, title: '送圖面', dueOn: '', doneAt: '2026-12-01T00:00:00Z' },
@@ -50,7 +50,7 @@ describe('CaseTodos', () => {
     fireEvent.click(within(section).getByRole('button', { name: '明天' }))
     fireEvent.click(within(section).getByRole('button', { name: '加入待辦' }))
     expect(await within(section).findByText('問業主磁磚顏色')).toBeTruthy()
-    expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ title: '問業主磁磚顏色', dueOn: addDays(today, 1) })
+    expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ title: '問業主磁磚顏色', dueOn: addDays(today, 1), forClient: false })
     expect(within(section).getByText('明天')).toBeTruthy()
 
     fireEvent.click(within(section).getByRole('checkbox', { name: '叫冷氣行報價' }))
@@ -61,7 +61,7 @@ describe('CaseTodos', () => {
 
   it('adds a standard checklist without duplicating existing todos', async () => {
     const created: string[] = []
-    let todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null }]
+    let todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '' }]
     vi.stubGlobal(
       'fetch',
       vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
@@ -86,7 +86,7 @@ describe('CaseTodos', () => {
   })
   it('offers adding todos only after the existing ones have loaded so a checklist never duplicates them', async () => {
     let answerList: (() => void) | undefined
-    const todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null }]
+    const todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '' }]
     vi.stubGlobal(
       'fetch',
       vi.fn(
@@ -106,7 +106,7 @@ describe('CaseTodos', () => {
   })
 
   it('ignores a reload that answers after a newer one when checking todos off quickly', async () => {
-    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '' }
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: false, clientDoneBy: '', clientReply: '' }
     let todos: Todo[] = [
       { ...base, id: 1, title: '送圖面', doneAt: null },
       { ...base, id: 2, title: '叫料', doneAt: null },
@@ -143,5 +143,60 @@ describe('CaseTodos', () => {
     await act(async () => reloads[0]())
     expect(within(section).queryByText('送圖面')).toBeNull()
     expect(within(section).queryByText('叫料')).toBeNull()
+  })
+
+  it('assigns a todo to the client and shows when the client finished it', async () => {
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: true, clientDoneBy: '', clientReply: '' }
+    let todos: Todo[] = [
+      { ...base, id: 1, title: '請挑選浴室磁磚花色', doneAt: '2026-12-14T02:00:00Z', clientDoneBy: '王太太', clientReply: '選 B 款' },
+      { ...base, id: 2, title: '確認冷氣位置', doneAt: null },
+      { ...base, id: 3, title: '叫料', doneAt: null, forClient: false },
+    ]
+    const posts: { url: string; method: string; body?: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        const url = String(input)
+        if (method !== 'GET') {
+          const body = init?.body ? JSON.parse(String(init.body)) : undefined
+          posts.push({ url, method, body })
+          if (method === 'POST' && url.endsWith('/todos')) {
+            const created = { ...base, ...body, id: 4, doneAt: null }
+            todos = [...todos, created]
+            return Promise.resolve(jsonResponse(created, 201))
+          }
+          if (method === 'PUT') {
+            todos = todos.map((todo) => (todo.id === 3 ? { ...todo, ...body } : todo))
+          }
+          if (url.endsWith('/1/reopen')) {
+            todos = todos.map((todo) => (todo.id === 1 ? { ...todo, doneAt: null, clientDoneBy: '', clientReply: '' } : todo))
+          }
+          return Promise.resolve(jsonResponse(todos[0]))
+        }
+        return Promise.resolve(jsonResponse(todos))
+      }),
+    )
+    render(<CaseTodos caseId={3} />)
+    const section = await screen.findByRole('region', { name: '待辦' })
+    await within(section).findByText('確認冷氣位置')
+    expect(within(section).getByText('給業主・進度連結「待您處理」')).toBeTruthy()
+
+    fireEvent.click(within(section).getByRole('button', { name: '給業主：叫料' }))
+    await vi.waitFor(() => expect(posts[0]).toEqual({ url: '/api/todos/3', method: 'PUT', body: { title: '叫料', dueOn: '', forClient: true } }))
+
+    fireEvent.click(within(section).getByRole('button', { name: '顯示已完成（1）' }))
+    expect(within(section).getByText('業主已完成 12/14（王太太）')).toBeTruthy()
+    expect(within(section).getByText('「選 B 款」')).toBeTruthy()
+    fireEvent.click(within(section).getByRole('checkbox', { name: /請挑選浴室磁磚花色/ }))
+    await vi.waitFor(() => expect(posts.some((p) => p.url === '/api/todos/1/reopen')).toBe(true))
+    await vi.waitFor(() => expect(within(section).queryByText('業主已完成 12/14（王太太）')).toBeNull())
+
+    fireEvent.click(within(section).getByRole('button', { name: '＋ 新增待辦' }))
+    fireEvent.change(within(section).getByLabelText('新增待辦'), { target: { value: '請確認櫃體顏色' } })
+    fireEvent.click(within(section).getByRole('checkbox', { name: /給業主：顯示在進度連結/ }))
+    expect(within(section).getByText(/業主會看到這行標題和到期日/)).toBeTruthy()
+    fireEvent.click(within(section).getByRole('button', { name: '加入待辦' }))
+    await vi.waitFor(() => expect(posts.at(-1)?.body).toEqual({ title: '請確認櫃體顏色', dueOn: '', forClient: true }))
   })
 })

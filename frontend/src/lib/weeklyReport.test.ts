@@ -98,6 +98,10 @@ describe('todoSection', () => {
     ])
   })
 
+  it('lists a designer task with its deadline', () => {
+    expect(todoSection([todo('task', '請挑選浴室磁磚花色', { dueOn: '2026-12-18' })])).toEqual(['待您處理（1 項）：', '・請挑選浴室磁磚花色，請於 12/18（五）前完成'])
+  })
+
   it('caps the list and counts the rest', () => {
     const todos = [1, 2, 3, 4, 5, 6].map((n) => todo('design_fee', `設計費第 ${n} 期`, { amount: 10000 }))
     const lines = todoSection(todos)

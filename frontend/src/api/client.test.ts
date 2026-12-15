@@ -100,7 +100,7 @@ describe('shared GET requests', () => {
       api.listQuotes(1)
     })
     await api.listQuotes(1)
-    await api.createTodo(1, { title: '量窗', dueOn: '' })
+    await api.createTodo(1, { title: '量窗', dueOn: '', forClient: false })
     await api.listQuotes(1)
     expect(getCalls(fetchMock)).toHaveLength(2)
   })

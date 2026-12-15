@@ -93,7 +93,7 @@ describe('LineChatPage', () => {
   it('adds a digest todo to the case todos', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/cases/1/todos')) {
-        expect(JSON.parse(String(init?.body))).toEqual({ title: '王師傅明天試水壓', dueOn: '' })
+        expect(JSON.parse(String(init?.body))).toEqual({ title: '王師傅明天試水壓', dueOn: '', forClient: false })
         return Promise.resolve(jsonResponse({ id: 9 }, 201))
       }
       return Promise.resolve(jsonResponse(days))

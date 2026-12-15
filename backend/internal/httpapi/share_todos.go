@@ -21,10 +21,12 @@ const (
 	todoMeeting     clientTodoKind = "meeting"
 	todoAcceptance  clientTodoKind = "acceptance"
 	todoSettlement  clientTodoKind = "settlement"
+	todoTask        clientTodoKind = "task"
 )
 
 type clientTodo struct {
 	Kind    clientTodoKind `json:"kind"`
+	ID      int64          `json:"id,omitempty"`
 	Title   string         `json:"title"`
 	Amount  int64          `json:"amount,omitempty"`
 	DueOn   string         `json:"dueOn,omitempty"`
@@ -75,6 +77,11 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 			return nil, err
 		}
 	}
+	if sources.ClientTasks == nil {
+		if sources.ClientTasks, err = a.store.ListOpenClientTodos(ctx, caseID); err != nil {
+			return nil, err
+		}
+	}
 	pending, err := a.store.PendingSettlements(ctx, []int64{caseID})
 	if err != nil {
 		return nil, err
@@ -117,7 +124,18 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 		}
 	}
 	todos = append(todos, acceptanceTodo(sources)...)
-	return append(todos, settlementTodo(sources)...)
+	todos = append(todos, settlementTodo(sources)...)
+	return append(todos, clientTasks(today, sources.ClientTasks)...)
+}
+
+func clientTasks(today string, tasks []store.Todo) []clientTodo {
+	todos := make([]clientTodo, 0, len(tasks))
+	for _, task := range tasks {
+		since := task.CreatedAt
+		todos = append(todos, clientTodo{Kind: todoTask, ID: task.ID, Title: task.Title, DueOn: task.DueOn,
+			Overdue: task.DueOn != "" && task.DueOn < today, targetID: task.ID, since: &since})
+	}
+	return todos
 }
 
 func settlementTodo(sources clientTodoSources) []clientTodo {

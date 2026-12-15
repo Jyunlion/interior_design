@@ -26,6 +26,7 @@ const verbs: Record<ActivityKind, string> = {
   appointment_reschedule: '想把',
   crew_claim: '請款',
   intake_submitted: '',
+  client_todo_done: '完成了',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -48,6 +49,7 @@ const tabs: Record<ActivityKind, string> = {
   appointment_reschedule: 'schedule',
   crew_claim: '',
   intake_submitted: '',
+  client_todo_done: '',
 }
 
 function activityPath(activity: Activity): string {
@@ -57,7 +59,7 @@ function activityPath(activity: Activity): string {
   if (activity.kind === 'intake_submitted') {
     return `/intakes?open=${activity.intakeId}`
   }
-  if (activity.kind === 'crew_request' || activity.kind === 'crew_claim') {
+  if (activity.kind === 'crew_request' || activity.kind === 'crew_claim' || activity.kind === 'client_todo_done') {
     return `/cases/${activity.caseId}`
   }
   return `/cases/${activity.caseId}?tab=${tabs[activity.kind]}`
@@ -83,6 +85,7 @@ function detailLabel(kind: ActivityKind): string {
       return '備註'
     case 'appointment_ok':
     case 'appointment_reschedule':
+    case 'client_todo_done':
       return '留言'
     default:
       return '原因'
