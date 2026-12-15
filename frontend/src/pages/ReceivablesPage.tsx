@@ -17,6 +17,7 @@ import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, validPaidOn,
 import { lineShareUrl } from '../lib/share.ts'
 import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
@@ -296,6 +297,21 @@ function DepositsDueSection({ total, deposits }: { total: number; deposits: Depo
   )
 }
 
+function jumpToUninvoiced() {
+  document.getElementById('uninvoiced')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function UninvoicedJump({ count }: { count: number }) {
+  return (
+    <div className="notice notice--warning notice--action" role="status">
+      <span>{count} 筆收款還沒開發票</span>
+      <button type="button" className="button button--quiet button--small" onClick={jumpToUninvoiced}>
+        去填號碼
+      </button>
+    </div>
+  )
+}
+
 function ReceivablesPage() {
   const [overview, setOverview] = useState<ReceivablesOverview | null>(null)
   const [cases, setCases] = useState<Case[]>([])
@@ -303,11 +319,16 @@ function ReceivablesPage() {
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
   const [studio, setStudio] = useState<Studio | null>(null)
+  const [uninvoicedCount, setUninvoicedCount] = useState(0)
+  const uninvoicedFilled = useCallback(() => setUninvoicedCount((count) => Math.max(0, count - 1)), [])
 
   useEffect(() => {
     api
       .getStudio()
-      .then(setStudio)
+      .then((loaded) => {
+        rememberIssuesInvoices(loaded.issuesInvoices)
+        setStudio(loaded)
+      })
       .catch(() => setStudio(null))
     api
       .listCases(false)
@@ -355,6 +376,7 @@ function ReceivablesPage() {
       <ErrorText message={error} />
       {overview && (
         <>
+          {studio?.issuesInvoices && uninvoicedCount > 0 && <UninvoicedJump count={uninvoicedCount} />}
           <Figures overview={overview} />
           {overduePayments(overview.receivables).length > 0 && (
             <OverdueSection overdue={overduePayments(overview.receivables)} studio={studio} onReminded={recordReminder} />
@@ -555,7 +577,7 @@ function ReceivablesPage() {
               </ul>
             </section>
           )}
-          {studio?.issuesInvoices && <UninvoicedPayments />}
+          {studio?.issuesInvoices && <UninvoicedPayments onAllCount={setUninvoicedCount} onFilled={uninvoicedFilled} />}
           <section className="stack" aria-label="本月已收">
             <h2 className="section-title">{monthLabel(overview.month)}已收</h2>
             {(overview.collectedByMethod ?? []).length > 0 && (
