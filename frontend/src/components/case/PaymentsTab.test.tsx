@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Expense, PaymentMilestone } from '../../api/types.ts'
+import { forgetIssuesInvoices, rememberIssuesInvoices } from '../../lib/receiptNo.ts'
 import { skipGate } from '../../lib/studioProfile.ts'
 import { MemoryRouter } from 'react-router'
 import PaymentsTab from './PaymentsTab.tsx'
@@ -16,6 +17,7 @@ describe('PaymentsTab milestone editor', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     localStorage.clear()
+    forgetIssuesInvoices()
   })
 
   it('removes a milestone and puts the balance on the last one', async () => {
@@ -206,6 +208,43 @@ describe('PaymentsTab milestone editor', () => {
     expect(bodies.paid).toMatchObject({ paidAmount: 3000, receiptNo: '' })
     expect(bodies.receipt).toEqual({ receiptNo: 'AB-12345678' })
   })
+  it('saves a uniform invoice number in canonical form and hints at malformed ones when the studio issues invoices', async () => {
+    rememberIssuesInvoices(true)
+    const fee: PaymentMilestone = { id: 5, caseId: 7, position: 0, name: '丈量費', amount: 3000, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/paid')) {
+          bodies.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({ ...fee, status: 'paid', paidAt: '2026-12-02T00:00:00Z', paidAmount: 3000, shareToken: 'rcpt' }))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [fee], advances: [], unbilledAdvances: [] }))
+      }),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '記錄收款' }))
+    const field = screen.getByRole('textbox', { name: '發票／收據號碼（選填）' })
+    fireEvent.focus(field)
+    fireEvent.change(field, { target: { value: 'ab1234' } })
+    expect(screen.queryByText('統一發票號碼是 2 個英文字母加 8 個數字')).toBeNull()
+    fireEvent.blur(field)
+    expect(screen.getByText('統一發票號碼是 2 個英文字母加 8 個數字')).toBeInTheDocument()
+    fireEvent.focus(field)
+    fireEvent.change(field, { target: { value: ' ab 12345678' } })
+    fireEvent.blur(field)
+    expect(field).toHaveValue('AB-12345678')
+    expect(screen.queryByText('統一發票號碼是 2 個英文字母加 8 個數字')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ paidAmount: 3000, receiptNo: 'AB-12345678' })
+  })
+
   it('creates a receipt link for a milestone paid without a request and shares a thank-you message', async () => {
     const paid: PaymentMilestone = {
       id: 8, caseId: 4, position: 0, name: '第 1 期', amount: 300000, requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-01T00:00:00Z',
