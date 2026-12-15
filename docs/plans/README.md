@@ -116,6 +116,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [progress-stage-card](2026-12-15-progress-stage-card.md) | 進度連結最上方階段卡：目前進行中的工種與日期、下一步進場、約完成幾成（已回報完工天數 ÷ 排定天數）；開工前、完工待驗收、已驗收各有說法 | 自主開發 #261 |
 | [trade-cost-variance](2026-12-15-trade-cost-variance.md) | 完工案件支出分頁改成各工種「預估成本／實際支出／差額」表（超支標紅、含合計）；月報新增「本月驗收案件毛利」：預估毛利 vs 實際毛利與合計 | 自主開發 #270 |
 | [flaky-unit-tests](2026-12-15-flaky-unit-tests.md) | 負載高時偶發失敗的前端測試：資料載入後才由 effect 捲動的斷言改用 `waitFor` 等 effect 跑完 | 自主開發 #269 |
+| [client-task-photos](2026-12-15-client-task-photos.md) | 業主「我完成了」可附 1～3 張照片（沿用進度連結上傳），設計師在待辦與動態看到；完成後在「待您處理」顯示「已完成 M/D」3 天 | 自主開發 #273 |
 | [negative-scroll-and-case-reload](2026-12-15-negative-scroll-and-case-reload.md) | 「不該捲動」測試改等 effect 跑完（`settleEffects`）；選材、會議紀錄、驗收提醒、業主想調整變更後案件頁「等業主處理」與提示點立即更新 | 自主開發 #277 |
 | [accepted-margins-csv](2026-12-15-accepted-margins-csv.md) | 月報「本月驗收案件毛利」可下載獨立的「驗收案件毛利 CSV」（不改記帳 CSV 欄位）；收支頁「各案毛利」已完工案件連到支出分頁的各工種預估成本對照 | 自主開發 #275 |
 | [designer-stage-line](2026-12-15-designer-stage-line.md) | 設計師案件頁頂部顯示與業主相同的一行工程階段（目前、下一步、約幾成），「本週進度一鍵整理成 LINE」也帶這一行；沿用 `progressStage`，列表不計算 | 自主開發 #276 |

@@ -93,6 +93,42 @@ describe('ClientTodos', () => {
     fireEvent.change(within(section).getByLabelText('想跟設計師說的話（選填）'), { target: { value: ' 選 B 款 ' } })
     fireEvent.click(within(section).getByRole('button', { name: '送出，我完成了' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
-    expect(calls).toEqual([{ url: '/api/share/tok/todos/7/done', body: { name: '王太太', reply: '選 B 款' } }])
+    expect(calls).toEqual([{ url: '/api/share/tok/todos/7/done', body: { name: '王太太', reply: '選 B 款', photoIds: [] } }])
+  })
+
+  it('attaches photos to 我完成了 through the progress link upload', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) === '/api/share/tok/photos') {
+          expect(init?.body).toBeInstanceOf(FormData)
+          return Promise.resolve(new Response(JSON.stringify({ id: 41 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+        }
+        bodies.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    const onUpdated = vi.fn()
+    render(<ClientTodos token="tok" onUpdated={onUpdated} todos={[{ kind: 'task', id: 7, title: '請挑選浴室磁磚花色', overdue: false }]} />)
+    fireEvent.click(screen.getByRole('button', { name: '我完成了' }))
+    const tile = new File(['jpg'], 'tile.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('附照片（選填，最多 3 張）'), { target: { files: [tile] } })
+    expect(await screen.findByAltText('請挑選浴室磁磚花色 的照片')).toHaveAttribute('src', expect.stringContaining('/api/share/tok/photos/41'))
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王太太' } })
+    fireEvent.click(screen.getByRole('button', { name: '送出，我完成了' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    expect(bodies).toEqual([{ name: '王太太', reply: '', photoIds: [41] }])
+  })
+
+  it('keeps tasks the client finished as 已完成 without counting them', () => {
+    const doneTasks = [{ id: 9, title: '確認冷氣位置', doneOn: '2026-12-15', photoIds: [41] }]
+    render(<ClientTodos token="tok" onUpdated={() => undefined} todos={[]} doneTasks={doneTasks} />)
+    const section = screen.getByRole('region', { name: /待您處理/ })
+    expect(section.querySelector('.badge')).toBeNull()
+    expect(section).toHaveTextContent('確認冷氣位置')
+    expect(section).toHaveTextContent('已完成 12/15')
+    expect(within(section).queryByRole('button')).toBeNull()
+    expect(within(section).getByRole('link')).toHaveAttribute('href', '/api/share/tok/photos/41')
   })
 })

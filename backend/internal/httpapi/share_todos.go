@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -136,6 +137,25 @@ func clientTasks(today string, tasks []store.Todo) []clientTodo {
 			Overdue: task.DueOn != "" && task.DueOn < today, targetID: task.ID, since: &since})
 	}
 	return todos
+}
+
+type shareDoneTask struct {
+	ID       int64   `json:"id"`
+	Title    string  `json:"title"`
+	DoneOn   string  `json:"doneOn"`
+	PhotoIDs []int64 `json:"photoIds"`
+
+	doneAt time.Time
+}
+
+func shareDoneTasks(todos []store.Todo) []shareDoneTask {
+	done := make([]shareDoneTask, 0, len(todos))
+	for _, todo := range todos {
+		done = append(done, shareDoneTask{ID: todo.ID, Title: todo.Title, DoneOn: todo.DoneAt.In(domain.Taipei).Format(time.DateOnly), PhotoIDs: todo.ClientPhotoIDs,
+			doneAt: *todo.DoneAt})
+	}
+	slices.SortStableFunc(done, func(a, b shareDoneTask) int { return b.doneAt.Compare(a.doneAt) })
+	return done
 }
 
 func settlementTodo(sources clientTodoSources) []clientTodo {

@@ -179,5 +179,20 @@ describe('RecentActivity', () => {
     )
     expect((await screen.findByText('王太太 完成了 請挑選浴室磁磚花色')).closest('a')).toHaveAttribute('href', '/cases/3')
     expect(screen.getByText('留言：選 B 款')).toBeInTheDocument()
+    expect(screen.queryByText(/張照片/)).toBeNull()
+  })
+
+  it('counts the photos a client attached when finishing a task', async () => {
+    const activities: Activity[] = [
+      { kind: 'client_todo_done', caseId: 3, caseName: '王宅', title: '請挑選浴室磁磚花色', by: '王太太', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null, photoCount: 2 },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('附 2 張照片')).toBeInTheDocument()
+    expect(screen.queryByText(/留言/)).toBeNull()
   })
 })

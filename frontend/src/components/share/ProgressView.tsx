@@ -41,7 +41,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
     <section className="stack">
       {progress.stage && <StageCard stage={progress.stage} />}
       <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
-      <ClientTodos token={token} todos={progress.todos} onUpdated={onUpdated} />
+      <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />
       <ClientRequestSection
         token={token}
         requests={progress.requests}

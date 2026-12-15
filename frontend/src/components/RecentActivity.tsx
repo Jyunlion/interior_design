@@ -125,6 +125,7 @@ function RecentActivity() {
                   {[activity.by, verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
                 </span>
                 {activity.detail && <span className="muted">{activityDetail(activity)}</span>}
+                {activity.photoCount ? <span className="muted">附 {activity.photoCount} 張照片</span> : null}
                 <span className="muted">
                   {activity.caseName}・{formatDateTime(activity.at)}
                 </span>

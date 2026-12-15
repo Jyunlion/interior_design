@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -15,6 +16,8 @@ const (
 	maxTodoTitleRunes       = 200
 	maxClientTodoReplyRunes = 200
 	maxClientTodoNameRunes  = 40
+	MaxClientTodoPhotos     = 3
+	clientTaskShownDays     = 3
 )
 
 type TodoInput struct {
@@ -24,8 +27,9 @@ type TodoInput struct {
 }
 
 type ClientTodoDoneInput struct {
-	Name  string `json:"name"`
-	Reply string `json:"reply"`
+	Name     string  `json:"name"`
+	Reply    string  `json:"reply"`
+	PhotoIDs []int64 `json:"photoIds"`
 }
 
 type Todo struct {
@@ -40,6 +44,8 @@ type Todo struct {
 	ForClient    bool   `json:"forClient"`
 	ClientDoneBy string `json:"clientDoneBy"`
 	ClientReply  string `json:"clientReply"`
+
+	ClientPhotoIDs []int64 `json:"clientPhotoIds"`
 }
 
 func (input TodoInput) normalized() (TodoInput, error) {
@@ -59,20 +65,32 @@ func (input TodoInput) normalized() (TodoInput, error) {
 	return input, nil
 }
 
-const todoColumns = `t.id, t.case_id, c.name, t.title, t.due_on, t.done_at, t.created_at, t.for_client, t.client_done_by, t.client_reply`
+const todoColumns = `t.id, t.case_id, c.name, t.title, t.due_on, t.done_at, t.created_at, t.for_client, t.client_done_by, t.client_reply,
+	COALESCE((SELECT string_agg(CAST(p.id AS TEXT), ',' ORDER BY p.id) FROM photos p WHERE p.client_todo_id = t.id), '')`
 
 const todoOrder = ` ORDER BY CASE WHEN t.done_at IS NULL THEN 0 ELSE 1 END, CASE WHEN t.due_on = '' THEN 1 ELSE 0 END, t.due_on, t.done_at DESC, t.id`
 
 func scanTodo(row interface{ Scan(...any) error }) (Todo, error) {
 	var todo Todo
 	var doneAt sql.NullString
-	var createdAt string
-	if err := row.Scan(&todo.ID, &todo.CaseID, &todo.CaseName, &todo.Title, &todo.DueOn, &doneAt, &createdAt, &todo.ForClient, &todo.ClientDoneBy, &todo.ClientReply); err != nil {
+	var createdAt, photoIDs string
+	if err := row.Scan(&todo.ID, &todo.CaseID, &todo.CaseName, &todo.Title, &todo.DueOn, &doneAt, &createdAt, &todo.ForClient, &todo.ClientDoneBy, &todo.ClientReply, &photoIDs); err != nil {
 		return Todo{}, err
 	}
 	todo.DoneAt = parseTime(doneAt)
 	todo.CreatedAt = mustParseTime(createdAt)
+	todo.ClientPhotoIDs = parseIDList(photoIDs)
 	return todo, nil
+}
+
+func parseIDList(joined string) []int64 {
+	ids := []int64{}
+	for _, part := range strings.Split(joined, ",") {
+		if id, err := strconv.ParseInt(part, 10, 64); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 func (s *Store) queryTodos(ctx context.Context, where string, args ...any) ([]Todo, error) {
@@ -157,7 +175,7 @@ func (s *Store) UpdateTodo(ctx context.Context, id int64, input TodoInput) (Todo
 
 func (s *Store) SetTodoDone(ctx context.Context, id int64, done bool) (Todo, error) {
 	if !done {
-		return s.changeTodo(ctx, id, `UPDATE case_todos SET done_at = NULL, client_done_by = '', client_reply = '' WHERE id = ?`, id)
+		return s.reopenTodo(ctx, id)
 	}
 	return s.changeTodo(ctx, id, `UPDATE case_todos SET done_at = COALESCE(done_at, ?) WHERE id = ?`, s.timestamp(), id)
 }
@@ -173,10 +191,23 @@ func (s *Store) changeTodo(ctx context.Context, id int64, query string, args ...
 	return s.getTodo(ctx, id)
 }
 
-func (s *Store) DeleteTodo(ctx context.Context, id int64) error {
-	result, err := s.db.ExecContext(ctx, `DELETE FROM case_todos WHERE id = ?`, id)
+func (s *Store) reopenTodo(ctx context.Context, id int64) (Todo, error) {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		return execTodoAndDetachPhotos(ctx, tx, id, `UPDATE case_todos SET done_at = NULL, client_done_by = '', client_reply = '' WHERE id = ?`)
+	})
 	if err != nil {
-		return fmt.Errorf("delete todo: %w", err)
+		return Todo{}, err
+	}
+	return s.getTodo(ctx, id)
+}
+
+func execTodoAndDetachPhotos(ctx context.Context, tx *Tx, id int64, query string) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE photos SET client_todo_id = NULL WHERE client_todo_id = ?`, id); err != nil {
+		return fmt.Errorf("detach client todo photos: %w", err)
+	}
+	result, err := tx.ExecContext(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("change todo: %w", err)
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
 		return ErrNotFound
@@ -184,8 +215,30 @@ func (s *Store) DeleteTodo(ctx context.Context, id int64) error {
 	return nil
 }
 
+func (s *Store) DeleteTodo(ctx context.Context, id int64) error {
+	return s.inTx(ctx, func(tx *Tx) error {
+		return execTodoAndDetachPhotos(ctx, tx, id, `DELETE FROM case_todos WHERE id = ?`)
+	})
+}
+
 func (s *Store) ListOpenClientTodos(ctx context.Context, caseID int64) ([]Todo, error) {
 	return s.queryTodos(ctx, `t.case_id = ? AND t.for_client AND t.done_at IS NULL`, caseID)
+}
+
+func (s *Store) ListShareClientTodos(ctx context.Context, caseID int64) (open, recentlyDone []Todo, err error) {
+	now := s.Now().In(domain.Taipei)
+	shownFrom := time.Date(now.Year(), now.Month(), now.Day()-(clientTaskShownDays-1), 0, 0, 0, 0, domain.Taipei)
+	todos, err := s.queryTodos(ctx, `t.case_id = ? AND t.for_client AND (t.done_at IS NULL OR (t.client_done_by <> '' AND t.done_at >= ?))`,
+		caseID, formatTime(shownFrom))
+	open, recentlyDone = []Todo{}, []Todo{}
+	for _, todo := range todos {
+		if todo.DoneAt == nil {
+			open = append(open, todo)
+		} else {
+			recentlyDone = append(recentlyDone, todo)
+		}
+	}
+	return open, recentlyDone, err
 }
 
 func (input ClientTodoDoneInput) normalized() (ClientTodoDoneInput, error) {
@@ -196,6 +249,9 @@ func (input ClientTodoDoneInput) normalized() (ClientTodoDoneInput, error) {
 	}
 	if utf8.RuneCountInString(input.Reply) > maxClientTodoReplyRunes {
 		return input, fmt.Errorf("%w: reply is too long", ErrInvalid)
+	}
+	if len(input.PhotoIDs) > MaxClientTodoPhotos {
+		return input, fmt.Errorf("%w: too many client todo photos", ErrInvalid)
 	}
 	return input, nil
 }
@@ -225,6 +281,9 @@ func (s *Store) CompleteClientTodo(ctx context.Context, caseID, id int64, input 
 		}
 		if affected, _ := result.RowsAffected(); affected == 0 {
 			return fmt.Errorf("%w: todo is already done", ErrWrongState)
+		}
+		if err := attachUnclaimedClientPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerClientTodo, id); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})

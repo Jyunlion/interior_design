@@ -1,18 +1,22 @@
 import { useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
+import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ClientTodo } from '../../api/types.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 const maxClientTaskReplyLength = 200
+const maxClientTaskPhotos = 3
 
 type Props = UpdateProps & { todo: ClientTodo }
 
 function ClientTaskItem({ token, todo, onUpdated }: Props) {
   const [name, setName, rememberName] = useSignerName()
   const [reply, setReply] = useState('')
+  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const [photosPending, setPhotosPending] = useState(0)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -26,7 +30,7 @@ function ClientTaskItem({ token, todo, onUpdated }: Props) {
     setBusy(true)
     try {
       rememberName(name)
-      onUpdated(await api.completeClientTodo(token, todo.id ?? 0, { name: name.trim(), reply: reply.trim() }))
+      onUpdated(await api.completeClientTodo(token, todo.id ?? 0, { name: name.trim(), reply: reply.trim(), photoIds }))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -63,11 +67,21 @@ function ClientTaskItem({ token, todo, onUpdated }: Props) {
               onChange={(e) => setReply(e.target.value)}
             />
           </label>
+          <PhotoUploader
+            onPendingChange={setPhotosPending}
+            upload={(file) => api.uploadSharePhoto(token, file)}
+            srcFor={(id) => sharePhotoUrl(token, id)}
+            photoIds={photoIds}
+            onChange={(ids) => setPhotoIds(ids.slice(0, maxClientTaskPhotos))}
+            disabled={photoIds.length >= maxClientTaskPhotos}
+            addLabel="附照片（選填，最多 3 張）"
+            alt={`${todo.title} 的照片`}
+          />
           <div className="button-row button-row--split">
             <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => setOpen(false)}>
               取消
             </button>
-            <button type="submit" className="button button--primary button--small" disabled={busy}>
+            <button type="submit" className="button button--primary button--small" disabled={busy || photosPending > 0}>
               送出，我完成了
             </button>
           </div>

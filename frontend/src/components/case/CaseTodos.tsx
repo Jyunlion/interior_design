@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, errorMessage } from '../../api/client.ts'
+import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
@@ -91,6 +91,15 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
                   {todo.forClient && !todo.clientDoneBy && <span className="todo__client">給業主・進度連結「待您處理」</span>}
                   {todo.clientDoneBy && <span className="todo__client todo__client--done">{clientDoneLabel(todo)}</span>}
                   {todo.clientReply && <span className="todo__client">「{todo.clientReply}」</span>}
+                  {todo.clientPhotoIds.length > 0 && (
+                    <span className="photo-grid todo__photos">
+                      {todo.clientPhotoIds.map((id, index) => (
+                        <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+                          <img src={thumbUrl(photoUrl(id))} alt={`業主附的照片 ${index + 1}：${todo.title}`} loading="lazy" />
+                        </a>
+                      ))}
+                    </span>
+                  )}
                 </span>
               </label>
               {!todo.doneAt && todo.dueOn && <span className={`todo__due ${dueClass[dueState(todo.dueOn, today)]}`}>{dueLabel(todo.dueOn, today)}</span>}
