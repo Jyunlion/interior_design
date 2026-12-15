@@ -88,3 +88,5 @@ import type { CrewAgreedPayInput } from './types.ts'
 export const crewAgreedPayInput = only<CrewAgreedPayInput>({ agreedPay: true })
 import type { ClientTodoDoneInput } from './types.ts'
 export const clientTodoDoneInput = only<ClientTodoDoneInput>({ name: true, reply: true, photoIds: true })
+import type { TodoAckInput } from './types.ts'
+export const todoAckInput = only<TodoAckInput>({ note: true })
