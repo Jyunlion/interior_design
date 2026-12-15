@@ -1,0 +1,134 @@
+import type { ShareInstallments, ShareMoneyExpected, ShareMoneyLine } from '../api/types.ts'
+import { formatMoney } from './format.ts'
+import { remainingAfterReports, transferPendingText, transferReportedLabel } from './payments.ts'
+
+export function monthDay(isoDate: string): string {
+  const [, month, day] = isoDate.split('-').map(Number)
+  return `${month}/${day}`
+}
+
+export function fullDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return `${year}/${month}/${day}`
+}
+
+function monthPart(day: number): string {
+  if (day <= 10) {
+    return '上旬'
+  }
+  return day <= 20 ? '中旬' : '下旬'
+}
+
+export function expectedLabel(expected: ShareMoneyExpected | undefined, today: string): string {
+  if (!expected) {
+    return ''
+  }
+  if (expected.soon) {
+    return '近期請款'
+  }
+  if (expected.after === 'trade_start') {
+    return `${expected.trade ?? ''}進場後請款`
+  }
+  if (expected.after === 'trade_done') {
+    return `${expected.trade ?? ''}完工後請款`
+  }
+  if (expected.after === 'accepted') {
+    return '驗收後請款'
+  }
+  if (!expected.on) {
+    return ''
+  }
+  const [year, month, day] = expected.on.split('-').map(Number)
+  const [thisYear, thisMonth] = today.split('-').map(Number)
+  const needsYear = year !== thisYear && month >= thisMonth
+  return `預計${needsYear ? ` ${year} 年` : ''} ${month} 月${monthPart(day)}請款`
+}
+
+export type LineState = { badge: string; label: string; detail: string }
+
+function retentionDetail(line: ShareMoneyLine): string {
+  if (line.retentionDue) {
+    return '保固期滿，待設計師請款'
+  }
+  if (line.retentionDueOn) {
+    return `保固期滿 ${fullDate(line.retentionDueOn)} 後請款`
+  }
+  return '完工驗收後起算保固期'
+}
+
+function partialDetail(line: ShareMoneyLine): string {
+  const paid = line.paidAmount ?? 0
+  return `已付 ${formatMoney(paid)}・尚待付款 ${formatMoney(Math.max(line.amount - paid, 0))}・付款期限 ${monthDay(line.dueOn ?? '')}`
+}
+
+export function outstanding(line: ShareMoneyLine): number {
+  return Math.max(line.amount - (line.paidAmount ?? 0), 0)
+}
+
+export function stillDue(line: ShareMoneyLine): number {
+  return remainingAfterReports(outstanding(line), line.reportedAmount, line.transferReported)
+}
+
+export function transferReportedDetail(line: ShareMoneyLine): string {
+  const pending = transferPendingText(line.reportedAmount)
+  const remaining = stillDue(line)
+  return remaining > 0 ? `${pending}・尚差 ${formatMoney(remaining)}・付款期限 ${monthDay(line.dueOn ?? '')}` : pending
+}
+
+export function fullyReported(line: ShareMoneyLine): boolean {
+  return Boolean(line.transferReported) && line.status !== 'paid' && stillDue(line) <= 0
+}
+
+function reportedAmountDetail(line: ShareMoneyLine): string {
+  return line.reportedAmount ? `回報金額 ${formatMoney(line.reportedAmount)}` : ''
+}
+
+export function lineState(line: ShareMoneyLine, today: string): LineState {
+  if (fullyReported(line)) {
+    return { badge: 'received', label: transferReportedLabel, detail: reportedAmountDetail(line) }
+  }
+  const state = baseLineState(line, today)
+  return line.transferReported && line.status !== 'paid' ? { ...state, detail: transferReportedDetail(line) } : state
+}
+
+function baseLineState(line: ShareMoneyLine, today: string): LineState {
+  switch (line.status) {
+    case 'paid': {
+      const parts = []
+      if (line.paidAmount !== undefined && line.paidAmount !== line.amount) {
+        parts.push(`實收 ${formatMoney(line.paidAmount)}`)
+      }
+      if (line.waivedAmount) {
+        parts.push(`設計師折讓 ${formatMoney(line.waivedAmount)}`)
+      }
+      if (line.receiptNo) {
+        parts.push(`收據 ${line.receiptNo}`)
+      }
+      return { badge: 'paid', label: `已付 ${monthDay(line.paidOn ?? '')}`, detail: parts.join('・') }
+    }
+    case 'partial':
+      return { badge: 'partial', label: '已付部分', detail: partialDetail(line) }
+    case 'overdue':
+      return { badge: 'overdue', label: '已逾期', detail: line.paidAmount ? partialDetail(line) : `付款期限 ${monthDay(line.dueOn ?? '')}` }
+    case 'requested':
+      return { badge: 'requested', label: '待付款', detail: `付款期限 ${monthDay(line.dueOn ?? '')}` }
+    default:
+      return line.retention ? { badge: 'pending', label: '保留款', detail: retentionDetail(line) } : { badge: 'pending', label: '未請款', detail: expectedLabel(line.expected, today) }
+  }
+}
+
+export function installmentShares(lines: Pick<ShareMoneyLine, 'amount'>[]): string[] {
+  const total = lines.reduce((sum, line) => sum + line.amount, 0)
+  return lines.map((line) => (total > 0 ? `${Math.round((line.amount * 100) / total)}%` : ''))
+}
+
+export function installmentSummary(plan: ShareInstallments): string {
+  if (plan.planned) {
+    return `共 ${plan.lines.length} 期，合計 ${formatMoney(plan.lines.reduce((sum, line) => sum + line.amount, 0))}`
+  }
+  if (plan.current === undefined) {
+    return `已付 ${formatMoney(plan.paid)}、尚未付 ${formatMoney(plan.after)}`
+  }
+  const thisTime = plan.thisTime > 0 ? `、這次 ${formatMoney(plan.thisTime)}` : ''
+  return `已付 ${formatMoney(plan.paid)}${thisTime}、之後還有 ${formatMoney(plan.after)}`
+}

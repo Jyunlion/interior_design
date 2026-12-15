@@ -35,6 +35,26 @@ const requested: PaymentMilestone = {
 }
 
 describe('PaymentView', () => {
+  it('tells how much was paid, is due now and is left, then lists every period with this one marked', () => {
+    const installments = {
+      planned: false,
+      current: 1,
+      lines: [
+        { name: '第 1 期', amount: 300000, status: 'paid' as const, paidOn: '2026-12-01', paidAmount: 300000 },
+        { name: '第 2 期', amount: 400000, status: 'requested' as const, dueOn: '2026-12-18' },
+        { name: '第 3 期', amount: 300000, status: 'pending' as const },
+      ],
+      paid: 300000,
+      thisTime: 400000,
+      after: 300000,
+    }
+    render(<PaymentView payment={requested} caseInfo={caseInfo} installments={installments} />)
+    expect(screen.getByText('已付 NT$ 300,000、這次 NT$ 400,000、之後還有 NT$ 300,000')).toBeInTheDocument()
+    const schedule = screen.getByRole('region', { name: '付款分期' })
+    expect(schedule.querySelector('[aria-current="step"]')).toHaveTextContent('第 2 期本期待付款')
+    expect(schedule).toHaveTextContent('未請款')
+  })
+
   it('explains a transfer report the designer removed', () => {
     const dismissedReport = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '金額不符', dismissedAt: '2026-12-11T02:00:00Z' }
     render(<PaymentView payment={{ ...requested, dismissedReport }} caseInfo={caseInfo} />)
