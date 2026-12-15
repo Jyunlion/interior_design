@@ -37,7 +37,7 @@ const crews: Crew[] = [
   { name: '阿明', trade: '冷氣', phone: '0912-000-111', lastSeen: '2026-10-01' },
 ]
 
-const blank: CrewAssignmentInput = { trade: '', crewName: '', crewPhone: '', startsOn: '2026-12-20', endsOn: '', note: '' }
+const blank: CrewAssignmentInput = { trade: '', crewName: '', crewPhone: '', startsOn: '2026-12-20', endsOn: '', note: '', agreedPay: null }
 
 describe('crews', () => {
   it('prefers the crew of the typed trade', () => {
@@ -60,7 +60,7 @@ describe('crews', () => {
   })
 
   it('finds the same crew booked on overlapping days', () => {
-    const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null }
+    const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, agreedPay: null, claimedPay: 0 }
     const booked: CrewAssignment[] = [
       { ...base, id: 1, caseName: '林辦公室', crewName: '阿明', startsOn: '2026-12-11', endsOn: '2026-12-13' },
       { ...base, id: 2, caseName: '王宅', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-14' },

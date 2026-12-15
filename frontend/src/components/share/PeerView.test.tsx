@@ -38,7 +38,7 @@ const peer: PeerCase = {
   siteLogs: [{ id: 3, caseId: 7, logDate: '2026-12-05', summary: '水電配管完成', concealedWork: true, photoIds: [9], createdAt: '' }],
   selections: [],
   expenses: [
-    { id: 4, caseId: 7, advanceId: null, createdAt: '', spentOn: '2026-12-02', payee: '冠軍建材', trade: '泥作', amount: 380000, note: '', paid: true, paidOn: '', photoIds: [11], reimbursable: false },
+    { id: 4, caseId: 7, advanceId: null, createdAt: '', spentOn: '2026-12-02', payee: '冠軍建材', trade: '泥作', amount: 380000, note: '', paid: true, paidOn: '', photoIds: [11], reimbursable: false, expectedPayOn: '' },
   ],
   punchItems: [],
   schedule: [],

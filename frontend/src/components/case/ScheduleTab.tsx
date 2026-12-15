@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewWorkItem } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -17,7 +17,9 @@ import {
   rescheduleConflictNotice,
   unlistedCrews,
 } from '../../lib/crews.ts'
-import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
+import { designerPayLine } from '../../lib/crewPay.ts'
+import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
@@ -28,7 +30,7 @@ import UnfinishedWork from '../UnfinishedWork.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 
 function emptyInput(): CrewAssignmentInput {
-  return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '' }
+  return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '', agreedPay: null }
 }
 
 function ScheduleTab({ caseData }: { caseData: Case }) {
@@ -172,17 +174,23 @@ type FormProps = {
 function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
+  const [pay, setPay] = useState(initial?.agreedPay ? String(initial.agreedPay) : '')
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<CrewAssignmentInput>) => setInput((current) => ({ ...current, ...patch }))
   const conflicts = useBookingConflicts(input, editingId)
+  const agreedPay = agreedPayOf(pay)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (agreedPay === undefined) {
+      return
+    }
     setBusy(true)
-    const saved = await onSubmit(input)
+    const saved = await onSubmit({ ...input, agreedPay })
     setBusy(false)
     if (saved && !onCancel) {
       setInput({ ...emptyInput(), startsOn: input.startsOn })
+      setPay('')
     }
   }
 
@@ -264,6 +272,12 @@ function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSu
         <input className="input" type="tel" value={input.crewPhone} onChange={(e) => set({ crewPhone: e.target.value })} />
       </label>
       <label className="field">
+        <span>議定工錢（選填，NT$）</span>
+        <input className="input" inputMode="numeric" placeholder="例：65000" value={pay} onChange={(e) => setPay(e.target.value)} />
+        <span className="hint">只有這位師傅的進場連結看得到，請款時會顯示還可請多少；業主看不到。</span>
+      </label>
+      <ErrorText message={agreedPay === undefined ? '議定工錢請填大於 0 的整數，或留空' : ''} />
+      <label className="field">
         <span>備註（會一起傳給師傅）</span>
         <input className="input" placeholder="例：先拆舊磁磚、停車在後巷" value={input.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
@@ -278,12 +292,28 @@ function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSu
             取消
           </button>
         )}
-        <button type="submit" className="button button--primary" disabled={busy || !input.trade.trim() || !input.startsOn}>
+        <button type="submit" className="button button--primary" disabled={busy || agreedPay === undefined || !input.trade.trim() || !input.startsOn}>
           {submitLabel}
         </button>
       </div>
     </form>
   )
+}
+
+function agreedPayOf(text: string): number | null | undefined {
+  if (!text.trim()) {
+    return null
+  }
+  const amount = parseMoney(text)
+  return amount !== null && amount > 0 && amount <= maxClaimAmount ? amount : undefined
+}
+
+function AgreedPay({ assignment }: { assignment: CrewAssignment }) {
+  if (!assignment.agreedPay) {
+    return null
+  }
+  const line = designerPayLine(assignment.agreedPay, assignment.claimedPay)
+  return <p className={line.over ? 'notice notice--warning' : 'muted'}>{line.text}</p>
 }
 
 type HintProps = {
@@ -375,6 +405,7 @@ type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: s
 function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
+  const [linkWork, setLinkWork] = useState<CrewWorkItem[]>([])
   const [reply, setReply] = useState<RescheduleReply | null>(null)
   const status = crewStatus(assignment, findOpen, past)
 
@@ -410,6 +441,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
+      <AgreedPay assignment={assignment} />
       {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} onResolved={setReply} />}
       {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
       <UnfinishedWork
@@ -432,7 +464,10 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
           <button
             type="button"
             className="button button--line button--small"
-            onClick={() => run(() => api.crewAssignmentLink(assignment.id).then((link) => setLinkToken(link.token)))}
+            onClick={() => run(() => api.crewAssignmentLink(assignment.id).then((link) => {
+                setLinkWork(link.work.items)
+                setLinkToken(link.token)
+              }))}
           >
             傳給師傅
           </button>
@@ -466,7 +501,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
           token={linkToken}
           title="連結已產生，傳給師傅"
           previewLabel="預覽師傅畫面"
-          message={crewMessage(assignment, shareUrl(linkToken))}
+          message={crewMessage(assignment, shareUrl(linkToken), linkWork)}
         />
       )}
     </li>

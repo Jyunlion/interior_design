@@ -122,6 +122,20 @@ type shareCrew struct {
 	PunchItems  []sharePunchItem             `json:"punchItems"`
 	Requests    []shareCrewRequest           `json:"requests"`
 	Claims      []shareCrewClaim             `json:"claims"`
+	Statement   string                       `json:"statementLink,omitempty"`
+	Pay         *shareCrewPay                `json:"pay"`
+}
+
+type shareCrewPay struct {
+	Agreed  int64 `json:"agreed"`
+	Claimed int64 `json:"claimed"`
+}
+
+func crewPay(assignment store.CrewAssignment) *shareCrewPay {
+	if assignment.AgreedPay == nil {
+		return nil
+	}
+	return &shareCrewPay{Agreed: *assignment.AgreedPay, Claimed: assignment.ClaimedPay}
 }
 
 type shareContract struct {
@@ -355,12 +369,16 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	statement, err := a.store.CrewStatementTokenForAssignment(ctx, assignment.ID)
+	if err != nil {
+		return nil, err
+	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
-		Requests: requests, Claims: claims,
+		Requests: requests, Claims: claims, Statement: statement, Pay: crewPay(assignment),
 	}, nil
 }
 

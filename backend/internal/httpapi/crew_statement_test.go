@@ -117,7 +117,7 @@ func TestCrewStatementLinkShowsOnlyThisCrewsPayments(t *testing.T) {
 	if err := json.Unmarshal(view.Statement, &entryKeys); err != nil {
 		t.Fatal(err)
 	}
-	if keys := fmt.Sprint(jsonKeys(t, entryKeys.Cases[0].Entries[0])); keys != "[amount claimedOn note paid paidOn spentOn trade]" {
+	if keys := fmt.Sprint(jsonKeys(t, entryKeys.Cases[0].Entries[0])); keys != "[amount claimedOn expectedPayOn note paid paidOn spentOn trade]" {
 		t.Fatalf("entry keys = %s", keys)
 	}
 	if keys := fmt.Sprint(jsonKeys(t, json.RawMessage(mustMarshal(t, first)))); keys != "[caseName entries paid unpaid]" {

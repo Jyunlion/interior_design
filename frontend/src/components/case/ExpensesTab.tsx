@@ -3,10 +3,11 @@ import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, budgetByTrade, caseMargins, costExpenses, estimatedCost, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
+import { advanceTotals, budgetByTrade, caseMargins, costExpenses, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import CaseMarginRows from '../CaseMarginRows.tsx'
 import ErrorText from '../ErrorText.tsx'
+import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
 import Money from '../Money.tsx'
 import PaidOnField from '../PaidOnField.tsx'
 import PayeeMatchHint from '../PayeeMatchHint.tsx'
@@ -233,7 +234,7 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
   )
 }
 
-const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, paidOn: todayInTaipei(), photoIds: [], reimbursable: false })
+const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, paidOn: todayInTaipei(), photoIds: [], reimbursable: false, expectedPayOn: '' })
 
 export type PayeeChoices = {
   options: PayeeOption[]
@@ -324,9 +325,10 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         </p>
       )}
       <label className="checkbox">
-        <input type="checkbox" checked={!input.paid} onChange={(e) => set(e.target.checked ? { paid: false, paidOn: '' } : { paid: true, paidOn: todayInTaipei() })} />
+        <input type="checkbox" checked={!input.paid} onChange={(e) => set(e.target.checked ? { paid: false, paidOn: '' } : { paid: true, paidOn: todayInTaipei(), expectedPayOn: '' })} />
         還沒付（師傅請款了但還沒匯，記成應付）
       </label>
+      {!input.paid && <ExpectedPayOnField value={input.expectedPayOn} spentOn={input.spentOn} onChange={(expectedPayOn) => set({ expectedPayOn })} />}
       {input.paid && (
         <label className="field">
           <span>付款日</span>
@@ -335,11 +337,12 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         </label>
       )}
       <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />
+      <ErrorText message={input.paid ? '' : expectedPayOnError(input.expectedPayOn, input.spentOn)} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消
         </button>
-        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || validAmount === null || !input.payee.trim() || !input.spentOn}>
+        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || validAmount === null || !input.payee.trim() || !input.spentOn || (!input.paid && expectedPayOnError(input.expectedPayOn, input.spentOn) !== '')}>
           {submitLabel}
         </button>
       </div>
@@ -403,6 +406,7 @@ function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expens
       <span className="muted">
         {formatDate(expense.spentOn)}
         {expense.paid && expense.paidOn && expense.paidOn !== expense.spentOn && `，${formatDate(expense.paidOn)} 付款`}
+        {!expense.paid && expense.expectedPayOn && `，預計 ${formatDate(expense.expectedPayOn)} 付款`}
         {expense.note && `，${expense.note}`}
       </span>
       {expense.photoIds.length > 0 && (

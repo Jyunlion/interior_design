@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewWorkItem } from '../api/types.ts'
-import { cancelledQuoteItems, crewChecklist } from './crewWork.ts'
+import { cancelledQuoteItems, crewChecklist, crewWorkLine, crewWorkProgress } from './crewWork.ts'
 
 function workItem(fields: Partial<CrewWorkItem>): CrewWorkItem {
   return { key: '', name: '', brandModel: '', unit: '處', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '', ...fields }
@@ -29,3 +29,26 @@ describe('crewChecklist', () => {
     expect(crewChecklist(items).map((item) => item.key)).toEqual(['quote:2', 'change:3'])
   })
 })
+
+describe('crewWorkProgress', () => {
+  it('splits work into done and reported unfinished items', () => {
+    const progress = crewWorkProgress(items, ['change:3', 'quote:1'])
+    expect([...progress.done]).toEqual(['quote:2'])
+    expect([...progress.unfinished]).toEqual(['change:3'])
+    expect(progress.label).toBe('1 項完成・1 項還沒完成')
+    expect(crewWorkProgress(items, []).label).toBe('2 項都完成')
+  })
+})
+
+describe('crewWorkLine', () => {
+  it('lists the work to do with quantities and no money', () => {
+    expect(crewWorkLine(items)).toBe('施工項目：廚房冷熱水出口 4處、主浴淨水器出水 1處')
+    expect(crewWorkLine([])).toBe('')
+  })
+
+  it('caps long lists at eight items', () => {
+    const many = Array.from({ length: 11 }, (_, index) => workItem({ key: `quote:${index}`, name: `項目${index + 1}`, unit: '式' }))
+    expect(crewWorkLine(many)).toBe('施工項目：項目1 1式、項目2 1式、項目3 1式、項目4 1式、項目5 1式、項目6 1式、項目7 1式、項目8 1式 等 11 項')
+  })
+})
+

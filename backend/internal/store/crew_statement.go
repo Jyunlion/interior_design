@@ -16,7 +16,8 @@ type CrewStatementEntry struct {
 	Paid    bool   `json:"paid"`
 	PaidOn  string `json:"paidOn"`
 
-	ClaimedOn string `json:"claimedOn"`
+	ClaimedOn     string `json:"claimedOn"`
+	ExpectedPayOn string `json:"expectedPayOn"`
 }
 
 type CrewStatementCase struct {
@@ -108,7 +109,7 @@ func (s *Store) CrewStatementByToken(ctx context.Context, token string) (CrewSta
 
 func (s *Store) crewStatementCases(ctx context.Context, contactID int64) ([]CrewStatementCase, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT e.case_id, c.name, e.spent_on, e.trade, e.note, e.amount, e.paid, COALESCE(e.paid_on, ''), COALESCE(cl.created_at, '')
+		`SELECT e.case_id, c.name, e.spent_on, e.trade, e.note, e.amount, e.paid, COALESCE(e.paid_on, ''), COALESCE(cl.created_at, ''), COALESCE(e.expected_pay_on, '')
 		 FROM crew_contacts k JOIN case_expenses e ON `+crewPayeeMatch+` JOIN cases c ON c.id = e.case_id
 		 LEFT JOIN crew_claims cl ON cl.expense_id = e.id
 		 WHERE k.id = ?
@@ -125,12 +126,14 @@ func (s *Store) crewStatementCases(ctx context.Context, contactID int64) ([]Crew
 		var entry CrewStatementEntry
 		var paid int
 		var claimedAt string
-		if err := rows.Scan(&caseID, &caseName, &entry.SpentOn, &entry.Trade, &entry.Note, &entry.Amount, &paid, &entry.PaidOn, &claimedAt); err != nil {
+		if err := rows.Scan(&caseID, &caseName, &entry.SpentOn, &entry.Trade, &entry.Note, &entry.Amount, &paid, &entry.PaidOn, &claimedAt, &entry.ExpectedPayOn); err != nil {
 			return nil, fmt.Errorf("scan crew statement: %w", err)
 		}
 		entry.Paid = paid == 1
 		entry.ClaimedOn = claimDate(claimedAt)
-		if !entry.Paid {
+		if entry.Paid {
+			entry.ExpectedPayOn = ""
+		} else {
 			entry.PaidOn = ""
 		}
 		if caseID != lastCaseID {
@@ -187,4 +190,29 @@ func (s *Store) crewStatementClaims(ctx context.Context, contactID int64) ([]Cre
 		return nil, fmt.Errorf("iterate crew statement claims: %w", err)
 	}
 	return claims, nil
+}
+
+func (s *Store) CrewStatementTokenForAssignment(ctx context.Context, assignmentID int64) (string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT k.statement_token FROM crew_assignments a JOIN crew_contacts k ON `+crewContactMatch+`
+		 WHERE a.id = ? LIMIT 2`, assignmentID)
+	if err != nil {
+		return "", fmt.Errorf("find crew statement token: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	tokens := []sql.NullString{}
+	for rows.Next() {
+		var token sql.NullString
+		if err := rows.Scan(&token); err != nil {
+			return "", fmt.Errorf("scan crew statement token: %w", err)
+		}
+		tokens = append(tokens, token)
+	}
+	if err := rows.Err(); err != nil {
+		return "", fmt.Errorf("iterate crew statement tokens: %w", err)
+	}
+	if len(tokens) != 1 {
+		return "", nil
+	}
+	return tokens[0].String, nil
 }

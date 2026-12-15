@@ -146,7 +146,11 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
-	overview.Unbilled, err = s.unbilledTotal(ctx)
+	active, err := s.ListCases(ctx, false)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Unbilled, err = s.unbilledTotal(ctx, active)
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
@@ -162,7 +166,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if overview.RecentlyPaid, err = s.listRecentlyPaid(ctx, now, nil); err != nil {
 		return ReceivablesOverview{}, err
 	}
-	overview.Margins, err = s.caseMargins(ctx)
+	overview.Margins, err = s.caseMargins(ctx, active)
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
@@ -366,11 +370,7 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 	return payables, nil
 }
 
-func (s *Store) caseMargins(ctx context.Context) ([]CaseMargin, error) {
-	cases, err := s.ListCases(ctx, false)
-	if err != nil {
-		return nil, err
-	}
+func (s *Store) caseMargins(ctx context.Context, cases []CaseWithSummary) ([]CaseMargin, error) {
 	costs, err := s.estimatedCostByCase(ctx)
 	if err != nil {
 		return nil, err
@@ -399,11 +399,7 @@ func (s *Store) estimatedCostByCase(ctx context.Context) (map[int64]int64, error
 	return costs, nil
 }
 
-func (s *Store) unbilledTotal(ctx context.Context) (int64, error) {
-	cases, err := s.ListCases(ctx, false)
-	if err != nil {
-		return 0, err
-	}
+func (s *Store) unbilledTotal(ctx context.Context, cases []CaseWithSummary) (int64, error) {
 	billed, err := s.billedByCase(ctx)
 	if err != nil {
 		return 0, err

@@ -580,6 +580,13 @@ export type ShareCrew = {
   punchItems?: SharePunchItem[]
   requests?: ShareCrewRequest[]
   claims?: ShareCrewClaim[]
+  statementLink?: string
+  pay?: ShareCrewPay | null
+}
+
+export type ShareCrewPay = {
+  agreed: number
+  claimed: number
 }
 
 export type CrewWork = {
@@ -729,6 +736,7 @@ export type CrewAssignmentInput = {
   startsOn: string
   endsOn: string
   note: string
+  agreedPay: number | null
 }
 
 export type Crew = {
@@ -815,6 +823,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   unfinished: CrewUnfinishedItem[]
   photoIds: number[]
   reschedule: CrewRescheduleRequest | null
+  claimedPay: number
 }
 
 export type NextTradeNotice = {
@@ -953,6 +962,7 @@ export type ExpenseInput = {
   paidOn: string
   photoIds: number[]
   reimbursable: boolean
+  expectedPayOn: string
 }
 
 export type Expense = ExpenseInput & {
@@ -1317,6 +1327,7 @@ export type CrewStatementEntry = {
   paid: boolean
   paidOn: string
   claimedOn: string
+  expectedPayOn: string
 }
 
 export type CrewStatementCase = {
@@ -1565,6 +1576,7 @@ export type CrewClaimRecordInput = {
   note: string
   paid: boolean
   paidOn: string
+  expectedPayOn: string
 }
 
 export type CrewClaimReturnInput = {

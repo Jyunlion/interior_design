@@ -807,6 +807,8 @@ ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
 ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS remind_count INTEGER NOT NULL DEFAULT 0;
 UPDATE quotes SET remind_count = 1 WHERE last_reminded_at IS NOT NULL AND remind_count = 0;
 UPDATE client_intakes SET remind_count = 1 WHERE last_reminded_at IS NOT NULL AND remind_count = 0;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS agreed_pay BIGINT;
+ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS expected_pay_on TEXT;
 ALTER TABLE meeting_notes ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
 ALTER TABLE meeting_notes ADD COLUMN IF NOT EXISTS remind_count INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS selections_reminded_at TEXT;

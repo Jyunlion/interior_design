@@ -334,5 +334,41 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(screen.getByRole('region', { name: '完工回報' })).toHaveTextContent('完工回報：1 項未完成廚房加迴路'))
     expect(posted).toEqual([{ url: '/api/schedule/4/unfinished/resolve', body: { itemKeys: ['quote:3:1'] } }])
   })
-})
 
+  it('saves the agreed pay and shows it against what the crew claimed', async () => {
+    const posted: unknown[] = []
+    const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-10', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
+    const schedule = [
+      { ...base, agreedPay: 65000, claimedPay: 30000 },
+      { ...base, id: 5, trade: '木作', agreedPay: 50000, claimedPay: 52000 },
+      { ...base, id: 6, trade: '油漆', agreedPay: null, claimedPay: 8000 },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({}, 201))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? schedule : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('議定工錢 NT$ 65,000・師傅已請 NT$ 30,000・還可請 NT$ 35,000')).toBeInTheDocument()
+    expect(screen.getByText(/超過 NT\$ 2,000/)).toHaveClass('notice--warning')
+    expect(screen.getAllByText(/議定工錢 NT/)).toHaveLength(2)
+
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '泥作' } })
+    const pay = screen.getByLabelText(/^議定工錢/)
+    fireEvent.change(pay, { target: { value: '-5' } })
+    expect(screen.getByRole('button', { name: '加入排程' })).toBeDisabled()
+    fireEvent.change(pay, { target: { value: '65,000' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ trade: '泥作', agreedPay: 65000 })
+  })
+})

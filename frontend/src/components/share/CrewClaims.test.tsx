@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareCrewClaim, ShareView } from '../../api/types.ts'
-import CrewClaims from './CrewClaims.tsx'
+import CrewClaims, { ReturnedClaimsNotice } from './CrewClaims.tsx'
 
 const crew: ShareCrew = {
   trade: '水電',
@@ -52,7 +52,9 @@ describe('CrewClaims', () => {
       { ...claim, id: 4, amount: 1200, status: 'recorded' },
     ]
     render(<CrewClaims token="abc" crew={{ ...crew, claims }} onUpdated={() => {}} />)
-    expect(screen.getByText('1 筆待核對')).toBeInTheDocument()
+    const meta = screen.getByText('1 筆被退回，請看原因・1 筆待核對・已記帳 1 筆・已付款 1 筆')
+    expect(meta).toHaveClass('share-fold__meta--danger')
+    expect(screen.getByRole('group')).toHaveAttribute('open')
     expect(screen.getByText('NT$ 36,000')).toBeInTheDocument()
     expect(screen.getByText('待核對')).toBeInTheDocument()
     expect(screen.getByText('退回')).toBeInTheDocument()
@@ -113,6 +115,7 @@ describe('CrewClaims', () => {
     expect(within(form).getByLabelText('這次要請多少（NT$）')).toHaveValue('36000')
     expect(within(form).getByLabelText('明細')).toHaveValue('全室配管第一期')
     expect(within(form).getByAltText('請款單據')).toBeInTheDocument()
+    expect(within(form).getByText('金額改了的話，記得換成新的單據照片')).toBeInTheDocument()
     fireEvent.change(within(form).getByLabelText('這次要請多少（NT$）'), { target: { value: '33000' } })
     fireEvent.click(within(form).getByRole('button', { name: '送給設計師核對' }))
 
@@ -123,5 +126,57 @@ describe('CrewClaims', () => {
     expect(screen.queryByRole('button', { name: '修改後重送' })).not.toBeInTheDocument()
     expect(screen.getByText('已重送')).toBeInTheDocument()
     expect(screen.getByText(/修改後重送$/)).toBeInTheDocument()
+  })
+
+  it('keeps the fold closed and the header calm when nothing was returned', () => {
+    const claims: ShareCrewClaim[] = [{ ...claim, status: 'paid' }, { ...claim, id: 2, status: 'returned', returnReason: '舊的', resubmitted: true }]
+    render(<CrewClaims token="abc" crew={{ ...crew, claims }} onUpdated={() => {}} />)
+    const meta = screen.getByText('已付款 1 筆')
+    expect(meta).not.toHaveClass('share-fold__meta--danger')
+    expect(screen.getByRole('group')).not.toHaveAttribute('open')
+  })
+
+  it('surfaces open returned claims with their reasons near the top', () => {
+    const claims: ShareCrewClaim[] = [
+      { ...claim, id: 2, amount: 800, status: 'returned', returnReason: '材料已含在第一期' },
+      { ...claim, id: 3, status: 'returned', returnReason: '已處理', resubmitted: true },
+      claim,
+    ]
+    render(<ReturnedClaimsNotice claims={claims} />)
+    const notice = screen.getByRole('region', { name: '請款被退回' })
+    expect(notice).toHaveTextContent('請款被退回 1 筆，請看原因')
+    expect(notice).toHaveTextContent('NT$ 800：材料已含在第一期')
+    expect(notice).not.toHaveTextContent('已處理')
+    expect(within(notice).getByRole('link', { name: '到下面「請款」修改後重送' })).toHaveAttribute('href', '#crew-claims-title')
+  })
+
+  it('shows no notice without open returned claims', () => {
+    const { container } = render(<ReturnedClaimsNotice claims={[claim]} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('links to the crew statement when the designer has shared one', () => {
+    const { rerender } = render(<CrewClaims token="abc" crew={crew} onUpdated={() => {}} />)
+    expect(screen.queryByRole('link', { name: /對帳單/ })).toBeNull()
+    rerender(<CrewClaims token="abc" crew={{ ...crew, statementLink: 'stmt' }} onUpdated={() => {}} />)
+    expect(screen.getByRole('link', { name: '看我的對帳單（各案已付、未付合計）' })).toHaveAttribute('href', '/s/stmt')
+  })
+})
+
+describe('CrewClaims agreed pay', () => {
+  it('shows what is left of the agreed pay and warns without blocking a bigger claim', () => {
+    render(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 30000 }, claims: [] }} onUpdated={() => {}} />)
+    expect(screen.getByText('議定 NT$ 65,000、已請 NT$ 30,000、還可請 NT$ 35,000')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
+    fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '35000' } })
+    expect(screen.queryByText(/比還可請的/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '40000' } })
+    expect(screen.getByText(/這筆比還可請的 NT\$ 35,000 多/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '送給設計師核對' })).toBeEnabled()
+  })
+
+  it('shows no pay line when the designer set no agreed pay', () => {
+    render(<CrewClaims token="abc" crew={{ ...crew, pay: null, claims: [] }} onUpdated={() => {}} />)
+    expect(screen.queryByText(/議定/)).not.toBeInTheDocument()
   })
 })
