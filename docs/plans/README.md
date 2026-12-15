@@ -74,3 +74,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-claims-statement](2026-12-15-crew-claims-statement.md) | 師傅請款併入通訊錄與對帳單（來自請款的款項、核對中與退回），記成支出時可直接標已付款 | 自主開發 #225 |
 | [invoice-not-needed](2026-12-15-invoice-not-needed.md) | 收款可標「不用開發票」，月報顯示當月未開發票合計，記帳 CSV 加「發票狀態」欄 | 自主開發 #226 |
 | [quote-expiry-reminder](2026-12-15-quote-expiry-reminder.md) | 報價 3 天內到期提醒（案件卡、等業主處理）、一鍵延長 30 天、工作室設定報價有效天數 | 自主開發 #227 |
+| [date-bomb-sweep](2026-12-15-date-bomb-sweep.md) | 時鐘往後推 30／90／400 天掃描前後端與端對端測試的日期炸彈（本輪 0 個）；新增師傅改期端對端測試 | 自主開發 #228 |
