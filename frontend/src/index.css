@@ -3844,6 +3844,54 @@ html {
   background: var(--tape-soft);
 }
 
+.quote-diff {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.quote-diff__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 48px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.quote-diff__delta {
+  margin-left: auto;
+  color: var(--primary);
+}
+
+.quote-diff__body {
+  padding: 0 12px 12px;
+}
+
+.quote-diff__heading {
+  margin: 0 0 4px;
+  font-size: 0.9375rem;
+}
+
+.quote-diff__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quote-diff__list li {
+  display: grid;
+  gap: 2px;
+}
+
+.quote-diff__total {
+  margin: 0;
+  font-weight: 600;
+}
+
 .crew-row__done {
   align-self: flex-start;
 }
