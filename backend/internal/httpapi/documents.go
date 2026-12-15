@@ -3,7 +3,6 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -151,8 +150,6 @@ func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document sto
 		return
 	}
 	name := fmt.Sprintf("%s-v%d%s", document.Title, document.Version, store.DocumentExtension(document.ContentType))
-	header := w.Header()
-	header.Del("Content-Security-Policy")
-	header.Set("Content-Disposition", "inline; filename*=UTF-8''"+url.PathEscape(name))
-	writePhoto(w, reader, size, document.ContentType)
+	w.Header().Del("Content-Security-Policy")
+	writePhoto(w, reader, size, document.ContentType, name)
 }

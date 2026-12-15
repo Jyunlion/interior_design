@@ -5,6 +5,7 @@ import type { LineDay, LineImportResult, LineMessage } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import type { ChangeOrderDraft, SiteLogDraft } from '../lib/drafts.ts'
+import { decodeLineChatFile, lineChatTooLarge, maxLineChatFileBytes } from '../lib/lineChatFile.ts'
 
 const sections = [
   { key: 'progress', label: '進度' },
@@ -46,8 +47,13 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
     if (!file) {
       return
     }
+    if (file.size > maxLineChatFileBytes) {
+      setError(lineChatTooLarge)
+      return
+    }
+    setError('')
+    setText(decodeLineChatFile(new Uint8Array(await file.arrayBuffer())))
     setFileName(file.name)
-    setText(await file.text())
   }
 
   async function handleSubmit(event: FormEvent) {
