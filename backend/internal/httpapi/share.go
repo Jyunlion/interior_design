@@ -447,6 +447,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	summary.OpenClientRequests = 0
 	summary.OpenCrewRequests = 0
 	summary.PendingCrewClaims = 0
+	summary.OverdueCrewReports = 0
 	summary.AppointmentRequests = 0
 	summary.BillingReady = 0
 	summary.DepositsOutstanding = 0

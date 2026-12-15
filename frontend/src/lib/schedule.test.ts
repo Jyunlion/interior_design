@@ -49,6 +49,13 @@ describe('schedule helpers', () => {
     expect(crewMessage(assignment, 'https://example.test/s/abc')).toContain('備註：管線重拉\n施工圖和確認進場：https://example.test/s/abc\n有問題')
   })
 
+  it('adds the agreed pay line only when asked and the schedule has one', () => {
+    const paid = { ...assignment, agreedPay: 65000 }
+    expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000（已講好）\n施工圖和確認進場：https://example.test/s/abc')
+    expect(crewMessage(paid, 'https://example.test/s/abc')).not.toContain('工錢')
+    expect(crewMessage({ ...assignment, agreedPay: null }, undefined, [], true)).not.toContain('工錢')
+  })
+
   it('lists the crew work items right after the address', () => {
     const work = [
       { key: 'quote:1:0', name: '浴室給排水管更新', brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '' },

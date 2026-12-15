@@ -90,6 +90,7 @@ describe('caseCardPath', () => {
       openPunchItems: 1,
       pendingSelections: 1,
       overdueTodos: 1,
+      overdueCrewReports: 1,
     }
     const order: [keyof Case['summary'], string][] = [
       ['paymentOverdueDays', 'payments'],
@@ -104,6 +105,7 @@ describe('caseCardPath', () => {
       ['pendingChangeTotal', 'changes'],
       ['openPunchItems', 'punch'],
       ['pendingSelections', 'selections'],
+      ['overdueCrewReports', 'schedule'],
     ]
     let remaining = { ...everything }
     for (const [flag, tab] of order) {
@@ -212,6 +214,13 @@ describe('caseFlags', () => {
     const c: Case = { ...base, summary: { ...base.summary, openCrewRequests: 3 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['師傅要的東西 3 項'])
     expect(needsAttention(c)).toBe(true)
+  })
+
+  it('notes linked crews who passed their end date without a done report, without making the case urgent', () => {
+    const c: Case = { ...base, summary: { ...base.summary, overdueCrewReports: 2 } }
+    expect(caseFlags(c)).toEqual([{ label: '師傅沒回報完工 2 組', tone: 'info' }])
+    expect(needsAttention(c)).toBe(false)
+    expect(caseCardPath(c)).toBe('/cases/1?tab=schedule')
   })
 
   it('flags clients asking to move an onsite appointment', () => {
