@@ -1,5 +1,6 @@
-import type { CrewLastPay, ShareCrewPay } from '../api/types.ts'
+import type { CrewAssignment, CrewLastPay, ShareCrewPay } from '../api/types.ts'
 import { formatMoney } from './format.ts'
+import { crewGreeting } from './greeting.ts'
 
 export function crewPayRemaining(pay: ShareCrewPay): number {
   return Math.max(0, pay.agreed - pay.claimed)
@@ -52,4 +53,12 @@ export function applyLastPay(field: PayField, hint: LastPayHint | null): PayFiel
   }
   const prefill = hint?.prefill ?? null
   return prefill === null ? { text: '', auto: false } : { text: String(prefill), auto: true }
+}
+
+export type AgreedPayCrew = Pick<CrewAssignment, 'caseName' | 'trade' | 'crewName' | 'startsOn' | 'endsOn'>
+
+export function agreedPayMessage(crew: AgreedPayCrew, amount: number, link = ''): string {
+  const days = crew.startsOn === crew.endsOn ? monthDay(crew.startsOn) : `${monthDay(crew.startsOn)}–${monthDay(crew.endsOn)}`
+  const text = `${crewGreeting(crew.crewName, '師傅您好')}，${crew.caseName} ${crew.trade.trim()} ${days} 工錢講好 ${formatMoney(amount)}，有問題再跟我說`
+  return link ? `${text}\n${link}` : text
 }
