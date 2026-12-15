@@ -8,6 +8,7 @@ import { revealField } from '../lib/reveal.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
+import ItemNameField from './ItemNameField.tsx'
 import MeasurementPicker from './MeasurementPicker.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
 import ErrorText from './ErrorText.tsx'
@@ -79,6 +80,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   const [openKey, setOpenKey] = useState<string | null>(() => (restored ? null : (items.find((item) => !item.name.trim())?.key ?? null)))
   const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
   const [units, setUnits] = useState<string[]>(() => quickUnits([]))
+  const [catalog, setCatalog] = useState<CatalogItem[]>([])
   const [inherited, setInherited] = useState<{ key: string; trade: string } | null>(null)
   const catalogRequested = useRef(false)
   const revealOpen = useRef(false)
@@ -101,6 +103,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       .then((catalog) => {
         if (Array.isArray(catalog)) {
           setUnits(quickUnits(catalog))
+          setCatalog(catalog)
         }
       })
       .catch(() => undefined)
@@ -236,6 +239,12 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     openItem(added.key)
   }
 
+  function fillFromCatalog(item: DraftItem, picked: CatalogItem) {
+    const { trade, name, unit, quantity, unitPrice, brandModel, unitCost } = fromCatalog(picked, areaPing)
+    const keepQuantity = item.quantity.trim() !== '' && item.quantity.trim() !== '1'
+    update(item.key, { trade: trade.trim() ? trade : item.trade, name, unit, unitPrice, brandModel, unitCost, quantity: keepQuantity ? item.quantity : quantity })
+  }
+
   function addBundle(bundle: QuoteBundle, expanded: QuoteBundleItems) {
     onChange(appendReplacingBlanks(items, toDraftItems(expanded.items)))
     openItem(null)
@@ -336,17 +345,16 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                 {open && (
                   <fieldset className="item-row__form">
                     <legend className="visually-hidden">第 {index + 1} 項</legend>
-                    <label className="field">
-                      <span>項目名稱</span>
-                      <input
-                        ref={bindField('name')}
-                        className="input"
-                        value={item.name}
-                        placeholder="例：客廳造型天花板"
-                        {...errorProps(item, 'name')}
-                        onChange={(e) => update(item.key, { name: e.target.value })}
-                      />
-                    </label>
+                    <ItemNameField
+                      itemKey={item.key}
+                      value={item.name}
+                      trade={item.trade}
+                      catalog={catalog}
+                      inputRef={bindField('name')}
+                      errorProps={errorProps(item, 'name')}
+                      onChange={(name) => update(item.key, { name })}
+                      onPick={(picked) => fillFromCatalog(item, picked)}
+                    />
                     {fieldErrorText(item, 'name')}
                     {tradeField(item)}
                     <div className="grid-2">
