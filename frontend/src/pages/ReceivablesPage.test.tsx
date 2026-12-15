@@ -86,8 +86,12 @@ describe('ReceivablesPage', () => {
     )
 
     const accepted = await screen.findByRole('link', { name: /王宅.*實際毛利（25%）/ })
+    expect(accepted).toHaveAttribute('href', '/cases/1?tab=expenses#cost-variance')
+    expect(within(accepted).getByText('看各工種預估成本對照')).toBeInTheDocument()
     expect(within(accepted).getByText(/預估毛利（30%）/)).not.toHaveClass('margin-current--pending')
     const uncosted = screen.getByRole('link', { name: /林宅/ })
+    expect(uncosted).toHaveAttribute('href', '/cases/2?tab=expenses')
+    expect(within(uncosted).queryByText('看各工種預估成本對照')).toBeNull()
     expect(within(uncosted).getByText('預估毛利：報價沒填成本')).toBeInTheDocument()
     expect(within(uncosted).getByText(/目前・支出還沒記完（80%）/)).toHaveClass('margin-current--pending')
   })

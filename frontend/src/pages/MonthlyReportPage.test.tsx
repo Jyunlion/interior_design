@@ -117,6 +117,9 @@ describe('MonthlyReportPage', () => {
     ])
     expect(within(rows[1]).getAllByRole('cell')[3]).toHaveClass('text-danger')
     expect(within(rows[2]).getAllByRole('cell')[3]).not.toHaveClass('text-danger')
+    const download = within(section).getByRole('link', { name: '下載驗收案件毛利 CSV' })
+    expect(download).toHaveAttribute('href', '/api/reports/accepted-margins.csv?month=2026-11')
+    expect(download).toHaveClass('no-print')
   })
 
   it('leaves the estimated total blank when an accepted case has no costs, and says when none were accepted', async () => {
@@ -137,7 +140,9 @@ describe('MonthlyReportPage', () => {
 
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } }))))
     renderPage('/money/report?month=2026-11')
-    expect(within(await screen.findByRole('region', { name: '本月驗收案件毛利' })).getByText('本月沒有驗收的案件。')).toBeInTheDocument()
+    const empty = await screen.findByRole('region', { name: '本月驗收案件毛利' })
+    expect(within(empty).getByText('本月沒有驗收的案件。')).toBeInTheDocument()
+    expect(within(empty).queryByRole('link', { name: '下載驗收案件毛利 CSV' })).toBeNull()
   })
 
   it('subtotals the month collections by payment method', async () => {
