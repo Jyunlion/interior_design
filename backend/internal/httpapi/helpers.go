@@ -42,6 +42,7 @@ var messages = map[string]string{
 	"receipt number is too long":                              "發票／收據號碼請在 30 字以內",
 	"milestone is not paid yet":                               "記錄收款後才能填發票／收據號碼",
 	"target margin must be between 0 and 80 percent":          "目標毛利率請填 0 到 80 之間的整數",
+	"quote valid days must be between 7 and 90":               "報價有效天數請填 7 到 90 之間的整數",
 	"design fee needs a name and a positive amount":           "請填寫設計費名稱與金額",
 	"too many design fees":                                    "設計費最多 10 筆",
 	"a requested design fee cannot be deleted":                "已請款的設計費不能刪除",
