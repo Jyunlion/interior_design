@@ -801,3 +801,9 @@ ALTER TABLE crew_claims ADD COLUMN IF NOT EXISTS resubmitted_from BIGINT REFEREN
 CREATE UNIQUE INDEX IF NOT EXISTS crew_claims_resubmitted_from ON crew_claims (resubmitted_from);
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
 ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS remind_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS remind_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
+ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS remind_count INTEGER NOT NULL DEFAULT 0;
+UPDATE quotes SET remind_count = 1 WHERE last_reminded_at IS NOT NULL AND remind_count = 0;
+UPDATE client_intakes SET remind_count = 1 WHERE last_reminded_at IS NOT NULL AND remind_count = 0;

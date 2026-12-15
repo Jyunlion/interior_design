@@ -27,6 +27,8 @@ func (a *api) registerCrewClaims(mux *http.ServeMux) {
 		"GET /api/cases/{id}/crew-claims":   a.listCrewClaims,
 		"POST /api/crew-claims/{id}/record": a.recordCrewClaim,
 		"POST /api/crew-claims/{id}/return": a.returnCrewClaim,
+
+		"POST /api/crew-contacts/{id}/claims/record": a.recordCrewContactClaims,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -69,6 +71,19 @@ func (a *api) recordCrewClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	claim, _, err := a.store.RecordCrewClaim(r.Context(), id, input)
 	respond(w, http.StatusOK, claim, err)
+}
+
+func (a *api) recordCrewContactClaims(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewClaimBatchRecordInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	claims, err := a.store.RecordCrewContactClaims(r.Context(), id, input)
+	respond(w, http.StatusOK, claims, err)
 }
 
 func (a *api) returnCrewClaim(w http.ResponseWriter, r *http.Request) {

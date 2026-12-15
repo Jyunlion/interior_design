@@ -76,7 +76,7 @@ function QuoteValidity({ quote, caseData, onUpdated, onReminded, onError }: Prop
           選日期
         </button>
       </div>
-      {remind && quote.lastRemindedAt && <p className="muted">{remindedOnText(quote.lastRemindedAt)}</p>}
+      {remind && quote.lastRemindedAt && <p className="muted">{remindedOnText(quote.lastRemindedAt, quote.remindCount)}</p>}
       {picking && (
         <div className="quote-validity__pick">
           <input

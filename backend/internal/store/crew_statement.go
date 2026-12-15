@@ -41,6 +41,7 @@ type CrewStatementClaim struct {
 	Description  string          `json:"description"`
 	Status       CrewClaimStatus `json:"status"`
 	ReturnReason string          `json:"returnReason"`
+	Resubmitted  bool            `json:"resubmitted"`
 }
 
 func (s *Store) CrewStatementToken(ctx context.Context, contactID int64) (string, error) {
@@ -161,7 +162,8 @@ func claimDate(createdAt string) string {
 func (s *Store) crewStatementClaims(ctx context.Context, contactID int64) ([]CrewStatementClaim, error) {
 	since := formatTime(s.Now().AddDate(0, 0, -crewStatementReturnedDays))
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT c.name, cl.created_at, cl.amount, cl.description, cl.status, cl.return_reason
+		`SELECT c.name, cl.created_at, cl.amount, cl.description, cl.status, cl.return_reason,
+		 EXISTS (SELECT 1 FROM crew_claims r WHERE r.resubmitted_from = cl.id)
 		 FROM crew_claims cl JOIN crew_assignments a ON a.id = cl.crew_assignment_id JOIN cases c ON c.id = cl.case_id
 		 JOIN crew_contacts k ON `+crewClaimMatch+`
 		 WHERE k.id = ? AND (cl.status = ? OR (cl.status = ? AND cl.resolved_at > ?))
@@ -175,7 +177,7 @@ func (s *Store) crewStatementClaims(ctx context.Context, contactID int64) ([]Cre
 	for rows.Next() {
 		var claim CrewStatementClaim
 		var createdAt string
-		if err := rows.Scan(&claim.CaseName, &createdAt, &claim.Amount, &claim.Description, &claim.Status, &claim.ReturnReason); err != nil {
+		if err := rows.Scan(&claim.CaseName, &createdAt, &claim.Amount, &claim.Description, &claim.Status, &claim.ReturnReason, &claim.Resubmitted); err != nil {
 			return nil, fmt.Errorf("scan crew statement claim: %w", err)
 		}
 		claim.ClaimedOn = claimDate(createdAt)

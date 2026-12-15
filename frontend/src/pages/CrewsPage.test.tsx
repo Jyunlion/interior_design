@@ -233,6 +233,95 @@ describe('CrewContactPage', () => {
     await vi.waitFor(() => expect(calls.filter((call) => call.url.endsWith('/crew-contacts/1')).length).toBe(loads + 1))
   })
 
+  it('records all pending claims as paid expenses in one step and drafts one LINE note', async () => {
+    const claim = { crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, returnReason: '', createdAt: '2026-12-12T02:00:00Z' }
+    const pendingClaims = [
+      { ...claim, id: 21, caseId: 8, caseName: '林辦公室', trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending' as const },
+      { ...claim, id: 22, caseId: 7, caseName: '王宅', trade: '水電', amount: 3000, description: '追加插座', status: 'pending' as const },
+    ]
+    const detail: CrewContactDetail = {
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 0,
+      unpaidTotal: 0,
+      payeeSuggestions: [],
+      recentPaid: [],
+      claims: [...pendingClaims, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
+      statementToken: 'stmttoken',
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
+      scheduleToken: '',
+      scheduleLastOpenedAt: null,
+    }
+    let current = detail
+    const calls: { url: string; body?: string }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        calls.push({ url, body: init?.body ? String(init.body) : undefined })
+        if (url.endsWith('/crew-contacts/1/claims/record')) {
+          current = { ...detail, claims: detail.claims.map((item) => (item.status === 'pending' ? { ...item, status: 'paid' as const } : item)) }
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse(current))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const claims = await screen.findByRole('region', { name: '師傅請款' })
+    fireEvent.click(within(claims).getByRole('button', { name: '全部記成支出（2 筆・NT$ 15,000）' }))
+    const confirm = within(claims).getByRole('generic', { name: '全部記成支出' })
+    expect(within(confirm).getByText('NT$ 15,000')).toBeInTheDocument()
+    fireEvent.click(within(confirm).getByLabelText('已付款（這幾筆都已經匯給師傅）'))
+    fireEvent.change(within(confirm).getByLabelText(/付款日/), { target: { value: '2026-12-01' } })
+    fireEvent.click(within(confirm).getByRole('button', { name: '確定記成 2 筆支出' }))
+    const done = await within(claims).findByRole('status', { name: '全部記成支出完成' })
+    const record = calls.find((call) => call.url.endsWith('/crew-contacts/1/claims/record'))
+    expect(JSON.parse(record?.body ?? '{}')).toEqual({ claimIds: [21, 22], paid: true, paidOn: '2026-12-01' })
+    expect(decodeURIComponent(within(done).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain(
+      '阿明師傅您好，您請款的 2 筆我核對好也付款了（12/1 匯出）：\n・林辦公室 冷氣 NT$ 12,000 室內機安裝\n・王宅 水電 NT$ 3,000 追加插座\n合計 NT$ 15,000，對帳單會顯示「已付」。對帳單：\n',
+    )
+    await vi.waitFor(() => expect(within(claims).queryAllByRole('button', { name: '記成支出' })).toHaveLength(0))
+    fireEvent.click(within(done).getByRole('button', { name: '完成' }))
+    expect(within(claims).queryByRole('button', { name: /全部記成支出/ })).not.toBeInTheDocument()
+  })
+
+  it('offers recording all claims only when two or more are pending', async () => {
+    const detail: CrewContactDetail = {
+      contact: ming,
+      assignments: [],
+      payments: [],
+      paidTotal: 0,
+      unpaidTotal: 0,
+      payeeSuggestions: [],
+      recentPaid: [],
+      claims: [{ id: 21, caseId: 8, caseName: '林辦公室', crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' }],
+      statementToken: '',
+      statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
+      latestStatementReply: null,
+      scheduleToken: '',
+      scheduleLastOpenedAt: null,
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(detail))))
+    render(
+      <MemoryRouter initialEntries={['/crews/1']}>
+        <Routes>
+          <Route path="/crews/:crewId" element={<CrewContactPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const claims = await screen.findByRole('region', { name: '師傅請款' })
+    expect(within(claims).getByRole('button', { name: '記成支出' })).toBeInTheDocument()
+    expect(within(claims).queryByRole('button', { name: /全部記成支出/ })).not.toBeInTheDocument()
+  })
+
   it('creates, sends, renews and revokes the crew statement link', async () => {
     const requests: string[] = []
     let token = ''

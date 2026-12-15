@@ -261,7 +261,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		if err != nil {
 			return shareView{}, err
 		}
-		order.Items = store.WithoutCosts(order.Items)
+		order = order.ForClient()
 		view.ChangeOrder = &order
 		view.Contract, err = a.contractBeside(ctx, order)
 		return view, err
@@ -390,8 +390,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	visible := []store.ChangeOrder{}
 	for _, order := range orders {
 		if order.Status != store.ChangeOrderDraft {
-			order.Items = store.WithoutCosts(order.Items)
-			visible = append(visible, order)
+			visible = append(visible, order.ForClient())
 		}
 	}
 	payments, err := a.store.ListPayments(ctx, caseID)

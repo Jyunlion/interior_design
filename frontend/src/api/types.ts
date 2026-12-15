@@ -124,6 +124,7 @@ export type Quote = {
   validUntil: string
   expired: boolean
   lastRemindedAt?: string
+  remindCount?: number
 }
 
 export type QuoteAreaCheck = {
@@ -153,6 +154,8 @@ export type ChangeOrder = {
   extraDays: number
   replyDays: number
   replyBy: string
+  lastRemindedAt?: string
+  remindCount?: number
 }
 
 export type ChangeOrderInput = {
@@ -503,6 +506,8 @@ export type CaseClientTodo = ClientTodo & {
   waitingDays: number
   openedAt?: string
   lastRemindedAt?: string
+  remindCount?: number
+  extraDays?: number
 }
 
 export type ShareView = {
@@ -1612,6 +1617,7 @@ export type ClientIntake = ClientIntakeAnswers & {
   lastOpenedAt: string | null
   openCount: number
   lastRemindedAt: string | null
+  remindCount: number
 }
 
 export type ClientIntakeForm = ClientIntakeAnswers & {
@@ -1638,6 +1644,7 @@ export type CrewStatementClaim = {
   description: string
   status: 'pending' | 'returned'
   returnReason: string
+  resubmitted: boolean
 }
 
 export type CrewContactClaim = {
@@ -1675,4 +1682,10 @@ export type StarterCatalogResult = {
 
 export type DeletedCatalogResult = {
   deleted: number
+}
+
+export type CrewClaimBatchRecordInput = {
+  claimIds: number[]
+  paid: boolean
+  paidOn: string
 }
