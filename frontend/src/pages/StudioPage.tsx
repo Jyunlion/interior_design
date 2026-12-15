@@ -161,6 +161,11 @@ function StudioPage() {
               <ErrorText id={fields.errorId('targetMargin')} message={fields.message('targetMargin')} />
             </label>
             <p className="hint">報價和變更單的預估毛利低於這個比例時會提醒；填 0 就不提醒。</p>
+            <label className="checkbox">
+              <input type="checkbox" checked={studio.issuesInvoices ?? false} onChange={(e) => update({ issuesInvoices: e.target.checked })} />
+              我會開立發票
+            </label>
+            <p className="hint">開啟後，收支頁會列出還沒填發票號碼的收款，報稅前方便補齊。只有你看得到。</p>
           </>
         ) : (
           !error && <p className="muted">載入中…</p>
