@@ -42,8 +42,8 @@ async function apiCall<T>(page: Page, method: 'POST' | 'PUT', path: string, data
   return (await response.json()) as T
 }
 
-export async function seedConfirmedQuote(page: Page, caseName: string, items: SeedItem[]): Promise<number> {
-  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐', clientPhone: '0912-345-678' })
+export async function seedConfirmedQuote(page: Page, caseName: string, items: SeedItem[], address = ''): Promise<number> {
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '林小姐', clientPhone: '0912-345-678', address })
   const quote = await apiCall<{ id: number }>(page, 'POST', `/cases/${created.id}/quotes`)
   const lineItems = items.map((item) => ({
     trade: item.trade,
