@@ -58,6 +58,7 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
     await page.getByLabel('項目名稱').fill('玄關收納櫃')
     await page.getByLabel('單價（元）').fill('12000')
     await page.getByRole('button', { name: '完成這一項' }).click()
+    await expect(page.getByText('同意後這筆追加會併入第 1 期（簽約）請款')).toBeVisible()
     await page.getByRole('button', { name: '送給業主簽認' }).click()
     const shareCard = page.getByRole('region', { name: '業主連結' })
     await skipStudioGateIfShown(page, shareCard)
