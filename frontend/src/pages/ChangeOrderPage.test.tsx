@@ -77,6 +77,39 @@ describe('ChangeOrderPage new order draft', () => {
     expect(previewUrl).not.toContain('changeOrderId')
   })
 
+  it('previews the billing period on a draft converted from a client request once a price is entered', async () => {
+    const converted = { ...saved, title: '主臥加一組插座', reason: '業主從進度連結提出：主臥想加插座' }
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/change-order-billing-preview')) {
+        return respond({ billing: { merged: false, periods: [{ number: 3, name: '第 3 期' }] } })
+      }
+      if (url.endsWith('/client-requests') || url.endsWith('/measurements') || url.endsWith('/link-opens')) {
+        return respond([])
+      }
+      return respond(url.includes('/change-orders/') ? converted : { id: 7, name: '王宅', clientName: '' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await screen.findByDisplayValue('主臥加一組插座')
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/change-order-billing-preview'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '插座' } })
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '1500' } })
+
+    expect(await screen.findByText('同意後這筆追加會併入第 3 期請款')).toBeInTheDocument()
+    const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
+    expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=1500')
+    expect(previewUrl).toContain('changeOrderId=9')
+  })
+
   it('clears the draft once the change order is created', async () => {
     vi.stubGlobal(
       'fetch',
