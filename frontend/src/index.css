@@ -3769,3 +3769,9 @@ html {
 .cost-variance {
   scroll-margin-top: 12px;
 }
+
+.case-head__stage {
+  padding-left: 8px;
+  border-left: 3px solid var(--primary);
+  font-weight: 600;
+}

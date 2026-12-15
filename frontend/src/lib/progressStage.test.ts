@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ProgressStage } from '../api/types.ts'
-import { stageHeadline, stageNextLine, stagePercentLine } from './progressStage.ts'
+import { stageHeadline, stageNextLine, stagePercentLine, stageSummaryLine } from './progressStage.ts'
 
 const working: ProgressStage = {
   phase: 'working',
@@ -39,5 +39,26 @@ describe('progress stage lines', () => {
     expect(stageHeadline({ ...base, phase: 'finished', percent: 100 })).toBe('已完工，等待驗收')
     expect(stageHeadline({ ...base, phase: 'accepted', percent: 100 })).toBe('已驗收')
     expect(stagePercentLine({ ...base, phase: 'finished', percent: 100 })).toBe('')
+  })
+})
+
+describe('stageSummaryLine', () => {
+  it('fits the current trade, next trade and percentage on one line', () => {
+    expect(stageSummaryLine(working)).toBe('目前：水電進行中・下一步：泥作 12/19・約 35%')
+  })
+
+  it('joins several trades and drops the next step when nothing is scheduled', () => {
+    const stage: ProgressStage = {
+      ...working,
+      current: [...working.current, { trade: '木作', startsOn: '2026-12-17', endsOn: '2026-12-17' }],
+      next: [],
+    }
+    expect(stageSummaryLine(stage)).toBe('目前：水電、木作進行中・約 35%')
+    expect(stageSummaryLine({ ...working, current: [] })).toBe('目前：今天沒有工班進場・下一步：泥作 12/19・約 35%')
+  })
+
+  it('uses the headline outside the working phase', () => {
+    expect(stageSummaryLine({ phase: 'not_started', startsOn: '2027-01-05', current: [], next: [], percent: 0 })).toBe('尚未開工，預計 1/5 開工')
+    expect(stageSummaryLine({ phase: 'finished', current: [], next: [], percent: 100 })).toBe('已完工，等待驗收')
   })
 })
