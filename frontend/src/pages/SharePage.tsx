@@ -130,12 +130,12 @@ function SharePage() {
             {view.kind === 'payment' && view.payment?.status === 'paid' ? '收款收據' : kindLabels[view.kind]}
           </p>
           <h1>{view.case.name}</h1>
-          {view.case.address && <p className="muted doc-header__address">{view.case.address}</p>}
+          {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
           {(view.kind === 'quote' || view.kind === 'progress') && planRange(view.case.startOn, view.case.finishOn) && (
             <p className="muted">{planRange(view.case.startOn, view.case.finishOn)}</p>
           )}
         </header>
-        {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} onUpdated={setView} />}
+        {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} onUpdated={setView} />}
         {view.kind === 'change_order' && view.changeOrder && (
           <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} onUpdated={setView} />
         )}

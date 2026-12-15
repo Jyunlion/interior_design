@@ -39,16 +39,43 @@ export function formatBudget(budget: number): string {
   return Number.isInteger(wan) ? `${formatMoney(budget)}（${wan} 萬）` : formatMoney(budget)
 }
 
-export function budgetFromWan(text: string): number | null {
-  const trimmed = text.trim()
-  if (trimmed === '') {
+const maxBudget = 1_000_000_000
+const maxAreaPing = 10000
+const yuanThreshold = 10000
+
+function normalizedNumberText(text: string): string {
+  return text
+    .replace(/[\uFF10-\uFF19\uFF0E\uFF0C]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0))
+    .replace(/^\s*(大約|約)/, '')
+    .replace(/NT\$|\$|,|\s/gi, '')
+}
+
+export function parseBudget(text: string): number | null {
+  const normalized = normalizedNumberText(text)
+  if (normalized === '') {
     return 0
   }
-  const wan = Number(trimmed)
-  if (!Number.isFinite(wan) || wan < 0 || wan > 100000) {
+  const match = /^(\d+(?:\.\d+)?)(萬元|萬|元)?$/.exec(normalized)
+  if (!match) {
     return null
   }
-  return Math.round(wan * 10000)
+  const value = Number(match[1])
+  const inYuan = match[2] === '元' || (match[2] === undefined && value > yuanThreshold)
+  const amount = Math.round(inYuan ? value : value * 10000)
+  return amount <= maxBudget ? amount : null
+}
+
+export function parseAreaPing(text: string): number | null {
+  const normalized = normalizedNumberText(text)
+  if (normalized === '') {
+    return 0
+  }
+  const match = /^(\d+(?:\.\d+)?)坪?$/.exec(normalized)
+  if (!match) {
+    return null
+  }
+  const area = Number(match[1])
+  return area <= maxAreaPing ? area : null
 }
 
 export function wanFromBudget(budget: number): string {
