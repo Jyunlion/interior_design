@@ -47,6 +47,7 @@ const (
 	canaryBankAccount   leakCanary = "bank account"
 	canaryOtherCase     leakCanary = "other case"
 	canaryOtherCaseNote leakCanary = "other case expense"
+	canaryIntakeNote    leakCanary = "client intake designer note"
 )
 
 var commonDeniedKeys = []string{
@@ -84,6 +85,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.SharePunch:         {},
 	store.ShareCrewStatement: {visible: []leakCanary{canaryCrewAExpense}},
 	store.ShareCrewSchedule:  {tokenKinds: []store.ShareKind{store.ShareCrew}},
+	store.ShareClientIntake:  {},
 	store.SharePeer: {
 		visible: []leakCanary{
 			canaryUnitCost, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
@@ -129,6 +131,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryInternalDoc: "INTERNALDOCCANARY", canaryInternalNote: "INTERNALDOCNOTECANARY",
 			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY",
 			canaryOtherCase: "OTHERCASECANARY", canaryOtherCaseNote: "OTHERCASEEXPCANARY",
+			canaryIntakeNote: "INTAKENOTECANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -249,6 +252,12 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	var settlement store.SettlementRecord
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &settlement)
 	seed.link(store.ShareSettlement, settlement.ShareToken)
+
+	intake := tc.newIntake("王小姐", value(canaryIntakeNote))
+	client.do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
+	seed.link(store.ShareClientIntake, intake.Token)
+	otherIntake := tc.newIntake("李先生", value(canaryIntakeNote))
+	seed.tokens[otherIntake.Token] = store.ShareClientIntake
 
 	other := tc.newCase(value(canaryOtherCase))
 	tc.addExpense(other, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "乙師傅", Trade: "木作", Amount: 9000, Note: value(canaryOtherCaseNote)})

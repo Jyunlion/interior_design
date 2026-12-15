@@ -37,6 +37,43 @@ describe('CaseFormPage', () => {
     expect(bodies[0]).toMatchObject({ name: '林宅', siteRules: '管理室 02-2700-1234\n大門密碼 1234#' })
   })
 
+  it('pre-fills a new case from a client intake and creates it through the intake', async () => {
+    const calls: { method: string; url: string; body: unknown }[] = []
+    const intake = {
+      id: 4, token: 't', label: '王小姐', note: '', status: 'submitted', contactName: '王美麗', phone: '0912345678', address: '台北市大安區',
+      areaPing: 32.5, budget: 1500000, houseType: 'resale', spaces: '三房兩廳', finishBy: '2027-06', photoIds: [],
+      createdAt: '2026-12-01T00:00:00Z', submittedAt: '2026-12-02T00:00:00Z', updatedAt: null, disabledAt: null, caseId: null, convertedAt: null,
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        calls.push({ method, url: String(input), body: init?.body ? JSON.parse(String(init.body)) : undefined })
+        const body = method === 'GET' ? intake : { id: 9 }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: method === 'GET' ? 200 : 201, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/new?intake=4']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByDisplayValue('王美麗 台北市大安區')).toBeInTheDocument()
+    expect(screen.getByLabelText('業主電話')).toHaveValue('0912345678')
+    expect(screen.getByLabelText('坪數')).toHaveValue('32.5')
+    expect((screen.getByLabelText('備註') as HTMLTextAreaElement).value).toContain('屋況：中古屋')
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    const created = calls.find((call) => call.method === 'POST')
+    expect(created?.url).toContain('/api/client-intakes/4/case')
+    expect(created?.body).toMatchObject({ clientName: '王美麗', clientPhone: '0912345678', address: '台北市大安區', areaPing: 32.5 })
+  })
+
   it('edits per-trade warranty lines and saves them with the case', async () => {
     const saved: { method: string; url: string; body: unknown }[] = []
     const existing = {

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewScheduleShare, CrewStatementShare, ShareView } from '../api/types.ts'
+import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import AcceptanceView from '../components/share/AcceptanceView.tsx'
 import DocumentView from '../components/share/DocumentView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
 import CrewView from '../components/share/CrewView.tsx'
 import CrewScheduleView from '../components/share/CrewScheduleView.tsx'
+import ClientIntakeView from '../components/share/ClientIntakeView.tsx'
 import CrewStatementView from '../components/share/CrewStatementView.tsx'
 import CrewStatementReply from '../components/share/CrewStatementReply.tsx'
 import ChangeOrderView from '../components/share/ChangeOrderView.tsx'
@@ -46,7 +47,7 @@ function printWithFoldsOpen() {
 
 function SharePage() {
   const token = useParams().token ?? ''
-  const [view, setView] = useState<ShareView | CrewStatementShare | CrewScheduleShare | null>(null)
+  const [view, setView] = useState<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -56,13 +57,29 @@ function SharePage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [token])
 
-  const scope = view && view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' ? signerScope(view.case) : ''
+  const scope = view && view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'client_intake' ? signerScope(view.case) : ''
   const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
 
   if (!view) {
     return (
       <main className="page page--narrow">
         {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+      </main>
+    )
+  }
+
+  if (view.kind === 'client_intake') {
+    return (
+      <main className="page share-page">
+        <header className="doc-header">
+          <p className="doc-header__kind">
+            {view.studio?.name && `${view.studio.name}・`}
+            裝修需求調查
+          </p>
+          <h1>{view.intake.label ? `${view.intake.label}您好` : '您好'}</h1>
+        </header>
+        <ClientIntakeView token={token} intake={view.intake} onUpdated={setView} />
+        {view.studio && <StudioFooter studio={view.studio} />}
       </main>
     )
   }
