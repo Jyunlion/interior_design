@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, budgetByTrade, caseMargins, costExpenses, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
+import { advanceTotals, budgetByTrade, caseMargins, costExpenses, costVariance, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type CostVarianceRow, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import CaseMarginRows from '../CaseMarginRows.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -157,7 +157,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
           ＋ 記一筆支出
         </button>
       )}
-      {trades.length > 0 && <TradeBudgets trades={trades} />}
+      {trades.length > 0 && (margins.completed ? <TradeCostVariance trades={trades} /> : <TradeBudgets trades={trades} />)}
       {payees.length > 1 && (
         <section className="stack" aria-label="依對象小計">
           <h2 className="section-title">依對象小計</h2>
@@ -184,6 +184,67 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+function VarianceCells({ row }: { row: CostVarianceRow }) {
+  const uncosted = row.estimatedCost === 0 && row.missingCost > 0
+  return (
+    <>
+      <td className="num">{uncosted ? <span className="muted">沒填成本</span> : <Money amount={row.estimatedCost} />}</td>
+      <td className="num">
+        <Money amount={row.spent} />
+      </td>
+      <td className={`num${row.over ? ' text-danger' : ''}`}>
+        {uncosted ? (
+          <span className="muted">—</span>
+        ) : (
+          <>
+            {row.difference > 0 ? '超支 ' : row.difference < 0 ? '省 ' : ''}
+            <Money amount={Math.abs(row.difference)} />
+          </>
+        )}
+      </td>
+    </>
+  )
+}
+
+function TradeCostVariance({ trades }: { trades: TradeBudget[] }) {
+  const { rows, total } = costVariance(trades)
+  return (
+    <section className="stack cost-variance" aria-label="各工種預估成本對照">
+      <h2 className="section-title">
+        各工種預估成本對照 <span className="muted">已完工：報價成本對照實際支出</span>
+      </h2>
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th>工種</th>
+            <th className="num">預估成本</th>
+            <th className="num">實際支出</th>
+            <th className="num">差額</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.trade}>
+              <td>
+                {row.trade}
+                {row.missingCost > 0 && row.estimatedCost > 0 && <span className="report-table__sub">{row.missingCost} 項沒填成本</span>}
+              </td>
+              <VarianceCells row={row} />
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th>合計</th>
+            <VarianceCells row={total} />
+          </tr>
+        </tfoot>
+      </table>
+      {total.missingCost > 0 && <p className="hint">有 {total.missingCost} 項報價沒填成本，那幾個工種的差額只供參考，不標紅。</p>}
     </section>
   )
 }

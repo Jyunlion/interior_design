@@ -1078,6 +1078,7 @@ export type MonthlyReport = {
   depositMoves?: DepositMove[]
   uninvoicedCount?: number
   uninvoicedTotal?: number
+  acceptedCases?: ReportAcceptedCase[]
 }
 
 export type WarrantyItemInput = {
@@ -1732,3 +1733,13 @@ export type CrewAgreedPayInput = { agreedPay: number | null }
 export type ClientTodoDoneInput = { name: string; reply: string }
 
 export type CrewAgreedPaySaved = CrewAssignment & { shareToken: string }
+
+export type ReportAcceptedCase = {
+  caseId: number
+  caseName: string
+  acceptedOn: string
+  contractTotal: number
+  estimatedCost: number
+  missingCostItems: number
+  expenseTotal: number
+}

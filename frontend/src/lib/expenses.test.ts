@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/types.ts'
-import { budgetByTrade, duePayableText, duePayables, duePayablesReminder, caseMargins, estimatedCost, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import { acceptedCaseMargins, acceptedCaseTotals, budgetByTrade, costVariance, duePayableText, duePayables, duePayablesReminder, caseMargins, estimatedCost, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }
@@ -82,6 +82,27 @@ describe('grossMargin', () => {
     expect(budgetByTrade(quotes, changeOrders, expenses)).toEqual([
       { trade: '泥作', budget: 38000, spent: 30000, remaining: 8000, estimatedCost: 28000, missingCost: 1 },
     ])
+  })
+
+  it('compares estimated cost with spending per trade, flagging overruns only when every item has a cost', () => {
+    const trade = (name: string, estimatedCost: number, spent: number, missingCost = 0) => ({ trade: name, budget: 0, spent, remaining: 0, estimatedCost, missingCost })
+    const variance = costVariance([trade('水電', 100000, 120000), trade('木作', 90000, 95000, 1), trade('油漆', 0, 30000)])
+    expect(variance.rows.map((r) => [r.trade, r.difference, r.over])).toEqual([
+      ['水電', 20000, true],
+      ['木作', 5000, false],
+      ['油漆', 30000, true],
+    ])
+    expect(variance.total).toEqual({ trade: '合計', estimatedCost: 190000, spent: 245000, difference: 55000, missingCost: 1, over: false })
+  })
+
+  it('works out estimated and actual margins for accepted cases and their totals', () => {
+    const accepted = (caseId: number, estimatedCost: number, expenseTotal: number, missingCostItems = 0) => ({ caseId, caseName: '', acceptedOn: '2026-11-10', contractTotal: 100000, estimatedCost, missingCostItems, expenseTotal })
+    expect(acceptedCaseMargins(accepted(1, 60000, 70000))).toEqual({ estimate: { amount: 40000, percent: 40 }, actual: { amount: 30000, percent: 30 }, overCost: true })
+    expect(acceptedCaseMargins(accepted(1, 60000, 70000, 1)).overCost).toBe(false)
+    expect(acceptedCaseMargins(accepted(1, 0, 70000)).estimate).toBeNull()
+    expect(acceptedCaseTotals([accepted(1, 60000, 50000), accepted(2, 70000, 80000)])).toMatchObject({ contractTotal: 200000, estimatedCost: 130000, expenseTotal: 130000, estimate: { amount: 70000, percent: 35 }, overCost: false, uncostedCases: 0 })
+    expect(acceptedCaseTotals([accepted(1, 60000, 90000), accepted(2, 0, 10000)])).toMatchObject({ estimate: null, overCost: false, uncostedCases: 1, actual: { amount: 100000, percent: 50 } })
+    expect(acceptedCaseTotals([])).toMatchObject({ contractTotal: 0, estimate: null, actual: { amount: 0, percent: null } })
   })
 
   it('groups unpaid expenses per payee with a statement to send', () => {

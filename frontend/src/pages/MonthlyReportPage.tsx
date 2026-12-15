@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { MonthlyReport, Studio } from '../api/types.ts'
+import type { MonthlyReport, ReportAcceptedCase, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel, paymentMethodText } from '../lib/payments.ts'
 
@@ -104,6 +105,70 @@ function ReportSection({ title, note, empty, children }: { title: string; note?:
   )
 }
 
+function MarginCell({ margin, cost, costLabel, danger }: { margin: Margin | null; cost: number; costLabel: string; danger?: boolean }) {
+  return (
+    <td className={`num${danger ? ' text-danger' : ''}`}>
+      {margin ? <Amount value={margin.amount} /> : <span className="muted">沒填成本</span>}
+      {margin && margin.percent !== null && <span className="report-table__sub">{margin.percent}%</span>}
+      <span className="report-table__sub">
+        {costLabel} <Amount value={cost} />
+      </span>
+    </td>
+  )
+}
+
+function AcceptedCaseCells({ totals, estimatedCost, expenseTotal }: { totals: AcceptedCaseMargins; estimatedCost: number; expenseTotal: number }) {
+  return (
+    <>
+      <MarginCell margin={totals.estimate} cost={estimatedCost} costLabel="成本" />
+      <MarginCell margin={totals.actual} cost={expenseTotal} costLabel="支出" danger={totals.overCost} />
+    </>
+  )
+}
+
+function AcceptedCases({ cases }: { cases: ReportAcceptedCase[] }) {
+  const totals = acceptedCaseTotals(cases)
+  return (
+    <ReportSection title="本月驗收案件毛利" note="報價成本算的預估毛利，對照實際支出" empty={cases.length === 0 ? '本月沒有驗收的案件。' : undefined}>
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th>案件</th>
+            <th className="num">合約</th>
+            <th className="num">預估毛利</th>
+            <th className="num">實際毛利</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cases.map((c) => (
+            <tr key={c.caseId}>
+              <td>
+                {c.caseName}
+                <span className="report-table__sub">{shortDate(c.acceptedOn)} 驗收</span>
+                {c.missingCostItems > 0 && c.estimatedCost > 0 && <span className="report-table__sub">{c.missingCostItems} 項沒填成本</span>}
+              </td>
+              <td className="num">
+                <Amount value={c.contractTotal} />
+              </td>
+              <AcceptedCaseCells totals={acceptedCaseMargins(c)} estimatedCost={c.estimatedCost} expenseTotal={c.expenseTotal} />
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th>合計</th>
+            <td className="num">
+              <Amount value={totals.contractTotal} />
+            </td>
+            <AcceptedCaseCells totals={totals} estimatedCost={totals.estimatedCost} expenseTotal={totals.expenseTotal} />
+          </tr>
+        </tfoot>
+      </table>
+      {totals.uncostedCases > 0 && <p className="hint">有 {totals.uncostedCases} 個案件報價沒填成本，預估毛利不列合計。</p>}
+    </ReportSection>
+  )
+}
+
 function ReportBody({ report }: { report: MonthlyReport }) {
   return (
     <article className="report">
@@ -158,6 +223,8 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           </tfoot>
         </table>
       </ReportSection>
+
+      <AcceptedCases cases={report.acceptedCases ?? []} />
 
       <ReportSection title="收款明細" empty={report.collections.length === 0 ? '本月沒有收款。' : undefined}>
         <table className="report-table">
