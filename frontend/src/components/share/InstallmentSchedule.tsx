@@ -33,7 +33,12 @@ function InstallmentSchedule({ plan, showSummary = true, today = todayInTaipei()
   return (
     <section className="card stack installments" aria-labelledby="installments-title">
       <h2 id="installments-title">付款分期</h2>
-      {plan.planned && <p className="hint">報價確認後依這個分期請款，每期請款時會另外傳請款連結給您。</p>}
+      {plan.planned && (
+        <>
+          <p className="hint">報價確認後依這個分期請款，每期請款時會另外傳請款連結給您。</p>
+          <p className="muted">金額會隨報價調整，以確認後為準。</p>
+        </>
+      )}
       {showSummary && <p className="installments__summary">{installmentSummary(plan)}</p>}
       <ol className="group">
         {plan.lines.map((line, index) => {

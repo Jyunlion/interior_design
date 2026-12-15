@@ -70,7 +70,7 @@ func TestPlannedMilestonesFollowQuoteTotalUntilBilled(t *testing.T) {
 	}
 
 	milestones := tc.milestones(caseID)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", milestones[0].ID), nil, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[0].ID), store.PaymentInput{PaidAmount: 50000, PaidOn: "2026-12-01"}, http.StatusOK, nil)
 	tc.setQuoteTotal(quote.ID, 1000000)
 	if got := fmt.Sprint(amountsOf(tc.milestones(caseID))); got != "[200000]" {
 		t.Fatalf("billed milestones must stay fixed, got %s", got)
