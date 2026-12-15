@@ -69,7 +69,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-invoice-report](2026-12-15-crew-invoice-report.md) | 師傅在進場連結回報請款（金額、明細、單據），設計師一鍵記成支出或退回，師傅看得到狀態 | 自主開發 #220 |
 | [uninvoiced-payments](2026-12-15-uninvoiced-payments.md) | 工作室開關「我會開立發票」，收支頁列出還沒填發票號碼的收款並可當場補填 | 自主開發 #221 |
 | [crew-link-e2e](2026-12-15-crew-link-e2e.md) | 師傅連結端對端測試：看不到金額、確認進場、叫料與回覆、完工回報未完成項；修好改期測試日期炸彈 | 自主開發 #223 |
-| [client-intake-link](2026-12-15-client-intake-link.md) | 新客需求調查連結：成案前請潛在業主填需求與現況照片，一鍵帶入新增案件 | 自主開發 #219 |
+| [client-intake-link](2026-12-15-client-intake-link.md) | 新客需求調查連結：成案前請潛在業主填需求與現況照片，一鍵帶入新增案件；已讀、最近回覆與照片帶入施工日誌 | 自主開發 #219、#224 |
 | [quote-valid-until](2026-12-15-quote-valid-until.md) | 報價送出自動訂有效期限（預設 30 天，可延長），過期業主不能簽 | 自主開發 #222 |
 | [crew-claims-statement](2026-12-15-crew-claims-statement.md) | 師傅請款併入通訊錄與對帳單（來自請款的款項、核對中與退回），記成支出時可直接標已付款 | 自主開發 #225 |
 | [invoice-not-needed](2026-12-15-invoice-not-needed.md) | 收款可標「不用開發票」，月報顯示當月未開發票合計，記帳 CSV 加「發票狀態」欄 | 自主開發 #226 |

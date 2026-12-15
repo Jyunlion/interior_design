@@ -25,6 +25,7 @@ const verbs: Record<ActivityKind, string> = {
   appointment_ok: '回覆可以到',
   appointment_reschedule: '想把',
   crew_claim: '請款',
+  intake_submitted: '',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -46,11 +47,15 @@ const tabs: Record<ActivityKind, string> = {
   appointment_ok: 'schedule',
   appointment_reschedule: 'schedule',
   crew_claim: '',
+  intake_submitted: '',
 }
 
 function activityPath(activity: Activity): string {
   if (activity.kind === 'crew_statement_reply') {
     return `/crews/${activity.crewContactId}`
+  }
+  if (activity.kind === 'intake_submitted') {
+    return `/intakes?open=${activity.intakeId}`
   }
   if (activity.kind === 'crew_request' || activity.kind === 'crew_claim') {
     return `/cases/${activity.caseId}`

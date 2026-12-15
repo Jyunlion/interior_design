@@ -27,6 +27,7 @@ const (
 	ActivityAppointmentOK       ActivityKind = "appointment_ok"
 	ActivityAppointmentChange   ActivityKind = "appointment_reschedule"
 	ActivityCrewClaim           ActivityKind = "crew_claim"
+	ActivityIntakeSubmitted     ActivityKind = "intake_submitted"
 )
 
 type Activity struct {
@@ -40,6 +41,7 @@ type Activity struct {
 	SourceID int64        `json:"-"`
 
 	CrewContactID int64        `json:"crewContactId,omitempty"`
+	IntakeID      int64        `json:"intakeId,omitempty"`
 	Appointment   *Appointment `json:"appointment,omitempty"`
 }
 
@@ -137,6 +139,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          kc.claimant, kc.created_at, kc.description, kc.id
 		   FROM crew_claims kc JOIN crew_assignments a ON a.id = kc.crew_assignment_id JOIN cases c ON c.id = kc.case_id
 		   WHERE kc.created_at > ? AND kc.status = ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '新客需求調查',
+		          CASE WHEN ci.updated_at = ci.submitted_at THEN '填好需求調查' ELSE '修改了需求調查' END,
+		          ci.contact_name, ci.updated_at, '', ci.id
+		   FROM client_intakes ci
+		   WHERE ci.updated_at > ? AND ci.disabled_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -156,6 +164,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewRequest, since, CrewRequestOpen,
 		AppointmentReplyOK, ActivityAppointmentOK, ActivityAppointmentChange, AppointmentReplyOK, since,
 		ActivityCrewClaim, since, CrewClaimPending,
+		ActivityIntakeSubmitted, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -169,8 +178,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 			return nil, fmt.Errorf("scan activity: %w", err)
 		}
 		activity.At = mustParseTime(at)
-		if activity.Kind == ActivityCrewStatementReply {
+		switch activity.Kind {
+		case ActivityCrewStatementReply:
 			activity.CrewContactID = activity.SourceID
+		case ActivityIntakeSubmitted:
+			activity.IntakeID = activity.SourceID
 		}
 		activities = append(activities, activity)
 	}

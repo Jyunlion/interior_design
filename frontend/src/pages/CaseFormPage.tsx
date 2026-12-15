@@ -47,6 +47,7 @@ function CaseFormPage() {
   const navigate = useNavigate()
   const intakeParam = useSearchParams()[0].get('intake')
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
+  const [intakePhotoCount, setIntakePhotoCount] = useState(0)
 
   useEffect(() => {
     if (intakeId === null) {
@@ -58,6 +59,7 @@ function CaseFormPage() {
         const draft = caseDraftFromIntake(intake)
         setForm((current) => ({ ...current, ...draft }))
         setArea(draft.areaPing ? String(draft.areaPing) : '')
+        setIntakePhotoCount(intake.photoIds.length)
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [intakeId])
@@ -142,7 +144,7 @@ function CaseFormPage() {
     <main className="page page--with-bar">
       <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? `/cases/${id}` : intakeId !== null ? '/intakes' : '/'} />
       <form className="stack" onSubmit={handleSubmit}>
-        {intakeId !== null && <p className="notice">已帶入新客需求調查的姓名、電話、地址、坪數，需求摘要放在備註；建立後對方就不能再修改需求調查。</p>}
+        {intakeId !== null && <p className="notice">已帶入新客需求調查的姓名、電話、地址、坪數，需求摘要放在備註{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}；建立後對方就不能再修改需求調查。</p>}
         <label className="field">
           <span>案件名稱</span>
           <input className="input" value={form.name} placeholder="例：王先生 信義區住宅" onChange={(e) => set('name', e.target.value)} />

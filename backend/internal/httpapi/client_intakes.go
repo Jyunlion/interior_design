@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -130,6 +131,11 @@ func (a *api) serveClientIntake(w http.ResponseWriter, r *http.Request, token st
 	view, err := a.buildClientIntakeView(r.Context(), token)
 	if errors.Is(err, store.ErrNotFound) {
 		return false
+	}
+	if err == nil && !a.authenticated(r) {
+		if _, err := a.store.RecordClientIntakeOpen(r.Context(), token); err != nil {
+			slog.Error("record client intake open", "error", err)
+		}
 	}
 	shareNoStore(w)
 	respond(w, http.StatusOK, view, err)

@@ -820,7 +820,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted'
 
 export type Activity = {
   kind: ActivityKind
@@ -832,6 +832,7 @@ export type Activity = {
   detail: string
   nextTrade: NextTradeNotice | null
   crewContactId?: number
+  intakeId?: number
   appointment?: Appointment
 }
 
@@ -1601,6 +1602,8 @@ export type ClientIntake = ClientIntakeAnswers & {
   disabledAt: string | null
   caseId: number | null
   convertedAt: string | null
+  lastOpenedAt: string | null
+  openCount: number
 }
 
 export type ClientIntakeForm = ClientIntakeAnswers & {

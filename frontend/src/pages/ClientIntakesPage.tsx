@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { errorMessage, intakeApi, intakePhotoUrl, thumbUrl } from '../api/client.ts'
 import type { ClientIntake } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
-import { intakeMessage, intakeSummary, intakeTitle, statusLabels } from '../lib/clientIntakes.ts'
+import { intakeMessage, intakeStatus, intakeSummary, intakeTitle } from '../lib/clientIntakes.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { shareUrl } from '../lib/share.ts'
 
@@ -76,13 +76,16 @@ function intakeTime(intake: ClientIntake): string {
   if (intake.updatedAt) {
     return `${formatShortDateTime(intake.updatedAt)} 填寫`
   }
+  if (intake.lastOpenedAt) {
+    return `${formatShortDateTime(intake.lastOpenedAt)} 看過，對方還沒填`
+  }
   return `${formatShortDateTime(intake.createdAt)} 產生，對方還沒填`
 }
 
 function IntakeItem({ intake, open, onChanged }: { intake: ClientIntake; open: boolean; onChanged: (intake: ClientIntake) => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const status = statusLabels[intake.status]
+  const status = intakeStatus(intake)
   const shareable = intake.status === 'waiting' || intake.status === 'submitted'
 
   async function run(action: () => Promise<ClientIntake>) {
@@ -143,7 +146,8 @@ function IntakeItem({ intake, open, onChanged }: { intake: ClientIntake; open: b
 
 function ClientIntakesPage() {
   const [intakes, setIntakes] = useState<ClientIntake[] | null>(null)
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [searchParams] = useSearchParams()
+  const [openId, setOpenId] = useState<number | null>(Number(searchParams.get('open')) || null)
   const [error, setError] = useState('')
 
   useEffect(() => {
