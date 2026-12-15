@@ -1,15 +1,11 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+import { failedApiCalls, openClient, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
   name: 'living-room.png',
   mimeType: 'image/png',
   buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
-}
-
-function taipeiToday(): string {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
 }
 
 test('prospect fills the intake link with a photo and the designer turns it into a case whose first site log has the photo', async ({ page, browser }) => {
