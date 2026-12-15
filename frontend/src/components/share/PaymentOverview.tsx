@@ -1,8 +1,12 @@
 import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { agreedBreakdowns, agreedLine, fullDate, fullyReported, lineState, monthDay, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
-import { changeOrderNotes, dismissedReportBrief, transferReportedLabel } from '../../lib/payments.ts'
+import { changeOrderNotes, dismissedReportBrief, transferPendingText } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
+
+function reportedPending(lines: ShareMoneyLine[]): number {
+  return lines.filter(fullyReported).reduce((sum, line) => sum + (line.reportedAmount || outstanding(line)), 0)
+}
 
 function linkHint(line: ShareMoneyLine): string {
   return line.status === 'paid' ? '查看收據' : '查看請款單與匯款資訊'
@@ -87,7 +91,7 @@ const billedStatuses = new Set(['requested', 'partial', 'overdue'])
 
 function dueLineDetail(line: ShareMoneyLine): string {
   if (fullyReported(line)) {
-    return transferReportedLabel
+    return transferPendingText(line.reportedAmount || outstanding(line))
   }
   return line.transferReported ? transferReportedDetail(line) : `付款期限 ${monthDay(line.dueOn ?? '')}`
 }
@@ -121,6 +125,7 @@ function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: Read
   const unlisted = billed.filter((line) => !line.token || !listedTokens.has(line.token))
   const total = due.reduce((sum, line) => sum + stillDue(line), 0)
   const firstDue = due.map((line) => line.dueOn ?? '').filter(Boolean).sort()[0]
+  const reported = reportedPending(billed)
   return (
     <section className="money-due stack" aria-labelledby="money-due-title">
       <h3 id="money-due-title">這次要付</h3>
@@ -132,7 +137,7 @@ function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: Read
           {firstDue && <p className="money-due__deadline">請在 {fullDate(firstDue)} 前付款</p>}
         </>
       ) : (
-        <p className="money-due__none">目前沒有待付款</p>
+        <p className="money-due__none">{reported > 0 ? transferPendingText(reported) : '目前沒有待付款'}</p>
       )}
       {unlisted.length > 0 && (
         <ul className="group">
@@ -158,6 +163,7 @@ function Construction({ money, today }: { money: ShareMoney; today: string }) {
       ) : (
         <p className="hint">報價確認後顯示合約總額與尚未付的金額。</p>
       )}
+      {money.contractReady && reportedPending(section.lines) > 0 && <p className="hint">{`尚未付含${transferPendingText(reportedPending(section.lines))}`}</p>}
       {money.retentionHeld > 0 && (
         <p className="hint">
           保留款 <Money amount={money.retentionHeld} /> 保固期滿後才需支付，未計入尚未付。
@@ -177,6 +183,7 @@ function OtherSection({ id, title, section, note, today }: { id: string; title: 
       <h3 id={id}>{title}</h3>
       <p className="hint">{note}</p>
       <Totals section={section} totalLabel="總額" />
+      {reportedPending(section.lines) > 0 && <p className="hint">{`尚未付含${transferPendingText(reportedPending(section.lines))}`}</p>}
       <MoneyLines lines={section.lines} today={today} />
     </section>
   )

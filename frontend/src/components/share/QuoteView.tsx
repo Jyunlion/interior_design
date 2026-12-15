@@ -8,6 +8,7 @@ import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
+import QuoteNextSteps from './QuoteNextSteps.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type QuoteViewProps = UpdateProps & {
@@ -15,9 +16,10 @@ type QuoteViewProps = UpdateProps & {
   signatureSrc?: string
   readOnly?: boolean
   installments?: ShareInstallments
+  startOn?: string
 }
 
-function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments }: QuoteViewProps) {
+function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments, startOn }: QuoteViewProps) {
   return (
     <section className="stack">
       <p className="row">
@@ -50,6 +52,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
             {quote.confirmedBy} 已於 {formatDateTime(quote.confirmedAt)} 確認
           </p>
           {quote.signed && <SignatureImage src={signatureSrc ?? shareSignatureUrl(token)} name={quote.confirmedBy} />}
+          {!readOnly && <QuoteNextSteps startOn={startOn} installments={installments} />}
         </>
       )}
     </section>

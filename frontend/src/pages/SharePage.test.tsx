@@ -247,10 +247,10 @@ describe('SharePage', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderShare()
 
-    fireEvent.click(await screen.findByRole('button', { name: '我想調整' }))
+    fireEvent.click(await screen.findByRole('button', { name: '提問或調整' }))
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('請說明想調整的地方')
-    fireEvent.change(screen.getByLabelText('想追加或修改什麼'), { target: { value: '鞋櫃改到頂' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('請寫下想問或想調整的地方')
+    fireEvent.change(screen.getByLabelText('想問或想調整什麼'), { target: { value: '鞋櫃改到頂' } })
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王太太' } })
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
     expect(await screen.findByText('設計師已收到，會再跟您確認。')).toBeInTheDocument()

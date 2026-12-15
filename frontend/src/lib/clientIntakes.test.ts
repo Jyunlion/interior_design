@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientIntake } from '../api/types.ts'
-import { budgetFromWan, caseDraftFromIntake, formatBudget, intakeMessage, intakeStatus, intakeSummary, intakeTitle, recentlyOpenedUnfilled } from './clientIntakes.ts'
+import { caseDraftFromIntake, formatBudget, intakeMessage, parseAreaPing, parseBudget, intakeStatus, intakeSummary, intakeTitle, recentlyOpenedUnfilled } from './clientIntakes.ts'
 
 const intake: ClientIntake = {
   id: 1,
@@ -30,10 +30,10 @@ const intake: ClientIntake = {
 
 describe('clientIntakes', () => {
   it('converts budget between 萬 and NT$', () => {
-    expect(budgetFromWan('150')).toBe(1500000)
-    expect(budgetFromWan('')).toBe(0)
-    expect(budgetFromWan('abc')).toBeNull()
-    expect(budgetFromWan('-1')).toBeNull()
+    expect(parseBudget('150')).toBe(1500000)
+    expect(parseBudget('')).toBe(0)
+    expect(parseBudget('abc')).toBeNull()
+    expect(parseBudget('-1')).toBeNull()
     expect(formatBudget(1500000)).toBe('NT$ 1,500,000（150 萬）')
     expect(formatBudget(0)).toBe('')
   })
@@ -68,5 +68,27 @@ describe('clientIntakes', () => {
     expect(intakeStatus(opened).text).toBe('已看過、未填')
     expect(intakeStatus({ ...opened, status: 'submitted' }).text).toBe('已填')
     expect(recentlyOpenedUnfilled([waiting, opened, stale, disabled, intake], new Date('2026-12-15T00:00:00Z')).map((item) => item.id)).toEqual([2])
+  })
+
+  it('reads budgets written with units, commas or full-width digits', () => {
+    expect(parseBudget('120萬')).toBe(1200000)
+    expect(parseBudget('約 120 萬元')).toBe(1200000)
+    expect(parseBudget('1,200,000')).toBe(1200000)
+    expect(parseBudget('NT$1,200,000元')).toBe(1200000)
+    expect(parseBudget('85.5')).toBe(855000)
+    expect(parseBudget('１２０萬')).toBe(1200000)
+    expect(parseBudget('500元')).toBe(500)
+    expect(parseBudget('100-150萬')).toBeNull()
+    expect(parseBudget('一百萬')).toBeNull()
+    expect(parseBudget('2000000萬')).toBeNull()
+  })
+
+  it('reads areas written with 坪', () => {
+    expect(parseAreaPing('28坪')).toBe(28)
+    expect(parseAreaPing('28.5 坪')).toBe(28.5)
+    expect(parseAreaPing('約30坪')).toBe(30)
+    expect(parseAreaPing('')).toBe(0)
+    expect(parseAreaPing('30平方公尺')).toBeNull()
+    expect(parseAreaPing('20000')).toBeNull()
   })
 })

@@ -55,11 +55,18 @@ function ContractImpact({ order, contract }: { order: ChangeOrder; contract: Con
   )
 }
 
+function scheduleAfter(order: ChangeOrder, finishOn: string): string {
+  if (order.status === 'approved') {
+    return `，新的完工日 ${formatPlanDay(finishOn)}`
+  }
+  return `，同意後預計完工日延到 ${formatPlanDay(addDays(finishOn, order.extraDays))}`
+}
+
 function ScheduleImpact({ order, finishOn }: { order: ChangeOrder; finishOn?: string }) {
   if (order.extraDays <= 0 || order.status === 'rejected') {
     return null
   }
-  const after = finishOn && order.status === 'sent' ? `，同意後預計完工日延到 ${formatPlanDay(addDays(finishOn, order.extraDays))}` : ''
+  const after = finishOn ? scheduleAfter(order, finishOn) : ''
   return (
     <p className="notice">
       工期增加 {order.extraDays} 天{after}
