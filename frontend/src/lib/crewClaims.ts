@@ -51,7 +51,7 @@ export function crewClaimReply(
   const greeting = crewGreeting(claim.crewName || claim.claimant, '師傅您好')
   const asked = `您請款的 ${formatMoney(claim.amount)}`
   if (claim.status === 'returned') {
-    return `${greeting}，${asked} 先退回：${claim.returnReason}。麻煩再確認後重新送出，謝謝！連結：`
+    return `${greeting}，${asked} 先退回：${claim.returnReason}。麻煩在連結按「修改後重送」，謝謝！連結：`
   }
   if (claim.expensePaid) {
     return `${greeting}，${asked} 我核對好也付款了，連結會顯示「已付款」。連結：`
