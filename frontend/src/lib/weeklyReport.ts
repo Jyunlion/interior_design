@@ -79,6 +79,8 @@ export function todoLine(todo: ClientTodo): string {
       return '・完工驗收簽名'
     case 'settlement':
       return `・${todo.title}${amount}，請確認`
+    case 'task':
+      return `・${todo.title}${dueNote(todo, '完成')}`
   }
 }
 

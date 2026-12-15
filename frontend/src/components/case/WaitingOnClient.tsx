@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
@@ -24,9 +24,10 @@ const actions: Record<ClientTodoKind, string> = {
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
   settlement: '確認結算單',
+  task: '設計師交辦',
 }
 
-function clientTodoPath(caseId: number, todo: CaseClientTodo): string {
+function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
   switch (todo.kind) {
     case 'quote':
       return quotePath(todo.targetId, caseId)
@@ -44,6 +45,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string {
       return `/cases/${caseId}?tab=punch`
     case 'settlement':
       return `/cases/${caseId}/settlement`
+    case 'task':
+      return null
   }
 }
 
@@ -57,6 +60,8 @@ function detail(todo: CaseClientTodo): string {
   return todo.title
 }
 
+const dueLabels: Partial<Record<ClientTodoKind, string>> = { change_order: '回覆期限', task: '到期' }
+
 function dueText(todo: CaseClientTodo, today: string): string {
   if (!todo.dueOn) {
     return ''
@@ -66,7 +71,7 @@ function dueText(todo: CaseClientTodo, today: string): string {
     const status = todo.overdue ? '・已過期，業主不能簽' : soon !== null ? `・${quoteExpiryLabel(soon)}` : ''
     return `報價有效至 ${formatDay(todo.dueOn)}${status}`
   }
-  const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
+  const label = dueLabels[todo.kind] ?? '付款期限'
   return `${label} ${formatDay(todo.dueOn)}${todo.overdue ? '・已逾期' : ''}`
 }
 
@@ -75,8 +80,22 @@ function waitingText(todo: CaseClientTodo): string {
   if (todo.since) {
     parts.push(todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : '今天送出')
   }
-  parts.push(todo.openedAt ? `業主 ${formatShortDateTime(todo.openedAt)} 看過` : '業主還沒開連結')
+  if (todo.kind === 'task') {
+    parts.push('業主在進度連結按「我完成了」後會通知您')
+  } else {
+    parts.push(todo.openedAt ? `業主 ${formatShortDateTime(todo.openedAt)} 看過` : '業主還沒開連結')
+  }
   return parts.join('・')
+}
+
+function TodoRow({ path, children }: { path: string | null; children: ReactNode }) {
+  return path ? (
+    <Link className="group__link" to={path}>
+      {children}
+    </Link>
+  ) : (
+    <div className="group__link">{children}</div>
+  )
 }
 
 function WaitingOnClient({ caseData }: { caseData: Case }) {
@@ -152,7 +171,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
       <ul className="group">
         {sorted.map((todo) => (
           <li key={`${todo.kind}-${todo.targetId}`} className={todo.overdue ? 'waiting-client__item--overdue' : undefined}>
-            <Link className="group__link" to={clientTodoPath(caseData.id, todo)}>
+            <TodoRow path={clientTodoPath(caseData.id, todo)}>
               <span className="group__main">
                 <span className="group__title">{actions[todo.kind]}</span>
                 <span>{detail(todo)}</span>
@@ -160,14 +179,14 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                   <span className={todo.overdue ? 'text-danger' : quoteExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
                 )}
                 {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
-                <span className={todo.openedAt ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
+                <span className={todo.openedAt || todo.kind === 'task' ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
                 {canRemindTodo(todo, today) && todo.lastRemindedAt && <span className="muted">{remindedOnText(todo.lastRemindedAt, todo.remindCount)}</span>}
               </span>
               <span className="group__aside">
                 {todo.amount ? <Money amount={todo.amount} /> : null}
-                <span className="chevron" aria-hidden="true">›</span>
+                {todo.kind !== 'task' && <span className="chevron" aria-hidden="true">›</span>}
               </span>
-            </Link>
+            </TodoRow>
             {canRemindTodo(todo, today) && (
               <div className="waiting-client__actions">
                 <a

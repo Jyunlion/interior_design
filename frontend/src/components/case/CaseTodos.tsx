@@ -4,7 +4,7 @@ import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { missingTitles, todoTemplates, type TodoTemplate } from '../../lib/todoTemplates.ts'
-import { dueLabel, dueState, type DueState } from '../../lib/todos.ts'
+import { clientDoneLabel, dueLabel, dueState, type DueState } from '../../lib/todos.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
 
@@ -56,7 +56,7 @@ function CaseTodos({ caseId }: { caseId: number }) {
     const titles = missingTitles(template, todos.map((todo) => todo.title))
     await run(async () => {
       for (const title of titles) {
-        await api.createTodo(caseId, { title, dueOn: '' })
+        await api.createTodo(caseId, { title, dueOn: '', forClient: false })
       }
     })
     setAdding(false)
@@ -85,9 +85,24 @@ function CaseTodos({ caseId }: { caseId: number }) {
             <li key={todo.id} className={`todo${todo.doneAt ? ' todo--done' : ''}`}>
               <label className="checkbox todo__check">
                 <input type="checkbox" checked={Boolean(todo.doneAt)} onChange={(e) => run(() => api.setTodoDone(todo.id, e.target.checked))} />
-                <span className="todo__title">{todo.title}</span>
+                <span className="todo__text">
+                  <span className="todo__title">{todo.title}</span>
+                  {todo.forClient && !todo.clientDoneBy && <span className="todo__client">給業主・進度連結「待您處理」</span>}
+                  {todo.clientDoneBy && <span className="todo__client todo__client--done">{clientDoneLabel(todo)}</span>}
+                  {todo.clientReply && <span className="todo__client">「{todo.clientReply}」</span>}
+                </span>
               </label>
               {!todo.doneAt && todo.dueOn && <span className={`todo__due ${dueClass[dueState(todo.dueOn, today)]}`}>{dueLabel(todo.dueOn, today)}</span>}
+              {!todo.doneAt && (
+                <button
+                  type="button"
+                  className="button button--quiet button--small"
+                  aria-label={`${todo.forClient ? '收回' : '給業主'}：${todo.title}`}
+                  onClick={() => run(() => api.updateTodo(todo.id, { title: todo.title, dueOn: todo.dueOn, forClient: !todo.forClient }))}
+                >
+                  {todo.forClient ? '收回' : '給業主'}
+                </button>
+              )}
               <button
                 type="button"
                 className="button button--danger-text button--small"
@@ -105,8 +120,8 @@ function CaseTodos({ caseId }: { caseId: number }) {
           today={today}
           onTemplate={addTemplate}
           onCancel={() => setAdding(false)}
-          onSubmit={async (title, dueOn) => {
-            const saved = await run(() => api.createTodo(caseId, { title, dueOn }))
+          onSubmit={async (title, dueOn, forClient) => {
+            const saved = await run(() => api.createTodo(caseId, { title, dueOn, forClient }))
             if (saved) {
               setAdding(false)
             }
@@ -125,13 +140,14 @@ function CaseTodos({ caseId }: { caseId: number }) {
 type FormProps = {
   today: string
   onTemplate: (template: TodoTemplate) => Promise<void>
-  onSubmit: (title: string, dueOn: string) => Promise<void>
+  onSubmit: (title: string, dueOn: string, forClient: boolean) => Promise<void>
   onCancel: () => void
 }
 
 function TodoForm({ today, onTemplate, onSubmit, onCancel }: FormProps) {
   const [title, setTitle] = useState('')
   const [dueOn, setDueOn] = useState('')
+  const [forClient, setForClient] = useState(false)
   const [busy, setBusy] = useState(false)
   const shortcuts = [
     { label: '今天', value: today },
@@ -142,7 +158,7 @@ function TodoForm({ today, onTemplate, onSubmit, onCancel }: FormProps) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
-    await onSubmit(title, dueOn)
+    await onSubmit(title, dueOn, forClient)
     setBusy(false)
   }
 
@@ -172,6 +188,11 @@ function TodoForm({ today, onTemplate, onSubmit, onCancel }: FormProps) {
         ))}
         <input className="input todo-add__date" type="date" aria-label="到期日（選填）" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
       </div>
+      <label className="checkbox">
+        <input type="checkbox" checked={forClient} onChange={(e) => setForClient(e.target.checked)} />
+        <span>給業主：顯示在進度連結「待您處理」，業主可按「我完成了」</span>
+      </label>
+      {forClient && <p className="muted">業主會看到這行標題和到期日，請寫成給業主看的話，例：請挑選浴室磁磚花色</p>}
       <div className="todo-add__row">
         <span className="muted">常用清單</span>
         {todoTemplates.map((template) => (

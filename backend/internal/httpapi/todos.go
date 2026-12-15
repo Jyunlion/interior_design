@@ -19,6 +19,28 @@ func (a *api) registerTodos(mux *http.ServeMux) {
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
+	mux.HandleFunc("POST /api/share/{token}/todos/{id}/done", a.limitShareWrite(a.completeClientTodo))
+}
+
+func (a *api) completeClientTodo(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.progressLinkFor(w, r, anyClientReport, "")
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ClientTodoDoneInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if _, err := a.store.CompleteClientTodo(r.Context(), link.CaseID, id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
 }
 
 func (a *api) listDueTodos(w http.ResponseWriter, r *http.Request) {

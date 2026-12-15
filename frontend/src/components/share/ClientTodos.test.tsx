@@ -1,11 +1,13 @@
-import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientTodo } from '../../api/types.ts'
 import ClientTodos from './ClientTodos.tsx'
 
 describe('ClientTodos', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('renders nothing when the client has nothing to do', () => {
-    const { container } = render(<ClientTodos todos={[]} />)
+    const { container } = render(<ClientTodos token="t" onUpdated={() => undefined} todos={[]} />)
     expect(container).toBeEmptyDOMElement()
   })
 
@@ -17,7 +19,7 @@ describe('ClientTodos', () => {
       { kind: 'selections', title: '選材確認', count: 2, overdue: false, token: 's1' },
       { kind: 'meeting', title: '2026-12-01 廚房討論', overdue: false },
     ]
-    render(<ClientTodos todos={todos} />)
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={todos} />)
 
     const section = screen.getByRole('region', { name: /待您處理/ })
     expect(within(section).getByText('5')).toBeInTheDocument()
@@ -35,35 +37,62 @@ describe('ClientTodos', () => {
   })
   it('tells the client a transfer report was not confirmed', () => {
     const dismissedReport = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '金額不符', dismissedAt: '2026-12-11T02:00:00Z' }
-    render(<ClientTodos todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-18', overdue: false, token: 'p1', dismissedReport }]} />)
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-18', overdue: false, token: 'p1', dismissedReport }]} />)
     expect(screen.getByRole('link')).toHaveTextContent('設計師尚未確認您 12/9 回報的 NT$ 30,000：金額不符，可打開重新回報')
   })
 
   it('shows a reported transfer as waiting for the designer instead of a deadline', () => {
-    render(<ClientTodos todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-08', overdue: false, token: 'p1', transferReported: true, reportedAmount: 300000 }]} />)
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-08', overdue: false, token: 'p1', transferReported: true, reportedAmount: 300000 }]} />)
     const link = screen.getByRole('link')
     expect(link).toHaveTextContent('已回報匯款 NT$ 300,000，等待設計師確認')
     expect(link).not.toHaveTextContent('付款期限')
   })
   it('keeps the deadline and the remaining amount after a partial transfer report', () => {
-    render(<ClientTodos todos={[{ kind: 'payment', title: '第 1 期', amount: 98700, dueOn: '2026-12-08', overdue: true, token: 'p1', transferReported: true, reportedAmount: 50000 }]} />)
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'payment', title: '第 1 期', amount: 98700, dueOn: '2026-12-08', overdue: true, token: 'p1', transferReported: true, reportedAmount: 50000 }]} />)
     const link = screen.getByRole('link')
     expect(link).toHaveTextContent('已回報匯款 NT$ 50,000，等待設計師確認')
     expect(link).toHaveTextContent('尚差 NT$ 48,700・付款期限 12/8（二）・已逾期')
     expect(link.querySelector('.group__aside')).toHaveTextContent('NT$ 48,700')
   })
   it('writes a reducing change order as 減少 instead of a negative amount', () => {
-    render(<ClientTodos todos={[{ kind: 'change_order', title: '#1 客房改不鋪地板', amount: -14000, overdue: false, token: 'c1' }]} />)
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'change_order', title: '#1 客房改不鋪地板', amount: -14000, overdue: false, token: 'c1' }]} />)
     const aside = screen.getByRole('link').querySelector('.group__aside')
     expect(aside).toHaveTextContent('減少 NT$ 14,000')
     expect(aside).not.toHaveTextContent('-NT$')
   })
   it('links an issued settlement to its confirmation page', () => {
-    render(<ClientTodos todos={[{ kind: 'settlement', title: '結算單 第 1 版', amount: 40000, overdue: false, token: 'st1' }]} />)
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'settlement', title: '結算單 第 1 版', amount: 40000, overdue: false, token: 'st1' }]} />)
     const link = screen.getByRole('link')
     expect(link).toHaveAttribute('href', '/s/st1')
     expect(link).toHaveTextContent('確認結算單')
     expect(link).toHaveTextContent('結算單 第 1 版')
     expect(link).toHaveTextContent('NT$ 40,000')
+  })
+  it('lets the client mark a designer task done with a short reply', async () => {
+    const calls: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ url: String(input), body: JSON.parse(String(init?.body)) })
+        return Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    const onUpdated = vi.fn()
+    render(<ClientTodos token="tok" onUpdated={onUpdated} todos={[{ kind: 'task', id: 7, title: '請挑選浴室磁磚花色', dueOn: '2026-12-04', overdue: true }]} />)
+    const section = screen.getByRole('region', { name: /待您處理/ })
+    expect(section).toHaveTextContent('設計師請您')
+    expect(section).toHaveTextContent('請挑選浴室磁磚花色')
+    expect(section).toHaveTextContent('請於 12/4（五）前完成・已逾期')
+    expect(section).not.toHaveTextContent('請向設計師索取連結')
+    expect(within(section).queryByRole('link')).toBeNull()
+
+    fireEvent.click(within(section).getByRole('button', { name: '我完成了' }))
+    fireEvent.click(within(section).getByRole('button', { name: '送出，我完成了' }))
+    expect(await within(section).findByText('請輸入您的姓名')).toBeInTheDocument()
+    fireEvent.change(within(section).getByLabelText('您的姓名'), { target: { value: '王太太' } })
+    fireEvent.change(within(section).getByLabelText('想跟設計師說的話（選填）'), { target: { value: ' 選 B 款 ' } })
+    fireEvent.click(within(section).getByRole('button', { name: '送出，我完成了' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    expect(calls).toEqual([{ url: '/api/share/tok/todos/7/done', body: { name: '王太太', reply: '選 B 款' } }])
   })
 })

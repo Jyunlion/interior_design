@@ -52,8 +52,8 @@ func TestCasePaymentPagesLoadTheCaseOnceAndStayUnderQueryBudgets(t *testing.T) {
 		maxQueries int
 	}{
 		{tc, fmt.Sprintf("/api/cases/%d/payments", caseID), 15},
-		{tc, fmt.Sprintf("/api/cases/%d/client-todos", caseID), 21},
-		{anonymous, "/api/share/" + progressToken, 48},
+		{tc, fmt.Sprintf("/api/cases/%d/client-todos", caseID), 22},
+		{anonymous, "/api/share/" + progressToken, 49},
 	}
 	for _, budget := range budgets {
 		tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "觸發快取更新"}, http.StatusCreated, nil)

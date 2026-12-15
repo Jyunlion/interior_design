@@ -109,4 +109,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [client-pages-polish](2026-12-15-client-pages-polish.md) | 需求調查坪數、預算接受「28坪」「120萬」「1,200,000」且錯誤一次列在欄位旁；「有問題或想調整」；變更單簽認後顯示新完工日；同裝置跨連結記住業主姓名；報價確認後「接下來」卡；回報匯款後款項區說法一致；標題不重複地址、日誌日期統一 | 自主開發 #259 |
 | [crew-pay-inline-line](2026-12-15-crew-pay-inline-line.md) | 「還沒講好工錢」就地填工錢擴到首頁今天與案件工班排程；存好後「LINE 給師傅確認工錢」（附師傅連結，若有） | 自主開發 #267 |
 | [change-order-period-preview](2026-12-15-change-order-period-preview.md) | 編輯變更單草稿時依目前淨額即時顯示「同意後會併入第 N 期／從哪幾期扣除」，規則只在後端一份，前端查 `GET /api/cases/{id}/change-order-billing-preview` | 自主開發 #266 |
+| [client-assigned-todos](2026-12-15-client-assigned-todos.md) | 案件待辦可勾「給業主」：進度連結「待您處理」顯示標題與到期日，業主按「我完成了」可留言；設計師看到「業主已完成 M/D」並可重新打開，首頁最近回覆有紀錄 | 自主開發 #260 |
 | [block-billing-before-confirm](2026-12-15-block-billing-before-confirm.md) | 報價確認前後端擋工程款請款（409「報價還沒確認，業主簽名後才能請款」），設計費與代墊款照舊可請；報價連結預計分期表註明「金額會隨報價調整，以確認後為準」 | 自主開發 #265 |

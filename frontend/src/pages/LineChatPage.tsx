@@ -150,7 +150,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
 
   async function addTodo(line: string) {
     try {
-      await api.createTodo(caseId, { title: line.slice(0, 200), dueOn: '' })
+      await api.createTodo(caseId, { title: line.slice(0, 200), dueOn: '', forClient: false })
       setAddedTodos((current) => [...current, line])
       setError('')
     } catch (failure) {
