@@ -301,6 +301,7 @@ export const api = {
   updateChangeOrder: (id: number, input: ChangeOrderInput) => request<ChangeOrder>('PUT', `/change-orders/${id}`, input),
   sendChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/send`),
   withdrawChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/withdraw`),
+  recordChangeOrderReminder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/reminded`),
 
   listPayments: (caseId: number) => request<Payments>('GET', `/cases/${caseId}/payments`),
   addDesignFee: (caseId: number, input: MilestoneInput) =>

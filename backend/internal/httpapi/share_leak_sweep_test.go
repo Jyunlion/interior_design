@@ -170,6 +170,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	changed["unitCost"] = 271828
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), map[string]any{"title": "追加層板", "items": []map[string]any{changed}}, http.StatusCreated, &order)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/reminded", order.ID), nil, http.StatusOK, nil)
 	seed.link(store.ShareChangeOrder, order.ShareToken)
 
 	milestones := tc.setMilestones(caseID, 300000, 400000, 300000)

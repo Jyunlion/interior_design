@@ -4,6 +4,7 @@ import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/clie
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
@@ -17,9 +18,10 @@ import StatusBadge from '../components/StatusBadge.tsx'
 import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
+import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
-import { formatDateTime, formatShortDateTime } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
@@ -283,7 +285,16 @@ function ChangeOrderPage() {
             <h2>{order.title}</h2>
             {order.reason && <p className="pre-wrap">{order.reason}</p>}
             {order.extraDays > 0 && <p>工期增加 {order.extraDays} 天</p>}
-            {order.status === 'sent' && order.replyBy && <p className="muted">請業主於 {formatDay(order.replyBy)}前回覆</p>}
+            {order.status === 'sent' && order.replyBy && !changeOrderNeedsReminder(order, todayInTaipei()) && <p className="muted">請業主於 {formatDay(order.replyBy)}前回覆</p>}
+            <ChangeOrderReminder
+              order={order}
+              caseData={caseData ?? { name: '', clientName: '' }}
+              onReminded={(updated) => {
+                setOrder(updated)
+                setError('')
+              }}
+              onError={setError}
+            />
             <ItemsTable items={order.items} total={order.total} change />
             <div className="photo-grid">
               {order.photoIds.map((id) => (

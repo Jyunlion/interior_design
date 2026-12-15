@@ -27,7 +27,7 @@ const submitted: ClientIntake = {
   convertedAt: null,
   lastOpenedAt: null,
   openCount: 0,
-  lastRemindedAt: null,
+  lastRemindedAt: null, remindCount: 0,
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -92,7 +92,7 @@ describe('ClientIntakesPage', () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         if (init?.method === 'POST') {
           posts.push(String(input))
-          return jsonResponse({ ...stale, lastRemindedAt: '2026-12-15T02:00:00Z' })
+          return jsonResponse({ ...stale, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 1 })
         }
         return jsonResponse([stale, fresh])
       }),
@@ -110,7 +110,7 @@ describe('ClientIntakesPage', () => {
       expect(text).toContain('林小姐您好，之前傳給您的裝修需求調查')
       expect(text).toContain('/s/tok7')
       fireEvent.click(reminders[0])
-      expect(await screen.findByText('上次提醒 12/15')).toBeTruthy()
+      expect(await screen.findByText('上次提醒 12/15・共 1 次')).toBeTruthy()
       expect(posts).toEqual(['/api/client-intakes/7/reminded'])
     } finally {
       vi.useRealTimers()

@@ -40,9 +40,10 @@ type Quote struct {
 	Expired     bool            `json:"expired"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
+	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
-var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at`
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at, remind_count`
 
 func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
@@ -50,7 +51,7 @@ func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var createdAt string
 	var areaPing sql.NullFloat64
 	var areaItems []byte
-	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil, &remindedAt)
+	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil, &remindedAt, &quote.RemindCount)
 	if err != nil {
 		return Quote{}, err
 	}
@@ -292,7 +293,7 @@ func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
 			return fmt.Errorf("%w: only a sent quote can be withdrawn", ErrWrongState)
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ?, valid_until = '', last_reminded_at = NULL WHERE id = ?`, QuoteDraft, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ?, valid_until = '', last_reminded_at = NULL, remind_count = 0 WHERE id = ?`, QuoteDraft, id); err != nil {
 			return fmt.Errorf("withdraw quote: %w", err)
 		}
 		if err := revokeShareLinks(ctx, tx, ShareQuote, id, now); err != nil {

@@ -264,6 +264,78 @@ describe('ChangeOrderPage new order draft', () => {
     await waitFor(() => expect(posts).toEqual(['/api/change-orders/9/withdraw']))
   })
 
+  it('reminds the client on LINE once the reply-by date has passed and shows the reminder count', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const overdue = { ...saved, status: 'sent', total: -3000, shareToken: 'co-token', replyBy: '2026-12-12', extraDays: 2, lastRemindedAt: '2026-12-13T02:00:00Z', remindCount: 1 }
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          return respond({ ...overdue, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 2 })
+        }
+        if (url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+          return respond([])
+        }
+        return respond(url.includes('/change-orders/') ? overdue : { id: 7, name: '信義區', clientName: '王太太' })
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/change-orders/9']}>
+          <Routes>
+            <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const box = await screen.findByRole('region', { name: '變更單回覆提醒' })
+      expect(within(box).getByText('上次提醒 12/13・共 1 次')).toBeTruthy()
+      const remind = within(box).getByRole('link', { name: 'LINE 提醒業主' })
+      await waitFor(() => expect(decodeURIComponent(remind.getAttribute('href') ?? '')).toContain('王太太您好'))
+      const text = decodeURIComponent(remind.getAttribute('href') ?? '')
+      expect(text).toContain('變更單「#1 更換給水管」回覆期限是 12/12（六）')
+      expect(text).toContain('減少 NT$ 3,000，完工日會延後 2 天')
+      expect(text).toContain('/s/co-token')
+      fireEvent.click(remind)
+      expect(await within(box).findByText('上次提醒 12/15・共 2 次')).toBeTruthy()
+      expect(posts).toEqual(['/api/change-orders/9/reminded'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('offers no reminder before the reply-by date', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const waiting = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token', replyBy: '2026-12-15' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+          return respond([])
+        }
+        return respond(url.includes('/change-orders/') ? waiting : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/change-orders/9']}>
+          <Routes>
+            <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      expect(await screen.findByText('請業主於 12/15（二）前回覆')).toBeTruthy()
+      expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps the share link after sending a new change order even when the reload of the created draft answers late', async () => {
     const sent = { ...saved, status: 'sent', total: 12000, shareToken: 'co-token' }
     let answerReload: (() => void) | null = null
