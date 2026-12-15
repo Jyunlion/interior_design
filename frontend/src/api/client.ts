@@ -75,6 +75,7 @@ import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
 import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
+import { crewNameDismissalInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
 import { punchDispatchInput, punchFixInput } from './inputs.ts'
 import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
@@ -429,6 +430,8 @@ export const api = {
   deleteCrewContact: (id: number) => request<void>('DELETE', `/crew-contacts/${id}`),
   importCrewContacts: () => request<CrewImportResult>('POST', '/crew-contacts/import'),
   addCrewAlias: (id: number, alias: string) => request<CrewContact>('POST', `/crew-contacts/${id}/aliases`, crewAliasInput({ alias })),
+  listCrewNameDismissals: () => request<string[]>('GET', '/crew-name-dismissals'),
+  dismissCrewName: (name: string) => request<void>('POST', '/crew-name-dismissals', crewNameDismissalInput({ name })),
   crewStatementLink: (id: number) => request<{ token: string }>('POST', `/crew-contacts/${id}/statement-link`),
   revokeCrewStatementLink: (id: number) => request<void>('DELETE', `/crew-contacts/${id}/statement-link`),
   crewScheduleLink: (id: number) => request<{ token: string }>('POST', `/crew-contacts/${id}/schedule-link`),

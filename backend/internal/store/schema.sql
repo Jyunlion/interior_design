@@ -793,3 +793,7 @@ ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS last_opened_at TEXT;
 ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS open_count BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE milestone_payments ADD COLUMN IF NOT EXISTS invoice_not_needed BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE studio_profile ADD COLUMN IF NOT EXISTS quote_valid_days INTEGER NOT NULL DEFAULT 30;
+CREATE TABLE IF NOT EXISTS crew_name_dismissals (
+    name TEXT PRIMARY KEY,
+    dismissed_at TEXT NOT NULL
+);

@@ -198,6 +198,7 @@ var messages = map[string]string{
 	"crew alias is required":            "請填別名",
 	"crew alias is already used":        "別名已經是其他師傅的名字或別名",
 	"crew name is another crew's alias": "這個名字已經是其他師傅的別名",
+	"dismissed crew name is too long":   "師傅名字請在 200 字以內",
 
 	"month is in the future": "還沒到的月份不能產生月報",
 
