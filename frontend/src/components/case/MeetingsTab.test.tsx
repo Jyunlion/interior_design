@@ -52,4 +52,41 @@ describe('MeetingsTab', () => {
       body: '1. 廚房改 L 型',
     })
   })
+
+  it('offers a LINE reminder once a sent note has waited 3 days and counts it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const base: MeetingNote = {
+      id: 1, caseId: 7, heldOn: '2026-12-10', title: '廚房現場討論', attendees: '王先生', body: '水槽靠窗', status: 'sent',
+      createdAt: '', sentAt: '2026-12-12T02:00:00Z', confirmedAt: null, confirmedBy: '', shareToken: 'mtok',
+    }
+    let notes: MeetingNote[] = [base, { ...base, id: 2, title: '浴室討論', sentAt: '2026-12-13T02:00:00Z', shareToken: 'mtok2' }]
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push(String(input))
+          notes = notes.map((note) => (note.id === 1 ? { ...note, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 1 } : note))
+          return Promise.resolve(jsonResponse(notes[0]))
+        }
+        return Promise.resolve(jsonResponse(notes))
+      }),
+    )
+    try {
+      render(<MeetingsTab caseData={caseData} />)
+      const reminder = await screen.findByRole('region', { name: '會議紀錄確認提醒' })
+      expect(screen.getAllByRole('region', { name: '會議紀錄確認提醒' })).toHaveLength(1)
+      expect(reminder).toHaveTextContent('傳出 3 天，業主還沒確認')
+      const link = screen.getByRole('link', { name: 'LINE 提醒業主' })
+      const text = decodeURIComponent(link.getAttribute('href') ?? '')
+      expect(text).toContain('王先生您好，之前傳給您 12/10（四）「廚房現場討論」的會議紀錄')
+      expect(text).toContain('/s/mtok')
+      fireEvent.click(link)
+      expect(await screen.findByText('上次提醒 12/15・共 1 次')).toBeTruthy()
+      expect(posts).toEqual(['/api/meetings/1/reminded'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
