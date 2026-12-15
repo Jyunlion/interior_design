@@ -14,7 +14,7 @@ describe('CaseTodos', () => {
 
   it('adds a todo due tomorrow and checks one off', async () => {
     const today = todayInTaipei()
-    const base = { caseId: 3, caseName: '王宅', createdAt: '', forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }
     let todos: Todo[] = [
       { ...base, id: 1, title: '叫冷氣行報價', dueOn: addDays(today, -2), doneAt: null },
       { ...base, id: 2, title: '送圖面', dueOn: '', doneAt: '2026-12-01T00:00:00Z' },
@@ -61,7 +61,7 @@ describe('CaseTodos', () => {
 
   it('adds a standard checklist without duplicating existing todos', async () => {
     const created: string[] = []
-    let todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }]
+    let todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }]
     vi.stubGlobal(
       'fetch',
       vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
@@ -86,7 +86,7 @@ describe('CaseTodos', () => {
   })
   it('offers adding todos only after the existing ones have loaded so a checklist never duplicates them', async () => {
     let answerList: (() => void) | undefined
-    const todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }]
+    const todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }]
     vi.stubGlobal(
       'fetch',
       vi.fn(
@@ -106,7 +106,7 @@ describe('CaseTodos', () => {
   })
 
   it('ignores a reload that answers after a newer one when checking todos off quickly', async () => {
-    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }
     let todos: Todo[] = [
       { ...base, id: 1, title: '送圖面', doneAt: null },
       { ...base, id: 2, title: '叫料', doneAt: null },
@@ -146,7 +146,7 @@ describe('CaseTodos', () => {
   })
 
   it('assigns a todo to the client and shows when the client finished it', async () => {
-    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: true, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: true, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }
     let todos: Todo[] = [
       { ...base, id: 1, title: '請挑選浴室磁磚花色', doneAt: '2026-12-14T02:00:00Z', clientDoneBy: '王太太', clientReply: '選 B 款', clientPhotoIds: [12] },
       { ...base, id: 2, title: '確認冷氣位置', doneAt: null },
@@ -170,7 +170,7 @@ describe('CaseTodos', () => {
             todos = todos.map((todo) => (todo.id === 3 ? { ...todo, ...body } : todo))
           }
           if (url.endsWith('/1/reopen')) {
-            todos = todos.map((todo) => (todo.id === 1 ? { ...todo, doneAt: null, clientDoneBy: '', clientReply: '', clientPhotoIds: [] } : todo))
+            todos = todos.map((todo) => (todo.id === 1 ? { ...todo, doneAt: null, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' } : todo))
           }
           return Promise.resolve(jsonResponse(todos[0]))
         }
@@ -199,5 +199,41 @@ describe('CaseTodos', () => {
     expect(within(section).getByText(/業主會看到這行標題和到期日/)).toBeTruthy()
     fireEvent.click(within(section).getByRole('button', { name: '加入待辦' }))
     await vi.waitFor(() => expect(posts.at(-1)?.body).toEqual({ title: '請確認櫃體顏色', dueOn: '', forClient: true }))
+  })
+
+  it('acknowledges a todo the client finished with an optional note', async () => {
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: true, clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }
+    let todos: Todo[] = [
+      { ...base, id: 1, title: '請挑選浴室磁磚花色', doneAt: '2026-12-14T02:00:00Z', clientDoneBy: '王太太' },
+      { ...base, id: 2, title: '確認冷氣位置', doneAt: null, clientDoneBy: '' },
+    ]
+    const posts: { url: string; body?: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          const body = JSON.parse(String(init.body))
+          posts.push({ url, body })
+          todos = todos.map((todo) => (todo.id === 1 ? { ...todo, designerAckAt: '2026-12-15T03:00:00Z', designerAckNote: body.note } : todo))
+          return Promise.resolve(jsonResponse(todos[0]))
+        }
+        return Promise.resolve(jsonResponse(todos))
+      }),
+    )
+    render(<CaseTodos caseId={3} />)
+    const section = await screen.findByRole('region', { name: '待辦' })
+    await within(section).findByText('確認冷氣位置')
+    expect(within(section).queryByRole('button', { name: /收到/ })).toBeNull()
+    fireEvent.click(within(section).getByRole('button', { name: '顯示已完成（1）' }))
+
+    fireEvent.click(within(section).getByRole('button', { name: '收到：請挑選浴室磁磚花色' }))
+    const note = within(section).getByLabelText('給業主的一句話（選填）：請挑選浴室磁磚花色')
+    expect(note).toHaveAttribute('maxLength', '100')
+    fireEvent.change(note, { target: { value: ' B 款下週叫貨 ' } })
+    fireEvent.click(within(section).getByRole('button', { name: '送出收到' }))
+    expect(await within(section).findByText('已回覆收到 12/15：B 款下週叫貨')).toBeTruthy()
+    expect(posts).toEqual([{ url: '/api/todos/1/ack', body: { note: 'B 款下週叫貨' } }])
+    expect(within(section).queryByRole('button', { name: /^收到/ })).toBeNull()
   })
 })

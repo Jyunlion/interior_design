@@ -16,6 +16,7 @@ const (
 	maxTodoTitleRunes       = 200
 	maxClientTodoReplyRunes = 200
 	maxClientTodoNameRunes  = 40
+	maxTodoAckNoteRunes     = 100
 	MaxClientTodoPhotos     = 3
 	clientTaskShownDays     = 3
 )
@@ -32,6 +33,10 @@ type ClientTodoDoneInput struct {
 	PhotoIDs []int64 `json:"photoIds"`
 }
 
+type TodoAckInput struct {
+	Note string `json:"note"`
+}
+
 type Todo struct {
 	ID        int64      `json:"id"`
 	CaseID    int64      `json:"caseId"`
@@ -46,6 +51,9 @@ type Todo struct {
 	ClientReply  string `json:"clientReply"`
 
 	ClientPhotoIDs []int64 `json:"clientPhotoIds"`
+
+	DesignerAckAt   *time.Time `json:"designerAckAt"`
+	DesignerAckNote string     `json:"designerAckNote"`
 }
 
 func (input TodoInput) normalized() (TodoInput, error) {
@@ -66,18 +74,21 @@ func (input TodoInput) normalized() (TodoInput, error) {
 }
 
 const todoColumns = `t.id, t.case_id, c.name, t.title, t.due_on, t.done_at, t.created_at, t.for_client, t.client_done_by, t.client_reply,
-	COALESCE((SELECT string_agg(CAST(p.id AS TEXT), ',' ORDER BY p.id) FROM photos p WHERE p.client_todo_id = t.id), '')`
+	COALESCE((SELECT string_agg(CAST(p.id AS TEXT), ',' ORDER BY p.id) FROM photos p WHERE p.client_todo_id = t.id), ''),
+	t.designer_ack_at, t.designer_ack_note`
 
 const todoOrder = ` ORDER BY CASE WHEN t.done_at IS NULL THEN 0 ELSE 1 END, CASE WHEN t.due_on = '' THEN 1 ELSE 0 END, t.due_on, t.done_at DESC, t.id`
 
 func scanTodo(row interface{ Scan(...any) error }) (Todo, error) {
 	var todo Todo
-	var doneAt sql.NullString
+	var doneAt, ackAt sql.NullString
 	var createdAt, photoIDs string
-	if err := row.Scan(&todo.ID, &todo.CaseID, &todo.CaseName, &todo.Title, &todo.DueOn, &doneAt, &createdAt, &todo.ForClient, &todo.ClientDoneBy, &todo.ClientReply, &photoIDs); err != nil {
+	if err := row.Scan(&todo.ID, &todo.CaseID, &todo.CaseName, &todo.Title, &todo.DueOn, &doneAt, &createdAt, &todo.ForClient, &todo.ClientDoneBy, &todo.ClientReply, &photoIDs,
+		&ackAt, &todo.DesignerAckNote); err != nil {
 		return Todo{}, err
 	}
 	todo.DoneAt = parseTime(doneAt)
+	todo.DesignerAckAt = parseTime(ackAt)
 	todo.CreatedAt = mustParseTime(createdAt)
 	todo.ClientPhotoIDs = parseIDList(photoIDs)
 	return todo, nil
@@ -193,7 +204,7 @@ func (s *Store) changeTodo(ctx context.Context, id int64, query string, args ...
 
 func (s *Store) reopenTodo(ctx context.Context, id int64) (Todo, error) {
 	err := s.inTx(ctx, func(tx *Tx) error {
-		return execTodoAndDetachPhotos(ctx, tx, id, `UPDATE case_todos SET done_at = NULL, client_done_by = '', client_reply = '' WHERE id = ?`)
+		return execTodoAndDetachPhotos(ctx, tx, id, `UPDATE case_todos SET done_at = NULL, client_done_by = '', client_reply = '', designer_ack_at = NULL, designer_ack_note = '' WHERE id = ?`)
 	})
 	if err != nil {
 		return Todo{}, err
@@ -291,4 +302,20 @@ func (s *Store) CompleteClientTodo(ctx context.Context, caseID, id int64, input 
 		return Todo{}, err
 	}
 	return s.getTodo(ctx, id)
+}
+
+func (s *Store) AcknowledgeClientTodo(ctx context.Context, id int64, input TodoAckInput) (Todo, error) {
+	note := strings.TrimSpace(input.Note)
+	if utf8.RuneCountInString(note) > maxTodoAckNoteRunes {
+		return Todo{}, fmt.Errorf("%w: acknowledgement note is too long", ErrInvalid)
+	}
+	current, err := s.getTodo(ctx, id)
+	if err != nil {
+		return Todo{}, err
+	}
+	if current.DoneAt == nil || current.ClientDoneBy == "" {
+		return Todo{}, fmt.Errorf("%w: only a todo the client finished can be acknowledged", ErrWrongState)
+	}
+	return s.changeTodo(ctx, id, `UPDATE case_todos SET designer_ack_at = COALESCE(designer_ack_at, ?), designer_ack_note = ? WHERE id = ? AND done_at IS NOT NULL AND client_done_by <> ''`,
+		s.timestamp(), note, id)
 }

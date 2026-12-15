@@ -96,6 +96,7 @@ function DoneTaskItem({ token, task }: { token: string; task: ClientDoneTask }) 
         <span className="group__title">{task.title}</span>
         <span className="client-task__done">已完成 {monthDay(task.doneOn)}</span>
       </span>
+      {task.acked && <p className="client-task__ack">{task.ackNote ? `設計師已收到：${task.ackNote}` : '設計師已收到'}</p>}
       {task.photoIds.length > 0 && (
         <div className="photo-grid todo__photos">
           {task.photoIds.map((id, index) => (

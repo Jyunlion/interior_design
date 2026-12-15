@@ -144,6 +144,8 @@ type shareDoneTask struct {
 	Title    string  `json:"title"`
 	DoneOn   string  `json:"doneOn"`
 	PhotoIDs []int64 `json:"photoIds"`
+	Acked    bool    `json:"acked"`
+	AckNote  string  `json:"ackNote"`
 
 	doneAt time.Time
 }
@@ -152,7 +154,7 @@ func shareDoneTasks(todos []store.Todo) []shareDoneTask {
 	done := make([]shareDoneTask, 0, len(todos))
 	for _, todo := range todos {
 		done = append(done, shareDoneTask{ID: todo.ID, Title: todo.Title, DoneOn: todo.DoneAt.In(domain.Taipei).Format(time.DateOnly), PhotoIDs: todo.ClientPhotoIDs,
-			doneAt: *todo.DoneAt})
+			Acked: todo.DesignerAckAt != nil, AckNote: todo.DesignerAckNote, doneAt: *todo.DoneAt})
 	}
 	slices.SortStableFunc(done, func(a, b shareDoneTask) int { return b.doneAt.Compare(a.doneAt) })
 	return done
