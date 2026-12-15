@@ -29,6 +29,14 @@ func (s *Store) RecordPaymentReminder(ctx context.Context, id int64) (PaymentMil
 func (m PaymentMilestone) WithoutReminder() PaymentMilestone {
 	m.LastRemindedAt = nil
 	m.RemindCount = 0
+	if len(m.Payments) > 0 {
+		payments := make([]MilestonePayment, len(m.Payments))
+		for i, payment := range m.Payments {
+			payment.InvoiceNotNeeded = false
+			payments[i] = payment
+		}
+		m.Payments = payments
+	}
 	return m
 }
 

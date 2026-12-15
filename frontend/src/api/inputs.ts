@@ -43,7 +43,7 @@ export const crewUnfinishedResolveInput = only<CrewUnfinishedResolveInput>({ ite
 export const transferReportInput = only<TransferReportInput>({ amount: true, transferredOn: true, accountLast5: true, note: true, photoIds: true })
 export const createQuoteInput = only<CreateQuoteInput>({ copyFromQuoteId: true, includeApprovedChanges: true })
 export const paymentInput = only<PaymentInput>({ paidAmount: true, paidOn: true, receiptNo: true, method: true, accountLast5: true })
-export const paymentRecordUpdateInput = only<PaymentRecordUpdateInput>({ method: true, accountLast5: true, receiptNo: true })
+export const paymentRecordUpdateInput = only<PaymentRecordUpdateInput>({ method: true, accountLast5: true, receiptNo: true, invoiceNotNeeded: true })
 export const crewStatementReplyInput = only<CrewStatementReplyInput>({ status: true, note: true, name: true })
 import type { CrewStatementReplyInput } from './types.ts'
 import type { CrewAliasInput } from './types.ts'

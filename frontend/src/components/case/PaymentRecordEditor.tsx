@@ -17,6 +17,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
   const [method, setMethod] = useState<PaymentMethod>(payment.method ?? '')
   const [accountLast5, setAccountLast5] = useState(payment.accountLast5 ?? '')
   const [receiptNo, setReceiptNo] = useState(payment.receiptNo)
+  const [invoiceNotNeeded, setInvoiceNotNeeded] = useState(payment.invoiceNotNeeded ?? false)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -28,7 +29,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
     }
     setSaving(true)
     try {
-      const saved = await api.updatePaymentRecord(payment.id, { method, accountLast5: last5, receiptNo: receiptNo.trim() })
+      const saved = await api.updatePaymentRecord(payment.id, { method, accountLast5: last5, receiptNo: receiptNo.trim(), invoiceNotNeeded })
       onError('')
       onSaved(saved)
     } catch (failure) {
@@ -52,6 +53,11 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
         <span>發票／收據號碼（選填）</span>
         <input className="input" maxLength={30} value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} placeholder="例：AB-12345678" />
       </label>
+      <label className="checkbox">
+        <input type="checkbox" checked={invoiceNotNeeded} onChange={(e) => setInvoiceNotNeeded(e.target.checked)} />
+        這筆不用開發票
+      </label>
+      <p className="hint">例如代墊款，或已併在另一張發票裡；勾了就不會出現在「還沒開發票」。</p>
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消

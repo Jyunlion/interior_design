@@ -63,6 +63,8 @@ type MilestonePayment struct {
 
 	Method       PaymentMethod `json:"method"`
 	AccountLast5 string        `json:"accountLast5,omitempty"`
+
+	InvoiceNotNeeded bool `json:"invoiceNotNeeded,omitempty"`
 }
 
 type PaymentMethod string
@@ -556,6 +558,8 @@ type PaymentRecordUpdateInput struct {
 	Method       PaymentMethod `json:"method"`
 	AccountLast5 string        `json:"accountLast5"`
 	ReceiptNo    string        `json:"receiptNo"`
+
+	InvoiceNotNeeded bool `json:"invoiceNotNeeded"`
 }
 
 func (s *Store) UpdatePaymentRecord(ctx context.Context, paymentID int64, input PaymentRecordUpdateInput) (PaymentMilestone, error) {
@@ -577,8 +581,8 @@ func (s *Store) UpdatePaymentRecord(ctx context.Context, paymentID int64, input 
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE milestone_payments SET method = ?, account_last5 = ?, receipt_no = ? WHERE id = ?`,
-			input.Method, last5, receiptNo, paymentID); err != nil {
+			`UPDATE milestone_payments SET method = ?, account_last5 = ?, receipt_no = ?, invoice_not_needed = ? WHERE id = ?`,
+			input.Method, last5, receiptNo, input.InvoiceNotNeeded, paymentID); err != nil {
 			return fmt.Errorf("update payment record: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx,
@@ -676,7 +680,7 @@ func lockPaymentProgress(ctx context.Context, tx *Tx, id int64) (paymentProgress
 
 func listMilestonePayments(ctx context.Context, db queryer, filter string, args ...any) (map[int64][]MilestonePayment, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT p.milestone_id, p.id, p.paid_at, p.amount, p.receipt_no, p.method, p.account_last5
+		`SELECT p.milestone_id, p.id, p.paid_at, p.amount, p.receipt_no, p.method, p.account_last5, p.invoice_not_needed
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
 		 WHERE `+filter+` ORDER BY p.paid_at, p.id`, args...)
 	if err != nil {
@@ -688,7 +692,7 @@ func listMilestonePayments(ctx context.Context, db queryer, filter string, args 
 		var milestoneID int64
 		var payment MilestonePayment
 		var paidAt sql.NullString
-		if err := rows.Scan(&milestoneID, &payment.ID, &paidAt, &payment.Amount, &payment.ReceiptNo, &payment.Method, &payment.AccountLast5); err != nil {
+		if err := rows.Scan(&milestoneID, &payment.ID, &paidAt, &payment.Amount, &payment.ReceiptNo, &payment.Method, &payment.AccountLast5, &payment.InvoiceNotNeeded); err != nil {
 			return nil, fmt.Errorf("scan milestone payment: %w", err)
 		}
 		payment.PaidOn = taipeiDate(parseTime(paidAt))

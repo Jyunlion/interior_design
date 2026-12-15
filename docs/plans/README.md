@@ -72,4 +72,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [client-intake-link](2026-12-15-client-intake-link.md) | 新客需求調查連結：成案前請潛在業主填需求與現況照片，一鍵帶入新增案件 | 自主開發 #219 |
 | [quote-valid-until](2026-12-15-quote-valid-until.md) | 報價送出自動訂有效期限（預設 30 天，可延長），過期業主不能簽 | 自主開發 #222 |
 | [crew-claims-statement](2026-12-15-crew-claims-statement.md) | 師傅請款併入通訊錄與對帳單（來自請款的款項、核對中與退回），記成支出時可直接標已付款 | 自主開發 #225 |
+| [invoice-not-needed](2026-12-15-invoice-not-needed.md) | 收款可標「不用開發票」，月報顯示當月未開發票合計，記帳 CSV 加「發票狀態」欄 | 自主開發 #226 |
 | [quote-expiry-reminder](2026-12-15-quote-expiry-reminder.md) | 報價 3 天內到期提醒（案件卡、等業主處理）、一鍵延長 30 天、工作室設定報價有效天數 | 自主開發 #227 |
