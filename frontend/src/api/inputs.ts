@@ -80,3 +80,5 @@ export const clientIntakeCreateInput = only<ClientIntakeCreateInput>({ label: tr
 export const clientIntakeInput = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, houseType: true, spaces: true, finishBy: true, photoIds: true })
 import type { QuoteValidUntilInput } from './types.ts'
 export const quoteValidUntilInput = only<QuoteValidUntilInput>({ validUntil: true })
+import type { CrewNameDismissalInput } from './types.ts'
+export const crewNameDismissalInput = only<CrewNameDismissalInput>({ name: true })

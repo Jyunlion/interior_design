@@ -172,8 +172,12 @@ function phoneDigits(phone: string): string {
   return phone.replace(/\D/g, '')
 }
 
+function crewNameText(name: string): string {
+  return name.trim().split(/\s+/).join(' ')
+}
+
 export function missingFromDirectory(contacts: CrewContact[], input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone'>): boolean {
-  const name = input.crewName.trim()
+  const name = crewNameText(input.crewName)
   if (!name) {
     return false
   }
@@ -183,7 +187,35 @@ export function missingFromDirectory(contacts: CrewContact[], input: Pick<CrewAs
 
 export function contactFromAssignment(input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone' | 'trade'>): CrewContactInput {
   const trade = input.trade.trim()
-  return { name: input.crewName.trim(), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '', aliases: [] }
+  return { name: crewNameText(input.crewName), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '', aliases: [] }
+}
+
+const maxSuggestedTrades = 5
+
+export function unlistedCrews(
+  assignments: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone' | 'trade'>[],
+  contacts: CrewContact[],
+  dismissed: string[],
+): CrewContactInput[] {
+  const skipped = new Set(dismissed)
+  const found = new Map<string, CrewContactInput>()
+  for (const assignment of assignments) {
+    if (!missingFromDirectory(contacts, assignment)) {
+      continue
+    }
+    const candidate = contactFromAssignment(assignment)
+    if (skipped.has(candidate.name)) {
+      continue
+    }
+    const known = found.get(candidate.name)
+    if (!known) {
+      found.set(candidate.name, candidate)
+      continue
+    }
+    const trades = [...known.trades, ...candidate.trades.filter((trade) => !known.trades.includes(trade))].slice(0, maxSuggestedTrades)
+    found.set(candidate.name, { ...known, trades, phone: known.phone || candidate.phone })
+  }
+  return [...found.values()]
 }
 
 export type PayeeOption = { value: string; label: string }

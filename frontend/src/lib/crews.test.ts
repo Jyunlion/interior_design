@@ -28,6 +28,7 @@ import {
   pastDayRange,
   rescheduleConflictNotice,
   telHref,
+  unlistedCrews,
 } from './crews.ts'
 
 const crews: Crew[] = [
@@ -137,6 +138,20 @@ describe('crew directory links', () => {
     expect(missingFromDirectory(directory, { crewName: '', crewPhone: '0912-000-000' })).toBe(false)
     expect(missingFromDirectory([], { crewName: '阿明', crewPhone: '' })).toBe(true)
     expect(missingFromDirectory(directory, { crewName: '木作小林', crewPhone: '' })).toBe(false)
+  })
+
+  it('lists each unlisted scheduled crew once, merging trades and phone, minus dismissed names', () => {
+    const scheduled = [
+      { crewName: '阿忠', crewPhone: '', trade: '水電' },
+      { crewName: ' 阿忠 ', crewPhone: '0912-345-678', trade: '冷氣' },
+      { crewName: '阿忠', crewPhone: '0900-000-000', trade: '水電' },
+      { crewName: '木作小林', crewPhone: '', trade: '木作' },
+      { crewName: '', crewPhone: '', trade: '油漆' },
+      { crewName: '大同建材', crewPhone: '', trade: '玻璃' },
+    ]
+    expect(unlistedCrews(scheduled, directory, ['大同建材'])).toEqual([
+      { name: '阿忠', trades: ['水電', '冷氣'], phone: '0912-345-678', lineId: '', note: '', aliases: [] },
+    ])
   })
 
   it('finds the contact for a payee by exact name or alias', () => {
