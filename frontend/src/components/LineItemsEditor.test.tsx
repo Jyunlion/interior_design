@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { blankItem, type DraftItem } from '../lib/items.ts'
-import LineItemsEditor from './LineItemsEditor.tsx'
+import { useRef } from 'react'
+import LineItemsEditor, { type LineItemsEditorHandle } from './LineItemsEditor.tsx'
 
 function Harness({ initial = [blankItem('木作')] }: { initial?: DraftItem[] }) {
   const [items, setItems] = useState<DraftItem[]>(initial)
@@ -335,7 +336,7 @@ describe('LineItemsEditor', () => {
   })
 
   it('keeps move, copy and delete in a keyboard-friendly 更多動作 menu', () => {
-    const named = (name: string): DraftItem => ({ ...blankItem('木作'), name })
+    const named = (name: string): DraftItem => ({ ...blankItem('木作'), name, unitPrice: '1000' })
     render(<Harness initial={[named('天花板'), named('系統櫃'), named('踢腳板')]} />)
     fireEvent.click(screen.getByRole('button', { name: /系統櫃/ }))
     const trigger = screen.getByRole('button', { name: '第 2 項其他動作' })
@@ -415,5 +416,34 @@ describe('LineItemsEditor measurements', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('[]', { headers: { 'Content-Type': 'application/json' } }))))
     render(<Harness />)
     expect(screen.queryByRole('button', { name: '帶入丈量' })).toBeNull()
+  })
+
+  it('marks collapsed rows without a price and opens one at its price field on request', () => {
+    const priced = { ...blankItem('油漆'), name: '全室乳膠漆', unitPrice: '2200' }
+    const unpriced = { ...blankItem('保護'), name: '地面保護工程', unit: '坪' }
+    function RevealHarness() {
+      const [items, setItems] = useState<DraftItem[]>([priced, unpriced])
+      const editor = useRef<LineItemsEditorHandle>(null)
+      return (
+        <>
+          <LineItemsEditor editorRef={editor} items={items} onChange={setItems} />
+          <button type="button" onClick={() => editor.current?.revealPrice(unpriced.key)}>
+            跳過去
+          </button>
+        </>
+      )
+    }
+    render(<RevealHarness />)
+    expect(within(screen.getByRole('button', { name: /地面保護工程/ })).getByText('未定價')).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: /全室乳膠漆/ })).queryByText('未定價')).toBeNull()
+    expect(screen.getByText('1 坪 × 未填單價')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '跳過去' }))
+    const price = screen.getByLabelText('單價（元）')
+    expect(price).toHaveFocus()
+    expect(price).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('送出前要填單價，免費贈送請填 0')).toBeInTheDocument()
+    fireEvent.change(price, { target: { value: '300' } })
+    expect(screen.queryByText('送出前要填單價，免費贈送請填 0')).toBeNull()
   })
 })

@@ -206,3 +206,22 @@ export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
   return { revenue, cost, percent, missingCost }
 }
 
+
+export function isUnpriced(item: DraftItem): boolean {
+  return !item.unitPrice.trim() && !isUntouchedBlank(item)
+}
+
+export type UnpricedEntry = { key: string; label: string }
+
+export function unpricedItems(drafts: DraftItem[]): UnpricedEntry[] {
+  return drafts.flatMap((item, index) => (isUnpriced(item) ? [{ key: item.key, label: `第 ${index + 1} 項${item.name.trim() ? `「${item.name.trim()}」` : ''}` }] : []))
+}
+
+export function unpricedMessage(entries: UnpricedEntry[]): string {
+  if (entries.length === 0) {
+    return ''
+  }
+  const shown = entries.slice(0, 5).map((entry) => entry.label)
+  const more = entries.length > shown.length ? ` 等 ${entries.length} 項` : ''
+  return `還有 ${entries.length} 項未填單價：${shown.join('、')}${more}。填好單價才能儲存或送出。`
+}

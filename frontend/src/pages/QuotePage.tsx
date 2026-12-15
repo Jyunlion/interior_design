@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
@@ -6,7 +6,7 @@ import type { Case, Measurement, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
-import LineItemsEditor from '../components/LineItemsEditor.tsx'
+import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -15,13 +15,14 @@ import QuoteValidity from '../components/QuoteValidity.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck, type AreaCheck } from '../lib/areaCheck.ts'
 import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
@@ -54,6 +55,7 @@ function QuotePage() {
   const [areaCheck, setAreaCheck] = useState<AreaCheck | null>(null)
   const [spaces, setSpaces] = useState<Measurement[]>([])
   const findOpen = useLinkOpens(quote?.caseId ?? 0)
+  const editor = useRef<LineItemsEditorHandle>(null)
 
   useEffect(() => {
     if (caseHint) {
@@ -121,7 +123,20 @@ function QuotePage() {
     setNotice('')
   }
 
+  function blockUnpriced(): boolean {
+    const unpriced = unpricedItems(drafts)
+    if (unpriced.length === 0) {
+      return false
+    }
+    setError(unpricedMessage(unpriced))
+    editor.current?.revealPrice(unpriced[0].key)
+    return true
+  }
+
   async function save(): Promise<boolean> {
+    if (blockUnpriced()) {
+      return false
+    }
     const { items, error: conversionError } = toLineItems(drafts)
     if (conversionError) {
       setError(conversionError)
@@ -241,6 +256,7 @@ function QuotePage() {
       )}
       {quote.status === 'draft' ? (
         <LineItemsEditor
+          editorRef={editor}
           items={drafts}
           areaPing={caseData?.areaPing ?? 0}
           needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
@@ -293,7 +309,10 @@ function QuotePage() {
       )}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
-      <ActionBar status={notice}>
+      <ActionBar
+        status={notice}
+        notice={quote.status === 'draft' && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealPrice(key)} />}
+      >
         <span className="action-bar__total">
           總計
           <Money amount={quote.status === 'draft' && dirty ? draftTotal(drafts, discount) : quote.total} />
@@ -303,7 +322,7 @@ function QuotePage() {
             <button type="button" className="button button--secondary" onClick={save} disabled={!dirty}>
               儲存
             </button>
-            <button type="button" className="button button--primary" onClick={() => studioGate.guard(() => void send())}>
+            <button type="button" className="button button--primary" onClick={() => blockUnpriced() || studioGate.guard(() => void send())}>
               送給業主確認
             </button>
           </>
