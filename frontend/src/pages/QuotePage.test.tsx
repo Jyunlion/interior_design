@@ -131,8 +131,8 @@ describe('QuotePage restored draft with unnamed items', () => {
     restore([{ ...blank, unitPrice: '500' }, ceiling])
     renderPage()
     const unnamed = await screen.findByRole('button', { name: /第 1 項（未命名）/ })
-    fireEvent.click(unnamed)
     expect(unnamed).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(/已還原 12\/15 22:28 還沒儲存的修改/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
 
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
