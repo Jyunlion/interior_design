@@ -1,11 +1,13 @@
-import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
+import type { PaymentMilestone, ShareInstallments, ShareView, Studio } from '../../api/types.ts'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import BankAccount from '../BankAccount.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import InstallmentSchedule from './InstallmentSchedule.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import TransferReport from './TransferReport.tsx'
 import { formatDate, formatMoney } from '../../lib/format.ts'
+import { installmentSummary } from '../../lib/moneyLineState.ts'
 import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
 
 const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
@@ -31,9 +33,9 @@ function ChangeOrderNotes({ payment }: { payment: PaymentMilestone }) {
   )
 }
 
-type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void }
+type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void; installments?: ShareInstallments }
 
-function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentViewProps) {
+function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments }: PaymentViewProps) {
   const reportedAmount = reportedTransferTotal(payment)
   const reported = reportedAmount > 0
   const shortfall = paymentShortfall(payment)
@@ -53,6 +55,7 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentVie
         <p className="share-page__amount">
           <Money amount={payment.amount} />
         </p>
+        {installments && <p className="installments__summary">{installmentSummary(installments)}</p>}
         <ChangeOrderNotes payment={payment} />
         {payment.advanceItems && payment.advanceItems.length > 0 && (
           <>
@@ -78,6 +81,7 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentVie
       {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
       {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}
       {token && onUpdated && <TransferReport token={token} payment={payment} onUpdated={onUpdated} />}
+      {installments && <InstallmentSchedule plan={installments} showSummary={false} />}
     </section>
   )
 }

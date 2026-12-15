@@ -71,12 +71,13 @@ type shareLeakRule struct {
 	allowedKeys []string
 	tokenKinds  []store.ShareKind
 	noTokenKeys bool
+	shownKeys   []string
 }
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
-	store.ShareQuote:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
+	store.ShareQuote:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments"}},
 	store.ShareChangeOrder:   {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
-	store.SharePayment:       {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
+	store.SharePayment:       {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments"}},
 	store.ShareProgress:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareAcceptance:    {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSelections:    {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
@@ -391,6 +392,11 @@ func TestEveryShareLinkHidesDesignerOnlyData(t *testing.T) {
 			for _, canary := range rule.visible {
 				if !anyBodyContains(bodies, seed.canaries[canary]) {
 					t.Errorf("%s link no longer shows %s: drop it from the visible list", kind, canary)
+				}
+			}
+			for _, key := range rule.shownKeys {
+				if !anyBodyContains(bodies, `"`+key+`"`) {
+					t.Errorf("%s link no longer has %q, so the sweep stops covering it", kind, key)
 				}
 			}
 			for path, body := range bodies {

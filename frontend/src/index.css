@@ -3430,3 +3430,21 @@ html {
   justify-content: flex-end;
   padding: 0 12px 10px;
 }
+
+.installments__summary {
+  margin: 0;
+  font-weight: 700;
+}
+
+.installments__current {
+  background: var(--primary-soft);
+  box-shadow: inset 4px 0 0 var(--primary);
+}
+
+.installments__this {
+  margin-left: 8px;
+}
+
+.installments__no {
+  font-size: 0.8125rem;
+}

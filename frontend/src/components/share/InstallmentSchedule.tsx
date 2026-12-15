@@ -1,0 +1,64 @@
+import type { ShareInstallments, ShareMoneyLine } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { expectedLabel, installmentShares, installmentSummary, lineState } from '../../lib/moneyLineState.ts'
+import Money from '../Money.tsx'
+
+function plannedTiming(line: ShareMoneyLine, today: string): string {
+  return line.retention ? '保固期滿後請款' : expectedLabel(line.expected, today)
+}
+
+function periodLabel(name: string, index: number): string {
+  return /^第\s*\d+\s*期/.test(name) ? '' : `第 ${index + 1} 期`
+}
+
+function LineStatus({ line, planned, today }: { line: ShareMoneyLine; planned: boolean; today: string }) {
+  if (planned) {
+    const timing = plannedTiming(line, today)
+    return timing ? <span className="muted">{timing}</span> : null
+  }
+  const state = lineState(line, today)
+  return (
+    <span className="money-card__status">
+      <span className={`badge badge--${state.badge}`}>{state.label}</span>
+      {state.detail && <span className="muted">{state.detail}</span>}
+    </span>
+  )
+}
+
+type InstallmentScheduleProps = { plan: ShareInstallments; showSummary?: boolean; today?: string }
+
+function InstallmentSchedule({ plan, showSummary = true, today = todayInTaipei() }: InstallmentScheduleProps) {
+  const shares = installmentShares(plan.lines)
+  return (
+    <section className="card stack installments" aria-labelledby="installments-title">
+      <h2 id="installments-title">付款分期</h2>
+      {plan.planned && <p className="hint">報價確認後依這個分期請款，每期請款時會另外傳請款連結給您。</p>}
+      {showSummary && <p className="installments__summary">{installmentSummary(plan)}</p>}
+      <ol className="group">
+        {plan.lines.map((line, index) => {
+          const current = index === plan.current
+          return (
+            <li key={`${line.name}-${index}`} className={current ? 'installments__current' : undefined} aria-current={current ? 'step' : undefined}>
+              <div className="group__link">
+                <span className="group__main">
+                  {periodLabel(line.name, index) && <span className="muted installments__no">{periodLabel(line.name, index)}</span>}
+                  <span className="group__title">
+                    {line.name}
+                    {current && <span className="badge badge--requested installments__this">本期</span>}
+                  </span>
+                  <LineStatus line={line} planned={plan.planned} today={today} />
+                </span>
+                <span className="group__aside">
+                  <Money amount={line.amount} />
+                  {shares[index] && <span className="muted">{shares[index]}</span>}
+                </span>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+export default InstallmentSchedule
