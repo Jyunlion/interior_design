@@ -912,7 +912,7 @@ export type Collection = {
 
 export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
 
-export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string }
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string }
 
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; expenseTotal: number; estimatedCost: number; completed: boolean }
 

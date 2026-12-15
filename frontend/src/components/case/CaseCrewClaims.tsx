@@ -9,7 +9,7 @@ import {
   designerClaimStatus,
   parseClaimAmount,
 } from '../../lib/crewClaims.ts'
-import { expectedPayOnError } from '../../lib/expenses.ts'
+import { claimExpectedPayHint, expectedPayOnError } from '../../lib/expenses.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
@@ -84,7 +84,7 @@ function RecordForm({ claim, onDone, onCancel }: { claim: ActionableClaim; onDon
         <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
         已付款（已經匯給師傅）
       </label>
-      {paid ? <PaidOnField value={paidOn} onChange={setPaidOn} /> : <ExpectedPayOnField value={expectedPayOn} spentOn={spentOn} onChange={setExpectedPayOn} />}
+      {paid ? <PaidOnField value={paidOn} onChange={setPaidOn} /> : <ExpectedPayOnField value={expectedPayOn} spentOn={spentOn} onChange={setExpectedPayOn} hint={claimExpectedPayHint} />}
       <p className="hint">
         會記成「{claim.trade}」{paid ? '已付款' : '未付款'}支出，單據照片一起帶過去。
       </p>

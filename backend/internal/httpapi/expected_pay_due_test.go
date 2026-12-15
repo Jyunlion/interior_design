@@ -79,3 +79,44 @@ func TestCrewContactBatchRecordSetsExpectedPayDate(t *testing.T) {
 		t.Fatalf("paid batch should not add expected pay dates, got %d due", got)
 	}
 }
+
+func TestUnpaidCrewClaimExpenseBecomesDueSevenTaipeiDaysAfterRecording(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 1, 17, 0, 0, 0, time.UTC)
+	lin := tc.newCase("林宅")
+	recordClaim := func(description string, input map[string]any) {
+		claim := tc.claimOnNewLink(lin, "木作", "老李", "老李", 60000, description)
+		tc.do(http.MethodPost, fmt.Sprintf("/api/crew-claims/%d/record", claim.ID), input, http.StatusOK, nil)
+	}
+	recordClaim("天花板", map[string]any{"amount": 60000, "spentOn": "2026-11-20"})
+	recordClaim("有填日期", map[string]any{"amount": 5000, "spentOn": "2026-11-20", "expectedPayOn": "2026-12-20"})
+	recordClaim("已付", map[string]any{"amount": 3000, "spentOn": "2026-11-20", "paid": true, "paidOn": "2026-12-02"})
+	tc.addExpense(lin, store.ExpenseInput{SpentOn: "2026-11-01", Payee: "建材行", Amount: 8000, Note: "自己記的"})
+
+	*tc.clock = time.Date(2026, 12, 8, 15, 59, 0, 0, time.UTC)
+	if got := tc.duePayableNotes(); len(got) != 0 {
+		t.Fatalf("claim recorded on Taipei 12/2 due before 12/9: %v", got)
+	}
+	*tc.clock = time.Date(2026, 12, 8, 16, 0, 0, 0, time.UTC)
+	var due []store.Payable
+	tc.do(http.MethodGet, "/api/payables/due", nil, http.StatusOK, &due)
+	if len(due) != 1 || due[0].Note != "天花板" || due[0].ClaimRecordedOn != "2026-12-02" || due[0].DueOn != "2026-12-09" || due[0].ExpectedPayOn != "" {
+		t.Fatalf("unpaid claim expense due on Taipei 12/9: %+v", due)
+	}
+
+	var overview store.ReceivablesOverview
+	tc.do(http.MethodGet, "/api/receivables", nil, http.StatusOK, &overview)
+	dueOn := map[string]string{}
+	for _, p := range overview.Payables {
+		dueOn[p.Note] = p.DueOn + "/" + p.ClaimRecordedOn
+	}
+	if fmt.Sprint(dueOn) != fmt.Sprint(map[string]string{"天花板": "2026-12-09/2026-12-02", "有填日期": "2026-12-20/2026-12-02", "自己記的": "/"}) {
+		t.Fatalf("overview payable due dates: %v", dueOn)
+	}
+
+	tc.do(http.MethodPost, "/api/expenses/paid", store.MarkExpensesPaidInput{IDs: []int64{due[0].ExpenseID}, PaidOn: "2026-12-09"}, http.StatusOK, nil)
+	if got := tc.duePayableNotes(); len(got) != 0 {
+		t.Fatalf("paid claim expense still due: %v", got)
+	}
+}
