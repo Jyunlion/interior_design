@@ -8,6 +8,7 @@ import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type SplitPreset, splitByPercents, splitPresets, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -62,6 +63,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const [error, setError] = useState('')
   const [requesting, setRequesting] = useState(false)
   const requestingRef = useRef(false)
+  const [justBilledId, setJustBilledId] = useState<number | null>(null)
   const findOpen = useLinkOpens(caseData.id)
   const studioGate = useStudioGate('payment')
   const guardedRequest = (id: number) => studioGate.guard(() => void requestPayment(id))
@@ -93,6 +95,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const billingStarted = milestones.some((m) => m.requestedAt !== null)
   const draftTotal = drafts.reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
   const nextPending = milestones.find((m) => m.status === 'pending')
+  const justBilled = [...(payments?.designFees ?? []), ...milestones, ...(payments?.advances ?? [])].find((m) => m.id === justBilledId && m.shareToken !== '')
   const billingReady = billingReadyMilestones(milestones)
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
   const unbilled = caseData.summary.contractTotal - milestoneTotal
@@ -121,25 +124,45 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     }
   }
 
-  async function requestPayment(id: number) {
+  function lockRequests(): boolean {
     if (requestingRef.current) {
-      return
+      return false
     }
     requestingRef.current = true
     setRequesting(true)
+    return true
+  }
+
+  function releaseRequestsLater() {
+    window.setTimeout(() => {
+      requestingRef.current = false
+      setRequesting(false)
+    }, requestCooldownMs)
+  }
+
+  async function requestPayment(id: number) {
+    if (!lockRequests()) {
+      return
+    }
     try {
       await api.requestPayment(id)
       setError('')
+      setJustBilledId(id)
       onChanged()
       await load()
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
-      window.setTimeout(() => {
-        requestingRef.current = false
-        setRequesting(false)
-      }, requestCooldownMs)
+      releaseRequestsLater()
     }
+  }
+
+  function moveOnFromBilled() {
+    if (!lockRequests()) {
+      return
+    }
+    setJustBilledId(null)
+    releaseRequestsLater()
   }
 
   function updateDraft(index: number, patch: Partial<DraftMilestone>) {
@@ -334,12 +357,30 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         </p>
       )}
       <StudioGateNotice gate={studioGate} />
-      {nextPending && (
-        <ActionBar>
-          <button type="button" className="button button--primary" disabled={requesting} onClick={() => guardedRequest(nextPending.id)}>
-            請款：{nextPending.name} {formatMoney(nextPending.amount)}
-          </button>
+      {justBilled ? (
+        <ActionBar status={`已請款：${justBilled.name} ${formatMoney(justBilled.amount)}`}>
+          {nextPending && (
+            <button type="button" className="button button--secondary" disabled={requesting} onClick={moveOnFromBilled}>
+              下一期：{nextPending.name}
+            </button>
+          )}
+          <a
+            className="button button--line"
+            href={lineShareUrl(messageWithLink(paymentMessage(caseData, justBilled), justBilled.shareToken))}
+            target="_blank"
+            rel="noreferrer"
+          >
+            傳到 LINE：{justBilled.name}請款
+          </a>
         </ActionBar>
+      ) : (
+        nextPending && (
+          <ActionBar>
+            <button type="button" className="button button--primary" disabled={requesting} onClick={() => guardedRequest(nextPending.id)}>
+              請款：{nextPending.name} {formatMoney(nextPending.amount)}
+            </button>
+          </ActionBar>
+        )
       )}
     </section>
   )
@@ -1063,9 +1104,15 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                 請款
               </button>
             )}
-            <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
-              {received ? '記錄後續收款' : '記錄收款'}
-            </button>
+            {reports.length === 0 ? (
+              <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
+                {received ? '記錄後續收款' : '記錄收款'}
+              </button>
+            ) : (
+              <button type="button" className="button button--quiet button--small" onClick={() => setPaying(true)}>
+                其他金額或方式
+              </button>
+            )}
             {received && shortfall > 0 && (
               <button type="button" className="button button--quiet button--small" onClick={() => setConfirmingWaive(true)}>
                 差額折讓／不再收
