@@ -478,39 +478,33 @@ func (a *api) listPayments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := a.store.GetCase(r.Context(), id); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	milestones, err := a.store.ListPayments(r.Context(), id)
+	c, err := a.store.GetCase(r.Context(), id)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	a.respondPayments(w, r, id, milestones)
+	ctx := store.WithLoadedCase(r.Context(), c)
+	milestones, err := a.store.ListCaseMilestones(ctx, id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	a.respondPayments(w, r.WithContext(ctx), id, milestones)
 }
 
-func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int64, milestones []store.PaymentMilestone) {
+func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int64, all store.CaseMilestones) {
 	suggested, err := a.store.DefaultPayments(r.Context(), caseID)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	milestones, err = a.store.WithMilestoneTriggers(r.Context(), caseID, milestones)
+	milestones, err := a.store.WithMilestoneTriggers(r.Context(), caseID, all.Payments)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	response := paymentsResponse{Milestones: milestones, Suggested: suggested}
+	response := paymentsResponse{Milestones: milestones, Suggested: suggested, DesignFees: all.DesignFees, Advances: all.Advances}
 	if response.TriggerTrades, err = a.store.ScheduledTrades(r.Context(), caseID); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	if response.DesignFees, err = a.store.ListDesignFees(r.Context(), caseID); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	if response.Advances, err = a.store.ListAdvances(r.Context(), caseID); err != nil {
 		writeStoreError(w, err)
 		return
 	}
@@ -579,7 +573,16 @@ func (a *api) replacePayments(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	a.respondPayments(w, r, id, milestones)
+	all := store.CaseMilestones{Payments: milestones}
+	if all.DesignFees, err = a.store.ListDesignFees(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	if all.Advances, err = a.store.ListAdvances(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	a.respondPayments(w, r, id, all)
 }
 
 func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {

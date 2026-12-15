@@ -214,23 +214,16 @@ func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, 
 	if err != nil {
 		return nil, err
 	}
+	ctx = store.WithLoadedCase(ctx, c)
 	orders, err := a.store.ListChangeOrders(ctx, caseID)
 	if err != nil {
 		return nil, err
 	}
-	payments, err := a.store.ListPayments(ctx, caseID)
+	milestones, err := a.store.ListCaseMilestones(ctx, caseID)
 	if err != nil {
 		return nil, err
 	}
-	designFees, err := a.store.ListDesignFees(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	advances, err := a.store.ListAdvances(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	return a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: orders, Payments: payments, DesignFees: designFees, Advances: advances, Case: c})
+	return a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: orders, Payments: milestones.Payments, DesignFees: milestones.DesignFees, Advances: milestones.Advances, Case: c})
 }
 
 func withoutExpiredQuotes(todos []clientTodo) []clientTodo {

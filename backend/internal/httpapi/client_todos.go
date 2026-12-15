@@ -48,6 +48,11 @@ func (a *api) listClientTodos(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designerClientTodo, error) {
+	c, err := a.store.GetCase(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	ctx = store.WithLoadedCase(ctx, c)
 	todos, err := a.caseClientTodos(ctx, caseID)
 	if err != nil {
 		return nil, err

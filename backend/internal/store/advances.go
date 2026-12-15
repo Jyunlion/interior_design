@@ -55,6 +55,13 @@ func (s *Store) ListAdvances(ctx context.Context, caseID int64) ([]PaymentMilest
 	if err != nil {
 		return nil, err
 	}
+	return s.withAdvanceItems(ctx, caseID, milestones)
+}
+
+func (s *Store) withAdvanceItems(ctx context.Context, caseID int64, milestones []PaymentMilestone) ([]PaymentMilestone, error) {
+	if len(milestones) == 0 {
+		return milestones, nil
+	}
 	items, err := advanceItemsByMilestone(ctx, s.db, caseID)
 	if err != nil {
 		return nil, err
