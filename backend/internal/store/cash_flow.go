@@ -47,6 +47,8 @@ type CashFlowItem struct {
 	CaseName   string            `json:"caseName"`
 	Label      string            `json:"label"`
 	Amount     int64             `json:"amount"`
+
+	ExpectedPay bool `json:"expectedPay"`
 }
 
 type CashFlowTotals struct {
@@ -350,11 +352,15 @@ func (s *Store) cashFlowPayables(ctx context.Context, _ time.Time, window cashFl
 	}
 	items := []CashFlowItem{}
 	for _, p := range payables {
-		spent, err := time.Parse(time.DateOnly, p.SpentOn)
+		originalOn := p.SpentOn
+		if p.ExpectedPayOn != "" {
+			originalOn = p.ExpectedPayOn
+		}
+		original, err := time.Parse(time.DateOnly, originalOn)
 		if err != nil {
 			continue
 		}
-		on, ok := window.place(spent)
+		on, ok := window.place(original)
 		if !ok {
 			continue
 		}
@@ -362,8 +368,10 @@ func (s *Store) cashFlowPayables(ctx context.Context, _ time.Time, window cashFl
 		if p.Trade != "" {
 			label = p.Payee + "・" + p.Trade
 		}
+		expectedPay := p.ExpectedPayOn != ""
 		items = append(items, CashFlowItem{
-			On: dateString(on), OriginalOn: p.SpentOn, Direction: CashOut, Kind: CashFlowPayable,
+			On: dateString(on), OriginalOn: originalOn, Direction: CashOut, Kind: CashFlowPayable,
+			Overdue: expectedPay && original.Before(window.today), ExpectedPay: expectedPay,
 			CaseID: p.CaseID, CaseName: p.CaseName, Label: label, Amount: p.Amount,
 		})
 	}
