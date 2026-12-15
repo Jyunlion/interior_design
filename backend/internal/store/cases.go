@@ -252,11 +252,11 @@ func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary
 	if archived {
 		filter = `archived_at IS NOT NULL`
 	}
-	return s.queryCasesWithSummary(ctx, filter+` ORDER BY updated_at DESC, id DESC`)
+	return s.queryCasesWithSummary(ctx, everyCase, filter+` ORDER BY updated_at DESC, id DESC`)
 }
 
 func (s *Store) GetCaseWithSummary(ctx context.Context, id int64) (CaseWithSummary, error) {
-	cases, err := s.queryCasesWithSummary(ctx, `id = ?`, id)
+	cases, err := s.queryCasesWithSummary(ctx, oneCase(id), `id = ?`, id)
 	if err != nil {
 		return CaseWithSummary{}, err
 	}
@@ -303,7 +303,7 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM crew_claims kc WHERE kc.case_id = cases.id AND kc.status = ?),
 	(SELECT MIN(valid_until) FROM quotes q WHERE q.case_id = cases.id AND q.status = ? AND q.valid_until >= ?)`
 
-func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
+func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
 	today := now.In(domain.Taipei).Format(time.DateOnly)
 	overdueBefore := formatTime(domain.PaymentOverdueRequestedBefore(now))
@@ -341,17 +341,29 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 		return nil, fmt.Errorf("iterate cases: %w", err)
 	}
 	_ = rows.Close()
-	if result, err = s.withRetentionDue(ctx, result, now); err != nil {
+	if !anyActive(result) {
+		return s.withBillingReady(ctx, result)
+	}
+	if result, err = s.withRetentionDue(ctx, scope, result, now); err != nil {
 		return nil, err
 	}
-	if result, err = s.withOverduePayments(ctx, result, now); err != nil {
+	if result, err = s.withOverduePayments(ctx, scope, result, now); err != nil {
 		return nil, err
 	}
 	return s.withBillingReady(ctx, result)
 }
 
-func (s *Store) withRetentionDue(ctx context.Context, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {
-	due, err := s.listRetentionDue(ctx, now)
+func anyActive(cases []CaseWithSummary) bool {
+	for _, c := range cases {
+		if c.ArchivedAt == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) withRetentionDue(ctx context.Context, scope caseScope, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {
+	due, err := s.listRetentionDue(ctx, scope, now)
 	if err != nil {
 		return nil, err
 	}
@@ -365,8 +377,8 @@ func (s *Store) withRetentionDue(ctx context.Context, cases []CaseWithSummary, n
 	return cases, nil
 }
 
-func (s *Store) withOverduePayments(ctx context.Context, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {
-	receivables, err := s.listReceivables(ctx, now)
+func (s *Store) withOverduePayments(ctx context.Context, scope caseScope, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {
+	receivables, err := s.listReceivables(ctx, scope, now)
 	if err != nil {
 		return nil, err
 	}

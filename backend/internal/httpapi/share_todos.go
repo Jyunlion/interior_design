@@ -48,15 +48,16 @@ type clientTodo struct {
 type clientTodoSources = store.ClientTodoSources
 
 func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoSources) ([]clientTodo, error) {
-	quotes, err := a.store.ListQuotes(ctx, caseID)
-	if err != nil {
-		return nil, err
+	var err error
+	if sources.Quotes == nil {
+		if sources.Quotes, err = a.store.ListQuotes(ctx, caseID); err != nil {
+			return nil, err
+		}
 	}
-	sources.Quotes = quotes
 	if sources.SelectionsShare, err = a.store.SelectionsShare(ctx, caseID); err != nil {
 		return nil, err
 	}
-	if sources.SelectionsShare.Token != "" {
+	if sources.SelectionsShare.Token != "" && sources.Selections == nil {
 		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
 			return nil, err
 		}

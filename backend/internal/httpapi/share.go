@@ -419,7 +419,11 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		return shareProgress{}, err
 	}
 	payments, designFees, advances := milestones.Payments, milestones.DesignFees, milestones.Advances
-	selections, err := a.confirmedSelections(ctx, caseID)
+	allSelections, err := a.store.ListSelections(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	quotes, err := a.store.ListQuotes(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -466,7 +470,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c})
+	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{Quotes: quotes, Selections: allSelections, ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c})
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -483,10 +487,6 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	quote, err := a.confirmedQuoteForClient(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
 	appointments, err := a.store.UpcomingAppointments(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -495,7 +495,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{Quote: quote, CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: selections,
+	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments)}, nil
 }
@@ -518,18 +518,14 @@ func (a *api) caseCareGuides(ctx context.Context, c store.Case, warrantyItems []
 	return store.CareGuidesForTrades(guides, trades), nil
 }
 
-func (a *api) confirmedSelections(ctx context.Context, caseID int64) ([]store.Selection, error) {
-	selections, err := a.store.ListSelections(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
+func confirmedSelections(selections []store.Selection) []store.Selection {
 	confirmed := []store.Selection{}
 	for _, selection := range selections {
 		if selection.Status == store.SelectionConfirmed {
 			confirmed = append(confirmed, selection)
 		}
 	}
-	return confirmed, nil
+	return confirmed
 }
 
 func (a *api) caseSchedule(ctx context.Context, caseID int64) ([]shareScheduleItem, []shareScheduleItem, error) {

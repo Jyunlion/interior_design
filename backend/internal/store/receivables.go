@@ -115,7 +115,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	today := now.In(domain.Taipei)
 	thisMonth := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
 	overview := ReceivablesOverview{Month: thisMonth.Format("2006-01")}
-	receivables, err := s.listReceivables(ctx, now)
+	receivables, err := s.listReceivables(ctx, everyCase, now)
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
@@ -129,7 +129,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 			overview.Overdue += r.Amount
 		}
 	}
-	if overview.RetentionDue, err = s.listRetentionDue(ctx, now); err != nil {
+	if overview.RetentionDue, err = s.listRetentionDue(ctx, everyCase, now); err != nil {
 		return ReceivablesOverview{}, err
 	}
 	collections, err := s.listCollections(ctx, thisMonth, thisMonth.AddDate(0, 1, 0))
@@ -187,14 +187,15 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	return overview, nil
 }
 
-func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivable, error) {
+func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.Time) ([]Receivable, error) {
+	filter, args := scope.filter("c.id")
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, m.name, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.kind,
 		   c.client_name, m.last_reminded_at, m.remind_count,
 		   EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = '')
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
-		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL
-		 ORDER BY m.requested_at, m.id`)
+		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL AND `+filter+`
+		 ORDER BY m.requested_at, m.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list receivables: %w", err)
 	}
@@ -239,8 +240,8 @@ func (s *Store) attachReceivableTokens(ctx context.Context, receivables []Receiv
 	return nil
 }
 
-func (s *Store) listRetentionDue(ctx context.Context, now time.Time) ([]RetentionReceivable, error) {
-	pending, err := s.listPendingRetention(ctx)
+func (s *Store) listRetentionDue(ctx context.Context, scope caseScope, now time.Time) ([]RetentionReceivable, error) {
+	pending, err := s.listPendingRetention(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -254,13 +255,14 @@ func (s *Store) listRetentionDue(ctx context.Context, now time.Time) ([]Retentio
 	return result, nil
 }
 
-func (s *Store) listPendingRetention(ctx context.Context) ([]RetentionReceivable, error) {
+func (s *Store) listPendingRetention(ctx context.Context, scope caseScope) ([]RetentionReceivable, error) {
+	filter, args := scope.filter("c.id")
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, m.name, m.amount, m.retention_months, c.accepted_at
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND c.accepted_at IS NOT NULL AND m.kind = ? AND m.retention_months > 0
-		   AND m.requested_at IS NULL AND m.paid_at IS NULL
-		 ORDER BY c.accepted_at, m.position, m.id`, MilestoneConstruction)
+		   AND m.requested_at IS NULL AND m.paid_at IS NULL AND `+filter+`
+		 ORDER BY c.accepted_at, m.position, m.id`, append([]any{MilestoneConstruction}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("list retention due: %w", err)
 	}

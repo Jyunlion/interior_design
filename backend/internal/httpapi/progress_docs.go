@@ -7,19 +7,15 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-func (a *api) confirmedQuoteForClient(ctx context.Context, caseID int64) (*store.Quote, error) {
-	quotes, err := a.store.ListQuotes(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
+func confirmedQuoteForClient(quotes []store.Quote) *store.Quote {
 	for _, quote := range quotes {
 		if quote.Status == store.QuoteConfirmed {
 			quote = quote.ForClient()
 			quote.ShareToken = ""
-			return &quote, nil
+			return &quote
 		}
 	}
-	return nil, nil
+	return nil
 }
 
 func (a *api) getShareProgressSignature(w http.ResponseWriter, r *http.Request) {
