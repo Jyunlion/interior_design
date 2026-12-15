@@ -119,7 +119,7 @@ function ChangeOrderPage() {
       return false
     }
     setError(unpricedMessage(unpriced))
-    editor.current?.revealPrice(unpriced[0].key)
+    editor.current?.revealItem(unpriced[0].key, 'unitPrice')
     return true
   }
 
@@ -132,9 +132,12 @@ function ChangeOrderPage() {
     if (blockUnpriced()) {
       return null
     }
-    const { items, error: conversionError } = toLineItems(drafts)
+    const { items, error: conversionError, invalid } = toLineItems(drafts)
     if (conversionError) {
       setError(conversionError)
+      if (invalid) {
+        editor.current?.revealItem(invalid.key, invalid.field)
+      }
       return null
     }
     if (!title.trim()) {
@@ -311,7 +314,7 @@ function ChangeOrderPage() {
       )}
       {editable && <StudioGateNotice gate={studioGate} />}
       {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
-      <ActionBar status={notice} notice={editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealPrice(key)} />}>
+      <ActionBar status={notice} notice={editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}>
         <span className="action-bar__total">
           淨額
           <Money amount={total} />

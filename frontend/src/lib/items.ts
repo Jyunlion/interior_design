@@ -58,34 +58,52 @@ export function fromCatalog(item: CatalogItem, areaPing = 0): DraftItem {
   }
 }
 
-export type ConversionResult = { items: LineItem[]; error: string }
+export type ItemField = 'name' | 'unit' | 'quantity' | 'unitPrice' | 'unitCost'
+
+export type ItemProblem = { field: ItemField; message: string }
+
+export function itemProblem(draft: DraftItem): ItemProblem | null {
+  const missingName = !draft.name.trim()
+  const missingUnit = !draft.unit.trim()
+  if (missingName || missingUnit) {
+    const missing = [missingName ? '名稱' : '', missingUnit ? '單位' : ''].filter(Boolean)
+    return { field: missingName ? 'name' : 'unit', message: `缺${missing.join('與')}` }
+  }
+  const quantity = parseQuantity(draft.quantity)
+  if (quantity === null || quantity <= 0) {
+    return { field: 'quantity', message: '：數量要大於 0，最多三位小數' }
+  }
+  const unitPrice = parseMoney(draft.unitPrice)
+  if (unitPrice === null || unitPrice < 0) {
+    return { field: 'unitPrice', message: '：單價要是整數元' }
+  }
+  const unitCost = draft.unitCost?.trim() ? parseMoney(draft.unitCost) : 0
+  if (unitCost === null || unitCost < 0) {
+    return { field: 'unitCost', message: '：成本單價要是整數元' }
+  }
+  return null
+}
+
+export type ConversionResult = { items: LineItem[]; error: string; invalid?: { key: string; field: ItemField } }
 
 export function toLineItems(drafts: DraftItem[]): ConversionResult {
   const items: LineItem[] = []
   for (const [index, draft] of drafts.entries()) {
-    const quantity = parseQuantity(draft.quantity)
-    const unitPrice = parseMoney(draft.unitPrice)
-    const label = `第 ${index + 1} 項`
-    const missing = [draft.name.trim() ? '' : '名稱', draft.unit.trim() ? '' : '單位'].filter(Boolean)
-    if (missing.length > 0) {
-      return { items: [], error: `${label}缺${missing.join('與')}` }
+    if (isUntouchedBlank(draft)) {
+      continue
     }
-    if (quantity === null || quantity <= 0) {
-      return { items: [], error: `${label}：數量要大於 0，最多三位小數` }
+    const problem = itemProblem(draft)
+    if (problem) {
+      return { items: [], error: `第 ${index + 1} 項${problem.message}`, invalid: { key: draft.key, field: problem.field } }
     }
-    if (unitPrice === null || unitPrice < 0) {
-      return { items: [], error: `${label}：單價要是整數元` }
-    }
-    const unitCost = draft.unitCost?.trim() ? parseMoney(draft.unitCost) : 0
-    if (unitCost === null || unitCost < 0) {
-      return { items: [], error: `${label}：成本單價要是整數元` }
-    }
+    const unitCost = draft.unitCost?.trim() ? (parseMoney(draft.unitCost) ?? 0) : 0
+    const quantity = parseQuantity(draft.quantity) ?? 0
     items.push({
       trade: draft.trade.trim(),
       name: draft.name.trim(),
       unit: draft.unit.trim(),
       quantityMilli: draft.deduction ? -quantity : quantity,
-      unitPrice,
+      unitPrice: parseMoney(draft.unitPrice) ?? 0,
       brandModel: draft.brandModel.trim(),
       note: draft.note.trim(),
       ...(unitCost > 0 ? { unitCost } : {}),
@@ -102,7 +120,7 @@ export function draftAmount(draft: DraftItem): number {
 
 
 export function isUntouchedBlank(item: DraftItem): boolean {
-  return !item.name.trim() && !item.unitPrice.trim() && !item.brandModel.trim() && !item.note.trim()
+  return !item.name.trim() && !item.unitPrice.trim() && !item.brandModel.trim() && !item.note.trim() && !item.unitCost?.trim()
 }
 
 export function appendReplacingBlanks(items: DraftItem[], added: DraftItem[]): DraftItem[] {

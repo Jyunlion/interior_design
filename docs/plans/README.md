@@ -89,3 +89,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [change-order-reminder](2026-12-15-change-order-reminder.md) | 變更單超過回覆期限「LINE 提醒業主」（金額與完工日影響、簽名連結），報價、需求調查、變更單提醒都記次數並顯示「上次提醒 M/D・共 N 次」 | 自主開發 #240 |
 | [photo-pixel-resize](2026-12-15-photo-pixel-resize.md) | 上傳前除了檔案大小，長邊超過 2400 px 的高畫素照片也縮小，48–50MP 小檔照片也能產生縮圖 | 自主開發 #242 |
 | [document-upload-checks](2026-12-15-document-upload-checks.md) | 文件（圖面、合約）上傳檢查檔頭；照片與文件回應附 `inline` 檔名；LINE 匯入 NUL 字元與超過 10 MB 回清楚錯誤，前端支援 UTF-16 匯出檔 | 自主開發 #243 |
+| [restored-draft-blank-item](2026-12-15-restored-draft-blank-item.md) | 報價、變更單儲存時略過完全沒填的空白列；缺名稱、單位、數量、單價或成本格式不對時打開該項並把游標帶到那一欄 | 自主開發 #246 |

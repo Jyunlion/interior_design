@@ -126,6 +126,37 @@ describe('ChangeOrderPage new order draft', () => {
     expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
 
+  it('drops an untouched blank row on save and opens an unnamed priced row at its name', async () => {
+    const bodies: { items: unknown[] }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)) as { items: unknown[] })
+          return respond(saved, 201)
+        }
+        return respond(String(input).endsWith('/client-requests') ? [] : String(input).includes('/change-orders/') ? saved : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    const blank = { key: 'a', trade: '', name: '', unit: '式', quantity: '1', unitPrice: '', brandModel: '', note: '', deduction: false }
+    const pipe = { ...blank, key: 'b', trade: '水電', name: '給水管', unitPrice: '12000' }
+    const nameless = { ...blank, key: 'c', unitPrice: '800' }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '', drafts: [blank, pipe, nameless], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: /給水管/ }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('第 3 項缺名稱')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /第 3 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('項目名稱')).toHaveFocus()
+    expect(bodies).toEqual([])
+
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '止水閥' } })
+    expect(screen.queryByText('請填項目名稱；不需要這一項，按「⋯」刪除')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText('已儲存')
+    expect(bodies[0].items).toEqual([expect.objectContaining({ name: '給水管' }), expect.objectContaining({ name: '止水閥' })])
+  })
+
   it('fills a deduction item from the site measurements and keeps it a deduction', async () => {
     const bodies: unknown[] = []
     vi.stubGlobal(
