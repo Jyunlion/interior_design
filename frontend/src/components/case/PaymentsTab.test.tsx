@@ -477,7 +477,7 @@ describe('PaymentsTab payment requests', () => {
     return calls
   }
 
-  it('requests only one milestone when the sticky request button is double-tapped', async () => {
+  it('keeps the sticky bar on the milestone just billed so a double tap never bills the next one', async () => {
     const second: PaymentMilestone = { ...base, id: 22, position: 1, name: '中期款' }
     const calls = stubMilestones([base, second], (_method, url, milestones) =>
       milestones.map((m) => (url.endsWith(`/payments/${m.id}/request`) ? { ...m, status: 'requested', requestedAt: '2026-12-11T00:00:00Z', shareToken: `tok${m.id}` } : m)),
@@ -487,11 +487,36 @@ describe('PaymentsTab payment requests', () => {
     const first = await screen.findByRole('button', { name: /^請款：開工款/ })
     fireEvent.click(first)
     fireEvent.click(first)
+    const line = await screen.findByRole('link', { name: '傳到 LINE：開工款請款' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('/s/tok21')
+    expect(screen.getByText('已請款：開工款 NT$ 30,000')).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('button', { name: /^請款：中期款/ })).toBeNull()
+    const moveOn = screen.getByRole('button', { name: '下一期：中期款' })
+    expect(moveOn).toBeDisabled()
+    await vi.waitFor(() => expect(moveOn).toBeEnabled(), { timeout: 2000 })
+    fireEvent.click(moveOn)
     const next = await screen.findByRole('button', { name: /^請款：中期款/ })
     fireEvent.click(next)
     expect(calls.filter((call) => call.startsWith('POST'))).toEqual(['POST /api/payments/21/request'])
     expect(next).toBeDisabled()
     await vi.waitFor(() => expect(screen.getByRole('button', { name: /^請款：中期款/ })).toBeEnabled(), { timeout: 2000 })
+    fireEvent.click(screen.getByRole('button', { name: /^請款：中期款/ }))
+    await vi.waitFor(() => expect(calls.filter((call) => call.startsWith('POST'))).toEqual(['POST /api/payments/21/request', 'POST /api/payments/22/request']))
+    expect(await screen.findByRole('link', { name: '傳到 LINE：中期款請款' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^下一期/ })).toBeNull()
+  })
+
+  it('offers only 確認收款 on a milestone with a transfer report and keeps other amounts behind a quiet option', async () => {
+    const report = { id: 7, amount: 20000, transferredOn: '2026-12-09', accountLast5: '', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z' }
+    const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', transferReports: [report] }
+    stubMilestones([requested], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByRole('button', { name: '確認收款' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '記錄收款' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '其他金額或方式' }))
+    expect((screen.getByLabelText('金額') as HTMLInputElement).value).toBe('30000')
+    expect(screen.queryByText('依業主回報填入，請對過存摺或網銀再確認。')).toBeNull()
   })
 
   it('withdraws a request that has no payment yet after confirming', async () => {
