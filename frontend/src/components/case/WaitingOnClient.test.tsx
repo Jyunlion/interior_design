@@ -271,4 +271,43 @@ describe('WaitingOnClient', () => {
     await Promise.resolve()
     expect(container.innerHTML).toBe('')
   })
+
+  it('reminds the client about acceptance and the settlement once they waited 3 days', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const posts: string[] = []
+    const todos: CaseClientTodo[] = [
+      { kind: 'acceptance', title: '完工驗收簽名', overdue: false, token: 'acc', targetId: 7, since: '2026-12-11T02:00:00Z', waitingDays: 4, fixedCount: 2 },
+      { kind: 'settlement', title: '結算單 第 1 版', amount: 45000, overdue: false, token: 'set', targetId: 51, since: '2026-12-12T02:00:00Z', waitingDays: 3, lastRemindedAt: '2026-12-14T02:00:00Z', remindCount: 1 },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push(String(input))
+          return Promise.resolve(new Response(JSON.stringify({ id: 51, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: posts.length + 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(JSON.stringify(todos), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter>
+          <WaitingOnClient caseData={{ ...caseData, clientName: '林先生' }} />
+        </MemoryRouter>,
+      )
+      const section = await screen.findByRole('region', { name: /等業主處理/ })
+      const [acceptance, settlement] = within(section).getAllByRole('link', { name: 'LINE 提醒業主' })
+      expect(decodeURIComponent(acceptance.getAttribute('href') ?? '')).toContain('林先生您好，「林宅」驗收時提到的 2 項缺失都已經改善完成')
+      expect(decodeURIComponent(acceptance.getAttribute('href') ?? '')).toContain('/s/acc')
+      expect(decodeURIComponent(settlement.getAttribute('href') ?? '')).toContain('完工結算單（本次尾款 NT$ 45,000）')
+      expect(within(section).getByText('上次提醒 12/14・共 1 次')).toBeTruthy()
+      fireEvent.click(acceptance)
+      fireEvent.click(settlement)
+      expect(await within(section).findByText('上次提醒 12/15・共 3 次')).toBeTruthy()
+      expect(posts).toEqual(['/api/cases/7/acceptance-reminded', '/api/settlements/51/reminded'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

@@ -3,6 +3,7 @@ import { followUpDays } from './attention.ts'
 import { changeAmountText, clientGreeting, type MessageCase } from './clientMessages.ts'
 import { quoteExpiresInDays } from './quoteValidity.ts'
 import { formatDay } from './schedule.ts'
+import { formatMoney } from './format.ts'
 
 export const intakeReminderAfterDays = 2
 
@@ -76,4 +77,14 @@ export function meetingReminderMessage(caseData: MessageCase, note: ReminderMeet
 
 export function selectionsReminderMessage(caseData: MessageCase, count: number, link: string): string {
   return `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？材料需要提早訂貨，早點確認比較不會影響工期；想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！\n${link}`
+}
+
+export function acceptanceReminderMessage(caseData: MessageCase, fixedCount: number, link: string): string {
+  const fixed = fixedCount > 0 ? `驗收時提到的 ${fixedCount} 項缺失都已經改善完成` : '已經完工，驗收連結之前傳給您了'
+  return `${clientGreeting(caseData)}，「${caseData.name}」${fixed}，不知道您看過了嗎？方便的話可以到現場看看，沒問題的話麻煩在連結上簽認驗收；還有想調整的地方也歡迎跟我說，謝謝！\n${link}`
+}
+
+export function settlementReminderMessage(caseData: MessageCase, dueNow: number, link: string): string {
+  const due = dueNow > 0 ? `（本次尾款 ${formatMoney(dueNow)}）` : ''
+  return `${clientGreeting(caseData)}，之前傳給您「${caseData.name}」的完工結算單${due}，不知道您看過了嗎？明細有任何疑問都歡迎跟我說；核對無誤的話麻煩在連結上簽名確認，謝謝！\n${link}`
 }

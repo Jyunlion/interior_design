@@ -198,7 +198,9 @@ func seedEveryBackupTable(tc *testClient) {
 	signature, _ := signaturePNG(tc.t)
 	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "業主", "signature": signature}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/repairs", map[string]any{"location": "主臥浴室", "description": "天花板漏水", "name": "王先生"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, nil)
+	var pendingSettlement store.SettlementRecord
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &pendingSettlement)
+	tc.remindSettlement(pendingSettlement.ID, http.StatusOK)
 	_, _, settlementToken := tc.confirmedSettlementWithRequests()
 	client.do(http.MethodPost, "/api/share/"+settlementToken+"/confirm", map[string]string{"name": "王小明"}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+settlementToken+"/transfer", transferInput(180000, tc.clock.In(domain.Taipei).Format(time.DateOnly), ""), http.StatusCreated, nil)
@@ -209,6 +211,8 @@ func seedEveryBackupTable(tc *testClient) {
 	}
 
 	archived := tc.caseWithConfirmedQuote(50000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", archived), nil, http.StatusOK, nil)
+	tc.remindAcceptance(archived, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
 }
 
@@ -255,6 +259,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["payment_milestones"], "last_reminded_at") {
 		t.Fatal("seed data must include a payment reminder")
+	}
+	if !anyRowHas(t, tables["settlements"], "last_reminded_at") || !anyRowHas(t, tables["cases"], "acceptance_reminded_at") {
+		t.Fatal("seed data must include a settlement reminder and an acceptance reminder")
 	}
 	for _, excluded := range store.BackupExcludedTables() {
 		if _, ok := tables[excluded]; ok {

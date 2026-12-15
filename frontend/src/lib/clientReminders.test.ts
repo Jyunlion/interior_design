@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  acceptanceReminderMessage,
   changeOrderNeedsReminder,
   changeOrderReminderMessage,
   daysWaitingSince,
@@ -12,6 +13,7 @@ import {
   quoteReminderMessage,
   remindedOnText,
   selectionsReminderMessage,
+  settlementReminderMessage,
   waitedTooLong,
 } from './clientReminders.ts'
 
@@ -106,5 +108,12 @@ describe('meeting and selections reminders', () => {
       '王先生您好，之前傳給您 12/10（四）「廚房 討論」的會議紀錄，不知道您看過了嗎？內容如果跟您記得的有出入或想補充，都歡迎跟我說；確認沒問題的話麻煩點連結按確認，之後施工就照這份進行，謝謝！\nhttps://x/s/m',
     )
     expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 3, 'https://x/s/s')).toMatch(/^您好，之前傳給您的選材還有 3 項等您確認.*\nhttps:\/\/x\/s\/s$/s)
+  })
+
+  it('writes acceptance and settlement reminders', () => {
+    expect(acceptanceReminderMessage({ name: '林宅', clientName: '林先生' }, 3, 'https://x/s/a')).toMatch(/^林先生您好，「林宅」驗收時提到的 3 項缺失都已經改善完成，.*簽認驗收.*\nhttps:\/\/x\/s\/a$/s)
+    expect(acceptanceReminderMessage({ name: '林宅', clientName: '' }, 0, 'l')).toContain('您好，「林宅」已經完工，驗收連結之前傳給您了')
+    expect(settlementReminderMessage({ name: '林宅', clientName: '' }, 45000, 'l')).toContain('您好，之前傳給您「林宅」的完工結算單（本次尾款 NT$ 45,000），')
+    expect(settlementReminderMessage({ name: '林宅', clientName: '' }, 0, 'l')).toContain('的完工結算單，不知道您看過了嗎？')
   })
 })

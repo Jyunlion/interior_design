@@ -24,6 +24,9 @@ type SettlementRecord struct {
 	Superseded  bool              `json:"superseded"`
 	Changed     bool              `json:"changed"`
 	ShareToken  string            `json:"shareToken"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
+	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
 type SettlementOverview struct {
@@ -33,7 +36,7 @@ type SettlementOverview struct {
 }
 
 var settlementColumns = `id, case_id, version, snapshot, issued_at, confirmed_at, confirmed_by, ` + signedExpr(SignSettlement, "settlements") +
-	`, EXISTS (SELECT 1 FROM settlements newer WHERE newer.case_id = settlements.case_id AND newer.version > settlements.version)`
+	`, EXISTS (SELECT 1 FROM settlements newer WHERE newer.case_id = settlements.case_id AND newer.version > settlements.version), last_reminded_at, remind_count`
 
 func computeSettlement(ctx context.Context, q queryer, caseID int64) (domain.Settlement, bool, error) {
 	computed, err := computeSettlements(ctx, q, []int64{caseID})
@@ -234,14 +237,15 @@ func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOvervie
 func (s *Store) GetSettlement(ctx context.Context, id int64) (SettlementRecord, error) {
 	var record SettlementRecord
 	var snapshot, issuedAt string
-	var confirmedAt sql.NullString
+	var confirmedAt, remindedAt sql.NullString
 	err := s.db.QueryRowContext(ctx, `SELECT `+settlementColumns+` FROM settlements WHERE id = ?`, id).
-		Scan(&record.ID, &record.CaseID, &record.Version, &snapshot, &issuedAt, &confirmedAt, &record.ConfirmedBy, &record.Signed, &record.Superseded)
+		Scan(&record.ID, &record.CaseID, &record.Version, &snapshot, &issuedAt, &confirmedAt, &record.ConfirmedBy, &record.Signed, &record.Superseded, &remindedAt, &record.RemindCount)
 	if err != nil {
 		return SettlementRecord{}, notFoundIfNoRows(err)
 	}
 	record.IssuedAt = mustParseTime(issuedAt)
 	record.ConfirmedAt = parseTime(confirmedAt)
+	record.LastRemindedAt = parseTime(remindedAt)
 	if record.Settlement, err = decodeSettlement(snapshot); err != nil {
 		return SettlementRecord{}, err
 	}
@@ -325,7 +329,7 @@ func issueSettlementVersion(ctx context.Context, tx *Tx, caseID int64, snapshot 
 			return latest.id, nil
 		}
 		if !latest.confirmed {
-			_, err := tx.ExecContext(ctx, `UPDATE settlements SET snapshot = ?, issued_at = ? WHERE id = ?`, snapshot, now, latest.id)
+			_, err := tx.ExecContext(ctx, `UPDATE settlements SET snapshot = ?, issued_at = ?, last_reminded_at = NULL, remind_count = 0 WHERE id = ?`, snapshot, now, latest.id)
 			if err != nil {
 				return 0, fmt.Errorf("refresh settlement: %w", err)
 			}
@@ -375,7 +379,7 @@ func (s *Store) ConfirmSettlement(ctx context.Context, id int64, by Requester) e
 		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
-			`UPDATE settlements SET confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,
+			`UPDATE settlements SET confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ?, last_reminded_at = NULL, remind_count = 0 WHERE id = ?`,
 			now, name, by.IP, by.UserAgent, id)
 		if err != nil {
 			return fmt.Errorf("confirm settlement: %w", err)

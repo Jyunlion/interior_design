@@ -8,14 +8,15 @@ import (
 
 func (a *api) registerPunch(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases/{id}/punch-items":      a.listPunchItems,
-		"POST /api/cases/{id}/punch-items":     a.createPunchItem,
-		"PUT /api/punch-items/{id}":            a.updatePunchItem,
-		"POST /api/punch-items/{id}/fixed":     a.markPunchItemFixed,
-		"POST /api/punch-items/{id}/reopen":    a.reopenPunchItem,
-		"DELETE /api/punch-items/{id}":         a.deletePunchItem,
-		"POST /api/cases/{id}/acceptance-link": a.acceptanceLink,
-		"POST /api/cases/{id}/punch-dispatch":  a.dispatchPunchTrade,
+		"GET /api/cases/{id}/punch-items":          a.listPunchItems,
+		"POST /api/cases/{id}/punch-items":         a.createPunchItem,
+		"PUT /api/punch-items/{id}":                a.updatePunchItem,
+		"POST /api/punch-items/{id}/fixed":         a.markPunchItemFixed,
+		"POST /api/punch-items/{id}/reopen":        a.reopenPunchItem,
+		"DELETE /api/punch-items/{id}":             a.deletePunchItem,
+		"POST /api/cases/{id}/acceptance-link":     a.acceptanceLink,
+		"POST /api/cases/{id}/acceptance-reminded": a.recordAcceptanceReminder,
+		"POST /api/cases/{id}/punch-dispatch":      a.dispatchPunchTrade,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -97,4 +98,13 @@ func (a *api) acceptanceLink(w http.ResponseWriter, r *http.Request) {
 	}
 	token, err := a.store.EnsureShareLink(r.Context(), id, store.ShareAcceptance, id)
 	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
+}
+
+func (a *api) recordAcceptanceReminder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	reminder, err := a.store.RecordAcceptanceReminder(r.Context(), id)
+	respond(w, http.StatusOK, reminder, err)
 }
