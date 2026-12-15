@@ -363,6 +363,55 @@ describe('ReceivablesPage', () => {
     }
   })
 
+  it('marks a single due payable paid from its row', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
+    const payable = overview.payables[0]
+    let current: ReceivablesOverview = {
+      ...overview,
+      payables: [
+        { ...payable, expectedPayOn: '2026-12-10' },
+        { ...payable, expenseId: 10, caseName: '林宅', amount: 8000, expectedPayOn: '2026-12-15' },
+      ],
+    }
+    let paidBody: unknown = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).endsWith('/expenses/paid')) {
+          paidBody = JSON.parse(String(init?.body))
+          current = { ...current, payables: current.payables.filter((p) => p.expenseId !== 10) }
+          return respond({ updated: 1 })
+        }
+        return respond(String(input).includes('/api/cases') ? [] : current)
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter>
+          <ReceivablesPage />
+        </MemoryRouter>,
+      )
+      const due = await screen.findByRole('region', { name: '該付款了' })
+      const buttons = within(due).getAllByRole('button', { name: '標記已付' })
+      expect(buttons).toHaveLength(2)
+      fireEvent.click(buttons[1])
+      expect(within(due).getByText(/確定已付給阿明/)).toBeInTheDocument()
+      const paidOn = within(due).getByLabelText(/付款日/) as HTMLInputElement
+      expect(paidOn.value).toBe('2026-12-15')
+      expect(paidOn.max).toBe('2026-12-15')
+      fireEvent.change(paidOn, { target: { value: '2026-12-16' } })
+      expect(within(due).getByRole('button', { name: '確定已付' })).toBeDisabled()
+      fireEvent.change(paidOn, { target: { value: '2026-12-14' } })
+      fireEvent.click(within(due).getByRole('button', { name: '確定已付' }))
+      await waitFor(() => expect(within(screen.getByRole('region', { name: '該付款了' })).getAllByRole('link')).toHaveLength(1))
+      expect(paidBody).toEqual({ ids: [10], paidOn: '2026-12-14' })
+      expect(within(screen.getByRole('region', { name: '該付款了' })).queryByText(/林宅/)).toBeNull()
+      expect(screen.getByRole('region', { name: '付款通知' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('opens the expense form of the picked case', async () => {
     const cases = [
       { id: 1, name: '王宅' },

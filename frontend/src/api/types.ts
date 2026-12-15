@@ -1219,6 +1219,7 @@ export type CashFlowItem = {
   caseName: string
   label: string
   amount: number
+  expectedPay?: boolean
 }
 
 export type CashFlowTotals = {
