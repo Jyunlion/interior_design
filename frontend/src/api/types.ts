@@ -1672,3 +1672,7 @@ export type ShareInstallments = {
 export type StarterCatalogResult = {
   added: number
 }
+
+export type DeletedCatalogResult = {
+  deleted: number
+}

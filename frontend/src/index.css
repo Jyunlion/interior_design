@@ -3494,6 +3494,44 @@ html {
   font-size: 0.8125rem;
 }
 
+.action-bar__unpriced {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 608px;
+  min-height: 44px;
+  margin: 0 auto 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--tape-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.action-bar__unpriced-jump {
+  flex: none;
+  color: var(--primary);
+}
+
+.page--with-bar:has(.action-bar__unpriced) {
+  padding-bottom: calc(var(--bar-height) + 72px + env(safe-area-inset-bottom));
+}
+
+.page--with-bar:has(.action-bar__unpriced):has(.action-bar__status:not(:empty)) {
+  padding-bottom: calc(var(--bar-height) + 132px + env(safe-area-inset-bottom));
+}
+
+.item-row__name .badge--warning {
+  margin-left: 6px;
+}
+
 .crew-contact-claim__actions {
   padding: 0 16px 14px;
 }

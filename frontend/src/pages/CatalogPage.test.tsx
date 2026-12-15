@@ -171,4 +171,40 @@ describe('CatalogPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '補上常用項目範本（只加沒有的）' }))
     expect(await screen.findByText('常用項目範本都已經在項目庫裡了。')).toBeInTheDocument()
   })
+
+  it('filters unpriced items and deletes the unused ones after confirming', async () => {
+    const used: CatalogItem = { id: 6, trade: '清潔', name: '細清', unit: '式', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 2 }
+    const starters: CatalogItem[] = [
+      { id: 7, trade: '拆除', name: '地坪磁磚打除', unit: '坪', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 },
+      { id: 8, trade: '保護', name: '門框保護', unit: '樘', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 },
+    ]
+    let stored = [ceiling, used, ...starters]
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'DELETE' && String(input) === '/api/catalog/unpriced') {
+        stored = [ceiling, used]
+        return Promise.resolve(jsonResponse({ deleted: 2 }))
+      }
+      return Promise.resolve(jsonResponse(String(input).startsWith('/api/catalog') ? stored : []))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    const chip = await screen.findByRole('button', { name: '未定價（3）' })
+    expect(screen.getByText('平釘天花板')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '刪除這些未定價項目' })).toBeNull()
+
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('平釘天花板')).toBeNull()
+    expect(screen.getByText('門框保護')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '刪除這些未定價項目' }))
+    expect(screen.getByText(/刪除 2 個還沒用過的未定價項目？用過的 1 項會保留。/)).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
+
+    expect(await screen.findByText('已刪除 2 個未定價項目')).toBeInTheDocument()
+    expect(screen.getByText('平釘天花板')).toBeInTheDocument()
+    expect(screen.getByText('細清')).toBeInTheDocument()
+    expect(screen.queryByText('門框保護')).toBeNull()
+    expect(screen.getByRole('button', { name: '未定價（1）' })).toHaveAttribute('aria-pressed', 'false')
+  })
 })

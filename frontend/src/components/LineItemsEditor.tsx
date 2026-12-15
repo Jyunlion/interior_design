@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { api } from '../api/client.ts'
 import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
-import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
+import { revealField } from '../lib/reveal.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
 import MeasurementPicker from './MeasurementPicker.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
+import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+
+export type LineItemsEditorHandle = {
+  revealPrice: (key: string) => void
+}
 
 type Props = {
   items: DraftItem[]
@@ -18,6 +24,7 @@ type Props = {
   areaPing?: number
   needsCheck?: (item: DraftItem) => boolean
   spaces?: Measurement[]
+  editorRef?: Ref<LineItemsEditorHandle>
 }
 
 function usedTrades(items: DraftItem[]): string[] {
@@ -49,7 +56,7 @@ function extrasSummary(item: DraftItem): string {
   return parts.join('・')
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [] }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], editorRef }: Props) {
   const [picking, setPicking] = useState(false)
   const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
   const [bundleNotice, setBundleNotice] = useState('')
@@ -64,6 +71,9 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   const nameInputRef = useRef<HTMLInputElement>(null)
   const tradeInputRef = useRef<HTMLInputElement>(null)
   const focusName = useRef(false)
+  const priceInputRef = useRef<HTMLInputElement>(null)
+  const [priceAlert, setPriceAlert] = useState<{ key: string; seq: number } | null>(null)
+  const revealedPriceAlert = useRef(0)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
 
   useEffect(() => {
@@ -93,6 +103,23 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       nameInputRef.current?.focus({ preventScroll: true })
     }
   }, [openKey])
+
+  useEffect(() => {
+    if (!priceAlert || priceAlert.key !== openKey || revealedPriceAlert.current === priceAlert.seq) {
+      return
+    }
+    revealedPriceAlert.current = priceAlert.seq
+    revealField(priceInputRef.current)
+  }, [priceAlert, openKey])
+
+  useImperativeHandle(editorRef, () => ({
+    revealPrice(key: string) {
+      setPriceAlert((current) => ({ key, seq: (current?.seq ?? 0) + 1 }))
+      if (openKey !== key) {
+        openItem(key)
+      }
+    },
+  }))
 
   function openItem(key: string | null) {
     revealOpen.current = key !== null
@@ -220,6 +247,9 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
             const moreOpen = open && (moreOverride ?? hasExtras(item))
             const moreId = `item-more-${item.key}`
             const flagged = needsCheck?.(item) ?? false
+            const unpriced = isUnpriced(item)
+            const priceErrorId = `item-price-error-${item.key}`
+            const priceError = priceAlert?.key === item.key && unpriced ? '送出前要填單價，免費贈送請填 0' : ''
             return (
               <li
                 key={item.key}
@@ -236,6 +266,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     {item.trade && <span className="badge">{item.trade}</span>} {item.name.trim() || `第 ${index + 1} 項（未命名）`}
                     {item.deduction && <span className="badge badge--warning">減項</span>}
                     {flagged && <span className="badge badge--warning">請檢查數量</span>}
+                    {unpriced && !open && <span className="badge badge--warning">未定價</span>}
                   </span>
                   <Money amount={draftAmount(item)} />
                   <span className="item-row__detail">{itemDetail(item)}</span>
@@ -281,7 +312,15 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     <div className="item-row__price">
                       <label className="field">
                         <span>單價（元）</span>
-                        <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
+                        <input
+                          ref={priceInputRef}
+                          className="input"
+                          inputMode="numeric"
+                          value={item.unitPrice}
+                          aria-invalid={priceError ? true : undefined}
+                          aria-describedby={priceError ? priceErrorId : undefined}
+                          onChange={(e) => update(item.key, { unitPrice: e.target.value })}
+                        />
                       </label>
                       {allowDeduction && (
                         <button
@@ -294,6 +333,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         </button>
                       )}
                     </div>
+                    <ErrorText id={priceErrorId} message={priceError} />
                     <button
                       type="button"
                       className="item-row__more"

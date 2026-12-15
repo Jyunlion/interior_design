@@ -79,6 +79,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [client-installment-table](2026-12-15-client-installment-table.md) | 業主報價與請款連結附付款分期表（期別、比例、請款時機、狀態），請款連結標本期並寫明已付／這次／之後還有 | 自主開發 #234 |
 | [billing-button-safety](2026-12-15-billing-button-safety.md) | 請款後底部列停在剛請款的那期（傳 LINE＋「下一期」），連點不會請到下一期；有匯款回報時只留「確認收款」，其他收款改「其他金額或方式」 | 自主開發 #229 |
 | [quote-starter-items](2026-12-15-quote-starter-items.md) | 項目庫一鍵加入常用項目範本（50 項、未定價）、「依工種排列」改施工順序、項目卡工種欄位合一 | 自主開發 #232 |
+| [unpriced-items-warning](2026-12-15-unpriced-items-warning.md) | 報價／變更單未填單價的項目標「未定價」、底部提示並可跳過去、儲存時列出；項目庫「未定價」篩選與刪除沒用過的 0 元項目 | 自主開發 #238 |
 | [crew-claim-resubmit](2026-12-15-crew-claim-resubmit.md) | 師傅被退回的請款「修改後重送」（帶入原金額、明細、單據，新請款連回原請款，原請款標「已重送」）；通訊錄直接記成支出或退回 | 自主開發 #237 |
 | [invoice-reminder-format](2026-12-15-invoice-reminder-format.md) | 收支頁頂端「N 筆收款還沒開發票」一鍵跳到清單；統一發票號碼前後端都轉成 `AB-12345678`，開立發票時格式不對提示但不擋 | 自主開發 #230 |
 | [client-reminder-texts](2026-12-15-client-reminder-texts.md) | 報價快到期／已過期「LINE 提醒業主」、需求調查未填滿 2 天「LINE 提醒填寫」，記錄上次提醒日 | 自主開發 #236 |

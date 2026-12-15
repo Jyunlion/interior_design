@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendReplacingBlanks, blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, isUnpriced, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -125,5 +125,27 @@ describe('item cost conversion', () => {
     expect(toLineItems([{ ...base, unitCost: '4800' }]).items[0].unitCost).toBe(4800)
     expect('unitCost' in toLineItems([{ ...base, unitCost: '' }]).items[0]).toBe(false)
     expect(toLineItems([{ ...base, unitCost: '-1' }]).error).toBe('第 1 項：成本單價要是整數元')
+  })
+})
+
+describe('unpriced items', () => {
+  it('counts named items with a blank price but not untouched blanks or a typed 0', () => {
+    const drafts = [
+      blankItem(),
+      { ...blankItem('保護'), name: '地面保護工程' },
+      { ...blankItem('清潔'), name: '細清', unitPrice: '0' },
+      { ...blankItem('拆除'), name: '廢棄物清運', unitPrice: ' ' },
+    ]
+    expect(drafts.map(isUnpriced)).toEqual([false, true, false, true])
+    const entries = unpricedItems(drafts)
+    expect(entries.map((entry) => entry.label)).toEqual(['第 2 項「地面保護工程」', '第 4 項「廢棄物清運」'])
+    expect(entries[0].key).toBe(drafts[1].key)
+    expect(unpricedMessage(entries)).toBe('還有 2 項未填單價：第 2 項「地面保護工程」、第 4 項「廢棄物清運」。填好單價才能儲存或送出。')
+    expect(unpricedMessage([])).toBe('')
+  })
+
+  it('lists the first five and says how many in total', () => {
+    const drafts = Array.from({ length: 7 }, (_, index) => ({ ...blankItem(), name: `項目${index + 1}` }))
+    expect(unpricedMessage(unpricedItems(drafts))).toContain('第 5 項「項目5」 等 7 項。')
   })
 })

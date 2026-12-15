@@ -120,6 +120,29 @@ describe('QuotePage studio profile reminder', () => {
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(screen.queryByRole('alert')).toBeNull()
   })
+
+  it('counts items without a price above the bottom bar and blocks sending until they are filled', async () => {
+    const posts = stubWithStudio({ name: '小宅設計', phone: '0912345678', lineId: '', bankAccount: '' })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /天花板/ }))
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    expect(within(screen.getByRole('button', { name: /天花板/ })).getByText('未定價')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /還有 1 項未填單價/ }))
+    expect(screen.getByLabelText('單價（元）')).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    expect(await screen.findByText('還有 1 項未填單價：第 1 項「天花板」。填好單價才能儲存或送出。')).toBeInTheDocument()
+    expect(screen.getByLabelText('單價（元）')).toHaveAttribute('aria-invalid', 'true')
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+    expect(posts).toEqual([])
+
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '3000' } })
+    expect(screen.queryByRole('button', { name: /未填單價/ })).toBeNull()
+  })
 })
 
 describe('QuotePage awaiting client confirmation', () => {
