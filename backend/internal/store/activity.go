@@ -30,6 +30,7 @@ const (
 	ActivityCrewClaim           ActivityKind = "crew_claim"
 	ActivityIntakeSubmitted     ActivityKind = "intake_submitted"
 	ActivityClientTodoDone      ActivityKind = "client_todo_done"
+	ActivityCrewPayAck          ActivityKind = "crew_pay_ack"
 )
 
 type Activity struct {
@@ -160,6 +161,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   SELECT CAST(? AS TEXT), c.id, c.name, t.title, t.client_done_by, t.done_at, t.client_reply, t.id
 		   FROM case_todos t JOIN cases c ON c.id = t.case_id
 		   WHERE t.done_at > ? AND t.client_done_by <> '' AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || '工錢 NT$ ' || to_char(a.pay_acked_amount, 'FM999,999,999,990'),
+		          a.pay_acked_by, a.pay_acked_at, '', a.id
+		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
+		   WHERE a.pay_acked_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -181,6 +187,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewClaim, since, CrewClaimPending,
 		ActivityIntakeSubmitted, since,
 		ActivityClientTodoDone, since,
+		ActivityCrewPayAck, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

@@ -3809,6 +3809,33 @@ html {
   overflow-wrap: anywhere;
 }
 
+.crew-pay-ack__amount {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.crew-pay-ack__amount strong {
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.crew-row__pay-ack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.crew-row__pay-ack:empty {
+  display: none;
+}
+
+.crew-row__pay-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .today-tasks {
   border-left: 4px solid var(--tape);
 }

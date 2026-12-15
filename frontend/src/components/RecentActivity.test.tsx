@@ -27,6 +27,19 @@ describe('RecentActivity', () => {
     expect(screen.getByText('林美玲（林小姐） 確認了 第 1 版報價').closest('a')).toHaveAttribute('href', '/cases/4?tab=quotes')
   })
 
+  it('shows a crew agreeing to the pay and links to the schedule', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_pay_ack', caseId: 3, caseName: '王宅', title: '水電工錢 NT$ 65,000', by: '阿明', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('阿明 同意 水電工錢 NT$ 65,000')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
+  })
+
   it('lets the designer accept a client appointment change from home and reply on LINE', async () => {
     const appointment = {
       id: 8, caseId: 3, caseName: '王宅', createdAt: '', startsOn: '2026-12-19', startsAt: '09:30', title: '選材', place: '', note: '',

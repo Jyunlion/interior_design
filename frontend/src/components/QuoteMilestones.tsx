@@ -1,0 +1,63 @@
+import type { Ref } from 'react'
+import { Link } from 'react-router'
+import type { PaymentMilestone } from '../api/types.ts'
+import { agreedBreakdowns } from '../lib/moneyLineState.ts'
+import { splitPresets, type SplitPreset } from '../lib/milestoneSplit.ts'
+import Money from './Money.tsx'
+
+type Props = {
+  caseId: number
+  milestones: PaymentMilestone[]
+  presetsRef: Ref<HTMLDivElement>
+  busy: boolean
+  onPreset: (preset: SplitPreset) => void
+}
+
+function QuoteMilestones({ caseId, milestones, presetsRef, busy, onPreset }: Props) {
+  const shares = agreedBreakdowns(milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) })))
+  return (
+    <section className="card stack" aria-labelledby="quote-milestones-title">
+      <div className="row">
+        <h2 id="quote-milestones-title">付款分期</h2>
+        <Link className="button button--secondary button--small" to={`/cases/${caseId}?tab=payments`}>
+          {milestones.length > 0 ? '到帳務修改' : '到帳務自訂'}
+        </Link>
+      </div>
+      {milestones.length > 0 ? (
+        <>
+          <ol className="group">
+            {milestones.map((milestone, index) => (
+              <li key={milestone.id}>
+                <div className="group__link">
+                  <span className="group__main">
+                    <span className="group__title">
+                      第 {index + 1} 期 {milestone.name}
+                    </span>
+                    {shares[index] && <span className="muted">{shares[index]}</span>}
+                  </span>
+                  <span className="group__aside">
+                    <Money amount={milestone.amount} />
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="hint">業主打開報價連結就看得到每期多少；報價金額改了，各期照比例跟著調整。</p>
+        </>
+      ) : (
+        <>
+          <p className="hint">還沒設分期。點常用分期依報價金額排好，尾數算在最後一期，業主打開報價連結就看得到每期多少。</p>
+          <div ref={presetsRef} tabIndex={-1} className="chip-row" role="group" aria-label="常用分期">
+            {splitPresets.map((preset) => (
+              <button key={preset.key} type="button" className="chip-link" disabled={busy} onClick={() => onPreset(preset)}>
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+export default QuoteMilestones

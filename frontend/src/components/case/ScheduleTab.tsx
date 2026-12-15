@@ -17,7 +17,7 @@ import {
   rescheduleConflictNotice,
   unlistedCrews,
 } from '../../lib/crews.ts'
-import { agreedPayChanged, applyLastPay, designerPayLine, hasAgreedPay, type LastPayHint, lastPayHint, type PayField, type SavedAgreedPay } from '../../lib/crewPay.ts'
+import { agreedPayChanged, applyLastPay, designerPayAckLine, designerPayLine, hasAgreedPay, type LastPayHint, lastPayHint, type PayField, type SavedAgreedPay } from '../../lib/crewPay.ts'
 import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
@@ -377,12 +377,25 @@ function agreedPayOf(text: string): number | null | undefined {
   return amount !== null && amount > 0 && amount <= maxClaimAmount ? amount : undefined
 }
 
-function AgreedPay({ assignment }: { assignment: CrewAssignment }) {
+function AgreedPay({ assignment, onLine }: { assignment: CrewAssignment; onLine?: () => void }) {
   if (!assignment.agreedPay) {
     return null
   }
   const line = designerPayLine(assignment.agreedPay, assignment.claimedPay)
-  return <p className={line.over ? 'notice notice--warning' : 'muted'}>{line.text}</p>
+  const ack = designerPayAckLine(assignment.agreedPay, assignment.payAck)
+  return (
+    <div className="crew-row__pay-line">
+      <p className={line.over ? 'notice notice--warning' : 'muted'}>{line.text}</p>
+      <div className="crew-row__pay-ack">
+        {ack && <span className={ack.agreed ? 'crew-status crew-status--confirmed' : 'crew-status crew-status--overdue'}>{ack.text}</span>}
+        {onLine && (
+          <button type="button" className="button button--quiet button--small" aria-label={`${crewWho(assignment)}：LINE 確認工錢`} onClick={onLine}>
+            LINE 確認工錢
+          </button>
+        )}
+      </div>
+    </div>
+  )
 }
 
 type HintProps = {
@@ -525,7 +538,10 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
-      <AgreedPay assignment={assignment} />
+      <AgreedPay
+        assignment={assignment}
+        onLine={paySaved ? undefined : () => setPaySaved(assignment.agreedPay ? { ...assignment, agreedPay: assignment.agreedPay, shareToken: '' } : null)}
+      />
       {paySaved && <AgreedPayConfirm key={paySaved.agreedPay} saved={paySaved} who={crewWho(paySaved)} onDone={() => setPaySaved(null)} />}
       {assignment.agreedPay === null && (
         <CrewPayQuickEdit crew={assignment} who={crewWho(assignment)} onSaved={() => run(() => Promise.resolve())} />

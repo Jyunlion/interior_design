@@ -596,6 +596,7 @@ export type ShareCrew = {
 export type ShareCrewPay = {
   agreed: number
   claimed: number
+  ack?: CrewPayAck | null
 }
 
 export type CrewWork = {
@@ -834,6 +835,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   photoIds: number[]
   reschedule: CrewRescheduleRequest | null
   claimedPay: number
+  payAck?: CrewPayAck | null
 }
 
 export type NextTradeNotice = {
@@ -849,7 +851,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack'
 
 export type Activity = {
   kind: ActivityKind
@@ -1766,3 +1768,7 @@ export type ReportAcceptedCase = {
 export type ClientDoneTask = { id: number; title: string; doneOn: string; photoIds: number[]; acked: boolean; ackNote: string }
 
 export type TodoAckInput = { note: string }
+
+export type CrewPayAck = { at: string; by: string; amount: number }
+
+export type CrewPayAckInput = { name: string; amount: number }
