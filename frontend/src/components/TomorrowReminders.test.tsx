@@ -141,4 +141,54 @@ describe('TomorrowReminders', () => {
     expect(row).toHaveAttribute('href', '/cases/3')
     expect(row).toHaveTextContent('林宅・水電・阿明・明天要')
   })
+  it('fills agreed pay inline from the mark, prefilled with the last same-trade pay, and drops the mark after saving', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const calls: { method: string; url: string; body?: string }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        calls.push({ method: init?.method ?? 'GET', url, body: init?.body as string | undefined })
+        if (url.includes('/day-reminders')) {
+          return json({ crews: [crew(1, '水電', '阿明', 'crew-a')], appointments: [], crewRequests: [] })
+        }
+        if (url.includes('/crew-last-pay')) {
+          return json({ last: { amount: 65000, trade: '水電', caseId: 4, caseName: '林宅', startsOn: '2026-11-01' } })
+        }
+        return json({ ...crew(1, '水電', '阿明', 'crew-a'), agreedPay: 68000 })
+      }),
+    )
+    renderBlock()
+    fireEvent.click(await screen.findByRole('button', { name: '填阿明的議定工錢' }))
+    const field = await screen.findByDisplayValue('65000')
+    expect(screen.getByText(/上次 NT\$ 65,000（林宅 11\/1）/)).toBeInTheDocument()
+    expect(calls.map((call) => call.url)).toContain('/api/cases/1/crew-last-pay?crewName=%E9%98%BF%E6%98%8E&trade=%E6%B0%B4%E9%9B%BB')
+
+    fireEvent.change(field, { target: { value: '68,000' } })
+    fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
+    await waitFor(() => expect(screen.queryByText('還沒講好工錢')).toBeNull())
+    const save = calls.find((call) => call.method === 'PUT')
+    expect(save?.url).toBe('/api/schedule/1/agreed-pay')
+    expect(JSON.parse(save?.body ?? '{}')).toEqual({ agreedPay: 68000 })
+    expect(screen.queryByRole('form', { name: '阿明的議定工錢' })).toBeNull()
+  })
+
+  it('leaves the pay field empty without history and keeps save disabled until an amount is typed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [], crewRequests: [] }) : json({ last: null }),
+      ),
+    )
+    renderBlock()
+    fireEvent.click(await screen.findByRole('button', { name: '填泥作師傅的議定工錢' }))
+    expect(screen.getByRole('textbox')).toHaveValue('')
+    expect(screen.getByRole('button', { name: '存工錢' })).toBeDisabled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.getByText('還沒講好工錢')).toBeInTheDocument()
+  })
 })
