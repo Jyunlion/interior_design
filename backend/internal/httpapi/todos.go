@@ -14,6 +14,7 @@ func (a *api) registerTodos(mux *http.ServeMux) {
 		"PUT /api/todos/{id}":         a.updateTodo,
 		"POST /api/todos/{id}/done":   a.markTodoDone,
 		"POST /api/todos/{id}/reopen": a.reopenTodo,
+		"POST /api/todos/{id}/ack":    a.acknowledgeClientTodo,
 		"DELETE /api/todos/{id}":      a.deleteTodo,
 	}
 	for pattern, handler := range routes {
@@ -97,6 +98,19 @@ func (a *api) setTodoDone(w http.ResponseWriter, r *http.Request, done bool) {
 		return
 	}
 	todo, err := a.store.SetTodoDone(r.Context(), id, done)
+	respond(w, http.StatusOK, todo, err)
+}
+
+func (a *api) acknowledgeClientTodo(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.TodoAckInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	todo, err := a.store.AcknowledgeClientTodo(r.Context(), id, input)
 	respond(w, http.StatusOK, todo, err)
 }
 

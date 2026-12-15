@@ -107,8 +107,8 @@ import { depositInput, depositRefundInput } from './inputs.ts'
 import type { Deposit, DepositInput, DepositRefundInput } from './types.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
-import { appointmentInput, appointmentReplyInput, clientTodoDoneInput, crewPayAckInput } from './inputs.ts'
-import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, ClientTodoDoneInput, CrewPayAckInput, DayReminders } from './types.ts'
+import { appointmentInput, appointmentReplyInput, clientTodoDoneInput, crewPayAckInput, todoAckInput } from './inputs.ts'
+import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, ClientTodoDoneInput, CrewPayAckInput, DayReminders, TodoAckInput } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
@@ -478,6 +478,7 @@ export const api = {
   updateTodo: (id: number, input: TodoInput) => request<Todo>('PUT', `/todos/${id}`, todoInput(input)),
   setTodoDone: (id: number, done: boolean) => request<Todo>('POST', `/todos/${id}/${done ? 'done' : 'reopen'}`),
   deleteTodo: (id: number) => request<void>('DELETE', `/todos/${id}`),
+  acknowledgeTodo: (id: number, input: TodoAckInput) => request<Todo>('POST', `/todos/${id}/ack`, todoAckInput(input)),
   listCaseAppointments: (caseId: number) => request<CaseAppointments>('GET', `/cases/${caseId}/appointments`),
   listAppointments: (from: string, to: string) =>
     request<Appointment[]>('GET', `/appointments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
