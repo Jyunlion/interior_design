@@ -73,6 +73,7 @@ export type CaseSummary = {
   overdueTransferReported?: number
   pendingTransferReports?: number
   pendingCrewClaims?: number
+  quoteExpiresInDays?: number | null
 }
 
 export type Case = CaseInput & {
@@ -647,6 +648,7 @@ export type Studio = {
   accountName: string
   targetMarginPercent: number
   issuesInvoices?: boolean
+  quoteValidDays?: number
 }
 
 export type ChangeCandidate = { title: string; reason: string }

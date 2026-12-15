@@ -790,3 +790,4 @@ CREATE TABLE IF NOT EXISTS client_intake_photos (
 CREATE INDEX IF NOT EXISTS client_intake_photos_intake ON client_intake_photos (intake_id);
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS valid_until TEXT NOT NULL DEFAULT '';
 ALTER TABLE milestone_payments ADD COLUMN IF NOT EXISTS invoice_not_needed BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE studio_profile ADD COLUMN IF NOT EXISTS quote_valid_days INTEGER NOT NULL DEFAULT 30;
