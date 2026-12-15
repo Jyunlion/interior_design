@@ -3843,3 +3843,32 @@ html {
 .today-tasks__active {
   background: var(--tape-soft);
 }
+
+.name-suggest__list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.name-suggest__option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.name-suggest__option + .name-suggest__option {
+  border-top: 1px solid var(--rule);
+}
+
+.name-suggest__option:active,
+.name-suggest__option--active {
+  background: var(--tape-soft);
+}
