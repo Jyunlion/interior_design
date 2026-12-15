@@ -221,7 +221,7 @@ describe('QuotePage valid-until date', () => {
         const url = String(input)
         if (init?.method === 'POST' && url.endsWith('/reminded')) {
           puts.push({ reminded: url })
-          return Promise.resolve(new Response(JSON.stringify({ ...current, lastRemindedAt: '2026-12-29T03:00:00Z' }), { headers: { 'Content-Type': 'application/json' } }))
+          return Promise.resolve(new Response(JSON.stringify({ ...current, lastRemindedAt: '2026-12-29T03:00:00Z', remindCount: 2 }), { headers: { 'Content-Type': 'application/json' } }))
         }
         if (init?.method === 'PUT' && url.endsWith('/valid-until')) {
           const body = JSON.parse(String(init.body)) as { validUntil: string }
@@ -261,7 +261,7 @@ describe('QuotePage valid-until date', () => {
     expect(text).toContain('/s/tok')
     fireEvent.click(remind)
     await waitFor(() => expect(puts).toEqual([{ reminded: '/api/quotes/4/reminded' }]))
-    expect(await within(box).findByText('上次提醒 12/29')).toBeTruthy()
+    expect(await within(box).findByText('上次提醒 12/29・共 2 次')).toBeTruthy()
   })
 
   it('asks whether to update an expired quote instead of sending a dead signing link', async () => {

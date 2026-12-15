@@ -95,6 +95,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/change-orders/{id}":             a.updateChangeOrder,
 		"POST /api/change-orders/{id}/send":       a.sendChangeOrder,
 		"POST /api/change-orders/{id}/withdraw":   a.withdrawChangeOrder,
+		"POST /api/change-orders/{id}/reminded":   a.recordChangeOrderReminder,
 		"GET /api/cases/{id}/payments":            a.listPayments,
 		"PUT /api/cases/{id}/payments":            a.replacePayments,
 		"POST /api/payments/{id}/request":         a.requestPayment,
@@ -428,6 +429,15 @@ func (a *api) getChangeOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	order, err := a.store.GetChangeOrder(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) recordChangeOrderReminder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.RecordChangeOrderReminder(r.Context(), id)
 	respond(w, http.StatusOK, order, err)
 }
 

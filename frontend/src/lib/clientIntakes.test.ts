@@ -25,7 +25,7 @@ const intake: ClientIntake = {
   convertedAt: null,
   lastOpenedAt: null,
   openCount: 0,
-  lastRemindedAt: null,
+  lastRemindedAt: null, remindCount: 0,
 }
 
 describe('clientIntakes', () => {
