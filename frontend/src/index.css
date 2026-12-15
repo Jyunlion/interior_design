@@ -3698,6 +3698,10 @@ html {
   padding: 0;
 }
 
+.card > .crew-row__pay {
+  padding: 0;
+}
+
 .cost-variance .report-table {
   background: var(--surface);
   border-radius: 14px;

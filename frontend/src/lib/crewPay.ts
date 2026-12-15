@@ -1,4 +1,4 @@
-import type { CrewAssignment, CrewLastPay, ShareCrewPay } from '../api/types.ts'
+import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, ShareCrewPay } from '../api/types.ts'
 import { formatMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 
@@ -61,4 +61,14 @@ export function agreedPayMessage(crew: AgreedPayCrew, amount: number, link = '')
   const days = crew.startsOn === crew.endsOn ? monthDay(crew.startsOn) : `${monthDay(crew.startsOn)}–${monthDay(crew.endsOn)}`
   const text = `${crewGreeting(crew.crewName, '師傅您好')}，${crew.caseName} ${crew.trade.trim()} ${days} 工錢講好 ${formatMoney(amount)}，有問題再跟我說`
   return link ? `${text}\n${link}` : text
+}
+
+export type SavedAgreedPay = CrewAgreedPaySaved & { agreedPay: number }
+
+export function hasAgreedPay(saved: CrewAgreedPaySaved | null): saved is SavedAgreedPay {
+  return Boolean(saved?.agreedPay)
+}
+
+export function agreedPayChanged(before: number | null | undefined, after: number | null): boolean {
+  return after !== null && after !== (before ?? null)
 }

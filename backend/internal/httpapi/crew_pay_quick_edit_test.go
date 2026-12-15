@@ -70,3 +70,31 @@ func TestSetCrewAgreedPayReturnsActiveCrewLink(t *testing.T) {
 		t.Fatalf("share token = %q, want %q", saved.ShareToken, token)
 	}
 }
+
+func TestUpdateCrewAssignmentReturnsActiveCrewLink(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	input := store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-16", EndsOn: "2026-12-18"}
+	id := tc.assign(caseID, input)
+	path := fmt.Sprintf("/api/schedule/%d", id)
+
+	var saved struct {
+		ID         int64  `json:"id"`
+		AgreedPay  *int64 `json:"agreedPay"`
+		ShareToken string `json:"shareToken"`
+	}
+	pay := int64(65000)
+	input.AgreedPay = &pay
+	tc.do(http.MethodPut, path, input, http.StatusOK, &saved)
+	if saved.ID != id || saved.AgreedPay == nil || *saved.AgreedPay != 65000 || saved.ShareToken != "" {
+		t.Fatalf("without link = %+v", saved)
+	}
+
+	token := tc.assignmentLink(id)
+	tc.do(http.MethodPut, path, input, http.StatusOK, &saved)
+	if saved.ShareToken != token {
+		t.Fatalf("share token = %q, want %q", saved.ShareToken, token)
+	}
+	tc.do(http.MethodPut, "/api/schedule/999999", input, http.StatusNotFound, nil)
+}
