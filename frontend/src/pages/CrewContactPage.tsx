@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewContactDetail, CrewContactInput } from '../api/types.ts'
+import type { CrewClaim, CrewContactDetail, CrewContactInput } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import { CrewClaimActions } from '../components/case/CaseCrewClaims.tsx'
 import CrewClaimsBatchRecord from '../components/CrewClaimsBatchRecord.tsx'
@@ -30,6 +30,7 @@ function CrewContactPage() {
   const id = Number(crewId)
   const navigate = useNavigate()
   const [detail, setDetail] = useState<CrewContactDetail | null>(null)
+  const [resolved, setResolved] = useState<ReadonlyMap<number, CrewClaim['status']>>(new Map())
   const [editing, setEditing] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [error, setError] = useState('')
@@ -38,7 +39,10 @@ function CrewContactPage() {
   const load = useCallback(() => {
     api
       .getCrewContact(id)
-      .then(setDetail)
+      .then((loaded) => {
+        setDetail(loaded)
+        setResolved(new Map())
+      })
       .catch((failure) => setError(errorMessage(failure)))
   }, [id])
 
@@ -67,6 +71,9 @@ function CrewContactPage() {
   }
 
   const contact = detail?.contact
+  const claims = (detail?.claims ?? []).map((claim) => ({ ...claim, status: resolved.get(claim.id) ?? claim.status }))
+  const waiting = pendingClaimCount(claims)
+  const markResolved = (claim: CrewClaim) => setResolved((current) => new Map(current).set(claim.id, claim.status))
 
   return (
     <main className="page page--with-bar">
@@ -195,19 +202,19 @@ function CrewContactPage() {
           <h2 className="section-title">
             師傅請款{' '}
             <span className="muted">
-              {detail.claims.length} 筆{pendingClaimCount(detail.claims) > 0 && `・${pendingClaimCount(detail.claims)} 筆待核對`}
+              {claims.length} 筆{waiting > 0 && `・${waiting} 筆待核對`}
             </span>
           </h2>
           <p className="hint">師傅從各案進場連結送來的請款，待核對的可以直接記成支出或退回。</p>
           <CrewClaimsBatchRecord
             contactId={id}
             name={detail.contact.name}
-            claims={detail.claims}
+            claims={claims}
             statementToken={detail.statementToken}
             onChanged={load}
           />
           <ul className="group">
-            {detail.claims.map((claim) => (
+            {claims.map((claim) => (
               <li key={claim.id}>
                 <Link className="group__link" to={`/cases/${claim.caseId}`}>
                   <span className="group__main">
@@ -223,9 +230,9 @@ function CrewContactPage() {
                     <StatusBadge status={claimStatusBadge(claim.status)} label={claimStatusLabel(claim.status)} />
                   </span>
                 </Link>
-                {claim.status === 'pending' && (
+                {(claim.status === 'pending' || resolved.has(claim.id)) && (
                   <div className="crew-contact-claim__actions">
-                    <CrewClaimActions claim={claim} onChanged={load} />
+                    <CrewClaimActions claim={claim} onResolved={markResolved} onChanged={load} />
                   </div>
                 )}
               </li>

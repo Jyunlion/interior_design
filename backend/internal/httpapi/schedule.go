@@ -10,6 +10,7 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/schedule":                          a.listSchedule,
 		"GET /api/crews":                             a.listCrews,
+		"GET /api/cases/{id}/crew-last-pay":          a.crewLastPay,
 		"GET /api/cases/{id}/schedule":               a.listCaseSchedule,
 		"POST /api/cases/{id}/schedule":              a.createCrewAssignment,
 		"PUT /api/schedule/{id}":                     a.updateCrewAssignment,
@@ -93,6 +94,20 @@ func (a *api) deleteCrewAssignment(w http.ResponseWriter, r *http.Request) {
 func (a *api) listCrews(w http.ResponseWriter, r *http.Request) {
 	crews, err := a.store.ListCrews(r.Context())
 	respond(w, http.StatusOK, crews, err)
+}
+
+func (a *api) crewLastPay(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	query := r.URL.Query()
+	last, err := a.store.LastCrewAgreedPay(r.Context(), id, query.Get("crewName"), query.Get("trade"))
+	respond(w, http.StatusOK, crewLastPayResponse{Last: last}, err)
+}
+
+type crewLastPayResponse struct {
+	Last *store.CrewLastPay `json:"last"`
 }
 
 func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {

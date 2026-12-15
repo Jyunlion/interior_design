@@ -254,7 +254,10 @@ function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () 
   const pending = claims.filter((claim) => claim.status === 'pending')
   const done = claims.filter((claim) => claim.status !== 'pending')
   const waiting = pending.filter((claim) => !resolved.has(claim.id)).length
-  const markResolved = (claim: CrewClaim) => setResolved((current) => new Map(current).set(claim.id, claim))
+  const markResolved = (claim: CrewClaim) => {
+    setResolved((current) => new Map(current).set(claim.id, claim))
+    onChanged?.()
+  }
   const changed = () => {
     load()
     onChanged?.()
