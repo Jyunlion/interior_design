@@ -201,6 +201,10 @@ var seedStatements = []string{
 
 	`INSERT INTO crew_name_dismissals (name, dismissed_at)
 	 SELECT '臨時工' || n, :now FROM generate_series(1, 10) n`,
+
+	`INSERT INTO calendar_feed (id, token, created_at) VALUES (1, md5('calendar-feed'), :now)`,
+
+	`UPDATE site_log_phrases SET created_at = :now`,
 }
 
 func seed(ctx context.Context, db *sql.DB, cases, siteLogsPerCase int, today time.Time) error {
