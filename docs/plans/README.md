@@ -76,4 +76,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [quote-expiry-reminder](2026-12-15-quote-expiry-reminder.md) | 報價 3 天內到期提醒（案件卡、等業主處理）、一鍵延長 30 天、工作室設定報價有效天數 | 自主開發 #227 |
 | [date-bomb-sweep](2026-12-15-date-bomb-sweep.md) | 時鐘往後推 30／90／400 天掃描前後端與端對端測試的日期炸彈（本輪 0 個）；新增師傅改期端對端測試 | 自主開發 #228 |
 | [crew-contact-hint](2026-12-15-crew-contact-hint.md) | 排程上還沒在通訊錄的師傅持續提示「加入／不用」，「不用」存在伺服器 | 自主開發 #233 |
+| [client-installment-table](2026-12-15-client-installment-table.md) | 業主報價與請款連結附付款分期表（期別、比例、請款時機、狀態），請款連結標本期並寫明已付／這次／之後還有 | 自主開發 #234 |
 | [billing-button-safety](2026-12-15-billing-button-safety.md) | 請款後底部列停在剛請款的那期（傳 LINE＋「下一期」），連點不會請到下一期；有匯款回報時只留「確認收款」，其他收款改「其他金額或方式」 | 自主開發 #229 |
