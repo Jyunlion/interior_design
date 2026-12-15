@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -103,6 +104,7 @@ var messages = map[string]string{
 	"document title is required":                              "請填寫檔案名稱，例如「平面配置圖」",
 	"document text is too long":                               "名稱最多 100 字、說明最多 500 字",
 	"document is larger than 20 MB":                           "檔案超過 20 MB，請壓縮後再上傳",
+	"document content does not match its type":                "這個檔案的內容和格式不符，請上傳 PDF 或圖片（JPG、PNG、WebP）",
 	"document group does not belong to this case":             "找不到要更新的檔案",
 	"signature is too large":                                  "簽名檔太大，請清除後重新簽名",
 	"title is required":                                       "請填寫變更單標題",
@@ -333,4 +335,25 @@ func requester(r *http.Request, name string) store.Requester {
 		ip = forwarded + ", " + ip
 	}
 	return store.Requester{Name: name, IP: ip, UserAgent: r.UserAgent()}
+}
+
+func inlineDisposition(fileName string) string {
+	var encoded strings.Builder
+	for _, b := range []byte(fileName) {
+		if isAttrChar(b) {
+			encoded.WriteByte(b)
+		} else {
+			fmt.Fprintf(&encoded, "%%%02X", b)
+		}
+	}
+	return "inline; filename*=UTF-8''" + encoded.String()
+}
+
+func isAttrChar(b byte) bool {
+	switch {
+	case 'a' <= b && b <= 'z', 'A' <= b && b <= 'Z', '0' <= b && b <= '9':
+		return true
+	default:
+		return strings.IndexByte("!#$&+-.^_`|~", b) >= 0
+	}
 }

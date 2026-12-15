@@ -12,6 +12,17 @@ func checkPhotoContent(contentType string, content []byte) error {
 	return nil
 }
 
+func checkDocumentContent(contentType string, content []byte) error {
+	matches := photoContentMatches(contentType, content)
+	if contentType == "application/pdf" {
+		matches = bytes.HasPrefix(content, []byte("%PDF-"))
+	}
+	if !matches {
+		return fmt.Errorf("%w: document content does not match its type", ErrInvalid)
+	}
+	return nil
+}
+
 func photoContentMatches(contentType string, content []byte) bool {
 	switch contentType {
 	case "image/jpeg":
