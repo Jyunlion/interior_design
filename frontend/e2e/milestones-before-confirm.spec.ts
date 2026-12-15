@@ -28,6 +28,7 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
     await expect(clientPage.getByRole('heading', { name: caseName })).toBeVisible()
     await expect(installments).toBeVisible()
     await expect(installments.getByText('共 3 期，合計 NT$ 80,000')).toBeVisible()
+    await expect(installments.getByText('金額會隨報價調整，以確認後為準。')).toBeVisible()
     const rows = installments.getByRole('listitem')
     await expect(rows).toHaveCount(3)
     await expect(rows.nth(0)).toContainText('第 1 期')
