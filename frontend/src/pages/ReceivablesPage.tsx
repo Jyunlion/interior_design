@@ -12,6 +12,7 @@ import PaidOnField from '../components/PaidOnField.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import UninvoicedPayments from '../components/UninvoicedPayments.tsx'
 import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
@@ -554,6 +555,7 @@ function ReceivablesPage() {
               </ul>
             </section>
           )}
+          {studio?.issuesInvoices && <UninvoicedPayments />}
           <section className="stack" aria-label="本月已收">
             <h2 className="section-title">{monthLabel(overview.month)}已收</h2>
             {(overview.collectedByMethod ?? []).length > 0 && (

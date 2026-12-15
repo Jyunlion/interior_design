@@ -11,7 +11,7 @@ describe('ClientTodos', () => {
 
   it('links each open action to its own share link with amount and deadline', () => {
     const todos: ClientTodo[] = [
-      { kind: 'quote', title: '報價單 第 2 版', amount: 500000, overdue: false, token: 'q1' },
+      { kind: 'quote', title: '報價單 第 2 版', amount: 500000, dueOn: '2026-12-31', overdue: false, token: 'q1' },
       { kind: 'change_order', title: '#3 追加插座', amount: 3000, dueOn: '2026-12-04', overdue: true, token: 'c3' },
       { kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-08', overdue: false, token: 'p1' },
       { kind: 'selections', title: '選材確認', count: 2, overdue: false, token: 's1' },
@@ -25,6 +25,7 @@ describe('ClientTodos', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/s/q1', '/s/c3', '/s/p1', '/s/s1'])
     expect(links[0]).toHaveTextContent('確認報價')
     expect(links[0]).toHaveTextContent('NT$ 500,000')
+    expect(links[0]).toHaveTextContent('報價有效至 12/31（四）')
     expect(links[1]).toHaveTextContent('回覆期限 12/4（五）・已逾期')
     expect(links[2]).toHaveTextContent('付款期限 12/8（二）')
     expect(links[2]).not.toHaveTextContent('已逾期')

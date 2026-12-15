@@ -78,3 +78,5 @@ export const crewClaimReturnInput = only<CrewClaimReturnInput>({ reason: true })
 import type { ClientIntakeCreateInput, ClientIntakeInput } from './types.ts'
 export const clientIntakeCreateInput = only<ClientIntakeCreateInput>({ label: true, note: true })
 export const clientIntakeInput = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, houseType: true, spaces: true, finishBy: true, photoIds: true })
+import type { QuoteValidUntilInput } from './types.ts'
+export const quoteValidUntilInput = only<QuoteValidUntilInput>({ validUntil: true })

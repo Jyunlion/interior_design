@@ -422,3 +422,73 @@ describe('ReceivablesPage', () => {
     await waitFor(() => expect(reminded).toEqual(['/api/payments/2/reminded']))
   })
 })
+
+describe('ReceivablesPage uninvoiced payments', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const studio = { name: '', phone: '', lineId: '', taxId: '', address: '', bankName: '', bankAccount: '', accountName: '', targetMarginPercent: 20 }
+  const uninvoiced = [
+    { paymentId: 31, milestoneId: 2, caseId: 1, caseName: '王宅', name: '第 1 期', kind: 'construction', amount: 300000, paidOn: '2026-11-28', method: 'transfer', accountLast5: '54321' },
+    { paymentId: 32, milestoneId: 7, caseId: 3, caseName: '林宅', name: '設計費', kind: 'design', amount: 60000, paidOn: '2026-12-03', method: '', accountLast5: '' },
+  ]
+
+  function stubMoney(issuesInvoices: boolean) {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/api/studio')) return respond({ ...studio, issuesInvoices })
+      if (url.includes('/api/uninvoiced-payments?month=2026-12')) return respond([uninvoiced[1]])
+      if (url.includes('/api/uninvoiced-payments')) return respond(uninvoiced)
+      if (url.includes('/api/payment-records/') && init?.method === 'PUT') return respond({})
+      if (url.includes('/api/cases') || url.includes('/api/crew-contacts')) return respond([])
+      return respond(overview)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    return fetchMock
+  }
+
+  it('shows nothing about invoices when the studio does not issue them', async () => {
+    const fetchMock = stubMoney(false)
+    expect(await screen.findByText('王宅・第 2 期')).toBeInTheDocument()
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/studio'))).toBe(true))
+    expect(screen.queryByRole('region', { name: '還沒開發票' })).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/uninvoiced-payments'))).toBe(false)
+  })
+
+  it('lists received payments without an invoice number, oldest first, and fills one inline', async () => {
+    const fetchMock = stubMoney(true)
+    const section = await screen.findByRole('region', { name: '還沒開發票' })
+    await within(section).findByText('王宅・第 1 期')
+    expect(within(section).getByText('2 筆')).toBeInTheDocument()
+    const titles = within(section).getAllByText(/・/).map((node) => node.textContent)
+    expect(titles).toEqual(['王宅・第 1 期', '林宅・設計費'])
+    expect(within(section).getByText('2026/11/28 收款')).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: /王宅・第 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
+
+    const field = within(section).getByRole('textbox', { name: '王宅・第 1 期 發票號碼' })
+    const save = within(section).getAllByRole('button', { name: '儲存' })[0]
+    expect(save).toBeDisabled()
+    fireEvent.change(field, { target: { value: ' AB-12345678 ' } })
+    fireEvent.click(save)
+
+    await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
+    const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/api/payment-records/31') && init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ method: 'transfer', accountLast5: '54321', receiptNo: 'AB-12345678' })
+    expect(within(section).getByText('1 筆')).toBeInTheDocument()
+  })
+
+  it('filters uninvoiced payments by month', async () => {
+    stubMoney(true)
+    const section = await screen.findByRole('region', { name: '還沒開發票' })
+    await within(section).findByText('王宅・第 1 期')
+    fireEvent.change(within(section).getByLabelText('收款月份（不選就是全部）'), { target: { value: '2026-12' } })
+    await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
+    expect(within(section).getByText('林宅・設計費')).toBeInTheDocument()
+  })
+})

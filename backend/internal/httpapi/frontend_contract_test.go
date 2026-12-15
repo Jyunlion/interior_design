@@ -62,6 +62,7 @@ var frontendInputTypes = map[string]any{
 	"CaseInput":                  store.CaseInput{},
 	"ClientIntakeCreateInput":    store.ClientIntakeCreateInput{},
 	"ClientIntakeInput":          store.ClientIntakeInput{},
+	"QuoteValidUntilInput":       store.QuoteValidUntilInput{},
 }
 
 var (

@@ -20,6 +20,8 @@ const quote: Quote = {
   createdAt: '2026-12-10T02:00:00Z',
   terms: '未含稅',
   signed: false,
+  validUntil: '',
+  expired: false,
 }
 
 function stubServer(current: Quote) {
@@ -178,6 +180,79 @@ describe('QuotePage awaiting client confirmation', () => {
     await waitFor(() => expect(posts).toEqual(['/api/quotes/4/withdraw']))
     expect(await screen.findByText('已撤回，舊連結已失效')).toBeTruthy()
     expect(screen.queryByRole('region', { name: '業主連結' })).toBeNull()
+  })
+})
+
+describe('QuotePage valid-until date', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
+  function stubValidity(current: Quote) {
+    const puts: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT' && url.endsWith('/valid-until')) {
+          const body = JSON.parse(String(init.body)) as { validUntil: string }
+          puts.push(body)
+          return Promise.resolve(new Response(JSON.stringify({ ...current, validUntil: body.validUntil, expired: false }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        const body = url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? current : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return puts
+  }
+
+  it('shows an expired quote and extends it 30 days from today in one tap', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-05T02:00:00Z'))
+    const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-01T02:00:00Z', validUntil: '2026-12-31', expired: true })
+    renderPage()
+    const box = await screen.findByRole('region', { name: '報價有效期限' })
+    expect(box).toHaveTextContent('報價有效至 2026/12/31')
+    expect(box).toHaveTextContent('已過期')
+    fireEvent.click(screen.getByRole('button', { name: '延長 30 天' }))
+    await waitFor(() => expect(puts).toEqual([{ validUntil: '2027-02-04' }]))
+    expect(await screen.findByText('報價有效期限已改為 2027/02/04')).toBeTruthy()
+    expect(screen.getByRole('region', { name: '報價有效期限' })).not.toHaveTextContent('已過期')
+  })
+
+  it('lets the designer pick another date and puts the date in the LINE message', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T02:00:00Z'))
+    const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-10T02:00:00Z', validUntil: '2027-01-09' })
+    renderPage()
+    await screen.findByRole('region', { name: '報價有效期限' })
+    const lineLink = screen.getAllByRole('link', { name: '傳到 LINE' })[0]
+    expect(decodeURIComponent(lineLink.getAttribute('href') ?? '')).toContain('報價有效至 1/9（六）')
+    fireEvent.click(screen.getByRole('button', { name: '選日期' }))
+    const input = screen.getByLabelText('報價有效至')
+    expect(input).toHaveAttribute('min', '2026-12-10')
+    fireEvent.change(input, { target: { value: '2027-01-20' } })
+    fireEvent.click(screen.getByRole('button', { name: '改成這天' }))
+    await waitFor(() => expect(puts).toEqual([{ validUntil: '2027-01-20' }]))
+  })
+
+  it('offers a 30-day limit for a quote sent before validity existed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T02:00:00Z'))
+    const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-11-01T02:00:00Z' })
+    renderPage()
+    expect(await screen.findByText('未設有效期限，業主隨時可以簽')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '設為 30 天' }))
+    await waitFor(() => expect(puts).toEqual([{ validUntil: '2027-01-09' }]))
+  })
+
+  it('has no validity controls on a draft', async () => {
+    stubServer(quote)
+    renderPage()
+    await screen.findByRole('button', { name: '送給業主確認' })
+    expect(screen.queryByRole('region', { name: '報價有效期限' })).toBeNull()
   })
 })
 

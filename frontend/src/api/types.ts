@@ -120,6 +120,8 @@ export type Quote = {
   terms: string
   signed: boolean
   areaCheck?: QuoteAreaCheck | null
+  validUntil: string
+  expired: boolean
 }
 
 export type QuoteAreaCheck = {
@@ -635,6 +637,7 @@ export type Studio = {
   bankAccount: string
   accountName: string
   targetMarginPercent: number
+  issuesInvoices?: boolean
 }
 
 export type ChangeCandidate = { title: string; reason: string }
@@ -1534,6 +1537,19 @@ export type CrewClaimReturnInput = {
   reason: string
 }
 
+export type UninvoicedPayment = {
+  paymentId: number
+  milestoneId: number
+  caseId: number
+  caseName: string
+  name: string
+  kind: MilestoneKind
+  amount: number
+  paidOn: string
+  method: PaymentMethod
+  accountLast5: string
+}
+
 export type IntakeHouseType = '' | 'new' | 'resale' | 'old'
 
 export type ClientIntakeStatus = 'waiting' | 'submitted' | 'converted' | 'disabled'
@@ -1579,4 +1595,8 @@ export type ClientIntakeShare = {
   kind: 'client_intake'
   studio?: Studio
   intake: ClientIntakeForm
+}
+
+export type QuoteValidUntilInput = {
+  validUntil: string
 }

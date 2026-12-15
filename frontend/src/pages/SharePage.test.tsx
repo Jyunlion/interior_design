@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeOrder, CrewScheduleShare, CrewStatementShare, PunchItem, Quote, ShareView } from '../api/types.ts'
@@ -23,6 +23,8 @@ const quote: Quote = {
   createdAt: '2026-12-01T00:00:00Z',
   terms: '本報價未含 5% 營業稅',
   signed: false,
+  validUntil: '',
+  expired: false,
 }
 
 const sentView: ShareView = { kind: 'quote', case: { name: '王先生 信義區住宅', address: '', clientName: '王先生' }, quote }
@@ -84,6 +86,19 @@ describe('SharePage', () => {
     expect(screen.getByRole('img', { name: '王大明 的簽名' })).toHaveAttribute('src', '/api/share/abc/signature')
     expect(localStorage.getItem('shareSignerName:王先生 信義區住宅|')).toBe('王大明')
     vi.restoreAllMocks()
+  })
+
+  it('shows how long the quote is valid and blocks signing once it expired', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ ...sentView, quote: { ...quote, validUntil: '2026-12-31' } }))))
+    renderShare()
+    expect(await screen.findByText('報價有效至 2026/12/31')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '我確認這份報價' })).toBeInTheDocument()
+    cleanup()
+
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ ...sentView, quote: { ...quote, validUntil: '2026-12-31', expired: true } }))))
+    renderShare()
+    expect(await screen.findByText(/報價已過期，請聯絡設計師更新/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我確認這份報價' })).toBeNull()
   })
 
   it('prefills the name this device typed before for the same case', async () => {

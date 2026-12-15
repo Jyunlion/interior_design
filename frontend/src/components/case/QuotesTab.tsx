@@ -69,6 +69,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
                 <span className="group__main">
                   <span className="group__title">
                     第 {quote.version} 版 <StatusBadge status={quote.status} />
+                    {quote.expired && <span className="badge badge--overdue">已過期</span>}
                   </span>
                   {quote.status === 'sent' && <span className="muted">{openedLabel(findOpen('quote', quote.id))}</span>}
                   {quote.confirmedBy && (
