@@ -46,6 +46,16 @@ describe('schedule helpers', () => {
     )
     expect(crewMessage(assignment, 'https://example.test/s/abc')).toContain('備註：管線重拉\n施工圖和確認進場：https://example.test/s/abc\n有問題')
   })
+
+  it('lists the crew work items right after the address', () => {
+    const work = [
+      { key: 'quote:1:0', name: '浴室給排水管更新', brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '' },
+      { key: 'quote:1:1', name: '廚房冷熱水出口', brandModel: '', unit: '處', quantityMilli: 4000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '' },
+    ]
+    expect(crewMessage(assignment, undefined, work)).toBe(
+      '阿明師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n地址：台北市信義區松仁路 100 號\n施工項目：浴室給排水管更新 1式、廚房冷熱水出口 4處\n備註：管線重拉\n有問題再跟我說，謝謝！',
+    )
+  })
 })
 
 describe('site log crew helpers', () => {

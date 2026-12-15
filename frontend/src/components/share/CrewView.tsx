@@ -9,7 +9,7 @@ import CrewNeighbors from './CrewNeighbors.tsx'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import CrewRequests from './CrewRequests.tsx'
-import CrewClaims from './CrewClaims.tsx'
+import CrewClaims, { ReturnedClaimsNotice } from './CrewClaims.tsx'
 import DocumentList from './DocumentList.tsx'
 import PunchFixList from './PunchFixList.tsx'
 import ShareFold from './ShareFold.tsx'
@@ -88,6 +88,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
   return (
     <section className="stack crew-share">
       <CrewSummary token={token} crew={crew} address={address} />
+      <ReturnedClaimsNotice claims={crew.claims ?? []} />
       {punchWaiting && punchList}
       <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} />
       {crew.siteRules && (
@@ -105,7 +106,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
       {!punchWaiting && punchList}
       <CrewRequests token={token} crew={crew} onUpdated={onUpdated} />
       <CrewClaims token={token} crew={crew} onUpdated={onUpdated} />
-      <CrewWork trade={crew.trade} work={crew.work} />
+      <CrewWork trade={crew.trade} work={crew.work} done={crew.doneAt ? { unfinishedKeys: crew.unfinished.map((item) => item.key) } : undefined} />
       {crew.drawings.length > 0 ? (
         <ShareFold id="crew-drawings-title" title="施工圖（最新版）" meta={`${crew.drawings.length} 份`}>
           <DocumentList token={token} documents={crew.drawings} heading="" />

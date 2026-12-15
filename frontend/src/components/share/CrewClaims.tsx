@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
-import { claimStatusBadge, claimStatusLabel, maxClaimDescription, maxClaimPhotos, parseClaimAmount, pendingClaimCount } from '../../lib/crewClaims.ts'
+import { claimStatusBadge, claimStatusLabel, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -26,7 +26,7 @@ function ClaimRow({ token, crew, claim, resubmitting, onUpdated, onResubmit }: C
       </span>
       {claim.status === 'returned' && claim.returnReason && <p className="notice notice--warning pre-wrap">退回原因：{claim.returnReason}</p>}
       {claim.photoIds.length > 0 && (
-        <div className="photo-grid">
+        <div className="photo-grid photo-grid--whole">
           {claim.photoIds.map((id) => (
             <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
               <img src={thumbUrl(sharePhotoUrl(token, id))} alt="請款單據" loading="lazy" />
@@ -58,6 +58,7 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
   const [name, setName] = useState(crew.doneBy || crew.confirmedBy || crew.crewName)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -102,6 +103,7 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
           placeholder="例：全室配管配線第一期、追加插座 3 組"
         />
       </label>
+      {keptOldPhoto && <p className="notice notice--warning">金額改了的話，記得換成新的單據照片</p>}
       <PhotoUploader
         onPendingChange={setPhotosPending}
         upload={(file) => api.uploadCrewClaimPhoto(token, file)}
@@ -129,14 +131,43 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
   )
 }
 
+export function ReturnedClaimsNotice({ claims }: { claims: ShareCrewClaim[] }) {
+  const returned = openReturnedClaims(claims)
+  if (returned.length === 0) {
+    return null
+  }
+  return (
+    <section className="notice notice--danger stack returned-claims" aria-label="請款被退回">
+      <strong className="text-danger">請款被退回 {returned.length} 筆，請看原因</strong>
+      <ul className="returned-claims__list">
+        {returned.map((claim) => (
+          <li key={claim.id}>
+            <Money amount={claim.amount} />
+            {claim.returnReason && <span className="pre-wrap">：{claim.returnReason}</span>}
+          </li>
+        ))}
+      </ul>
+      <a className="button button--secondary button--block no-print" href="#crew-claims-title">
+        到下面「請款」修改後重送
+      </a>
+    </section>
+  )
+}
+
 function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
   const [open, setOpen] = useState(false)
   const [resubmitting, setResubmitting] = useState<number | null>(null)
   const claims = crew.claims ?? []
-  const waiting = pendingClaimCount(claims)
-  const meta = waiting > 0 ? `${waiting} 筆待核對` : claims.length > 0 ? `${claims.length} 筆` : ''
+  const summary = crewClaimsSummary(claims)
   return (
-    <ShareFold id="crew-claims-title" title="請款" meta={meta} className="crew-claims">
+    <ShareFold
+      id="crew-claims-title"
+      title="請款"
+      meta={summary.text}
+      metaTone={summary.returned > 0 ? 'danger' : undefined}
+      defaultOpen={summary.returned > 0}
+      className="crew-claims"
+    >
       <p className="hint">這次要請的金額和明細寫在這裡，可以附請款單照片。設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>
       {open ? (
         <ClaimForm token={token} crew={crew} onUpdated={onUpdated} onClose={() => setOpen(false)} />
@@ -144,6 +175,11 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
         <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setOpen(true)}>
           回報請款
         </button>
+      )}
+      {crew.statementLink && (
+        <a className="button button--quiet button--block no-print" href={`/s/${crew.statementLink}`}>
+          看我的對帳單（各案已付、未付合計）
+        </a>
       )}
       {claims.length > 0 && (
         <ul className="group">
