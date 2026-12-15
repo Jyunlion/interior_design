@@ -314,6 +314,55 @@ describe('ReceivablesPage', () => {
     expect(decodeURIComponent(within(recent).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('以下款項已於 12/11 匯出')
   })
 
+  it('lists payables past their expected pay date at the top and clears them once paid', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
+    const scrolled = vi.fn()
+    const originalScroll = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scrolled
+    const payable = overview.payables[0]
+    let current: ReceivablesOverview = {
+      ...overview,
+      payables: [
+        { ...payable, expectedPayOn: '2026-12-16' },
+        { ...payable, expenseId: 10, caseName: '林宅', amount: 8000, expectedPayOn: '2026-12-15' },
+        { ...payable, expenseId: 11, payee: '阿華', trade: '木作', amount: 5000, expectedPayOn: '2026-12-10' },
+      ],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (String(input).endsWith('/expenses/paid')) {
+          current = { ...current, payables: current.payables.filter((p) => p.payee !== '阿明') }
+          return respond({ updated: 2 })
+        }
+        return respond(String(input).includes('/api/cases') ? [] : current)
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/money#payables']}>
+          <ReceivablesPage />
+        </MemoryRouter>,
+      )
+      const due = await screen.findByRole('region', { name: '該付款了' })
+      expect(scrolled).toHaveBeenCalled()
+      expect(within(due).getByText(/共 NT\$ 13,000/)).toBeInTheDocument()
+      const rows = within(due).getAllByRole('link')
+      expect(rows.map((row) => row.textContent)).toEqual([
+        expect.stringMatching(/^阿華・王宅・木作預計 12\/10、已過 5 天/),
+        expect.stringMatching(/^阿明・林宅・水電預計 12\/15、就是今天/),
+      ])
+      fireEvent.click(screen.getAllByRole('button', { name: '全部標記已付' })[0])
+      expect(screen.getByText(/確定已付給阿明共/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
+      await waitFor(() => expect(within(screen.getByRole('region', { name: '該付款了' })).getAllByRole('link')).toHaveLength(1))
+      expect(within(screen.getByRole('region', { name: '該付款了' })).getByText(/阿華/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+      Element.prototype.scrollIntoView = originalScroll
+    }
+  })
+
   it('opens the expense form of the picked case', async () => {
     const cases = [
       { id: 1, name: '王宅' },

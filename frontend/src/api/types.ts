@@ -899,7 +899,7 @@ export type Collection = {
 
 export type AdvanceDue = { caseId: number; caseName: string; count: number; amount: number }
 
-export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string }
+export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string }
 
 export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; expenseTotal: number; estimatedCost: number; completed: boolean }
 
@@ -1705,6 +1705,7 @@ export type CrewClaimBatchRecordInput = {
   claimIds: number[]
   paid: boolean
   paidOn: string
+  expectedPayOn: string
 }
 
 export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: number }
