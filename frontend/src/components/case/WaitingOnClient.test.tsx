@@ -20,8 +20,13 @@ function renderCard() {
   )
 }
 
+const originalScrollIntoView = Element.prototype.scrollIntoView
+
 describe('WaitingOnClient', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Element.prototype.scrollIntoView = originalScrollIntoView
+  })
 
   it('lists what the client still has to do, overdue first, linking to designer screens', async () => {
     const fetchMock = stubTodos([
@@ -309,5 +314,29 @@ describe('WaitingOnClient', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('scrolls itself into view when the home card opened the case for reminders', async () => {
+    stubTodos([{ kind: 'meeting', title: '2026-12-01 廚房討論', overdue: false, token: 'm', targetId: 41, since: '2026-12-01T02:00:00Z', waitingDays: 10 }])
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    render(
+      <MemoryRouter initialEntries={['/cases/7#waiting-client']}>
+        <WaitingOnClient caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: /等業主處理/ })
+    expect(section.id).toBe('waiting-client')
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    expect(scrolled.mock.contexts[0]).toBe(section)
+  })
+
+  it('does not scroll when the case was opened normally', async () => {
+    stubTodos([{ kind: 'meeting', title: '2026-12-01 廚房討論', overdue: false, token: 'm', targetId: 41, since: '2026-12-01T02:00:00Z', waitingDays: 10 }])
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    renderCard()
+    await screen.findByRole('region', { name: /等業主處理/ })
+    expect(scrolled).not.toHaveBeenCalled()
   })
 })

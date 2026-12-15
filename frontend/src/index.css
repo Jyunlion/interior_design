@@ -3615,6 +3615,10 @@ html {
   font-weight: 700;
 }
 
+#waiting-client {
+  scroll-margin-top: calc(var(--header-height) + 8px);
+}
+
 .due-payable__confirm {
   padding: 0 16px 12px;
 }
