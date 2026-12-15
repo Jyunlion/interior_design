@@ -14,7 +14,7 @@ describe('CaseTodos', () => {
 
   it('adds a todo due tomorrow and checks one off', async () => {
     const today = todayInTaipei()
-    const base = { caseId: 3, caseName: '王宅', createdAt: '', forClient: false, clientDoneBy: '', clientReply: '' }
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }
     let todos: Todo[] = [
       { ...base, id: 1, title: '叫冷氣行報價', dueOn: addDays(today, -2), doneAt: null },
       { ...base, id: 2, title: '送圖面', dueOn: '', doneAt: '2026-12-01T00:00:00Z' },
@@ -61,7 +61,7 @@ describe('CaseTodos', () => {
 
   it('adds a standard checklist without duplicating existing todos', async () => {
     const created: string[] = []
-    let todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '' }]
+    let todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }]
     vi.stubGlobal(
       'fetch',
       vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
@@ -86,7 +86,7 @@ describe('CaseTodos', () => {
   })
   it('offers adding todos only after the existing ones have loaded so a checklist never duplicates them', async () => {
     let answerList: (() => void) | undefined
-    const todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '' }]
+    const todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }]
     vi.stubGlobal(
       'fetch',
       vi.fn(
@@ -106,7 +106,7 @@ describe('CaseTodos', () => {
   })
 
   it('ignores a reload that answers after a newer one when checking todos off quickly', async () => {
-    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: false, clientDoneBy: '', clientReply: '' }
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }
     let todos: Todo[] = [
       { ...base, id: 1, title: '送圖面', doneAt: null },
       { ...base, id: 2, title: '叫料', doneAt: null },
@@ -146,9 +146,9 @@ describe('CaseTodos', () => {
   })
 
   it('assigns a todo to the client and shows when the client finished it', async () => {
-    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: true, clientDoneBy: '', clientReply: '' }
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', forClient: true, clientDoneBy: '', clientReply: '', clientPhotoIds: [] }
     let todos: Todo[] = [
-      { ...base, id: 1, title: '請挑選浴室磁磚花色', doneAt: '2026-12-14T02:00:00Z', clientDoneBy: '王太太', clientReply: '選 B 款' },
+      { ...base, id: 1, title: '請挑選浴室磁磚花色', doneAt: '2026-12-14T02:00:00Z', clientDoneBy: '王太太', clientReply: '選 B 款', clientPhotoIds: [12] },
       { ...base, id: 2, title: '確認冷氣位置', doneAt: null },
       { ...base, id: 3, title: '叫料', doneAt: null, forClient: false },
     ]
@@ -170,7 +170,7 @@ describe('CaseTodos', () => {
             todos = todos.map((todo) => (todo.id === 3 ? { ...todo, ...body } : todo))
           }
           if (url.endsWith('/1/reopen')) {
-            todos = todos.map((todo) => (todo.id === 1 ? { ...todo, doneAt: null, clientDoneBy: '', clientReply: '' } : todo))
+            todos = todos.map((todo) => (todo.id === 1 ? { ...todo, doneAt: null, clientDoneBy: '', clientReply: '', clientPhotoIds: [] } : todo))
           }
           return Promise.resolve(jsonResponse(todos[0]))
         }
@@ -188,6 +188,7 @@ describe('CaseTodos', () => {
     fireEvent.click(within(section).getByRole('button', { name: '顯示已完成（1）' }))
     expect(within(section).getByText('業主已完成 12/14（王太太）')).toBeTruthy()
     expect(within(section).getByText('「選 B 款」')).toBeTruthy()
+    expect(within(section).getByAltText('業主附的照片 1：請挑選浴室磁磚花色').closest('a')).toHaveAttribute('href', '/api/photos/12')
     fireEvent.click(within(section).getByRole('checkbox', { name: /請挑選浴室磁磚花色/ }))
     await vi.waitFor(() => expect(posts.some((p) => p.url === '/api/todos/1/reopen')).toBe(true))
     await vi.waitFor(() => expect(within(section).queryByText('業主已完成 12/14（王太太）')).toBeNull())

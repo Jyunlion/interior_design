@@ -541,6 +541,7 @@ export type ShareView = {
     requests: ClientRequest[]
     documents: CaseDocument[]
     todos: ClientTodo[]
+    doneTasks?: ClientDoneTask[]
     warranty: (Warranty & { months: number; items: (Warranty & { trade: string; months: number; note: string })[] }) | null
     careGuides?: CareGuide[]
     money: ShareMoney
@@ -860,6 +861,7 @@ export type Activity = {
   crewContactId?: number
   intakeId?: number
   appointment?: Appointment
+  photoCount?: number
 }
 
 export type Receivable = {
@@ -993,6 +995,7 @@ export type Todo = TodoInput & {
   createdAt: string
   clientDoneBy: string
   clientReply: string
+  clientPhotoIds: number[]
 }
 
 export type AutoBackupHealth = 'ok' | 'stale' | 'failing'
@@ -1731,7 +1734,7 @@ export type ChangeOrderBilling = { merged: boolean; newPeriod?: boolean; periods
 
 export type CrewAgreedPayInput = { agreedPay: number | null }
 
-export type ClientTodoDoneInput = { name: string; reply: string }
+export type ClientTodoDoneInput = { name: string; reply: string; photoIds: number[] }
 
 export type CrewAgreedPaySaved = CrewAssignment & { shareToken: string }
 
@@ -1754,3 +1757,5 @@ export type ReportAcceptedCase = {
   missingCostItems: number
   expenseTotal: number
 }
+
+export type ClientDoneTask = { id: number; title: string; doneOn: string; photoIds: number[] }

@@ -68,6 +68,7 @@ const (
 	photoOwnerPunchFix
 	photoOwnerCrewRequest
 	photoOwnerCrewClaim
+	photoOwnerClientTodo
 )
 
 var photoOwnerColumns = map[photoOwner]string{
@@ -82,6 +83,7 @@ var photoOwnerColumns = map[photoOwner]string{
 	photoOwnerPunchFix:      "punch_fix_item_id",
 	photoOwnerCrewRequest:   "crew_request_id",
 	photoOwnerCrewClaim:     "crew_claim_id",
+	photoOwnerClientTodo:    "client_todo_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -104,7 +106,7 @@ func (s *Store) checkClientPhotoRoom(ctx context.Context, caseID int64) error {
 	since := formatTime(s.Now().Add(-pendingClientWindow))
 	var total, pending int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*), COUNT(*) FILTER (WHERE repair_request_id IS NULL AND client_request_id IS NULL AND created_at > ?
+		`SELECT COUNT(*), COUNT(*) FILTER (WHERE repair_request_id IS NULL AND client_request_id IS NULL AND client_todo_id IS NULL AND created_at > ?
 		   AND NOT EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.photo_id = photos.id)) FROM photos WHERE case_id = ? AND client_upload`,
 		since, caseID).Scan(&total, &pending)
 	if err != nil {

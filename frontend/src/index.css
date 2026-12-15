@@ -3760,3 +3760,13 @@ html {
 .cost-variance .report-table td:last-child {
   padding-right: 12px;
 }
+
+.todo__photos {
+  grid-template-columns: repeat(3, 64px);
+  margin: 4px 0;
+}
+
+.client-task__done {
+  color: var(--ok);
+  font-weight: 600;
+}

@@ -112,6 +112,7 @@ type leakSweepSeed struct {
 	otherCaseLink string
 	receiptPhoto  int64
 	crewBPhoto    int64
+	todoPhoto     int64
 	internalDoc   int64
 	appointmentID int64
 	crewAVisit    int64
@@ -260,7 +261,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: value(canaryClientTodo), DueOn: "2026-12-05", ForClient: true}, http.StatusCreated, nil)
 	var answered store.Todo
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "業主已回覆的待辦", ForClient: true}, http.StatusCreated, &answered)
-	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/todos/%d/done", link.Token, answered.ID), store.ClientTodoDoneInput{Name: "陳小姐", Reply: value(canaryClientReply)}, http.StatusOK, nil)
+	seed.todoPhoto = uploadedPhotoID(client, "/api/share/"+link.Token+"/photos")
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/todos/%d/done", link.Token, answered.ID),
+		store.ClientTodoDoneInput{Name: "陳小姐", Reply: value(canaryClientReply), PhotoIDs: []int64{seed.todoPhoto}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
 	tc.remindSelections(caseID, http.StatusOK)
 	seed.link(store.ShareSelections, link.Token)
@@ -325,6 +328,11 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 	if kind != store.SharePeer {
 		fetch(fmt.Sprintf("%s/photos/%d", base, seed.crewBPhoto), http.StatusNotFound)
 	}
+	todoPhotoStatus := http.StatusNotFound
+	if kind == store.SharePeer || kind == store.ShareProgress {
+		todoPhotoStatus = http.StatusOK
+	}
+	fetch(fmt.Sprintf("%s/photos/%d", base, seed.todoPhoto), todoPhotoStatus)
 	switch kind {
 	case store.ShareDocument:
 		fetch(base+"/document", http.StatusOK)

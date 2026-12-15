@@ -34,6 +34,7 @@ type shareProgress struct {
 	Documents     []store.CaseDocument     `json:"documents"`
 	Repairs       []store.RepairRequest    `json:"repairs"`
 	Todos         []clientTodo             `json:"todos"`
+	DoneTasks     []shareDoneTask          `json:"doneTasks"`
 	Warranty      *shareWarranty           `json:"warranty"`
 	CareGuides    []store.CareGuide        `json:"careGuides"`
 	CanRequest    bool                     `json:"canRequest"`
@@ -471,7 +472,11 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{Quotes: quotes, Selections: allSelections, ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c})
+	openTasks, doneTasks, err := a.store.ListShareClientTodos(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{Quotes: quotes, Selections: allSelections, ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c, ClientTasks: openTasks})
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -496,7 +501,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
+	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments), Stage: stage}, nil
 }

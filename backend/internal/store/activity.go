@@ -44,6 +44,7 @@ type Activity struct {
 	CrewContactID int64        `json:"crewContactId,omitempty"`
 	IntakeID      int64        `json:"intakeId,omitempty"`
 	Appointment   *Appointment `json:"appointment,omitempty"`
+	PhotoCount    int          `json:"photoCount,omitempty"`
 }
 
 const (
@@ -196,7 +197,42 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		return nil, fmt.Errorf("iterate activity: %w", err)
 	}
 	_ = rows.Close()
+	if err := s.withClientTodoPhotoCounts(ctx, activities); err != nil {
+		return nil, err
+	}
 	return s.withActivityAppointments(ctx, activities)
+}
+
+func (s *Store) withClientTodoPhotoCounts(ctx context.Context, activities []Activity) error {
+	todoIDs := []int64{}
+	for _, activity := range activities {
+		if activity.Kind == ActivityClientTodoDone {
+			todoIDs = append(todoIDs, activity.SourceID)
+		}
+	}
+	if len(todoIDs) == 0 {
+		return nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT client_todo_id, COUNT(*) FROM photos WHERE client_todo_id = ANY(?) GROUP BY client_todo_id`, todoIDs)
+	if err != nil {
+		return fmt.Errorf("count client todo photos: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	counts := map[int64]int{}
+	for rows.Next() {
+		var todoID int64
+		var count int
+		if err := rows.Scan(&todoID, &count); err != nil {
+			return fmt.Errorf("scan client todo photo count: %w", err)
+		}
+		counts[todoID] = count
+	}
+	for i, activity := range activities {
+		if activity.Kind == ActivityClientTodoDone {
+			activities[i].PhotoCount = counts[activity.SourceID]
+		}
+	}
+	return rows.Err()
 }
 
 func (s *Store) withActivityAppointments(ctx context.Context, activities []Activity) ([]Activity, error) {
