@@ -120,6 +120,7 @@ type shareCrew struct {
 	Work        store.CrewWork               `json:"work"`
 	PunchItems  []sharePunchItem             `json:"punchItems"`
 	Requests    []shareCrewRequest           `json:"requests"`
+	Claims      []shareCrewClaim             `json:"claims"`
 }
 
 type shareContract struct {
@@ -337,12 +338,16 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	claims, err := a.shareCrewClaims(ctx, assignment)
+	if err != nil {
+		return nil, err
+	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
-		Requests: requests,
+		Requests: requests, Claims: claims,
 	}, nil
 }
 
@@ -409,6 +414,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	summary.OverdueClientTodos = 0
 	summary.OpenClientRequests = 0
 	summary.OpenCrewRequests = 0
+	summary.PendingCrewClaims = 0
 	summary.AppointmentRequests = 0
 	summary.BillingReady = 0
 	summary.DepositsOutstanding = 0
@@ -608,6 +614,9 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 
 func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	if link.Kind == store.SharePeer {
+		return photo.CaseID == link.CaseID
+	}
+	if link.Kind == store.ShareCrew && photo.CrewClaimAssignmentID != nil && *photo.CrewClaimAssignmentID == link.TargetID {
 		return photo.CaseID == link.CaseID
 	}
 	if photo.CaseID != link.CaseID || photo.ExpenseID != nil {

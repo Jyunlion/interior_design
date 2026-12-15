@@ -76,6 +76,7 @@ type CaseSummary struct {
 	OverdueTransferReported   int `json:"overdueTransferReported,omitempty"`
 	PendingTransferReports    int `json:"pendingTransferReports,omitempty"`
 	DepositsMissingRefundDate int `json:"depositsMissingRefundDate,omitempty"`
+	PendingCrewClaims         int `json:"pendingCrewClaims,omitempty"`
 }
 
 type CaseWithSummary struct {
@@ -285,7 +286,8 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = '' AND d.expected_refund_on <> '' AND d.expected_refund_on < ?),
 	(SELECT COUNT(*) FROM crew_requests kr WHERE kr.case_id = cases.id AND kr.status = ?),
 	(SELECT COUNT(*) FROM case_appointments ap WHERE ap.case_id = cases.id AND ap.reply_status = ?),
-	CASE WHEN accepted_at IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = '' AND d.expected_refund_on = '') END`
+	CASE WHEN accepted_at IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = '' AND d.expected_refund_on = '') END,
+	(SELECT COUNT(*) FROM crew_claims kc WHERE kc.case_id = cases.id AND kc.status = ?)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
@@ -293,7 +295,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
 		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
 		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, QuoteSent, ChangeOrderSent,
-		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, AppointmentReplyReschedule}
+		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, AppointmentReplyReschedule, CrewClaimPending}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -309,7 +311,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests,
-			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate)
+			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}

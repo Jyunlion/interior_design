@@ -41,8 +41,10 @@ type Photo struct {
 
 	TransferMilestoneID *int64 `json:"transferMilestoneId,omitempty"`
 	CrewRequestID       *int64 `json:"crewRequestId,omitempty"`
+	CrewClaimID         *int64 `json:"crewClaimId,omitempty"`
 
 	CrewRequestAssignmentID *int64 `json:"-"`
+	CrewClaimAssignmentID   *int64 `json:"-"`
 
 	fileName string
 }
@@ -65,6 +67,7 @@ const (
 	photoOwnerClientRequest
 	photoOwnerPunchFix
 	photoOwnerCrewRequest
+	photoOwnerCrewClaim
 )
 
 var photoOwnerColumns = map[photoOwner]string{
@@ -78,6 +81,7 @@ var photoOwnerColumns = map[photoOwner]string{
 	photoOwnerClientRequest: "client_request_id",
 	photoOwnerPunchFix:      "punch_fix_item_id",
 	photoOwnerCrewRequest:   "crew_request_id",
+	photoOwnerCrewClaim:     "crew_claim_id",
 }
 
 func AllowedPhotoType(contentType string) bool {
@@ -160,12 +164,13 @@ func readPhoto(data io.Reader) ([]byte, error) {
 func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	var photo Photo
 	var siteLogID, changeOrderID, punchItemID, selectionID, expenseID, repairID, crewID, transferMilestoneID, punchFixID, crewRequestID, crewRequestAssignmentID sql.NullInt64
+	var crewClaimID, crewClaimAssignmentID sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id, expense_id, repair_request_id,
 		        crew_assignment_id, client_upload, transfer_milestone_id, punch_fix_item_id,
-		        crew_request_id, crew_request_assignment_id FROM photos WHERE id = ?`, id).
+		        crew_request_id, crew_request_assignment_id, crew_claim_id, crew_claim_assignment_id FROM photos WHERE id = ?`, id).
 		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID, &repairID,
-			&crewID, &photo.ClientUpload, &transferMilestoneID, &punchFixID, &crewRequestID, &crewRequestAssignmentID)
+			&crewID, &photo.ClientUpload, &transferMilestoneID, &punchFixID, &crewRequestID, &crewRequestAssignmentID, &crewClaimID, &crewClaimAssignmentID)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}
@@ -201,6 +206,12 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	}
 	if crewRequestAssignmentID.Valid {
 		photo.CrewRequestAssignmentID = &crewRequestAssignmentID.Int64
+	}
+	if crewClaimID.Valid {
+		photo.CrewClaimID = &crewClaimID.Int64
+	}
+	if crewClaimAssignmentID.Valid {
+		photo.CrewClaimAssignmentID = &crewClaimAssignmentID.Int64
 	}
 	return photo, nil
 }

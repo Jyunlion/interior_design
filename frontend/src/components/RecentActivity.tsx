@@ -24,6 +24,7 @@ const verbs: Record<ActivityKind, string> = {
   crew_request: '要',
   appointment_ok: '回覆可以到',
   appointment_reschedule: '想把',
+  crew_claim: '請款',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -44,13 +45,14 @@ const tabs: Record<ActivityKind, string> = {
   crew_request: '',
   appointment_ok: 'schedule',
   appointment_reschedule: 'schedule',
+  crew_claim: '',
 }
 
 function activityPath(activity: Activity): string {
   if (activity.kind === 'crew_statement_reply') {
     return `/crews/${activity.crewContactId}`
   }
-  if (activity.kind === 'crew_request') {
+  if (activity.kind === 'crew_request' || activity.kind === 'crew_claim') {
     return `/cases/${activity.caseId}`
   }
   return `/cases/${activity.caseId}?tab=${tabs[activity.kind]}`
@@ -83,7 +85,7 @@ function detailLabel(kind: ActivityKind): string {
 }
 
 function activityDetail(activity: Activity): string {
-  return activity.kind === 'crew_request' ? activity.detail : `${detailLabel(activity.kind)}：${activity.detail}`
+  return activity.kind === 'crew_request' || activity.kind === 'crew_claim' ? activity.detail : `${detailLabel(activity.kind)}：${activity.detail}`
 }
 
 const shownCount = 5

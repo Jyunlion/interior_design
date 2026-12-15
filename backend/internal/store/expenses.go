@@ -251,6 +251,9 @@ func (s *Store) DeleteExpense(ctx context.Context, id int64) error {
 		if err := detachExpensePhotos(ctx, tx, id); err != nil {
 			return err
 		}
+		if err := reopenExpenseCrewClaims(ctx, tx, id); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM case_expenses WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("delete expense: %w", err)
 		}

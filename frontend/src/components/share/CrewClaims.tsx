@@ -1,0 +1,142 @@
+import { useState, type FormEvent } from 'react'
+import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
+import { claimStatusBadge, claimStatusLabel, maxClaimDescription, maxClaimPhotos, parseClaimAmount, pendingClaimCount } from '../../lib/crewClaims.ts'
+import { formatDateTime } from '../../lib/format.ts'
+import ErrorText from '../ErrorText.tsx'
+import Money from '../Money.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
+import StatusBadge from '../StatusBadge.tsx'
+import ShareFold from './ShareFold.tsx'
+import type { UpdateProps } from './updateProps.ts'
+
+function ClaimRow({ token, claim }: { token: string; claim: ShareCrewClaim }) {
+  return (
+    <li className="group__item crew-claim">
+      <div className="row">
+        <Money amount={claim.amount} className="group__title" />
+        <StatusBadge status={claimStatusBadge(claim.status)} label={claimStatusLabel(claim.status)} />
+      </div>
+      <span className="pre-wrap">{claim.description}</span>
+      <span className="muted">
+        {claim.claimant} {formatDateTime(claim.createdAt)} 送出
+      </span>
+      {claim.status === 'returned' && claim.returnReason && <p className="notice notice--warning pre-wrap">退回原因：{claim.returnReason}</p>}
+      {claim.photoIds.length > 0 && (
+        <div className="photo-grid">
+          {claim.photoIds.map((id) => (
+            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+              <img src={thumbUrl(sharePhotoUrl(token, id))} alt="請款單據" loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function ClaimForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: ShareCrew; onClose: () => void }) {
+  const [amount, setAmount] = useState('')
+  const [description, setDescription] = useState('')
+  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const [photosPending, setPhotosPending] = useState(0)
+  const [name, setName] = useState(crew.doneBy || crew.confirmedBy || crew.crewName)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    const parsed = parseClaimAmount(amount)
+    if (parsed === null) {
+      setError('請輸入要請的金額（整數元）')
+      return
+    }
+    if (!description.trim()) {
+      setError('請寫這次請款的明細')
+      return
+    }
+    if (!name.trim()) {
+      setError('請輸入您的姓名')
+      return
+    }
+    setBusy(true)
+    try {
+      onUpdated(await api.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: description.trim(), photoIds }))
+      onClose()
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack no-print" onSubmit={handleSubmit} aria-label="回報請款">
+      <label className="field">
+        <span>這次要請多少（NT$）</span>
+        <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="例：36000" />
+      </label>
+      <label className="field">
+        <span>明細</span>
+        <textarea
+          className="input"
+          rows={3}
+          value={description}
+          maxLength={maxClaimDescription}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="例：全室配管配線第一期、追加插座 3 組"
+        />
+      </label>
+      <PhotoUploader
+        onPendingChange={setPhotosPending}
+        upload={(file) => api.uploadCrewClaimPhoto(token, file)}
+        srcFor={(id) => sharePhotoUrl(token, id)}
+        photoIds={photoIds}
+        onChange={(ids) => setPhotoIds(ids.slice(-maxClaimPhotos))}
+        disabled={photoIds.length >= maxClaimPhotos}
+        addLabel="拍請款單或收據（選填）"
+        alt="請款單據"
+      />
+      <label className="field">
+        <span>您的姓名</span>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+      </label>
+      <ErrorText message={error} />
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onClose}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
+          送給設計師核對
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+  const [open, setOpen] = useState(false)
+  const claims = crew.claims ?? []
+  const waiting = pendingClaimCount(claims)
+  const meta = waiting > 0 ? `${waiting} 筆待核對` : claims.length > 0 ? `${claims.length} 筆` : ''
+  return (
+    <ShareFold id="crew-claims-title" title="請款" meta={meta} className="crew-claims">
+      <p className="hint">這次要請的金額和明細寫在這裡，可以附請款單照片。設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>
+      {open ? (
+        <ClaimForm token={token} crew={crew} onUpdated={onUpdated} onClose={() => setOpen(false)} />
+      ) : (
+        <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setOpen(true)}>
+          回報請款
+        </button>
+      )}
+      {claims.length > 0 && (
+        <ul className="group">
+          {claims.map((claim) => (
+            <ClaimRow key={claim.id} token={token} claim={claim} />
+          ))}
+        </ul>
+      )}
+    </ShareFold>
+  )
+}
+
+export default CrewClaims

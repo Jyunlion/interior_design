@@ -31,6 +31,8 @@ const (
 	canaryCrewBNote     leakCanary = "crew B assignment note"
 	canaryCrewARequest  leakCanary = "crew A material request"
 	canaryCrewBRequest  leakCanary = "crew B material request"
+	canaryCrewAClaim    leakCanary = "crew A claim"
+	canaryCrewBClaim    leakCanary = "crew B claim"
 	canaryContactNote   leakCanary = "crew contact note"
 	canaryContactLine   leakCanary = "crew contact LINE id"
 	canaryCrewAExpense  leakCanary = "crew A expense note"
@@ -80,14 +82,14 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareDocument:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareMeeting:       {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSettlement:    {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
-	store.ShareCrew:          {visible: []leakCanary{canaryCrewANote, canaryCrewARequest}},
+	store.ShareCrew:          {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAClaim}},
 	store.SharePunch:         {},
 	store.ShareCrewStatement: {visible: []leakCanary{canaryCrewAExpense}},
 	store.ShareCrewSchedule:  {tokenKinds: []store.ShareKind{store.ShareCrew}},
 	store.SharePeer: {
 		visible: []leakCanary{
 			canaryUnitCost, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
-			canaryCrewARequest, canaryCrewBRequest, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
+			canaryCrewARequest, canaryCrewBRequest, canaryCrewAClaim, canaryCrewBClaim, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote,
 		},
 		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck"},
@@ -121,6 +123,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryUnitCost: "271828", canaryCaseNotes: "CASENOTESCANARY", canaryClientName: "CLIENTNAMECANARY", canaryClientPhone: "0987650001",
 			canaryCrewAPhone: "0911650002", canaryCrewBPhone: "0922650003", canaryCrewANote: "CREWANOTECANARY", canaryCrewBNote: "CREWBNOTECANARY",
 			canaryCrewARequest: "CREWAREQCANARY", canaryCrewBRequest: "CREWBREQCANARY",
+			canaryCrewAClaim: "CREWACLAIMCANARY", canaryCrewBClaim: "CREWBCLAIMCANARY",
 			canaryContactNote: "CONTACTNOTECANARY", canaryContactLine: "contactlinecanary",
 			canaryCrewAExpense: "CREWAEXPCANARY", canaryCrewBExpense: "CREWBEXPCANARY",
 			canarySupplier: "SUPPLIERCANARY建材", canarySupplierNote: "SUPPLIERNOTECANARY",
@@ -206,6 +209,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	client.uploadPhotoTo("/api/share/"+linkB.Token+"/crew-request-photos", http.StatusCreated, &crewBPhoto)
 	seed.crewBPhoto = crewBPhoto.ID
 	client.do(http.MethodPost, "/api/share/"+linkB.Token+"/crew-requests", map[string]any{"name": "乙師傅", "item": value(canaryCrewBRequest), "photoIds": []int64{crewBPhoto.ID}}, http.StatusCreated, nil)
+	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/crew-claims", map[string]any{"name": "甲師傅", "amount": 12000, "description": value(canaryCrewAClaim)}, http.StatusCreated, nil)
+	client.do(http.MethodPost, "/api/share/"+linkB.Token+"/crew-claims", map[string]any{"name": "乙師傅", "amount": 9000, "description": value(canaryCrewBClaim)}, http.StatusCreated, nil)
 
 	tc.punchItem(caseID, store.PunchItemInput{Location: "主臥", Description: "插座面板歪斜", Trade: "水電"})
 	tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "牆面補漆", Trade: "油漆"})

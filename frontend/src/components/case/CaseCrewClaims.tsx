@@ -1,0 +1,245 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
+import type { CrewClaim } from '../../api/types.ts'
+import {
+  claimPayee,
+  claimStatusBadge,
+  claimStatusLabel,
+  crewClaimReply,
+  designerClaimStatus,
+  parseClaimAmount,
+} from '../../lib/crewClaims.ts'
+import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import ErrorText from '../ErrorText.tsx'
+import Money from '../Money.tsx'
+import ShareActions from '../ShareActions.tsx'
+import StatusBadge from '../StatusBadge.tsx'
+
+const maxReason = 200
+
+type Mode = 'idle' | 'record' | 'return'
+
+function RecordForm({ claim, onDone, onCancel }: { claim: CrewClaim; onDone: (updated: CrewClaim) => void; onCancel: () => void }) {
+  const [amount, setAmount] = useState(String(claim.amount))
+  const [spentOn, setSpentOn] = useState(todayInTaipei())
+  const [payee, setPayee] = useState(claimPayee(claim))
+  const [note, setNote] = useState(claim.description)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const parsed = parseClaimAmount(amount)
+    if (parsed === null) {
+      setError('請輸入正確的金額（整數元）')
+      return
+    }
+    setBusy(true)
+    try {
+      onDone(await api.recordCrewClaim(claim.id, { amount: parsed, spentOn, payee: payee.trim(), note: note.trim() }))
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack" onSubmit={submit} aria-label="記成支出">
+      <div className="grid-2">
+        <label className="field">
+          <span>金額（NT$）</span>
+          <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>日期</span>
+          <input className="input" type="date" value={spentOn} onChange={(e) => setSpentOn(e.target.value)} />
+        </label>
+      </div>
+      <label className="field">
+        <span>付給誰</span>
+        <input className="input" value={payee} onChange={(e) => setPayee(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>備註</span>
+        <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <p className="hint">會記成「{claim.trade}」未付款支出，單據照片一起帶過去。</p>
+      <ErrorText message={error} />
+      <div className="button-row">
+        <button type="submit" className="button button--primary button--small" disabled={busy}>
+          確定記成支出
+        </button>
+        <button type="button" className="button button--quiet button--small" disabled={busy} onClick={onCancel}>
+          取消
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function ReturnForm({ claim, onDone, onCancel }: { claim: CrewClaim; onDone: (updated: CrewClaim) => void; onCancel: () => void }) {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!reason.trim()) {
+      setError('請寫退回原因，師傅會在連結看到')
+      return
+    }
+    setBusy(true)
+    try {
+      onDone(await api.returnCrewClaim(claim.id, reason.trim()))
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack" onSubmit={submit} aria-label="退回請款">
+      <label className="field">
+        <span>退回原因（師傅會在連結看到）</span>
+        <textarea
+          className="input"
+          rows={2}
+          value={reason}
+          maxLength={maxReason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="例：材料已含在第一期，請扣掉後再送"
+        />
+      </label>
+      <ErrorText message={error} />
+      <div className="button-row">
+        <button type="submit" className="button button--danger button--small" disabled={busy}>
+          確定退回
+        </button>
+        <button type="button" className="button button--quiet button--small" disabled={busy} onClick={onCancel}>
+          取消
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function TellCrew({ claim, onDone }: { claim: CrewClaim; onDone: () => void }) {
+  const [token, setToken] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api
+      .crewAssignmentLink(claim.crewAssignmentId)
+      .then((link) => setToken(link.token))
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [claim.crewAssignmentId])
+
+  return (
+    <div className="stack" role="status">
+      <ErrorText message={error} />
+      {token && <ShareActions token={token} message={crewClaimReply(claim)} title="傳 LINE 告訴師傅" previewLabel="預覽師傅畫面" />}
+      <button type="button" className="button button--quiet button--small" onClick={onDone}>
+        完成
+      </button>
+    </div>
+  )
+}
+
+function ClaimItem({ claim: listed, onChanged }: { claim: CrewClaim; onChanged: () => void }) {
+  const [mode, setMode] = useState<Mode>('idle')
+  const [resolved, setResolved] = useState<CrewClaim | null>(null)
+  const claim = resolved ?? listed
+  const status = designerClaimStatus(claim)
+
+  return (
+    <li className="group__item crew-claim">
+      <div className="row">
+        <Money amount={claim.amount} className="group__title" />
+        <StatusBadge status={claimStatusBadge(status)} label={claimStatusLabel(status)} />
+      </div>
+      <span className="pre-wrap">{claim.description}</span>
+      <span className="muted">
+        {claim.trade}・{claim.claimant} {formatDateTime(claim.createdAt)} 從進場連結請款
+      </span>
+      {claim.status === 'returned' && <span className="muted">退回原因：{claim.returnReason}</span>}
+      {claim.photoIds.length > 0 && (
+        <div className="photo-grid">
+          {claim.photoIds.map((id) => (
+            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+              <img src={thumbUrl(photoUrl(id))} alt="師傅附的請款單據" loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
+      {resolved ? (
+        <TellCrew claim={resolved} onDone={onChanged} />
+      ) : mode === 'record' ? (
+        <RecordForm claim={claim} onDone={setResolved} onCancel={() => setMode('idle')} />
+      ) : mode === 'return' ? (
+        <ReturnForm claim={claim} onDone={setResolved} onCancel={() => setMode('idle')} />
+      ) : (
+        claim.status === 'pending' && (
+          <div className="button-row">
+            <button type="button" className="button button--primary button--small" onClick={() => setMode('record')}>
+              記成支出
+            </button>
+            <button type="button" className="button button--quiet button--small" onClick={() => setMode('return')}>
+              退回
+            </button>
+          </div>
+        )
+      )}
+    </li>
+  )
+}
+
+function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () => void }) {
+  const [claims, setClaims] = useState<CrewClaim[]>([])
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    api
+      .listCrewClaims(caseId)
+      .then(setClaims)
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseId])
+
+  useEffect(load, [load])
+
+  if (claims.length === 0) {
+    return <ErrorText message={error} />
+  }
+  const pending = claims.filter((claim) => claim.status === 'pending')
+  const done = claims.filter((claim) => claim.status !== 'pending')
+  const changed = () => {
+    load()
+    onChanged?.()
+  }
+  return (
+    <section className="stack" aria-label="師傅請款">
+      <h2 className="section-title">
+        師傅請款{pending.length > 0 && <span className="muted">（{pending.length} 筆待核對）</span>}
+      </h2>
+      <ErrorText message={error} />
+      {pending.length > 0 && (
+        <ul className="group">
+          {pending.map((claim) => (
+            <ClaimItem key={claim.id} claim={claim} onChanged={changed} />
+          ))}
+        </ul>
+      )}
+      {done.length > 0 && (
+        <details>
+          <summary className="muted">已處理 {done.length} 筆</summary>
+          <ul className="group">
+            {done.map((claim) => (
+              <ClaimItem key={claim.id} claim={claim} onChanged={changed} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
+export default CaseCrewClaims

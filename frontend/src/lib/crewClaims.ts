@@ -1,0 +1,55 @@
+import type { CrewClaim, ShareCrewClaimStatus } from '../api/types.ts'
+import { formatMoney, parseMoney } from './format.ts'
+import { crewGreeting } from './greeting.ts'
+
+export const maxClaimAmount = 99_999_999
+export const maxClaimDescription = 200
+export const maxClaimPhotos = 3
+
+const statusLabels: Record<ShareCrewClaimStatus, string> = {
+  pending: '待核對',
+  recorded: '已記帳',
+  paid: '已付款',
+  returned: '退回',
+}
+
+const statusBadges: Record<ShareCrewClaimStatus, string> = {
+  pending: 'open',
+  recorded: 'sent',
+  paid: 'paid',
+  returned: 'rejected',
+}
+
+export function claimStatusLabel(status: ShareCrewClaimStatus): string {
+  return statusLabels[status]
+}
+
+export function claimStatusBadge(status: ShareCrewClaimStatus): string {
+  return statusBadges[status]
+}
+
+export function designerClaimStatus(claim: Pick<CrewClaim, 'status' | 'expensePaid'>): ShareCrewClaimStatus {
+  return claim.status === 'recorded' && claim.expensePaid ? 'paid' : claim.status
+}
+
+export function parseClaimAmount(text: string): number | null {
+  const amount = parseMoney(text)
+  return amount !== null && amount > 0 && amount <= maxClaimAmount ? amount : null
+}
+
+export function pendingClaimCount(claims: { status: ShareCrewClaimStatus }[]): number {
+  return claims.filter((claim) => claim.status === 'pending').length
+}
+
+export function claimPayee(claim: Pick<CrewClaim, 'crewName' | 'claimant'>): string {
+  return claim.crewName.trim() || claim.claimant
+}
+
+export function crewClaimReply(claim: Pick<CrewClaim, 'crewName' | 'claimant' | 'amount' | 'status' | 'returnReason'>): string {
+  const greeting = crewGreeting(claim.crewName || claim.claimant, '師傅您好')
+  const asked = `您請款的 ${formatMoney(claim.amount)}`
+  if (claim.status === 'returned') {
+    return `${greeting}，${asked} 先退回：${claim.returnReason}。麻煩再確認後重新送出，謝謝！連結：`
+  }
+  return `${greeting}，${asked} 我核對好也記帳了，付款後連結會顯示「已付款」。連結：`
+}

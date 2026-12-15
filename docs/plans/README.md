@@ -66,3 +66,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [flaky-focus-quote-prefetch](2026-12-13-flaky-focus-quote-prefetch.md) | 修好丈量頁焦點、項目庫新增兩個偶發失敗測試（根本原因）；報價連結帶案件編號，慢網路一輪載完 | 自主開發 #218 |
 | [case-card-deep-links](2026-12-13-case-card-deep-links.md) | 首頁案件卡各提醒直達對應分頁（優先順序表）；叫料回覆傳 LINE 後標示「已傳 LINE M/D」 | 自主開發 #217 |
 | [appointment-reply-nudge](2026-12-13-appointment-reply-nudge.md) | 業主到場行程標示回覆狀態、LINE 提醒請業主按「可以到」、LINE 內建瀏覽器加入行事曆提示 | 自主開發 #214 |
+| [crew-invoice-report](2026-12-15-crew-invoice-report.md) | 師傅在進場連結回報請款（金額、明細、單據），設計師一鍵記成支出或退回，師傅看得到狀態 | 自主開發 #220 |

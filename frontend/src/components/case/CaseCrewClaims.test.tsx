@@ -1,0 +1,94 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CrewClaim } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import CaseCrewClaims from './CaseCrewClaims.tsx'
+
+const pending: CrewClaim = {
+  id: 4,
+  caseId: 7,
+  crewAssignmentId: 9,
+  trade: '水電',
+  crewName: '阿明',
+  amount: 36000,
+  description: '全室配管第一期',
+  claimant: '阿明',
+  status: 'pending',
+  returnReason: '',
+  expenseId: null,
+  expensePaid: false,
+  createdAt: '2026-12-13T02:00:00Z',
+  resolvedAt: null,
+  photoIds: [5],
+}
+
+const paid: CrewClaim = { ...pending, id: 3, amount: 5000, status: 'recorded', expenseId: 11, expensePaid: true, photoIds: [] }
+
+function json(body: unknown) {
+  return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+}
+
+function stubApi() {
+  const calls: { url: string; body?: string }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const body = init?.body ? String(init.body) : undefined
+      calls.push({ url, body })
+      if (url.endsWith('/crew-claims/4/record')) {
+        return json({ ...pending, status: 'recorded', expenseId: 12 })
+      }
+      if (url.endsWith('/crew-claims/4/return')) {
+        return json({ ...pending, status: 'returned', returnReason: JSON.parse(body ?? '{}').reason })
+      }
+      if (url.endsWith('/schedule/9/link')) {
+        return json({ token: 'crewtoken' })
+      }
+      return json([pending, paid])
+    }),
+  )
+  return calls
+}
+
+describe('CaseCrewClaims', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('renders nothing without claims', async () => {
+    const fetchMock = vi.fn(() => json([]))
+    vi.stubGlobal('fetch', fetchMock)
+    const { container } = render(<CaseCrewClaims caseId={7} />)
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('records a claim as an expense with an adjusted amount and offers a LINE note', async () => {
+    const calls = stubApi()
+    render(<CaseCrewClaims caseId={7} />)
+    expect(await screen.findByText('（1 筆待核對）')).toBeInTheDocument()
+    expect(screen.getByText('已付款')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '記成支出' }))
+    expect(screen.getByLabelText('付給誰')).toHaveValue('阿明')
+    expect(screen.getByLabelText('備註')).toHaveValue('全室配管第一期')
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '35,000' } })
+    fireEvent.click(screen.getByRole('button', { name: '確定記成支出' }))
+
+    expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
+    const record = calls.find((call) => call.url.endsWith('/crew-claims/4/record'))
+    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 35000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期' })
+  })
+
+  it('needs a reason to return a claim', async () => {
+    const calls = stubApi()
+    render(<CaseCrewClaims caseId={7} />)
+    fireEvent.click(await screen.findByRole('button', { name: '退回' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定退回' }))
+    expect(await screen.findByText('請寫退回原因，師傅會在連結看到')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('退回原因（師傅會在連結看到）'), { target: { value: '材料已含在第一期' } })
+    fireEvent.click(screen.getByRole('button', { name: '確定退回' }))
+    expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
+    const returned = calls.find((call) => call.url.endsWith('/crew-claims/4/return'))
+    expect(JSON.parse(returned?.body ?? '{}')).toEqual({ reason: '材料已含在第一期' })
+  })
+})

@@ -49,6 +49,7 @@ export function prefetchCasePage(caseId: number, view: CaseTabState): void {
     api.listFinishChanges(caseId)
     api.listTodos(caseId)
     api.listCrewRequests(caseId)
+    api.listCrewClaims(caseId)
     api.clientTodos(caseId)
     tabRequests(caseId, view)
   })

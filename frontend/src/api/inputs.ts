@@ -71,3 +71,7 @@ import type { CaseInput } from './types.ts'
 export const caseInput = only<CaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true })
 import type { AppointmentReplyInput } from './types.ts'
 export const appointmentReplyInput = only<AppointmentReplyInput>({ name: true, status: true, startsOn: true, startsAt: true, message: true })
+import type { CrewClaimInput, CrewClaimRecordInput, CrewClaimReturnInput } from './types.ts'
+export const crewClaimInput = only<CrewClaimInput>({ name: true, amount: true, description: true, photoIds: true })
+export const crewClaimRecordInput = only<CrewClaimRecordInput>({ amount: true, spentOn: true, payee: true, note: true })
+export const crewClaimReturnInput = only<CrewClaimReturnInput>({ reason: true })
