@@ -29,6 +29,7 @@ import { permitNotice } from '../lib/permit.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { warrantyVisitMessage } from '../lib/warranty.ts'
 import { planStatus } from '../lib/plannedDates.ts'
+import { stageSummaryLine } from '../lib/progressStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
@@ -187,6 +188,11 @@ function CaseDetailPage() {
             </a>
           )}
         </div>
+        {caseData.stage && (
+          <p className="case-head__stage" aria-label="工程階段">
+            {stageSummaryLine(caseData.stage)}
+          </p>
+        )}
         {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
         <CaseFinishChanges caseId={caseData.id} finishOn={caseData.finishOn} />
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}
@@ -293,7 +299,7 @@ function CaseDetailPage() {
               ))}
             </div>
             {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
-            {siteView === 'schedule' && <ScheduleTab caseData={caseData} />}
+            {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} />}
             {siteView === 'selections' && <SelectionsTab caseData={caseData} onChanged={reload} />}
             {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
           </>

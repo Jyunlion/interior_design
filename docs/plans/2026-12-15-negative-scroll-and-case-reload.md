@@ -13,4 +13,4 @@
   - `MeetingsTab`：新增、修改、傳出、刪除會議紀錄，記錄提醒（等業主處理）。
   - `PunchTab`：記錄驗收提醒（等業主處理的「上次提醒」）；其餘動作原本就會呼叫。
   - `CaseClientRequests`（經 `ChangeOrdersTab`）：轉成變更單草稿、不處理、改回待回覆（`openClientRequests`）。
-- 不改：`QuotesTab`（新增報價後直接換頁）、`ScheduleTab`／`ClientAppointments`、`DocumentsTab`、`SiteLogsTab`，它們的動作不影響案件頁顯示的數字。
+- 不改：`ScheduleTab` 已在 #276 接上（工程階段）；`QuotesTab`（新增報價後直接換頁）、`ClientAppointments`、`DocumentsTab`、`SiteLogsTab` 的動作不影響案件頁顯示的數字。

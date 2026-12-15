@@ -324,15 +324,17 @@ describe('ScheduleTab', () => {
         return Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? schedule : []))
       }),
     )
+    const onChanged = vi.fn()
     render(
       <MemoryRouter>
-        <ScheduleTab caseData={caseData} />
+        <ScheduleTab caseData={caseData} onChanged={onChanged} />
       </MemoryRouter>,
     )
 
     fireEvent.click(await screen.findByRole('button', { name: '浴室排水改為已完成' }))
     await vi.waitFor(() => expect(screen.getByRole('region', { name: '完工回報' })).toHaveTextContent('完工回報：1 項未完成廚房加迴路'))
     expect(posted).toEqual([{ url: '/api/schedule/4/unfinished/resolve', body: { itemKeys: ['quote:3:1'] } }])
+    expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
   it('saves the agreed pay and shows it against what the crew claimed', async () => {
