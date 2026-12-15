@@ -86,6 +86,7 @@ import type { PunchDispatch, PunchFixInput } from './types.ts'
 import { createQuoteInput } from './inputs.ts'
 import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
+import type { CrewWork } from './types.ts'
 import { transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
@@ -411,7 +412,7 @@ export const api = {
   },
   deleteDocument: (id: number) => request<void>('DELETE', `/documents/${id}`),
   documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
-  crewAssignmentLink: (id: number) => request<{ token: string }>('POST', `/schedule/${id}/link`),
+  crewAssignmentLink: (id: number) => request<{ token: string; work: CrewWork }>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),

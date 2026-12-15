@@ -1,4 +1,5 @@
-import type { CrewAssignment, NextTradeNotice } from '../api/types.ts'
+import type { CrewAssignment, CrewWorkItem, NextTradeNotice } from '../api/types.ts'
+import { crewWorkLine } from './crewWork.ts'
 import { crewGreeting } from './greeting.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -18,13 +19,17 @@ export function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-export function crewMessage(assignment: CrewAssignment, link?: string): string {
+export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewWorkItem[] = []): string {
   const greeting = crewGreeting(assignment.crewName, '師傅您好')
   const lines = [
     `${greeting}，「${assignment.caseName}」${assignment.trade}工程，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
   ]
   if (assignment.caseAddress) {
     lines.push(`地址：${assignment.caseAddress}`)
+  }
+  const workLine = crewWorkLine(work)
+  if (workLine) {
+    lines.push(workLine)
   }
   if (assignment.siteRules) {
     lines.push(`工地須知：\n${assignment.siteRules}`)
