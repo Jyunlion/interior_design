@@ -91,6 +91,8 @@ type MonthlyReport struct {
 
 	UninvoicedCount int   `json:"uninvoicedCount"`
 	UninvoicedTotal int64 `json:"uninvoicedTotal"`
+
+	AcceptedCases []ReportAcceptedCase `json:"acceptedCases"`
 }
 
 func CurrentReportMonth(now time.Time) string {
@@ -139,6 +141,9 @@ func (s *Store) MonthlyReport(ctx context.Context, month string) (MonthlyReport,
 		return MonthlyReport{}, err
 	}
 	if report.DepositMoves, err = s.listDepositMoves(ctx, report.From, end.Format(time.DateOnly)); err != nil {
+		return MonthlyReport{}, err
+	}
+	if report.AcceptedCases, err = s.reportAcceptedCases(ctx, start, end); err != nil {
 		return MonthlyReport{}, err
 	}
 	report.summarize()

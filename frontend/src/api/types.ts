@@ -1079,6 +1079,7 @@ export type MonthlyReport = {
   depositMoves?: DepositMove[]
   uninvoicedCount?: number
   uninvoicedTotal?: number
+  acceptedCases?: ReportAcceptedCase[]
 }
 
 export type WarrantyItemInput = {
@@ -1742,4 +1743,14 @@ export type ProgressStage = {
   current: ProgressStageItem[]
   next: ProgressStageItem[]
   percent: number
+}
+
+export type ReportAcceptedCase = {
+  caseId: number
+  caseName: string
+  acceptedOn: string
+  contractTotal: number
+  estimatedCost: number
+  missingCostItems: number
+  expenseTotal: number
 }

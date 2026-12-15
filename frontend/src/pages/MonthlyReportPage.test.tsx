@@ -97,6 +97,49 @@ describe('MonthlyReportPage', () => {
     expect(within(screen.getByLabelText('保留款可請款')).getByText('林宅・保留款')).toBeInTheDocument()
   })
 
+  it('lists cases accepted this month with estimated against actual margin', async () => {
+    const withAccepted: MonthlyReport = {
+      ...report,
+      acceptedCases: [
+        { caseId: 1, caseName: '王宅', acceptedOn: '2026-11-10', contractTotal: 1000000, estimatedCost: 700000, missingCostItems: 0, expenseTotal: 750000 },
+        { caseId: 2, caseName: '林宅', acceptedOn: '2026-11-20', contractTotal: 500000, estimatedCost: 300000, missingCostItems: 2, expenseTotal: 250000 },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withAccepted), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    const section = await screen.findByRole('region', { name: '本月驗收案件毛利' })
+    const rows = within(section).getAllByRole('row')
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '案件合約預估毛利實際毛利',
+      '王宅11/10 驗收1,000,000300,00030%成本 700,000250,00025%支出 750,000',
+      '林宅11/20 驗收2 項沒填成本500,000200,00040%成本 300,000250,00050%支出 250,000',
+      '合計1,500,000500,00033.3%成本 1,000,000500,00033.3%支出 1,000,000',
+    ])
+    expect(within(rows[1]).getAllByRole('cell')[3]).toHaveClass('text-danger')
+    expect(within(rows[2]).getAllByRole('cell')[3]).not.toHaveClass('text-danger')
+  })
+
+  it('leaves the estimated total blank when an accepted case has no costs, and says when none were accepted', async () => {
+    const uncosted: MonthlyReport = {
+      ...report,
+      acceptedCases: [
+        { caseId: 1, caseName: '王宅', acceptedOn: '2026-11-10', contractTotal: 1000000, estimatedCost: 700000, missingCostItems: 0, expenseTotal: 650000 },
+        { caseId: 2, caseName: '林宅', acceptedOn: '2026-11-20', contractTotal: 500000, estimatedCost: 0, missingCostItems: 3, expenseTotal: 250000 },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(uncosted), { headers: { 'Content-Type': 'application/json' } }))))
+    const { unmount } = renderPage('/money/report?month=2026-11')
+    const section = await screen.findByRole('region', { name: '本月驗收案件毛利' })
+    const total = within(section).getAllByRole('row').at(-1)
+    expect(total?.textContent).toBe('合計1,500,000沒填成本成本 700,000600,00040%支出 900,000')
+    expect(within(section).getByText('有 1 個案件報價沒填成本，預估毛利不列合計。')).toBeInTheDocument()
+    unmount()
+
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    expect(within(await screen.findByRole('region', { name: '本月驗收案件毛利' })).getByText('本月沒有驗收的案件。')).toBeInTheDocument()
+  })
+
   it('subtotals the month collections by payment method', async () => {
     const withMethods: MonthlyReport = {
       ...report,

@@ -3745,3 +3745,18 @@ html {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.cost-variance .report-table {
+  background: var(--surface);
+  border-radius: 14px;
+}
+
+.cost-variance .report-table th:first-child,
+.cost-variance .report-table td:first-child {
+  padding-left: 12px;
+}
+
+.cost-variance .report-table th:last-child,
+.cost-variance .report-table td:last-child {
+  padding-right: 12px;
+}
