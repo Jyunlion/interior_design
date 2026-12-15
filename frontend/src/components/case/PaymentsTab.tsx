@@ -95,7 +95,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const billingStarted = milestones.some((m) => m.requestedAt !== null)
   const draftTotal = drafts.reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
   const nextPending = milestones.find((m) => m.status === 'pending')
-  const justBilled = [...(payments?.designFees ?? []), ...milestones, ...(payments?.advances ?? [])].find((m) => m.id === justBilledId && m.shareToken !== '')
+  const justBilled = [...(payments?.designFees ?? []), ...milestones, ...(payments?.advances ?? [])].find((m) => m.id === justBilledId && m.shareToken !== '' && m.status !== 'pending' && m.status !== 'paid')
   const billingReady = billingReadyMilestones(milestones)
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
   const unbilled = caseData.summary.contractTotal - milestoneTotal
