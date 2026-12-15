@@ -1638,6 +1638,7 @@ export type CrewStatementClaim = {
   description: string
   status: 'pending' | 'returned'
   returnReason: string
+  resubmitted: boolean
 }
 
 export type CrewContactClaim = {
@@ -1675,4 +1676,10 @@ export type StarterCatalogResult = {
 
 export type DeletedCatalogResult = {
   deleted: number
+}
+
+export type CrewClaimBatchRecordInput = {
+  claimIds: number[]
+  paid: boolean
+  paidOn: string
 }

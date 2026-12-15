@@ -80,8 +80,8 @@ import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
 import { punchDispatchInput, punchFixInput } from './inputs.ts'
 import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
 import type { CrewRequest, CrewRequestInput } from './types.ts'
-import { crewClaimInput, crewClaimRecordInput, crewClaimReturnInput } from './inputs.ts'
-import type { CrewClaim, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
+import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewClaimReturnInput } from './inputs.ts'
+import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
 import type { PunchDispatch, PunchFixInput } from './types.ts'
 import { createQuoteInput } from './inputs.ts'
 import type { CreateQuoteInput } from './types.ts'
@@ -361,6 +361,8 @@ export const api = {
   recordCrewRequestLineSent: (id: number) => request<CrewRequest>('POST', `/crew-requests/${id}/line-sent`),
   listCrewClaims: (caseId: number) => request<CrewClaim[]>('GET', `/cases/${caseId}/crew-claims`),
   recordCrewClaim: (id: number, input: CrewClaimRecordInput) => request<CrewClaim>('POST', `/crew-claims/${id}/record`, crewClaimRecordInput(input)),
+  recordCrewContactClaims: (contactId: number, input: CrewClaimBatchRecordInput) =>
+    request<CrewClaim[]>('POST', `/crew-contacts/${contactId}/claims/record`, crewClaimBatchRecordInput(input)),
   returnCrewClaim: (id: number, reason: string) => request<CrewClaim>('POST', `/crew-claims/${id}/return`, crewClaimReturnInput({ reason })),
   uploadPhoto: (caseId: number, file: File) => {
     const form = new FormData()
