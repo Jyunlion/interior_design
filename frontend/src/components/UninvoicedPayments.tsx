@@ -5,11 +5,12 @@ import type { UninvoicedPayment } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import { formatDate } from '../lib/format.ts'
+import { useReceiptNoInput } from '../lib/receiptNo.ts'
 
 function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFilled: () => void }) {
-  const [receiptNo, setReceiptNo] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const receiptNo = useReceiptNoInput('', () => setError(''))
 
   async function save(invoiceNotNeeded: boolean) {
     setBusy(true)
@@ -17,7 +18,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
       await api.updatePaymentRecord(payment.paymentId, {
         method: payment.method,
         accountLast5: payment.accountLast5,
-        receiptNo: invoiceNotNeeded ? '' : receiptNo.trim(),
+        receiptNo: invoiceNotNeeded ? '' : receiptNo.normalized,
         invoiceNotNeeded,
       })
       onFilled()
@@ -53,15 +54,10 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
         <input
           className="input"
           aria-label={`${payment.caseName}・${payment.name} 發票號碼`}
-          maxLength={30}
           placeholder="發票號碼，例：AB-12345678"
-          value={receiptNo}
-          onChange={(e) => {
-            setReceiptNo(e.target.value)
-            setError('')
-          }}
+          {...receiptNo.inputProps}
         />
-        <button type="submit" className="button button--secondary button--small" disabled={busy || !receiptNo.trim()}>
+        <button type="submit" className="button button--secondary button--small" disabled={busy || !receiptNo.normalized}>
           儲存
         </button>
         <button
@@ -74,12 +70,15 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
           不用開
         </button>
       </form>
+      {receiptNo.hint && <p className="hint">{receiptNo.hint}</p>}
       <ErrorText message={error} />
     </li>
   )
 }
 
-function UninvoicedPayments() {
+type Props = { onAllCount?: (count: number) => void; onFilled?: () => void }
+
+function UninvoicedPayments({ onAllCount, onFilled }: Props) {
   const [month, setMonth] = useState('')
   const [payments, setPayments] = useState<UninvoicedPayment[] | null>(null)
   const [error, setError] = useState('')
@@ -92,20 +91,24 @@ function UninvoicedPayments() {
         if (current) {
           setPayments(list)
           setError('')
+          if (!month) {
+            onAllCount?.(list.length)
+          }
         }
       })
       .catch((failure) => current && setError(errorMessage(failure)))
     return () => {
       current = false
     }
-  }, [month])
+  }, [month, onAllCount])
 
   function filled(paymentId: number) {
     setPayments((list) => list && list.filter((p) => p.paymentId !== paymentId))
+    onFilled?.()
   }
 
   return (
-    <section className="stack" aria-label="還沒開發票">
+    <section id="uninvoiced" className="stack" aria-label="還沒開發票">
       <h2 className="section-title">
         還沒開發票 {payments && payments.length > 0 && <span className="badge badge--warning">{payments.length} 筆</span>}{' '}
         <span className="muted">收款越早越上面</span>

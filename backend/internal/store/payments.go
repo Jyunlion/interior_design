@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -459,8 +460,18 @@ func (s *Store) ReceiptLink(ctx context.Context, id int64) (PaymentMilestone, er
 
 const maxReceiptNoRunes = 30
 
+var uniformInvoicePattern = regexp.MustCompile(`^([A-Za-z]{2})(?:-|－|\s|　)?([0-9]{8})$`)
+
+func canonicalUniformInvoice(receiptNo string) string {
+	match := uniformInvoicePattern.FindStringSubmatch(receiptNo)
+	if match == nil {
+		return receiptNo
+	}
+	return strings.ToUpper(match[1]) + "-" + match[2]
+}
+
 func normalizeReceiptNo(receiptNo string) (string, error) {
-	receiptNo = strings.TrimSpace(receiptNo)
+	receiptNo = canonicalUniformInvoice(strings.TrimSpace(receiptNo))
 	if utf8.RuneCountInString(receiptNo) > maxReceiptNoRunes {
 		return "", fmt.Errorf("%w: receipt number is too long", ErrInvalid)
 	}
