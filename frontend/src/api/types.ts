@@ -546,6 +546,7 @@ export type ShareView = {
     money: ShareMoney
     quote?: Quote | null
     appointments?: ShareAppointment[]
+    stage?: ProgressStage | null
   }
   acceptance?: {
     items: PunchItem[]
@@ -1732,3 +1733,13 @@ export type CrewAgreedPayInput = { agreedPay: number | null }
 export type ClientTodoDoneInput = { name: string; reply: string }
 
 export type CrewAgreedPaySaved = CrewAssignment & { shareToken: string }
+
+export type ProgressStageItem = { trade: string; startsOn: string; endsOn: string }
+
+export type ProgressStage = {
+  phase: 'not_started' | 'working' | 'finished' | 'accepted'
+  startsOn?: string
+  current: ProgressStageItem[]
+  next: ProgressStageItem[]
+  percent: number
+}
