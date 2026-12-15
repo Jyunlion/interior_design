@@ -244,12 +244,14 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	var meeting store.MeetingNote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), store.MeetingInput{HeldOn: "2026-11-25", Title: "第一次會議", Attendees: "陳小姐", Body: "確認動線"}, http.StatusCreated, &meeting)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/meetings/%d/send", meeting.ID), nil, http.StatusOK, &meeting)
+	tc.remindMeeting(meeting.ID, http.StatusOK)
 	seed.link(store.ShareMeeting, meeting.ShareToken)
 
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
 	seed.link(store.ShareProgress, link.Token)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
+	tc.remindSelections(caseID, http.StatusOK)
 	seed.link(store.ShareSelections, link.Token)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &link)
 	seed.link(store.ShareAcceptance, link.Token)

@@ -3,7 +3,15 @@ import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { quoteExpiryLabel } from '../../lib/attention.ts'
-import { changeOrderReminderMessage, quoteReminderMessage, remindedOnText } from '../../lib/clientReminders.ts'
+import {
+  changeOrderReminderMessage,
+  meetingReminderMessage,
+  meetingTodoMeeting,
+  quoteReminderMessage,
+  remindedOnText,
+  selectionsReminderMessage,
+  waitedTooLong,
+} from '../../lib/clientReminders.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { extendedValidUntil, formatValidUntil, quoteExpiresInDays } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
@@ -64,7 +72,23 @@ function canExtend(todo: CaseClientTodo, today: string): boolean {
 }
 
 function canRemind(todo: CaseClientTodo, today: string): boolean {
+  if (todo.kind === 'meeting' || todo.kind === 'selections') {
+    return Boolean(todo.since) && waitedTooLong(todo.waitingDays)
+  }
   return canExtend(todo, today) || (todo.kind === 'change_order' && todo.overdue)
+}
+
+async function recordTodoReminder(caseId: number, todo: CaseClientTodo): Promise<{ lastRemindedAt?: string | null; remindCount?: number }> {
+  switch (todo.kind) {
+    case 'change_order':
+      return api.recordChangeOrderReminder(todo.targetId)
+    case 'meeting':
+      return api.recordMeetingReminder(todo.targetId)
+    case 'selections':
+      return api.recordSelectionsReminder(caseId)
+    default:
+      return api.recordQuoteReminder(todo.targetId)
+  }
 }
 
 function dueText(todo: CaseClientTodo, today: string): string {
@@ -114,10 +138,12 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
 
   async function recordReminder(todo: CaseClientTodo) {
     try {
-      const reminded = todo.kind === 'change_order' ? await api.recordChangeOrderReminder(todo.targetId) : await api.recordQuoteReminder(todo.targetId)
+      const reminded = await recordTodoReminder(caseData.id, todo)
       setTodos((current) =>
         current.map((t) =>
-          t.kind === todo.kind && t.targetId === todo.targetId ? { ...t, lastRemindedAt: reminded.lastRemindedAt, remindCount: reminded.remindCount } : t,
+          t.kind === todo.kind && t.targetId === todo.targetId
+            ? { ...t, lastRemindedAt: reminded.lastRemindedAt ?? undefined, remindCount: reminded.remindCount }
+            : t,
         ),
       )
       setError('')
@@ -128,6 +154,12 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
 
   function reminderMessage(todo: CaseClientTodo): string {
     const link = shareUrl(todo.token ?? '')
+    if (todo.kind === 'meeting') {
+      return meetingReminderMessage(caseData, meetingTodoMeeting(todo.title), link)
+    }
+    if (todo.kind === 'selections') {
+      return selectionsReminderMessage(caseData, todo.count ?? 0, link)
+    }
     if (todo.kind === 'change_order') {
       return changeOrderReminderMessage(
         caseData,
