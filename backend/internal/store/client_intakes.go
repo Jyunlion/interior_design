@@ -48,7 +48,7 @@ const (
 	maxIntakeAreaPing       = 10000
 	maxIntakeBudget         = 1_000_000_000
 	clientIntakeListLimit   = 200
-	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at`
+	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count`
 	clientIntakeFormColumns = `id, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, submitted_at, converted_at`
 )
 
@@ -82,13 +82,15 @@ type ClientIntake struct {
 	Note   string             `json:"note"`
 	Status ClientIntakeStatus `json:"status"`
 	ClientIntakeAnswers
-	PhotoIDs    []int64    `json:"photoIds"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	SubmittedAt *time.Time `json:"submittedAt"`
-	UpdatedAt   *time.Time `json:"updatedAt"`
-	DisabledAt  *time.Time `json:"disabledAt"`
-	CaseID      *int64     `json:"caseId"`
-	ConvertedAt *time.Time `json:"convertedAt"`
+	PhotoIDs     []int64    `json:"photoIds"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	SubmittedAt  *time.Time `json:"submittedAt"`
+	UpdatedAt    *time.Time `json:"updatedAt"`
+	DisabledAt   *time.Time `json:"disabledAt"`
+	CaseID       *int64     `json:"caseId"`
+	ConvertedAt  *time.Time `json:"convertedAt"`
+	LastOpenedAt *time.Time `json:"lastOpenedAt"`
+	OpenCount    int        `json:"openCount"`
 }
 
 type ClientIntakeForm struct {
@@ -155,11 +157,11 @@ func (intake *ClientIntake) refreshStatus() {
 func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error) {
 	var intake ClientIntake
 	var createdAt string
-	var submittedAt, updatedAt, disabledAt, convertedAt sql.NullString
+	var submittedAt, updatedAt, disabledAt, convertedAt, lastOpenedAt sql.NullString
 	var caseID sql.NullInt64
 	err := row.Scan(&intake.ID, &intake.Token, &intake.Label, &intake.Note, &intake.ContactName, &intake.Phone, &intake.Address,
 		&intake.AreaPing, &intake.Budget, &intake.HouseType, &intake.Spaces, &intake.FinishBy,
-		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt)
+		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount)
 	if err != nil {
 		return ClientIntake{}, err
 	}
@@ -168,6 +170,7 @@ func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error)
 	intake.UpdatedAt = parseTime(updatedAt)
 	intake.DisabledAt = parseTime(disabledAt)
 	intake.ConvertedAt = parseTime(convertedAt)
+	intake.LastOpenedAt = parseTime(lastOpenedAt)
 	if caseID.Valid {
 		intake.CaseID = &caseID.Int64
 	}
@@ -486,7 +489,12 @@ func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input 
 	if err != nil {
 		return Case{}, err
 	}
+	copies, err := s.copyIntakePhotos(ctx, intakeID)
+	if err != nil {
+		return Case{}, err
+	}
 	var caseID int64
+	var unused []string
 	err = s.inTx(ctx, func(tx *Tx) error {
 		var submitted, converted bool
 		err := tx.QueryRowContext(ctx,
@@ -509,10 +517,13 @@ func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input 
 		if err != nil {
 			return fmt.Errorf("link intake case: %w", err)
 		}
-		return nil
+		unused, err = s.attachIntakePhotoCopies(ctx, tx, intakeID, caseID, copies, now)
+		return err
 	})
 	if err != nil {
+		s.deleteBlobs(ctx, copiedFileNames(copies))
 		return Case{}, err
 	}
+	s.deleteBlobs(ctx, unused)
 	return s.GetCase(ctx, caseID)
 }

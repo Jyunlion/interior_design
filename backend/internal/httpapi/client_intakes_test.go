@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -163,5 +164,108 @@ func (tc *testClient) fetchStatus(path string, want int) {
 	_ = response.Body.Close()
 	if response.StatusCode != want {
 		tc.t.Fatalf("GET %s: status %d, want %d", path, response.StatusCode, want)
+	}
+}
+
+func (tc *testClient) intake(id int64) store.ClientIntake {
+	tc.t.Helper()
+	var intake store.ClientIntake
+	tc.do(http.MethodGet, fmt.Sprintf("/api/client-intakes/%d", id), nil, http.StatusOK, &intake)
+	return intake
+}
+
+func TestClientIntakeRecordsProspectOpensOncePerVisit(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	intake := tc.newIntake("林小姐", "")
+	if fresh := tc.intake(intake.ID); fresh.LastOpenedAt != nil || fresh.OpenCount != 0 {
+		t.Fatalf("fresh intake = %+v", fresh)
+	}
+	tc.do(http.MethodGet, "/api/share/"+intake.Token, nil, http.StatusOK, nil)
+	if previewed := tc.intake(intake.ID); previewed.OpenCount != 0 {
+		t.Fatalf("designer preview counted as an open: %+v", previewed)
+	}
+	client := tc.anonymous()
+	client.do(http.MethodGet, "/api/share/"+intake.Token, nil, http.StatusOK, nil)
+	client.do(http.MethodGet, "/api/share/"+intake.Token, nil, http.StatusOK, nil)
+	opened := tc.intake(intake.ID)
+	if opened.OpenCount != 1 || opened.LastOpenedAt == nil || !opened.LastOpenedAt.Equal(*tc.clock) || opened.Status != store.IntakeWaiting {
+		t.Fatalf("after first visit = %+v", opened)
+	}
+	*tc.clock = tc.clock.Add(store.LinkVisitWindow)
+	client.do(http.MethodGet, "/api/share/"+intake.Token, nil, http.StatusOK, nil)
+	if again := tc.intake(intake.ID); again.OpenCount != 2 || !again.LastOpenedAt.Equal(*tc.clock) {
+		t.Fatalf("after second visit = %+v", again)
+	}
+}
+
+func TestCaseFromIntakeKeepsProspectPhotosInFirstSiteLog(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	intake := tc.newIntake("王小姐", "")
+	client := tc.anonymous()
+	path := "/api/share/" + intake.Token + "/intake-photos"
+	var first, second, dropped map[string]int64
+	client.uploadPhotoTo(path, http.StatusCreated, &first)
+	client.uploadPhotoTo(path, http.StatusCreated, &second)
+	client.uploadPhotoTo(path, http.StatusCreated, &dropped)
+	client.do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(first["id"], second["id"]), http.StatusOK, nil)
+
+	var created store.Case
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-intakes/%d/case", intake.ID), store.CaseInput{Name: "王小姐 大安區", ClientName: "王小姐"}, http.StatusCreated, &created)
+	var logs []store.SiteLog
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/site-logs", created.ID), nil, http.StatusOK, &logs)
+	if len(logs) != 1 || len(logs[0].PhotoIDs) != 2 || logs[0].Summary != store.IntakePhotoLogSummary(2) || logs[0].LogDate != tc.clock.In(domain.Taipei).Format(time.DateOnly) {
+		t.Fatalf("site logs = %+v", logs)
+	}
+	for _, id := range logs[0].PhotoIDs {
+		tc.fetchStatus(fmt.Sprintf("/api/photos/%d", id), http.StatusOK)
+	}
+	tc.fetchStatus(fmt.Sprintf("/api/client-intake-photos/%d", first["id"]), http.StatusOK)
+}
+
+func TestCaseFromIntakeWithoutPhotosHasNoSiteLog(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	intake := tc.newIntake("", "")
+	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
+	var created store.Case
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-intakes/%d/case", intake.ID), store.CaseInput{Name: "王宅"}, http.StatusCreated, &created)
+	var logs []store.SiteLog
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/site-logs", created.ID), nil, http.StatusOK, &logs)
+	if len(logs) != 0 {
+		t.Fatalf("site logs = %+v", logs)
+	}
+}
+
+func TestSubmittedIntakeShowsInRecentActivity(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	intake := tc.newIntake("", "")
+	hidden := tc.newIntake("", "")
+	client := tc.anonymous()
+	client.do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
+	client.do(http.MethodPut, "/api/share/"+hidden.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-intakes/%d/disable", hidden.ID), nil, http.StatusOK, nil)
+
+	intakeActivities := func() []store.Activity {
+		var activities []store.Activity
+		tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activities)
+		var found []store.Activity
+		for _, activity := range activities {
+			if activity.Kind == store.ActivityIntakeSubmitted {
+				found = append(found, activity)
+			}
+		}
+		return found
+	}
+	found := intakeActivities()
+	if len(found) != 1 || found[0].IntakeID != intake.ID || found[0].By != "王小姐" || found[0].Title != "填好需求調查" {
+		t.Fatalf("intake activity = %+v", found)
+	}
+	*tc.clock = tc.clock.Add(time.Hour)
+	client.do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
+	if found := intakeActivities(); len(found) != 1 || found[0].Title != "修改了需求調查" || !found[0].At.Equal(*tc.clock) {
+		t.Fatalf("updated intake activity = %+v", found)
 	}
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientIntake } from '../api/types.ts'
-import { budgetFromWan, caseDraftFromIntake, formatBudget, intakeMessage, intakeSummary, intakeTitle } from './clientIntakes.ts'
+import { budgetFromWan, caseDraftFromIntake, formatBudget, intakeMessage, intakeStatus, intakeSummary, intakeTitle, recentlyOpenedUnfilled } from './clientIntakes.ts'
 
 const intake: ClientIntake = {
   id: 1,
@@ -23,6 +23,8 @@ const intake: ClientIntake = {
   disabledAt: null,
   caseId: null,
   convertedAt: null,
+  lastOpenedAt: null,
+  openCount: 0,
 }
 
 describe('clientIntakes', () => {
@@ -54,5 +56,16 @@ describe('clientIntakes', () => {
     expect(message).toContain('王小姐您好')
     expect(message).toContain('https://x/s/t')
     expect(intakeMessage('', 'u').startsWith('您好')).toBe(true)
+  })
+
+  it('marks a link the prospect opened but has not filled', () => {
+    const waiting: ClientIntake = { ...intake, status: 'waiting', submittedAt: null, updatedAt: null }
+    const opened: ClientIntake = { ...waiting, id: 2, lastOpenedAt: '2026-12-14T00:00:00Z', openCount: 1 }
+    const stale: ClientIntake = { ...opened, id: 3, lastOpenedAt: '2026-12-01T00:00:00Z' }
+    const disabled: ClientIntake = { ...opened, id: 4, status: 'disabled' }
+    expect(intakeStatus(waiting).text).toBe('未填')
+    expect(intakeStatus(opened).text).toBe('已看過、未填')
+    expect(intakeStatus({ ...opened, status: 'submitted' }).text).toBe('已填')
+    expect(recentlyOpenedUnfilled([waiting, opened, stale, disabled, intake], new Date('2026-12-15T00:00:00Z')).map((item) => item.id)).toEqual([2])
   })
 })
