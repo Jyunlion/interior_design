@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimOverAgreed, crewPayLine, crewPayRemaining, designerPayLine } from './crewPay.ts'
+import { applyLastPay, claimOverAgreed, crewPayLine, crewPayRemaining, designerPayLine, lastPayHint } from './crewPay.ts'
 
 describe('crewPay', () => {
   it('shows agreed, claimed and what is left to claim', () => {
@@ -19,5 +19,20 @@ describe('crewPay', () => {
     expect(designerPayLine(65000, 30000)).toEqual({ text: '議定工錢 NT$ 65,000・師傅已請 NT$ 30,000・還可請 NT$ 35,000', over: false })
     expect(designerPayLine(65000, 70000).over).toBe(true)
     expect(designerPayLine(65000, 70000).text).toContain('超過 NT$ 5,000')
+  })
+
+  it('prefills last agreed pay only for the same trade', () => {
+    const last = { amount: 65000, trade: '水電', caseId: 3, caseName: '王宅', startsOn: '2026-11-03' }
+    expect(lastPayHint(last, ' 水電 ')).toEqual({ text: '上次 NT$ 65,000（王宅 11/3），已帶入，可以改', prefill: 65000 })
+    expect(lastPayHint(last, '泥作')).toEqual({ text: '上次做水電 NT$ 65,000（王宅 11/3），工種不同沒帶入', prefill: null })
+    expect(lastPayHint(null, '水電')).toBeNull()
+  })
+
+  it('replaces only empty or prefilled pay', () => {
+    const hint = { text: '', prefill: 65000 }
+    expect(applyLastPay({ text: '', auto: false }, hint)).toEqual({ text: '65000', auto: true })
+    expect(applyLastPay({ text: '50000', auto: true }, hint)).toEqual({ text: '65000', auto: true })
+    expect(applyLastPay({ text: '50000', auto: true }, null)).toEqual({ text: '', auto: false })
+    expect(applyLastPay({ text: '40000', auto: false }, hint)).toEqual({ text: '40000', auto: false })
   })
 })
