@@ -15,7 +15,7 @@ const dueClass: Record<DueState, string> = {
   none: 'muted',
 }
 
-function CaseTodos({ caseId }: { caseId: number }) {
+function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => void }) {
   const [todos, setTodos] = useState<Todo[]>([])
   const [loaded, setLoaded] = useState(false)
   const [showDone, setShowDone] = useState(false)
@@ -45,6 +45,7 @@ function CaseTodos({ caseId }: { caseId: number }) {
       await action()
       setError('')
       load()
+      onChanged?.()
       return true
     } catch (failure) {
       setError(errorMessage(failure))

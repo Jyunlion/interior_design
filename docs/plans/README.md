@@ -111,5 +111,6 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [change-order-period-preview](2026-12-15-change-order-period-preview.md) | 編輯變更單草稿時依目前淨額即時顯示「同意後會併入第 N 期／從哪幾期扣除」，規則只在後端一份，前端查 `GET /api/cases/{id}/change-order-billing-preview` | 自主開發 #266 |
 | [client-assigned-todos](2026-12-15-client-assigned-todos.md) | 案件待辦可勾「給業主」：進度連結「待您處理」顯示標題與到期日，業主按「我完成了」可留言；設計師看到「業主已完成 M/D」並可重新打開，首頁最近回覆有紀錄 | 自主開發 #260 |
 | [block-billing-before-confirm](2026-12-15-block-billing-before-confirm.md) | 報價確認前後端擋工程款請款（409「報價還沒確認，業主簽名後才能請款」），設計費與代墊款照舊可請；報價連結預計分期表註明「金額會隨報價調整，以確認後為準」 | 自主開發 #265 |
+| [todo-handoff-refresh](2026-12-15-todo-handoff-refresh.md) | 業主想調整轉成變更單草稿後補金額也即時顯示併入哪一期（補測試）；待辦「給業主／收回」等變更後「等業主處理」與案件摘要立即更新 | 自主開發 #271 |
 | [crew-pay-form-line](2026-12-15-crew-pay-form-line.md) | 排程表單新增或改議定工錢存好後也出現「LINE 給師傅確認工錢」；沒有師傅連結時「產生連結並附上」（先產生、再點 LINE，兩次點避免被擋） | 自主開發 #272 |
 | [progress-stage-card](2026-12-15-progress-stage-card.md) | 進度連結最上方階段卡：目前進行中的工種與日期、下一步進場、約完成幾成（已回報完工天數 ÷ 排定天數）；開工前、完工待驗收、已驗收各有說法 | 自主開發 #261 |
