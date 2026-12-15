@@ -434,6 +434,9 @@ func (s *Store) SaveClientIntakePhoto(ctx context.Context, token, contentType st
 	if err != nil {
 		return 0, err
 	}
+	if err := checkPhotoContent(contentType, content); err != nil {
+		return 0, err
+	}
 	name, err := randomToken()
 	if err != nil {
 		return 0, err
