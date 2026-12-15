@@ -3700,6 +3700,8 @@ html {
 
 .card > .crew-row__pay {
   padding: 0;
+}
+
 .stage-card {
   display: flex;
   flex-direction: column;
