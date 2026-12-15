@@ -45,11 +45,21 @@ export function claimPayee(claim: Pick<CrewClaim, 'crewName' | 'claimant'>): str
   return claim.crewName.trim() || claim.claimant
 }
 
-export function crewClaimReply(claim: Pick<CrewClaim, 'crewName' | 'claimant' | 'amount' | 'status' | 'returnReason'>): string {
+export function crewClaimReply(
+  claim: Pick<CrewClaim, 'crewName' | 'claimant' | 'amount' | 'status' | 'returnReason'> & Partial<Pick<CrewClaim, 'expensePaid'>>,
+): string {
   const greeting = crewGreeting(claim.crewName || claim.claimant, '師傅您好')
   const asked = `您請款的 ${formatMoney(claim.amount)}`
   if (claim.status === 'returned') {
     return `${greeting}，${asked} 先退回：${claim.returnReason}。麻煩再確認後重新送出，謝謝！連結：`
   }
+  if (claim.expensePaid) {
+    return `${greeting}，${asked} 我核對好也付款了，連結會顯示「已付款」。連結：`
+  }
   return `${greeting}，${asked} 我核對好也記帳了，付款後連結會顯示「已付款」。連結：`
+}
+
+export function claimMonthDay(date: string): string {
+  const [, month, day] = date.split('-')
+  return `${Number(month)}/${Number(day)}`
 }

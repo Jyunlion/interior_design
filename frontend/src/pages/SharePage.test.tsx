@@ -330,10 +330,14 @@ describe('SharePage', () => {
             paid: 30000,
             unpaid: 12000,
             entries: [
-              { spentOn: '2026-11-25', trade: '水電', note: '尾款', amount: 12000, paid: false, paidOn: '' },
-              { spentOn: '2026-11-10', trade: '水電', note: '第一期', amount: 30000, paid: true, paidOn: '2026-11-12' },
+              { spentOn: '2026-11-25', trade: '水電', note: '尾款', amount: 12000, paid: false, paidOn: '', claimedOn: '2026-11-24' },
+              { spentOn: '2026-11-10', trade: '水電', note: '第一期', amount: 30000, paid: true, paidOn: '2026-11-12', claimedOn: '' },
             ],
           },
+        ],
+        claims: [
+          { caseName: '王宅', claimedOn: '2026-12-10', amount: 5000, description: '追加插座', status: 'pending', returnReason: '' },
+          { caseName: '林宅', claimedOn: '2026-12-01', amount: 800, description: '材料代墊', status: 'returned', returnReason: '已含在第一期' },
         ],
       },
       latestReply: null,
@@ -349,11 +353,18 @@ describe('SharePage', () => {
     expect(within(lin).getByText('水電・尾款')).toBeInTheDocument()
     expect(within(lin).getByText('未付')).toBeInTheDocument()
     expect(within(lin).getByText('已付・2026/11/12')).toBeInTheDocument()
+    expect(within(lin).getByText(/您的請款 11\/24/)).toBeInTheDocument()
+    expect(within(lin).getAllByText(/您的請款/)).toHaveLength(1)
+    const claims = screen.getByRole('region', { name: '您送出的請款' })
+    expect(within(claims).getByText('1 筆核對中')).toBeInTheDocument()
+    expect(within(claims).getByText('待核對')).toBeInTheDocument()
+    expect(within(claims).getByText('請款 12/10')).toBeInTheDocument()
+    expect(within(claims).getByText('退回原因：已含在第一期')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '02-1234-5678' })).toHaveAttribute('href', 'tel:0212345678')
   })
 
   it('tells the crew when the statement has no payments yet', async () => {
-    const statement: CrewStatementShare = { kind: 'crew_statement', statement: { crewName: '老李', paidTotal: 0, unpaidTotal: 0, cases: [] }, latestReply: null }
+    const statement: CrewStatementShare = { kind: 'crew_statement', statement: { crewName: '老李', paidTotal: 0, unpaidTotal: 0, cases: [], claims: [] }, latestReply: null }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(statement))))
     renderShare()
     expect(await screen.findByText('目前還沒有款項紀錄。')).toBeInTheDocument()
@@ -434,7 +445,7 @@ describe('SharePage', () => {
   it('lets the crew reply to the statement with a question', async () => {
     const statement: CrewStatementShare = {
       kind: 'crew_statement',
-      statement: { crewName: '阿明', paidTotal: 30000, unpaidTotal: 12000, cases: [] },
+      statement: { crewName: '阿明', paidTotal: 30000, unpaidTotal: 12000, cases: [], claims: [] },
       latestReply: null,
     }
     const posted: unknown[] = []
@@ -469,7 +480,7 @@ describe('SharePage', () => {
   it('lets the crew confirm the statement is correct', async () => {
     const statement: CrewStatementShare = {
       kind: 'crew_statement',
-      statement: { crewName: '阿明', paidTotal: 30000, unpaidTotal: 0, cases: [] },
+      statement: { crewName: '阿明', paidTotal: 30000, unpaidTotal: 0, cases: [], claims: [] },
       latestReply: { status: 'question', note: '舊問題', by: '阿明', repliedAt: '2026-12-01T06:10:00Z', paidTotal: 20000, unpaidTotal: 10000 },
     }
     const posted: unknown[] = []

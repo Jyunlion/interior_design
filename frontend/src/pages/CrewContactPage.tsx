@@ -12,8 +12,10 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
+import StatusBadge from '../components/StatusBadge.tsx'
+import { claimStatusBadge, claimStatusLabel, pendingClaimCount } from '../lib/crewClaims.ts'
 import { assignmentState, contactNames, pastDayRange, telHref } from '../lib/crews.ts'
-import { todayInTaipei } from '../lib/format.ts'
+import { formatDate, todayInTaipei } from '../lib/format.ts'
 
 const stateLabels = {
   done: { text: '已完工', badge: 'badge--confirmed' },
@@ -184,6 +186,36 @@ function CrewContactPage() {
               <RecentPayouts paid={detail.recentPaid} showPayee={false} />
             </>
           )}
+        </section>
+      )}
+      {detail && detail.claims.length > 0 && (
+        <section className="stack" aria-label="師傅請款">
+          <h2 className="section-title">
+            師傅請款{' '}
+            <span className="muted">
+              {detail.claims.length} 筆{pendingClaimCount(detail.claims) > 0 && `・${pendingClaimCount(detail.claims)} 筆待核對`}
+            </span>
+          </h2>
+          <p className="hint">師傅從各案進場連結送來的請款，點進案件核對、記成支出或退回。</p>
+          <ul className="group">
+            {detail.claims.map((claim) => (
+              <li key={claim.id}>
+                <Link className="group__link" to={`/cases/${claim.caseId}`}>
+                  <span className="group__main">
+                    <span className="group__title">{claim.caseName}</span>
+                    <span className="muted">
+                      {[claim.trade, formatDate(claim.createdAt), claim.description].filter(Boolean).join('・')}
+                    </span>
+                    {claim.status === 'returned' && claim.returnReason && <span className="muted">退回原因：{claim.returnReason}</span>}
+                  </span>
+                  <span className="group__aside">
+                    <Money amount={claim.amount} />
+                    <StatusBadge status={claimStatusBadge(claim.status)} label={claimStatusLabel(claim.status)} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       {detail && <CrewAliasSuggestions contactId={id} name={detail.contact.name} suggestions={detail.payeeSuggestions} onChanged={load} />}
