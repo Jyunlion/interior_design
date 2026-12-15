@@ -166,7 +166,15 @@ export type PaymentStatus = 'pending' | 'requested' | 'partial' | 'overdue' | 'p
 
 export type PaymentMethod = '' | 'transfer' | 'cash' | 'check' | 'other'
 
-export type MilestonePayment = { id: number; paidOn: string; amount: number; receiptNo: string; method?: PaymentMethod; accountLast5?: string }
+export type MilestonePayment = {
+  id: number
+  paidOn: string
+  amount: number
+  receiptNo: string
+  method?: PaymentMethod
+  accountLast5?: string
+  invoiceNotNeeded?: boolean
+}
 
 export type PaymentInput = {
   paidAmount: number
@@ -180,6 +188,7 @@ export type PaymentRecordUpdateInput = {
   method: PaymentMethod
   accountLast5: string
   receiptNo: string
+  invoiceNotNeeded: boolean
 }
 
 export type PaymentRecordDeleteInput = {
@@ -988,6 +997,7 @@ export type ReportCollection = {
   advance?: boolean
   method?: PaymentMethod
   accountLast5?: string
+  invoiceNotNeeded?: boolean
 }
 
 export type ReportExpense = {
@@ -1033,6 +1043,8 @@ export type MonthlyReport = {
   depositsPaid?: number
   depositsRefunded?: number
   depositMoves?: DepositMove[]
+  uninvoicedCount?: number
+  uninvoicedTotal?: number
 }
 
 export type WarrantyItemInput = {

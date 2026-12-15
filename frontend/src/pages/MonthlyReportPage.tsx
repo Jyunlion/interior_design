@@ -179,7 +179,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                   {c.clientName && <span className="report-table__sub">{c.clientName}</span>}
                 </td>
                 <td className="report-table__receipt">
-                  {c.receiptNo || <span className="muted">未填</span>}
+                  {c.receiptNo || <span className="muted">{c.invoiceNotNeeded ? '不用開' : '未填'}</span>}
                   {paymentMethodText(c) && <span className="report-table__sub">{paymentMethodText(c)}</span>}
                 </td>
                 <td className="num">
@@ -222,6 +222,18 @@ function ReportBody({ report }: { report: MonthlyReport }) {
               </tr>
             </tfoot>
           </table>
+        </ReportSection>
+      )}
+
+      {report.studio.issuesInvoices && (
+        <ReportSection
+          title="還沒開發票"
+          note="收款沒填號碼、也沒標不用開"
+          empty={(report.uninvoicedCount ?? 0) === 0 ? '本月收款都開好發票了。' : undefined}
+        >
+          <p>
+            {report.uninvoicedCount} 筆，共 <Amount value={report.uninvoicedTotal ?? 0} /> 元
+          </p>
         </ReportSection>
       )}
 

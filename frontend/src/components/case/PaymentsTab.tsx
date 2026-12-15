@@ -933,6 +933,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                     {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}
                     {payment.receiptNo && `（${payment.receiptNo}）`}
                     {`・${paymentMethodText(payment) || '未記錄付款方式'}`}
+                    {!payment.receiptNo && payment.invoiceNotNeeded && '・不用開發票'}
                   </span>
                   {editingPaymentId === null && !paying && (
                     <button

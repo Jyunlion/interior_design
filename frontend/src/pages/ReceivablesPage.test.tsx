@@ -479,7 +479,19 @@ describe('ReceivablesPage uninvoiced payments', () => {
 
     await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
     const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/api/payment-records/31') && init?.method === 'PUT')
-    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ method: 'transfer', accountLast5: '54321', receiptNo: 'AB-12345678' })
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ method: 'transfer', accountLast5: '54321', receiptNo: 'AB-12345678', invoiceNotNeeded: false })
+    expect(within(section).getByText('1 筆')).toBeInTheDocument()
+  })
+
+  it('marks a payment as needing no invoice so it leaves the list', async () => {
+    const fetchMock = stubMoney(true)
+    const section = await screen.findByRole('region', { name: '還沒開發票' })
+    await within(section).findByText('林宅・設計費')
+    fireEvent.change(within(section).getByRole('textbox', { name: '林宅・設計費 發票號碼' }), { target: { value: '打一半' } })
+    fireEvent.click(within(section).getByRole('button', { name: '林宅・設計費 不用開發票' }))
+    await waitFor(() => expect(within(section).queryByText('林宅・設計費')).not.toBeInTheDocument())
+    const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/api/payment-records/32') && init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ method: '', accountLast5: '', receiptNo: '', invoiceNotNeeded: true })
     expect(within(section).getByText('1 筆')).toBeInTheDocument()
   })
 
