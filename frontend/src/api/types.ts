@@ -803,6 +803,7 @@ export type CrewContactDetail = {
   unpaidTotal: number
   recentPaid: Payable[]
   claims: CrewContactClaim[]
+  lastPays: CrewLastPay[]
   payeeSuggestions: CrewPayeeSuggestion[]
   statementToken: string
   statementOpens: CrewStatementOpens

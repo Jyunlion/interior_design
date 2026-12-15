@@ -3618,3 +3618,11 @@ html {
 #waiting-client {
   scroll-margin-top: calc(var(--header-height) + 8px);
 }
+
+.crew-last-pays {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

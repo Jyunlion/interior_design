@@ -134,6 +134,10 @@ describe('CrewContactPage', () => {
       paidTotal: 30000,
       unpaidTotal: 5000,
       payeeSuggestions: [],
+      lastPays: [
+        { amount: 65000, trade: '水電', caseId: 7, caseName: '王宅', startsOn: '2026-11-01' },
+        { amount: 30000, trade: '泥作', caseId: 9, caseName: '陳宅', startsOn: '2026-09-15' },
+      ],
       recentPaid: [{ expenseId: 3, caseId: 7, caseName: '王宅', payee: '阿明', trade: '水電', amount: 30000, spentOn: '2026-12-01', paidOn: '2026-12-10', note: '' }],
       claims: [
         { id: 21, caseId: 8, caseName: '林辦公室', crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' },
@@ -156,6 +160,8 @@ describe('CrewContactPage', () => {
     )
     expect(await screen.findByRole('heading', { name: '阿明' })).toBeInTheDocument()
     expect(screen.getByText('週日不接')).toBeInTheDocument()
+    const lastPays = within(screen.getByRole('list', { name: '上次議定工錢' })).getAllByRole('listitem')
+    expect(lastPays.map((item) => item.textContent)).toEqual(['水電 上次議定 NT$ 65,000（王宅 11/1）', '泥作 上次議定 NT$ 30,000（陳宅 9/15）'])
     const history = screen.getByRole('region', { name: '合作過的案件' })
     expect(within(history).getByText('排程中')).toBeInTheDocument()
     expect(within(history).getByText('已完工')).toBeInTheDocument()
@@ -189,6 +195,7 @@ describe('CrewContactPage', () => {
       paidTotal: 0,
       unpaidTotal: 0,
       payeeSuggestions: [],
+      lastPays: [],
       recentPaid: [],
       claims: [pendingClaim],
       statementToken: '',
@@ -249,6 +256,7 @@ describe('CrewContactPage', () => {
       paidTotal: 0,
       unpaidTotal: 0,
       payeeSuggestions: [],
+      lastPays: [],
       recentPaid: [],
       claims: [...pendingClaims, { ...claim, id: 19, caseId: 7, caseName: '王宅', trade: '水電', amount: 800, description: '材料', status: 'returned' as const }],
       statementToken: 'stmttoken',
@@ -307,6 +315,7 @@ describe('CrewContactPage', () => {
       paidTotal: 0,
       unpaidTotal: 0,
       payeeSuggestions: [],
+      lastPays: [],
       recentPaid: [],
       claims: [
         { ...claim, id: 21, caseId: 8, caseName: '林辦公室', trade: '冷氣', amount: 12000, description: '室內機安裝' },
@@ -363,6 +372,7 @@ describe('CrewContactPage', () => {
       paidTotal: 0,
       unpaidTotal: 0,
       payeeSuggestions: [],
+      lastPays: [],
       recentPaid: [],
       claims: [{ id: 21, caseId: 8, caseName: '林辦公室', crewAssignmentId: 31, crewName: '阿明', claimant: '阿明', resubmitted: false, trade: '冷氣', amount: 12000, description: '室內機安裝', status: 'pending', returnReason: '', createdAt: '2026-12-12T02:00:00Z' }],
       statementToken: '',
@@ -396,6 +406,7 @@ describe('CrewContactPage', () => {
       recentPaid: [],
       claims: [],
       payeeSuggestions: [],
+      lastPays: [],
       statementToken: token,
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
@@ -455,6 +466,7 @@ describe('CrewContactPage', () => {
       recentPaid: [],
       claims: [],
       payeeSuggestions: [],
+      lastPays: [],
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },
       latestStatementReply: null,
@@ -513,6 +525,7 @@ describe('CrewContactPage', () => {
       recentPaid: [],
       claims: [],
       payeeSuggestions: [],
+      lastPays: [],
       statementToken: 'tok1',
       statementOpens: { firstOpenedAt: '2026-12-09T01:00:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 2 },
       latestStatementReply: { status: 'question', note: '尾款少算 500', by: '阿明', repliedAt: '2026-12-10T06:10:00Z', paidTotal: 30000, unpaidTotal: 12000 },
@@ -544,6 +557,7 @@ describe('CrewContactPage', () => {
       unpaidTotal: 0,
       recentPaid: [],
       claims: [],
+      lastPays: [],
       payeeSuggestions: aliases.length > 0 ? [] : [{ payee: '水電阿明', count: 2, trades: ['水電'] }],
       statementToken: '',
       statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 },

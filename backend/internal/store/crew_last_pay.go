@@ -39,3 +39,24 @@ func (s *Store) LastCrewAgreedPay(ctx context.Context, caseID int64, crewName, t
 	}
 	return &last, nil
 }
+
+func (s *Store) crewContactLastPays(ctx context.Context, contactID int64) ([]CrewLastPay, error) {
+	pays := []CrewLastPay{}
+	err := eachRow(ctx, s.db, "crew contact last pays",
+		`SELECT amount, trade, case_id, case_name, starts_on FROM (
+		   SELECT DISTINCT ON (TRIM(a.trade)) a.agreed_pay AS amount, TRIM(a.trade) AS trade, a.case_id, c.name AS case_name, a.starts_on
+		   FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
+		   WHERE k.id = ? AND a.agreed_pay IS NOT NULL
+		   ORDER BY TRIM(a.trade), a.starts_on DESC, a.id DESC
+		 ) last ORDER BY starts_on DESC, trade`,
+		[]any{contactID},
+		func(row rowScanner) error {
+			var pay CrewLastPay
+			if err := row.Scan(&pay.Amount, &pay.Trade, &pay.CaseID, &pay.CaseName, &pay.StartsOn); err != nil {
+				return err
+			}
+			pays = append(pays, pay)
+			return nil
+		})
+	return pays, err
+}
