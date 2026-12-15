@@ -464,7 +464,7 @@ export const api = {
   listCaseSchedule: (caseId: number) => request<CaseCrewAssignment[]>('GET', `/cases/${caseId}/schedule`),
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
-  updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
+  updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAgreedPaySaved>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
   setCrewAgreedPay: (id: number, agreedPay: number | null) =>
     request<CrewAgreedPaySaved>('PUT', `/schedule/${id}/agreed-pay`, crewAgreedPayInput({ agreedPay })),
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
