@@ -570,6 +570,10 @@ export function ledgerExportUrl(month: string): string {
   return `/api/ledger.csv?month=${encodeURIComponent(month)}`
 }
 
+export function acceptedMarginsExportUrl(month: string): string {
+  return `/api/reports/accepted-margins.csv?month=${encodeURIComponent(month)}`
+}
+
 export function caseExportUrl(caseId: number): string {
   return `/api/cases/${caseId}/export`
 }

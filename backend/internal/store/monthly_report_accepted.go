@@ -93,3 +93,11 @@ func (s *Store) withEstimatedCosts(ctx context.Context, cases []ReportAcceptedCa
 	}
 	return cases, nil
 }
+
+func (s *Store) AcceptedCasesInMonth(ctx context.Context, month string) ([]ReportAcceptedCase, error) {
+	start, err := ParseLedgerMonth(month)
+	if err != nil {
+		return nil, err
+	}
+	return s.reportAcceptedCases(ctx, start, start.AddDate(0, 1, 0))
+}

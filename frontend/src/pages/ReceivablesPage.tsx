@@ -13,7 +13,7 @@ import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import UninvoicedPayments from '../components/UninvoicedPayments.tsx'
-import { caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
+import { caseMarginPath, caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
@@ -641,7 +641,7 @@ function ReceivablesPage() {
               <ul className="group">
                 {overview.margins.map((m) => (
                   <li key={m.caseId}>
-                    <Link className="group__link" to={`/cases/${m.caseId}?tab=expenses`}>
+                    <Link className="group__link" to={caseMarginPath(m.caseId, m.completed)}>
                       <CaseMarginSummary caseName={m.caseName} expenseTotal={m.expenseTotal} margins={caseMargins(m.contractTotal, m.estimatedCost, m.expenseTotal, m.completed)} />
                       <span className="chevron" aria-hidden="true">
                         ›
@@ -730,6 +730,7 @@ function CaseMarginSummary({ caseName, expenseTotal, margins }: { caseName: stri
           )}
           ，已記支出 <Money amount={expenseTotal} />
         </span>
+        {completed && <span className="margin-variance-link">看各工種預估成本對照</span>}
       </span>
       {headline && <Money amount={headline.amount} />}
     </>
