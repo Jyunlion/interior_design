@@ -48,4 +48,4 @@
 
 ## 後續可做
 
-- 請款分頁（29 次）與業主待辦（35 次）分別讀三次各種款項、多次讀同一案件；次數固定且都在 10 ms 內，暫不處理。
+- 請款分頁與業主待辦的重複查詢已在 #253 處理（[share-payments-query-reduction](2026-12-15-share-payments-query-reduction.md)）。

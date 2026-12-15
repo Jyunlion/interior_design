@@ -248,6 +248,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	if err != nil {
 		return shareView{}, err
 	}
+	ctx = store.WithLoadedCase(ctx, c)
 	view := shareView{Kind: link.Kind, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn}}
 	studio, err := a.store.GetStudio(ctx)
 	if err != nil {
@@ -289,7 +290,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.Installments, err = a.paymentInstallments(ctx, c, payment)
 		return view, err
 	case store.ShareProgress:
-		progress, err := a.buildProgress(ctx, link.CaseID)
+		progress, err := a.buildProgress(ctx, c)
 		view.Progress = &progress
 		return view, err
 	case store.ShareAcceptance:
@@ -397,7 +398,8 @@ func (a *api) contractBeside(ctx context.Context, order store.ChangeOrder) (*sha
 	return &shareContract{QuoteTotal: summary.ConfirmedQuoteTotal, OtherApprovedChange: other}, nil
 }
 
-func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, error) {
+func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, error) {
+	caseID := c.ID
 	logs, err := a.store.ListSiteLogs(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -412,18 +414,11 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 			visible = append(visible, order.ForClient())
 		}
 	}
-	payments, err := a.store.ListPayments(ctx, caseID)
+	milestones, err := a.store.ListCaseMilestones(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
 	}
-	designFees, err := a.store.ListDesignFees(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	advances, err := a.store.ListAdvances(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
+	payments, designFees, advances := milestones.Payments, milestones.DesignFees, milestones.Advances
 	selections, err := a.confirmedSelections(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -463,10 +458,6 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 		return shareProgress{}, err
 	}
 	repairs, err := a.store.ListRepairs(ctx, caseID)
-	if err != nil {
-		return shareProgress{}, err
-	}
-	c, err := a.store.GetCase(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
 	}
