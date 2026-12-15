@@ -46,7 +46,14 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await expect(page.getByText('總計NT$ 21,300')).toBeVisible()
 
     await page.getByRole('button', { name: '送給業主確認' }).click()
-    await skipStudioGateIfShown(page, page.getByRole('region', { name: '業主連結' }))
+    await skipStudioGateIfShown(page, page.getByText('還沒設付款分期，業主看不到分幾期'))
+    await page.getByRole('button', { name: '先設分期' }).click()
+    const milestones = page.getByRole('region', { name: '付款分期' })
+    await milestones.getByRole('button', { name: '3 期 30/40/30' }).click()
+    await expect(milestones.getByText('第 1 期 簽約')).toBeVisible()
+    await expect(milestones.getByText('NT$ 8,520')).toBeVisible()
+    await page.getByRole('button', { name: '送給業主確認' }).click()
+    await expect(page.getByRole('region', { name: '業主連結' })).toBeVisible()
     await expect(page.getByText('等待業主確認')).toBeVisible()
     const href = await page.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)
@@ -73,11 +80,9 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await expect(page.getByText(/林美華 於 .+ 確認/)).toBeVisible()
   })
 
-  const paymentLink = await test.step('set milestones and request the first payment', async () => {
+  const paymentLink = await test.step('request the first payment from the milestones set on the quote page', async () => {
     await page.getByRole('link', { name: '返回' }).click()
     await page.getByRole('tab', { name: '帳務' }).click()
-    await page.getByRole('button', { name: '3 期 30/40/30' }).click()
-    await page.getByRole('button', { name: '儲存節點' }).click()
     await page.getByRole('button', { name: '請款：簽約 NT$ 6,390' }).click()
     const milestone = page.getByRole('listitem').filter({ hasText: '簽約' }).filter({ hasText: '已請款' })
     await skipStudioGateIfShown(page, milestone)

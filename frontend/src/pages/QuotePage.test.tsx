@@ -506,7 +506,7 @@ describe('QuotePage case hint', () => {
     await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/quotes/4', '/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-opens'])))
     release()
     expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
-    expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/link-opens', '/api/cases/7/measurements'])
+    expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/link-opens', '/api/cases/7/measurements', '/api/cases/7/payments'])
     expect(requested.filter((url) => url === '/api/studio')).toHaveLength(1)
   })
 
@@ -539,5 +539,119 @@ describe('QuotePage case hint', () => {
     await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/cases/7', '/api/cases/7/measurements'])))
     release('/api/cases/7')
     expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
+  })
+})
+
+describe('QuotePage payment milestones', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const studio = { name: '小宅設計', phone: '0912345678', lineId: 'xiao', bankAccount: '' }
+
+  function milestone(id: number, name: string, amount: number) {
+    return { id, caseId: 7, position: id, name, amount, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
+  }
+
+  function stubPayments(initial: unknown[], splitTotal = 30000) {
+    const calls: { method: string; url: string; body?: unknown }[] = []
+    let milestones = initial
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ method, url, body })
+        let result: unknown
+        if (url.endsWith('/payments') && method === 'PUT') {
+          milestones = (body as { milestones: { name: string; amount: number }[] }).milestones.map((m, i) => milestone(i + 1, m.name, m.amount))
+          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis: 'quote' } }
+        } else if (url.endsWith('/payments')) {
+          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis: 'quote' } }
+        } else if (url === '/api/quotes/4' && method === 'PUT') {
+          result = { ...quote, items: body.items, terms: body.terms, subtotal: 40000, total: 40000 }
+        } else if (url.endsWith('/send')) {
+          result = { ...quote, status: 'sent', shareToken: 'tok' }
+        } else if (url.endsWith('/studio')) {
+          result = studio
+        } else if (url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+          result = []
+        } else if (url.includes('/quotes/')) {
+          result = quote
+        } else {
+          result = { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        }
+        return Promise.resolve(new Response(JSON.stringify(result), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return calls
+  }
+
+  it('lists the case milestones with share and amount and links to billing', async () => {
+    stubPayments([milestone(1, '簽約', 9000), milestone(2, '完工驗收', 21000)])
+    renderPage()
+    const section = await screen.findByRole('region', { name: '付款分期' })
+    expect(within(section).getByText('第 1 期 簽約')).toBeInTheDocument()
+    expect(within(section).getByText('30%')).toBeInTheDocument()
+    expect(within(section).getByText('NT$ 21,000')).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: '到帳務修改' })).toHaveAttribute('href', '/cases/7?tab=payments')
+    expect(within(section).queryByRole('group', { name: '常用分期' })).toBeNull()
+  })
+
+  it('sets milestones from a template on the quote page', async () => {
+    const calls = stubPayments([])
+    renderPage()
+    const section = await screen.findByRole('region', { name: '付款分期' })
+    fireEvent.click(within(section).getByRole('button', { name: '3 期 30/40/30' }))
+    expect(await within(section).findByText('第 2 期 木作進場')).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      milestones: [
+        { name: '簽約', amount: 9000 },
+        { name: '木作進場', amount: 12000 },
+        { name: '完工驗收', amount: 9000 },
+      ],
+    })
+    expect(screen.getByText('已排好付款分期（3 期 30/40/30）')).toBeInTheDocument()
+  })
+
+  it('saves unsaved quote edits before splitting so amounts follow the new total', async () => {
+    const calls = stubPayments([], 40000)
+    renderPage()
+    fireEvent.change(await screen.findByLabelText(/備註與條款/), { target: { value: '未含稅，付款三期' } })
+    fireEvent.click(await screen.findByRole('button', { name: '4 期 30/30/30/10' }))
+    expect(await screen.findByText('第 4 期 驗收尾款')).toBeInTheDocument()
+    const puts = calls.filter((call) => call.method === 'PUT').map((call) => call.url)
+    expect(puts).toEqual(['/api/quotes/4', '/api/cases/7/payments'])
+    expect(calls.filter((call) => call.method === 'PUT')[1].body).toEqual(expect.objectContaining({ milestones: expect.arrayContaining([{ name: '驗收尾款', amount: 4000 }]) }))
+  })
+
+  it('reminds before sending without milestones and sends anyway on request', async () => {
+    const calls = stubPayments([])
+    renderPage()
+    await screen.findByRole('region', { name: '付款分期' })
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('還沒設付款分期，業主看不到分幾期')
+    expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '先設分期' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('group', { name: '常用分期' })).toHaveFocus()
+    expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    fireEvent.click(await screen.findByRole('button', { name: '照樣傳' }))
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+  })
+
+  it('sends without a reminder when milestones exist', async () => {
+    const calls = stubPayments([milestone(1, '簽約', 30000)])
+    renderPage()
+    await screen.findByText('第 1 期 簽約')
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
