@@ -345,7 +345,7 @@ describe('ReceivablesPage', () => {
         </MemoryRouter>,
       )
       const due = await screen.findByRole('region', { name: '該付款了' })
-      expect(scrolled).toHaveBeenCalled()
+      await waitFor(() => expect(scrolled).toHaveBeenCalled())
       expect(within(due).getByText(/共 NT\$ 13,000/)).toBeInTheDocument()
       const rows = within(due).getAllByRole('link')
       expect(rows.map((row) => row.textContent)).toEqual([
