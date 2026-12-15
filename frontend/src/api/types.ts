@@ -580,6 +580,7 @@ export type ShareCrew = {
   punchItems?: SharePunchItem[]
   requests?: ShareCrewRequest[]
   claims?: ShareCrewClaim[]
+  statementLink?: string
   pay?: ShareCrewPay | null
 }
 

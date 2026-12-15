@@ -106,7 +106,17 @@ func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, err := a.store.EnsureShareLink(r.Context(), assignment.CaseID, store.ShareCrew, assignment.ID)
-	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	work, err := a.store.CrewWorkForTrade(r.Context(), assignment.CaseID, assignment.Trade)
+	respond(w, http.StatusOK, crewLinkResponse{Token: token, Work: work}, err)
+}
+
+type crewLinkResponse struct {
+	Token string         `json:"token"`
+	Work  store.CrewWork `json:"work"`
 }
 
 func (a *api) resolveCrewReschedule(accept bool) http.HandlerFunc {

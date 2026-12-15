@@ -72,6 +72,7 @@ type shareLeakRule struct {
 	visible     []leakCanary
 	allowedKeys []string
 	tokenKinds  []store.ShareKind
+	ownTokens   []store.ShareKind
 	noTokenKeys bool
 	shownKeys   []string
 }
@@ -86,7 +87,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareDocument:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareMeeting:       {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSettlement:    {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
-	store.ShareCrew:          {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAClaim, canaryCrewAPay}},
+	store.ShareCrew:          {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAClaim, canaryCrewAPay}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink"}},
 	store.SharePunch:         {},
 	store.ShareCrewStatement: {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
 	store.ShareCrewSchedule:  {tokenKinds: []store.ShareKind{store.ShareCrew}},
@@ -414,7 +415,8 @@ func TestEveryShareLinkHidesDesignerOnlyData(t *testing.T) {
 					}
 				}
 				for other, otherKind := range seed.tokens {
-					if other != token && !slices.Contains(rule.tokenKinds, otherKind) && strings.Contains(body, other) {
+					own := slices.Contains(rule.ownTokens, otherKind) && seed.links[otherKind] == other
+					if other != token && !own && !slices.Contains(rule.tokenKinds, otherKind) && strings.Contains(body, other) {
 						t.Errorf("GET %s leaks a %s link token", path, otherKind)
 					}
 				}

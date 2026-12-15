@@ -191,3 +191,28 @@ func (s *Store) crewStatementClaims(ctx context.Context, contactID int64) ([]Cre
 	}
 	return claims, nil
 }
+
+func (s *Store) CrewStatementTokenForAssignment(ctx context.Context, assignmentID int64) (string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT k.statement_token FROM crew_assignments a JOIN crew_contacts k ON `+crewContactMatch+`
+		 WHERE a.id = ? LIMIT 2`, assignmentID)
+	if err != nil {
+		return "", fmt.Errorf("find crew statement token: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	tokens := []sql.NullString{}
+	for rows.Next() {
+		var token sql.NullString
+		if err := rows.Scan(&token); err != nil {
+			return "", fmt.Errorf("scan crew statement token: %w", err)
+		}
+		tokens = append(tokens, token)
+	}
+	if err := rows.Err(); err != nil {
+		return "", fmt.Errorf("iterate crew statement tokens: %w", err)
+	}
+	if len(tokens) != 1 {
+		return "", nil
+	}
+	return tokens[0].String, nil
+}
