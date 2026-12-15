@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	QuoteValidDays        = 30
 	maxQuoteValidDaysAway = 365
+	QuoteExpiringSoonDays = 3
 )
 
 type QuoteValidUntilInput struct {
@@ -19,10 +19,6 @@ type QuoteValidUntilInput struct {
 
 func (quote Quote) ExpiredOn(today string) bool {
 	return quote.Status == QuoteSent && quote.ValidUntil != "" && quote.ValidUntil < today
-}
-
-func (s *Store) defaultValidUntil() string {
-	return s.daysFromToday(QuoteValidDays)
 }
 
 func (s *Store) daysFromToday(days int) string {

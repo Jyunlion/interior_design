@@ -82,6 +82,28 @@ describe('StudioPage', () => {
     expect(saved[0].issuesInvoices).toBe(true)
   })
 
+  it('saves how many days a sent quote stays valid, 30 by default', async () => {
+    const saved: { quoteValidDays?: number }[] = []
+    stubApi(saved)
+    render(
+      <MemoryRouter>
+        <StudioPage />
+      </MemoryRouter>,
+    )
+
+    const days = await screen.findByRole('spinbutton', { name: '報價有效天數' })
+    expect(days).toHaveValue(30)
+    fireEvent.change(days, { target: { value: '5' } })
+    fireEvent.submit(days.closest('form')!)
+    expect(await screen.findByText('報價有效天數請填 7 到 90 之間的整數')).toBeInTheDocument()
+    expect(saved).toHaveLength(0)
+
+    fireEvent.change(days, { target: { value: '14' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText(/已儲存/)
+    expect(saved[0].quoteValidDays).toBe(14)
+  })
+
   it('focuses a wrong tax ID and explains it right below the field', async () => {
     const saved: unknown[] = []
     stubApi(saved)
