@@ -1,5 +1,5 @@
-import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, ShareCrewPay } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, ShareCrewPay } from '../api/types.ts'
+import { formatMoney, formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 
 export function crewPayRemaining(pay: ShareCrewPay): number {
@@ -71,4 +71,28 @@ export function hasAgreedPay(saved: CrewAgreedPaySaved | null): saved is SavedAg
 
 export function agreedPayChanged(before: number | null | undefined, after: number | null): boolean {
   return after !== null && after !== (before ?? null)
+}
+
+export type PayAckState = { kind: 'none' } | { kind: 'agreed'; ack: CrewPayAck } | { kind: 'changed'; ack: CrewPayAck }
+
+export function payAckState(agreed: number, ack: CrewPayAck | null | undefined): PayAckState {
+  if (!ack) {
+    return { kind: 'none' }
+  }
+  return ack.amount === agreed ? { kind: 'agreed', ack } : { kind: 'changed', ack }
+}
+
+export function payAckDay(ack: CrewPayAck): string {
+  return formatShortDateTime(ack.at).split(' ')[0]
+}
+
+export function designerPayAckLine(agreed: number, ack: CrewPayAck | null | undefined): { text: string; agreed: boolean } | null {
+  const state = payAckState(agreed, ack)
+  if (state.kind === 'none') {
+    return null
+  }
+  if (state.kind === 'agreed') {
+    return { text: `師傅已同意 ${payAckDay(state.ack)}`, agreed: true }
+  }
+  return { text: `工錢改過，師傅 ${payAckDay(state.ack)} 同意的是 ${formatMoney(state.ack.amount)}，待再確認`, agreed: false }
 }

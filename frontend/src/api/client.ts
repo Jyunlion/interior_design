@@ -107,8 +107,8 @@ import { depositInput, depositRefundInput } from './inputs.ts'
 import type { Deposit, DepositInput, DepositRefundInput } from './types.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
-import { appointmentInput, appointmentReplyInput, clientTodoDoneInput } from './inputs.ts'
-import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, ClientTodoDoneInput, DayReminders } from './types.ts'
+import { appointmentInput, appointmentReplyInput, clientTodoDoneInput, crewPayAckInput } from './inputs.ts'
+import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, ClientTodoDoneInput, CrewPayAckInput, DayReminders } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
@@ -541,6 +541,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
   reportCrewLeftoverDone: (token: string, input: CrewLeftoverInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/leftover-done`, crewLeftoverInput(input)),
+  acknowledgeCrewPay: (token: string, input: CrewPayAckInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/pay-ack`, crewPayAckInput(input)),
   requestCrewReschedule: (token: string, input: CrewRescheduleInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reschedule`, crewRescheduleInput(input)),
   reportRepair: (token: string, input: RepairInput) =>

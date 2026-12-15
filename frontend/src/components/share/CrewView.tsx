@@ -6,6 +6,7 @@ import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import CrewDone from './CrewDone.tsx'
 import CrewNeighbors from './CrewNeighbors.tsx'
+import CrewPayAck from './CrewPayAck.tsx'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import CrewRequests from './CrewRequests.tsx'
@@ -88,6 +89,7 @@ function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: Sha
   return (
     <section className="stack crew-share">
       <CrewSummary token={token} crew={crew} address={address} />
+      <CrewPayAck token={token} crew={crew} onUpdated={onUpdated} />
       <ReturnedClaimsNotice claims={crew.claims ?? []} />
       {punchWaiting && punchList}
       <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} />
