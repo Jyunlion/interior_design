@@ -28,7 +28,7 @@ test('client reports a transfer, designer records it as received, client sees pa
 
   await test.step('client taps 我已匯款 with the last five digits', async () => {
     await clientPage.goto(paymentLink)
-    await expect(clientPage.getByText('待付款')).toBeVisible()
+    await expect(clientPage.getByText('待付款', { exact: true }).first()).toBeVisible()
     await clientPage.getByRole('button', { name: '我已匯款' }).click()
     const form = clientPage.getByRole('form', { name: '回報匯款' })
     await expect(form.getByLabel('匯款金額')).toHaveValue('24000')

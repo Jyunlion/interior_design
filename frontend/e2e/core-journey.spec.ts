@@ -89,8 +89,8 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
   await test.step('client payment link shows the amount due', async () => {
     await clientPage.goto(paymentLink)
     await expect(clientPage.getByText('請款通知')).toBeVisible()
-    await expect(clientPage.getByText('待付款')).toBeVisible()
-    await expect(clientPage.getByText('NT$ 6,390')).toBeVisible()
+    await expect(clientPage.getByText('待付款', { exact: true }).first()).toBeVisible()
+    await expect(clientPage.getByText('NT$ 6,390', { exact: true }).first()).toBeVisible()
   })
 
   await test.step('designer edits the case', async () => {
