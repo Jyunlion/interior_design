@@ -98,7 +98,10 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
                   {entry.paid ? (
                     <span className="badge badge--confirmed">{entry.paidOn ? `已付・${formatDate(entry.paidOn)}` : '已付'}</span>
                   ) : (
-                    <span className="badge badge--warning">未付</span>
+                    <>
+                      <span className="badge badge--warning">未付</span>
+                      {entry.expectedPayOn && <span className="muted"> 預計 {claimMonthDay(entry.expectedPayOn)} 匯款</span>}
+                    </>
                   )}
                 </p>
               </li>

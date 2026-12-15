@@ -166,6 +166,7 @@ describe('DepositsTab', () => {
       paidOn: '2026-12-01',
       photoIds: [],
       reimbursable: false,
+      expectedPayOn: '',
     })
     expect(onChanged).toHaveBeenCalled()
   })

@@ -78,11 +78,15 @@ describe('CaseCrewClaims', () => {
     expect(screen.getByLabelText('付給誰')).toHaveValue('阿明')
     expect(screen.getByLabelText('備註')).toHaveValue('全室配管第一期')
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '35,000' } })
+    fireEvent.change(screen.getByLabelText(/預計付款日/), { target: { value: '2026-01-01' } })
+    fireEvent.submit(screen.getByRole('form', { name: '記成支出' }))
+    expect(await screen.findByText('預計付款日不能早於支出日期')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/預計付款日/), { target: { value: '2999-12-31' } })
     fireEvent.click(screen.getByRole('button', { name: '確定記成支出' }))
 
     expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
     const record = calls.find((call) => call.url.endsWith('/crew-claims/4/record'))
-    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 35000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: false, paidOn: '' })
+    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 35000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: false, paidOn: '', expectedPayOn: '2999-12-31' })
   })
 
   it('records and marks a claim paid in one step', async () => {
@@ -104,7 +108,7 @@ describe('CaseCrewClaims', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定記成支出' }))
     expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
     const record = calls.find((call) => call.url.endsWith('/crew-claims/4/record'))
-    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 36000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: true, paidOn: '2026-12-01' })
+    expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 36000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: true, paidOn: '2026-12-01', expectedPayOn: '' })
   })
 
   it('needs a reason to return a claim', async () => {

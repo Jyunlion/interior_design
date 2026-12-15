@@ -15,6 +15,8 @@ const assignment: CrewAssignment = {
   doneNote: '',
   unfinished: [],
   reschedule: null,
+  agreedPay: null,
+  claimedPay: 0,
   photoIds: [],
   trade: '水電',
   crewName: '阿明',

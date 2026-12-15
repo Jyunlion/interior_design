@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
 import { claimStatusBadge, claimStatusLabel, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
+import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
@@ -59,6 +60,7 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
+  const overAgreed = claimOverAgreed(crew.pay, parseClaimAmount(amount))
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -92,6 +94,12 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
         <span>這次要請多少（NT$）</span>
         <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="例：36000" />
       </label>
+      {crew.pay && <p className="hint">{crewPayLine(crew.pay)}</p>}
+      {overAgreed && (
+        <p className="notice notice--warning" role="status">
+          {overAgreed}
+        </p>
+      )}
       <label className="field">
         <span>明細</span>
         <textarea
@@ -169,6 +177,7 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
       className="crew-claims"
     >
       <p className="hint">這次要請的金額和明細寫在這裡，可以附請款單照片。設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>
+      {crew.pay && <p className="notice">{crewPayLine(crew.pay)}</p>}
       {open ? (
         <ClaimForm token={token} crew={crew} onUpdated={onUpdated} onClose={() => setOpen(false)} />
       ) : (

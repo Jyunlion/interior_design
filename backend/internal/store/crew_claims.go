@@ -45,6 +45,8 @@ type CrewClaimRecordInput struct {
 	Note    string `json:"note"`
 	Paid    bool   `json:"paid"`
 	PaidOn  string `json:"paidOn"`
+
+	ExpectedPayOn string `json:"expectedPayOn"`
 }
 
 type CrewClaimReturnInput struct {
@@ -302,7 +304,7 @@ func (s *Store) RecordCrewClaim(ctx context.Context, id int64, input CrewClaimRe
 		payee = claim.Payee()
 	}
 	expenseInput, err := s.newExpenseInput(ExpenseInput{SpentOn: input.SpentOn, Payee: payee, Trade: strings.TrimSpace(claim.Trade), Amount: input.Amount, Note: note,
-		Paid: input.Paid, PaidOn: input.PaidOn})
+		Paid: input.Paid, PaidOn: input.PaidOn, ExpectedPayOn: input.ExpectedPayOn})
 	if err != nil {
 		return CrewClaim{}, Expense{}, err
 	}

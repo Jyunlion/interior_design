@@ -123,6 +123,19 @@ type shareCrew struct {
 	Requests    []shareCrewRequest           `json:"requests"`
 	Claims      []shareCrewClaim             `json:"claims"`
 	Statement   string                       `json:"statementLink,omitempty"`
+	Pay         *shareCrewPay                `json:"pay"`
+}
+
+type shareCrewPay struct {
+	Agreed  int64 `json:"agreed"`
+	Claimed int64 `json:"claimed"`
+}
+
+func crewPay(assignment store.CrewAssignment) *shareCrewPay {
+	if assignment.AgreedPay == nil {
+		return nil
+	}
+	return &shareCrewPay{Agreed: *assignment.AgreedPay, Claimed: assignment.ClaimedPay}
 }
 
 type shareContract struct {
@@ -365,7 +378,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
-		Requests: requests, Claims: claims, Statement: statement,
+		Requests: requests, Claims: claims, Statement: statement, Pay: crewPay(assignment),
 	}, nil
 }
 

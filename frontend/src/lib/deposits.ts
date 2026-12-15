@@ -39,5 +39,6 @@ export function depositExpenseDraft(d: Deposit): ExpenseInput {
     paidOn: d.refundedOn,
     photoIds: [],
     reimbursable: false,
+    expectedPayOn: '',
   }
 }

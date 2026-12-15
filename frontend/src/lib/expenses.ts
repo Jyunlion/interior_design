@@ -197,3 +197,7 @@ export function paymentNotice(batch: PaidBatch): string {
 export function validPaidOn(value: string, today = todayInTaipei()): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && value <= today
 }
+
+export function expectedPayOnError(value: string, spentOn: string): string {
+  return value && spentOn && value < spentOn ? '預計付款日不能早於支出日期' : ''
+}
