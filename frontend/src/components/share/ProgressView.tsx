@@ -13,6 +13,7 @@ import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
+import StageCard from './StageCard.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
 import CareGuideSection from './CareGuideSection.tsx'
@@ -38,6 +39,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
   }
   return (
     <section className="stack">
+      {progress.stage && <StageCard stage={progress.stage} />}
       <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
       <ClientTodos token={token} todos={progress.todos} onUpdated={onUpdated} />
       <ClientRequestSection

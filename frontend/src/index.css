@@ -3702,6 +3702,50 @@ html {
   padding: 0;
 }
 
+.stage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 4px solid var(--primary);
+}
+
+.stage-card--finished,
+.stage-card--accepted {
+  border-left-color: var(--ok);
+}
+
+.stage-card__headline {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.stage-card__progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stage-card__track {
+  flex: 1;
+  height: 8px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.stage-card__fill {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.stage-card__percent {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .cost-variance .report-table {
   background: var(--surface);
   border-radius: 14px;
