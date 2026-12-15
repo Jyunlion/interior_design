@@ -1,6 +1,7 @@
 import type { ChangeOrder, Expense, Payable, Quote, ReportAcceptedCase } from '../api/types.ts'
 import { formatMoney, lineAmount, todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
+import { siteStage } from './items.ts'
 import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
@@ -110,7 +111,7 @@ export function budgetByTrade(quotes: Quote[], changeOrders: ChangeOrder[], expe
       const used = spent.get(trade) ?? 0
       return { trade, budget, spent: used, remaining: budget - used, estimatedCost: costs.get(trade) ?? 0, missingCost: missing.get(trade) ?? 0 }
     })
-    .sort((a, b) => b.budget - a.budget || b.spent - a.spent || a.trade.localeCompare(b.trade))
+    .sort((a, b) => siteStage(a.trade) - siteStage(b.trade) || b.budget - a.budget || b.spent - a.spent || a.trade.localeCompare(b.trade))
 }
 
 export type PayeeDues = { payee: string; total: number; items: Payable[] }
@@ -212,10 +213,6 @@ export function duePayables(payables: Payable[], today: string): Payable[] {
 export function duePayableText(expectedPayOn: string, today: string): string {
   const late = daysBetween(expectedPayOn, today)
   return `預計 ${monthDay(expectedPayOn)}、${late > 0 ? `已過 ${late} 天` : '就是今天'}`
-}
-
-export function duePayablesReminder(due: Payable[]): string {
-  return `${due.length} 筆該付款了（合計 ${formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}）`
 }
 
 export type CostVarianceRow = { trade: string; estimatedCost: number; spent: number; difference: number; missingCost: number; over: boolean }
