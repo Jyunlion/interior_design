@@ -4,7 +4,7 @@ import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { missingTitles, todoTemplates, type TodoTemplate } from '../../lib/todoTemplates.ts'
-import { clientDoneLabel, dueLabel, dueState, type DueState } from '../../lib/todos.ts'
+import { ackLabel, clientDoneLabel, dueLabel, dueState, type DueState } from '../../lib/todos.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
 
@@ -21,6 +21,7 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
   const [showDone, setShowDone] = useState(false)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
+  const [ackingId, setAckingId] = useState<number | null>(null)
   const today = todayInTaipei()
 
   const startRequest = useLatestRequest()
@@ -83,7 +84,7 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
       {shown.length > 0 && (
         <ul className="todo-list">
           {shown.map((todo) => (
-            <li key={todo.id} className={`todo${todo.doneAt ? ' todo--done' : ''}`}>
+            <li key={todo.id} className={`todo${todo.doneAt ? ' todo--done' : ''}${ackingId === todo.id ? ' todo--acking' : ''}`}>
               <label className="checkbox todo__check">
                 <input type="checkbox" checked={Boolean(todo.doneAt)} onChange={(e) => run(() => api.setTodoDone(todo.id, e.target.checked))} />
                 <span className="todo__text">
@@ -100,6 +101,7 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
                       ))}
                     </span>
                   )}
+                  {todo.designerAckAt && <span className="todo__client">{ackLabel(todo)}</span>}
                 </span>
               </label>
               {!todo.doneAt && todo.dueOn && <span className={`todo__due ${dueClass[dueState(todo.dueOn, today)]}`}>{dueLabel(todo.dueOn, today)}</span>}
@@ -113,6 +115,11 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
                   {todo.forClient ? '收回' : '給業主'}
                 </button>
               )}
+              {todo.clientDoneBy && !todo.designerAckAt && ackingId !== todo.id && (
+                <button type="button" className="button button--secondary button--small" aria-label={`收到：${todo.title}`} onClick={() => setAckingId(todo.id)}>
+                  收到
+                </button>
+              )}
               <button
                 type="button"
                 className="button button--danger-text button--small"
@@ -121,6 +128,17 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
               >
                 刪除
               </button>
+              {ackingId === todo.id && (
+                <AckForm
+                  title={todo.title}
+                  onCancel={() => setAckingId(null)}
+                  onSubmit={async (note) => {
+                    if (await run(() => api.acknowledgeTodo(todo.id, { note }))) {
+                      setAckingId(null)
+                    }
+                  }}
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -144,6 +162,43 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
         </button>
       )}
     </section>
+  )
+}
+
+const maxAckNote = 100
+
+function AckForm({ title, onSubmit, onCancel }: { title: string; onSubmit: (note: string) => Promise<void>; onCancel: () => void }) {
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    await onSubmit(note.trim())
+    setBusy(false)
+  }
+
+  return (
+    <form className="todo__ack-form stack" onSubmit={handleSubmit}>
+      <input
+        autoFocus
+        className="input"
+        aria-label={`給業主的一句話（選填）：${title}`}
+        placeholder="例：B 款下週叫貨（選填）"
+        maxLength={maxAckNote}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <p className="muted">業主會在進度連結看到「設計師已收到」{note.trim() && '和這句話'}</p>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onCancel}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy}>
+          送出收到
+        </button>
+      </div>
+    </form>
   )
 }
 

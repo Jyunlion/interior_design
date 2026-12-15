@@ -36,6 +36,14 @@ function monthDay(iso: string): string {
   return `${Number(month)}/${Number(day)}`
 }
 
+export function ackLabel(todo: { designerAckAt: string | null; designerAckNote: string }): string {
+  if (!todo.designerAckAt) {
+    return ''
+  }
+  const label = `已回覆收到 ${monthDay(todo.designerAckAt)}`
+  return todo.designerAckNote ? `${label}：${todo.designerAckNote}` : label
+}
+
 export function clientDoneLabel(todo: { doneAt: string | null; clientDoneBy: string }): string {
   if (!todo.doneAt || !todo.clientDoneBy) {
     return ''

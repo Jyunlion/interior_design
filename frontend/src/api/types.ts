@@ -998,6 +998,8 @@ export type Todo = TodoInput & {
   clientDoneBy: string
   clientReply: string
   clientPhotoIds: number[]
+  designerAckAt: string | null
+  designerAckNote: string
 }
 
 export type AutoBackupHealth = 'ok' | 'stale' | 'failing'
@@ -1760,4 +1762,6 @@ export type ReportAcceptedCase = {
   expenseTotal: number
 }
 
-export type ClientDoneTask = { id: number; title: string; doneOn: string; photoIds: number[] }
+export type ClientDoneTask = { id: number; title: string; doneOn: string; photoIds: number[]; acked: boolean; ackNote: string }
+
+export type TodoAckInput = { note: string }
