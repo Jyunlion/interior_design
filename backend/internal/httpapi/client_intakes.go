@@ -106,16 +106,16 @@ func (a *api) getClientIntakePhoto(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	a.serveIntakePhoto(w, r, photo)
+	a.serveIntakePhoto(w, r, id, photo)
 }
 
-func (a *api) serveIntakePhoto(w http.ResponseWriter, r *http.Request, photo store.IntakePhoto) {
+func (a *api) serveIntakePhoto(w http.ResponseWriter, r *http.Request, id int64, photo store.IntakePhoto) {
 	reader, size, err := a.store.OpenIntakePhoto(r.Context(), photo)
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	writePhoto(w, reader, size, photo.ContentType)
+	writePhoto(w, reader, size, photo.ContentType, photoFileName(id, photo.ContentType))
 }
 
 func intakeLinkGone(w http.ResponseWriter) {
@@ -206,5 +206,5 @@ func (a *api) getShareIntakePhoto(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	a.serveIntakePhoto(w, r, photo)
+	a.serveIntakePhoto(w, r, id, photo)
 }

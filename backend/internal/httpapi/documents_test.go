@@ -14,6 +14,13 @@ import (
 
 func (tc *testClient) uploadDocument(caseID int64, fields map[string]string, contentType, body string, wantStatus int) store.CaseDocument {
 	tc.t.Helper()
+	var document store.CaseDocument
+	tc.send(tc.documentRequest(caseID, fields, contentType, body), wantStatus, &document)
+	return document
+}
+
+func (tc *testClient) documentRequest(caseID int64, fields map[string]string, contentType, body string) *http.Request {
+	tc.t.Helper()
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
 	for key, value := range fields {
@@ -33,9 +40,7 @@ func (tc *testClient) uploadDocument(caseID int64, fields map[string]string, con
 		tc.t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
-	var document store.CaseDocument
-	tc.send(request, wantStatus, &document)
-	return document
+	return request
 }
 
 func TestCaseDocumentsKeepVersionsAndShareLatest(t *testing.T) {
@@ -60,7 +65,7 @@ func TestCaseDocumentsKeepVersionsAndShareLatest(t *testing.T) {
 	if second.Version != 2 || second.GroupID != first.GroupID || second.Title != "平面配置圖" || second.Note != "主臥衣櫃改位置" {
 		t.Fatalf("second version: %+v", second)
 	}
-	internal := tc.uploadDocument(c.ID, map[string]string{"title": "廠商報價", "category": "other", "clientVisible": "false"}, "image/png", "\x89PNG", http.StatusCreated)
+	internal := tc.uploadDocument(c.ID, map[string]string{"title": "廠商報價", "category": "other", "clientVisible": "false"}, "image/png", "\x89PNG\r\n\x1a\n", http.StatusCreated)
 
 	var documents []store.CaseDocument
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/documents", c.ID), nil, http.StatusOK, &documents)

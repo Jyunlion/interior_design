@@ -57,8 +57,16 @@ func (a *api) importLine(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if r.ContentLength > maxLineImportBytes {
+		writeError(w, http.StatusBadRequest, "too_large", "聊天記錄超過 10 MB，請分段匯出或只貼需要的日期")
+		return
+	}
 	var request lineImportRequest
 	if !decodeJSONLimit(w, r, &request, maxLineImportBytes) {
+		return
+	}
+	if strings.ContainsRune(request.Text+request.ChatName, 0) {
+		writeError(w, http.StatusBadRequest, "encoding", "這份檔案的文字編碼讀不懂，請用 LINE「傳送聊天記錄」匯出的 .txt 再試一次")
 		return
 	}
 	chat, err := linechat.Parse(request.Text)
