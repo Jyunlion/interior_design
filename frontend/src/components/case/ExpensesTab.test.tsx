@@ -11,8 +11,13 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+const originalScrollIntoView = Element.prototype.scrollIntoView
+
 describe('ExpensesTab', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Element.prototype.scrollIntoView = originalScrollIntoView
+  })
 
   it('records an expense and shows the margin', async () => {
     let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-04', photoIds: [5], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }]
@@ -256,8 +261,16 @@ describe('ExpensesTab', () => {
         return Promise.resolve(jsonResponse([expense(1, '水電', 120000), expense(2, '木作', 80000), expense(3, '泥作', 50000)]))
       }),
     )
-    render(<ExpensesTab caseData={{ ...caseData, acceptedAt: null, archivedAt: '2026-12-12T00:00:00Z' } as Case} onChanged={() => undefined} />)
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=expenses#cost-variance']}>
+        <ExpensesTab caseData={{ ...caseData, acceptedAt: null, archivedAt: '2026-12-12T00:00:00Z' } as Case} onChanged={() => undefined} />
+      </MemoryRouter>,
+    )
     const table = await screen.findByRole('region', { name: '各工種預估成本對照' })
+    expect(scrollIntoView).toHaveBeenCalled()
+    expect(scrollIntoView.mock.contexts[0]).toBe(table)
     expect(screen.queryByRole('region', { name: '各工種預算' })).toBeNull()
     const rows = within(table).getAllByRole('row')
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -301,7 +314,11 @@ describe('ExpensesTab', () => {
     unmount()
 
     vi.stubGlobal('fetch', stub())
-    render(<ExpensesTab caseData={{ ...running, acceptedAt: '2026-12-10T00:00:00Z' }} onChanged={() => undefined} />)
+    render(
+      <MemoryRouter>
+        <ExpensesTab caseData={{ ...running, acceptedAt: '2026-12-10T00:00:00Z' }} onChanged={() => undefined} />
+      </MemoryRouter>,
+    )
     const accepted = await screen.findByLabelText('收支')
     expect((await within(accepted).findByText('實際毛利（80%）')).parentElement).toHaveClass('figure-list__total')
     expect(await within(accepted).findByText('預估毛利（50%）')).toBeTruthy()

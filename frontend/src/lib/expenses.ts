@@ -227,6 +227,12 @@ function varianceRow(trade: string, estimatedCost: number, spent: number, missin
   return { trade, estimatedCost, spent, difference, missingCost, over: missingCost === 0 && difference > 0 }
 }
 
+export const costVarianceAnchor = 'cost-variance'
+
+export function caseMarginPath(caseId: number, completed: boolean): string {
+  return `/cases/${caseId}?tab=expenses${completed ? `#${costVarianceAnchor}` : ''}`
+}
+
 export function costVariance(trades: TradeBudget[]): CostVariance {
   const rows = trades.map((t) => varianceRow(t.trade, t.estimatedCost, t.spent, t.missingCost))
   const sum = (pick: (row: CostVarianceRow) => number) => rows.reduce((total, row) => total + pick(row), 0)

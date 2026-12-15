@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { api, errorMessage } from '../api/client.ts'
+import { acceptedMarginsExportUrl, api, errorMessage } from '../api/client.ts'
 import type { MonthlyReport, ReportAcceptedCase, Studio } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -126,7 +126,7 @@ function AcceptedCaseCells({ totals, estimatedCost, expenseTotal }: { totals: Ac
   )
 }
 
-function AcceptedCases({ cases }: { cases: ReportAcceptedCase[] }) {
+function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedCase[] }) {
   const totals = acceptedCaseTotals(cases)
   return (
     <ReportSection title="本月驗收案件毛利" note="報價成本算的預估毛利，對照實際支出" empty={cases.length === 0 ? '本月沒有驗收的案件。' : undefined}>
@@ -165,6 +165,9 @@ function AcceptedCases({ cases }: { cases: ReportAcceptedCase[] }) {
         </tfoot>
       </table>
       {totals.uncostedCases > 0 && <p className="hint">有 {totals.uncostedCases} 個案件報價沒填成本，預估毛利不列合計。</p>}
+      <a className="button button--secondary button--small no-print" href={acceptedMarginsExportUrl(month)} download>
+        下載驗收案件毛利 CSV
+      </a>
     </ReportSection>
   )
 }
@@ -224,7 +227,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
         </table>
       </ReportSection>
 
-      <AcceptedCases cases={report.acceptedCases ?? []} />
+      <AcceptedCases month={report.month} cases={report.acceptedCases ?? []} />
 
       <ReportSection title="收款明細" empty={report.collections.length === 0 ? '本月沒有收款。' : undefined}>
         <table className="report-table">

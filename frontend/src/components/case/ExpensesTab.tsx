@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, budgetByTrade, caseMargins, costExpenses, costVariance, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type CostVarianceRow, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
+import { advanceTotals, budgetByTrade, caseMargins, costExpenses, costVariance, costVarianceAnchor, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type CostVarianceRow, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import CaseMarginRows from '../CaseMarginRows.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -13,6 +13,7 @@ import PaidOnField from '../PaidOnField.tsx'
 import PayeeMatchHint from '../PayeeMatchHint.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import { scrollBehavior } from '../../lib/reveal.ts'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: Pick<ExpenseInput, 'payee' | 'trade'> }
 
@@ -212,8 +213,17 @@ function VarianceCells({ row }: { row: CostVarianceRow }) {
 
 function TradeCostVariance({ trades }: { trades: TradeBudget[] }) {
   const { rows, total } = costVariance(trades)
+  const section = useRef<HTMLElement>(null)
+  const targeted = useLocation().hash === `#${costVarianceAnchor}`
+
+  useEffect(() => {
+    if (targeted) {
+      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    }
+  }, [targeted])
+
   return (
-    <section className="stack cost-variance" aria-label="各工種預估成本對照">
+    <section ref={section} id={costVarianceAnchor} className="stack cost-variance" aria-label="各工種預估成本對照">
       <h2 className="section-title">
         各工種預估成本對照 <span className="muted">已完工：報價成本對照實際支出</span>
       </h2>
