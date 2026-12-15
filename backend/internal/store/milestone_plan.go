@@ -123,6 +123,14 @@ func (s *Store) changeOrderBilling(ctx context.Context, order ChangeOrder) (*Cha
 	if order.Status == ChangeOrderApproved {
 		return mergedBilling(ctx, s.db, order.ID, milestones)
 	}
+	return pendingBilling(milestones, order.Total, newPeriodName(order.Number, order.Title)), nil
+}
+
+func newPeriodName(number int64, title string) string {
+	return fmt.Sprintf("追加 #%d %s", number, title)
+}
+
+func pendingBilling(milestones []numberedMilestone, total int64, newPeriod string) *ChangeOrderBilling {
 	var open []numberedMilestone
 	for _, milestone := range milestones {
 		if milestone.open {
@@ -130,16 +138,16 @@ func (s *Store) changeOrderBilling(ctx context.Context, order ChangeOrder) (*Cha
 		}
 	}
 	billing := &ChangeOrderBilling{Periods: []ChangeOrderBillingPeriod{}}
-	if order.Total > 0 {
+	if total > 0 {
 		if len(open) == 0 {
 			billing.NewPeriod = true
-			billing.Periods = append(billing.Periods, ChangeOrderBillingPeriod{Number: len(milestones) + 1, Name: fmt.Sprintf("追加 #%d %s", order.Number, order.Title)})
-			return billing, nil
+			billing.Periods = append(billing.Periods, ChangeOrderBillingPeriod{Number: len(milestones) + 1, Name: newPeriod})
+			return billing
 		}
 		billing.Periods = append(billing.Periods, ChangeOrderBillingPeriod{Number: open[0].number, Name: open[0].name})
-		return billing, nil
+		return billing
 	}
-	remaining := -order.Total
+	remaining := -total
 	for i := len(open) - 1; i >= 0 && remaining > 0; i-- {
 		if open[i].amount == 0 {
 			continue
@@ -147,7 +155,35 @@ func (s *Store) changeOrderBilling(ctx context.Context, order ChangeOrder) (*Cha
 		billing.Periods = append(billing.Periods, ChangeOrderBillingPeriod{Number: open[i].number, Name: open[i].name})
 		remaining -= min(open[i].amount, remaining)
 	}
-	return billing, nil
+	return billing
+}
+
+type ChangeOrderBillingPreview struct {
+	Billing *ChangeOrderBilling `json:"billing"`
+}
+
+func (s *Store) PreviewChangeOrderBilling(ctx context.Context, caseID, changeOrderID, amount int64, title string) (ChangeOrderBillingPreview, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return ChangeOrderBillingPreview{}, err
+	}
+	if amount == 0 {
+		return ChangeOrderBillingPreview{}, nil
+	}
+	var number int64
+	var err error
+	if changeOrderID > 0 {
+		err = s.db.QueryRowContext(ctx, `SELECT number FROM change_orders WHERE id = ? AND case_id = ?`, changeOrderID, caseID).Scan(&number)
+	} else {
+		err = s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(number), 0) + 1 FROM change_orders WHERE case_id = ?`, caseID).Scan(&number)
+	}
+	if err != nil {
+		return ChangeOrderBillingPreview{}, fmt.Errorf("change order number: %w", notFoundIfNoRows(err))
+	}
+	milestones, err := numberedMilestones(ctx, s.db, caseID)
+	if err != nil || len(milestones) == 0 {
+		return ChangeOrderBillingPreview{}, err
+	}
+	return ChangeOrderBillingPreview{Billing: pendingBilling(milestones, amount, newPeriodName(number, title))}, nil
 }
 
 func numberedMilestones(ctx context.Context, db queryer, caseID int64) ([]numberedMilestone, error) {

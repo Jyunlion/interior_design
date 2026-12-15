@@ -107,3 +107,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-pay-quick-edit](2026-12-15-crew-pay-quick-edit.md) | 首頁明天師傅「還沒講好工錢」可點，就地填議定工錢（帶入同工種上次工錢），只改工錢的 `PUT /api/schedule/{id}/agreed-pay` | 自主開發 #263 |
 | [home-remind-filter](2026-12-15-home-remind-filter.md) | 首頁快速篩選「該提醒業主（N）」只看有文件該提醒的案件；只有一份時卡片「LINE 提醒業主」→「準備好了，傳 LINE 提醒業主」直接開 LINE 並記錄 | 自主開發 #262 |
 | [client-pages-polish](2026-12-15-client-pages-polish.md) | 需求調查坪數、預算接受「28坪」「120萬」「1,200,000」且錯誤一次列在欄位旁；「有問題或想調整」；變更單簽認後顯示新完工日；同裝置跨連結記住業主姓名；報價確認後「接下來」卡；回報匯款後款項區說法一致；標題不重複地址、日誌日期統一 | 自主開發 #259 |
+| [change-order-period-preview](2026-12-15-change-order-period-preview.md) | 編輯變更單草稿時依目前淨額即時顯示「同意後會併入第 N 期／從哪幾期扣除」，規則只在後端一份，前端查 `GET /api/cases/{id}/change-order-billing-preview` | 自主開發 #266 |

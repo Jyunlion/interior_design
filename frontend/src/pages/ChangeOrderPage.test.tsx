@@ -58,6 +58,25 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByText(/還沒儲存的變更單/)).toBeTruthy()
   })
 
+  it('previews which billing period the draft total lands in', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/change-order-billing-preview')) {
+        return respond({ billing: { merged: false, periods: [{ number: 2, name: '第 2 期' }] } })
+      }
+      return respond(url.endsWith('/client-requests') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '12000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+
+    expect(await screen.findByText('同意後這筆追加會併入第 2 期請款')).toBeTruthy()
+    const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
+    expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=12000')
+    expect(previewUrl).not.toContain('changeOrderId')
+  })
+
   it('clears the draft once the change order is created', async () => {
     vi.stubGlobal(
       'fetch',
