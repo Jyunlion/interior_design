@@ -3770,3 +3770,9 @@ html {
   color: var(--ok);
   font-weight: 600;
 }
+
+.case-head__stage {
+  padding-left: 8px;
+  border-left: 3px solid var(--primary);
+  font-weight: 600;
+}

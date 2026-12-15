@@ -42,3 +42,19 @@ export function stageNextLine(stage: ProgressStage): string {
 export function stagePercentLine(stage: ProgressStage): string {
   return stage.phase === 'working' ? `約完成 ${stage.percent}%` : ''
 }
+
+function shortCurrent(current: ProgressStageItem[]): string {
+  return current.length === 0 ? '目前：今天沒有工班進場' : `目前：${current.map((item) => item.trade).join('、')}進行中`
+}
+
+export function stageSummaryLine(stage: ProgressStage): string {
+  if (stage.phase !== 'working') {
+    return stageHeadline(stage)
+  }
+  const parts = [shortCurrent(stage.current)]
+  if (stage.next.length > 0) {
+    parts.push(`下一步：${stage.next.map((item) => item.trade).join('、')} ${monthDay(stage.next[0].startsOn)}`)
+  }
+  parts.push(`約 ${stage.percent}%`)
+  return parts.join('・')
+}

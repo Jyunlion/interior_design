@@ -117,3 +117,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [trade-cost-variance](2026-12-15-trade-cost-variance.md) | 完工案件支出分頁改成各工種「預估成本／實際支出／差額」表（超支標紅、含合計）；月報新增「本月驗收案件毛利」：預估毛利 vs 實際毛利與合計 | 自主開發 #270 |
 | [flaky-unit-tests](2026-12-15-flaky-unit-tests.md) | 負載高時偶發失敗的前端測試：資料載入後才由 effect 捲動的斷言改用 `waitFor` 等 effect 跑完 | 自主開發 #269 |
 | [client-task-photos](2026-12-15-client-task-photos.md) | 業主「我完成了」可附 1～3 張照片（沿用進度連結上傳），設計師在待辦與動態看到；完成後在「待您處理」顯示「已完成 M/D」3 天 | 自主開發 #273 |
+| [designer-stage-line](2026-12-15-designer-stage-line.md) | 設計師案件頁頂部顯示與業主相同的一行工程階段（目前、下一步、約幾成），「本週進度一鍵整理成 LINE」也帶這一行；沿用 `progressStage`，列表不計算 | 自主開發 #276 |
