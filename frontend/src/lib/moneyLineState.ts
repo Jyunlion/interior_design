@@ -117,9 +117,45 @@ function baseLineState(line: ShareMoneyLine, today: string): LineState {
   }
 }
 
-export function installmentShares(lines: Pick<ShareMoneyLine, 'amount'>[]): string[] {
-  const total = lines.reduce((sum, line) => sum + line.amount, 0)
-  return lines.map((line) => (total > 0 ? `${Math.round((line.amount * 100) / total)}%` : ''))
+export type AgreedLine = { amount: number; changes: number[] }
+
+export function agreedLine(line: Pick<ShareMoneyLine, 'amount' | 'changeOrders'>): AgreedLine {
+  return { amount: line.amount, changes: (line.changeOrders ?? []).map((change) => change.amount) }
+}
+
+function agreedAmount(line: AgreedLine): number {
+  return line.amount - line.changes.reduce((sum, change) => sum + change, 0)
+}
+
+export function agreedShares(lines: AgreedLine[]): string[] {
+  const total = lines.reduce((sum, line) => sum + agreedAmount(line), 0)
+  return lines.map((line) => {
+    const agreed = agreedAmount(line)
+    return total > 0 && agreed > 0 ? `${Math.round((agreed * 100) / total)}%` : ''
+  })
+}
+
+function changeParts(changes: number[]): string {
+  const added = changes.filter((change) => change > 0).reduce((sum, change) => sum + change, 0)
+  const reduced = changes.filter((change) => change < 0).reduce((sum, change) => sum - change, 0)
+  return [added > 0 ? `追加 ${formatMoney(added)}` : '', reduced > 0 ? `減少 ${formatMoney(reduced)}` : ''].filter(Boolean).join('－')
+}
+
+export function agreedBreakdown(line: AgreedLine, share: string): string {
+  const changes = changeParts(line.changes)
+  if (!changes) {
+    return share
+  }
+  if (!share) {
+    return `變更單${changes}`
+  }
+  const added = line.changes.some((change) => change > 0)
+  return `${share}：${formatMoney(agreedAmount(line))}${added ? '＋' : '－'}${changes}`
+}
+
+export function agreedBreakdowns(lines: AgreedLine[]): string[] {
+  const shares = agreedShares(lines)
+  return lines.map((line, index) => agreedBreakdown(line, shares[index]))
 }
 
 export function installmentSummary(plan: ShareInstallments): string {

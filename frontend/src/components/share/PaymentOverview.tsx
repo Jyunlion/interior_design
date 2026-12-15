@@ -1,6 +1,6 @@
 import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { fullDate, fullyReported, lineState, monthDay, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
+import { agreedBreakdowns, agreedLine, fullDate, fullyReported, lineState, monthDay, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
 import { changeOrderNotes, dismissedReportBrief, transferPendingText } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
 
@@ -12,7 +12,7 @@ function linkHint(line: ShareMoneyLine): string {
   return line.status === 'paid' ? '查看收據' : '查看請款單與匯款資訊'
 }
 
-function LineBody({ line, today }: { line: ShareMoneyLine; today: string }) {
+function LineBody({ line, today, share }: { line: ShareMoneyLine; today: string; share?: string }) {
   const state = lineState(line, today)
   return (
     <>
@@ -22,6 +22,7 @@ function LineBody({ line, today }: { line: ShareMoneyLine; today: string }) {
           <span className={`badge badge--${state.badge}`}>{state.label}</span>
           {state.detail && <span className={line.status === 'overdue' && !line.transferReported ? 'text-danger' : 'muted'}>{state.detail}</span>}
         </span>
+        {share && <span className="muted">{share}</span>}
         {changeOrderNotes(line.changeOrders).map((note) => (
           <span key={note} className="muted">
             {note}
@@ -41,18 +42,18 @@ function LineBody({ line, today }: { line: ShareMoneyLine; today: string }) {
   )
 }
 
-function MoneyLines({ lines, today }: { lines: ShareMoneyLine[]; today: string }) {
+function MoneyLines({ lines, today, shares }: { lines: ShareMoneyLine[]; today: string; shares?: string[] }) {
   return (
     <ul className="group">
       {lines.map((line, index) => (
         <li key={`${line.name}-${index}`}>
           {line.token ? (
             <a className="group__link" href={`/s/${line.token}`}>
-              <LineBody line={line} today={today} />
+              <LineBody line={line} today={today} share={shares?.[index]} />
             </a>
           ) : (
             <div className="group__link">
-              <LineBody line={line} today={today} />
+              <LineBody line={line} today={today} share={shares?.[index]} />
             </div>
           )}
         </li>
@@ -168,7 +169,7 @@ function Construction({ money, today }: { money: ShareMoney; today: string }) {
           保留款 <Money amount={money.retentionHeld} /> 保固期滿後才需支付，未計入尚未付。
         </p>
       )}
-      {section.lines.length > 0 && <MoneyLines lines={section.lines} today={today} />}
+      {section.lines.length > 0 && <MoneyLines lines={section.lines} today={today} shares={agreedBreakdowns(section.lines.map(agreedLine))} />}
     </section>
   )
 }
