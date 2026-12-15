@@ -11,10 +11,15 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function save() {
+  async function save(invoiceNotNeeded: boolean) {
     setBusy(true)
     try {
-      await api.updatePaymentRecord(payment.paymentId, { method: payment.method, accountLast5: payment.accountLast5, receiptNo: receiptNo.trim() })
+      await api.updatePaymentRecord(payment.paymentId, {
+        method: payment.method,
+        accountLast5: payment.accountLast5,
+        receiptNo: invoiceNotNeeded ? '' : receiptNo.trim(),
+        invoiceNotNeeded,
+      })
       onFilled()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -42,7 +47,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
         className="uninvoiced-fill"
         onSubmit={(event) => {
           event.preventDefault()
-          void save()
+          void save(false)
         }}
       >
         <input
@@ -58,6 +63,15 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
         />
         <button type="submit" className="button button--secondary button--small" disabled={busy || !receiptNo.trim()}>
           儲存
+        </button>
+        <button
+          type="button"
+          className="button button--quiet button--small"
+          aria-label={`${payment.caseName}・${payment.name} 不用開發票`}
+          disabled={busy}
+          onClick={() => void save(true)}
+        >
+          不用開
         </button>
       </form>
       <ErrorText message={error} />
