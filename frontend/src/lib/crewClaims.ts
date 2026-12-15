@@ -1,4 +1,4 @@
-import type { CrewClaim, ShareCrewClaimStatus } from '../api/types.ts'
+import type { CrewClaim, CrewContactClaim, ShareCrewClaimStatus } from '../api/types.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 
@@ -62,4 +62,30 @@ export function crewClaimReply(
 export function claimMonthDay(date: string): string {
   const [, month, day] = date.split('-')
   return `${Number(month)}/${Number(day)}`
+}
+
+export function statementClaimStatus(claim: { status: ShareCrewClaimStatus; resubmitted: boolean }): { label: string; badge: string } {
+  if (claim.status === 'returned' && claim.resubmitted) {
+    return { label: '已重送', badge: 'sent' }
+  }
+  return { label: claimStatusLabel(claim.status), badge: claimStatusBadge(claim.status) }
+}
+
+type BatchClaim = Pick<CrewContactClaim, 'caseName' | 'trade' | 'amount' | 'description'>
+
+export function crewClaimsTotal(claims: Pick<CrewContactClaim, 'amount'>[]): number {
+  return claims.reduce((sum, claim) => sum + claim.amount, 0)
+}
+
+export function crewClaimsBatchReply(name: string, claims: BatchClaim[], paid: { paidOn: string } | null, hasLink: boolean): string {
+  const done = paid ? `我核對好也付款了（${claimMonthDay(paid.paidOn)} 匯出）` : '我核對好也記帳了'
+  const lines = claims.map(
+    (claim) => `・${[claim.caseName, claim.trade.trim(), formatMoney(claim.amount), claim.description].filter(Boolean).join(' ')}`,
+  )
+  const after = paid ? '對帳單會顯示「已付」' : '付款後對帳單會顯示「已付」'
+  return [
+    `${crewGreeting(name, '師傅您好')}，您請款的 ${claims.length} 筆${done}：`,
+    ...lines,
+    `合計 ${formatMoney(crewClaimsTotal(claims))}，${after}。${hasLink ? '對帳單：' : '謝謝！'}`,
+  ].join('\n')
 }

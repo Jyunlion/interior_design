@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { CrewContactDetail, CrewContactInput } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import { CrewClaimActions } from '../components/case/CaseCrewClaims.tsx'
+import CrewClaimsBatchRecord from '../components/CrewClaimsBatchRecord.tsx'
 import CopyLineId from '../components/CopyLineId.tsx'
 import CrewAliasSuggestions from '../components/CrewAliasSuggestions.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
@@ -198,6 +199,13 @@ function CrewContactPage() {
             </span>
           </h2>
           <p className="hint">師傅從各案進場連結送來的請款，待核對的可以直接記成支出或退回。</p>
+          <CrewClaimsBatchRecord
+            contactId={id}
+            name={detail.contact.name}
+            claims={detail.claims}
+            statementToken={detail.statementToken}
+            onChanged={load}
+          />
           <ul className="group">
             {detail.claims.map((claim) => (
               <li key={claim.id}>

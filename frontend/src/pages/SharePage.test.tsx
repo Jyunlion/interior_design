@@ -336,8 +336,9 @@ describe('SharePage', () => {
           },
         ],
         claims: [
-          { caseName: '王宅', claimedOn: '2026-12-10', amount: 5000, description: '追加插座', status: 'pending', returnReason: '' },
-          { caseName: '林宅', claimedOn: '2026-12-01', amount: 800, description: '材料代墊', status: 'returned', returnReason: '已含在第一期' },
+          { caseName: '王宅', claimedOn: '2026-12-10', amount: 5000, description: '追加插座', status: 'pending', returnReason: '', resubmitted: false },
+          { caseName: '林宅', claimedOn: '2026-12-01', amount: 800, description: '材料代墊', status: 'returned', returnReason: '已含在第一期', resubmitted: false },
+          { caseName: '林宅', claimedOn: '2026-11-28', amount: 3600, description: '配管第一期', status: 'returned', returnReason: '請扣掉材料', resubmitted: true },
         ],
       },
       latestReply: null,
@@ -360,6 +361,9 @@ describe('SharePage', () => {
     expect(within(claims).getByText('待核對')).toBeInTheDocument()
     expect(within(claims).getByText('請款 12/10')).toBeInTheDocument()
     expect(within(claims).getByText('退回原因：已含在第一期')).toBeInTheDocument()
+    expect(within(claims).getAllByText('退回')).toHaveLength(1)
+    expect(within(claims).getByText('已重送')).toBeInTheDocument()
+    expect(within(claims).getByText('原本退回：請扣掉材料。您已修改後重送，見上方待核對。')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '02-1234-5678' })).toHaveAttribute('href', 'tel:0212345678')
   })
 

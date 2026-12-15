@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CrewStatementClaim, CrewStatementEntry, CrewStatementShare } from '../../api/types.ts'
-import { claimMonthDay, claimStatusBadge, claimStatusLabel } from '../../lib/crewClaims.ts'
+import { claimMonthDay, statementClaimStatus } from '../../lib/crewClaims.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import Money from '../Money.tsx'
@@ -20,24 +20,32 @@ function OpenClaims({ claims }: { claims: CrewStatementClaim[] }) {
       <h2 className="section-title">
         您送出的請款 {pending > 0 && <span className="muted">{pending} 筆核對中</span>}
       </h2>
-      <p className="hint">設計師核對後會記進下面的款項；退回的請看原因，修正後再從進場連結送出。</p>
+      <p className="hint">設計師核對後會記進下面的款項；退回的請看原因，在進場連結按「修改後重送」。</p>
       <ul className="group">
-        {claims.map((claim, index) => (
-          <li key={index} className="group__item">
-            <div className="row">
-              <span className="group__main">
-                <span className="group__title">{claim.caseName}</span>
-                <span className="muted">請款 {claimMonthDay(claim.claimedOn)}</span>
-              </span>
-              <Money amount={claim.amount} />
-            </div>
-            <span className="pre-wrap">{claim.description}</span>
-            <p>
-              <StatusBadge status={claimStatusBadge(claim.status)} label={claimStatusLabel(claim.status)} />
-            </p>
-            {claim.status === 'returned' && claim.returnReason && <p className="notice notice--warning pre-wrap">退回原因：{claim.returnReason}</p>}
-          </li>
-        ))}
+        {claims.map((claim, index) => {
+          const status = statementClaimStatus(claim)
+          return (
+            <li key={index} className="group__item">
+              <div className="row">
+                <span className="group__main">
+                  <span className="group__title">{claim.caseName}</span>
+                  <span className="muted">請款 {claimMonthDay(claim.claimedOn)}</span>
+                </span>
+                <Money amount={claim.amount} />
+              </div>
+              <span className="pre-wrap">{claim.description}</span>
+              <p>
+                <StatusBadge status={status.badge} label={status.label} />
+              </p>
+              {claim.status === 'returned' && claim.resubmitted && (
+                <p className="muted pre-wrap">原本退回：{claim.returnReason}。您已修改後重送，見上方待核對。</p>
+              )}
+              {claim.status === 'returned' && !claim.resubmitted && claim.returnReason && (
+                <p className="notice notice--warning pre-wrap">退回原因：{claim.returnReason}</p>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

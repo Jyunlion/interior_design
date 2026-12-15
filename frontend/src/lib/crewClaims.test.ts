@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { claimMonthDay, claimPayee, crewClaimReply, claimStatusLabel, designerClaimStatus, parseClaimAmount, pendingClaimCount } from './crewClaims.ts'
+import {
+  claimMonthDay,
+  claimPayee,
+  crewClaimReply,
+  crewClaimsBatchReply,
+  claimStatusLabel,
+  designerClaimStatus,
+  parseClaimAmount,
+  pendingClaimCount,
+  statementClaimStatus,
+} from './crewClaims.ts'
 
 describe('crew claims', () => {
   it('accepts only positive whole NT$ amounts within the limit', () => {
@@ -38,5 +48,24 @@ describe('crew claims', () => {
   it('shortens a claim date to month/day', () => {
     expect(claimMonthDay('2026-12-10')).toBe('12/10')
     expect(claimMonthDay('2027-01-05')).toBe('1/5')
+  })
+
+  it('labels a resubmitted returned claim on the statement', () => {
+    expect(statementClaimStatus({ status: 'returned', resubmitted: true })).toEqual({ label: '已重送', badge: 'sent' })
+    expect(statementClaimStatus({ status: 'returned', resubmitted: false })).toEqual({ label: '退回', badge: 'rejected' })
+    expect(statementClaimStatus({ status: 'pending', resubmitted: false })).toEqual({ label: '待核對', badge: 'open' })
+  })
+
+  it('writes one LINE note for claims recorded together', () => {
+    const claims = [
+      { caseName: '林宅', trade: '水電', amount: 36000, description: '配管第一期' },
+      { caseName: '王宅', trade: '', amount: 5000, description: '追加插座' },
+    ]
+    expect(crewClaimsBatchReply('阿明', claims, null, true)).toBe(
+      '阿明師傅您好，您請款的 2 筆我核對好也記帳了：\n・林宅 水電 NT$ 36,000 配管第一期\n・王宅 NT$ 5,000 追加插座\n合計 NT$ 41,000，付款後對帳單會顯示「已付」。對帳單：',
+    )
+    expect(crewClaimsBatchReply('阿明', claims, { paidOn: '2026-12-15' }, false)).toBe(
+      '阿明師傅您好，您請款的 2 筆我核對好也付款了（12/15 匯出）：\n・林宅 水電 NT$ 36,000 配管第一期\n・王宅 NT$ 5,000 追加插座\n合計 NT$ 41,000，對帳單會顯示「已付」。謝謝！',
+    )
   })
 })
