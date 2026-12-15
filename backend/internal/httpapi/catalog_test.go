@@ -40,3 +40,50 @@ func TestDesignerEditsCatalog(t *testing.T) {
 		t.Fatalf("search = %+v", found)
 	}
 }
+
+func TestStarterCatalogFillsOnlyMissingItems(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "木作", Name: "平釘天花板", Unit: "坪", UnitPrice: 3800}, http.StatusCreated, nil)
+
+	var first store.StarterCatalogResult
+	tc.do(http.MethodPost, "/api/catalog/starter", nil, http.StatusOK, &first)
+	if first.Added < 30 || first.Added > 50 {
+		t.Fatalf("added = %d, want 30–50 starter items", first.Added)
+	}
+
+	var items []store.CatalogItem
+	tc.do(http.MethodGet, "/api/catalog?q=", nil, http.StatusOK, &items)
+	if len(items) != first.Added+1 {
+		t.Fatalf("catalog has %d items, want %d", len(items), first.Added+1)
+	}
+	trades := map[string]bool{}
+	for _, item := range items {
+		trades[item.Trade] = true
+		if item.Name == "平釘天花板" && item.UnitPrice != 3800 {
+			t.Fatalf("existing item price overwritten: %+v", item)
+		}
+		if item.Name != "平釘天花板" && item.UnitPrice != 0 {
+			t.Fatalf("starter item has a price: %+v", item)
+		}
+		if item.Unit == "" || item.Trade == "" {
+			t.Fatalf("starter item missing trade or unit: %+v", item)
+		}
+	}
+	for _, trade := range []string{"拆除", "保護", "水電", "泥作", "防水", "木作", "油漆", "系統櫃", "燈具", "清潔"} {
+		if !trades[trade] {
+			t.Fatalf("starter catalog lacks trade %s", trade)
+		}
+	}
+	if items[1].Trade != "拆除" {
+		t.Fatalf("starter items should list in site order, second item = %+v", items[1])
+	}
+
+	var again store.StarterCatalogResult
+	tc.do(http.MethodPost, "/api/catalog/starter", nil, http.StatusOK, &again)
+	if again.Added != 0 {
+		t.Fatalf("second run added %d, want 0", again.Added)
+	}
+	tc.anonymous().do(http.MethodPost, "/api/catalog/starter", nil, http.StatusUnauthorized, nil)
+}

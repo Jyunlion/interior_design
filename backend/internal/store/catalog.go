@@ -44,7 +44,7 @@ func (s *Store) ListCatalog(ctx context.Context, query string) ([]CatalogItem, e
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, trade, name, unit, unit_price, brand_model, use_count, updated_at, unit_cost FROM catalog_items
 		 WHERE trade ILIKE ? OR name ILIKE ? OR brand_model ILIKE ?
-		 ORDER BY use_count DESC, updated_at DESC LIMIT 200`, pattern, pattern, pattern)
+		 ORDER BY use_count DESC, updated_at DESC, id LIMIT 200`, pattern, pattern, pattern)
 	if err != nil {
 		return nil, fmt.Errorf("list catalog: %w", err)
 	}

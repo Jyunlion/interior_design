@@ -75,6 +75,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases/{id}/unarchive":          a.unarchiveCase,
 		"GET /api/catalog":                        a.listCatalog,
 		"POST /api/catalog":                       a.createCatalogItem,
+		"POST /api/catalog/starter":               a.addStarterCatalog,
 		"PUT /api/catalog/{id}":                   a.updateCatalogItem,
 		"DELETE /api/catalog/{id}":                a.deleteCatalogItem,
 		"GET /api/cases/{id}/quotes":              a.listQuotes,
@@ -257,6 +258,11 @@ func (a *api) createCatalogItem(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := a.store.CreateCatalogItem(r.Context(), input)
 	respond(w, http.StatusCreated, item, err)
+}
+
+func (a *api) addStarterCatalog(w http.ResponseWriter, r *http.Request) {
+	result, err := a.store.AddStarterCatalog(r.Context())
+	respond(w, http.StatusOK, result, err)
 }
 
 func (a *api) updateCatalogItem(w http.ResponseWriter, r *http.Request) {

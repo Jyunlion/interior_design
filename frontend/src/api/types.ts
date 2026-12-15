@@ -1643,3 +1643,7 @@ export type CrewContactClaim = {
   returnReason: string
   createdAt: string
 }
+
+export type StarterCatalogResult = {
+  added: number
+}

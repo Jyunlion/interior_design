@@ -75,6 +75,29 @@ describe('groupByTrade', () => {
     expect(isOrderedByTrade(orderByTrade(items))).toBe(true)
   })
 
+  it('orders trades by site construction order, matching trade keywords', () => {
+    const trades = ['清潔', '系統櫃', '油漆工程', '水電工程', '木作', '防水', '泥作', '保護', '拆除工程', '燈具', '電器']
+    const items = trades.map((trade, n) => ({ trade, n }))
+    expect(orderByTrade(items).map((i) => i.trade)).toEqual(['拆除工程', '保護', '水電工程', '泥作', '防水', '木作', '油漆工程', '系統櫃', '燈具', '電器', '清潔'])
+    expect(isOrderedByTrade([{ trade: '水電' }, { trade: '拆除' }])).toBe(false)
+  })
+
+  it('puts unknown trades before 清潔 in their first-appearance order', () => {
+    const items = [{ trade: '清潔' }, { trade: '窗簾' }, { trade: '木作' }, { trade: '' }, { trade: '冷氣' }, { trade: '拆除' }]
+    expect(orderByTrade(items).map((i) => i.trade)).toEqual(['拆除', '木作', '窗簾', '', '冷氣', '清潔'])
+  })
+
+  it('numbers sections in site order once items are ordered', () => {
+    const line = (trade: string) => ({ trade, amount: 1 })
+    const groups = groupByTrade(orderByTrade([line('水電'), line('拆除'), line('水電')]))
+    expect(groups.map((g, i) => `${sectionNumber(i)}、${tradeHeading(g.trade)}`)).toEqual(['一、拆除工程', '二、水電工程'])
+  })
+
+  it('leaves the price blank for unpriced catalog items', () => {
+    const starter = { id: 2, trade: '拆除', name: '地坪磁磚打除', unit: '坪', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 }
+    expect(fromCatalog(starter).unitPrice).toBe('')
+  })
+
   it('starts per-ping catalog items at the case area', () => {
     const catalogItem = { id: 1, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', unitCost: 0, useCount: 1 }
     expect(fromCatalog(catalogItem, 32.5).quantity).toBe('32.5')
