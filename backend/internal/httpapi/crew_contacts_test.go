@@ -145,3 +145,35 @@ func TestCrewContactsImportFromSchedule(t *testing.T) {
 		t.Fatalf("second import = %+v", result)
 	}
 }
+
+func TestCrewContactListsAnAssignmentOnceWhenNameAliasAndPhoneAllMatch(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	home := tc.newCase("王宅")
+	var ming store.CrewContact
+	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "阿明", Trades: []string{"水電"}, Phone: "0912-345-678"}, http.StatusCreated, &ming)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/aliases", ming.ID), store.CrewAliasInput{Alias: "明哥"}, http.StatusOK, &ming)
+	for _, input := range []store.CrewAssignmentInput{
+		{Trade: "水電", CrewName: "阿明", CrewPhone: "0912345678", StartsOn: "2026-11-01"},
+		{Trade: "冷氣", CrewName: "明哥", CrewPhone: "0912 345 678", StartsOn: "2026-11-05"},
+		{Trade: "木作", CrewName: "小林", CrewPhone: "0912-345-678", StartsOn: "2026-11-09"},
+	} {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", home), input, http.StatusCreated, nil)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/expenses", home),
+		store.ExpenseInput{SpentOn: "2026-11-02", Payee: "明哥", Trade: "冷氣", Amount: 9000, Paid: true}, http.StatusCreated, nil)
+
+	var detail store.CrewContactDetail
+	tc.do(http.MethodGet, fmt.Sprintf("/api/crew-contacts/%d", ming.ID), nil, http.StatusOK, &detail)
+	if len(detail.Assignments) != 3 || detail.Assignments[0].Trade != "木作" || detail.Assignments[2].Trade != "水電" {
+		t.Fatalf("assignments = %+v", detail.Assignments)
+	}
+	if detail.PaidTotal != 9000 || len(detail.Payments) != 1 {
+		t.Fatalf("payments = %+v", detail)
+	}
+	var contacts []store.CrewContact
+	tc.do(http.MethodGet, "/api/crew-contacts", nil, http.StatusOK, &contacts)
+	if len(contacts) != 1 || contacts[0].CaseCount != 1 || contacts[0].LastWorkedOn != "2026-11-09" {
+		t.Fatalf("contacts = %+v", contacts)
+	}
+}

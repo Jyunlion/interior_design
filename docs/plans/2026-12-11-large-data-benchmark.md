@@ -15,7 +15,7 @@ go run ./cmd/seedbig -database-url "postgres://postgres@localhost:5432/wt178_big
 go run ./cmd/seedbig -database-url ... -measure -trace '/api/cases/{case}/export'
 ```
 
-- `-seed`：只接受空資料庫，用 SQL `generate_series` 一次塞入（約 1 秒）：200 案（150 已封存）、每案 3 版報價 × 30 項、5 張變更單、6 期請款與收款、50 篇施工日誌（共 1 萬篇、2 萬筆照片資料列，沒有實際檔案）、10 筆排程、30 筆支出、5 筆待辦、5 筆缺失、5 筆選材、20 則 LINE 訊息、各種分享連結。
+- `-seed`：只接受空資料庫，用 SQL `generate_series` 一次塞入（約 1 秒）：200 案（150 已封存）、每案 3 版報價 × 30 項、5 張變更單、6 期請款與收款、50 篇施工日誌（共 1 萬篇、2 萬筆照片資料列，沒有實際檔案）、10 筆排程、30 筆支出、5 筆待辦、5 筆缺失、5 筆選材、20 則 LINE 訊息、各種分享連結；#248 起另有代墊請款、需求調查、約見、提醒次數等（見 [new-feature-query-counts](2026-12-15-new-feature-query-counts.md)）。
 - `-measure`：在程式內啟動 API，登入後逐一 GET 主要端點（`-runs` 次），輸出第一次與中位數耗時、回應大小與查詢次數（pgx tracer 計數）。
 - `-trace <path>`：列出單一請求執行的 SQL，依次數排序，用來找 N+1（`{case}`、`{quote}` 會換成量測用案件與報價）。
 
