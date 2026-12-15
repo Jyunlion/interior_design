@@ -1645,6 +1645,10 @@ export type CrewContactClaim = {
   createdAt: string
 }
 
+export type CrewNameDismissalInput = {
+  name: string
+}
+
 export type ShareInstallments = {
   planned: boolean
   lines: ShareMoneyLine[]

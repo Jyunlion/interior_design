@@ -3442,6 +3442,40 @@ html {
   padding: 0 12px 10px;
 }
 
+.directory-hints {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.directory-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  background: var(--primary-soft);
+  border-radius: var(--radius-control);
+  font-size: 0.9375rem;
+}
+
+.directory-hint__text {
+  flex: 1;
+  min-width: 10rem;
+  margin: 0;
+}
+
+.directory-hint .button-row {
+  flex-shrink: 0;
+}
+
+.directory-hint .error-text {
+  flex-basis: 100%;
+}
+
 .installments__summary {
   margin: 0;
   font-weight: 700;

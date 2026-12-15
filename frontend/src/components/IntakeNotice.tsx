@@ -14,6 +14,7 @@ function openedText(opened: ClientIntake[]): string {
 
 function IntakeNotice() {
   const [intakes, setIntakes] = useState<ClientIntake[]>([])
+  const [now] = useState(() => new Date())
 
   useEffect(() => {
     intakeApi
@@ -23,7 +24,7 @@ function IntakeNotice() {
   }, [])
 
   const waiting = awaitingCase(intakes)
-  const opened = recentlyOpenedUnfilled(intakes, new Date())
+  const opened = recentlyOpenedUnfilled(intakes, now)
   return (
     <>
       {waiting.length > 0 && (
