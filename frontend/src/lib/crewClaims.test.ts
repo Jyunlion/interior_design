@@ -31,7 +31,7 @@ describe('crew claims', () => {
     expect(crewClaimReply({ ...claim, status: 'recorded' })).toBe('阿明師傅您好，您請款的 NT$ 36,000 我核對好也記帳了，付款後連結會顯示「已付款」。連結：')
     expect(crewClaimReply({ ...claim, status: 'recorded', expensePaid: true })).toBe('阿明師傅您好，您請款的 NT$ 36,000 我核對好也付款了，連結會顯示「已付款」。連結：')
     expect(crewClaimReply({ ...claim, status: 'returned', returnReason: '材料已含在第一期' })).toBe(
-      '阿明師傅您好，您請款的 NT$ 36,000 先退回：材料已含在第一期。麻煩再確認後重新送出，謝謝！連結：',
+      '阿明師傅您好，您請款的 NT$ 36,000 先退回：材料已含在第一期。麻煩在連結按「修改後重送」，謝謝！連結：',
     )
   })
 

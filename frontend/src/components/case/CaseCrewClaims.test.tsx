@@ -20,9 +20,13 @@ const pending: CrewClaim = {
   createdAt: '2026-12-13T02:00:00Z',
   resolvedAt: null,
   photoIds: [5],
+  resubmitted: false,
+  resubmittedFrom: null,
 }
 
 const paid: CrewClaim = { ...pending, id: 3, amount: 5000, status: 'recorded', expenseId: 11, expensePaid: true, photoIds: [] }
+
+const returned: CrewClaim = { ...pending, id: 2, amount: 36000, status: 'returned', returnReason: '請扣掉材料', resubmitted: true, photoIds: [] }
 
 function json(body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
@@ -45,7 +49,7 @@ function stubApi() {
       if (url.endsWith('/schedule/9/link')) {
         return json({ token: 'crewtoken' })
       }
-      return json([pending, paid])
+      return json([{ ...pending, resubmittedFrom: 2 }, paid, returned])
     }),
   )
   return calls
@@ -67,6 +71,8 @@ describe('CaseCrewClaims', () => {
     render(<CaseCrewClaims caseId={7} />)
     expect(await screen.findByText('（1 筆待核對）')).toBeInTheDocument()
     expect(screen.getByText('已付款')).toBeInTheDocument()
+    expect(screen.getByText(/2026.*修改後重送$/)).toBeInTheDocument()
+    expect(screen.getByText('師傅已修改後重送')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '記成支出' }))
     expect(screen.getByLabelText('付給誰')).toHaveValue('阿明')
