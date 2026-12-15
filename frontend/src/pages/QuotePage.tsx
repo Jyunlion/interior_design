@@ -261,6 +261,7 @@ function QuotePage() {
         <LineItemsEditor
           editorRef={editor}
           items={drafts}
+          restored={restoredAt !== null}
           areaPing={caseData?.areaPing ?? 0}
           needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
           spaces={spaces}

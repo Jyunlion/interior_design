@@ -73,12 +73,48 @@ describe('LineItemsEditor', () => {
   })
 
   it('adds a blank item that keeps the previous trade and opens only that item', () => {
-    render(<Harness />)
+    render(<Harness initial={[{ ...blankItem('木作'), name: '天花板' }]} />)
     fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
     const trades = screen.getAllByLabelText('工種') as HTMLInputElement[]
     expect(trades).toHaveLength(1)
     expect(trades[0].value).toBe('木作')
     expect(document.querySelectorAll('.item-row__summary[aria-expanded="false"]')).toHaveLength(1)
+  })
+
+  it('opens the untouched blank row instead of adding another and focuses its name', () => {
+    const tiles = { ...blankItem('泥作'), name: '浴室壁磚' }
+    const blank = { ...blankItem('泥作'), quantity: '3', unit: '坪' }
+    render(<Harness initial={[blank, tiles]} />)
+    expect(screen.getByRole('button', { name: /第 1 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    expect(document.querySelectorAll('.item-row')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /第 1 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('項目名稱')).toHaveFocus()
+
+    screen.getByLabelText('項目名稱').blur()
+    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    expect(document.querySelectorAll('.item-row')).toHaveLength(2)
+    expect(screen.getByLabelText('項目名稱')).toHaveFocus()
+
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '900' } })
+    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    expect(document.querySelectorAll('.item-row')).toHaveLength(3)
+    expect(screen.getByRole('button', { name: /第 3 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('keeps rows closed after a restore and labels how to open and close a row', () => {
+    const blank = blankItem('木作')
+    const named = { ...blankItem('木作'), name: '天花板' }
+    render(<LineItemsEditor items={[blank, named]} onChange={() => undefined} restored />)
+    expect(document.querySelectorAll('.item-row__summary[aria-expanded="true"]')).toHaveLength(0)
+    const row = screen.getByRole('button', { name: /天花板/ })
+    expect(row).toHaveAccessibleName(expect.stringContaining('點開編輯'))
+    expect(within(row).queryByText('收起')).toBeNull()
+    fireEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(within(row).getByText(/收起/)).toBeInTheDocument()
+    expect(row).not.toHaveAccessibleName(expect.stringContaining('點開編輯'))
   })
 
   it('shows the inherited trade with quick changes and focuses the name', () => {
