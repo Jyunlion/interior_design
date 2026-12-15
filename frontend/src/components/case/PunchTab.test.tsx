@@ -162,7 +162,8 @@ describe('PunchTab', () => {
       }
       return undefined
     })
-    render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+    const onChanged = vi.fn()
+    render(<PunchTab caseData={caseData} onChanged={onChanged} />)
 
     const reminder = await screen.findByRole('region', { name: '驗收簽名提醒' })
     expect(reminder).toHaveTextContent('缺失都改善完 4 天，業主還沒簽認驗收')
@@ -174,6 +175,7 @@ describe('PunchTab', () => {
     fireEvent.click(link)
     expect(await within(reminder).findByText('上次提醒 12/15・共 2 次')).toBeTruthy()
     expect(posts).toEqual(['/api/cases/7/acceptance-reminded'])
+    expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
   it('stays quiet while acceptance has waited less than 3 days', async () => {
