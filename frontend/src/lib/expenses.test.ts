@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/types.ts'
-import { budgetByTrade, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import { budgetByTrade, caseMargins, estimatedCost, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
@@ -13,6 +13,29 @@ describe('totalsByPayee', () => {
       { payee: '阿明', total: 75000, count: 2 },
       { payee: '冠軍建材', total: 60000, count: 1 },
     ])
+  })
+})
+
+describe('caseMargins', () => {
+  it('estimates from quoted costs and keeps the current margin separate', () => {
+    expect(caseMargins(300000, 150000, 60000, false)).toEqual({ estimate: { amount: 150000, percent: 50 }, current: { amount: 240000, percent: 80 }, completed: false })
+  })
+
+  it('has no estimate when the quote has no costs', () => {
+    expect(caseMargins(300000, 0, 60000, true).estimate).toBeNull()
+  })
+
+  it('sums costs from the latest confirmed quote and approved change orders only', () => {
+    const item = (amount: number, unitCost?: number) => ({ trade: '水電', amount, quantityMilli: 2000, unitCost }) as LineItemView
+    const quotes = [
+      { version: 1, status: 'confirmed', items: [item(100000, 99999)] },
+      { version: 2, status: 'confirmed', items: [item(200000, 60000), item(50000)] },
+    ] as Quote[]
+    const orders = [
+      { status: 'approved', items: [item(40000, 10000)] },
+      { status: 'sent', items: [item(40000, 10000)] },
+    ] as ChangeOrder[]
+    expect(estimatedCost(quotes, orders)).toEqual({ cost: 140000, missingCost: 1 })
   })
 })
 

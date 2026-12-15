@@ -3540,3 +3540,15 @@ html {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.figure-list > .figure-list__pending {
+  font-size: 0.875rem;
+}
+
+.figure-list__pending dd {
+  color: var(--muted);
+}
+
+.margin-current--pending {
+  font-size: 0.8125rem;
+}

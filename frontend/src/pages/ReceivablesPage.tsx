@@ -13,7 +13,7 @@ import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import UninvoicedPayments from '../components/UninvoicedPayments.tsx'
-import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
+import { caseMargins, currentMarginLabel, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
@@ -551,29 +551,19 @@ function ReceivablesPage() {
           {overview.margins.length > 0 && (
             <section className="stack" aria-label="各案毛利">
               <h2 className="section-title">
-                各案毛利 <span className="muted">合約扣掉已記的支出</span>
+                各案毛利 <span className="muted">驗收前看預估，驗收後看實際</span>
               </h2>
               <ul className="group">
-                {overview.margins.map((m) => {
-                  const margin = grossMargin(m.contractTotal, m.expenseTotal)
-                  return (
-                    <li key={m.caseId}>
-                      <Link className="group__link" to={`/cases/${m.caseId}?tab=expenses`}>
-                        <span className="group__main">
-                          <span className="group__title">{m.caseName}</span>
-                          <span className="muted">
-                            支出 <Money amount={m.expenseTotal} />
-                            {margin.percent !== null && `，毛利率 ${margin.percent}%`}
-                          </span>
-                        </span>
-                        <Money amount={margin.amount} />
-                        <span className="chevron" aria-hidden="true">
-                          ›
-                        </span>
-                      </Link>
-                    </li>
-                  )
-                })}
+                {overview.margins.map((m) => (
+                  <li key={m.caseId}>
+                    <Link className="group__link" to={`/cases/${m.caseId}?tab=expenses`}>
+                      <CaseMarginSummary caseName={m.caseName} expenseTotal={m.expenseTotal} margins={caseMargins(m.contractTotal, m.estimatedCost, m.expenseTotal, m.completed)} />
+                      <span className="chevron" aria-hidden="true">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </section>
           )}
@@ -622,6 +612,42 @@ function ReceivablesPage() {
       )}
       <AppNav />
     </main>
+  )
+}
+
+function estimateText(margins: CaseMargins): string {
+  return margins.estimate ? withPercent('預估毛利', margins.estimate) : `預估毛利：${missingEstimateLabel}`
+}
+
+function CaseMarginSummary({ caseName, expenseTotal, margins }: { caseName: string; expenseTotal: number; margins: CaseMargins }) {
+  const { estimate, current, completed } = margins
+  const headline = completed ? current : estimate
+  return (
+    <>
+      <span className="group__main">
+        <span className="group__title">{caseName}</span>
+        <span className="muted">{completed ? withPercent(currentMarginLabel(true), current) : estimateText(margins)}</span>
+        <span className={completed ? 'muted' : 'muted margin-current--pending'}>
+          {completed ? (
+            <>
+              {estimateText(margins)}
+              {estimate && (
+                <>
+                  {' '}
+                  <Money amount={estimate.amount} />
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {withPercent(currentMarginLabel(false), current)} <Money amount={current.amount} />
+            </>
+          )}
+          ，已記支出 <Money amount={expenseTotal} />
+        </span>
+      </span>
+      {headline && <Money amount={headline.amount} />}
+    </>
   )
 }
 
