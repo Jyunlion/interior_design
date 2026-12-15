@@ -15,6 +15,7 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import { contactLastPayLine } from '../lib/crewPay.ts'
 import { claimStatusBadge, claimStatusLabel, pendingClaimCount } from '../lib/crewClaims.ts'
 import { assignmentState, contactNames, pastDayRange, telHref } from '../lib/crews.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
@@ -80,7 +81,7 @@ function CrewContactPage() {
       <PageHeader title={contact?.name ?? '師傅'} backTo="/crews" />
       <ErrorText message={error} />
       {contact && editing && <CrewContactForm initial={contact} submitLabel="儲存" onSubmit={save} onCancel={() => setEditing(false)} />}
-      {contact && !editing && (
+      {contact && detail && !editing && (
         <section className="card stack" aria-label="聯絡資料">
           {contact.trades.length > 0 && (
             <p className="chip-row">
@@ -90,6 +91,15 @@ function CrewContactPage() {
                 </span>
               ))}
             </p>
+          )}
+          {detail.lastPays.length > 0 && (
+            <ul className="crew-last-pays" aria-label="上次議定工錢">
+              {detail.lastPays.map((last) => (
+                <li key={last.trade}>
+                  <span className="badge">{last.trade}</span> {contactLastPayLine(last)}
+                </li>
+              ))}
+            </ul>
           )}
           {contact.aliases.length > 0 && <p className="muted">別名：{contact.aliases.join('、')}</p>}
           <p>{contact.phone || <span className="muted">沒有電話</span>}</p>

@@ -93,6 +93,7 @@ type CrewContactDetail struct {
 	UnpaidTotal int64                   `json:"unpaidTotal"`
 	RecentPaid  []Payable               `json:"recentPaid"`
 	Claims      []CrewContactClaim      `json:"claims"`
+	LastPays    []CrewLastPay           `json:"lastPays"`
 
 	PayeeSuggestions []CrewPayeeSuggestion `json:"payeeSuggestions"`
 
@@ -383,6 +384,9 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 	}
 	detail := CrewContactDetail{Contact: contact}
 	if detail.Assignments, err = s.crewContactAssignments(ctx, id); err != nil {
+		return CrewContactDetail{}, err
+	}
+	if detail.LastPays, err = s.crewContactLastPays(ctx, id); err != nil {
 		return CrewContactDetail{}, err
 	}
 	if detail.Payments, err = s.crewContactPayments(ctx, id); err != nil {

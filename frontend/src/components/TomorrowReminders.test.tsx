@@ -87,6 +87,21 @@ describe('TomorrowReminders', () => {
     expect(calls).toContain('POST /api/cases/1/progress-link')
   })
 
+  it('marks crews without agreed pay for the designer only, never in the LINE text', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const agreed = { ...crew(3, '木作', '阿華', 'crew-c'), agreedPay: 80000 }
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [crew(1, '水電', '阿明', 'crew-a'), agreed], appointments: [], crewRequests: [] })))
+    renderBlock()
+    const ming = (await screen.findByRole('link', { name: '用 LINE 提醒阿明' })).closest('li')
+    const hua = screen.getByRole('link', { name: '用 LINE 提醒阿華' }).closest('li')
+    expect(ming).toHaveTextContent('還沒講好工錢')
+    expect(hua).not.toHaveTextContent('還沒講好工錢')
+    expect(screen.getAllByText('還沒講好工錢')).toHaveLength(1)
+    const text = decodeURIComponent(screen.getByRole('link', { name: '用 LINE 提醒阿明' }).getAttribute('href') ?? '')
+    expect(text).not.toContain('工錢')
+  })
+
   it('keeps earlier reminders from today and shows nothing when tomorrow is empty', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))

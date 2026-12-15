@@ -29,6 +29,10 @@ function monthDay(isoDate: string): string {
   return `${month}/${day}`
 }
 
+export function contactLastPayLine(last: CrewLastPay): string {
+  return `上次議定 ${formatMoney(last.amount)}（${last.caseName} ${monthDay(last.startsOn)}）`
+}
+
 export function lastPayHint(last: CrewLastPay | null, trade: string): LastPayHint | null {
   if (!last) {
     return null
