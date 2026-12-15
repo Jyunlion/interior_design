@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest'
 import {
   changeOrderNeedsReminder,
   changeOrderReminderMessage,
+  daysWaitingSince,
+  meetingReminderMessage,
+  meetingTodoMeeting,
+  meetingWaitingDays,
   intakeNeedsReminder,
   intakeReminderMessage,
   quoteNeedsReminder,
   quoteReminderMessage,
   remindedOnText,
+  selectionsReminderMessage,
+  waitedTooLong,
 } from './clientReminders.ts'
 
 describe('quote reminders', () => {
@@ -76,5 +82,29 @@ describe('remindedOnText', () => {
     expect(remindedOnText('2026-12-15T17:00:00Z')).toBe('上次提醒 12/16')
     expect(remindedOnText('2026-12-15T17:00:00Z', 3)).toBe('上次提醒 12/16・共 3 次')
     expect(remindedOnText(null, 2)).toBe('')
+  })
+})
+
+describe('meeting and selections reminders', () => {
+  it('counts waiting days by Taipei calendar date and reminds from 3 days', () => {
+    expect(daysWaitingSince('2026-12-11T17:00:00Z', '2026-12-15')).toBe(3)
+    expect(daysWaitingSince('2026-12-15T01:00:00Z', '2026-12-15')).toBe(0)
+    expect(waitedTooLong(2)).toBe(false)
+    expect(waitedTooLong(3)).toBe(true)
+  })
+
+  it('only counts a sent meeting note that has a link', () => {
+    const note = { status: 'sent' as const, sentAt: '2026-12-10T02:00:00Z', shareToken: 't' }
+    expect(meetingWaitingDays(note, '2026-12-15')).toBe(5)
+    expect(meetingWaitingDays({ ...note, status: 'draft' }, '2026-12-15')).toBeNull()
+    expect(meetingWaitingDays({ ...note, shareToken: '' }, '2026-12-15')).toBeNull()
+  })
+
+  it('writes polite messages with the link', () => {
+    const caseData = { name: '王宅', clientName: '王先生' }
+    expect(meetingReminderMessage(caseData, meetingTodoMeeting('2026-12-10 廚房 討論'), 'https://x/s/m')).toBe(
+      '王先生您好，之前傳給您 12/10（四）「廚房 討論」的會議紀錄，不知道您看過了嗎？內容如果跟您記得的有出入或想補充，都歡迎跟我說；確認沒問題的話麻煩點連結按確認，之後施工就照這份進行，謝謝！\nhttps://x/s/m',
+    )
+    expect(selectionsReminderMessage({ name: '陳宅', clientName: '' }, 3, 'https://x/s/s')).toMatch(/^您好，之前傳給您的選材還有 3 項等您確認.*\nhttps:\/\/x\/s\/s$/s)
   })
 })

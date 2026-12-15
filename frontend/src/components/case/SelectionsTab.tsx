@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { Case, Selection, SelectionInput } from '../../api/types.ts'
+import type { Case, CaseClientTodo, Selection, SelectionInput } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
+import { selectionsReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { draftGroups, optionLabels, selectionTitle } from '../../lib/selections.ts'
+import { shareUrl } from '../../lib/share.ts'
+import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -18,6 +21,7 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
   const [adding, setAdding] = useState<SelectionInput | null>(null)
   const [error, setError] = useState('')
   const [linkToken, setLinkToken] = useState('')
+  const [waiting, setWaiting] = useState<CaseClientTodo | null>(null)
 
   const load = useCallback(() => {
     api
@@ -27,6 +31,10 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
         setLoaded(true)
       })
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .clientTodos(caseData.id)
+      .then((todos) => setWaiting(todos.find((todo) => todo.kind === 'selections') ?? null))
+      .catch(() => setWaiting(null))
   }, [caseData.id])
 
   useEffect(load, [load])
@@ -45,6 +53,16 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
 
   const drafts = draftGroups(selections).length
   const labels = optionLabels(selections)
+
+  async function recordReminder() {
+    try {
+      const reminder = await api.recordSelectionsReminder(caseData.id)
+      setWaiting((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt ?? undefined, remindCount: reminder.remindCount })
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
 
   async function handleLink() {
     try {
@@ -65,6 +83,16 @@ function SelectionsTab({ caseData }: { caseData: Case }) {
         <button type="button" className="button button--secondary button--small" onClick={handleLink}>
           選材確認連結給業主
         </button>
+      )}
+      {waiting?.token && waitedTooLong(waiting.waitingDays) && (
+        <ClientWaitReminder
+          label="選材確認提醒"
+          waiting={`選材連結傳出 ${waiting.waitingDays} 天，還有 ${waiting.count ?? 0} 項業主還沒確認`}
+          message={selectionsReminderMessage(caseData, waiting.count ?? 0, shareUrl(waiting.token))}
+          lastRemindedAt={waiting.lastRemindedAt}
+          remindCount={waiting.remindCount}
+          onRemind={() => void recordReminder()}
+        />
       )}
       {linkToken && (
         <ShareActions
