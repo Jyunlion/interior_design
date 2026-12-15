@@ -246,6 +246,22 @@ describe('caseFlags', () => {
     expect(needsAttention(c)).toBe(true)
   })
 
+  it('warns that a sent quote is about to expire, after red items and before the rest', () => {
+    const soon = (days: number, extra: Partial<Case['summary']> = {}): Case => ({ ...base, summary: { ...base.summary, quoteExpiresInDays: days, ...extra } })
+    expect(caseFlags(soon(2))).toEqual([{ label: '報價 2 天後到期', tone: 'attention' }])
+    expect(caseFlags(soon(0)).map((flag) => flag.label)).toEqual(['報價今天到期'])
+    expect(needsAttention(soon(3))).toBe(true)
+    expect(caseFlags(soon(1, { paymentOverdueDays: 5, changeReplyOverdue: 1, billingReady: 1 })).map((flag) => flag.label)).toEqual([
+      '請款逾期 5 天',
+      '變更單超過回覆期限 1 張',
+      '報價 1 天後到期',
+      '可以請款',
+    ])
+    expect(caseCardPath(soon(1, { billingReady: 1 }))).toBe('/cases/1?tab=quotes')
+    expect(caseCardPath(soon(1, { paymentOverdueDays: 5 }))).toBe('/cases/1?tab=payments')
+    expect(caseFlags({ ...base, summary: { ...base.summary, quoteExpiresInDays: null } })).toEqual([])
+  })
+
   it('reminds the designer when the warranty is about to end', () => {
     const c: Case = { ...base, warranty: { startsOn: '2025-12-20', endsOn: '2026-12-20', daysLeft: 10, status: 'expiring' } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['保固 10 天後到期'])

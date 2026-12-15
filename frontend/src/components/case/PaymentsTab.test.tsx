@@ -715,9 +715,45 @@ describe('PaymentsTab payment requests', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await vi.waitFor(() => expect(calls).toContain('PUT /api/payment-records/5'))
     const body = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/payment-records/5'))?.[1]?.body
-    expect(JSON.parse(String(body))).toEqual({ method: 'transfer', accountLast5: '12345', receiptNo: 'AB-1' })
+    expect(JSON.parse(String(body))).toEqual({ method: 'transfer', accountLast5: '12345', receiptNo: 'AB-1', invoiceNotNeeded: false })
     expect(await screen.findByText(/匯款（末五碼 12345）/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '儲存' })).toBeNull()
+  })
+
+  it('marks a recorded payment as needing no invoice and undoes it', async () => {
+    const marked = { id: 5, paidOn: '2026-12-03', amount: 10000, receiptNo: '', method: 'cash' as const, invoiceNotNeeded: true }
+    const partial: PaymentMilestone = {
+      ...base, status: 'partial', requestedAt: '2026-12-01T00:00:00Z', paidAmount: 10000, shareToken: 'tok',
+      payments: [{ id: 5, paidOn: '2026-12-03', amount: 10000, receiptNo: '', method: 'cash' }],
+    }
+    let putCount = 0
+    const calls = stubMilestones([partial], (method, url, milestones) => {
+      if (method !== 'PUT' || !url.endsWith('/payment-records/5')) return null
+      putCount++
+      return milestones.map((m) => ({ ...m, payments: [putCount === 1 ? marked : { ...marked, invoiceNotNeeded: false }] }))
+    })
+    const fetchMock = vi.mocked(fetch)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /^修改 .* 這筆收款$/ }))
+    const box = screen.getByRole('checkbox', { name: '這筆不用開發票' })
+    expect(box).not.toBeChecked()
+    fireEvent.click(box)
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(calls).toContain('PUT /api/payment-records/5'))
+    const bodies = () => fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/payment-records/5')).map(([, init]) => JSON.parse(String(init?.body)))
+    expect(bodies()[0]).toEqual({ method: 'cash', accountLast5: '', receiptNo: '', invoiceNotNeeded: true })
+    await vi.waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull())
+    expect(await screen.findByText(/不用開發票/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^修改 .* 這筆收款$/ }))
+    const again = screen.getByRole('checkbox', { name: '這筆不用開發票' })
+    expect(again).toBeChecked()
+    fireEvent.click(again)
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(bodies()).toHaveLength(2))
+    expect(bodies()[1]).toMatchObject({ invoiceNotNeeded: false })
+    await vi.waitFor(() => expect(screen.queryByText(/不用開發票/)).toBeNull())
   })
 
   it('deletes a wrongly recorded payment after confirming its effects', async () => {

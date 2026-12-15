@@ -257,7 +257,11 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 			if err := learnCatalog(ctx, tx, items, now); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ?, valid_until = ? WHERE id = ?`, now, s.defaultValidUntil(), id); err != nil {
+			days, err := quoteValidDays(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ?, valid_until = ? WHERE id = ?`, now, s.daysFromToday(days), id); err != nil {
 				return fmt.Errorf("record quote sent time: %w", err)
 			}
 		}
@@ -395,6 +399,18 @@ func startingItems(ctx context.Context, tx *Tx, latestID sql.NullInt64, source Q
 }
 
 func startingTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {
+	terms, err := copiedTerms(ctx, tx, latestID, copyFromQuoteID)
+	if err != nil {
+		return "", err
+	}
+	days, err := quoteValidDays(ctx, tx)
+	if err != nil {
+		return "", err
+	}
+	return domain.WithQuoteValidDays(terms, days), nil
+}
+
+func copiedTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {
 	var terms string
 	var err error
 	switch {

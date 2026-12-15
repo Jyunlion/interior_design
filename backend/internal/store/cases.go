@@ -77,6 +77,8 @@ type CaseSummary struct {
 	PendingTransferReports    int `json:"pendingTransferReports,omitempty"`
 	DepositsMissingRefundDate int `json:"depositsMissingRefundDate,omitempty"`
 	PendingCrewClaims         int `json:"pendingCrewClaims,omitempty"`
+
+	QuoteExpiresInDays *int `json:"quoteExpiresInDays,omitempty"`
 }
 
 type CaseWithSummary struct {
@@ -294,15 +296,18 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM crew_requests kr WHERE kr.case_id = cases.id AND kr.status = ?),
 	(SELECT COUNT(*) FROM case_appointments ap WHERE ap.case_id = cases.id AND ap.reply_status = ?),
 	CASE WHEN accepted_at IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = '' AND d.expected_refund_on = '') END,
-	(SELECT COUNT(*) FROM crew_claims kc WHERE kc.case_id = cases.id AND kc.status = ?)`
+	(SELECT COUNT(*) FROM crew_claims kc WHERE kc.case_id = cases.id AND kc.status = ?),
+	(SELECT MIN(valid_until) FROM quotes q WHERE q.case_id = cases.id AND q.status = ? AND q.valid_until >= ?)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
+	today := now.In(domain.Taipei).Format(time.DateOnly)
 	overdueBefore := formatTime(domain.PaymentOverdueRequestedBefore(now))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
 		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
 		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, QuoteSent, ChangeOrderSent,
-		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, AppointmentReplyReschedule, CrewClaimPending}
+		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, AppointmentReplyReschedule, CrewClaimPending,
+		QuoteSent, today}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -312,18 +317,19 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 	result := []CaseWithSummary{}
 	for rows.Next() {
 		var summary CaseSummary
-		var quoteSentAt, changeSentAt sql.NullString
+		var quoteSentAt, changeSentAt, quoteValidUntil sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests,
-			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims)
+			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
 		summary.QuoteWaitingDays = daysSince(quoteSentAt, now)
 		summary.ChangeWaitingDays = daysSince(changeSentAt, now)
+		summary.QuoteExpiresInDays = expiringSoon(quoteValidUntil, today)
 		c.Warranty = warrantyOf(c, now)
 		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary)})
 	}
@@ -391,6 +397,25 @@ func daysSince(value sql.NullString, now time.Time) *int {
 		return nil
 	}
 	days := int(now.Sub(*since).Hours() / 24)
+	return &days
+}
+
+func expiringSoon(validUntil sql.NullString, today string) *int {
+	if !validUntil.Valid {
+		return nil
+	}
+	until, err := time.Parse(time.DateOnly, validUntil.String)
+	if err != nil {
+		return nil
+	}
+	from, err := time.Parse(time.DateOnly, today)
+	if err != nil {
+		return nil
+	}
+	days := int(until.Sub(from).Hours() / 24)
+	if days > QuoteExpiringSoonDays {
+		return nil
+	}
 	return &days
 }
 
