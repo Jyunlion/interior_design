@@ -3766,3 +3766,10 @@ html {
   border-left: 3px solid var(--primary);
   font-weight: 600;
 }
+
+.crew-status--overdue {
+  padding-left: 8px;
+  border-left: 4px solid var(--tape);
+  color: var(--ink);
+  font-weight: 600;
+}
