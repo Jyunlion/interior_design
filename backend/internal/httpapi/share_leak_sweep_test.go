@@ -85,7 +85,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareSettlement:    {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
 	store.ShareCrew:          {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAClaim}},
 	store.SharePunch:         {},
-	store.ShareCrewStatement: {visible: []leakCanary{canaryCrewAExpense}},
+	store.ShareCrewStatement: {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
 	store.ShareCrewSchedule:  {tokenKinds: []store.ShareKind{store.ShareCrew}},
 	store.ShareClientIntake:  {},
 	store.SharePeer: {

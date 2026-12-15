@@ -1,11 +1,46 @@
 import type { ReactNode } from 'react'
-import type { CrewStatementEntry, CrewStatementShare } from '../../api/types.ts'
+import type { CrewStatementClaim, CrewStatementEntry, CrewStatementShare } from '../../api/types.ts'
+import { claimMonthDay, claimStatusBadge, claimStatusLabel } from '../../lib/crewClaims.ts'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import Money from '../Money.tsx'
+import StatusBadge from '../StatusBadge.tsx'
 
 function entryTitle(entry: CrewStatementEntry): string {
   return [entry.trade, entry.note].filter(Boolean).join('・') || '款項'
+}
+
+function OpenClaims({ claims }: { claims: CrewStatementClaim[] }) {
+  if (claims.length === 0) {
+    return null
+  }
+  const pending = claims.filter((claim) => claim.status === 'pending').length
+  return (
+    <section className="stack" aria-label="您送出的請款">
+      <h2 className="section-title">
+        您送出的請款 {pending > 0 && <span className="muted">{pending} 筆核對中</span>}
+      </h2>
+      <p className="hint">設計師核對後會記進下面的款項；退回的請看原因，修正後再從進場連結送出。</p>
+      <ul className="group">
+        {claims.map((claim, index) => (
+          <li key={index} className="group__item">
+            <div className="row">
+              <span className="group__main">
+                <span className="group__title">{claim.caseName}</span>
+                <span className="muted">請款 {claimMonthDay(claim.claimedOn)}</span>
+              </span>
+              <Money amount={claim.amount} />
+            </div>
+            <span className="pre-wrap">{claim.description}</span>
+            <p>
+              <StatusBadge status={claimStatusBadge(claim.status)} label={claimStatusLabel(claim.status)} />
+            </p>
+            {claim.status === 'returned' && claim.returnReason && <p className="notice notice--warning pre-wrap">退回原因：{claim.returnReason}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 function CrewStatementView({ statement, children }: { statement: CrewStatementShare['statement']; children?: ReactNode }) {
@@ -27,6 +62,7 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
         </div>
       </dl>
       {children}
+      <OpenClaims claims={statement.claims} />
       {statement.cases.length === 0 && <p className="empty">目前還沒有款項紀錄。</p>}
       {statement.cases.map((item, caseIndex) => (
         <section key={`${caseIndex}-${item.caseName}`} className="stack" aria-label={item.caseName}>
@@ -43,7 +79,10 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
                 <div className="row">
                   <span className="group__main">
                     <span className="group__title">{entryTitle(entry)}</span>
-                    <span className="muted">記帳 {formatDate(entry.spentOn)}</span>
+                    <span className="muted">
+                      記帳 {formatDate(entry.spentOn)}
+                      {entry.claimedOn && `・您的請款 ${claimMonthDay(entry.claimedOn)}`}
+                    </span>
                   </span>
                   <Money amount={entry.amount} />
                 </div>
