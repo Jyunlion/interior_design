@@ -3693,3 +3693,7 @@ html {
 .todo__client--done {
   color: var(--ok);
 }
+
+.group__item > .crew-row__pay {
+  padding: 0;
+}

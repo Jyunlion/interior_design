@@ -90,7 +90,16 @@ func (a *api) setCrewAgreedPay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assignment, err := a.store.SetCrewAgreedPay(r.Context(), id, input)
-	respond(w, http.StatusOK, assignment, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, crewAgreedPaySaved{CrewAssignment: assignment, ShareToken: a.store.ActiveShareToken(r.Context(), store.ShareCrew, id)})
+}
+
+type crewAgreedPaySaved struct {
+	store.CrewAssignment
+	ShareToken string `json:"shareToken"`
 }
 
 func (a *api) deleteCrewAssignment(w http.ResponseWriter, r *http.Request) {

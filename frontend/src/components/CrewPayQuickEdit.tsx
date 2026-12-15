@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewAssignment, CrewReminder } from '../api/types.ts'
+import type { CrewAgreedPaySaved, CrewAssignment } from '../api/types.ts'
 import { parseClaimAmount } from '../lib/crewClaims.ts'
-import { lastPayHint, type LastPayHint } from '../lib/crewPay.ts'
+import { agreedPayMessage, lastPayHint, type AgreedPayCrew, type LastPayHint } from '../lib/crewPay.ts'
+import { formatMoney } from '../lib/format.ts'
+import { lineShareUrl, shareUrl } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
 
 type Props = {
-  crew: CrewReminder
+  crew: AgreedPayCrew & Pick<CrewAssignment, 'id' | 'caseId'>
   who: string
   onSaved: (assignment: CrewAssignment) => void
 }
@@ -17,6 +19,8 @@ function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
   const [hint, setHint] = useState<LastPayHint | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [saved, setSaved] = useState<CrewAgreedPaySaved | null>(null)
+  const [sent, setSent] = useState(false)
   const amount = parseClaimAmount(text)
 
   async function start() {
@@ -42,11 +46,39 @@ function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
     }
     setBusy(true)
     try {
-      onSaved(await api.setCrewAgreedPay(crew.id, amount))
+      setSaved(await api.setCrewAgreedPay(crew.id, amount))
+      setError('')
     } catch (failure) {
       setError(errorMessage(failure))
     }
     setBusy(false)
+  }
+
+  if (saved?.agreedPay) {
+    const message = agreedPayMessage(saved, saved.agreedPay, saved.shareToken ? shareUrl(saved.shareToken) : '')
+    return (
+      <div className="crew-row__pay stack" role="status" aria-label={`${who}的工錢已存`}>
+        <p className="crew-status crew-status--confirmed">
+          ✓ 工錢講好 {formatMoney(saved.agreedPay)}
+          {sent && '・已開 LINE'}
+        </p>
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={() => onSaved(saved)}>
+            完成
+          </button>
+          <a
+            className={`button ${sent ? 'button--secondary' : 'button--line'}`}
+            href={lineShareUrl(message)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`LINE 給${who}確認工錢`}
+            onClick={() => setSent(true)}
+          >
+            {sent ? '再傳一次' : 'LINE 給師傅確認工錢'}
+          </a>
+        </div>
+      </div>
+    )
   }
 
   if (!open) {

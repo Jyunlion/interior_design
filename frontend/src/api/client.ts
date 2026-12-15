@@ -91,6 +91,7 @@ import { createQuoteInput } from './inputs.ts'
 import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import type { CrewWork } from './types.ts'
+import type { CrewAgreedPaySaved } from './types.ts'
 import { transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
@@ -465,7 +466,7 @@ export const api = {
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
   updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAssignment>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
   setCrewAgreedPay: (id: number, agreedPay: number | null) =>
-    request<CrewAssignment>('PUT', `/schedule/${id}/agreed-pay`, crewAgreedPayInput({ agreedPay })),
+    request<CrewAgreedPaySaved>('PUT', `/schedule/${id}/agreed-pay`, crewAgreedPayInput({ agreedPay })),
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
   resolveCrewReschedule: (id: number, accept: boolean) =>
     request<CrewAssignment>('POST', `/schedule/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
