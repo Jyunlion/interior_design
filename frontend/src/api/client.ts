@@ -11,6 +11,7 @@ import type {
   Expense,
   ExpenseInput,
   ChangeOrder,
+  ChangeOrderBilling,
   ChangeOrderInput,
   Crew,
   CrewLastPay,
@@ -304,6 +305,11 @@ export const api = {
   createChangeOrder: (caseId: number, input: ChangeOrderInput) =>
     request<ChangeOrder>('POST', `/cases/${caseId}/change-orders`, input),
   getChangeOrder: (id: number) => request<ChangeOrder>('GET', `/change-orders/${id}`),
+  previewChangeOrderBilling: (caseId: number, amount: number, title: string, changeOrderId: number | null) =>
+    request<{ billing: ChangeOrderBilling | null }>(
+      'GET',
+      `/cases/${caseId}/change-order-billing-preview?${new URLSearchParams({ amount: String(amount), title, ...(changeOrderId === null ? {} : { changeOrderId: String(changeOrderId) }) })}`,
+    ),
   updateChangeOrder: (id: number, input: ChangeOrderInput) => request<ChangeOrder>('PUT', `/change-orders/${id}`, input),
   sendChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/send`),
   withdrawChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/withdraw`),

@@ -30,6 +30,7 @@ import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpri
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
+import { useChangeOrderBillingPreview } from '../lib/useChangeOrderBillingPreview.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -60,6 +61,9 @@ function ChangeOrderPage() {
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
   const editor = useRef<LineItemsEditorHandle>(null)
+  const editable = !order || order.status === 'draft'
+  const draftTotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
+  const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && (orderId === null || order !== null))
 
   useEffect(() => {
     if (orderId === null || orderId === createdHere.current) {
@@ -204,9 +208,8 @@ function ChangeOrderPage() {
     )
   }
 
-  const editable = !order || order.status === 'draft'
   const billingText = order ? changeOrderBillingText(order.total, order.status, order.billing) : ''
-  const total = editable ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : (order?.total ?? 0)
+  const total = editable ? draftTotal : (order?.total ?? 0)
   const backTo = `/cases/${caseId}?tab=changes`
   const origin = order ? originRequest(clientRequests, order.id) : undefined
   const message = !order
@@ -271,6 +274,7 @@ function ChangeOrderPage() {
           </label>
           {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延並記進工期調整紀錄。</p>}
           <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} />
+          {draftBillingText && <p className="notice">{draftBillingText}</p>}
           <h2>現場照片</h2>
           <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
           {caseId > 0 && (
