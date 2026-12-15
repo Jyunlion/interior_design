@@ -19,6 +19,7 @@ type ClientTodoSources struct {
 	PunchItems      []PunchItem
 	AcceptanceShare AcceptanceShare
 	Settlement      *PendingSettlement
+	ClientTasks     []Todo
 }
 
 func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
@@ -32,7 +33,7 @@ func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (ma
 		return sources, nil
 	}
 	loaders := []func(context.Context, []int64, map[int64]*ClientTodoSources) error{
-		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements,
+		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements, s.batchClientTasks,
 	}
 	for _, load := range loaders {
 		if err := load(ctx, ids, sources); err != nil {
@@ -182,4 +183,12 @@ func (s *Store) batchSettlements(ctx context.Context, ids []int64, sources map[i
 		sources[caseID].Settlement = &settlement
 	}
 	return nil
+}
+
+func (s *Store) batchClientTasks(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	todos, err := s.queryTodos(ctx, `t.case_id = ANY(?) AND t.for_client AND t.done_at IS NULL`, ids)
+	for _, todo := range todos {
+		sources[todo.CaseID].ClientTasks = append(sources[todo.CaseID].ClientTasks, todo)
+	}
+	return err
 }

@@ -21,7 +21,7 @@ export const punchItemInput = only<PunchItemInput>({ location: true, description
 export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, photoIds: true })
 export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true, reimbursable: true, expectedPayOn: true })
 export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true })
-export const todoInput = only<TodoInput>({ title: true, dueOn: true })
+export const todoInput = only<TodoInput>({ title: true, dueOn: true, forClient: true })
 export const repairInput = only<RepairInput>({ location: true, description: true, name: true, photoIds: true })
 export const crewDoneInput = only<CrewDoneInput>({ name: true, note: true, photoIds: true, unfinishedItemKeys: true })
 export const meetingInput = only<MeetingInput>({ heldOn: true, title: true, attendees: true, body: true })
@@ -86,3 +86,5 @@ import type { CrewClaimBatchRecordInput } from './types.ts'
 export const crewClaimBatchRecordInput = only<CrewClaimBatchRecordInput>({ claimIds: true, paid: true, paidOn: true, expectedPayOn: true })
 import type { CrewAgreedPayInput } from './types.ts'
 export const crewAgreedPayInput = only<CrewAgreedPayInput>({ agreedPay: true })
+import type { ClientTodoDoneInput } from './types.ts'
+export const clientTodoDoneInput = only<ClientTodoDoneInput>({ name: true, reply: true })

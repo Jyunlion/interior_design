@@ -490,10 +490,11 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'task'
 
 export type ClientTodo = {
   kind: ClientTodoKind
+  id?: number
   title: string
   amount?: number
   dueOn?: string
@@ -844,7 +845,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done'
 
 export type Activity = {
   kind: ActivityKind
@@ -980,6 +981,7 @@ export type Expense = ExpenseInput & {
 export type TodoInput = {
   title: string
   dueOn: string
+  forClient: boolean
 }
 
 export type Todo = TodoInput & {
@@ -988,6 +990,8 @@ export type Todo = TodoInput & {
   caseName: string
   doneAt: string | null
   createdAt: string
+  clientDoneBy: string
+  clientReply: string
 }
 
 export type AutoBackupHealth = 'ok' | 'stale' | 'failing'
@@ -1724,5 +1728,7 @@ export type ChangeOrderBillingPeriod = { number: number; name: string }
 export type ChangeOrderBilling = { merged: boolean; newPeriod?: boolean; periods: ChangeOrderBillingPeriod[] }
 
 export type CrewAgreedPayInput = { agreedPay: number | null }
+
+export type ClientTodoDoneInput = { name: string; reply: string }
 
 export type CrewAgreedPaySaved = CrewAssignment & { shareToken: string }

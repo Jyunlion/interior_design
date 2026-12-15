@@ -339,4 +339,15 @@ describe('WaitingOnClient', () => {
     await screen.findByRole('region', { name: /等業主處理/ })
     expect(scrolled).not.toHaveBeenCalled()
   })
+
+  it('lists a task given to the client without a link or LINE reminder', async () => {
+    stubTodos([{ kind: 'task', id: 9, title: '請挑選浴室磁磚花色', dueOn: '2026-12-04', overdue: true, targetId: 9, since: '2026-12-01T02:00:00Z', waitingDays: 10 }])
+    renderCard()
+    const section = await screen.findByRole('region', { name: /等業主處理/ })
+    expect(section).toHaveTextContent('設計師交辦')
+    expect(section).toHaveTextContent('請挑選浴室磁磚花色')
+    expect(section).toHaveTextContent('到期 12/4（五）・已逾期')
+    expect(section).toHaveTextContent('已等 10 天・業主在進度連結按「我完成了」後會通知您')
+    expect(within(section).queryByRole('link')).toBeNull()
+  })
 })
