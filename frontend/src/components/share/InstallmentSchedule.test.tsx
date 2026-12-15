@@ -65,4 +65,22 @@ describe('InstallmentSchedule', () => {
     expect(screen.getByText(`已付 ${formatMoney(150000)}、尚未付 ${formatMoney(350000)}`)).toBeInTheDocument()
     expect(screen.queryByText('本期')).not.toBeInTheDocument()
   })
+
+  it('keeps the agreed percentages and notes what a change order added to a period', () => {
+    const merged: ShareInstallments = {
+      ...billing,
+      current: undefined,
+      lines: [
+        { name: '簽約', amount: 160900, status: 'pending', changeOrders: [{ number: 1, amount: 52000 }] },
+        { name: '木作進場', amount: 145200, status: 'pending' },
+        { name: '完工驗收', amount: 108900, status: 'pending' },
+      ],
+    }
+    render(<InstallmentSchedule plan={merged} today="2026-12-10" />)
+    const [first, second] = rows()
+    expect(within(first).getByText('30%：NT$ 108,900＋追加 NT$ 52,000')).toBeInTheDocument()
+    expect(first).toHaveTextContent(`${formatMoney(160900)}30%`)
+    expect(second).toHaveTextContent('40%')
+    expect(screen.queryByText('39%')).not.toBeInTheDocument()
+  })
 })

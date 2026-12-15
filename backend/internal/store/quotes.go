@@ -220,12 +220,19 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpda
 		if err != nil {
 			return err
 		}
+		var oldTotal int64
+		if err := tx.QueryRowContext(ctx, `SELECT total FROM quotes WHERE id = ?`, id).Scan(&oldTotal); err != nil {
+			return fmt.Errorf("load quote total: %w", err)
+		}
 		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET total = ?, discount = ? WHERE id = ?`,
 			domain.Total(items)-discount, discount, id); err != nil {
 			return fmt.Errorf("update quote total: %w", err)
+		}
+		if err := rescalePlannedMilestones(ctx, tx, caseID, oldTotal, domain.Total(items)-discount); err != nil {
+			return err
 		}
 		if terms != nil {
 			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET terms = ? WHERE id = ?`, *terms, id); err != nil {

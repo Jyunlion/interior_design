@@ -30,6 +30,8 @@ type paymentsResponse struct {
 	Advances         []store.PaymentMilestone `json:"advances"`
 	UnbilledAdvances []store.Expense          `json:"unbilledAdvances"`
 	TriggerTrades    []string                 `json:"triggerTrades"`
+
+	SplitBase store.MilestoneSplitBase `json:"splitBase"`
 }
 
 type receiptNoRequest struct {
@@ -493,7 +495,7 @@ func (a *api) listPayments(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int64, all store.CaseMilestones) {
-	suggested, err := a.store.DefaultPayments(r.Context(), caseID)
+	splitBase, err := a.store.MilestoneSplitBase(r.Context(), caseID)
 	if err != nil {
 		writeStoreError(w, err)
 		return
@@ -503,7 +505,7 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		writeStoreError(w, err)
 		return
 	}
-	response := paymentsResponse{Milestones: milestones, Suggested: suggested, DesignFees: all.DesignFees, Advances: all.Advances}
+	response := paymentsResponse{Milestones: milestones, Suggested: store.SuggestedPayments(splitBase.Total), DesignFees: all.DesignFees, Advances: all.Advances, SplitBase: splitBase}
 	if response.TriggerTrades, err = a.store.ScheduledTrades(r.Context(), caseID); err != nil {
 		writeStoreError(w, err)
 		return

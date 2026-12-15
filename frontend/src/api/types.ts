@@ -157,6 +157,7 @@ export type ChangeOrder = {
   replyBy: string
   lastRemindedAt?: string
   remindCount?: number
+  billing?: ChangeOrderBilling
 }
 
 export type ChangeOrderInput = {
@@ -332,6 +333,7 @@ export type Payments = {
   advances: PaymentMilestone[]
   unbilledAdvances: Expense[]
   triggerTrades?: string[]
+  splitBase?: MilestoneSplitBase
 }
 
 export type SiteLog = {
@@ -1714,5 +1716,11 @@ export type CrewClaimBatchRecordInput = {
 export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: number }
 
 export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string }
+
+export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contract' }
+
+export type ChangeOrderBillingPeriod = { number: number; name: string }
+
+export type ChangeOrderBilling = { merged: boolean; newPeriod?: boolean; periods: ChangeOrderBillingPeriod[] }
 
 export type CrewAgreedPayInput = { agreedPay: number | null }

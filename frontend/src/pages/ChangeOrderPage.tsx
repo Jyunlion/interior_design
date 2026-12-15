@@ -17,6 +17,7 @@ import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
+import { changeOrderBillingText } from '../lib/changeOrderBilling.ts'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
@@ -204,6 +205,7 @@ function ChangeOrderPage() {
   }
 
   const editable = !order || order.status === 'draft'
+  const billingText = order ? changeOrderBillingText(order.total, order.status, order.billing) : ''
   const total = editable ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : (order?.total ?? 0)
   const backTo = `/cases/${caseId}?tab=changes`
   const origin = order ? originRequest(clientRequests, order.id) : undefined
@@ -299,6 +301,7 @@ function ChangeOrderPage() {
               onError={setError}
             />
             <ItemsTable items={order.items} total={order.total} change />
+            {billingText && <p className="notice">{billingText}</p>}
             <div className="photo-grid">
               {order.photoIds.map((id) => (
                 <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
