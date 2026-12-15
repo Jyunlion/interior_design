@@ -85,6 +85,8 @@ import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import { transferReportDismissInput, transferReportInput } from './inputs.ts'
 import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
+import type { ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare } from './types.ts'
+import { clientIntakeCreateInput, clientIntakeInput } from './inputs.ts'
 import type { TransferBatchResult, TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentInput } from './inputs.ts'
@@ -457,7 +459,7 @@ export const api = {
   issueSettlement: (caseId: number) => request<SettlementRecord>('POST', `/cases/${caseId}/settlement`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
-  getShare: (token: string) => request<ShareView | CrewStatementShare | CrewScheduleShare>('GET', `/share/${encodeURIComponent(token)}`),
+  getShare: (token: string) => request<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare>('GET', `/share/${encodeURIComponent(token)}`),
   confirmShare: (token: string, name: string, extra: { choices?: number[]; signature?: string } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
   uploadSharePhoto: (token: string, file: File) => {
@@ -573,4 +575,28 @@ export function appointmentCalendarUrl(token: string, id: number): string {
 
 export function sharePhotoUrl(token: string, id: number): string {
   return `/api/share/${encodeURIComponent(token)}/photos/${id}`
+}
+
+export const intakeApi = {
+  list: () => request<ClientIntake[]>('GET', '/client-intakes'),
+  get: (id: number) => request<ClientIntake>('GET', `/client-intakes/${id}`),
+  create: (input: ClientIntakeCreateInput) => request<ClientIntake>('POST', '/client-intakes', clientIntakeCreateInput(input)),
+  disable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/disable`),
+  enable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/enable`),
+  createCase: (id: number, input: CaseInput) => request<Case>('POST', `/client-intakes/${id}/case`, caseInput(input)),
+  submit: (token: string, input: ClientIntakeInput) =>
+    request<ClientIntakeShare>('PUT', `/share/${encodeURIComponent(token)}/intake`, clientIntakeInput(input)),
+  uploadPhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/intake-photos`, form)
+  },
+}
+
+export function intakePhotoUrl(id: number): string {
+  return `/api/client-intake-photos/${id}`
+}
+
+export function shareIntakePhotoUrl(token: string, id: number): string {
+  return `/api/share/${encodeURIComponent(token)}/intake-photos/${id}`
 }
