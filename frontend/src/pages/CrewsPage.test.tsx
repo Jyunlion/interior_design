@@ -220,6 +220,7 @@ describe('CrewContactPage', () => {
       </MemoryRouter>,
     )
     const claims = await screen.findByRole('region', { name: '師傅請款' })
+    expect(within(claims).getByText('1 筆・1 筆待核對')).toBeInTheDocument()
     expect(within(claims).getByRole('button', { name: '退回' })).toBeInTheDocument()
     fireEvent.click(within(claims).getByRole('button', { name: '記成支出' }))
     expect(within(claims).getByLabelText('付給誰')).toHaveValue('明哥')
@@ -228,6 +229,8 @@ describe('CrewContactPage', () => {
     expect(await within(claims).findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
     const record = calls.find((call) => call.url.endsWith('/crew-claims/21/record'))
     expect(JSON.parse(record?.body ?? '{}')).toMatchObject({ amount: 12000, payee: '明哥', note: '室內機安裝' })
+    expect(within(claims).getByText('1 筆')).toBeInTheDocument()
+    expect(within(claims).getByText('已記帳')).toBeInTheDocument()
     const loads = calls.filter((call) => call.url.endsWith('/crew-contacts/1')).length
     fireEvent.click(within(claims).getByRole('button', { name: '完成' }))
     await vi.waitFor(() => expect(calls.filter((call) => call.url.endsWith('/crew-contacts/1')).length).toBe(loads + 1))
@@ -289,6 +292,7 @@ describe('CrewContactPage', () => {
       '阿明師傅您好，您請款的 2 筆我核對好也付款了（12/1 匯出）：\n・林辦公室 冷氣 NT$ 12,000 室內機安裝\n・王宅 水電 NT$ 3,000 追加插座\n合計 NT$ 15,000，對帳單會顯示「已付」。對帳單：\n',
     )
     await vi.waitFor(() => expect(within(claims).queryAllByRole('button', { name: '記成支出' })).toHaveLength(0))
+    expect(within(claims).getByText('3 筆')).toBeInTheDocument()
     fireEvent.click(within(done).getByRole('button', { name: '完成' }))
     expect(within(claims).queryByRole('button', { name: /全部記成支出/ })).not.toBeInTheDocument()
   })

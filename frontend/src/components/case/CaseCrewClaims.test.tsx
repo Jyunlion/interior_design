@@ -133,4 +133,15 @@ describe('CaseCrewClaims', () => {
     expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
     expect(screen.queryByText('（1 筆待核對）')).not.toBeInTheDocument()
   })
+
+  it('refreshes the case right after recording, before 完成', async () => {
+    stubApi()
+    const changed = vi.fn()
+    render(<CaseCrewClaims caseId={7} onChanged={changed} />)
+    fireEvent.click(await screen.findByRole('button', { name: '記成支出' }))
+    fireEvent.submit(screen.getByRole('form', { name: '記成支出' }))
+    expect(await screen.findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: '完成' })).toBeInTheDocument()
+  })
 })

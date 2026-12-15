@@ -37,7 +37,7 @@ export function saveReminded(today: string, keys: string[]): void {
 }
 
 export function crewReminderMessage(crew: CrewReminder, token: string): string {
-  return crewMessage(crew, shareUrl(token))
+  return crewMessage(crew, shareUrl(token), crew.work)
 }
 
 export function appointmentReminderMessage(appointment: AppointmentReminder, token: string): string {

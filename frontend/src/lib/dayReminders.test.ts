@@ -25,6 +25,7 @@ const crew: CrewReminder = {
   agreedPay: null,
   claimedPay: 0,
   shareToken: 'crew-token',
+  work: [],
 }
 
 const appointment: AppointmentReminder = {
@@ -69,5 +70,26 @@ describe('day reminders', () => {
     expect(clientText).toContain('王大明您好')
     expect(clientText).toContain('地點：台北市信義路 1 號')
     expect(clientText).toContain(`${window.location.origin}/s/xyz`)
+  })
+
+  it('lists the crew work items without prices, at most eight', () => {
+    const item = (index: number) => ({
+      key: `quote:1:${index}`,
+      name: `項目${index}`,
+      brandModel: '',
+      unit: '處',
+      quantityMilli: 2000,
+      note: '',
+      changeOrderNumber: 0,
+      changeOrderTitle: '',
+      changeOrderReason: '',
+      approvedOn: '',
+    })
+    const text = crewReminderMessage({ ...crew, work: Array.from({ length: 10 }, (_, index) => item(index + 1)) }, 'abc')
+    expect(text).toContain('地址：台北市信義路 1 號\n施工項目：項目1 2處、')
+    expect(text).toContain('項目8 2處 等 10 項')
+    expect(text).not.toContain('項目9')
+    expect(text).not.toContain('NT$')
+    expect(crewReminderMessage(crew, 'abc')).not.toContain('施工項目')
   })
 })
