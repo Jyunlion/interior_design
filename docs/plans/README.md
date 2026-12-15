@@ -85,3 +85,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [invoice-reminder-format](2026-12-15-invoice-reminder-format.md) | 收支頁頂端「N 筆收款還沒開發票」一鍵跳到清單；統一發票號碼前後端都轉成 `AB-12345678`，開立發票時格式不對提示但不擋 | 自主開發 #230 |
 | [client-reminder-texts](2026-12-15-client-reminder-texts.md) | 報價快到期／已過期「LINE 提醒業主」、需求調查未填滿 2 天「LINE 提醒填寫」，記錄上次提醒日 | 自主開發 #236 |
 | [change-order-reminder](2026-12-15-change-order-reminder.md) | 變更單超過回覆期限「LINE 提醒業主」（金額與完工日影響、簽名連結），報價、需求調查、變更單提醒都記次數並顯示「上次提醒 M/D・共 N 次」 | 自主開發 #240 |
+| [photo-pixel-resize](2026-12-15-photo-pixel-resize.md) | 上傳前除了檔案大小，長邊超過 2400 px 的高畫素照片也縮小，48–50MP 小檔照片也能產生縮圖 | 自主開發 #242 |
