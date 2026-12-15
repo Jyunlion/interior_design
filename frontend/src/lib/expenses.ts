@@ -2,6 +2,7 @@ import type { ChangeOrder, Expense, Payable, Quote } from '../api/types.ts'
 import { formatMoney, lineAmount, todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDay } from './schedule.ts'
+import { daysBetween } from './todos.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
 
@@ -200,4 +201,19 @@ export function validPaidOn(value: string, today = todayInTaipei()): boolean {
 
 export function expectedPayOnError(value: string, spentOn: string): string {
   return value && spentOn && value < spentOn ? '預計付款日不能早於支出日期' : ''
+}
+
+export function duePayables(payables: Payable[], today: string): Payable[] {
+  return payables
+    .filter((p) => p.expectedPayOn && p.expectedPayOn <= today)
+    .sort((a, b) => (a.expectedPayOn ?? '').localeCompare(b.expectedPayOn ?? '') || a.spentOn.localeCompare(b.spentOn) || a.expenseId - b.expenseId)
+}
+
+export function duePayableText(expectedPayOn: string, today: string): string {
+  const late = daysBetween(expectedPayOn, today)
+  return `預計 ${monthDay(expectedPayOn)}、${late > 0 ? `已過 ${late} 天` : '就是今天'}`
+}
+
+export function duePayablesReminder(due: Payable[]): string {
+  return `${due.length} 筆該付款了（合計 ${formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}）`
 }

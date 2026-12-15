@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/types.ts'
-import { budgetByTrade, caseMargins, estimatedCost, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import { budgetByTrade, duePayableText, duePayables, duePayablesReminder, caseMargins, estimatedCost, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
   return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }
@@ -193,5 +193,22 @@ describe('grossMargin', () => {
     expect(validPaidOn('2026-12-11', '2026-12-11')).toBe(true)
     expect(validPaidOn('2026-12-12', '2026-12-11')).toBe(false)
     expect(validPaidOn('', '2026-12-11')).toBe(false)
+  })
+})
+
+describe('duePayables', () => {
+  const payable = (expenseId: number, expectedPayOn: string, amount = 1000): Payable => ({
+    expenseId, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount, spentOn: '2026-12-01', paidOn: '', note: '', expectedPayOn,
+  })
+
+  it('keeps unpaid items expected today or earlier, oldest first', () => {
+    const due = duePayables([payable(1, '2026-12-15'), payable(2, ''), payable(3, '2026-12-16'), payable(4, '2026-12-10', 2500)], '2026-12-15')
+    expect(due.map((p) => p.expenseId)).toEqual([4, 1])
+    expect(duePayablesReminder(due)).toBe('2 筆該付款了（合計 NT$ 3,500）')
+  })
+
+  it('says how many days past the expected pay date', () => {
+    expect(duePayableText('2026-12-10', '2026-12-15')).toBe('預計 12/10、已過 5 天')
+    expect(duePayableText('2026-12-15', '2026-12-15')).toBe('預計 12/15、就是今天')
   })
 })
