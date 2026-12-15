@@ -3677,3 +3677,19 @@ html {
   margin: 0;
   padding-left: 1.25em;
 }
+
+.todo__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.todo__client {
+  font-size: 0.875rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.todo__client--done {
+  color: var(--ok);
+}

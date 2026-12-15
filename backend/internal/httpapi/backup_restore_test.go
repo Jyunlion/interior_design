@@ -191,6 +191,9 @@ func seedEveryBackupTable(tc *testClient) {
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/requests", map[string]any{"location": "客浴", "description": "想加暖風機", "name": "王太太"}, http.StatusCreated, nil)
+	var clientTodo store.Todo
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "請挑選浴室磁磚花色", ForClient: true}, http.StatusCreated, &clientTodo)
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/todos/%d/done", progress.Token, clientTodo.ID), store.ClientTodoDoneInput{Name: "王太太", Reply: "選 B 款"}, http.StatusOK, nil)
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", progress.Token, appointment.ID),
 		store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-21", StartsAt: "10:00", Message: "週日比較方便"}, http.StatusOK, nil)
 	var acceptance shareLinkResponse
@@ -253,6 +256,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
 		t.Fatal("seed data must include a crew request reply sent on LINE")
+	}
+	if !anyRowIsTrue(t, tables["case_todos"], "for_client") || !anyRowContains(t, tables["case_todos"], "client_reply", "選 B 款") {
+		t.Fatal("seed data must include a client-assigned todo the client finished with a reply")
 	}
 	if !anyRowIsTrue(t, tables["milestone_payments"], "invoice_not_needed") {
 		t.Fatal("seed data must include a payment marked as needing no invoice")
@@ -331,6 +337,20 @@ func anyRowIsTrue(t *testing.T, rows json.RawMessage, column string) bool {
 	}
 	for _, row := range decoded {
 		if row[column] == true {
+			return true
+		}
+	}
+	return false
+}
+
+func anyRowContains(t *testing.T, rows json.RawMessage, column, value string) bool {
+	t.Helper()
+	var decoded []map[string]any
+	if err := json.Unmarshal(rows, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range decoded {
+		if row[column] == value {
 			return true
 		}
 	}
