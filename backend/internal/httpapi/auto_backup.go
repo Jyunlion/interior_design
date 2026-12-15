@@ -18,6 +18,8 @@ type autoBackupResult struct {
 	FileName  string `json:"fileName"`
 	SizeBytes int64  `json:"sizeBytes"`
 	Pruned    int    `json:"pruned"`
+
+	ShareUploads *store.ShareUploadCleanup `json:"shareUploads,omitempty"`
 }
 
 func (a *api) registerAutoBackup(mux *http.ServeMux) {
@@ -42,8 +44,22 @@ func (a *api) runAutoBackup(ctx context.Context) (autoBackupResult, error) {
 	result, err := a.saveAutoBackup(ctx)
 	if err != nil {
 		a.reportAutoBackupFailure(ctx, err)
+		return result, err
 	}
-	return result, err
+	result.ShareUploads = a.pruneStaleShareUploads(ctx)
+	return result, nil
+}
+
+func (a *api) pruneStaleShareUploads(ctx context.Context) *store.ShareUploadCleanup {
+	cleanup, err := a.store.PruneStaleShareUploads(ctx)
+	if err != nil {
+		slog.Error("stale share upload cleanup failed", "event", "share_upload_cleanup_failed",
+			"photos", cleanup.Photos, "intake_photos", cleanup.IntakePhotos, "failed_files", cleanup.FailedFiles, "error", err)
+		return nil
+	}
+	slog.Info("stale share upload cleanup finished", "event", "share_upload_cleanup",
+		"photos", cleanup.Photos, "intake_photos", cleanup.IntakePhotos, "failed_files", cleanup.FailedFiles)
+	return &cleanup
 }
 
 func (a *api) reportAutoBackupFailure(ctx context.Context, cause error) {

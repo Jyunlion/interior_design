@@ -51,6 +51,7 @@ type Photo struct {
 
 type photoOrigin struct {
 	client            bool
+	link              bool
 	transferMilestone sql.NullInt64
 }
 
@@ -146,8 +147,8 @@ func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string,
 	}
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO photos (case_id, file_name, content_type, created_at, client_upload, transfer_milestone_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, fileName, contentType, s.timestamp(), origin.client, origin.transferMilestone).Scan(&id)
+		`INSERT INTO photos (case_id, file_name, content_type, created_at, client_upload, transfer_milestone_id, link_upload) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, fileName, contentType, s.timestamp(), origin.client, origin.transferMilestone, origin.client || origin.link).Scan(&id)
 	if err != nil {
 		_ = s.photos.Delete(ctx, fileName)
 		return Photo{}, fmt.Errorf("insert photo: %w", err)

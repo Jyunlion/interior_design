@@ -822,3 +822,7 @@ ALTER TABLE case_todos ADD COLUMN IF NOT EXISTS client_done_by TEXT NOT NULL DEF
 ALTER TABLE case_todos ADD COLUMN IF NOT EXISTS client_reply TEXT NOT NULL DEFAULT '';
 ALTER TABLE photos ADD COLUMN IF NOT EXISTS client_todo_id BIGINT;
 CREATE INDEX IF NOT EXISTS photos_client_todo ON photos (client_todo_id) WHERE client_todo_id IS NOT NULL;
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS link_upload BOOLEAN NOT NULL DEFAULT false;
+UPDATE photos SET link_upload = true WHERE NOT link_upload AND (client_upload OR transfer_milestone_id IS NOT NULL OR crew_request_assignment_id IS NOT NULL OR crew_claim_assignment_id IS NOT NULL OR crew_assignment_id IS NOT NULL OR punch_fix_item_id IS NOT NULL);
+CREATE INDEX IF NOT EXISTS photos_link_upload ON photos (created_at) WHERE link_upload;
+CREATE INDEX IF NOT EXISTS client_intake_photos_unkept ON client_intake_photos (created_at) WHERE NOT kept;

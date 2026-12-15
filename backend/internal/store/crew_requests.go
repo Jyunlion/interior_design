@@ -176,7 +176,7 @@ func (s *Store) SaveCrewRequestPhoto(ctx context.Context, assignment CrewAssignm
 	if total >= maxCrewRequestUploads || pending >= maxPendingCrewRequestUploads {
 		return Photo{}, fmt.Errorf("%w: too many crew request photos", ErrWrongState)
 	}
-	photo, err := s.savePhoto(ctx, assignment.CaseID, contentType, data, photoOrigin{})
+	photo, err := s.savePhoto(ctx, assignment.CaseID, contentType, data, photoOrigin{link: true})
 	if err != nil {
 		return Photo{}, err
 	}
