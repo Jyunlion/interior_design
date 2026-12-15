@@ -18,6 +18,13 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     const count = (summary.paymentOverdueCount ?? 0) > 1 ? `（${summary.paymentOverdueCount} 筆）` : ''
     flags.push({ label: `請款逾期 ${summary.paymentOverdueDays} 天${count}`, tone: 'danger' })
   }
+  if (summary.changeReplyOverdue) {
+    flags.push({ label: `變更單超過回覆期限 ${summary.changeReplyOverdue} 張`, tone: 'danger' })
+  }
+  const expiresIn = summary.quoteExpiresInDays
+  if (expiresIn !== undefined && expiresIn !== null) {
+    flags.push({ label: quoteExpiryLabel(expiresIn), tone: 'attention' })
+  }
   if (summary.pendingTransferReports || summary.overdueTransferReported) {
     flags.push({ label: '業主已回報匯款，待確認', tone: 'attention' })
   }
@@ -32,9 +39,6 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     const waiting = late ? `，已 ${summary.changeWaitingDays} 天` : ''
     const read = summary.changeOpened ? '，業主已讀' : late ? '，業主還沒開' : ''
     flags.push({ label: `變更單待簽 ${formatMoney(summary.pendingChangeTotal)}${waiting}${read}`, tone: 'attention' })
-  }
-  if (summary.changeReplyOverdue) {
-    flags.push({ label: `變更單超過回覆期限 ${summary.changeReplyOverdue} 張`, tone: 'danger' })
   }
   if (summary.quoteWaitingDays !== null && summary.quoteWaitingDays >= followUpDays) {
     const read = summary.quoteOpened ? '，業主已讀' : '，業主還沒開'
@@ -89,6 +93,10 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   return flags
 }
 
+export function quoteExpiryLabel(daysLeft: number): string {
+  return daysLeft <= 0 ? '報價今天到期' : `報價 ${daysLeft} 天後到期`
+}
+
 function permitFlag(c: Case): CaseFlag | null {
   if (!c.needsPermit) {
     return null
@@ -108,11 +116,12 @@ function permitFlag(c: Case): CaseFlag | null {
   }
 }
 
-type CardDestination = Exclude<CaseTabKey, 'site' | 'quotes'> | SiteView | MoneyView
+type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView
 
 const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
   { tab: 'payments', when: (s) => Boolean(s.paymentOverdueDays) },
   { tab: 'changes', when: (s) => Boolean(s.changeReplyOverdue) },
+  { tab: 'quotes', when: (s) => s.quoteExpiresInDays !== undefined && s.quoteExpiresInDays !== null },
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
   { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests) },
   { tab: 'logs', when: (s) => Boolean(s.openCrewRequests) },

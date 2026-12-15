@@ -8,6 +8,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
+import { quoteValidDays as defaultQuoteValidDays } from '../lib/quoteValidity.ts'
 import { safeReturnPath } from '../lib/studioProfile.ts'
 import { rememberTargetMargin } from '../lib/targetMargin.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
@@ -22,7 +23,7 @@ function StudioPage() {
   const [lastAutoBackup, setLastAutoBackup] = useState<string | null>(null)
   const [autoBackupWarning, setAutoBackupWarning] = useState('')
   const [autoBackupFailure, setAutoBackupFailure] = useState<AutoBackupFailure | null>(null)
-  const fields = useFieldError<'taxId' | 'targetMargin'>()
+  const fields = useFieldError<'taxId' | 'targetMargin' | 'quoteValidDays'>()
   const navigate = useNavigate()
   const returnTo = safeReturnPath(useSearchParams()[0].get('return'))
 
@@ -60,6 +61,9 @@ function StudioPage() {
     if ('targetMarginPercent' in patch) {
       fields.clear('targetMargin')
     }
+    if ('quoteValidDays' in patch) {
+      fields.clear('quoteValidDays')
+    }
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -73,6 +77,11 @@ function StudioPage() {
     }
     if (!Number.isInteger(studio.targetMarginPercent) || studio.targetMarginPercent < 0 || studio.targetMarginPercent > 80) {
       fields.fail('targetMargin', '目標毛利率請填 0 到 80 之間的整數')
+      return
+    }
+    const validDays = studio.quoteValidDays ?? defaultQuoteValidDays
+    if (!Number.isInteger(validDays) || validDays < 7 || validDays > 90) {
+      fields.fail('quoteValidDays', '報價有效天數請填 7 到 90 之間的整數')
       return
     }
     setBusy(true)
@@ -161,6 +170,21 @@ function StudioPage() {
               <ErrorText id={fields.errorId('targetMargin')} message={fields.message('targetMargin')} />
             </label>
             <p className="hint">報價和變更單的預估毛利低於這個比例時會提醒；填 0 就不提醒。</p>
+            <label className="field">
+              <span>報價有效天數</span>
+              <input
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={7}
+                max={90}
+                value={Number.isNaN(studio.quoteValidDays) ? '' : (studio.quoteValidDays ?? defaultQuoteValidDays)}
+                {...fields.control('quoteValidDays')}
+                onChange={(e) => update({ quoteValidDays: e.target.value === '' ? Number.NaN : Number(e.target.value) })}
+              />
+              <ErrorText id={fields.errorId('quoteValidDays')} message={fields.message('quoteValidDays')} />
+            </label>
+            <p className="hint">報價送出時從當天起算這麼多天，新報價的條款「報價有效期限」也跟著改；已開的報價不變。</p>
             <label className="checkbox">
               <input type="checkbox" checked={studio.issuesInvoices ?? false} onChange={(e) => update({ issuesInvoices: e.target.checked })} />
               我會開立發票

@@ -791,3 +791,4 @@ CREATE INDEX IF NOT EXISTS client_intake_photos_intake ON client_intake_photos (
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS valid_until TEXT NOT NULL DEFAULT '';
 ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS last_opened_at TEXT;
 ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS open_count BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE studio_profile ADD COLUMN IF NOT EXISTS quote_valid_days INTEGER NOT NULL DEFAULT 30;

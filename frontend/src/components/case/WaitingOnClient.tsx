@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { formatShortDateTime } from '../../lib/format.ts'
+import { quoteExpiryLabel } from '../../lib/attention.ts'
+import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
+import { extendedValidUntil, formatValidUntil, quoteExpiresInDays } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -51,12 +53,22 @@ function detail(todo: CaseClientTodo): string {
   return todo.title
 }
 
-function dueText(todo: CaseClientTodo): string {
+function expiresIn(todo: CaseClientTodo, today: string): number | null {
+  return todo.kind === 'quote' && todo.dueOn && !todo.overdue ? quoteExpiresInDays(todo.dueOn, today) : null
+}
+
+function canExtend(todo: CaseClientTodo, today: string): boolean {
+  return todo.kind === 'quote' && Boolean(todo.dueOn) && (todo.overdue || expiresIn(todo, today) !== null)
+}
+
+function dueText(todo: CaseClientTodo, today: string): string {
   if (!todo.dueOn) {
     return ''
   }
   if (todo.kind === 'quote') {
-    return `報價有效至 ${formatDay(todo.dueOn)}${todo.overdue ? '・已過期，業主不能簽' : ''}`
+    const soon = expiresIn(todo, today)
+    const status = todo.overdue ? '・已過期，業主不能簽' : soon !== null ? `・${quoteExpiryLabel(soon)}` : ''
+    return `報價有效至 ${formatDay(todo.dueOn)}${status}`
   }
   const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
   return `${label} ${formatDay(todo.dueOn)}${todo.overdue ? '・已逾期' : ''}`
@@ -74,6 +86,25 @@ function waitingText(todo: CaseClientTodo): string {
 function WaitingOnClient({ caseData }: { caseData: Case }) {
   const [todos, setTodos] = useState<CaseClientTodo[]>([])
   const [error, setError] = useState('')
+  const [extending, setExtending] = useState<number | null>(null)
+  const [notice, setNotice] = useState('')
+  const today = todayInTaipei()
+
+  async function extend(todo: CaseClientTodo) {
+    setExtending(todo.targetId)
+    try {
+      const quote = await api.setQuoteValidUntil(todo.targetId, extendedValidUntil(todo.dueOn ?? '', today))
+      setTodos((current) =>
+        current.map((t) => (t.kind === 'quote' && t.targetId === todo.targetId ? { ...t, dueOn: quote.validUntil, overdue: quote.expired } : t)),
+      )
+      setNotice(`報價有效期限已延長到 ${formatValidUntil(quote.validUntil)}`)
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setExtending(null)
+    }
+  }
 
   useEffect(() => {
     api
@@ -85,7 +116,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseData])
 
-  if (error) {
+  if (error && todos.length === 0) {
     return <ErrorText message={error} />
   }
   if (todos.length === 0) {
@@ -104,7 +135,9 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
               <span className="group__main">
                 <span className="group__title">{actions[todo.kind]}</span>
                 <span>{detail(todo)}</span>
-                {todo.dueOn && <span className={todo.overdue ? 'text-danger' : 'muted'}>{dueText(todo)}</span>}
+                {todo.dueOn && (
+                  <span className={todo.overdue ? 'text-danger' : expiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
+                )}
                 {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
                 <span className={todo.openedAt ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
               </span>
@@ -113,9 +146,27 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                 <span className="chevron" aria-hidden="true">›</span>
               </span>
             </Link>
+            {canExtend(todo, today) && (
+              <div className="waiting-client__actions">
+                <button
+                  type="button"
+                  className={`button button--small ${todo.overdue ? 'button--primary' : 'button--secondary'}`}
+                  disabled={extending !== null}
+                  onClick={() => void extend(todo)}
+                >
+                  延長 30 天
+                </button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
+      {notice && (
+        <p className="muted" role="status">
+          {notice}
+        </p>
+      )}
+      <ErrorText message={error} />
     </section>
   )
 }
