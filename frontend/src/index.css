@@ -3387,3 +3387,28 @@ html {
   margin: 0;
   font-size: 15px;
 }
+
+.quote-validity {
+  display: grid;
+  gap: 8px;
+}
+
+.quote-validity__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.quote-validity__pick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.quote-validity__pick .input {
+  flex: 1;
+  min-width: 0;
+}

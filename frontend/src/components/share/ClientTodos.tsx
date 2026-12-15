@@ -21,6 +21,9 @@ function dueText(todo: ClientTodo): string {
   if (!todo.dueOn) {
     return ''
   }
+  if (todo.kind === 'quote') {
+    return `報價有效至 ${formatDay(todo.dueOn)}`
+  }
   const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
   return `${label} ${formatDay(todo.dueOn)}`
 }

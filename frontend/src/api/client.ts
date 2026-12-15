@@ -99,6 +99,7 @@ import { appointmentInput, appointmentReplyInput } from './inputs.ts'
 import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, DayReminders } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
 import { measurementInput } from './inputs.ts'
+import { quoteValidUntilInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, expenseInput, meetingInput, punchItemInput, repairInput, retentionInput, selectionInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -277,6 +278,8 @@ export const api = {
     request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount }),
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
+  setQuoteValidUntil: (id: number, validUntil: string) =>
+    request<Quote>('PUT', `/quotes/${id}/valid-until`, quoteValidUntilInput({ validUntil })),
   dismissQuoteAreaCheck: (id: number) => request<Quote>('DELETE', `/quotes/${id}/area-check`),
 
   listChangeOrders: (caseId: number) => request<ChangeOrder[]>('GET', `/cases/${caseId}/change-orders`),

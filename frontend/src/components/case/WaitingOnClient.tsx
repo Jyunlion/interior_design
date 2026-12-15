@@ -55,6 +55,9 @@ function dueText(todo: CaseClientTodo): string {
   if (!todo.dueOn) {
     return ''
   }
+  if (todo.kind === 'quote') {
+    return `報價有效至 ${formatDay(todo.dueOn)}${todo.overdue ? '・已過期，業主不能簽' : ''}`
+  }
   const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
   return `${label} ${formatDay(todo.dueOn)}${todo.overdue ? '・已逾期' : ''}`
 }

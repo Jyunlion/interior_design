@@ -11,6 +11,7 @@ import Money from '../components/Money.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
+import QuoteValidity from '../components/QuoteValidity.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -25,6 +26,7 @@ import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDra
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint } from '../lib/quoteLinks.ts'
+import { formatValidUntil } from '../lib/quoteValidity.ts'
 
 function discountText(amount: number): string {
   return amount > 0 ? String(amount) : ''
@@ -204,6 +206,17 @@ function QuotePage() {
         </p>
       )}
       {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
+      {quote.status === 'sent' && (
+        <QuoteValidity
+          quote={quote}
+          onUpdated={(updated) => {
+            setQuote(updated)
+            setError('')
+            setNotice(updated.validUntil ? `報價有效期限已改為 ${formatValidUntil(updated.validUntil)}` : '')
+          }}
+          onError={setError}
+        />
+      )}
       <ErrorText message={error} reveal />
       {restoredAt && (
         <div className="notice notice--action">

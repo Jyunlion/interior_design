@@ -59,6 +59,15 @@ describe('WaitingOnClient', () => {
     expect(within(section).getByText('7')).toBeTruthy()
   })
 
+  it('says until when a quote is valid and that an expired one cannot be signed', async () => {
+    stubTodos([
+      { kind: 'quote', title: '報價單 第 1 版', amount: 500000, dueOn: '2026-12-31', overdue: true, token: 'q', targetId: 11, since: '2026-12-01T02:00:00Z', waitingDays: 40 },
+    ])
+    renderCard()
+    const section = await screen.findByRole('region', { name: /等業主處理/ })
+    expect(within(section).getByText('報價有效至 12/31（四）・已過期，業主不能簽').className).toBe('text-danger')
+  })
+
   it('hides itself when the client has nothing to do', async () => {
     const fetchMock = stubTodos([])
     const { container } = renderCard()

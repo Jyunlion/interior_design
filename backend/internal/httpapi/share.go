@@ -442,6 +442,7 @@ func (a *api) buildProgress(ctx context.Context, caseID int64) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	todos = withoutExpiredQuotes(todos)
 	warrantyItems, err := a.store.ListWarrantyItems(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err

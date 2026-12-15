@@ -119,6 +119,8 @@ export type Quote = {
   terms: string
   signed: boolean
   areaCheck?: QuoteAreaCheck | null
+  validUntil: string
+  expired: boolean
 }
 
 export type QuoteAreaCheck = {
@@ -1486,4 +1488,8 @@ export type SettlementTransfer = {
   reportable: number
   reported: number
   dismissedReport?: DismissedTransferReport
+}
+
+export type QuoteValidUntilInput = {
+  validUntil: string
 }
