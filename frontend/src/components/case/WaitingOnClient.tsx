@@ -3,10 +3,12 @@ import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { quoteExpiryLabel } from '../../lib/attention.ts'
+import { quoteReminderMessage, remindedOnText } from '../../lib/clientReminders.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { extendedValidUntil, formatValidUntil, quoteExpiresInDays } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
+import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 
@@ -106,6 +108,22 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
     }
   }
 
+  async function recordReminder(todo: CaseClientTodo) {
+    try {
+      const quote = await api.recordQuoteReminder(todo.targetId)
+      setTodos((current) =>
+        current.map((t) => (t.kind === 'quote' && t.targetId === todo.targetId ? { ...t, lastRemindedAt: quote.lastRemindedAt } : t)),
+      )
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  function reminderMessage(todo: CaseClientTodo): string {
+    return quoteReminderMessage(caseData, { validUntil: todo.dueOn ?? '', expired: todo.overdue }, shareUrl(todo.token ?? ''))
+  }
+
   useEffect(() => {
     api
       .clientTodos(caseData.id)
@@ -140,6 +158,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                 )}
                 {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
                 <span className={todo.openedAt ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
+                {canExtend(todo, today) && todo.lastRemindedAt && <span className="muted">{remindedOnText(todo.lastRemindedAt)}</span>}
               </span>
               <span className="group__aside">
                 {todo.amount ? <Money amount={todo.amount} /> : null}
@@ -148,6 +167,15 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
             </Link>
             {canExtend(todo, today) && (
               <div className="waiting-client__actions">
+                <a
+                  className="button button--line button--small"
+                  href={lineShareUrl(reminderMessage(todo))}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => void recordReminder(todo)}
+                >
+                  LINE 提醒業主
+                </a>
                 <button
                   type="button"
                   className={`button button--small ${todo.overdue ? 'button--primary' : 'button--secondary'}`}

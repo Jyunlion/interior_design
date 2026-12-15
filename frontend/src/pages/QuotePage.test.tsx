@@ -219,6 +219,10 @@ describe('QuotePage valid-until date', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/reminded')) {
+          puts.push({ reminded: url })
+          return Promise.resolve(new Response(JSON.stringify({ ...current, lastRemindedAt: '2026-12-29T03:00:00Z' }), { headers: { 'Content-Type': 'application/json' } }))
+        }
         if (init?.method === 'PUT' && url.endsWith('/valid-until')) {
           const body = JSON.parse(String(init.body)) as { validUntil: string }
           puts.push(body)
@@ -245,12 +249,40 @@ describe('QuotePage valid-until date', () => {
     expect(screen.getByRole('region', { name: '報價有效期限' })).not.toHaveTextContent('已過期')
   })
 
+  it('reminds the client on LINE about a quote expiring soon and shows when', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-29T02:00:00Z'))
+    const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-01T02:00:00Z', validUntil: '2026-12-31' })
+    renderPage()
+    const box = await screen.findByRole('region', { name: '報價有效期限' })
+    const remind = within(box).getByRole('link', { name: 'LINE 提醒業主' })
+    const text = decodeURIComponent(remind.getAttribute('href') ?? '')
+    expect(text).toContain('王先生您好，之前傳給您的報價有效到 12/31（四），如果有任何想調整的地方歡迎跟我說，確認沒問題的話可以點連結簽名：')
+    expect(text).toContain('/s/tok')
+    fireEvent.click(remind)
+    await waitFor(() => expect(puts).toEqual([{ reminded: '/api/quotes/4/reminded' }]))
+    expect(await within(box).findByText('上次提醒 12/29')).toBeTruthy()
+  })
+
+  it('asks whether to update an expired quote instead of sending a dead signing link', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-05T02:00:00Z'))
+    stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-01T02:00:00Z', validUntil: '2026-12-31', expired: true })
+    renderPage()
+    const box = await screen.findByRole('region', { name: '報價有效期限' })
+    const text = decodeURIComponent(within(box).getByRole('link', { name: 'LINE 提醒業主' }).getAttribute('href') ?? '')
+    expect(text).toContain('已經過期了')
+    expect(text).toContain('更新一份報價')
+    expect(text).not.toContain('/s/tok')
+  })
+
   it('lets the designer pick another date and puts the date in the LINE message', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T02:00:00Z'))
     const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-10T02:00:00Z', validUntil: '2027-01-09' })
     renderPage()
     await screen.findByRole('region', { name: '報價有效期限' })
+    expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
     const lineLink = screen.getAllByRole('link', { name: '傳到 LINE' })[0]
     expect(decodeURIComponent(lineLink.getAttribute('href') ?? '')).toContain('報價有效至 1/9（六）')
     fireEvent.click(screen.getByRole('button', { name: '選日期' }))

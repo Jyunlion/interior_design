@@ -224,6 +224,11 @@ function QuotePage() {
       {quote.status === 'sent' && (
         <QuoteValidity
           quote={quote}
+          caseData={caseData ?? { name: '', clientName: '' }}
+          onReminded={(updated) => {
+            setQuote(updated)
+            setError('')
+          }}
           onUpdated={(updated) => {
             setQuote(updated)
             setError('')
