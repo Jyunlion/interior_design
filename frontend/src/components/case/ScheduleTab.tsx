@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewWorkItem } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewWorkItem } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -17,18 +17,35 @@ import {
   rescheduleConflictNotice,
   unlistedCrews,
 } from '../../lib/crews.ts'
-import { applyLastPay, designerPayLine, type LastPayHint, lastPayHint, type PayField } from '../../lib/crewPay.ts'
+import { agreedPayChanged, applyLastPay, designerPayLine, hasAgreedPay, type LastPayHint, lastPayHint, type PayField, type SavedAgreedPay } from '../../lib/crewPay.ts'
 import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
+import AgreedPayConfirm from '../AgreedPayConfirm.tsx'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
 import ErrorText from '../ErrorText.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
 import ShareActions from '../ShareActions.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
+
+async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
+  const box: { value?: T } = {}
+  const ok = await run(async () => {
+    box.value = await action()
+  })
+  return { ok, value: box.value }
+}
+
+function savedPay(before: number | null | undefined, input: CrewAssignmentInput, saved: CrewAgreedPaySaved | undefined): SavedAgreedPay | null {
+  return saved && agreedPayChanged(before, input.agreedPay) && hasAgreedPay(saved) ? saved : null
+}
+
+function crewWho(assignment: Pick<CrewAssignment, 'crewName' | 'trade'>): string {
+  return assignment.crewName || `${assignment.trade}師傅`
+}
 
 function emptyInput(): CrewAssignmentInput {
   return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '', agreedPay: null }
@@ -41,6 +58,7 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
   const [error, setError] = useState('')
   const [dismissed, setDismissed] = useState<string[]>([])
   const [added, setAdded] = useState<CrewContact | null>(null)
+  const [createdPay, setCreatedPay] = useState<SavedAgreedPay | null>(null)
   const findOpen = useLinkOpens(caseData.id)
 
   const load = useCallback(() => {
@@ -99,8 +117,21 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
         crews={crews}
         contacts={contacts}
         submitLabel="加入排程"
-        onSubmit={(input) => run(() => api.createCrewAssignment(caseData.id, input))}
+        onSubmit={async (input) => {
+          const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
+          setCreatedPay(savedPay(null, input, result.value && { ...result.value, shareToken: '' }))
+          return result.ok
+        }}
       />
+      {createdPay && (
+        <div className="card stack">
+          <p className="group__title">
+            已加入 {createdPay.trade}
+            {createdPay.crewName && <span className="muted">・{createdPay.crewName}</span>}
+          </p>
+          <AgreedPayConfirm key={createdPay.id} saved={createdPay} who={crewWho(createdPay)} onDone={() => setCreatedPay(null)} />
+        </div>
+      )}
       {added && (
         <p className="notice notice--action" role="status">
           <span>已把{added.name}加入師傅通訊錄</span>
@@ -409,12 +440,14 @@ function DirectoryHint({ contact, onAdded, onDismissed }: HintProps) {
   )
 }
 
+type RunAction = (action: () => Promise<unknown>) => Promise<boolean>
+
 type RowProps = {
   assignment: CaseCrewAssignment
   crews: Crew[]
   contacts: CrewContact[]
   past: boolean
-  run: (action: () => Promise<unknown>) => Promise<boolean>
+  run: RunAction
   findOpen: FindOpen
 }
 
@@ -444,6 +477,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewWorkItem[]>([])
   const [reply, setReply] = useState<RescheduleReply | null>(null)
+  const [paySaved, setPaySaved] = useState<SavedAgreedPay | null>(null)
   const status = crewStatus(assignment, findOpen, past)
 
   if (editing) {
@@ -457,11 +491,12 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            const saved = await run(() => api.updateCrewAssignment(assignment.id, input))
-            if (saved) {
+            const result = await saveWith(run, () => api.updateCrewAssignment(assignment.id, input))
+            if (result.ok) {
               setEditing(false)
+              setPaySaved(savedPay(assignment.agreedPay, input, result.value))
             }
-            return saved
+            return result.ok
           }}
         />
       </li>
@@ -479,8 +514,9 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
       </div>
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay assignment={assignment} />
+      {paySaved && <AgreedPayConfirm key={paySaved.agreedPay} saved={paySaved} who={crewWho(paySaved)} onDone={() => setPaySaved(null)} />}
       {assignment.agreedPay === null && (
-        <CrewPayQuickEdit crew={assignment} who={assignment.crewName || `${assignment.trade}師傅`} onSaved={() => run(() => Promise.resolve())} />
+        <CrewPayQuickEdit crew={assignment} who={crewWho(assignment)} onSaved={() => run(() => Promise.resolve())} />
       )}
       {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} onResolved={setReply} />}
       {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}

@@ -3697,3 +3697,7 @@ html {
 .group__item > .crew-row__pay {
   padding: 0;
 }
+
+.card > .crew-row__pay {
+  padding: 0;
+}
