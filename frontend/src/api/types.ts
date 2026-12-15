@@ -128,6 +128,28 @@ export type Quote = {
   expired: boolean
   lastRemindedAt?: string
   remindCount?: number
+  versionDiff?: QuoteVersionDiff
+}
+
+export type QuoteDiffItem = {
+  trade: string
+  name: string
+  unit: string
+  quantityMilli: number
+  unitPrice: number
+  amount: number
+}
+
+export type QuoteVersionDiff = {
+  previousVersion: number
+  added: QuoteDiffItem[]
+  removed: QuoteDiffItem[]
+  changed: { before: QuoteDiffItem; after: QuoteDiffItem }[]
+  discountBefore: number
+  discountAfter: number
+  totalBefore: number
+  totalAfter: number
+  totalDelta: number
 }
 
 export type QuoteAreaCheck = {

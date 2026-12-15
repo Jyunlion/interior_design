@@ -655,3 +655,39 @@ describe('QuotePage payment milestones', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+describe('QuotePage version diff', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('shows what changed since the previous version and hides it while editing', async () => {
+    stubServer({
+      ...quote,
+      version: 2,
+      versionDiff: {
+        previousVersion: 1,
+        added: [],
+        removed: [],
+        changed: [
+          {
+            before: { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 8000, unitPrice: 3000, amount: 24000 },
+            after: { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 10000, unitPrice: 3000, amount: 30000 },
+          },
+        ],
+        discountBefore: 0,
+        discountAfter: 0,
+        totalBefore: 24000,
+        totalAfter: 30000,
+        totalDelta: 6000,
+      },
+    })
+    renderPage()
+    const summary = (await screen.findByText('和上一版比較（第 1 版）')).closest('summary') as HTMLElement
+    expect(summary).toHaveTextContent('比上一版多 NT$ 6,000')
+    expect(screen.getByText('數量 8 坪 → 10 坪')).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('例：抹零 3456'), { target: { value: '100' } })
+    expect(screen.queryByText('和上一版比較（第 1 版）')).toBeNull()
+  })
+})
