@@ -77,8 +77,9 @@ export function crewClaimsTotal(claims: Pick<CrewContactClaim, 'amount'>[]): num
   return claims.reduce((sum, claim) => sum + claim.amount, 0)
 }
 
-export function crewClaimsBatchReply(name: string, claims: BatchClaim[], paid: { paidOn: string } | null, hasLink: boolean): string {
-  const done = paid ? `我核對好也付款了（${claimMonthDay(paid.paidOn)} 匯出）` : '我核對好也記帳了'
+export function crewClaimsBatchReply(name: string, claims: BatchClaim[], paid: { paidOn: string } | null, hasLink: boolean, expectedPayOn = ''): string {
+  const recorded = expectedPayOn ? `我核對好也記帳了，預計 ${claimMonthDay(expectedPayOn)} 匯款` : '我核對好也記帳了'
+  const done = paid ? `我核對好也付款了（${claimMonthDay(paid.paidOn)} 匯出）` : recorded
   const lines = claims.map(
     (claim) => `・${[claim.caseName, claim.trade.trim(), formatMoney(claim.amount), claim.description].filter(Boolean).join(' ')}`,
   )

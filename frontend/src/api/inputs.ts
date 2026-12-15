@@ -83,4 +83,4 @@ export const quoteValidUntilInput = only<QuoteValidUntilInput>({ validUntil: tru
 import type { CrewNameDismissalInput } from './types.ts'
 export const crewNameDismissalInput = only<CrewNameDismissalInput>({ name: true })
 import type { CrewClaimBatchRecordInput } from './types.ts'
-export const crewClaimBatchRecordInput = only<CrewClaimBatchRecordInput>({ claimIds: true, paid: true, paidOn: true })
+export const crewClaimBatchRecordInput = only<CrewClaimBatchRecordInput>({ claimIds: true, paid: true, paidOn: true, expectedPayOn: true })

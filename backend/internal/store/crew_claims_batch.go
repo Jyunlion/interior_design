@@ -13,6 +13,8 @@ type CrewClaimBatchRecordInput struct {
 	ClaimIDs []int64 `json:"claimIds"`
 	Paid     bool    `json:"paid"`
 	PaidOn   string  `json:"paidOn"`
+
+	ExpectedPayOn string `json:"expectedPayOn"`
 }
 
 func (s *Store) RecordCrewContactClaims(ctx context.Context, contactID int64, input CrewClaimBatchRecordInput) ([]CrewClaim, error) {
@@ -38,7 +40,7 @@ func (s *Store) RecordCrewContactClaims(ctx context.Context, contactID int64, in
 				return err
 			}
 			expenseInput, err := s.newExpenseInput(ExpenseInput{SpentOn: s.today(), Payee: claim.Payee(), Trade: strings.TrimSpace(claim.Trade), Amount: claim.Amount,
-				Note: claim.Description, Paid: input.Paid, PaidOn: input.PaidOn})
+				Note: claim.Description, Paid: input.Paid, PaidOn: input.PaidOn, ExpectedPayOn: input.ExpectedPayOn})
 			if err != nil {
 				return err
 			}
