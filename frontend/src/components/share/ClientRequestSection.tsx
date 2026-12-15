@@ -37,7 +37,7 @@ function RequestForm({ token, onUpdated, onCancel }: { token: string; onUpdated:
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!description.trim()) {
-      setError('請說明想調整的地方')
+      setError('請寫下想問或想調整的地方')
       return
     }
     if (!name.trim()) {
@@ -62,14 +62,14 @@ function RequestForm({ token, onUpdated, onCancel }: { token: string; onUpdated:
         <input className="input" value={location} maxLength={50} onChange={(e) => setLocation(e.target.value)} placeholder="例如：主臥" />
       </label>
       <label className="field">
-        <span>想追加或修改什麼</span>
+        <span>想問或想調整什麼</span>
         <textarea
           className="input"
           rows={4}
           value={description}
           maxLength={maxDescription}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="例如：床頭兩側想各加一組插座"
+          placeholder={'例如：床頭兩側想各加一組插座\n或：浴室磁磚大概什麼時候貼？有問題都可以問'}
         />
       </label>
       <span className="hint">
@@ -131,7 +131,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, onUpd
   }
   return (
     <>
-      <h2>想追加或修改</h2>
+      <h2>有問題或想調整</h2>
       {canRequest && writing && (
         <RequestForm
           token={token}
@@ -144,9 +144,9 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, onUpd
       )}
       {canRequest && !writing && (
         <div className="stack no-print">
-          <p className="hint">施工中想加插座、改櫃子？拍照說明送出，設計師會評估後回覆或開變更單給您確認。</p>
+          <p className="hint">施工中有疑問、想加插座或改櫃子？寫下來（可附照片）送出，設計師會回覆；需要變更時會開變更單給您確認。</p>
           <button type="button" className="button button--secondary" onClick={() => setWriting(true)}>
-            我想調整
+            提問或調整
           </button>
         </div>
       )}
@@ -155,7 +155,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, onUpd
           {requests.map((request) => (
             <li key={request.id} className="group__item">
               <div className="row">
-                <span className="group__title">{request.location || '想調整'}</span>
+                <span className="group__title">{request.location || '提問或調整'}</span>
                 <StatusBadge status={request.status === 'declined' ? 'replied' : request.status} />
               </div>
               <p className="pre-wrap">{request.description}</p>

@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import type { ShareView, Studio } from '../../api/types.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
+import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
@@ -121,13 +122,13 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
         <ul className="group">
           {progress.siteLogs.map((log) => (
             <li key={log.id} className="group__item">
-              <strong>{log.logDate}</strong>
+              <strong>{formatPlanDay(log.logDate)}</strong>
               <p className="pre-wrap">{log.summary}</p>
               {log.photoIds.length > 0 && (
                 <div className="photo-grid">
                   {log.photoIds.map((id) => (
                     <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${formatPlanDay(log.logDate)} 施工照片`} loading="lazy" />
                     </a>
                   ))}
                 </div>

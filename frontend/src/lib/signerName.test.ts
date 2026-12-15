@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { loadSignerName, saveSignerName, signerMemory, signerScope } from './signerName.ts'
+import { loadLastClientName, loadSignerName, saveLastClientName, saveSignerName, signerMemory, signerScope } from './signerName.ts'
 
 describe('signer name memory', () => {
   afterEach(() => localStorage.clear())
@@ -10,7 +10,18 @@ describe('signer name memory', () => {
     signerMemory(scope).remember('  林小姐 ')
     expect(loadSignerName(scope)).toBe('林小姐')
     expect(signerMemory(scope).initial).toBe('林小姐')
-    expect(loadSignerName(signerScope({ name: '林宅', address: '台北市' }))).toBe('')
+    expect(localStorage.getItem('shareSignerName:' + signerScope({ name: '林宅', address: '台北市' }))).toBeNull()
+  })
+
+  it('prefills the last name typed on this device for other cases and the intake form', () => {
+    expect(loadLastClientName()).toBe('')
+    saveSignerName(signerScope({ name: '林宅', address: '台中市西區' }), '林小姐')
+    expect(loadLastClientName()).toBe('林小姐')
+    expect(loadSignerName(signerScope({ name: '陳宅', address: '台北市' }))).toBe('林小姐')
+    saveSignerName(signerScope({ name: '陳宅', address: '台北市' }), '林美華')
+    expect(loadSignerName(signerScope({ name: '林宅', address: '台中市西區' }))).toBe('林小姐')
+    saveLastClientName('  ')
+    expect(loadLastClientName()).toBe('林美華')
   })
 
   it('ignores blank names', () => {

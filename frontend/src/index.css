@@ -3630,3 +3630,10 @@ html {
   padding: 0;
   list-style: none;
 }
+
+.next-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.25em;
+}
