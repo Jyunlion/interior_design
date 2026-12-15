@@ -65,6 +65,23 @@ describe('StudioPage', () => {
     expect(within(bar).getByRole('status')).toBeEmptyDOMElement()
   })
 
+  it('saves the invoice toggle, off by default', async () => {
+    const saved: { issuesInvoices?: boolean }[] = []
+    stubApi(saved)
+    render(
+      <MemoryRouter>
+        <StudioPage />
+      </MemoryRouter>,
+    )
+
+    const toggle = await screen.findByRole('checkbox', { name: '我會開立發票' })
+    expect(toggle).not.toBeChecked()
+    fireEvent.click(toggle)
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText(/已儲存/)
+    expect(saved[0].issuesInvoices).toBe(true)
+  })
+
   it('focuses a wrong tax ID and explains it right below the field', async () => {
     const saved: unknown[] = []
     stubApi(saved)

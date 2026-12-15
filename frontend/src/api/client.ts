@@ -45,6 +45,7 @@ import type {
   Quote,
   QuoteSource,
   ReceivablesOverview,
+  UninvoicedPayment,
   CashFlow,
   MonthlyReport,
   ShareView,
@@ -241,6 +242,8 @@ export const api = {
 
   listActivity: () => request<Activity[]>('GET', '/activity'),
   receivables: () => request<ReceivablesOverview>('GET', '/receivables'),
+  uninvoicedPayments: (month: string) =>
+    request<UninvoicedPayment[]>('GET', month ? `/uninvoiced-payments?month=${encodeURIComponent(month)}` : '/uninvoiced-payments'),
   search: (query: string) => request<SearchResults>('GET', `/search?q=${encodeURIComponent(query)}`),
   monthlyReport: (month: string) => request<MonthlyReport>('GET', `/reports/monthly?month=${encodeURIComponent(month)}`),
   cashFlow: (days: number) => request<CashFlow>('GET', `/cash-flow?days=${days}`),

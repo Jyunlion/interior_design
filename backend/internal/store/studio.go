@@ -19,7 +19,8 @@ type Studio struct {
 	BankAccount string `json:"bankAccount"`
 	AccountName string `json:"accountName"`
 
-	TargetMarginPercent int `json:"targetMarginPercent"`
+	TargetMarginPercent int  `json:"targetMarginPercent"`
+	IssuesInvoices      bool `json:"issuesInvoices"`
 }
 
 const (
@@ -28,12 +29,13 @@ const (
 )
 
 func (s Studio) IsEmpty() bool {
-	s.TargetMarginPercent = 0
+	s = s.ForClients()
 	return s == Studio{}
 }
 
 func (s Studio) ForClients() Studio {
 	s.TargetMarginPercent = 0
+	s.IssuesInvoices = false
 	return s
 }
 
@@ -84,10 +86,10 @@ func isTaxID(value string) bool {
 func (s *Store) GetStudio(ctx context.Context) (Studio, error) {
 	var studio Studio
 	err := s.db.QueryRowContext(ctx,
-		`SELECT name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent
+		`SELECT name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices
 		 FROM studio_profile WHERE id = 1`).
 		Scan(&studio.Name, &studio.Phone, &studio.LineID, &studio.TaxID, &studio.Address,
-			&studio.BankName, &studio.BankAccount, &studio.AccountName, &studio.TargetMarginPercent)
+			&studio.BankName, &studio.BankAccount, &studio.AccountName, &studio.TargetMarginPercent, &studio.IssuesInvoices)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Studio{TargetMarginPercent: DefaultTargetMarginPercent}, nil
 	}
@@ -103,14 +105,14 @@ func (s *Store) SaveStudio(ctx context.Context, input Studio) (Studio, error) {
 		return Studio{}, err
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO studio_profile (id, name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, updated_at)
-		 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO studio_profile (id, name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, updated_at)
+		 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, phone = EXCLUDED.phone, line_id = EXCLUDED.line_id,
 		   tax_id = EXCLUDED.tax_id, address = EXCLUDED.address, bank_name = EXCLUDED.bank_name,
 		   bank_account = EXCLUDED.bank_account, account_name = EXCLUDED.account_name,
-		   target_margin_percent = EXCLUDED.target_margin_percent, updated_at = EXCLUDED.updated_at`,
+		   target_margin_percent = EXCLUDED.target_margin_percent, issues_invoices = EXCLUDED.issues_invoices, updated_at = EXCLUDED.updated_at`,
 		studio.Name, studio.Phone, studio.LineID, studio.TaxID, studio.Address,
-		studio.BankName, studio.BankAccount, studio.AccountName, studio.TargetMarginPercent, s.timestamp())
+		studio.BankName, studio.BankAccount, studio.AccountName, studio.TargetMarginPercent, studio.IssuesInvoices, s.timestamp())
 	if err != nil {
 		return Studio{}, fmt.Errorf("save studio: %w", err)
 	}
