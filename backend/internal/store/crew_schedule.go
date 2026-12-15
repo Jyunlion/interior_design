@@ -216,6 +216,28 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 	return s.GetCrewAssignment(ctx, id)
 }
 
+type CrewAgreedPayInput struct {
+	AgreedPay *int64 `json:"agreedPay"`
+}
+
+func (s *Store) SetCrewAgreedPay(ctx context.Context, id int64, input CrewAgreedPayInput) (CrewAssignment, error) {
+	pay := input.AgreedPay
+	if pay != nil && *pay == 0 {
+		pay = nil
+	}
+	if pay != nil && (*pay < 0 || *pay > MaxCrewClaimAmount) {
+		return CrewAssignment{}, fmt.Errorf("%w: agreed pay must be between 1 and %d", ErrInvalid, MaxCrewClaimAmount)
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = ? WHERE id = ?`, pay, id)
+	if err != nil {
+		return CrewAssignment{}, fmt.Errorf("set crew agreed pay: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return CrewAssignment{}, ErrNotFound
+	}
+	return s.GetCrewAssignment(ctx, id)
+}
+
 func (s *Store) DeleteCrewAssignment(ctx context.Context, id int64) error {
 	return s.inTx(ctx, func(tx *Tx) error {
 		result, err := tx.ExecContext(ctx, `DELETE FROM crew_assignments WHERE id = ?`, id)

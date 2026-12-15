@@ -104,4 +104,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-last-pay-contact](2026-12-15-crew-last-pay-contact.md) | 師傅通訊錄各工種列「上次議定 NT$ X（案名 M/D）」（一次查詢）；首頁明天師傅沒填議定工錢時標「還沒講好工錢」，不進 LINE 文字 | 自主開發 #255 |
 | [single-case-summary](2026-12-15-single-case-summary.md) | 單一案件摘要只查該案的應收與保留款、封存列表不查；進度連結報價、項目、選材各只讀一次（50→47 次查詢），6105 個回應逐位元相同 | 自主開發 #257 |
 | [milestones-before-confirm](2026-12-15-milestones-before-confirm.md) | 報價確認前依報價金額排分期（改價照比例調整、確認前不能請款）；分期表維持約定比例並標「＋追加 X」；變更單頁寫明同意後併入第幾期或從哪幾期扣除 | 自主開發 #258 |
+| [crew-pay-quick-edit](2026-12-15-crew-pay-quick-edit.md) | 首頁明天師傅「還沒講好工錢」可點，就地填議定工錢（帶入同工種上次工錢），只改工錢的 `PUT /api/schedule/{id}/agreed-pay` | 自主開發 #263 |
 | [home-remind-filter](2026-12-15-home-remind-filter.md) | 首頁快速篩選「該提醒業主（N）」只看有文件該提醒的案件；只有一份時卡片「LINE 提醒業主」→「準備好了，傳 LINE 提醒業主」直接開 LINE 並記錄 | 自主開發 #262 |
