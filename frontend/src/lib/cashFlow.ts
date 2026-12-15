@@ -68,6 +68,12 @@ export function itemNote(item: CashFlowItem): string {
   if (item.overdue && item.kind === 'deposit') {
     return `押金逾期未退（原預計 ${monthDay(item.originalOn)} 退）`
   }
+  if (item.overdue && item.kind === 'payable') {
+    return `原預計 ${monthDay(item.originalOn)} 付，還沒付`
+  }
+  if (item.kind === 'payable' && item.expectedPay) {
+    return '預計付款日'
+  }
   if (item.overdue) {
     return `逾期（原應 ${monthDay(item.originalOn)} 收）`
   }

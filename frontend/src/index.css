@@ -3615,6 +3615,10 @@ html {
   font-weight: 700;
 }
 
+.due-payable__confirm {
+  padding: 0 16px 12px;
+}
+
 .crew-last-pays {
   display: grid;
   gap: 0.25rem;

@@ -297,7 +297,66 @@ function DepositsDueSection({ total, deposits }: { total: number; deposits: Depo
   )
 }
 
-function DuePayablesSection({ due, today }: { due: Payable[]; today: string }) {
+function DuePayableRow({ payable, today, onPaid }: { payable: Payable; today: string; onPaid: (paidOn: string) => Promise<void> }) {
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [paidOn, setPaidOn] = useState(today)
+  return (
+    <li>
+      <Link className="group__link" to={`/cases/${payable.caseId}?tab=expenses`}>
+        <span className="group__main">
+          <span className="group__title">{[payable.payee, payable.caseName, payable.trade].filter(Boolean).join('・')}</span>
+          <span className={payable.expectedPayOn === today ? 'text-warning' : 'text-danger'}>{duePayableText(payable.expectedPayOn ?? '', today)}</span>
+        </span>
+        <Money amount={payable.amount} />
+        <span className="chevron" aria-hidden="true">
+          ›
+        </span>
+      </Link>
+      {confirming ? (
+        <div className="stack due-payable__confirm">
+          <p>
+            確定已付給{payable.payee} <Money amount={payable.amount} />？
+          </p>
+          <PaidOnField value={paidOn} onChange={setPaidOn} />
+          <div className="button-row button-row--split">
+            <button type="button" className="button button--secondary" onClick={() => setConfirming(false)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={busy || !validPaidOn(paidOn)}
+              onClick={async () => {
+                setBusy(true)
+                await onPaid(paidOn)
+                setBusy(false)
+                setConfirming(false)
+              }}
+            >
+              確定已付
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="overdue-nudge">
+          <button
+            type="button"
+            className="button button--secondary button--small"
+            onClick={() => {
+              setPaidOn(todayInTaipei())
+              setConfirming(true)
+            }}
+          >
+            標記已付
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function DuePayablesSection({ due, today, onPaid }: { due: Payable[]; today: string; onPaid: (payable: Payable, paidOn: string) => Promise<void> }) {
   return (
     <section className="stack" aria-label="該付款了">
       <h3 className="section-title">
@@ -305,18 +364,7 @@ function DuePayablesSection({ due, today }: { due: Payable[]; today: string }) {
       </h3>
       <ul className="group">
         {due.map((p) => (
-          <li key={p.expenseId}>
-            <Link className="group__link" to={`/cases/${p.caseId}?tab=expenses`}>
-              <span className="group__main">
-                <span className="group__title">{[p.payee, p.caseName, p.trade].filter(Boolean).join('・')}</span>
-                <span className={p.expectedPayOn === today ? 'text-warning' : 'text-danger'}>{duePayableText(p.expectedPayOn ?? '', today)}</span>
-              </span>
-              <Money amount={p.amount} />
-              <span className="chevron" aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          </li>
+          <DuePayableRow key={p.expenseId} payable={p} today={today} onPaid={(paidOn) => onPaid(p, paidOn)} />
         ))}
       </ul>
     </section>
@@ -395,11 +443,11 @@ function ReceivablesPage() {
     }
   }
 
-  async function markPaid(dues: PayeeDues, paidOn: string) {
+  async function markPaid(items: Payable[], paidOn: string) {
     try {
-      await api.markExpensesPaid({ ids: dues.items.map((item) => item.expenseId), paidOn })
+      await api.markExpensesPaid({ ids: items.map((item) => item.expenseId), paidOn })
       setError('')
-      setJustPaid(paidBatchOf(dues.items, paidOn))
+      setJustPaid(paidBatchOf(items, paidOn))
       load()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -549,7 +597,7 @@ function ReceivablesPage() {
               <h2 className="section-title">
                 應付款 <span className="muted">依對象合計，可傳對帳明細</span>
               </h2>
-              {due.length > 0 && <DuePayablesSection due={due} today={today} />}
+              {due.length > 0 && <DuePayablesSection due={due} today={today} onPaid={(payable, paidOn) => markPaid([payable], paidOn)} />}
               {payablesByPayee(overview.payables).map((dues) => (
                 <div key={dues.payee} className="card stack">
                   <div className="row">
@@ -572,7 +620,7 @@ function ReceivablesPage() {
                       </li>
                     ))}
                   </ul>
-                  <PayeeActions dues={dues} onPaid={(paidOn) => markPaid(dues, paidOn)} />
+                  <PayeeActions dues={dues} onPaid={(paidOn) => markPaid(dues.items, paidOn)} />
                 </div>
               ))}
             </section>
