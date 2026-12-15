@@ -17,7 +17,7 @@ type ClientTodoSources struct {
 	SelectionsShare SelectionsShare
 	Meetings        []MeetingNote
 	PunchItems      []PunchItem
-	AcceptanceToken string
+	AcceptanceShare AcceptanceShare
 	Settlement      *PendingSettlement
 }
 
@@ -164,7 +164,7 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 			if kind == ShareSelections {
 				source.SelectionsShare.Token = token.String
 			} else {
-				source.AcceptanceToken = token.String
+				source.AcceptanceShare.Token = token.String
 			}
 			return nil
 		})

@@ -4,12 +4,14 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { quoteExpiryLabel } from '../../lib/attention.ts'
 import {
+  acceptanceReminderMessage,
   changeOrderReminderMessage,
   meetingReminderMessage,
   meetingTodoMeeting,
   quoteReminderMessage,
   remindedOnText,
   selectionsReminderMessage,
+  settlementReminderMessage,
   waitedTooLong,
 } from '../../lib/clientReminders.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
@@ -71,8 +73,10 @@ function canExtend(todo: CaseClientTodo, today: string): boolean {
   return todo.kind === 'quote' && Boolean(todo.dueOn) && (todo.overdue || expiresIn(todo, today) !== null)
 }
 
+const waitReminderKinds: ClientTodoKind[] = ['meeting', 'selections', 'acceptance', 'settlement']
+
 function canRemind(todo: CaseClientTodo, today: string): boolean {
-  if (todo.kind === 'meeting' || todo.kind === 'selections') {
+  if (waitReminderKinds.includes(todo.kind)) {
     return Boolean(todo.since) && waitedTooLong(todo.waitingDays)
   }
   return canExtend(todo, today) || (todo.kind === 'change_order' && todo.overdue)
@@ -86,6 +90,10 @@ async function recordTodoReminder(caseId: number, todo: CaseClientTodo): Promise
       return api.recordMeetingReminder(todo.targetId)
     case 'selections':
       return api.recordSelectionsReminder(caseId)
+    case 'acceptance':
+      return api.recordAcceptanceReminder(caseId)
+    case 'settlement':
+      return api.recordSettlementReminder(todo.targetId)
     default:
       return api.recordQuoteReminder(todo.targetId)
   }
@@ -159,6 +167,12 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
     }
     if (todo.kind === 'selections') {
       return selectionsReminderMessage(caseData, todo.count ?? 0, link)
+    }
+    if (todo.kind === 'acceptance') {
+      return acceptanceReminderMessage(caseData, todo.fixedCount ?? 0, link)
+    }
+    if (todo.kind === 'settlement') {
+      return settlementReminderMessage(caseData, todo.amount ?? 0, link)
     }
     if (todo.kind === 'change_order') {
       return changeOrderReminderMessage(

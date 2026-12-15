@@ -265,6 +265,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.link(store.SharePeer, link.Token)
 	var settlement store.SettlementRecord
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &settlement)
+	tc.remindSettlement(settlement.ID, http.StatusOK)
 	seed.link(store.ShareSettlement, settlement.ShareToken)
 
 	intake := tc.newIntake("王小姐", value(canaryIntakeNote))

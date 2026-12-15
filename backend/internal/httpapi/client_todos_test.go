@@ -24,6 +24,7 @@ type designerTodoResponse struct {
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt"`
 	RemindCount    int        `json:"remindCount"`
+	FixedCount     int        `json:"fixedCount"`
 	ExtraDays      int        `json:"extraDays"`
 }
 

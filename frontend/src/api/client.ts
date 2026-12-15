@@ -390,6 +390,7 @@ export const api = {
     request<PunchItem>('POST', `/punch-items/${id}/${fixed ? 'fixed' : 'reopen'}`),
   deletePunchItem: (id: number) => request<void>('DELETE', `/punch-items/${id}`),
   acceptanceLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/acceptance-link`),
+  recordAcceptanceReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/acceptance-reminded`),
   dispatchPunchTrade: (caseId: number, trade: string) =>
     request<PunchDispatch>('POST', `/cases/${caseId}/punch-dispatch`, punchDispatchInput({ trade })),
   listMeetings: (caseId: number) => request<MeetingNote[]>('GET', `/cases/${caseId}/meetings`),
@@ -487,6 +488,7 @@ export const api = {
   clientTodos: (caseId: number) => request<CaseClientTodo[]>('GET', `/cases/${caseId}/client-todos`),
   getSettlement: (caseId: number) => request<SettlementOverview>('GET', `/cases/${caseId}/settlement`),
   issueSettlement: (caseId: number) => request<SettlementRecord>('POST', `/cases/${caseId}/settlement`),
+  recordSettlementReminder: (id: number) => request<SettlementRecord>('POST', `/settlements/${id}/reminded`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare>('GET', `/share/${encodeURIComponent(token)}`),

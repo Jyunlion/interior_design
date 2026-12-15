@@ -89,6 +89,8 @@ var messages = map[string]string{
 	"only a sent quote has a valid-until date":                "送出後才能設定報價有效期限",
 	"only a sent quote can be reminded":                       "只有已送出、還沒確認的報價可以提醒",
 	"only a sent meeting note can be reminded":                "只有已傳給業主、還沒確認的會議紀錄可以提醒",
+	"acceptance is not waiting for the client":                "缺失都改善完、傳出驗收連結後，業主還沒簽才能提醒",
+	"only a sent settlement can be reminded":                  "只有已傳給業主、還沒簽的最新版結算單可以提醒",
 	"valid until must be YYYY-MM-DD":                          "請選擇報價有效期限",
 	"valid until is in the past":                              "報價有效期限不能早於今天",
 	"valid until is too far away":                             "報價有效期限最多一年",

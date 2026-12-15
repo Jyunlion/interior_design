@@ -510,6 +510,7 @@ export type CaseClientTodo = ClientTodo & {
   lastRemindedAt?: string
   remindCount?: number
   extraDays?: number
+  fixedCount?: number
 }
 
 export type ShareView = {
@@ -1167,6 +1168,8 @@ export type SettlementRecord = {
   superseded: boolean
   changed: boolean
   shareToken: string
+  lastRemindedAt?: string
+  remindCount?: number
 }
 
 export type SettlementOverview = {

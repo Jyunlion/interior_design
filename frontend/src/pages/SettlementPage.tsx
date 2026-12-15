@@ -3,14 +3,17 @@ import { useParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import type { Case, SettlementOverview } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import ClientWaitReminder from '../components/ClientWaitReminder.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SettlementStatement from '../components/SettlementStatement.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import SignatureImage from '../components/SignatureImage.tsx'
-import { formatDateTime } from '../lib/format.ts'
+import { daysWaitingSince, settlementReminderMessage, waitedTooLong } from '../lib/clientReminders.ts'
+import { formatDateTime, todayInTaipei } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { issueLabel, settlementMessage, settlementState } from '../lib/settlement.ts'
+import { shareUrl } from '../lib/share.ts'
 
 function SettlementStatus({ caseId, overview }: { caseId: number; overview: SettlementOverview }) {
   const latest = overview.latest
@@ -80,9 +83,20 @@ function SettlementPage() {
     }
   }
 
+  async function recordReminder(id: number) {
+    try {
+      const record = await api.recordSettlementReminder(id)
+      setOverview((current) => current && { ...current, latest: record })
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
   const latest = overview?.latest ?? null
   const state = settlementState(latest)
   const canShare = latest?.shareToken && (state === 'waiting' || state === 'confirmed')
+  const waitingDays = latest && latest.shareToken && state === 'waiting' ? daysWaitingSince(latest.issuedAt, todayInTaipei()) : null
   return (
     <main className="page page--with-bar">
       <PageHeader title="結算單" backTo={`/cases/${caseId}?tab=payments`} />
@@ -97,6 +111,16 @@ function SettlementPage() {
               token={latest.shareToken}
               title={state === 'confirmed' ? '業主已確認，可再傳一次留存' : '傳給業主確認結算金額'}
               message={settlementMessage(caseData, latest.settlement)}
+            />
+          )}
+          {caseData && latest && waitingDays !== null && waitedTooLong(waitingDays) && (
+            <ClientWaitReminder
+              label="結算單簽名提醒"
+              waiting={`結算單傳出 ${waitingDays} 天，業主還沒簽名確認`}
+              message={settlementReminderMessage(caseData, latest.settlement.dueNow, shareUrl(latest.shareToken))}
+              lastRemindedAt={latest.lastRemindedAt}
+              remindCount={latest.remindCount}
+              onRemind={() => void recordReminder(latest.id)}
             />
           )}
           <SettlementStatement settlement={overview.current} />

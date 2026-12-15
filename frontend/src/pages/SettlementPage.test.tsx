@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settlement, SettlementOverview, SettlementRecord } from '../api/types.ts'
@@ -87,5 +87,50 @@ describe('SettlementPage', () => {
     renderPage({ ready: false, current: settlement, latest: null }, () => confirmed)
     expect(await screen.findByText('業主確認報價後才能產生結算單。')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '產生結算單連結' })).not.toBeInTheDocument()
+  })
+
+  it('reminds the client on LINE when the settlement waited 3 days unsigned', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const waiting: SettlementRecord = { ...confirmed, confirmedAt: null, confirmedBy: '', changed: false, shareToken: 'set', issuedAt: '2026-12-11T02:00:00Z', lastRemindedAt: '2026-12-13T02:00:00Z', remindCount: 1 }
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          return Promise.resolve(jsonResponse({ ...waiting, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 2 }))
+        }
+        if (url.endsWith('/settlement')) {
+          return Promise.resolve(jsonResponse({ ready: true, current: settlement, latest: waiting }))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse(caseData))
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/cases/3/settlement']}>
+          <Routes>
+            <Route path="/cases/:caseId/settlement" element={<SettlementPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const reminder = await screen.findByRole('region', { name: '結算單簽名提醒' })
+      expect(reminder).toHaveTextContent('結算單傳出 4 天，業主還沒簽名確認')
+      const link = within(reminder).getByRole('link', { name: 'LINE 提醒業主' })
+      const text = decodeURIComponent(link.getAttribute('href') ?? '')
+      expect(text).toContain('王先生您好，之前傳給您「信義區住宅」的完工結算單（本次尾款 NT$ 500,000）')
+      expect(text).toContain('/s/set')
+      expect(within(reminder).getByText('上次提醒 12/13・共 1 次')).toBeTruthy()
+      fireEvent.click(link)
+      expect(await within(reminder).findByText('上次提醒 12/15・共 2 次')).toBeTruthy()
+      expect(posts).toEqual(['/api/settlements/7/reminded'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
