@@ -15,9 +15,10 @@ import UpcomingCrews from '../components/UpcomingCrews.tsx'
 import UpcomingAppointments from '../components/UpcomingAppointments.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
 import IntakeNotice from '../components/IntakeNotice.tsx'
+import CaseRemindButton from '../components/CaseRemindButton.tsx'
 import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
 
-function CaseCard({ c }: { c: Case }) {
+function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => void }) {
   const flags = caseFlags(c)
   return (
     <li>
@@ -46,14 +47,20 @@ function CaseCard({ c }: { c: Case }) {
           </span>
         )}
       </Link>
+      {c.summary.clientRemindsDue === 1 && <CaseRemindButton caseData={c} onReminded={onReminded} />}
     </li>
   )
+}
+
+function hasRemindsDue(c: Case): boolean {
+  return (c.summary.clientRemindsDue ?? 0) > 0
 }
 
 function CaseListPage() {
   const [cases, setCases] = useState<Case[] | null>(null)
   const [query, setQuery] = useState('')
   const [stage, setStage] = useState<CaseStage | 'all'>('all')
+  const [remindOnly, setRemindOnly] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -71,7 +78,17 @@ function CaseListPage() {
     navigate('/login')
   }
 
-  const visible = (cases ?? []).filter((c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage))
+  function markReminded(caseId: number) {
+    setCases((current) =>
+      (current ?? []).map((c) => (c.id === caseId ? { ...c, summary: { ...c.summary, clientRemindsDue: Math.max((c.summary.clientRemindsDue ?? 0) - 1, 0) } } : c)),
+    )
+  }
+
+  const remindCount = archived ? 0 : (cases ?? []).filter(hasRemindsDue).length
+  const showHomeWidgets = !query && stage === 'all' && !remindOnly
+  const visible = (cases ?? []).filter(
+    (c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage) && (!remindOnly || hasRemindsDue(c)),
+  )
   const urgent = archived ? [] : visible.filter(needsAttention)
   const others = visible.filter((c) => !urgent.includes(c))
 
@@ -102,16 +119,28 @@ function CaseListPage() {
           )}
         </>
       )}
-      {!archived && !query && stage === 'all' && <StudioSetupCard />}
-      {!archived && !query && stage === 'all' && <BackupReminder />}
-      {!archived && !query && stage === 'all' && <DuePayablesReminder />}
-      {!archived && !query && stage === 'all' && <DueTodos />}
-      {!archived && !query && stage === 'all' && <IntakeNotice />}
-      {!archived && !query && stage === 'all' && <UpcomingAppointments />}
-      {!archived && !query && stage === 'all' && <UpcomingCrews />}
-      {!archived && !query && stage === 'all' && <TomorrowReminders />}
+      {!archived && (remindCount > 0 || remindOnly) && (
+        <div className="chip-row" role="group" aria-label="快速篩選">
+          <button
+            type="button"
+            aria-pressed={remindOnly}
+            className={`chip-link${remindOnly ? ' chip-link--active' : ''}`}
+            onClick={() => setRemindOnly(!remindOnly)}
+          >
+            該提醒業主（{remindCount}）
+          </button>
+        </div>
+      )}
+      {!archived && showHomeWidgets && <StudioSetupCard />}
+      {!archived && showHomeWidgets && <BackupReminder />}
+      {!archived && showHomeWidgets && <DuePayablesReminder />}
+      {!archived && showHomeWidgets && <DueTodos />}
+      {!archived && showHomeWidgets && <IntakeNotice />}
+      {!archived && showHomeWidgets && <UpcomingAppointments />}
+      {!archived && showHomeWidgets && <UpcomingCrews />}
+      {!archived && showHomeWidgets && <TomorrowReminders />}
       {cases && cases.length > 0 && visible.length === 0 && (
-        <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : '這個階段沒有案件。'}</p>
+        <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : remindOnly ? '目前沒有該提醒業主的案件。' : '這個階段沒有案件。'}</p>
       )}
       {query.trim() && (
         <Link className="button button--quiet" to={`/search?q=${encodeURIComponent(query.trim())}`}>
@@ -125,18 +154,18 @@ function CaseListPage() {
           </h2>
           <ul className="group">
             {urgent.map((c) => (
-              <CaseCard key={c.id} c={c} />
+              <CaseCard key={c.id} c={c} onReminded={markReminded} />
             ))}
           </ul>
         </>
       )}
-      {!archived && !query && stage === 'all' && <RecentActivity />}
+      {!archived && showHomeWidgets && <RecentActivity />}
       {others.length > 0 && (
         <>
           {urgent.length > 0 && <h2 className="section-title">其他案件</h2>}
           <ul className="group">
             {others.map((c) => (
-              <CaseCard key={c.id} c={c} />
+              <CaseCard key={c.id} c={c} onReminded={markReminded} />
             ))}
           </ul>
         </>
