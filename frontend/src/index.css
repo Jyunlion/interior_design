@@ -3387,3 +3387,15 @@ html {
   margin: 0;
   font-size: 15px;
 }
+
+.uninvoiced-fill {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 16px 12px;
+}
+
+.uninvoiced-fill .input {
+  flex: 1;
+  min-width: 0;
+}

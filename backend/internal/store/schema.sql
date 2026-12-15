@@ -737,3 +737,5 @@ WHERE r.batch_id IS NULL AND m.id = r.milestone_id AND m.case_id = g.case_id AND
 ALTER TABLE crew_requests ADD COLUMN IF NOT EXISTS line_sent_at TEXT;
 
 ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS schedule_last_opened_at TEXT;
+
+ALTER TABLE studio_profile ADD COLUMN IF NOT EXISTS issues_invoices BOOLEAN NOT NULL DEFAULT false;
