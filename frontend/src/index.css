@@ -3891,3 +3891,7 @@ html {
   margin: 0;
   font-weight: 600;
 }
+
+.crew-row__done {
+  align-self: flex-start;
+}
