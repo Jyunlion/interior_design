@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+import type { CaseClientTodo } from '../api/types.ts'
+import { remindersDue } from './clientTodoReminders.ts'
+
+const today = '2026-12-15'
+
+const meeting: CaseClientTodo = {
+  kind: 'meeting', title: '2026-12-01 廚房討論', overdue: false, token: 'm', targetId: 41, since: '2026-12-10T02:00:00Z', waitingDays: 5,
+}
+
+describe('remindersDue', () => {
+  it('keeps only documents that can be reminded and were not reminded in the last 3 Taipei days', () => {
+    const todos: CaseClientTodo[] = [
+      meeting,
+      { ...meeting, targetId: 42, waitingDays: 2 },
+      { ...meeting, targetId: 43, lastRemindedAt: '2026-12-13T02:00:00Z' },
+      { ...meeting, targetId: 44, lastRemindedAt: '2026-12-12T02:00:00Z' },
+      { kind: 'change_order', title: '#1 追加插座', amount: 3000, dueOn: '2026-12-10', overdue: true, token: 'c', targetId: 21, waitingDays: 9 },
+      { kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-01', overdue: true, token: 'p', targetId: 31, waitingDays: 20 },
+      { kind: 'quote', title: '報價單 第 1 版', dueOn: '2026-12-17', overdue: false, token: 'q', targetId: 11, waitingDays: 10 },
+      { kind: 'quote', title: '報價單 第 2 版', dueOn: '2027-01-30', overdue: false, token: 'q2', targetId: 12, waitingDays: 1 },
+    ]
+    expect(remindersDue(todos, today).map((todo) => `${todo.kind}-${todo.targetId}`)).toEqual(['meeting-41', 'meeting-44', 'change_order-21', 'quote-11'])
+  })
+})
