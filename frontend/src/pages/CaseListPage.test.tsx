@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseClientTodo } from '../api/types.ts'
@@ -25,7 +25,7 @@ const meeting: CaseClientTodo = {
   kind: 'meeting', title: '2026-12-01 廚房討論', overdue: false, token: 'm1', targetId: 41, since: '2026-12-01T02:00:00Z', waitingDays: 10,
 }
 
-function stubApi(cases: Case[], todos: Record<number, CaseClientTodo[]>) {
+function stubApi(cases: Case[], todos: Record<number, CaseClientTodo[]>, extra: Record<string, unknown> = {}) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const todoMatch = url.match(/\/api\/cases\/(\d+)\/client-todos/)
@@ -37,6 +37,10 @@ function stubApi(cases: Case[], todos: Record<number, CaseClientTodo[]>) {
     }
     if (url.match(/\/api\/cases(\?|$)/)) {
       return Promise.resolve(jsonResponse(cases))
+    }
+    const extraKey = Object.keys(extra).find((key) => url.includes(key))
+    if (extraKey) {
+      return Promise.resolve(jsonResponse(extra[extraKey]))
     }
     if (url.includes('/api/day-reminders')) {
       return Promise.resolve(jsonResponse({ crews: [], appointments: [], crewRequests: [] }))
@@ -121,7 +125,39 @@ describe('CaseListPage reminders', () => {
   it('shows no LINE button on a card with two documents due', async () => {
     stubApi([makeCase(3, '張宅', 2)], {})
     renderPage()
-    await screen.findByText('張宅')
+    await screen.findByRole('link', { name: /^張宅/ })
     expect(screen.queryByRole('button', { name: /LINE 提醒業主/ })).toBeNull()
+  })
+})
+
+describe('CaseListPage today tasks', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('puts what to chase today on top and the backup reminder below it', async () => {
+    const billing = { ...makeCase(1, '林宅', 0), summary: { ...makeCase(1, '林宅', 0).summary, billingReady: 1 } }
+    const claims = (id: number, name: string) => ({ ...makeCase(id, name, 0), summary: { ...makeCase(id, name, 0).summary, pendingCrewClaims: 1 } })
+    stubApi([billing, claims(2, '陳宅'), claims(3, '張宅')], {}, {
+      '/api/payables/due': [{ expenseId: 1, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount: 20000, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10' }],
+      '/api/backup': { lastExportAt: null, lastAutoBackupAt: null, due: true },
+    })
+    renderPage()
+    const today = await screen.findByRole('region', { name: '今天要做的事' })
+    expect(await within(today).findByRole('link', { name: /該付款 1 筆/ })).toHaveAttribute('href', '/money#payables')
+    expect(within(today).getByRole('link', { name: /可以請款 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
+    const backup = await screen.findByRole('link', { name: '下載備份' })
+    expect(today.compareDocumentPosition(backup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(within(today).getByRole('button', { name: /師傅請款待核對 2 筆/ }))
+    expect(screen.queryByRole('link', { name: /^林宅/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '師傅請款待核對 ✕' }))
+    expect(await screen.findByRole('link', { name: /^林宅/ })).toBeTruthy()
+  })
+
+  it('hides the card when nothing is due', async () => {
+    stubApi([makeCase(1, '林宅', 0)], {})
+    renderPage()
+    await screen.findByText('林宅')
+    expect(screen.queryByRole('region', { name: '今天要做的事' })).toBeNull()
   })
 })

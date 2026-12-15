@@ -55,7 +55,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
 
   await test.step('designer sees the pending claim and records it as a paid expense', async () => {
     await page.goto('/')
-    const card = page.getByRole('link').filter({ hasText: caseName })
+    const card = page.locator('.case-card').filter({ hasText: caseName })
     await expect(card.getByText('師傅請款待核對 1 筆')).toBeVisible()
     await page.goto(`/cases/${caseId}`)
     const section = page.getByRole('region', { name: '師傅請款' })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { Activity, ActivityKind } from '../api/types.ts'
+import { activityActor } from '../lib/activityActor.ts'
 import { formatDateTime } from '../lib/format.ts'
 import AppointmentReplyActions from './AppointmentReplyActions.tsx'
 import NextTradeNotify from './NextTradeNotify.tsx'
@@ -124,7 +125,7 @@ function RecentActivity() {
             <Link className="group__link" to={activityPath(activity)}>
               <span className="group__main">
                 <span className={isWarning(activity) ? 'group__title text-danger' : 'group__title'}>
-                  {[activity.by, verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
+                  {[activityActor(activity), verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
                 </span>
                 {activity.detail && <span className="muted">{activityDetail(activity)}</span>}
                 {activity.photoCount ? <span className="muted">附 {activity.photoCount} 張照片</span> : null}

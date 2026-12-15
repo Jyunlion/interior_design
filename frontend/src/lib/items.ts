@@ -170,8 +170,8 @@ function tradeKey(trade: string): string {
 }
 
 const siteOrder: string[][] = [
-  ['拆除'],
   ['保護'],
+  ['拆除'],
   ['水電', '給排水', '配電'],
   ['泥作', '磁磚', '砌磚', '粉光'],
   ['防水'],

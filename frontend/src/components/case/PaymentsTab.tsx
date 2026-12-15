@@ -726,7 +726,7 @@ function tradeChoice(kind: TradeTriggerKind, trade: string): string {
 }
 
 function triggerChoice(trigger: MilestoneTrigger | undefined): string {
-  if (!trigger || trigger.kind === '') {
+  if (!trigger || trigger.kind === '' || trigger.kind === 'quote_confirmed') {
     return ''
   }
   return trigger.kind === 'accepted' ? acceptedChoice : tradeChoice(trigger.kind, trigger.trade ?? '')

@@ -76,8 +76,8 @@ func TestStarterCatalogFillsOnlyMissingItems(t *testing.T) {
 			t.Fatalf("starter catalog lacks trade %s", trade)
 		}
 	}
-	if items[1].Trade != "拆除" {
-		t.Fatalf("starter items should list in site order, second item = %+v", items[1])
+	if items[1].Trade != "保護" || items[4].Trade != "拆除" {
+		t.Fatalf("starter items should list protection before demolition, got %+v then %+v", items[1], items[4])
 	}
 
 	var again store.StarterCatalogResult

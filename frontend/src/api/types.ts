@@ -293,7 +293,7 @@ export type PaymentMilestone = {
   remindCount?: number
 }
 
-export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted'
+export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted' | 'quote_confirmed'
 
 export type TradeTriggerKind = 'trade_start' | 'trade_done'
 
@@ -866,6 +866,7 @@ export type Activity = {
   intakeId?: number
   appointment?: Appointment
   photoCount?: number
+  clientName?: string
 }
 
 export type Receivable = {
@@ -944,7 +945,7 @@ export type BillingReadyMilestone = {
   name: string
   amount: number
   metOn: string
-  triggerKind: TradeTriggerKind | 'accepted'
+  triggerKind: TradeTriggerKind | 'accepted' | 'quote_confirmed'
   trade?: string
 }
 
@@ -1290,7 +1291,7 @@ export type ShareMoneyChange = {
 }
 
 export type ShareMoneyExpected = {
-  after?: TradeTriggerKind | 'accepted'
+  after?: TradeTriggerKind | 'accepted' | 'quote_confirmed'
   trade?: string
   soon?: boolean
   on?: string

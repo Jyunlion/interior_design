@@ -32,6 +32,11 @@ describe('billing trigger labels', () => {
     expect(triggerSettingLabel({ kind: 'trade_start', trade: '油漆', ready: false })).toBe('請款時機：油漆進場')
   })
 
+  it('names the quote confirmation for the first milestone', () => {
+    const ready = { ...milestone, name: '簽約款', trigger: { kind: 'quote_confirmed' as const, metOn: '2026-12-04', ready: true } }
+    expect(billingReadyLabel(ready)).toBe('可以請款：簽約款（業主確認報價 12/4）')
+  })
+
   it('describes acceptance before it happens', () => {
     expect(triggerSettingLabel({ kind: 'accepted', ready: false })).toBe('請款時機：驗收完成')
   })

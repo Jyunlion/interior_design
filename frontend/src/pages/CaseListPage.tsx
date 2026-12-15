@@ -8,7 +8,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import BackupReminder from '../components/BackupReminder.tsx'
 import StudioSetupCard from '../components/StudioSetupCard.tsx'
 import DueTodos from '../components/DueTodos.tsx'
-import DuePayablesReminder from '../components/DuePayablesReminder.tsx'
+import TodayTasks from '../components/TodayTasks.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import UpcomingCrews from '../components/UpcomingCrews.tsx'
@@ -17,6 +17,7 @@ import TomorrowReminders from '../components/TomorrowReminders.tsx'
 import IntakeNotice from '../components/IntakeNotice.tsx'
 import CaseRemindButton from '../components/CaseRemindButton.tsx'
 import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
+import { focusCounts, focusLabels, type TodayFocus } from '../lib/todayTasks.ts'
 
 function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => void }) {
   const flags = caseFlags(c)
@@ -52,15 +53,21 @@ function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => 
   )
 }
 
-function hasRemindsDue(c: Case): boolean {
-  return (c.summary.clientRemindsDue ?? 0) > 0
+function matchesFocus(c: Case, focus: TodayFocus | null): boolean {
+  return !focus || focusCounts[focus](c.summary) > 0
+}
+
+const focusEmpty: Record<TodayFocus, string> = {
+  remind: '目前沒有該提醒業主的案件。',
+  crewClaims: '目前沒有待核對的師傅請款。',
+  clientReplies: '目前沒有待看的業主回覆。',
 }
 
 function CaseListPage() {
   const [cases, setCases] = useState<Case[] | null>(null)
   const [query, setQuery] = useState('')
   const [stage, setStage] = useState<CaseStage | 'all'>('all')
-  const [remindOnly, setRemindOnly] = useState(false)
+  const [focus, setFocus] = useState<TodayFocus | null>(null)
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -84,10 +91,11 @@ function CaseListPage() {
     )
   }
 
-  const remindCount = archived ? 0 : (cases ?? []).filter(hasRemindsDue).length
-  const showHomeWidgets = !query && stage === 'all' && !remindOnly
+  const remindCount = archived ? 0 : (cases ?? []).filter((c) => matchesFocus(c, 'remind')).length
+  const showTodayTasks = !archived && !query && stage === 'all'
+  const showHomeWidgets = showTodayTasks && !focus
   const visible = (cases ?? []).filter(
-    (c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage) && (!remindOnly || hasRemindsDue(c)),
+    (c) => matchesQuery(c, query) && (stage === 'all' || caseStage(c) === stage) && matchesFocus(c, focus),
   )
   const urgent = archived ? [] : visible.filter(needsAttention)
   const others = visible.filter((c) => !urgent.includes(c))
@@ -119,28 +127,35 @@ function CaseListPage() {
           )}
         </>
       )}
-      {!archived && (remindCount > 0 || remindOnly) && (
+      {!archived && (remindCount > 0 || focus) && (
         <div className="chip-row" role="group" aria-label="快速篩選">
-          <button
-            type="button"
-            aria-pressed={remindOnly}
-            className={`chip-link${remindOnly ? ' chip-link--active' : ''}`}
-            onClick={() => setRemindOnly(!remindOnly)}
-          >
-            該提醒業主（{remindCount}）
-          </button>
+          {(remindCount > 0 || focus === 'remind') && (
+            <button
+              type="button"
+              aria-pressed={focus === 'remind'}
+              className={`chip-link${focus === 'remind' ? ' chip-link--active' : ''}`}
+              onClick={() => setFocus(focus === 'remind' ? null : 'remind')}
+            >
+              該提醒業主（{remindCount}）
+            </button>
+          )}
+          {focus && focus !== 'remind' && (
+            <button type="button" aria-pressed="true" className="chip-link chip-link--active" onClick={() => setFocus(null)}>
+              {focusLabels[focus]} ✕
+            </button>
+          )}
         </div>
       )}
+      {showTodayTasks && cases && <TodayTasks cases={cases} focus={focus} onFocus={setFocus} />}
       {!archived && showHomeWidgets && <StudioSetupCard />}
-      {!archived && showHomeWidgets && <BackupReminder />}
-      {!archived && showHomeWidgets && <DuePayablesReminder />}
       {!archived && showHomeWidgets && <DueTodos />}
       {!archived && showHomeWidgets && <IntakeNotice />}
       {!archived && showHomeWidgets && <UpcomingAppointments />}
       {!archived && showHomeWidgets && <UpcomingCrews />}
       {!archived && showHomeWidgets && <TomorrowReminders />}
+      {!archived && showHomeWidgets && <BackupReminder />}
       {cases && cases.length > 0 && visible.length === 0 && (
-        <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : remindOnly ? '目前沒有該提醒業主的案件。' : '這個階段沒有案件。'}</p>
+        <p className="empty">{query.trim() ? `找不到符合「${query.trim()}」的案件。` : focus ? focusEmpty[focus] : '這個階段沒有案件。'}</p>
       )}
       {query.trim() && (
         <Link className="button button--quiet" to={`/search?q=${encodeURIComponent(query.trim())}`}>

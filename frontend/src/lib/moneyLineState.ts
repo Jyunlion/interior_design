@@ -35,6 +35,9 @@ export function expectedLabel(expected: ShareMoneyExpected | undefined, today: s
   if (expected.after === 'accepted') {
     return '驗收後請款'
   }
+  if (expected.after === 'quote_confirmed') {
+    return '簽約後請款'
+  }
   if (!expected.on) {
     return ''
   }

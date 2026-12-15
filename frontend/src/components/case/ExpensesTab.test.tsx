@@ -276,8 +276,8 @@ describe('ExpensesTab', () => {
     expect(rows.map((row) => row.textContent)).toEqual([
       '工種預估成本實際支出差額',
       '水電NT$ 100,000NT$ 120,000超支 NT$ 20,000',
-      '木作NT$ 90,000NT$ 80,000省 NT$ 10,000',
       '泥作沒填成本NT$ 50,000—',
+      '木作NT$ 90,000NT$ 80,000省 NT$ 10,000',
       '合計NT$ 190,000NT$ 250,000超支 NT$ 60,000',
     ])
     expect(within(rows[1]).getAllByRole('cell')[3]).toHaveClass('text-danger')

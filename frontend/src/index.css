@@ -3835,3 +3835,11 @@ html {
   flex-direction: column;
   gap: 4px;
 }
+
+.today-tasks {
+  border-left: 4px solid var(--tape);
+}
+
+.today-tasks__active {
+  background: var(--tape-soft);
+}

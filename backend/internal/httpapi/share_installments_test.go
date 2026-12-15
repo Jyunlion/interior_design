@@ -51,7 +51,7 @@ func TestQuoteLinkShowsInstallmentSchedule(t *testing.T) {
 	plan, body := tc.shareInstallmentsOf(draft.ShareToken)
 	want := strings.Join([]string{
 		"planned=true current=-1 paid=0 this=0 after=0",
-		"第 1 期|150000|pending|paid=0|ret=false|exp=|token=false",
+		"第 1 期|150000|pending|paid=0|ret=false|exp=quote_confirmed|token=false",
 		"第 2 期|300000|pending|paid=0|ret=false|exp=trade_done木作|token=false",
 		"第 3 期|50000|pending|paid=0|ret=true|exp=|token=false",
 	}, "\n")

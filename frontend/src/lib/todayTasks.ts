@@ -1,0 +1,101 @@
+import type { Case, CaseSummary, Payable } from '../api/types.ts'
+import { waitingClientAnchor } from './attention.ts'
+import { formatMoney } from './format.ts'
+
+export type TodayFocus = 'remind' | 'crewClaims' | 'clientReplies'
+
+export type TodayTask = {
+  key: 'billing' | 'payables' | TodayFocus
+  label: string
+  detail: string
+  to?: string
+  focus?: TodayFocus
+}
+
+type CaseCount = { c: Case; count: number }
+
+function countsBy(cases: Case[], count: (summary: CaseSummary) => number): CaseCount[] {
+  return cases.map((c) => ({ c, count: count(c.summary) })).filter((entry) => entry.count > 0)
+}
+
+function total(entries: CaseCount[]): number {
+  return entries.reduce((sum, entry) => sum + entry.count, 0)
+}
+
+export function caseNames(cases: Case[]): string {
+  const names = cases.map((c) => c.name)
+  return names.length > 2 ? `${names.slice(0, 2).join('、')} 等 ${names.length} 案` : names.join('、')
+}
+
+export function clientReplyCount(summary: CaseSummary): number {
+  return (summary.pendingTransferReports ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0)
+}
+
+export function crewClaimCount(summary: CaseSummary): number {
+  return summary.pendingCrewClaims ?? 0
+}
+
+export function remindCount(summary: CaseSummary): number {
+  return summary.clientRemindsDue ?? 0
+}
+
+function clientReplyTab(summary: CaseSummary): string {
+  if (summary.pendingTransferReports) {
+    return 'payments'
+  }
+  return summary.appointmentRequests ? 'schedule' : 'changes'
+}
+
+const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
+  remind: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
+  crewClaims: (c) => `/cases/${c.id}?tab=expenses`,
+  clientReplies: (c) => `/cases/${c.id}?tab=${clientReplyTab(c.summary)}`,
+}
+
+export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
+  remind: remindCount,
+  crewClaims: crewClaimCount,
+  clientReplies: clientReplyCount,
+}
+
+export const focusLabels: Record<TodayFocus, string> = {
+  remind: '該提醒業主',
+  crewClaims: '師傅請款待核對',
+  clientReplies: '業主回覆待看',
+}
+
+function caseTask(key: TodayFocus, entries: CaseCount[], label: string): TodayTask {
+  const cases = entries.map((entry) => entry.c)
+  const detail = caseNames(cases)
+  return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail, focus: key }
+}
+
+export function todayTasks(cases: Case[], due: Payable[]): TodayTask[] {
+  const tasks: TodayTask[] = []
+  const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
+  if (billing.length > 0) {
+    const only = billing.length === 1 ? billing[0].c : null
+    tasks.push({
+      key: 'billing',
+      label: `可以請款 ${total(billing)} 期`,
+      detail: caseNames(billing.map((entry) => entry.c)),
+      to: only ? `/cases/${only.id}?tab=payments` : '/money',
+    })
+  }
+  if (due.length > 0) {
+    tasks.push({ key: 'payables', label: `該付款 ${due.length} 筆`, detail: `合計 ${formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}`, to: '/money#payables' })
+  }
+  const remind = countsBy(cases, remindCount)
+  if (remind.length > 0) {
+    tasks.push(caseTask('remind', remind, `${focusLabels.remind} ${remind.length} 案`))
+  }
+  const claims = countsBy(cases, crewClaimCount)
+  if (claims.length > 0) {
+    tasks.push(caseTask('crewClaims', claims, `${focusLabels.crewClaims} ${total(claims)} 筆`))
+  }
+  const replies = countsBy(cases, clientReplyCount)
+  if (replies.length > 0) {
+    tasks.push(caseTask('clientReplies', replies, `${focusLabels.clientReplies} ${total(replies)} 件`))
+  }
+  return tasks
+}

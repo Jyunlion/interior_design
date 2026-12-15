@@ -96,7 +96,7 @@ describe('groupByTrade', () => {
   it('orders trades by site construction order, matching trade keywords', () => {
     const trades = ['清潔', '系統櫃', '油漆工程', '水電工程', '木作', '防水', '泥作', '保護', '拆除工程', '燈具', '電器']
     const items = trades.map((trade, n) => ({ trade, n }))
-    expect(orderByTrade(items).map((i) => i.trade)).toEqual(['拆除工程', '保護', '水電工程', '泥作', '防水', '木作', '油漆工程', '系統櫃', '燈具', '電器', '清潔'])
+    expect(orderByTrade(items).map((i) => i.trade)).toEqual(['保護', '拆除工程', '水電工程', '泥作', '防水', '木作', '油漆工程', '系統櫃', '燈具', '電器', '清潔'])
     expect(isOrderedByTrade([{ trade: '水電' }, { trade: '拆除' }])).toBe(false)
   })
 
