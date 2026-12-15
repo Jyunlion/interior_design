@@ -3,6 +3,7 @@ import type { Quote, ShareInstallments } from '../../api/types.ts'
 import ItemsTable from '../ItemsTable.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import QuoteTerms from '../QuoteTerms.tsx'
+import QuoteVersionDiff from '../QuoteVersionDiff.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
@@ -34,6 +35,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
           {quote.expired && '，報價已過期，請聯絡設計師更新'}
         </p>
       )}
+      {quote.versionDiff && <QuoteVersionDiff diff={quote.versionDiff} />}
       <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
       {quote.terms && <QuoteTerms terms={quote.terms} />}
       {installments && <InstallmentSchedule plan={installments} />}
