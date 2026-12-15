@@ -23,7 +23,10 @@ function jsonResponse(body: unknown) {
 }
 
 describe('ClientIntakeView', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('says only the name is required', () => {
     render(<ClientIntakeView token="tok" intake={blank} onUpdated={vi.fn()} />)
@@ -64,11 +67,58 @@ describe('ClientIntakeView', () => {
     expect(await screen.findByText(/已送給設計師/)).toBeInTheDocument()
   })
 
-  it('rejects a budget that is not a number', () => {
-    render(<ClientIntakeView token="tok" intake={blank} onUpdated={vi.fn()} />)
-    fireEvent.change(screen.getByLabelText('裝修預算（萬元）'), { target: { value: '一百萬' } })
+  it('shows every invalid field at once beside the field', () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    render(<ClientIntakeView token="tok" intake={{ ...blank, label: '' }} onUpdated={vi.fn()} />)
+    const name = screen.getByLabelText('怎麼稱呼您')
+    const area = screen.getByLabelText('室內坪數')
+    const budget = screen.getByLabelText('裝修預算（萬元）')
+    fireEvent.change(area, { target: { value: '三十坪' } })
+    fireEvent.change(budget, { target: { value: '一百萬' } })
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
-    expect(screen.getByText('預算請只填數字（萬元），例如 150')).toBeInTheDocument()
+
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      '請填寫怎麼稱呼您',
+      '坪數請填數字，例如 28 或 28.5 坪',
+      '預算請填數字，例如 120 萬或 1,200,000',
+    ])
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(area).toHaveAttribute('aria-invalid', 'true')
+    expect(budget).toHaveAttribute('aria-describedby', screen.getByText(/預算請填數字/).id)
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    fireEvent.change(area, { target: { value: '28.5 坪' } })
+    expect(area).not.toHaveAttribute('aria-invalid')
+    expect(screen.getAllByRole('alert')).toHaveLength(2)
+  })
+
+  it('accepts 坪 and 萬 written in the answers and remembers the name on this device', async () => {
+    const bodies: { areaPing: number; budget: number }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return jsonResponse({ kind: 'client_intake', intake: { ...blank, contactName: '王美麗', submittedAt: '2026-12-02T01:00:00Z' } })
+      }),
+    )
+    const onUpdated = vi.fn()
+    render(<ClientIntakeView token="tok" intake={blank} onUpdated={onUpdated} />)
+    fireEvent.change(screen.getByLabelText('怎麼稱呼您'), { target: { value: '王美麗' } })
+    fireEvent.change(screen.getByLabelText('室內坪數'), { target: { value: '28坪' } })
+    fireEvent.change(screen.getByLabelText('裝修預算（萬元）'), { target: { value: '1,200,000' } })
+    expect(screen.getByText('約 NT$ 1,200,000')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    expect(bodies[0]).toMatchObject({ areaPing: 28, budget: 1200000 })
+    expect(localStorage.getItem('shareSignerLastClient')).toBe('王美麗')
+  })
+
+  it('prefills the name this device used on other links before the designer label', () => {
+    localStorage.setItem('shareSignerLastClient', '王美麗')
+    render(<ClientIntakeView token="tok" intake={blank} onUpdated={vi.fn()} />)
+    expect(screen.getByLabelText('怎麼稱呼您')).toHaveValue('王美麗')
   })
 
   it('shows answers read-only once the designer made a case', () => {

@@ -163,9 +163,12 @@ describe('PaymentOverview', () => {
     expect(within(construction).queryByText('已逾期')).not.toBeInTheDocument()
     expect(within(construction).queryByText(/付款期限/)).not.toBeInTheDocument()
     const due = screen.getByRole('region', { name: '這次要付' })
-    expect(within(due).getByText('目前沒有待付款')).toBeInTheDocument()
-    expect(within(due).getByText('已回報匯款・等待設計師確認')).toBeInTheDocument()
+    const pending = `已回報匯款 ${formatMoney(34920)}，等待設計師確認`
+    expect(within(due).queryByText('目前沒有待付款')).not.toBeInTheDocument()
+    expect(within(due).getAllByText(pending)).toHaveLength(2)
+    expect(due.querySelector('.money-due__none')).toHaveTextContent(pending)
     expect(within(due).getByRole('link')).toHaveAttribute('href', '/s/pay')
+    expect(within(construction).getByText(`尚未付含${pending}`)).toHaveClass('hint')
   })
 
   it('shows only the amount and deadline when 待您處理 already lists the milestone', () => {

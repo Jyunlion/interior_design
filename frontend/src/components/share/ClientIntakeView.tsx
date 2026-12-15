@@ -1,13 +1,38 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { errorMessage, intakeApi, shareIntakePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ClientIntakeForm, ClientIntakeShare, IntakeHouseType } from '../../api/types.ts'
-import { budgetFromWan, houseTypes, intakeSummary, wanFromBudget } from '../../lib/clientIntakes.ts'
-import { formatShortDateTime } from '../../lib/format.ts'
+import { houseTypes, intakeSummary, parseAreaPing, parseBudget, wanFromBudget } from '../../lib/clientIntakes.ts'
+import { formatMoney, formatShortDateTime } from '../../lib/format.ts'
+import { revealField } from '../../lib/reveal.ts'
+import { loadLastClientName, saveLastClientName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 
 const maxPhotos = 10
 const maxSpaces = 1000
+
+type IntakeField = 'contactName' | 'area' | 'budget'
+type FieldErrors = Partial<Record<IntakeField, string>>
+const fieldOrder: IntakeField[] = ['contactName', 'area', 'budget']
+
+function validate(contactName: string, area: string, budget: string): FieldErrors {
+  const errors: FieldErrors = {}
+  if (!contactName.trim()) {
+    errors.contactName = '請填寫怎麼稱呼您'
+  }
+  if (parseAreaPing(area) === null) {
+    errors.area = '坪數請填數字，例如 28 或 28.5 坪'
+  }
+  if (parseBudget(budget) === null) {
+    errors.budget = '預算請填數字，例如 120 萬或 1,200,000'
+  }
+  return errors
+}
+
+function budgetPreview(text: string): string {
+  const amount = parseBudget(text)
+  return amount ? `約 ${formatMoney(amount)}` : ''
+}
 
 type Props = { token: string; intake: ClientIntakeForm; onUpdated: (view: ClientIntakeShare) => void }
 
@@ -36,7 +61,7 @@ function SubmittedAnswers({ token, intake }: { token: string; intake: ClientInta
 
 function ClientIntakeView({ token, intake, onUpdated }: Props) {
   const [editing, setEditing] = useState(!intake.submittedAt && !intake.locked)
-  const [contactName, setContactName] = useState(intake.contactName || intake.label)
+  const [contactName, setContactName] = useState(() => intake.contactName || loadLastClientName() || intake.label)
   const [phone, setPhone] = useState(intake.phone)
   const [address, setAddress] = useState(intake.address)
   const [area, setArea] = useState(intake.areaPing > 0 ? String(intake.areaPing) : '')
@@ -47,22 +72,42 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
   const [photoIds, setPhotoIds] = useState(intake.photoIds)
   const [photosPending, setPhotosPending] = useState(0)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [busy, setBusy] = useState(false)
+  const fieldElements = useRef<Partial<Record<IntakeField, HTMLInputElement | null>>>({})
+
+  function fieldProps(field: IntakeField) {
+    const message = fieldErrors[field]
+    return {
+      ref: (element: HTMLInputElement | null) => {
+        fieldElements.current[field] = element
+      },
+      'aria-invalid': message ? true : undefined,
+      'aria-describedby': message ? `intake-${field}-error` : undefined,
+    }
+  }
+
+  function clearFieldError(field: IntakeField) {
+    setFieldErrors((current) => {
+      if (!current[field]) {
+        return current
+      }
+      const rest = { ...current }
+      delete rest[field]
+      return rest
+    })
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (!contactName.trim()) {
-      setError('請填寫怎麼稱呼您')
-      return
-    }
-    const areaPing = area.trim() === '' ? 0 : Number(area)
-    if (!Number.isFinite(areaPing) || areaPing < 0) {
-      setError('坪數請只填數字，例如 32.5')
-      return
-    }
-    const budgetAmount = budgetFromWan(budget)
-    if (budgetAmount === null) {
-      setError('預算請只填數字（萬元），例如 150')
+    const errors = validate(contactName, area, budget)
+    setFieldErrors(errors)
+    const firstInvalid = fieldOrder.find((field) => errors[field])
+    const areaPing = parseAreaPing(area)
+    const budgetAmount = parseBudget(budget)
+    if (firstInvalid || areaPing === null || budgetAmount === null) {
+      setError('')
+      revealField(firstInvalid ? fieldElements.current[firstInvalid] : null)
       return
     }
     setBusy(true)
@@ -78,6 +123,7 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
         finishBy,
         photoIds,
       })
+      saveLastClientName(contactName)
       setError('')
       setEditing(false)
       onUpdated(view)
@@ -116,7 +162,19 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
       <p className="hint">見面前先讓設計師了解您的需求。除了稱呼，其他都可以先不填，之後還能再改。</p>
       <label className="field">
         <span>怎麼稱呼您</span>
-        <input className="input" value={contactName} maxLength={40} autoComplete="name" placeholder="例：王小姐" onChange={(e) => setContactName(e.target.value)} />
+        <input
+          className="input"
+          value={contactName}
+          maxLength={40}
+          autoComplete="name"
+          placeholder="例：王小姐"
+          {...fieldProps('contactName')}
+          onChange={(e) => {
+            setContactName(e.target.value)
+            clearFieldError('contactName')
+          }}
+        />
+        <ErrorText id="intake-contactName-error" message={fieldErrors.contactName ?? ''} />
       </label>
       <label className="field">
         <span>聯絡電話（選填）</span>
@@ -145,11 +203,35 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
       <div className="grid-2">
         <label className="field">
           <span>室內坪數</span>
-          <input className="input" inputMode="decimal" value={area} placeholder="例：32.5" onChange={(e) => setArea(e.target.value)} />
+          <input
+            className="input"
+            value={area}
+            placeholder="例：28 坪"
+            {...fieldProps('area')}
+            onChange={(e) => {
+              setArea(e.target.value)
+              clearFieldError('area')
+            }}
+          />
+          <ErrorText id="intake-area-error" message={fieldErrors.area ?? ''} />
         </label>
         <label className="field">
           <span>裝修預算（萬元）</span>
-          <input className="input" inputMode="decimal" value={budget} placeholder="例：150" onChange={(e) => setBudget(e.target.value)} />
+          <input
+            className="input"
+            value={budget}
+            placeholder="例：120 萬"
+            {...fieldProps('budget')}
+            onChange={(e) => {
+              setBudget(e.target.value)
+              clearFieldError('budget')
+            }}
+          />
+          {fieldErrors.budget ? (
+            <ErrorText id="intake-budget-error" message={fieldErrors.budget} />
+          ) : (
+            budgetPreview(budget) && <span className="hint">{budgetPreview(budget)}</span>
+          )}
         </label>
       </div>
       <label className="field">
