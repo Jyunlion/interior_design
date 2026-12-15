@@ -172,6 +172,10 @@ describe('TomorrowReminders', () => {
     expect(save?.url).toBe('/api/schedule/1/agreed-pay')
     expect(JSON.parse(save?.body ?? '{}')).toEqual({ agreedPay: 68000 })
     expect(screen.queryByRole('form', { name: '阿明的議定工錢' })).toBeNull()
+    const line = screen.getByRole('link', { name: 'LINE 給阿明確認工錢' })
+    expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe(`阿明師傅您好，王宅 水電 12/11 工錢講好 NT$ 68,000，有問題再跟我說\n${window.location.origin}/s/crew-a`)
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(screen.queryByRole('link', { name: 'LINE 給阿明確認工錢' })).toBeNull()
   })
 
   it('leaves the pay field empty without history and keeps save disabled until an amount is typed', async () => {

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
@@ -47,5 +47,56 @@ describe('UpcomingCrews', () => {
     )
 
     expect(await screen.findByText('師傅要求改期，請到排程處理')).toBeInTheDocument()
+  })
+
+  it('fills agreed pay on a today row and offers a LINE confirmation with the crew link', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-16T02:00:00Z'))
+    const row = { ...assignment(1, '水電', '2026-12-16', '2026-12-18'), crewName: '阿明' }
+    const bodies: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const body = init?.method === 'PUT' ? { ...row, agreedPay: 65000, shareToken: 'crew-a' } : url.includes('/crew-last-pay') ? { last: null } : [row]
+        if (init?.method === 'PUT') {
+          bodies.push(String(init.body))
+        }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <UpcomingCrews />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: '填阿明的議定工錢' }))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '65000' } })
+    fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
+    const line = await screen.findByRole('link', { name: 'LINE 給阿明確認工錢' })
+    expect(bodies).toEqual(['{"agreedPay":65000}'])
+    const text = new URL(line.getAttribute('href') ?? '').searchParams.get('text')
+    expect(text).toBe(`阿明師傅您好，王宅 水電 12/16–12/18 工錢講好 NT$ 65,000，有問題再跟我說\n${window.location.origin}/s/crew-a`)
+    fireEvent.click(line)
+    expect(screen.getByRole('link', { name: 'LINE 給阿明確認工錢' })).toHaveTextContent('再傳一次')
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(screen.queryByRole('status', { name: '阿明的工錢已存' })).toBeNull()
+    expect(screen.queryByText('還沒講好工錢')).toBeNull()
+  })
+
+  it('does not mark today crews that already have agreed pay', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-16T02:00:00Z'))
+    const body = [{ ...assignment(1, '水電', '2026-12-16', '2026-12-16'), agreedPay: 65000 }]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <UpcomingCrews />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: '今天進場 1 組' })).toBeInTheDocument()
+    expect(screen.queryByText('還沒講好工錢')).toBeNull()
   })
 })
