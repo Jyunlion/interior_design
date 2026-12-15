@@ -148,6 +148,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerCrewContacts(mux)
 	a.registerSettlements(mux)
 	a.registerSearch(mux)
+	a.registerClientIntakes(mux)
 }
 
 func respond[T any](w http.ResponseWriter, status int, value T, err error) {

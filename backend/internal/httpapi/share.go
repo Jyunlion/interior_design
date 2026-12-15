@@ -185,6 +185,9 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 	if a.serveCrewSchedule(w, r, token, stamp) {
 		return
 	}
+	if a.serveClientIntake(w, r, token) {
+		return
+	}
 	link, ok := a.resolve(w, r)
 	if !ok {
 		return

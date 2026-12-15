@@ -254,6 +254,19 @@ var messages = map[string]string{
 	"appointment time must be HH:MM":                "時間格式不正確",
 	"appointment is over":                           "這個行程已經過了，請直接和設計師聯絡",
 	"no appointment reschedule request":             "業主沒有請求改時間，或已經處理過了",
+
+	"intake label or note is too long":    "稱呼請在 40 字以內，備註請在 500 字以內",
+	"too many client intakes":             "需求調查連結最多 500 份",
+	"intake contact name is required":     "請填寫怎麼稱呼您",
+	"intake answer is too long":           "稱呼 40 字、電話 30 字、地址 200 字、空間需求 1000 字以內",
+	"intake area is out of range":         "坪數請填 0 到 10000 之間的數字",
+	"intake budget is out of range":       "預算請填合理的金額",
+	"intake house type is unknown":        "請選擇新成屋、中古屋或老屋翻新",
+	"intake finish month must be YYYY-MM": "請選擇希望完工的月份",
+	"too many intake photos":              "照片最多 10 張",
+	"too many intake uploads":             "上傳的照片太多了，其他照片請直接 LINE 傳給設計師",
+	"intake is already a case":            "設計師已經依這份需求建立案件，要修改請直接 LINE 告訴設計師",
+	"intake is not submitted yet":         "對方還沒填好需求調查",
 }
 
 func translate(err error, fallback string) string {

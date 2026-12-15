@@ -13,6 +13,7 @@ import TapeMeasure from '../components/TapeMeasure.tsx'
 import UpcomingCrews from '../components/UpcomingCrews.tsx'
 import UpcomingAppointments from '../components/UpcomingAppointments.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
+import IntakeNotice from '../components/IntakeNotice.tsx'
 import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
 
 function CaseCard({ c }: { c: Case }) {
@@ -103,6 +104,7 @@ function CaseListPage() {
       {!archived && !query && stage === 'all' && <StudioSetupCard />}
       {!archived && !query && stage === 'all' && <BackupReminder />}
       {!archived && !query && stage === 'all' && <DueTodos />}
+      {!archived && !query && stage === 'all' && <IntakeNotice />}
       {!archived && !query && stage === 'all' && <UpcomingAppointments />}
       {!archived && !query && stage === 'all' && <UpcomingCrews />}
       {!archived && !query && stage === 'all' && <TomorrowReminders />}
@@ -151,6 +153,11 @@ function CaseListPage() {
         {!archived && (
           <Link className="button button--quiet" to="/crews">
             師傅通訊錄
+          </Link>
+        )}
+        {!archived && (
+          <Link className="button button--quiet" to="/intakes">
+            新客需求調查
           </Link>
         )}
         <button type="button" className="button button--quiet" onClick={handleLogout}>

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import { api, caseExportUrl, casePhotosUrl, errorMessage } from '../api/client.ts'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { api, caseExportUrl, casePhotosUrl, errorMessage, intakeApi } from '../api/client.ts'
 import { caseInput } from '../api/inputs.ts'
 import type { Case, CaseInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -9,6 +9,7 @@ import PeerShareCard from '../components/case/PeerShareCard.tsx'
 import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { caseDraftFromIntake } from '../lib/clientIntakes.ts'
 import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
 import { permitStages } from '../lib/permit.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
@@ -44,6 +45,22 @@ function CaseFormPage() {
   const [busy, setBusy] = useState(false)
   const fields = useFieldError<'area' | 'finishReason' | 'months'>()
   const navigate = useNavigate()
+  const intakeParam = useSearchParams()[0].get('intake')
+  const intakeId = id === null && intakeParam ? Number(intakeParam) : null
+
+  useEffect(() => {
+    if (intakeId === null) {
+      return
+    }
+    intakeApi
+      .get(intakeId)
+      .then((intake) => {
+        const draft = caseDraftFromIntake(intake)
+        setForm((current) => ({ ...current, ...draft }))
+        setArea(draft.areaPing ? String(draft.areaPing) : '')
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [intakeId])
 
   useEffect(() => {
     if (id === null) {
@@ -98,7 +115,12 @@ function CaseFormPage() {
         await api.replaceWarrantyItems(id, parsedItems.items)
       }
       const input = { ...form, areaPing, warrantyMonths }
-      const saved = id === null ? await api.createCase(input) : await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
+      const saved =
+        id !== null
+          ? await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
+          : intakeId !== null
+            ? await intakeApi.createCase(intakeId, input)
+            : await api.createCase(input)
       navigate(`/cases/${saved.id}`, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
@@ -118,8 +140,9 @@ function CaseFormPage() {
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id === null ? '/' : `/cases/${id}`} />
+      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? `/cases/${id}` : intakeId !== null ? '/intakes' : '/'} />
       <form className="stack" onSubmit={handleSubmit}>
+        {intakeId !== null && <p className="notice">已帶入新客需求調查的姓名、電話、地址、坪數，需求摘要放在備註；建立後對方就不能再修改需求調查。</p>}
         <label className="field">
           <span>案件名稱</span>
           <input className="input" value={form.name} placeholder="例：王先生 信義區住宅" onChange={(e) => set('name', e.target.value)} />

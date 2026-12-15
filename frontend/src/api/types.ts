@@ -1490,6 +1490,53 @@ export type SettlementTransfer = {
   dismissedReport?: DismissedTransferReport
 }
 
+export type IntakeHouseType = '' | 'new' | 'resale' | 'old'
+
+export type ClientIntakeStatus = 'waiting' | 'submitted' | 'converted' | 'disabled'
+
+export type ClientIntakeCreateInput = { label: string; note: string }
+
+export type ClientIntakeAnswers = {
+  contactName: string
+  phone: string
+  address: string
+  areaPing: number
+  budget: number
+  houseType: IntakeHouseType
+  spaces: string
+  finishBy: string
+}
+
+export type ClientIntakeInput = ClientIntakeAnswers & { photoIds: number[] }
+
+export type ClientIntake = ClientIntakeAnswers & {
+  id: number
+  token: string
+  label: string
+  note: string
+  status: ClientIntakeStatus
+  photoIds: number[]
+  createdAt: string
+  submittedAt: string | null
+  updatedAt: string | null
+  disabledAt: string | null
+  caseId: number | null
+  convertedAt: string | null
+}
+
+export type ClientIntakeForm = ClientIntakeAnswers & {
+  label: string
+  photoIds: number[]
+  submittedAt: string | null
+  locked: boolean
+}
+
+export type ClientIntakeShare = {
+  kind: 'client_intake'
+  studio?: Studio
+  intake: ClientIntakeForm
+}
+
 export type QuoteValidUntilInput = {
   validUntil: string
 }

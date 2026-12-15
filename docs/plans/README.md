@@ -67,4 +67,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [case-card-deep-links](2026-12-13-case-card-deep-links.md) | 首頁案件卡各提醒直達對應分頁（優先順序表）；叫料回覆傳 LINE 後標示「已傳 LINE M/D」 | 自主開發 #217 |
 | [appointment-reply-nudge](2026-12-13-appointment-reply-nudge.md) | 業主到場行程標示回覆狀態、LINE 提醒請業主按「可以到」、LINE 內建瀏覽器加入行事曆提示 | 自主開發 #214 |
 | [crew-link-e2e](2026-12-15-crew-link-e2e.md) | 師傅連結端對端測試：看不到金額、確認進場、叫料與回覆、完工回報未完成項；修好改期測試日期炸彈 | 自主開發 #223 |
+| [client-intake-link](2026-12-15-client-intake-link.md) | 新客需求調查連結：成案前請潛在業主填需求與現況照片，一鍵帶入新增案件 | 自主開發 #219 |
 | [quote-valid-until](2026-12-15-quote-valid-until.md) | 報價送出自動訂有效期限（預設 30 天，可延長），過期業主不能簽 | 自主開發 #222 |

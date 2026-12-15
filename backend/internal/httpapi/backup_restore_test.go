@@ -101,6 +101,10 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.anonymous().do(http.MethodGet, "/api/share/"+scheduleLink.Token, nil, http.StatusOK, nil)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+statementLink.Token+"/statement-reply", store.CrewStatementReplyInput{Status: store.CrewStatementQuestion, Note: "尾款金額不對", Name: "阿明"}, http.StatusCreated, nil)
 	tc.calendarFeedToken(http.MethodPost)
+	intake := tc.newIntake("王小姐", "朋友介紹")
+	var intakePhoto map[string]int64
+	tc.anonymous().uploadPhotoTo("/api/share/"+intake.Token+"/intake-photos", http.StatusCreated, &intakePhoto)
+	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(intakePhoto["id"]), http.StatusOK, nil)
 
 	client := tc.anonymous()
 	caseID := tc.newCase("林宅")
