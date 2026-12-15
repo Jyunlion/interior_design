@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, Measurement, Quote } from '../api/types.ts'
+import type { Case, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
+import QuoteMilestones from '../components/QuoteMilestones.tsx'
+import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import QuoteValidity from '../components/QuoteValidity.tsx'
@@ -28,6 +30,8 @@ import { useStudioGate } from '../lib/useStudioGate.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint } from '../lib/quoteLinks.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
+import { splitByPercents, type SplitPreset } from '../lib/milestoneSplit.ts'
+import { revealField } from '../lib/reveal.ts'
 
 function discountText(amount: number): string {
   return amount > 0 ? String(amount) : ''
@@ -36,6 +40,10 @@ function discountText(amount: number): string {
 function draftTotal(drafts: DraftItem[], discount: string): number {
   const subtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
   return subtotal - (parseMoney(discount) ?? 0)
+}
+
+function knownMilestones(payments: Payments | null): Payments['milestones'] | null {
+  return payments && Array.isArray(payments.milestones) ? payments.milestones : null
 }
 
 function QuotePage() {
@@ -56,6 +64,10 @@ function QuotePage() {
   const [spaces, setSpaces] = useState<Measurement[]>([])
   const findOpen = useLinkOpens(quote?.caseId ?? 0)
   const editor = useRef<LineItemsEditorHandle>(null)
+  const [payments, setPayments] = useState<Payments | null>(null)
+  const [settingMilestones, setSettingMilestones] = useState(false)
+  const [milestonePrompt, setMilestonePrompt] = useState(false)
+  const milestonePresets = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (caseHint) {
@@ -84,6 +96,12 @@ function QuotePage() {
           api
             .listMeasurements(loaded.caseId)
             .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
+            .catch(() => undefined)
+        }
+        if (loaded.status === 'draft' || loaded.status === 'sent') {
+          api
+            .listPayments(loaded.caseId)
+            .then(setPayments)
             .catch(() => undefined)
         }
         const loadedCase = await api.getCase(loaded.caseId)
@@ -172,6 +190,51 @@ function QuotePage() {
     }
   }
 
+  function guardMilestones() {
+    if (knownMilestones(payments)?.length === 0) {
+      setMilestonePrompt(true)
+      return
+    }
+    void send()
+  }
+
+  function sendWithoutMilestones() {
+    setMilestonePrompt(false)
+    void send()
+  }
+
+  function goSetMilestones() {
+    setMilestonePrompt(false)
+    revealField(milestonePresets.current)
+  }
+
+  async function applyPreset(caseId: number, preset: SplitPreset) {
+    if (settingMilestones) {
+      return
+    }
+    setSettingMilestones(true)
+    try {
+      if (dirty && !(await save())) {
+        return
+      }
+      const current = await api.listPayments(caseId)
+      const base = current.splitBase?.total ?? 0
+      if (base <= 0) {
+        setPayments(current)
+        setError('報價金額還是 0，先填好項目再排分期')
+        return
+      }
+      setPayments(await api.replacePayments(caseId, splitByPercents(base, preset.steps)))
+      setMilestonePrompt(false)
+      setError('')
+      setNotice(`已排好付款分期（${preset.label}）`)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setSettingMilestones(false)
+    }
+  }
+
   async function dismissAreaCheck() {
     const previous = areaCheck
     setAreaCheck(null)
@@ -204,6 +267,8 @@ function QuotePage() {
   const backTo = `/cases/${quote.caseId}?tab=quotes`
   const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote)
   const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
+  const milestones = knownMilestones(payments)
+  const showMilestones = milestones !== null && (quote.status === 'draft' || quote.status === 'sent')
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   return (
@@ -311,7 +376,19 @@ function QuotePage() {
       ) : (
         quote.terms && <QuoteTerms terms={quote.terms} />
       )}
+      {showMilestones && (
+        <QuoteMilestones
+          caseId={quote.caseId}
+          milestones={milestones}
+          presetsRef={milestonePresets}
+          busy={settingMilestones}
+          onPreset={(preset) => void applyPreset(quote.caseId, preset)}
+        />
+      )}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
+      {quote.status === 'draft' && milestonePrompt && milestones?.length === 0 && (
+        <MilestoneGateNotice onSet={goSetMilestones} onSkip={sendWithoutMilestones} />
+      )}
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
       <ActionBar
         status={notice}
@@ -326,7 +403,7 @@ function QuotePage() {
             <button type="button" className="button button--secondary" onClick={save} disabled={!dirty}>
               儲存
             </button>
-            <button type="button" className="button button--primary" onClick={() => blockUnpriced() || studioGate.guard(() => void send())}>
+            <button type="button" className="button button--primary" onClick={() => blockUnpriced() || studioGate.guard(guardMilestones)}>
               送給業主確認
             </button>
           </>
