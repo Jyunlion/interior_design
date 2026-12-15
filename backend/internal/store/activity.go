@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -45,6 +46,14 @@ type Activity struct {
 	IntakeID      int64        `json:"intakeId,omitempty"`
 	Appointment   *Appointment `json:"appointment,omitempty"`
 	PhotoCount    int          `json:"photoCount,omitempty"`
+	ClientName    string       `json:"clientName,omitempty"`
+}
+
+var clientActivityKinds = map[ActivityKind]bool{
+	ActivityQuoteConfirmed: true, ActivityChangeOrderApproved: true, ActivityChangeOrderRejected: true,
+	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivityRepairReported: true,
+	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
+	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true,
 }
 
 const (
@@ -200,6 +209,9 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 	if err := s.withClientTodoPhotoCounts(ctx, activities); err != nil {
 		return nil, err
 	}
+	if err := s.withActivityClientNames(ctx, activities); err != nil {
+		return nil, err
+	}
 	return s.withActivityAppointments(ctx, activities)
 }
 
@@ -233,6 +245,38 @@ func (s *Store) withClientTodoPhotoCounts(ctx context.Context, activities []Acti
 		}
 	}
 	return rows.Err()
+}
+
+func (s *Store) withActivityClientNames(ctx context.Context, activities []Activity) error {
+	caseIDs := []int64{}
+	for _, activity := range activities {
+		if clientActivityKinds[activity.Kind] {
+			caseIDs = append(caseIDs, activity.CaseID)
+		}
+	}
+	if len(caseIDs) == 0 {
+		return nil
+	}
+	names := map[int64]string{}
+	err := eachRow(ctx, s.db, "activity client names", `SELECT id, client_name FROM cases WHERE id = ANY(?)`, []any{caseIDs},
+		func(row rowScanner) error {
+			var id int64
+			var name string
+			if err := row.Scan(&id, &name); err != nil {
+				return err
+			}
+			names[id] = strings.TrimSpace(name)
+			return nil
+		})
+	if err != nil {
+		return err
+	}
+	for i, activity := range activities {
+		if clientActivityKinds[activity.Kind] {
+			activities[i].ClientName = names[activity.CaseID]
+		}
+	}
+	return nil
 }
 
 func (s *Store) withActivityAppointments(ctx context.Context, activities []Activity) ([]Activity, error) {

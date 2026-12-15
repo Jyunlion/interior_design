@@ -3792,3 +3792,11 @@ html {
   color: var(--ink);
   font-weight: 600;
 }
+
+.today-tasks {
+  border-left: 4px solid var(--tape);
+}
+
+.today-tasks__active {
+  background: var(--tape-soft);
+}
