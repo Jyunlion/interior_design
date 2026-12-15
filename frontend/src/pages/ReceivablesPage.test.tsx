@@ -5,6 +5,7 @@ import { todayInTaipei } from '../lib/format.ts'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
 import type { Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
+import { settleEffects } from '../test/settle.ts'
 
 const overview: ReceivablesOverview = {
   month: '2026-12',
@@ -312,6 +313,28 @@ describe('ReceivablesPage', () => {
     const recent = screen.getByRole('region', { name: '最近已付' })
     fireEvent.click(within(recent).getByRole('button', { name: '傳付款通知' }))
     expect(decodeURIComponent(within(recent).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('以下款項已於 12/11 匯出')
+  })
+
+  it('stays at the top when the money page was opened without the payables link', async () => {
+    const scrolled = vi.fn()
+    const originalScroll = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scrolled
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : overview)),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/money']}>
+          <ReceivablesPage />
+        </MemoryRouter>,
+      )
+      await screen.findByRole('region', { name: '應付款' })
+      await settleEffects()
+      expect(scrolled).not.toHaveBeenCalled()
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll
+    }
   })
 
   it('lists payables past their expected pay date at the top and clears them once paid', async () => {

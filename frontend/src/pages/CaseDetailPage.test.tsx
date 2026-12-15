@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CaseDetailPage from './CaseDetailPage.tsx'
+import { settleEffects } from '../test/settle.ts'
 
 const caseData = {
   id: 1,
@@ -69,6 +70,7 @@ describe('CaseDetailPage', () => {
     )
 
     const paymentsTab = await screen.findByRole('tab', { name: '帳務' })
+    await settleEffects()
     expect(scrolled).toHaveLength(0)
 
     fireEvent.click(paymentsTab)

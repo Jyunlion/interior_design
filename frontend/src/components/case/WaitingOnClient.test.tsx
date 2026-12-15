@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseClientTodo } from '../../api/types.ts'
 import WaitingOnClient from './WaitingOnClient.tsx'
+import { settleEffects } from '../../test/settle.ts'
 
 const caseData = { id: 7, name: '林宅', clientName: '', summary: {} } as Case
 
@@ -337,6 +338,7 @@ describe('WaitingOnClient', () => {
     Element.prototype.scrollIntoView = scrolled
     renderCard()
     await screen.findByRole('region', { name: /等業主處理/ })
+    await settleEffects()
     expect(scrolled).not.toHaveBeenCalled()
   })
 
