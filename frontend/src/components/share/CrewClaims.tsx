@@ -10,7 +10,10 @@ import StatusBadge from '../StatusBadge.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
-function ClaimRow({ token, claim }: { token: string; claim: ShareCrewClaim }) {
+type ClaimRowProps = UpdateProps & { crew: ShareCrew; claim: ShareCrewClaim; resubmitting: boolean; onResubmit: (id: number | null) => void }
+
+function ClaimRow({ token, crew, claim, resubmitting, onUpdated, onResubmit }: ClaimRowProps) {
+  const resubmittable = claim.status === 'returned' && !claim.resubmitted
   return (
     <li className="group__item crew-claim">
       <div className="row">
@@ -19,7 +22,7 @@ function ClaimRow({ token, claim }: { token: string; claim: ShareCrewClaim }) {
       </div>
       <span className="pre-wrap">{claim.description}</span>
       <span className="muted">
-        {claim.claimant} {formatDateTime(claim.createdAt)} 送出
+        {claim.claimant} {formatDateTime(claim.createdAt)} {claim.resubmission ? '修改後重送' : '送出'}
       </span>
       {claim.status === 'returned' && claim.returnReason && <p className="notice notice--warning pre-wrap">退回原因：{claim.returnReason}</p>}
       {claim.photoIds.length > 0 && (
@@ -31,14 +34,26 @@ function ClaimRow({ token, claim }: { token: string; claim: ShareCrewClaim }) {
           ))}
         </div>
       )}
+      {claim.resubmitted && <span className="muted">已重送</span>}
+      {resubmitting ? (
+        <ClaimForm token={token} crew={crew} from={claim} onUpdated={onUpdated} onClose={() => onResubmit(null)} />
+      ) : (
+        resubmittable && (
+          <button type="button" className="button button--secondary no-print" onClick={() => onResubmit(claim.id)}>
+            修改後重送
+          </button>
+        )
+      )}
     </li>
   )
 }
 
-function ClaimForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: ShareCrew; onClose: () => void }) {
-  const [amount, setAmount] = useState('')
-  const [description, setDescription] = useState('')
-  const [photoIds, setPhotoIds] = useState<number[]>([])
+type ClaimFormProps = UpdateProps & { crew: ShareCrew; from?: ShareCrewClaim; onClose: () => void }
+
+function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
+  const [amount, setAmount] = useState(from ? String(from.amount) : '')
+  const [description, setDescription] = useState(from?.description ?? '')
+  const [photoIds, setPhotoIds] = useState<number[]>(from?.photoIds.slice(0, maxClaimPhotos) ?? [])
   const [photosPending, setPhotosPending] = useState(0)
   const [name, setName] = useState(crew.doneBy || crew.confirmedBy || crew.crewName)
   const [error, setError] = useState('')
@@ -61,7 +76,7 @@ function ClaimForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: Sh
     }
     setBusy(true)
     try {
-      onUpdated(await api.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: description.trim(), photoIds }))
+      onUpdated(await api.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: description.trim(), photoIds, resubmittedFrom: from?.id ?? null }))
       onClose()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -70,7 +85,8 @@ function ClaimForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: Sh
   }
 
   return (
-    <form className="stack no-print" onSubmit={handleSubmit} aria-label="回報請款">
+    <form className="stack no-print" onSubmit={handleSubmit} aria-label={from ? '修改後重送請款' : '回報請款'}>
+      {from && <p className="hint">改好金額或明細再送出，原本的單據照片可以保留或換掉。</p>}
       <label className="field">
         <span>這次要請多少（NT$）</span>
         <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="例：36000" />
@@ -115,6 +131,7 @@ function ClaimForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: Sh
 
 function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
   const [open, setOpen] = useState(false)
+  const [resubmitting, setResubmitting] = useState<number | null>(null)
   const claims = crew.claims ?? []
   const waiting = pendingClaimCount(claims)
   const meta = waiting > 0 ? `${waiting} 筆待核對` : claims.length > 0 ? `${claims.length} 筆` : ''
@@ -131,7 +148,15 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
       {claims.length > 0 && (
         <ul className="group">
           {claims.map((claim) => (
-            <ClaimRow key={claim.id} token={token} claim={claim} />
+            <ClaimRow
+              key={claim.id}
+              token={token}
+              crew={crew}
+              claim={claim}
+              resubmitting={resubmitting === claim.id}
+              onUpdated={onUpdated}
+              onResubmit={setResubmitting}
+            />
           ))}
         </ul>
       )}

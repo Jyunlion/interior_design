@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { CrewContactDetail, CrewContactInput } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
+import { CrewClaimActions } from '../components/case/CaseCrewClaims.tsx'
 import CopyLineId from '../components/CopyLineId.tsx'
 import CrewAliasSuggestions from '../components/CrewAliasSuggestions.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
@@ -196,7 +197,7 @@ function CrewContactPage() {
               {detail.claims.length} 筆{pendingClaimCount(detail.claims) > 0 && `・${pendingClaimCount(detail.claims)} 筆待核對`}
             </span>
           </h2>
-          <p className="hint">師傅從各案進場連結送來的請款，點進案件核對、記成支出或退回。</p>
+          <p className="hint">師傅從各案進場連結送來的請款，待核對的可以直接記成支出或退回。</p>
           <ul className="group">
             {detail.claims.map((claim) => (
               <li key={claim.id}>
@@ -207,12 +208,18 @@ function CrewContactPage() {
                       {[claim.trade, formatDate(claim.createdAt), claim.description].filter(Boolean).join('・')}
                     </span>
                     {claim.status === 'returned' && claim.returnReason && <span className="muted">退回原因：{claim.returnReason}</span>}
+                    {claim.resubmitted && <span className="muted">師傅已修改後重送</span>}
                   </span>
                   <span className="group__aside">
                     <Money amount={claim.amount} />
                     <StatusBadge status={claimStatusBadge(claim.status)} label={claimStatusLabel(claim.status)} />
                   </span>
                 </Link>
+                {claim.status === 'pending' && (
+                  <div className="crew-contact-claim__actions">
+                    <CrewClaimActions claim={claim} onChanged={load} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>

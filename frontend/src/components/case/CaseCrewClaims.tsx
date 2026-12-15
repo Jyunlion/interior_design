@@ -20,7 +20,9 @@ const maxReason = 200
 
 type Mode = 'idle' | 'record' | 'return'
 
-function RecordForm({ claim, onDone, onCancel }: { claim: CrewClaim; onDone: (updated: CrewClaim) => void; onCancel: () => void }) {
+export type ActionableClaim = Pick<CrewClaim, 'id' | 'amount' | 'description' | 'trade' | 'crewName' | 'claimant' | 'crewAssignmentId'>
+
+function RecordForm({ claim, onDone, onCancel }: { claim: ActionableClaim; onDone: (updated: CrewClaim) => void; onCancel: () => void }) {
   const [amount, setAmount] = useState(String(claim.amount))
   const [spentOn, setSpentOn] = useState(todayInTaipei())
   const [payee, setPayee] = useState(claimPayee(claim))
@@ -91,7 +93,7 @@ function RecordForm({ claim, onDone, onCancel }: { claim: CrewClaim; onDone: (up
   )
 }
 
-function ReturnForm({ claim, onDone, onCancel }: { claim: CrewClaim; onDone: (updated: CrewClaim) => void; onCancel: () => void }) {
+function ReturnForm({ claim, onDone, onCancel }: { claim: ActionableClaim; onDone: (updated: CrewClaim) => void; onCancel: () => void }) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -159,8 +161,37 @@ function TellCrew({ claim, onDone }: { claim: CrewClaim; onDone: () => void }) {
   )
 }
 
-function ClaimItem({ claim: listed, onChanged }: { claim: CrewClaim; onChanged: () => void }) {
+type ActionsProps = { claim: ActionableClaim; onResolved?: (claim: CrewClaim) => void; onChanged: () => void }
+
+export function CrewClaimActions({ claim, onResolved, onChanged }: ActionsProps) {
   const [mode, setMode] = useState<Mode>('idle')
+  const [resolved, setResolved] = useState<CrewClaim | null>(null)
+  const resolve = (updated: CrewClaim) => {
+    setResolved(updated)
+    onResolved?.(updated)
+  }
+  if (resolved) {
+    return <TellCrew claim={resolved} onDone={onChanged} />
+  }
+  if (mode === 'record') {
+    return <RecordForm claim={claim} onDone={resolve} onCancel={() => setMode('idle')} />
+  }
+  if (mode === 'return') {
+    return <ReturnForm claim={claim} onDone={resolve} onCancel={() => setMode('idle')} />
+  }
+  return (
+    <div className="button-row">
+      <button type="button" className="button button--primary button--small" onClick={() => setMode('record')}>
+        記成支出
+      </button>
+      <button type="button" className="button button--quiet button--small" onClick={() => setMode('return')}>
+        退回
+      </button>
+    </div>
+  )
+}
+
+function ClaimItem({ claim: listed, onChanged }: { claim: CrewClaim; onChanged: () => void }) {
   const [resolved, setResolved] = useState<CrewClaim | null>(null)
   const claim = resolved ?? listed
   const status = designerClaimStatus(claim)
@@ -173,9 +204,10 @@ function ClaimItem({ claim: listed, onChanged }: { claim: CrewClaim; onChanged: 
       </div>
       <span className="pre-wrap">{claim.description}</span>
       <span className="muted">
-        {claim.trade}・{claim.claimant} {formatDateTime(claim.createdAt)} 從進場連結請款
+        {claim.trade}・{claim.claimant} {formatDateTime(claim.createdAt)} {claim.resubmittedFrom ? '修改後重送' : '從進場連結請款'}
       </span>
       {claim.status === 'returned' && <span className="muted">退回原因：{claim.returnReason}</span>}
+      {claim.resubmitted && <span className="muted">師傅已修改後重送</span>}
       {claim.photoIds.length > 0 && (
         <div className="photo-grid">
           {claim.photoIds.map((id) => (
@@ -185,24 +217,7 @@ function ClaimItem({ claim: listed, onChanged }: { claim: CrewClaim; onChanged: 
           ))}
         </div>
       )}
-      {resolved ? (
-        <TellCrew claim={resolved} onDone={onChanged} />
-      ) : mode === 'record' ? (
-        <RecordForm claim={claim} onDone={setResolved} onCancel={() => setMode('idle')} />
-      ) : mode === 'return' ? (
-        <ReturnForm claim={claim} onDone={setResolved} onCancel={() => setMode('idle')} />
-      ) : (
-        claim.status === 'pending' && (
-          <div className="button-row">
-            <button type="button" className="button button--primary button--small" onClick={() => setMode('record')}>
-              記成支出
-            </button>
-            <button type="button" className="button button--quiet button--small" onClick={() => setMode('return')}>
-              退回
-            </button>
-          </div>
-        )
-      )}
+      {listed.status === 'pending' && <CrewClaimActions claim={listed} onResolved={setResolved} onChanged={onChanged} />}
     </li>
   )
 }

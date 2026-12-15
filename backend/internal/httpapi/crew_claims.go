@@ -18,6 +18,8 @@ type shareCrewClaim struct {
 	CreatedAt    time.Time             `json:"createdAt"`
 	ResolvedAt   *time.Time            `json:"resolvedAt"`
 	PhotoIDs     []int64               `json:"photoIds"`
+	Resubmitted  bool                  `json:"resubmitted"`
+	Resubmission bool                  `json:"resubmission"`
 }
 
 func (a *api) registerCrewClaims(mux *http.ServeMux) {
@@ -41,7 +43,8 @@ func (a *api) shareCrewClaims(ctx context.Context, assignment store.CrewAssignme
 	shared := make([]shareCrewClaim, 0, len(claims))
 	for _, claim := range claims {
 		shared = append(shared, shareCrewClaim{ID: claim.ID, Amount: claim.Amount, Description: claim.Description, Claimant: claim.Claimant,
-			Status: claim.CrewStatus(), ReturnReason: claim.ReturnReason, CreatedAt: claim.CreatedAt, ResolvedAt: claim.ResolvedAt, PhotoIDs: claim.PhotoIDs})
+			Status: claim.CrewStatus(), ReturnReason: claim.ReturnReason, CreatedAt: claim.CreatedAt, ResolvedAt: claim.ResolvedAt, PhotoIDs: claim.PhotoIDs,
+			Resubmitted: claim.Resubmitted, Resubmission: claim.ResubmittedFrom != nil})
 	}
 	return shared, nil
 }
