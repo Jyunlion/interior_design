@@ -3552,3 +3552,48 @@ html {
 .margin-current--pending {
   font-size: 0.8125rem;
 }
+
+.share-page--crew .doc-header__kind {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.share-page--crew .doc-header__address {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.share-page--crew .badge {
+  font-size: 1rem;
+}
+
+.share-page--crew .share-fold__meta {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.share-fold__meta--danger,
+.share-page--crew .share-fold__meta--danger {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.crew-work__done {
+  margin-right: 6px;
+  color: var(--ok);
+  font-weight: 800;
+}
+
+.returned-claims__list {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.photo-grid--whole img {
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}

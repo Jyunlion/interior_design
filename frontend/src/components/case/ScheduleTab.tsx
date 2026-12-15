@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewWorkItem } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -375,6 +375,7 @@ type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: s
 function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
+  const [linkWork, setLinkWork] = useState<CrewWorkItem[]>([])
   const [reply, setReply] = useState<RescheduleReply | null>(null)
   const status = crewStatus(assignment, findOpen, past)
 
@@ -432,7 +433,10 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
           <button
             type="button"
             className="button button--line button--small"
-            onClick={() => run(() => api.crewAssignmentLink(assignment.id).then((link) => setLinkToken(link.token)))}
+            onClick={() => run(() => api.crewAssignmentLink(assignment.id).then((link) => {
+                setLinkWork(link.work.items)
+                setLinkToken(link.token)
+              }))}
           >
             傳給師傅
           </button>
@@ -466,7 +470,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
           token={linkToken}
           title="連結已產生，傳給師傅"
           previewLabel="預覽師傅畫面"
-          message={crewMessage(assignment, shareUrl(linkToken))}
+          message={crewMessage(assignment, shareUrl(linkToken), linkWork)}
         />
       )}
     </li>

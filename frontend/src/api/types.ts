@@ -578,6 +578,7 @@ export type ShareCrew = {
   punchItems?: SharePunchItem[]
   requests?: ShareCrewRequest[]
   claims?: ShareCrewClaim[]
+  statementLink?: string
 }
 
 export type CrewWork = {

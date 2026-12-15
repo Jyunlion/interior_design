@@ -191,8 +191,9 @@ export function CrewClaimActions({ claim, onResolved, onChanged }: ActionsProps)
   )
 }
 
-function ClaimItem({ claim: listed, onChanged }: { claim: CrewClaim; onChanged: () => void }) {
-  const [resolved, setResolved] = useState<CrewClaim | null>(null)
+type ClaimItemProps = { claim: CrewClaim; resolved?: CrewClaim; onResolved: (claim: CrewClaim) => void; onChanged: () => void }
+
+function ClaimItem({ claim: listed, resolved, onResolved, onChanged }: ClaimItemProps) {
   const claim = resolved ?? listed
   const status = designerClaimStatus(claim)
 
@@ -209,7 +210,7 @@ function ClaimItem({ claim: listed, onChanged }: { claim: CrewClaim; onChanged: 
       {claim.status === 'returned' && <span className="muted">退回原因：{claim.returnReason}</span>}
       {claim.resubmitted && <span className="muted">師傅已修改後重送</span>}
       {claim.photoIds.length > 0 && (
-        <div className="photo-grid">
+        <div className="photo-grid photo-grid--whole">
           {claim.photoIds.map((id) => (
             <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
               <img src={thumbUrl(photoUrl(id))} alt="師傅附的請款單據" loading="lazy" />
@@ -217,19 +218,23 @@ function ClaimItem({ claim: listed, onChanged }: { claim: CrewClaim; onChanged: 
           ))}
         </div>
       )}
-      {listed.status === 'pending' && <CrewClaimActions claim={listed} onResolved={setResolved} onChanged={onChanged} />}
+      {listed.status === 'pending' && <CrewClaimActions claim={listed} onResolved={onResolved} onChanged={onChanged} />}
     </li>
   )
 }
 
 function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () => void }) {
   const [claims, setClaims] = useState<CrewClaim[]>([])
+  const [resolved, setResolved] = useState<ReadonlyMap<number, CrewClaim>>(new Map())
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
     api
       .listCrewClaims(caseId)
-      .then(setClaims)
+      .then((loaded) => {
+        setClaims(loaded)
+        setResolved(new Map())
+      })
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
 
@@ -240,6 +245,8 @@ function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () 
   }
   const pending = claims.filter((claim) => claim.status === 'pending')
   const done = claims.filter((claim) => claim.status !== 'pending')
+  const waiting = pending.filter((claim) => !resolved.has(claim.id)).length
+  const markResolved = (claim: CrewClaim) => setResolved((current) => new Map(current).set(claim.id, claim))
   const changed = () => {
     load()
     onChanged?.()
@@ -247,13 +254,13 @@ function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () 
   return (
     <section className="stack" aria-label="師傅請款">
       <h2 className="section-title">
-        師傅請款{pending.length > 0 && <span className="muted">（{pending.length} 筆待核對）</span>}
+        師傅請款{waiting > 0 && <span className="muted">（{waiting} 筆待核對）</span>}
       </h2>
       <ErrorText message={error} />
       {pending.length > 0 && (
         <ul className="group">
           {pending.map((claim) => (
-            <ClaimItem key={claim.id} claim={claim} onChanged={changed} />
+            <ClaimItem key={claim.id} claim={claim} resolved={resolved.get(claim.id)} onResolved={markResolved} onChanged={changed} />
           ))}
         </ul>
       )}
@@ -262,7 +269,7 @@ function CaseCrewClaims({ caseId, onChanged }: { caseId: number; onChanged?: () 
           <summary className="muted">已處理 {done.length} 筆</summary>
           <ul className="group">
             {done.map((claim) => (
-              <ClaimItem key={claim.id} claim={claim} onChanged={changed} />
+              <ClaimItem key={claim.id} claim={claim} onResolved={markResolved} onChanged={changed} />
             ))}
           </ul>
         </details>

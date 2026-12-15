@@ -89,3 +89,21 @@ export function crewClaimsBatchReply(name: string, claims: BatchClaim[], paid: {
     `合計 ${formatMoney(crewClaimsTotal(claims))}，${after}。${hasLink ? '對帳單：' : '謝謝！'}`,
   ].join('\n')
 }
+
+export type CrewClaimsSummary = { text: string; returned: number }
+
+export function openReturnedClaims<T extends { status: ShareCrewClaimStatus; resubmitted: boolean }>(claims: T[]): T[] {
+  return claims.filter((claim) => claim.status === 'returned' && !claim.resubmitted)
+}
+
+export function crewClaimsSummary(claims: { status: ShareCrewClaimStatus; resubmitted: boolean }[]): CrewClaimsSummary {
+  const returned = openReturnedClaims(claims).length
+  const count = (status: ShareCrewClaimStatus) => claims.filter((claim) => claim.status === status).length
+  const parts = [
+    returned > 0 ? `${returned} 筆被退回，請看原因` : '',
+    count('pending') > 0 ? `${count('pending')} 筆待核對` : '',
+    count('recorded') > 0 ? `已記帳 ${count('recorded')} 筆` : '',
+    count('paid') > 0 ? `已付款 ${count('paid')} 筆` : '',
+  ].filter(Boolean)
+  return { text: parts.join('・'), returned }
+}

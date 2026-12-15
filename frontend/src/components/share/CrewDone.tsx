@@ -45,7 +45,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
         <CrewLeftover token={token} crew={crew} onUpdated={onUpdated} />
         {crew.doneNote && <p className="pre-wrap">{crew.doneNote}</p>}
         {crew.photoIds.length > 0 && (
-          <div className="photo-grid">
+          <div className="photo-grid photo-grid--whole">
             {crew.photoIds.map((id) => (
               <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
                 <img src={thumbUrl(sharePhotoUrl(token, id))} alt="完工照片" loading="lazy" />

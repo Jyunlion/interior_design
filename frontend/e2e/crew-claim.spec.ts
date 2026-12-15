@@ -80,6 +80,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     const row = claims.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
     await expect(row.getByText('已付款')).toBeVisible()
     await expect(row.getByText('待核對')).toHaveCount(0)
+    await expect(claims.getByText('已付款 1 筆')).toBeVisible()
   })
 
   const statementLink = await test.step('designer imports the crew into contacts and generates the statement link', async () => {
@@ -101,6 +102,12 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await expect(entry.getByText(/您的請款/)).toBeVisible()
     await expect(entry.getByText('36,000')).toBeVisible()
     await expect(entry.getByText(/^已付/)).toBeVisible()
+  })
+
+  await test.step('crew link links to the shared statement', async () => {
+    await crewPage.goto(crewLink)
+    await claims.getByText('請款', { exact: true }).click()
+    await expect(claims.getByRole('link', { name: '看我的對帳單（各案已付、未付合計）' })).toHaveAttribute('href', statementLink)
   })
 
   await crew.close()

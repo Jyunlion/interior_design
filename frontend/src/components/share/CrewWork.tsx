@@ -1,6 +1,6 @@
 import type { CrewWork as CrewWorkData, CrewWorkItem } from '../../api/types.ts'
 import { formatQuantity } from '../../lib/format.ts'
-import { cancelledQuoteItems } from '../../lib/crewWork.ts'
+import { cancelledQuoteItems, crewToDo, crewWorkProgress, type CrewWorkProgress } from '../../lib/crewWork.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import ShareFold from './ShareFold.tsx'
 
@@ -22,12 +22,20 @@ function changeOrderGroups(items: CrewWorkItem[]): ChangeOrderGroup[] {
   return result.sort((a, b) => b.number - a.number)
 }
 
-function WorkList({ items, cancelled = new Map() }: { items: CrewWorkItem[]; cancelled?: Map<string, number> }) {
+type WorkListProps = { items: CrewWorkItem[]; cancelled?: Map<string, number>; progress: CrewWorkProgress | null }
+
+function WorkList({ items, cancelled = new Map(), progress }: WorkListProps) {
   return (
     <ul className="crew-work__list">
       {items.map((item) => (
         <li key={item.key} className={`crew-work__item${cancelled.has(item.key) ? ' crew-work__item--cancelled' : ''}`}>
           <span className="crew-work__name">
+            {progress?.done.has(item.key) && (
+              <span className="crew-work__done" aria-label="已完成">
+                ✓
+              </span>
+            )}
+            {progress?.unfinished.has(item.key) && <span className="badge badge--rejected crew-work__deduction">還沒完成</span>}
             {item.quantityMilli < 0 && <span className="badge badge--warning crew-work__deduction">減項</span>}
             {cancelled.has(item.key) && <span className="badge badge--warning crew-work__deduction">不用做（變更單 #{cancelled.get(item.key)}）</span>}
             {item.name}
@@ -43,16 +51,19 @@ function WorkList({ items, cancelled = new Map() }: { items: CrewWorkItem[]; can
   )
 }
 
-function CrewWork({ trade, work }: { trade: string; work: CrewWorkData }) {
+type Props = { trade: string; work: CrewWorkData; done?: { unfinishedKeys: string[] } }
+
+function CrewWork({ trade, work, done }: Props) {
   if (!work.hasConfirmedQuote && work.items.length === 0) {
     return null
   }
   const changes = changeOrderGroups(work.items)
   const quoteItems = work.items.filter((item) => item.changeOrderNumber === 0)
   const cancelled = cancelledQuoteItems(work.items)
-  const toDo = work.items.filter((item) => item.quantityMilli > 0 && !cancelled.has(item.key)).length
+  const progress = done ? crewWorkProgress(work.items, done.unfinishedKeys) : null
+  const meta = work.items.length === 0 ? '沒有項目' : (progress?.label ?? `${crewToDo(work.items).length} 項要做`)
   return (
-    <ShareFold id="crew-work-title" className="crew-work" title="施工項目" meta={work.items.length === 0 ? '沒有項目' : `${toDo} 項要做`}>
+    <ShareFold id="crew-work-title" className="crew-work" title="施工項目" meta={meta}>
       {work.items.length === 0 && <p className="hint">報價裡沒有「{trade}」的項目，要做哪些請 LINE 問設計師。</p>}
       {changes.length > 0 && quoteItems.length > 0 && (
         <p className="notice notice--warning">報價項目與變更單不同時，以變更單為準；有疑問請 LINE 問設計師</p>
@@ -67,7 +78,7 @@ function CrewWork({ trade, work }: { trade: string; work: CrewWorkData }) {
               </h4>
               {change.approvedOn && <p className="crew-work__meta">{formatDay(change.approvedOn)} 業主同意</p>}
               {change.reason && <p className="crew-work__meta pre-wrap">{change.reason}</p>}
-              <WorkList items={change.items} />
+              <WorkList items={change.items} progress={progress} />
             </section>
           ))}
         </section>
@@ -75,7 +86,7 @@ function CrewWork({ trade, work }: { trade: string; work: CrewWorkData }) {
       {quoteItems.length > 0 && (
         <section className="crew-work__group" aria-label="原報價項目">
           <h3 className="crew-work__heading">原報價項目</h3>
-          <WorkList items={quoteItems} cancelled={cancelled} />
+          <WorkList items={quoteItems} cancelled={cancelled} progress={progress} />
         </section>
       )}
       <p className="hint">數量有疑問，請先 LINE 問設計師再施作。</p>
