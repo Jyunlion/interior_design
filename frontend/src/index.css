@@ -3677,3 +3677,7 @@ html {
   margin: 0;
   padding-left: 1.25em;
 }
+
+.group__item > .crew-row__pay {
+  padding: 0;
+}

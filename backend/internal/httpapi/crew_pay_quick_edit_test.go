@@ -46,3 +46,27 @@ func TestSetCrewAgreedPayKeepsEverythingElse(t *testing.T) {
 		t.Fatalf("zero should clear agreed pay, got %v", *saved.AgreedPay)
 	}
 }
+
+func TestSetCrewAgreedPayReturnsActiveCrewLink(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	id := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-16", EndsOn: "2026-12-18"})
+	path := fmt.Sprintf("/api/schedule/%d/agreed-pay", id)
+
+	var saved struct {
+		ID         int64  `json:"id"`
+		AgreedPay  *int64 `json:"agreedPay"`
+		ShareToken string `json:"shareToken"`
+	}
+	tc.do(http.MethodPut, path, map[string]any{"agreedPay": 65000}, http.StatusOK, &saved)
+	if saved.ID != id || saved.AgreedPay == nil || *saved.AgreedPay != 65000 || saved.ShareToken != "" {
+		t.Fatalf("without link = %+v", saved)
+	}
+
+	token := tc.assignmentLink(id)
+	tc.do(http.MethodPut, path, map[string]any{"agreedPay": 66000}, http.StatusOK, &saved)
+	if saved.ShareToken != token {
+		t.Fatalf("share token = %q, want %q", saved.ShareToken, token)
+	}
+}

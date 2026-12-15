@@ -1724,3 +1724,5 @@ export type ChangeOrderBillingPeriod = { number: number; name: string }
 export type ChangeOrderBilling = { merged: boolean; newPeriod?: boolean; periods: ChangeOrderBillingPeriod[] }
 
 export type CrewAgreedPayInput = { agreedPay: number | null }
+
+export type CrewAgreedPaySaved = CrewAssignment & { shareToken: string }

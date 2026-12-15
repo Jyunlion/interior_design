@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CrewAssignment } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 
 function UpcomingCrews() {
   const [assignments, setAssignments] = useState<CrewAssignment[]>([])
@@ -14,6 +15,10 @@ function UpcomingCrews() {
       .then(setAssignments)
       .catch(() => setAssignments([]))
   }, [today])
+
+  function paySaved(saved: CrewAssignment) {
+    setAssignments((current) => current.map((entry) => (entry.id === saved.id ? { ...entry, agreedPay: saved.agreedPay } : entry)))
+  }
 
   const calendarLink = (
     <Link className="button button--quiet button--small" to="/schedule">
@@ -58,6 +63,9 @@ function UpcomingCrews() {
                 </a>
               )}
             </span>
+            {assignment.agreedPay === null && (
+              <CrewPayQuickEdit crew={assignment} who={assignment.crewName || `${assignment.trade}師傅`} onSaved={paySaved} />
+            )}
           </li>
         ))}
       </ul>
