@@ -16,6 +16,7 @@ const assignment: CrewAssignment = {
   unfinished: [],
   reschedule: null,
   agreedPay: null,
+  sundayWork: false,
   claimedPay: 0,
   photoIds: [],
   trade: '水電',
@@ -130,5 +131,13 @@ describe('next trade notice', () => {
     expect(scheduledCrewsOnDay([{ ...ming, doneAt: '2026-12-27T03:00:00Z' }], '2026-12-27')).toHaveLength(1)
     expect(scheduledCrewsOnDay([{ ...ming, startsOn: '2026-12-27' }], '2026-12-27')).toHaveLength(1)
     expect(scheduledCrewsOnDay([{ ...ming, doneAt: '2026-12-19T03:00:00Z' }], '2026-12-21')).toEqual([])
+  })
+
+  it('lists every Sunday in the range when the crew also works on Sundays, still stopping after completion', () => {
+    const ming = { ...assignment, id: 7, startsOn: '2026-12-21', endsOn: '2027-01-04', sundayWork: true }
+    const sundays = ['2026-12-20', '2026-12-27', '2027-01-03', '2027-01-10']
+    expect(sundays.filter((day) => scheduledCrewsOnDay([ming], day).length > 0)).toEqual(['2026-12-27', '2027-01-03'])
+    const done = { ...ming, doneAt: '2026-12-29T02:00:00Z' }
+    expect(sundays.filter((day) => scheduledCrewsOnDay([done], day).length > 0)).toEqual(['2026-12-27'])
   })
 })
