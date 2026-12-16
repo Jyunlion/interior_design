@@ -1,6 +1,7 @@
 import type { Case, CaseSummary, Payable } from '../api/types.ts'
 import { waitingClientAnchor } from './attention.ts'
-import { formatMoney } from './format.ts'
+import { formatMoney, todayInTaipei } from './format.ts'
+import { daysBetween } from './todos.ts'
 
 export type TodayFocus = 'remind' | 'crewClaims' | 'clientReplies'
 
@@ -70,7 +71,25 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string): TodayTa
   return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail, focus: key }
 }
 
-export function todayTasks(cases: Case[], due: Payable[]): TodayTask[] {
+function lateText(dueOn: string | undefined, today: string): string {
+  const late = dueOn ? daysBetween(dueOn, today) : 0
+  return late > 0 ? `已過 ${late} 天` : '今天到期'
+}
+
+function payablesTask(due: Payable[], today: string): TodayTask {
+  if (due.length === 1) {
+    const [only] = due
+    return {
+      key: 'payables',
+      label: `該付 ${only.payee} ${formatMoney(only.amount)}（${lateText(only.dueOn, today)}）`,
+      detail: [only.caseName, only.trade || only.note].filter(Boolean).join('・'),
+      to: '/money#payables',
+    }
+  }
+  return { key: 'payables', label: `該付款 ${due.length} 筆`, detail: `合計 ${formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}`, to: '/money#payables' }
+}
+
+export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei()): TodayTask[] {
   const tasks: TodayTask[] = []
   const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
   if (billing.length > 0) {
@@ -83,7 +102,7 @@ export function todayTasks(cases: Case[], due: Payable[]): TodayTask[] {
     })
   }
   if (due.length > 0) {
-    tasks.push({ key: 'payables', label: `該付款 ${due.length} 筆`, detail: `合計 ${formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}`, to: '/money#payables' })
+    tasks.push(payablesTask(due, today))
   }
   const remind = countsBy(cases, remindCount)
   if (remind.length > 0) {

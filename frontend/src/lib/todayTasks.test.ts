@@ -15,7 +15,7 @@ function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case
   }
 }
 
-const payable = (amount: number): Payable => ({ expenseId: amount, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10' })
+const payable = (amount: number): Payable => ({ expenseId: amount, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10', dueOn: '2026-12-10' })
 
 describe('todayTasks', () => {
   it('is empty when nothing needs doing', () => {
@@ -40,5 +40,13 @@ describe('todayTasks', () => {
   it('links straight to the case when only one case is involved', () => {
     const cases = [makeCase(7, '林宅', { billingReady: 1, clientRemindsDue: 1, pendingCrewClaims: 1, appointmentRequests: 1 }), makeCase(8, '陳宅', {})]
     expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments', '/cases/7#waiting-client', '/cases/7?tab=expenses', '/cases/7?tab=schedule'])
+  })
+
+  it('names the payee, amount and days past due when only one payment is due', () => {
+    const claim: Payable = { ...payable(12000), payee: '王師傅', trade: '木作', expectedPayOn: '', claimRecordedOn: '2026-12-06', dueOn: '2026-12-13' }
+    expect(todayTasks([], [claim], '2026-12-16')).toEqual([
+      { key: 'payables', label: '該付 王師傅 NT$ 12,000（已過 3 天）', detail: '林宅・木作', to: '/money#payables' },
+    ])
+    expect(todayTasks([], [{ ...claim, trade: '', note: '尾款' }], '2026-12-13')[0]).toMatchObject({ label: '該付 王師傅 NT$ 12,000（今天到期）', detail: '林宅・尾款' })
   })
 })
