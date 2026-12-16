@@ -660,4 +660,31 @@ describe('ScheduleTab', () => {
     const row = screen.getByText('過了預定完工日還沒回報').closest('li') as HTMLElement
     expect(within(row).getByText('水電')).toBeInTheDocument()
   })
+
+  it('saves the Sunday work setting with the schedule', async () => {
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({}, 201))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(await screen.findByLabelText('工種'), { target: { value: '泥作' } })
+    const sunday = screen.getByRole('checkbox', { name: '週日也上工' })
+    expect(sunday).not.toBeChecked()
+    fireEvent.click(sunday)
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ trade: '泥作', sundayWork: true })
+  })
 })
+

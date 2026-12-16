@@ -3924,3 +3924,8 @@ html {
 .name-suggest__option--active {
   background: var(--tape-soft);
 }
+
+.crew-hero__sunday {
+  margin: 0;
+  font-weight: 700;
+}
