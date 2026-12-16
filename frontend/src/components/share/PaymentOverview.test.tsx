@@ -157,11 +157,30 @@ describe('PaymentOverview', () => {
     }
     render(<PaymentOverview money={reported} />)
     const construction = screen.getByRole('region', { name: '工程款' })
-    expect(within(construction).getByText(`已回報匯款 ${formatMoney(34920)}，等待設計師確認`)).toHaveClass('muted')
+    expect(within(construction).getByText('已回報匯款・等待設計師確認')).toHaveClass('badge--received')
+    expect(within(construction).getByText(`回報金額 ${formatMoney(34920)}`)).toHaveClass('muted')
+    expect(within(construction).queryByText('待付款')).not.toBeInTheDocument()
+    expect(within(construction).queryByText('已逾期')).not.toBeInTheDocument()
     expect(within(construction).queryByText(/付款期限/)).not.toBeInTheDocument()
     const due = screen.getByRole('region', { name: '這次要付' })
-    expect(within(due).getByText('目前沒有待付款')).toBeInTheDocument()
-    expect(within(due).getByText(`已回報匯款 ${formatMoney(34920)}，等待設計師確認`)).toBeInTheDocument()
+    const pending = `已回報匯款 ${formatMoney(34920)}，等待設計師確認`
+    expect(within(due).queryByText('目前沒有待付款')).not.toBeInTheDocument()
+    expect(within(due).getAllByText(pending)).toHaveLength(2)
+    expect(due.querySelector('.money-due__none')).toHaveTextContent(pending)
+    expect(within(due).getByRole('link')).toHaveAttribute('href', '/s/pay')
+    expect(within(construction).getByText(`尚未付含${pending}`)).toHaveClass('hint')
+  })
+
+  it('shows only the amount and deadline when 待您處理 already lists the milestone', () => {
+    render(<PaymentOverview money={money} today="2026-12-10" listedTokens={new Set(['pay-overdue', 'pay-requested'])} />)
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(340000))
+    expect(within(due).getByText('請在 2026/12/8 前付款')).toBeInTheDocument()
+    expect(within(due).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(due).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(due).getByText('設計費')).toBeInTheDocument()
+    const construction = screen.getByRole('region', { name: '工程款' })
+    expect(within(construction).getByRole('link', { name: /完成 1\/3/ })).toHaveAttribute('href', '/s/pay-overdue')
   })
 
   it('keeps asking for what a partial transfer report leaves unpaid', () => {
@@ -220,5 +239,45 @@ describe('PaymentOverview', () => {
     }
     expect(within(construction).getAllByText('未請款')).toHaveLength(7)
     expect(within(screen.getByRole('region', { name: '這次要付' })).getByText('目前沒有待付款')).toBeInTheDocument()
+  })
+
+  it('notes change-order deltas on the milestone that absorbed them and links paid milestones to their receipt', () => {
+    const changed: ShareMoney = {
+      ...money,
+      designFees: empty,
+      advances: empty,
+      construction: {
+        ...money.construction,
+        lines: [
+          { name: '開工前', amount: 100000, status: 'paid', paidOn: '2026-12-01', paidAmount: 100000, token: 'receipt-1' },
+          { name: '已付沒連結', amount: 50000, status: 'paid', paidOn: '2026-12-02', paidAmount: 50000 },
+          { name: '中期', amount: 105100, status: 'pending', changeOrders: [{ number: 1, amount: -6900 }, { number: 2, amount: 12000 }] },
+          {
+            name: '完工驗收',
+            amount: 90000,
+            status: 'pending',
+            changeOrders: [
+              { number: 3, amount: 1000 },
+              { number: 4, amount: -3000 },
+              { number: 5, amount: 500 },
+              { number: 6, amount: -500 },
+            ],
+          },
+        ],
+      },
+    }
+    render(<PaymentOverview money={changed} today="2026-12-10" />)
+    const construction = screen.getByRole('region', { name: '工程款' })
+    expect(within(construction).getByText(`含變更單 #1 減 ${formatMoney(6900)}`)).toBeInTheDocument()
+    expect(within(construction).getByText(`含變更單 #2 加 ${formatMoney(12000)}`)).toBeInTheDocument()
+    expect(within(construction).getByText(`含變更單 #3、#4、#5、#6 合計減 ${formatMoney(2000)}`)).toBeInTheDocument()
+    expect(within(construction).getByText('29%：NT$ 100,000＋追加 NT$ 12,000－減少 NT$ 6,900')).toBeInTheDocument()
+    expect(within(construction).getByText('27%：NT$ 92,000＋追加 NT$ 1,500－減少 NT$ 3,500')).toBeInTheDocument()
+    expect(within(construction).getByText('15%')).toBeInTheDocument()
+    const receipt = within(construction).getByRole('link', { name: /開工前/ })
+    expect(receipt).toHaveAttribute('href', '/s/receipt-1')
+    expect(within(receipt).getByText('查看收據')).toBeInTheDocument()
+    expect(within(construction).getAllByRole('link')).toHaveLength(1)
+    expect(within(construction).queryByText('查看請款單與匯款資訊')).not.toBeInTheDocument()
   })
 })

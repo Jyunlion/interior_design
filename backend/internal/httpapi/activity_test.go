@@ -45,3 +45,27 @@ func TestRecentClientActivity(t *testing.T) {
 		t.Fatalf("old activity should drop off: %+v", activities)
 	}
 }
+
+func TestClientActivityCarriesTheCaseClientName(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	var c store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "陳宅", "clientName": " 陳大文 "}, http.StatusCreated, &c)
+	draft := tc.draftQuoteVersion(c.ID, item("木作", "系統櫃", "式", 1000, 300000))
+	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", draft.ID), nil, http.StatusOK, &draft)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+draft.ShareToken+"/confirm", map[string]string{"name": "陳先生"}, http.StatusOK, nil)
+	*tc.clock = tc.clock.Add(time.Hour)
+	tc.reportCrewDone(tc.scheduleTrade(c.ID, "木作", "2026-12-01"))
+
+	var activities []store.Activity
+	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activities)
+	if len(activities) != 2 {
+		t.Fatalf("activities = %+v", activities)
+	}
+	if crew := activities[0]; crew.Kind != store.ActivityCrewDone || crew.By != "阿明" || crew.ClientName != "" {
+		t.Fatalf("crew activity = %+v, want no client name", crew)
+	}
+	if quote := activities[1]; quote.Kind != store.ActivityQuoteConfirmed || quote.By != "陳先生" || quote.ClientName != "陳大文" {
+		t.Fatalf("quote activity = %+v, want the case client name beside the signer", quote)
+	}
+}

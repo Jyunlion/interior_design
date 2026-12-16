@@ -14,6 +14,11 @@ type designerClientTodo struct {
 	Since       *time.Time `json:"since,omitempty"`
 	WaitingDays int        `json:"waitingDays"`
 	OpenedAt    *time.Time `json:"openedAt,omitempty"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
+	RemindCount    int        `json:"remindCount,omitempty"`
+	ExtraDays      int        `json:"extraDays,omitempty"`
+	FixedCount     int        `json:"fixedCount,omitempty"`
 }
 
 var todoShareKinds = map[clientTodoKind]store.ShareKind{
@@ -43,6 +48,11 @@ func (a *api) listClientTodos(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designerClientTodo, error) {
+	c, err := a.store.GetCase(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	ctx = store.WithLoadedCase(ctx, c)
 	todos, err := a.caseClientTodos(ctx, caseID)
 	if err != nil {
 		return nil, err
@@ -58,7 +68,8 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 	today := dateOnlyIn(a.store.Now())
 	entries := make([]designerClientTodo, len(todos))
 	for i, todo := range todos {
-		entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since}
+		entry := designerClientTodo{clientTodo: todo, TargetID: todo.targetID, Since: todo.since, LastRemindedAt: todo.remindedAt,
+			RemindCount: todo.remindCount, ExtraDays: todo.extraDays, FixedCount: todo.fixedCount}
 		if todo.since != nil {
 			entry.WaitingDays = int(today.Sub(dateOnlyIn(*todo.since)).Hours() / 24)
 		}
@@ -86,7 +97,9 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 	}
 	today := a.todayInTaipei()
 	for i := range cases {
-		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(buildClientTodos(today, *sources[cases[i].ID]))
+		todos := buildClientTodos(today, *sources[cases[i].ID])
+		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
+		cases[i].Summary.ClientRemindsDue = countRemindsDue(todos, today)
 	}
 	return nil
 }
@@ -100,12 +113,20 @@ func countTodos(todos []clientTodo) (total, overdue int) {
 	return len(todos), overdue
 }
 
-func (a *api) caseWithSummary(ctx context.Context, id int64) (store.CaseWithSummary, error) {
+type caseDetail struct {
+	store.CaseWithSummary
+	Stage *shareStage `json:"stage"`
+}
+
+func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
 	c, err := a.store.GetCaseWithSummary(ctx, id)
 	if err != nil {
-		return c, err
+		return caseDetail{}, err
 	}
 	cases := []store.CaseWithSummary{c}
-	err = a.countClientTodos(ctx, cases)
-	return cases[0], err
+	if err := a.countClientTodos(ctx, cases); err != nil {
+		return caseDetail{}, err
+	}
+	stage, err := a.designerCaseStage(ctx, c.Case)
+	return caseDetail{CaseWithSummary: cases[0], Stage: stage}, err
 }

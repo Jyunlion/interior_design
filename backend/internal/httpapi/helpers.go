@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -42,6 +43,7 @@ var messages = map[string]string{
 	"receipt number is too long":                              "發票／收據號碼請在 30 字以內",
 	"milestone is not paid yet":                               "記錄收款後才能填發票／收據號碼",
 	"target margin must be between 0 and 80 percent":          "目標毛利率請填 0 到 80 之間的整數",
+	"quote valid days must be between 7 and 90":               "報價有效天數請填 7 到 90 之間的整數",
 	"design fee needs a name and a positive amount":           "請填寫設計費名稱與金額",
 	"too many design fees":                                    "設計費最多 10 筆",
 	"a requested design fee cannot be deleted":                "已請款的設計費不能刪除",
@@ -83,11 +85,21 @@ var messages = map[string]string{
 	"quote has no items":                                      "報價沒有任何項目",
 	"only a sent quote can be withdrawn":                      "只有已送出的報價可以撤回",
 	"quote is not awaiting confirmation":                      "這份報價目前不需要確認",
+	"quote has expired":                                       "報價已過期，請聯絡設計師更新",
+	"only a sent quote has a valid-until date":                "送出後才能設定報價有效期限",
+	"only a sent quote can be reminded":                       "只有已送出、還沒確認的報價可以提醒",
+	"only a sent meeting note can be reminded":                "只有已傳給業主、還沒確認的會議紀錄可以提醒",
+	"acceptance is not waiting for the client":                "缺失都改善完、傳出驗收連結後，業主還沒簽才能提醒",
+	"only a sent settlement can be reminded":                  "只有已傳給業主、還沒簽的最新版結算單可以提醒",
+	"valid until must be YYYY-MM-DD":                          "請選擇報價有效期限",
+	"valid until is in the past":                              "報價有效期限不能早於今天",
+	"valid until is too far away":                             "報價有效期限最多一年",
 	"name is required":                                        "請輸入姓名",
 	"signature must be a PNG data URL":                        "簽名格式錯誤，請重新簽名",
 	"repair description is required":                          "請說明要修理的狀況",
 	"repair text is too long":                                 "內容太長，請精簡到 1000 字以內",
 	"too many repair photos":                                  "照片最多 5 張",
+	"too many client todo photos":                             "照片最多 3 張",
 	"too many crew photos":                                    "完工照片最多 10 張",
 	"note is too long":                                        "說明請在 500 字以內",
 	"too many open repairs":                                   "目前還有很多報修尚未處理，請直接 LINE 聯絡設計師",
@@ -96,6 +108,7 @@ var messages = map[string]string{
 	"document title is required":                              "請填寫檔案名稱，例如「平面配置圖」",
 	"document text is too long":                               "名稱最多 100 字、說明最多 500 字",
 	"document is larger than 20 MB":                           "檔案超過 20 MB，請壓縮後再上傳",
+	"document content does not match its type":                "這個檔案的內容和格式不符，請上傳 PDF 或圖片（JPG、PNG、WebP）",
 	"document group does not belong to this case":             "找不到要更新的檔案",
 	"signature is too large":                                  "簽名檔太大，請清除後重新簽名",
 	"title is required":                                       "請填寫變更單標題",
@@ -103,6 +116,7 @@ var messages = map[string]string{
 	"change order is already decided":                         "變更單已經簽認",
 	"change order has no items":                               "變更單沒有任何項目",
 	"only a sent change order can be withdrawn":               "只有已送出的變更單可以撤回",
+	"only a sent change order can be reminded":                "只有已送出、業主還沒回覆的變更單可以提醒",
 	"change order is not awaiting a decision":                 "這份變更單目前不需要簽認",
 	"log date must be YYYY-MM-DD":                             "日期格式錯誤",
 	"summary is required":                                     "請填寫今日施工內容",
@@ -112,12 +126,14 @@ var messages = map[string]string{
 	"payment is part of a confirmed settlement":               "業主已確認的結算單包含這筆收款，不能刪除",
 	"delete reason is too long":                               "刪除原因請在 100 字以內",
 	"milestone is not requested":                              "這筆款項還沒請款，不用撤回",
+	"quote is not confirmed yet":                              "報價還沒確認，業主簽名後才能請款",
 	"milestone already has a recorded payment":                "已記錄部分收款，不能撤回請款；差額可以繼續收或設為折讓",
 	"only a partly paid milestone can waive its shortfall":    "只有部分收款的款項可以把差額設為折讓",
 	"paid date must be YYYY-MM-DD":                            "收款日期格式錯誤",
 	"paid amount must be positive":                            "收款金額必須大於 0",
 	"unsupported photo type":                                  "只接受 JPEG、PNG、WebP、HEIC 照片",
 	"photo is larger than 15 MB":                              "照片不可超過 15 MB",
+	"photo content does not match its type":                   "這個檔案不是可讀取的照片，請重新選擇",
 	"archive the case before deleting it":                     "請先封存案件，才能永久刪除",
 	"date must be YYYY-MM-DD":                                 "日期格式錯誤",
 	"no LINE messages on this date":                           "這一天沒有 LINE 訊息",
@@ -192,10 +208,11 @@ var messages = map[string]string{
 	"crew alias is required":            "請填別名",
 	"crew alias is already used":        "別名已經是其他師傅的名字或別名",
 	"crew name is another crew's alias": "這個名字已經是其他師傅的別名",
+	"dismissed crew name is too long":   "師傅名字請在 200 字以內",
 
 	"month is in the future": "還沒到的月份不能產生月報",
 
-	"client request description is required": "請說明想調整的地方",
+	"client request description is required": "請寫下想問或想調整的地方",
 	"client request text is too long":        "說明請在 500 字以內，位置請在 50 字以內",
 	"too many open client requests":          "目前還有很多調整需求尚未回覆，請直接 LINE 聯絡設計師",
 	"client request is already resolved":     "這筆需求已經處理過了",
@@ -241,6 +258,30 @@ var messages = map[string]string{
 	"too many pending transfer reports":              "您已回報 3 筆匯款，請等設計師確認後再回報",
 	"transfer report is already handled":             "這筆匯款回報已經處理過了",
 	"client has reported a transfer":                 "業主已回報匯款，請先確認收款或刪除回報後再撤回",
+
+	"appointment reply message is too long":         "想說的話請在 100 字以內",
+	"appointment reply status is invalid":           "請選擇可以到或想改時間",
+	"preferred appointment date must be YYYY-MM-DD": "請選擇想改的日期",
+	"preferred appointment date is in the past":     "想改的日期不能早於今天",
+	"appointment time must be HH:MM":                "時間格式不正確",
+	"appointment is over":                           "這個行程已經過了，請直接和設計師聯絡",
+	"no appointment reschedule request":             "業主沒有請求改時間，或已經處理過了",
+
+	"intake label or note is too long":        "稱呼請在 40 字以內，備註請在 500 字以內",
+	"too many client intakes":                 "需求調查連結最多 500 份",
+	"intake contact name is required":         "請填寫怎麼稱呼您",
+	"intake answer is too long":               "稱呼 40 字、電話 30 字、地址 200 字、空間需求 1000 字以內",
+	"intake area is out of range":             "坪數請填 0 到 10000 之間的數字",
+	"intake budget is out of range":           "預算請填合理的金額",
+	"intake house type is unknown":            "請選擇新成屋、中古屋或老屋翻新",
+	"intake finish month must be YYYY-MM":     "請選擇希望完工的月份",
+	"too many intake photos":                  "照片最多 10 張",
+	"too many intake uploads":                 "上傳的照片太多了，其他照片請直接 LINE 傳給設計師",
+	"intake is already a case":                "設計師已經依這份需求建立案件，要修改請直接 LINE 告訴設計師",
+	"intake is not submitted yet":             "對方還沒填好需求調查",
+	"only an unfilled intake can be reminded": "對方已經填好或連結已停用，不用再提醒",
+	"agreed pay changed":                      "工錢剛改過，請重新整理後再確認",
+	"no agreed pay to acknowledge":            "設計師還沒填工錢，有問題請直接 LINE 設計師",
 }
 
 func translate(err error, fallback string) string {
@@ -301,4 +342,25 @@ func requester(r *http.Request, name string) store.Requester {
 		ip = forwarded + ", " + ip
 	}
 	return store.Requester{Name: name, IP: ip, UserAgent: r.UserAgent()}
+}
+
+func inlineDisposition(fileName string) string {
+	var encoded strings.Builder
+	for _, b := range []byte(fileName) {
+		if isAttrChar(b) {
+			encoded.WriteByte(b)
+		} else {
+			fmt.Fprintf(&encoded, "%%%02X", b)
+		}
+	}
+	return "inline; filename*=UTF-8''" + encoded.String()
+}
+
+func isAttrChar(b byte) bool {
+	switch {
+	case 'a' <= b && b <= 'z', 'A' <= b && b <= 'Z', '0' <= b && b <= '9':
+		return true
+	default:
+		return strings.IndexByte("!#$&+-.^_`|~", b) >= 0
+	}
 }

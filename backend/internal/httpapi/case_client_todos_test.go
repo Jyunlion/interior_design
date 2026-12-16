@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -138,7 +140,7 @@ func TestProgressLinkHidesClientTodoCounts(t *testing.T) {
 	tc.sentChangeOrder(caseID, "追加插座", 1)
 	*tc.clock = tc.clock.Add(5 * 24 * time.Hour)
 	tc.login()
-	if summary := tc.listedCases()[caseID]; summary.ClientTodos != 1 || summary.OverdueClientTodos != 1 {
+	if summary := tc.listedCases()[caseID]; summary.ClientTodos != 1 || summary.OverdueClientTodos != 1 || summary.ClientRemindsDue != 1 {
 		t.Fatalf("designer list: %+v", summary)
 	}
 	var link shareLinkResponse
@@ -149,16 +151,35 @@ func TestProgressLinkHidesClientTodoCounts(t *testing.T) {
 	}
 	body, _ := io.ReadAll(response.Body)
 	_ = response.Body.Close()
-	if strings.Contains(string(body), "clientTodos") || strings.Contains(string(body), "overdueClientTodos") {
+	if strings.Contains(string(body), "clientTodos") || strings.Contains(string(body), "overdueClientTodos") || strings.Contains(string(body), "clientRemindsDue") {
 		t.Fatalf("progress link leaks client todo counts: %s", body)
 	}
 }
 
-type queryCounter struct{ count atomic.Int64 }
+type queryCounter struct {
+	count      atomic.Int64
+	mu         sync.Mutex
+	statements []string
+}
 
-func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	c.count.Add(1)
+	c.mu.Lock()
+	c.statements = append(c.statements, data.SQL)
+	c.mu.Unlock()
 	return ctx
+}
+
+func (c *queryCounter) since(mark int) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.statements[mark:])
+}
+
+func (c *queryCounter) mark() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.statements)
 }
 
 func (c *queryCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
@@ -195,7 +216,11 @@ func TestCaseListQueryCountDoesNotGrowWithCases(t *testing.T) {
 	first, _ := tc.pendingSettlementCase()
 	tc.sentChangeOrder(first, "追加插座", 1)
 	single := listQueries()
-	tc.seedClientTodoCases()
+	ids := tc.seedClientTodoCases()
+	*tc.clock = tc.clock.AddDate(0, 0, 4)
+	tc.login()
+	tc.remindSelections(ids[1], http.StatusOK)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-reminded", ids[4]), nil, http.StatusOK, nil)
 	many := listQueries()
 	if many != single {
 		t.Fatalf("listing 1 case ran %d queries, listing 8 cases ran %d", single, many)

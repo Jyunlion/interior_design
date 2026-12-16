@@ -1,28 +1,41 @@
-import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, Quote } from '../api/types.ts'
+import type { Case, CatalogItem, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
-import LineItemsEditor from '../components/LineItemsEditor.tsx'
+import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
+import QuoteMilestones from '../components/QuoteMilestones.tsx'
+import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
+import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
+import QuoteValidity from '../components/QuoteValidity.tsx'
+import QuoteVersionDiff from '../components/QuoteVersionDiff.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck, type AreaCheck } from '../lib/areaCheck.ts'
 import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
+import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
+import { quoteCaseHint } from '../lib/quoteLinks.ts'
+import { formatValidUntil } from '../lib/quoteValidity.ts'
+import { splitByPercents, type SplitPreset } from '../lib/milestoneSplit.ts'
+import { revealField } from '../lib/reveal.ts'
+import { applyCatalogMatch } from '../lib/defaultUnit.ts'
+import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 
 function discountText(amount: number): string {
   return amount > 0 ? String(amount) : ''
@@ -33,8 +46,13 @@ function draftTotal(drafts: DraftItem[], discount: string): number {
   return subtotal - (parseMoney(discount) ?? 0)
 }
 
+function knownMilestones(payments: Payments | null): Payments['milestones'] | null {
+  return payments && Array.isArray(payments.milestones) ? payments.milestones : null
+}
+
 function QuotePage() {
   const quoteId = Number(useParams().quoteId)
+  const caseHint = quoteCaseHint(useSearchParams()[0].get('case'))
   const studioGate = useStudioGate('contact')
   const [quote, setQuote] = useState<Quote | null>(null)
   const [caseData, setCaseData] = useState<Case | null>(null)
@@ -47,9 +65,19 @@ function QuotePage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [areaCheck, setAreaCheck] = useState<AreaCheck | null>(null)
+  const [spaces, setSpaces] = useState<Measurement[]>([])
   const findOpen = useLinkOpens(quote?.caseId ?? 0)
+  const editor = useRef<LineItemsEditorHandle>(null)
+  const [payments, setPayments] = useState<Payments | null>(null)
+  const [settingMilestones, setSettingMilestones] = useState(false)
+  const [milestonePrompt, setMilestonePrompt] = useState(false)
+  const milestonePresets = useRef<HTMLDivElement>(null)
+  const unitGuard = useDefaultUnitGuard()
 
   useEffect(() => {
+    if (caseHint) {
+      prefetchQuoteCase(caseHint)
+    }
     api
       .getQuote(quoteId)
       .then(async (loaded) => {
@@ -69,6 +97,18 @@ function QuotePage() {
           setDiscount(discountText(loaded.discount))
           setDirty(startBlank)
         }
+        if (loaded.status === 'draft') {
+          api
+            .listMeasurements(loaded.caseId)
+            .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
+            .catch(() => undefined)
+        }
+        if (loaded.status === 'draft' || loaded.status === 'sent') {
+          api
+            .listPayments(loaded.caseId)
+            .then(setPayments)
+            .catch(() => undefined)
+        }
         const loadedCase = await api.getCase(loaded.caseId)
         setCaseData(loadedCase)
         if (loaded.status === 'draft') {
@@ -76,7 +116,7 @@ function QuotePage() {
         }
       })
       .catch((failure) => setError(errorMessage(failure)))
-  }, [quoteId])
+  }, [quoteId, caseHint])
 
   useEffect(() => {
     if (!quote) {
@@ -106,10 +146,26 @@ function QuotePage() {
     setNotice('')
   }
 
+  function blockUnpriced(): boolean {
+    const unpriced = unpricedItems(drafts)
+    if (unpriced.length === 0) {
+      return false
+    }
+    setError(unpricedMessage(unpriced))
+    editor.current?.revealItem(unpriced[0].key, 'unitPrice')
+    return true
+  }
+
   async function save(): Promise<boolean> {
-    const { items, error: conversionError } = toLineItems(drafts)
+    if (blockUnpriced()) {
+      return false
+    }
+    const { items, error: conversionError, invalid } = toLineItems(drafts)
     if (conversionError) {
       setError(conversionError)
+      if (invalid) {
+        editor.current?.revealItem(invalid.key, invalid.field)
+      }
       return false
     }
     const discountAmount = discount.trim() ? parseMoney(discount) : 0
@@ -136,6 +192,65 @@ function QuotePage() {
       setNotice('已產生確認連結，傳給業主即可')
     } catch (failure) {
       setError(errorMessage(failure))
+    }
+  }
+
+  function guardMilestones() {
+    if (knownMilestones(payments)?.length === 0) {
+      setMilestonePrompt(true)
+      return
+    }
+    void send()
+  }
+
+  function guardUnits() {
+    void unitGuard.guard(drafts, guardMilestones)
+  }
+
+  function sendDespiteUnits() {
+    unitGuard.close()
+    guardMilestones()
+  }
+
+  function applyUnit(key: string, match: CatalogItem) {
+    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, caseData?.areaPing ?? 0) : item)))
+    markEdited()
+  }
+
+  function sendWithoutMilestones() {
+    setMilestonePrompt(false)
+    void send()
+  }
+
+  function goSetMilestones() {
+    setMilestonePrompt(false)
+    revealField(milestonePresets.current)
+  }
+
+  async function applyPreset(caseId: number, preset: SplitPreset) {
+    if (settingMilestones) {
+      return
+    }
+    setSettingMilestones(true)
+    try {
+      if (dirty && !(await save())) {
+        return
+      }
+      const current = await api.listPayments(caseId)
+      const base = current.splitBase?.total ?? 0
+      if (base <= 0) {
+        setPayments(current)
+        setError('報價金額還是 0，先填好項目再排分期')
+        return
+      }
+      setPayments(await api.replacePayments(caseId, splitByPercents(base, preset.steps)))
+      setMilestonePrompt(false)
+      setError('')
+      setNotice(`已排好付款分期（${preset.label}）`)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setSettingMilestones(false)
     }
   }
 
@@ -171,6 +286,8 @@ function QuotePage() {
   const backTo = `/cases/${quote.caseId}?tab=quotes`
   const message = quoteMessage(caseData ?? { name: '', clientName: '' }, quote)
   const awaitingClient = quote.status === 'sent' && quote.shareToken !== ''
+  const milestones = knownMilestones(payments)
+  const showMilestones = milestones !== null && (quote.status === 'draft' || quote.status === 'sent')
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   return (
@@ -191,6 +308,22 @@ function QuotePage() {
         </p>
       )}
       {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
+      {quote.status === 'sent' && (
+        <QuoteValidity
+          quote={quote}
+          caseData={caseData ?? { name: '', clientName: '' }}
+          onReminded={(updated) => {
+            setQuote(updated)
+            setError('')
+          }}
+          onUpdated={(updated) => {
+            setQuote(updated)
+            setError('')
+            setNotice(updated.validUntil ? `報價有效期限已改為 ${formatValidUntil(updated.validUntil)}` : '')
+          }}
+          onError={setError}
+        />
+      )}
       <ErrorText message={error} reveal />
       {restoredAt && (
         <div className="notice notice--action">
@@ -208,11 +341,15 @@ function QuotePage() {
           </button>
         </div>
       )}
+      {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
       {quote.status === 'draft' ? (
         <LineItemsEditor
+          editorRef={editor}
           items={drafts}
+          restored={restoredAt !== null}
           areaPing={caseData?.areaPing ?? 0}
           needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
+          spaces={spaces}
           onChange={(next) => {
             setDrafts(next)
             markEdited()
@@ -259,9 +396,27 @@ function QuotePage() {
       ) : (
         quote.terms && <QuoteTerms terms={quote.terms} />
       )}
+      {showMilestones && (
+        <QuoteMilestones
+          caseId={quote.caseId}
+          milestones={milestones}
+          presetsRef={milestonePresets}
+          busy={settingMilestones}
+          onPreset={(preset) => void applyPreset(quote.caseId, preset)}
+        />
+      )}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
+      {quote.status === 'draft' && unitGuard.catalog && (
+        <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />
+      )}
+      {quote.status === 'draft' && milestonePrompt && milestones?.length === 0 && (
+        <MilestoneGateNotice onSet={goSetMilestones} onSkip={sendWithoutMilestones} />
+      )}
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
-      <ActionBar status={notice}>
+      <ActionBar
+        status={notice}
+        notice={quote.status === 'draft' && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}
+      >
         <span className="action-bar__total">
           總計
           <Money amount={quote.status === 'draft' && dirty ? draftTotal(drafts, discount) : quote.total} />
@@ -271,7 +426,7 @@ function QuotePage() {
             <button type="button" className="button button--secondary" onClick={save} disabled={!dirty}>
               儲存
             </button>
-            <button type="button" className="button button--primary" onClick={() => studioGate.guard(() => void send())}>
+            <button type="button" className="button button--primary" disabled={unitGuard.checking} onClick={() => blockUnpriced() || studioGate.guard(guardUnits)}>
               送給業主確認
             </button>
           </>

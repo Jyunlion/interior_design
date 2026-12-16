@@ -192,6 +192,9 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 	if len(content) > MaxDocumentBytes {
 		return CaseDocument{}, fmt.Errorf("%w: document is larger than 20 MB", ErrInvalid)
 	}
+	if err := checkDocumentContent(input.ContentType, content); err != nil {
+		return CaseDocument{}, err
+	}
 	token, err := randomToken()
 	if err != nil {
 		return CaseDocument{}, err

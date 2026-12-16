@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, ChangeOrder, ChangeOrderInput, ClientRequest } from '../api/types.ts'
+import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
+import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
-import LineItemsEditor from '../components/LineItemsEditor.tsx'
+import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
@@ -14,18 +16,24 @@ import PhotoUploader from '../components/PhotoUploader.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
+import { changeOrderBillingText } from '../lib/changeOrderBilling.ts'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
+import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
-import { formatDateTime, formatShortDateTime } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
-import { blankItem, draftAmount, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
+import { useChangeOrderBillingPreview } from '../lib/useChangeOrderBillingPreview.ts'
+import { applyCatalogMatch } from '../lib/defaultUnit.ts'
+import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -42,6 +50,7 @@ function ChangeOrderPage() {
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [clientRequests, setClientRequests] = useState<ClientRequest[]>([])
+  const [spaces, setSpaces] = useState<Measurement[]>([])
   const [startsNew] = useState(() => !params.orderId && lineDraft === null)
   const [restored, setRestored] = useState(() => (startsNew && caseId ? loadLocalChangeOrder(caseId) : null))
   const [title, setTitle] = useState(lineDraft?.title ?? restored?.title ?? '')
@@ -53,9 +62,15 @@ function ChangeOrderPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
+  const createdHere = useRef<number | null>(null)
+  const editor = useRef<LineItemsEditorHandle>(null)
+  const unitGuard = useDefaultUnitGuard()
+  const editable = !order || order.status === 'draft'
+  const draftTotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
+  const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && (orderId === null || order !== null))
 
   useEffect(() => {
-    if (orderId === null) {
+    if (orderId === null || orderId === createdHere.current) {
       return
     }
     api
@@ -100,8 +115,22 @@ function ChangeOrderPage() {
     if (caseId) {
       api.getCase(caseId).then(setCaseData).catch(() => undefined)
       api.listClientRequests(caseId).then(setClientRequests).catch(() => undefined)
+      api
+        .listMeasurements(caseId)
+        .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
+        .catch(() => undefined)
     }
   }, [caseId])
+
+  function blockUnpriced(): boolean {
+    const unpriced = unpricedItems(drafts)
+    if (unpriced.length === 0) {
+      return false
+    }
+    setError(unpricedMessage(unpriced))
+    editor.current?.revealItem(unpriced[0].key, 'unitPrice')
+    return true
+  }
 
   function buildInput(): ChangeOrderInput | null {
     const days = extraDays.trim() === '' ? 0 : Number(extraDays)
@@ -109,9 +138,15 @@ function ChangeOrderPage() {
       setError('工期增加天數請填 0 到 365 的整數')
       return null
     }
-    const { items, error: conversionError } = toLineItems(drafts)
+    if (blockUnpriced()) {
+      return null
+    }
+    const { items, error: conversionError, invalid } = toLineItems(drafts)
     if (conversionError) {
       setError(conversionError)
+      if (invalid) {
+        editor.current?.revealItem(invalid.key, invalid.field)
+      }
       return null
     }
     if (!title.trim()) {
@@ -132,6 +167,7 @@ function ChangeOrderPage() {
       setError('')
       setNotice('已儲存')
       if (orderId === null) {
+        createdHere.current = saved.id
         setOrderId(saved.id)
         navigate(`/change-orders/${saved.id}`, { replace: true })
       }
@@ -155,6 +191,15 @@ function ChangeOrderPage() {
     }
   }
 
+  function sendDespiteUnits() {
+    unitGuard.close()
+    void send()
+  }
+
+  function applyUnit(key: string, match: CatalogItem) {
+    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, 0) : item)))
+  }
+
   async function withdraw() {
     if (!order) {
       return
@@ -167,8 +212,17 @@ function ChangeOrderPage() {
     }
   }
 
-  const editable = !order || order.status === 'draft'
-  const total = editable ? drafts.reduce((sum, d) => sum + draftAmount(d), 0) : (order?.total ?? 0)
+  if (orderId !== null && !order) {
+    return (
+      <main className="page">
+        <PageHeader title="變更單" backTo={caseId ? `/cases/${caseId}?tab=changes` : '/'} />
+        {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+      </main>
+    )
+  }
+
+  const billingText = order ? changeOrderBillingText(order.total, order.status, order.billing) : ''
+  const total = editable ? draftTotal : (order?.total ?? 0)
   const backTo = `/cases/${caseId}?tab=changes`
   const origin = order ? originRequest(clientRequests, order.id) : undefined
   const message = !order
@@ -232,7 +286,8 @@ function ChangeOrderPage() {
             </select>
           </label>
           {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延並記進工期調整紀錄。</p>}
-          <LineItemsEditor items={drafts} onChange={setDrafts} allowDeduction />
+          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} />
+          {draftBillingText && <p className="notice">{draftBillingText}</p>}
           <h2>現場照片</h2>
           <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
           {caseId > 0 && (
@@ -252,8 +307,18 @@ function ChangeOrderPage() {
             <h2>{order.title}</h2>
             {order.reason && <p className="pre-wrap">{order.reason}</p>}
             {order.extraDays > 0 && <p>工期增加 {order.extraDays} 天</p>}
-            {order.status === 'sent' && order.replyBy && <p className="muted">請業主於 {formatDay(order.replyBy)}前回覆</p>}
+            {order.status === 'sent' && order.replyBy && !changeOrderNeedsReminder(order, todayInTaipei()) && <p className="muted">請業主於 {formatDay(order.replyBy)}前回覆</p>}
+            <ChangeOrderReminder
+              order={order}
+              caseData={caseData ?? { name: '', clientName: '' }}
+              onReminded={(updated) => {
+                setOrder(updated)
+                setError('')
+              }}
+              onError={setError}
+            />
             <ItemsTable items={order.items} total={order.total} change />
+            {billingText && <p className="notice">{billingText}</p>}
             <div className="photo-grid">
               {order.photoIds.map((id) => (
                 <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
@@ -268,8 +333,9 @@ function ChangeOrderPage() {
         <QuoteMargin drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
       )}
       {editable && <StudioGateNotice gate={studioGate} />}
+      {editable && unitGuard.catalog && <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />}
       {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
-      <ActionBar status={notice}>
+      <ActionBar status={notice} notice={editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}>
         <span className="action-bar__total">
           淨額
           <Money amount={total} />
@@ -279,7 +345,9 @@ function ChangeOrderPage() {
             <button type="button" className="button button--secondary" disabled={photosPending > 0} onClick={save}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={() => studioGate.guard(() => void send())}>
+            <button type="button" className="button button--primary" disabled={photosPending > 0 || unitGuard.checking}
+              onClick={() => blockUnpriced() || studioGate.guard(() => void unitGuard.guard(drafts, () => void send()))}
+            >
               送給業主簽認
             </button>
           </>

@@ -4,13 +4,16 @@ import { flushSync } from 'react-dom'
 import type { ShareView, Studio } from '../../api/types.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
+import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
+import OnsiteAppointments from './OnsiteAppointments.tsx'
 import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
 import RepairSection from './RepairSection.tsx'
 import ScheduleChart from './ScheduleChart.tsx'
+import StageCard from './StageCard.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
 import CareGuideSection from './CareGuideSection.tsx'
@@ -30,12 +33,15 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
     flushSync(() => setReporting(true))
     document.getElementById('repair-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
+  const todoTokens = new Set(progress.todos.flatMap((todo) => (todo.token ? [todo.token] : [])))
   if (opened) {
     return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} onClose={closeDocument} />
   }
   return (
     <section className="stack">
-      <ClientTodos todos={progress.todos} />
+      {progress.stage && <StageCard stage={progress.stage} />}
+      <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
+      <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />
       <ClientRequestSection
         token={token}
         requests={progress.requests}
@@ -85,7 +91,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
           <FinishChangeList changes={progress.finishChanges} />
         </>
       )}
-      <PaymentOverview money={progress.money} />
+      <PaymentOverview money={progress.money} listedTokens={todoTokens} />
       <ClientDocumentList quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
       {progress.selections.length > 0 && (
         <>
@@ -118,13 +124,13 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
         <ul className="group">
           {progress.siteLogs.map((log) => (
             <li key={log.id} className="group__item">
-              <strong>{log.logDate}</strong>
+              <strong>{formatPlanDay(log.logDate)}</strong>
               <p className="pre-wrap">{log.summary}</p>
               {log.photoIds.length > 0 && (
                 <div className="photo-grid">
                   {log.photoIds.map((id) => (
                     <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
+                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${formatPlanDay(log.logDate)} 施工照片`} loading="lazy" />
                     </a>
                   ))}
                 </div>

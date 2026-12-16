@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, MeetingInput, MeetingNote } from '../../api/types.ts'
+import { meetingReminderMessage, meetingWaitingDays, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { meetingMessage } from '../../lib/meetings.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
+import { shareUrl } from '../../lib/share.ts'
+import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 
-function MeetingsTab({ caseData }: { caseData: Case }) {
+function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [notes, setNotes] = useState<MeetingNote[]>([])
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -31,6 +34,7 @@ function MeetingsTab({ caseData }: { caseData: Case }) {
       await action()
       setError('')
       load()
+      onChanged?.()
       return true
     } catch (failure) {
       setError(errorMessage(failure))
@@ -80,6 +84,7 @@ type RowProps = {
 function MeetingRow({ caseData, note, run }: RowProps) {
   const [editing, setEditing] = useState(false)
   const confirmed = note.status === 'confirmed'
+  const waitingDays = meetingWaitingDays(note, todayInTaipei())
 
   if (editing) {
     return (
@@ -115,6 +120,16 @@ function MeetingRow({ caseData, note, run }: RowProps) {
         </p>
       )}
       {note.status === 'sent' && note.shareToken && <ShareActions token={note.shareToken} message={meetingMessage(caseData, note)} />}
+      {waitingDays !== null && waitedTooLong(waitingDays) && (
+        <ClientWaitReminder
+          label="會議紀錄確認提醒"
+          waiting={`傳出 ${waitingDays} 天，業主還沒確認`}
+          message={meetingReminderMessage(caseData, note, shareUrl(note.shareToken))}
+          lastRemindedAt={note.lastRemindedAt}
+          remindCount={note.remindCount}
+          onRemind={() => void run(() => api.recordMeetingReminder(note.id))}
+        />
+      )}
       {!confirmed && (
         <div className="button-row">
           {note.status === 'draft' && (

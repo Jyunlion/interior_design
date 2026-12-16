@@ -1,0 +1,163 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Case, CaseClientTodo } from '../api/types.ts'
+import CaseListPage from './CaseListPage.tsx'
+
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+}
+
+function makeCase(id: number, name: string, clientRemindsDue: number): Case {
+  return {
+    id, name, clientName: '王大明', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', warrantyStart: '',
+    warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', warranty: null, notes: '', createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z', archivedAt: null, acceptedAt: null, acceptedBy: '', acceptanceSigned: false,
+    summary: {
+      confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false,
+      paidTotal: 0, overduePaymentsCount: 0, signedDocumentsCount: 0, openPunchItems: 0, pendingSelections: 0, quoteWaitingDays: null,
+      changeWaitingDays: null, clientRemindsDue,
+    },
+  }
+}
+
+const meeting: CaseClientTodo = {
+  kind: 'meeting', title: '2026-12-01 廚房討論', overdue: false, token: 'm1', targetId: 41, since: '2026-12-01T02:00:00Z', waitingDays: 10,
+}
+
+function stubApi(cases: Case[], todos: Record<number, CaseClientTodo[]>, extra: Record<string, unknown> = {}) {
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const todoMatch = url.match(/\/api\/cases\/(\d+)\/client-todos/)
+    if (todoMatch) {
+      return Promise.resolve(jsonResponse(todos[Number(todoMatch[1])] ?? []))
+    }
+    if (url.includes('/reminded') && init?.method === 'POST') {
+      return Promise.resolve(jsonResponse({ lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 1 }))
+    }
+    if (url.match(/\/api\/cases(\?|$)/)) {
+      return Promise.resolve(jsonResponse(cases))
+    }
+    const extraKey = Object.keys(extra).find((key) => url.includes(key))
+    if (extraKey) {
+      return Promise.resolve(jsonResponse(extra[extraKey]))
+    }
+    if (url.includes('/api/day-reminders')) {
+      return Promise.resolve(jsonResponse({ crews: [], appointments: [], crewRequests: [] }))
+    }
+    return Promise.resolve(jsonResponse([]))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function Where() {
+  const location = useLocation()
+  return <p data-testid="where">{location.pathname + location.hash}</p>
+}
+
+function renderPage() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<CaseListPage />} />
+        <Route path="*" element={<Where />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('CaseListPage reminders', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('filters the list to cases with documents due for a client reminder', async () => {
+    stubApi([makeCase(1, '林宅', 1), makeCase(2, '陳宅', 0), makeCase(3, '張宅', 2)], {})
+    renderPage()
+    const chip = await screen.findByRole('button', { name: '該提醒業主（2）' })
+    expect(screen.getByText('陳宅')).toBeTruthy()
+    fireEvent.click(chip)
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByText('陳宅')).toBeNull()
+    expect(screen.getByText('林宅')).toBeTruthy()
+    expect(screen.getByText('張宅')).toBeTruthy()
+    fireEvent.click(chip)
+    expect(screen.getByText('陳宅')).toBeTruthy()
+  })
+
+  it('hides the chip when no case needs a reminder', async () => {
+    stubApi([makeCase(2, '陳宅', 0)], {})
+    renderPage()
+    await screen.findByText('陳宅')
+    expect(screen.queryByRole('button', { name: /該提醒業主/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /LINE 提醒業主/ })).toBeNull()
+  })
+
+  it('prepares the LINE reminder for the one due document and records it on the second tap', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T04:00:00Z'))
+    const fetchMock = stubApi([makeCase(1, '林宅', 1)], { 1: [meeting, { ...meeting, targetId: 42, waitingDays: 1 }] })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'LINE 提醒業主：林宅' }))
+    const send = await screen.findByRole('link', { name: '準備好了，傳 LINE 提醒業主' })
+    const href = decodeURIComponent(send.getAttribute('href') ?? '')
+    expect(href).toContain('https://line.me/R/share?text=')
+    expect(href).toContain('「廚房討論」的會議紀錄')
+    expect(href).toContain('/s/m1')
+    fireEvent.click(send)
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: /該提醒業主（/ })).toBeNull())
+    expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes('/api/meetings/41/reminded') && init?.method === 'POST')).toBe(true)
+    expect(screen.queryByRole('link', { name: '準備好了，傳 LINE 提醒業主' })).toBeNull()
+    expect(screen.queryByText('該提醒業主（1 份）')).toBeNull()
+  })
+
+  it('opens the case waiting list when the documents due are not exactly one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T04:00:00Z'))
+    stubApi([makeCase(1, '林宅', 1)], { 1: [meeting, { ...meeting, targetId: 42 }] })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'LINE 提醒業主：林宅' }))
+    expect((await screen.findByTestId('where')).textContent).toBe('/cases/1#waiting-client')
+  })
+
+  it('shows no LINE button on a card with two documents due', async () => {
+    stubApi([makeCase(3, '張宅', 2)], {})
+    renderPage()
+    await screen.findByRole('link', { name: /^張宅/ })
+    expect(screen.queryByRole('button', { name: /LINE 提醒業主/ })).toBeNull()
+  })
+})
+
+describe('CaseListPage today tasks', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('puts what to chase today on top and the backup reminder below it', async () => {
+    const billing = { ...makeCase(1, '林宅', 0), summary: { ...makeCase(1, '林宅', 0).summary, billingReady: 1 } }
+    const claims = (id: number, name: string) => ({ ...makeCase(id, name, 0), summary: { ...makeCase(id, name, 0).summary, pendingCrewClaims: 1 } })
+    stubApi([billing, claims(2, '陳宅'), claims(3, '張宅')], {}, {
+      '/api/payables/due': [{ expenseId: 1, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount: 20000, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10', dueOn: '2026-12-10' }],
+      '/api/backup': { lastExportAt: null, lastAutoBackupAt: null, due: true },
+    })
+    renderPage()
+    const today = await screen.findByRole('region', { name: '今天要做的事' })
+    expect(await within(today).findByRole('link', { name: /該付 阿明 NT\$ 20,000（/ })).toHaveAttribute('href', '/money#payables')
+    expect(within(today).getByRole('link', { name: /可以請款 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
+    const backup = await screen.findByRole('link', { name: '下載備份' })
+    expect(today.compareDocumentPosition(backup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(within(today).getByRole('button', { name: /師傅請款待核對 2 筆/ }))
+    expect(screen.queryByRole('link', { name: /^林宅/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '師傅請款待核對 ✕' }))
+    expect(await screen.findByRole('link', { name: /^林宅/ })).toBeTruthy()
+  })
+
+  it('hides the card when nothing is due', async () => {
+    stubApi([makeCase(1, '林宅', 0)], {})
+    renderPage()
+    await screen.findByText('林宅')
+    expect(screen.queryByRole('region', { name: '今天要做的事' })).toBeNull()
+  })
+})

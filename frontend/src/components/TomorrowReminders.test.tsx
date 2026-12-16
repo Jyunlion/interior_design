@@ -1,0 +1,198 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CrewReminder, CrewRequestReminder, DayReminders } from '../api/types.ts'
+import TomorrowReminders from './TomorrowReminders.tsx'
+
+function crew(id: number, trade: string, crewName: string, shareToken: string): CrewReminder {
+  return { id, caseId: 1, caseName: '王宅', caseAddress: '', siteRules: '', trade, crewName, crewPhone: '', startsOn: '2026-12-11', endsOn: '2026-12-11', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, agreedPay: null, sundayWork: false, claimedPay: 0, shareToken, work: [] }
+}
+
+const reminders: DayReminders = {
+  crews: [crew(1, '水電', '阿明', 'crew-a'), crew(2, '泥作', '', '')],
+  appointments: [
+    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', reply: null, clientName: '王大明', clientPhone: '0912-345-678', caseAddress: '', progressToken: '' },
+  ],
+  crewRequests: [],
+}
+
+const pipeRequest: CrewRequestReminder = {
+  id: 9, caseId: 3, caseName: '林宅', crewAssignmentId: 4, trade: '水電', crewName: '阿明', item: 'PVC 管', quantity: '10 支', neededOn: '2026-12-11',
+  requester: '阿明', status: 'open', reply: '', createdAt: '2026-12-09T00:00:00Z', handledAt: null, photoIds: [],
+}
+
+function json(body: unknown) {
+  return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+}
+
+function renderBlock() {
+  return render(
+    <MemoryRouter>
+      <TomorrowReminders />
+    </MemoryRouter>,
+  )
+}
+
+describe('TomorrowReminders', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
+  it('lists tomorrow by Taipei date, creates missing links on tap and marks who was reminded', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        calls.push(`${init?.method ?? 'GET'} ${url}`)
+        if (url.includes('/day-reminders')) {
+          return json(reminders)
+        }
+        if (url.endsWith('/schedule/2/link')) {
+          return json({ token: 'crew-b' })
+        }
+        return json({ token: 'progress-1' })
+      }),
+    )
+    renderBlock()
+
+    expect(await screen.findByRole('heading', { name: '明天 還有 3 個沒提醒' })).toBeInTheDocument()
+    expect(calls).toEqual(['GET /api/day-reminders?day=2026-12-11'])
+    expect(screen.getByRole('link', { name: '撥打給業主丈量' })).toHaveAttribute('href', 'tel:0912345678')
+    expect(screen.getByText('業主還沒回覆')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '撥打給阿明' })).toBeNull()
+
+    const remindMing = screen.getByRole('link', { name: '用 LINE 提醒阿明' })
+    expect(decodeURIComponent(remindMing.getAttribute('href') ?? '')).toContain('/s/crew-a')
+    fireEvent.click(remindMing)
+    expect(screen.getByText('✓ 今天已提醒')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '明天 還有 2 個沒提醒' })).toBeInTheDocument()
+    expect(localStorage.getItem('reminded:2026-12-10')).toBe('["crew-1"]')
+
+    fireEvent.click(screen.getByRole('button', { name: '產生連結再提醒泥作師傅' }))
+    const remindTiler = await screen.findByRole('link', { name: '用 LINE 提醒泥作師傅' })
+    expect(decodeURIComponent(remindTiler.getAttribute('href') ?? '')).toContain('/s/crew-b')
+    expect(calls).toContain('POST /api/schedule/2/link')
+
+    fireEvent.click(screen.getByRole('button', { name: '產生連結再提醒業主丈量' }))
+    const remindClient = await screen.findByRole('link', { name: '用 LINE 提醒業主丈量' })
+    const text = decodeURIComponent(remindClient.getAttribute('href') ?? '')
+    expect(text).toContain('王大明您好')
+    expect(text).toContain('/s/progress-1')
+    expect(text).toContain('按「可以到」或「想改時間」')
+    expect(calls).toContain('POST /api/cases/1/progress-link')
+  })
+
+  it('marks crews without agreed pay for the designer only, never in the LINE text', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const agreed = { ...crew(3, '木作', '阿華', 'crew-c'), agreedPay: 80000 }
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [crew(1, '水電', '阿明', 'crew-a'), agreed], appointments: [], crewRequests: [] })))
+    renderBlock()
+    const ming = (await screen.findByRole('link', { name: '用 LINE 提醒阿明' })).closest('li')
+    const hua = screen.getByRole('link', { name: '用 LINE 提醒阿華' }).closest('li')
+    expect(ming).toHaveTextContent('還沒講好工錢')
+    expect(hua).not.toHaveTextContent('還沒講好工錢')
+    expect(screen.getAllByText('還沒講好工錢')).toHaveLength(1)
+    const text = decodeURIComponent(screen.getByRole('link', { name: '用 LINE 提醒阿明' }).getAttribute('href') ?? '')
+    expect(text).not.toContain('工錢')
+  })
+
+  it('keeps earlier reminders from today and shows nothing when tomorrow is empty', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    localStorage.setItem('reminded:2026-12-10', '["crew-1","crew-2","appointment-5"]')
+    vi.stubGlobal('fetch', vi.fn(() => json(reminders)))
+    const { unmount } = renderBlock()
+    expect(await screen.findByRole('heading', { name: '明天 都提醒過了' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '用 LINE 提醒阿明' })).toHaveTextContent('再傳')
+    unmount()
+
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [], crewRequests: [] })))
+    const { container } = renderBlock()
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows the client reply and drops the reply nudge once they replied', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const replied = { status: 'reschedule' as const, by: '王太太', at: '', startsOn: '2026-12-13', startsAt: '', message: '' }
+    const appointment = { ...reminders.appointments[0], progressToken: 'progress-1', reply: replied }
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [appointment], crewRequests: [] })))
+    renderBlock()
+    expect(await screen.findByText('業主想改時間')).toBeInTheDocument()
+    const text = decodeURIComponent(screen.getByRole('link', { name: '用 LINE 提醒業主丈量' }).getAttribute('href') ?? '')
+    expect(text).toContain('/s/progress-1')
+    expect(text).not.toContain('可以到')
+  })
+
+  it('lists crew requests needed tomorrow without counting them as reminders', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    vi.stubGlobal('fetch', vi.fn(() => json({ crews: [], appointments: [], crewRequests: [pipeRequest] })))
+    renderBlock()
+    expect(await screen.findByRole('heading', { name: '明天' })).toBeInTheDocument()
+    const row = screen.getByRole('link', { name: /叫料：PVC 管 10 支/ })
+    expect(row).toHaveAttribute('href', '/cases/3')
+    expect(row).toHaveTextContent('林宅・水電・阿明・明天要')
+  })
+  it('fills agreed pay inline from the mark, prefilled with the last same-trade pay, and drops the mark after saving', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const calls: { method: string; url: string; body?: string }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        calls.push({ method: init?.method ?? 'GET', url, body: init?.body as string | undefined })
+        if (url.includes('/day-reminders')) {
+          return json({ crews: [crew(1, '水電', '阿明', 'crew-a')], appointments: [], crewRequests: [] })
+        }
+        if (url.includes('/crew-last-pay')) {
+          return json({ last: { amount: 65000, trade: '水電', caseId: 4, caseName: '林宅', startsOn: '2026-11-01' } })
+        }
+        return json({ ...crew(1, '水電', '阿明', 'crew-a'), agreedPay: 68000 })
+      }),
+    )
+    renderBlock()
+    fireEvent.click(await screen.findByRole('button', { name: '填阿明的議定工錢' }))
+    const field = await screen.findByDisplayValue('65000')
+    expect(screen.getByText(/上次 NT\$ 65,000（林宅 11\/1）/)).toBeInTheDocument()
+    expect(calls.map((call) => call.url)).toContain('/api/cases/1/crew-last-pay?crewName=%E9%98%BF%E6%98%8E&trade=%E6%B0%B4%E9%9B%BB')
+
+    fireEvent.change(field, { target: { value: '68,000' } })
+    fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
+    await waitFor(() => expect(screen.queryByText('還沒講好工錢')).toBeNull())
+    const save = calls.find((call) => call.method === 'PUT')
+    expect(save?.url).toBe('/api/schedule/1/agreed-pay')
+    expect(JSON.parse(save?.body ?? '{}')).toEqual({ agreedPay: 68000 })
+    expect(screen.queryByRole('form', { name: '阿明的議定工錢' })).toBeNull()
+    const line = screen.getByRole('link', { name: 'LINE 給阿明確認工錢' })
+    expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe(`阿明師傅您好，王宅 水電 12/11 工錢講好 NT$ 68,000，有問題再跟我說\n${window.location.origin}/s/crew-a`)
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(screen.queryByRole('link', { name: 'LINE 給阿明確認工錢' })).toBeNull()
+  })
+
+  it('leaves the pay field empty without history and keeps save disabled until an amount is typed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [], crewRequests: [] }) : json({ last: null }),
+      ),
+    )
+    renderBlock()
+    fireEvent.click(await screen.findByRole('button', { name: '填泥作師傅的議定工錢' }))
+    expect(screen.getByRole('textbox')).toHaveValue('')
+    expect(screen.getByRole('button', { name: '存工錢' })).toBeDisabled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.getByText('還沒講好工錢')).toBeInTheDocument()
+  })
+})

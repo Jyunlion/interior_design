@@ -5,6 +5,7 @@ import type { LineDay, LineImportResult, LineMessage } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import type { ChangeOrderDraft, SiteLogDraft } from '../lib/drafts.ts'
+import { decodeLineChatFile, lineChatTooLarge, maxLineChatFileBytes } from '../lib/lineChatFile.ts'
 
 const sections = [
   { key: 'progress', label: '進度' },
@@ -46,8 +47,13 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
     if (!file) {
       return
     }
+    if (file.size > maxLineChatFileBytes) {
+      setError(lineChatTooLarge)
+      return
+    }
+    setError('')
+    setText(decodeLineChatFile(new Uint8Array(await file.arrayBuffer())))
     setFileName(file.name)
-    setText(await file.text())
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -144,7 +150,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
 
   async function addTodo(line: string) {
     try {
-      await api.createTodo(caseId, { title: line.slice(0, 200), dueOn: '' })
+      await api.createTodo(caseId, { title: line.slice(0, 200), dueOn: '', forClient: false })
       setAddedTodos((current) => [...current, line])
       setError('')
     } catch (failure) {

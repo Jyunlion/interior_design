@@ -11,7 +11,7 @@ Autopilot follows every Autonomous rule in `AGENTS.md` (never ask; follow your r
 
 ## Start
 
-1. Read `AGENTS.md`, `docs/README.md` and the docs it lists (including `docs/design.md`, `docs/autopilot.md`, `docs/research-updates.md`, `docs/user-feedback.md`), and skim the code. Build and run the app if it can run locally.
+1. Read `AGENTS.md`, `docs/README.md` and every doc it lists, and skim the code. Build and run the app if it can run locally.
 2. If nothing in the repo or the start message says what the product is for, ask that one question and nothing else. Otherwise never ask.
 3. `git fetch`; make sure `develop` exists and contains the latest `main` (see Git in `AGENTS.md`).
 4. Create or update `docs/autopilot.md` from the template below. Set 狀態 to 執行中. Record any priority direction from the start message under 優先方向. Define 3–6 categories that fit this project (e.g. 使用者端、合作方端、金流、日常操作、後台與基礎設施) unless the file already has them; the owner may edit them.
@@ -58,7 +58,7 @@ Never pause between items or batches to wait for instructions.
 4. **Merge in completion order.** An item that finishes later must merge the latest `develop` into its branch and re-run the full local checks before merging (`wf-ship` steps 3–6).
 5. If `develop` is ever broken, fixing or reverting that comes before anything else.
 6. **User testing.** After every 3 merged items, and whenever fewer than 3 items are waiting, run a `wf-usertest` round against the latest `develop`. Run it as its own agent alongside the category items; it is not a category and does not block them. Rotate personas, and let the User re-check shipped findings.
-7. **Bookkeeping.** Only you, the coordinating session, edit `docs/autopilot.md` and `docs/user-feedback.md`; item branches never touch them. After each merge, update them (item done, PR link, major decisions, new ideas), commit it directly to `develop` (docs-only: no CI, no deploy), and push. If the push is rejected, pull and retry. Then post one zh-TW line on what was merged and what is next.
+7. **Bookkeeping.** Only you, the coordinating session, edit `docs/autopilot.md` and `docs/user-feedback.md`; item branches never touch them. After each merge, update them, condensing when needed (item done, PR link, major decisions, new ideas; mark the `docs/user-feedback.md` findings it resolves with the PR link), commit them directly to `develop` (docs-only: no CI, no deploy), and push. If the push is rejected, pull and retry. Then post one zh-TW line on what was merged and what is next.
 
 Owner messages during a run are input, not stops: a new request or direction becomes a top item or changes priorities.
 
@@ -127,6 +127,5 @@ Owner messages during a run are input, not stops: a new request or direction bec
 ## Rules
 
 - Never ask the owner anything except the single product-purpose question at start.
-- `develop` must build and pass every check after each merge.
 - Never merge into `main`; going live is always the owner's merge of a `wf-release` PR.
-- Keep `docs/autopilot.md` current after every merge; it is the only memory that survives a restart.
+- `docs/autopilot.md` is the only memory that survives a restart: keep it current after every merge.

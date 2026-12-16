@@ -140,6 +140,9 @@ func (s *Store) CreatePunchItem(ctx context.Context, caseID int64, input PunchIt
 		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerPunchItem, id); err != nil {
 			return err
 		}
+		if err := clearAcceptanceReminder(ctx, tx, caseID); err != nil {
+			return err
+		}
 		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
@@ -170,6 +173,9 @@ func (s *Store) UpdatePunchItem(ctx context.Context, id int64, input PunchItemIn
 		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerPunchItem, id); err != nil {
 			return err
 		}
+		if err := clearAcceptanceReminder(ctx, tx, caseID); err != nil {
+			return err
+		}
 		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
@@ -188,7 +194,7 @@ func (s *Store) SetPunchItemFixed(ctx context.Context, id int64, fixed bool) (Pu
 		status, fixedAt := PunchOpen, sql.NullString{}
 		if fixed {
 			status, fixedAt = PunchFixed, sql.NullString{String: now, Valid: true}
-		} else if err := clearPunchFixReport(ctx, tx, id); err != nil {
+		} else if err := reopenPunchItem(ctx, tx, id, caseID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE punch_items SET status = ?, fixed_at = ? WHERE id = ?`, status, fixedAt, id); err != nil {
@@ -200,6 +206,13 @@ func (s *Store) SetPunchItemFixed(ctx context.Context, id int64, fixed bool) (Pu
 		return PunchItem{}, err
 	}
 	return s.GetPunchItem(ctx, id)
+}
+
+func reopenPunchItem(ctx context.Context, tx *Tx, id, caseID int64) error {
+	if err := clearPunchFixReport(ctx, tx, id); err != nil {
+		return err
+	}
+	return clearAcceptanceReminder(ctx, tx, caseID)
 }
 
 func (s *Store) DeletePunchItem(ctx context.Context, id int64) error {
@@ -248,7 +261,7 @@ func (s *Store) AcceptCase(ctx context.Context, caseID int64, by Requester) erro
 		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
-			`UPDATE cases SET accepted_at = ?, accepted_by = ?, accepted_ip = ?, accepted_user_agent = ?, updated_at = ? WHERE id = ?`,
+			`UPDATE cases SET accepted_at = ?, accepted_by = ?, accepted_ip = ?, accepted_user_agent = ?, updated_at = ?, acceptance_reminded_at = NULL, acceptance_remind_count = 0 WHERE id = ?`,
 			now, name, by.IP, by.UserAgent, now, caseID)
 		if err != nil {
 			return fmt.Errorf("accept case: %w", err)

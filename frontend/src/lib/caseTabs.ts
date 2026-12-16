@@ -27,6 +27,7 @@ export type ChangeView = (typeof changeViews)[number]['key']
 export const moneyViews = [
   { key: 'payments', label: '業主請款' },
   { key: 'expenses', label: '支出' },
+  { key: 'deposits', label: '押金' },
 ] as const
 
 export type MoneyView = (typeof moneyViews)[number]['key']
@@ -38,8 +39,8 @@ export function resolveCaseTab(param: string | null): CaseTabState {
   if (view) {
     return { tab: 'site', siteView: view.key, moneyView: 'payments', changeView: 'changes' }
   }
-  if (param === 'expenses') {
-    return { tab: 'payments', siteView: 'logs', moneyView: 'expenses', changeView: 'changes' }
+  if (param === 'expenses' || param === 'deposits') {
+    return { tab: 'payments', siteView: 'logs', moneyView: param, changeView: 'changes' }
   }
   if (param === 'meetings') {
     return { tab: 'changes', siteView: 'logs', moneyView: 'payments', changeView: 'meetings' }

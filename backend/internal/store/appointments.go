@@ -1,0 +1,222 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+const (
+	maxAppointmentTitleRunes = 100
+	maxAppointmentPlaceRunes = 200
+	maxAppointmentNoteRunes  = 500
+	appointmentTimeLayout    = "15:04"
+)
+
+type AppointmentInput struct {
+	StartsOn string `json:"startsOn"`
+	StartsAt string `json:"startsAt"`
+	Title    string `json:"title"`
+	Place    string `json:"place"`
+	Note     string `json:"note"`
+}
+
+type Appointment struct {
+	ID          int64             `json:"id"`
+	CaseID      int64             `json:"caseId"`
+	CaseName    string            `json:"caseName"`
+	CaseAddress string            `json:"-"`
+	StartsOn    string            `json:"startsOn"`
+	StartsAt    string            `json:"startsAt"`
+	Title       string            `json:"title"`
+	Place       string            `json:"place"`
+	Note        string            `json:"note"`
+	Reply       *AppointmentReply `json:"reply"`
+	CreatedAt   time.Time         `json:"createdAt"`
+}
+
+func (input AppointmentInput) normalized() (AppointmentInput, error) {
+	input.StartsOn = strings.TrimSpace(input.StartsOn)
+	input.StartsAt = strings.TrimSpace(input.StartsAt)
+	input.Title = strings.TrimSpace(input.Title)
+	input.Place = strings.TrimSpace(input.Place)
+	input.Note = strings.TrimSpace(input.Note)
+	if _, err := time.Parse(time.DateOnly, input.StartsOn); err != nil {
+		return input, fmt.Errorf("%w: appointment date must be YYYY-MM-DD", ErrInvalid)
+	}
+	if input.StartsAt != "" {
+		if _, err := time.Parse(appointmentTimeLayout, input.StartsAt); err != nil {
+			return input, fmt.Errorf("%w: appointment time must be HH:MM", ErrInvalid)
+		}
+	}
+	if input.Title == "" {
+		return input, fmt.Errorf("%w: appointment title is required", ErrInvalid)
+	}
+	limits := []struct {
+		value, field string
+		max          int
+	}{
+		{input.Title, "title", maxAppointmentTitleRunes},
+		{input.Place, "place", maxAppointmentPlaceRunes},
+		{input.Note, "note", maxAppointmentNoteRunes},
+	}
+	for _, limit := range limits {
+		if utf8.RuneCountInString(limit.value) > limit.max {
+			return input, fmt.Errorf("%w: appointment %s is too long", ErrInvalid, limit.field)
+		}
+	}
+	return input, nil
+}
+
+const appointmentColumns = `a.id, a.case_id, c.name, c.address, a.starts_on, a.starts_at, a.title, a.place, a.note, a.created_at,
+	a.reply_status, a.reply_by, a.reply_at, a.reply_starts_on, a.reply_starts_at, a.reply_message`
+
+const appointmentOrder = ` ORDER BY a.starts_on, a.starts_at, a.id`
+
+func scanAppointment(row interface{ Scan(...any) error }) (Appointment, error) {
+	var appointment Appointment
+	var createdAt string
+	var reply AppointmentReply
+	var repliedAt sql.NullString
+	if err := row.Scan(&appointment.ID, &appointment.CaseID, &appointment.CaseName, &appointment.CaseAddress, &appointment.StartsOn,
+		&appointment.StartsAt, &appointment.Title, &appointment.Place, &appointment.Note, &createdAt,
+		&reply.Status, &reply.By, &repliedAt, &reply.StartsOn, &reply.StartsAt, &reply.Message); err != nil {
+		return Appointment{}, err
+	}
+	appointment.CreatedAt = mustParseTime(createdAt)
+	if at := parseTime(repliedAt); at != nil && reply.Status != "" {
+		reply.At = *at
+		appointment.Reply = &reply
+	}
+	return appointment, nil
+}
+
+func (s *Store) queryAppointments(ctx context.Context, where string, args ...any) ([]Appointment, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+appointmentColumns+` FROM case_appointments a JOIN cases c ON c.id = a.case_id WHERE `+where+appointmentOrder, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list appointments: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	appointments := []Appointment{}
+	for rows.Next() {
+		appointment, err := scanAppointment(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan appointment: %w", err)
+		}
+		appointments = append(appointments, appointment)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate appointments: %w", err)
+	}
+	return appointments, nil
+}
+
+func (s *Store) ListAppointments(ctx context.Context, caseID int64) ([]Appointment, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	appointments, err := s.listAppointments(ctx, oneCase(caseID))
+	return appointments.of(caseID), err
+}
+
+func (s *Store) listAppointments(ctx context.Context, scope caseScope) (byCase[Appointment], error) {
+	where, args := scope.filter("a.case_id")
+	appointments, err := s.queryAppointments(ctx, where, args...)
+	return groupByCase(appointments, func(appointment Appointment) int64 { return appointment.CaseID }), err
+}
+
+func (s *Store) UpcomingAppointments(ctx context.Context, caseID int64) ([]Appointment, error) {
+	today := s.Now().In(domain.Taipei).Format(time.DateOnly)
+	return s.queryAppointments(ctx, `a.case_id = ? AND a.starts_on >= ?`, caseID, today)
+}
+
+func (s *Store) UpcomingCaseAppointment(ctx context.Context, caseID, id int64) (Appointment, error) {
+	today := s.Now().In(domain.Taipei).Format(time.DateOnly)
+	appointments, err := s.queryAppointments(ctx, `a.case_id = ? AND a.id = ? AND a.starts_on >= ?`, caseID, id, today)
+	if err != nil {
+		return Appointment{}, err
+	}
+	if len(appointments) == 0 {
+		return Appointment{}, ErrNotFound
+	}
+	return appointments[0], nil
+}
+
+func (s *Store) ListAppointmentsBetween(ctx context.Context, from, to string) ([]Appointment, error) {
+	for _, day := range []string{from, to} {
+		if _, err := time.Parse(time.DateOnly, day); err != nil {
+			return nil, fmt.Errorf("%w: from and to must be YYYY-MM-DD", ErrInvalid)
+		}
+	}
+	return s.queryAppointments(ctx, `c.archived_at IS NULL AND a.starts_on >= ? AND a.starts_on <= ?`, from, to)
+}
+
+func (s *Store) getAppointment(ctx context.Context, id int64) (Appointment, error) {
+	appointment, err := scanAppointment(s.db.QueryRowContext(ctx,
+		`SELECT `+appointmentColumns+` FROM case_appointments a JOIN cases c ON c.id = a.case_id WHERE a.id = ?`, id))
+	if err != nil {
+		return Appointment{}, notFoundIfNoRows(err)
+	}
+	return appointment, nil
+}
+
+func (s *Store) CreateAppointment(ctx context.Context, caseID int64, input AppointmentInput) (Appointment, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return Appointment{}, err
+	}
+	var id int64
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+			return err
+		}
+		if err := tx.QueryRowContext(ctx,
+			`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note, s.timestamp()).Scan(&id); err != nil {
+			return fmt.Errorf("insert appointment: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Appointment{}, err
+	}
+	return s.getAppointment(ctx, id)
+}
+
+func (s *Store) UpdateAppointment(ctx context.Context, id int64, input AppointmentInput) (Appointment, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return Appointment{}, err
+	}
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE case_appointments SET starts_on = ?, starts_at = ?, title = ?, place = ?, note = ?,
+		 reply_status = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_status ELSE '' END,
+		 reply_at = CASE WHEN starts_on = ? AND starts_at = ? THEN reply_at END
+		 WHERE id = ?`,
+		input.StartsOn, input.StartsAt, input.Title, input.Place, input.Note,
+		input.StartsOn, input.StartsAt, input.StartsOn, input.StartsAt, id)
+	if err != nil {
+		return Appointment{}, fmt.Errorf("update appointment: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return Appointment{}, ErrNotFound
+	}
+	return s.getAppointment(ctx, id)
+}
+
+func (s *Store) DeleteAppointment(ctx context.Context, id int64) error {
+	result, err := s.db.ExecContext(ctx, `DELETE FROM case_appointments WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("delete appointment: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

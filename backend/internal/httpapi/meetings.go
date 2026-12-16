@@ -8,11 +8,12 @@ import (
 
 func (a *api) registerMeetings(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases/{id}/meetings":  a.listMeetings,
-		"POST /api/cases/{id}/meetings": a.createMeeting,
-		"PUT /api/meetings/{id}":        a.updateMeeting,
-		"DELETE /api/meetings/{id}":     a.deleteMeeting,
-		"POST /api/meetings/{id}/send":  a.sendMeeting,
+		"GET /api/cases/{id}/meetings":     a.listMeetings,
+		"POST /api/cases/{id}/meetings":    a.createMeeting,
+		"PUT /api/meetings/{id}":           a.updateMeeting,
+		"DELETE /api/meetings/{id}":        a.deleteMeeting,
+		"POST /api/meetings/{id}/send":     a.sendMeeting,
+		"POST /api/meetings/{id}/reminded": a.recordMeetingReminder,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -72,5 +73,14 @@ func (a *api) sendMeeting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	note, err := a.store.SendMeeting(r.Context(), id)
+	respond(w, http.StatusOK, note, err)
+}
+
+func (a *api) recordMeetingReminder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	note, err := a.store.RecordMeetingReminder(r.Context(), id)
 	respond(w, http.StatusOK, note, err)
 }

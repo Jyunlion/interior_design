@@ -14,11 +14,12 @@ type ClientTodoSources struct {
 	DesignFees      []PaymentMilestone
 	Advances        []PaymentMilestone
 	Selections      []Selection
-	SelectionsToken string
+	SelectionsShare SelectionsShare
 	Meetings        []MeetingNote
 	PunchItems      []PunchItem
-	AcceptanceToken string
+	AcceptanceShare AcceptanceShare
 	Settlement      *PendingSettlement
+	ClientTasks     []Todo
 }
 
 func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
@@ -32,7 +33,7 @@ func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (ma
 		return sources, nil
 	}
 	loaders := []func(context.Context, []int64, map[int64]*ClientTodoSources) error{
-		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements,
+		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements, s.batchClientTasks,
 	}
 	for _, load := range loaders {
 		if err := load(ctx, ids, sources); err != nil {
@@ -150,22 +151,25 @@ func (s *Store) batchPunchItems(ctx context.Context, ids []int64, sources map[in
 
 func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	return eachRow(ctx, s.db, "share tokens",
-		`SELECT kind, target_id, token FROM share_links
-		 WHERE kind IN (?, ?) AND target_id = ANY(?) AND revoked_at IS NULL ORDER BY created_at`,
+		`SELECT c.id, sel.token, sel.created_at, c.selections_reminded_at, c.selections_remind_count,
+		   acc.token, acc.created_at, c.acceptance_reminded_at, c.acceptance_remind_count
+		 FROM cases c
+		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
+		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
+		 WHERE c.id = ANY(?)`,
 		[]any{ShareSelections, ShareAcceptance, ids},
 		func(row rowScanner) error {
-			var kind ShareKind
-			var targetID int64
-			var token sql.NullString
-			if err := row.Scan(&kind, &targetID, &token); err != nil {
+			var caseID int64
+			var selToken, selAt, selReminded, accToken, accAt, accReminded sql.NullString
+			var selCount, accCount int
+			if err := row.Scan(&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount); err != nil {
 				return err
 			}
-			source := sources[targetID]
-			if kind == ShareSelections {
-				source.SelectionsToken = token.String
-			} else {
-				source.AcceptanceToken = token.String
-			}
+			source := sources[caseID]
+			source.SelectionsShare = SelectionsShare{Token: selToken.String, SharedAt: parseTime(selAt),
+				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(selReminded), RemindCount: selCount}}
+			source.AcceptanceShare = AcceptanceShare{Token: accToken.String, SharedAt: parseTime(accAt),
+				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(accReminded), RemindCount: accCount}}
 			return nil
 		})
 }
@@ -179,4 +183,12 @@ func (s *Store) batchSettlements(ctx context.Context, ids []int64, sources map[i
 		sources[caseID].Settlement = &settlement
 	}
 	return nil
+}
+
+func (s *Store) batchClientTasks(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	todos, err := s.queryTodos(ctx, `t.case_id = ANY(?) AND t.for_client AND t.done_at IS NULL`, ids)
+	for _, todo := range todos {
+		sources[todo.CaseID].ClientTasks = append(sources[todo.CaseID].ClientTasks, todo)
+	}
+	return err
 }

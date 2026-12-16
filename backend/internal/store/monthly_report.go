@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -23,6 +24,12 @@ type ReportCollection struct {
 
 	Method       PaymentMethod `json:"method"`
 	AccountLast5 string        `json:"accountLast5"`
+
+	InvoiceNotNeeded bool `json:"invoiceNotNeeded"`
+}
+
+func (c ReportCollection) Uninvoiced() bool {
+	return strings.TrimSpace(c.ReceiptNo) == "" && !c.InvoiceNotNeeded
 }
 
 type ReportExpense struct {
@@ -77,6 +84,15 @@ type MonthlyReport struct {
 	Retention      []RetentionReceivable `json:"retention"`
 
 	ReceivedByMethod []MethodTotal `json:"receivedByMethod"`
+
+	DepositsPaid     int64         `json:"depositsPaid"`
+	DepositsRefunded int64         `json:"depositsRefunded"`
+	DepositMoves     []DepositMove `json:"depositMoves"`
+
+	UninvoicedCount int   `json:"uninvoicedCount"`
+	UninvoicedTotal int64 `json:"uninvoicedTotal"`
+
+	AcceptedCases []ReportAcceptedCase `json:"acceptedCases"`
 }
 
 func CurrentReportMonth(now time.Time) string {
@@ -124,6 +140,12 @@ func (s *Store) MonthlyReport(ctx context.Context, month string) (MonthlyReport,
 	if report.Retention, err = s.retentionDueAsOf(ctx, asOf); err != nil {
 		return MonthlyReport{}, err
 	}
+	if report.DepositMoves, err = s.listDepositMoves(ctx, report.From, end.Format(time.DateOnly)); err != nil {
+		return MonthlyReport{}, err
+	}
+	if report.AcceptedCases, err = s.reportAcceptedCases(ctx, start, end); err != nil {
+		return MonthlyReport{}, err
+	}
 	report.summarize()
 	return report, nil
 }
@@ -147,6 +169,10 @@ func (r *MonthlyReport) summarize() {
 			r.AdvanceIn += c.PaidAmount
 		}
 		caseOf(c.CaseID, c.CaseName).Received += c.PaidAmount
+		if c.Uninvoiced() {
+			r.UninvoicedCount++
+			r.UninvoicedTotal += c.PaidAmount
+		}
 	}
 	payees := map[[2]string]*ReportPayeeTotal{}
 	r.Payees = []ReportPayeeTotal{}
@@ -167,6 +193,13 @@ func (r *MonthlyReport) summarize() {
 		payees[key].Count++
 	}
 	r.Net = r.Received - r.Spent
+	for _, m := range r.DepositMoves {
+		if m.Refund {
+			r.DepositsRefunded += m.Amount
+		} else {
+			r.DepositsPaid += m.Amount
+		}
+	}
 	r.ReceivedByMethod = totalsByMethod(methods, amounts)
 	for _, p := range payees {
 		r.Payees = append(r.Payees, *p)
@@ -196,7 +229,7 @@ func (r *MonthlyReport) summarize() {
 
 func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]ReportCollection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, c.client_name, m.name, p.paid_at, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5
+		`SELECT m.id, c.id, c.name, c.client_name, m.name, p.paid_at, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5, p.invoice_not_needed
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(from), formatTime(to))
@@ -208,7 +241,7 @@ func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]Re
 	for rows.Next() {
 		var c ReportCollection
 		var paidAt sql.NullString
-		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.ClientName, &c.Name, &paidAt, &c.PaidAmount, &c.ReceiptNo, &c.Advance, &c.Method, &c.AccountLast5); err != nil {
+		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.ClientName, &c.Name, &paidAt, &c.PaidAmount, &c.ReceiptNo, &c.Advance, &c.Method, &c.AccountLast5, &c.InvoiceNotNeeded); err != nil {
 			return nil, fmt.Errorf("scan report collection: %w", err)
 		}
 		if paid := parseTime(paidAt); paid != nil {

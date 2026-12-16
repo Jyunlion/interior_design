@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, formatDayRange, nextTradeMessage, rescheduleReply } from './schedule.ts'
+import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, doneOnDay, formatDayRange, nextTradeMessage, rescheduleReply, scheduledCrewsOnDay } from './schedule.ts'
 
 const assignment: CrewAssignment = {
   id: 1,
@@ -15,6 +15,9 @@ const assignment: CrewAssignment = {
   doneNote: '',
   unfinished: [],
   reschedule: null,
+  agreedPay: null,
+  sundayWork: false,
+  claimedPay: 0,
   photoIds: [],
   trade: '水電',
   crewName: '阿明',
@@ -45,6 +48,23 @@ describe('schedule helpers', () => {
       '阿明師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n地址：台北市信義區松仁路 100 號\n工地須知：\n平日 9:00–17:00 施工\n管理室 02-2700-1234\n備註：管線重拉\n有問題再跟我說，謝謝！',
     )
     expect(crewMessage(assignment, 'https://example.test/s/abc')).toContain('備註：管線重拉\n施工圖和確認進場：https://example.test/s/abc\n有問題')
+  })
+
+  it('adds the agreed pay line only when asked and the schedule has one', () => {
+    const paid = { ...assignment, agreedPay: 65000 }
+    expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000（已講好）\n施工圖和確認進場：https://example.test/s/abc')
+    expect(crewMessage(paid, 'https://example.test/s/abc')).not.toContain('工錢')
+    expect(crewMessage({ ...assignment, agreedPay: null }, undefined, [], true)).not.toContain('工錢')
+  })
+
+  it('lists the crew work items right after the address', () => {
+    const work = [
+      { key: 'quote:1:0', name: '浴室給排水管更新', brandModel: '', unit: '式', quantityMilli: 1000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '' },
+      { key: 'quote:1:1', name: '廚房冷熱水出口', brandModel: '', unit: '處', quantityMilli: 4000, note: '', changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '' },
+    ]
+    expect(crewMessage(assignment, undefined, work)).toBe(
+      '阿明師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n地址：台北市信義區松仁路 100 號\n施工項目：浴室給排水管更新 1式、廚房冷熱水出口 4處\n備註：管線重拉\n有問題再跟我說，謝謝！',
+    )
   })
 })
 
@@ -97,5 +117,27 @@ describe('next trade notice', () => {
       '師傅您好，王宅的水電已完工（12/10），您的木作可以照 1/5 進場，詳情與施工圖請看連結：L',
     )
     expect(nextTradeMessage('王宅', { ...notice, crewName: '大同工程行' }, 'L').startsWith('大同工程行您好，')).toBe(true)
+  })
+
+  it('stops listing a crew after the completion day and skips Sundays inside the schedule', () => {
+    const ming = { ...assignment, id: 7, startsOn: '2026-12-21', endsOn: '2026-12-28' }
+    const listed = (crew: CrewAssignment) => ['2026-12-20', '2026-12-21', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'].filter((day) => scheduledCrewsOnDay([crew], day).length > 0)
+    expect(listed(ming)).toEqual(['2026-12-21', '2026-12-26', '2026-12-28'])
+    const done = { ...ming, doneAt: '2026-12-23T02:00:00Z' }
+    expect(['2026-12-22', '2026-12-23', '2026-12-24'].filter((day) => scheduledCrewsOnDay([done], day).length > 0)).toEqual(['2026-12-22', '2026-12-23'])
+    expect(doneOnDay(done, '2026-12-23')).toBe(true)
+    expect(doneOnDay(done, '2026-12-22')).toBe(false)
+    expect(doneOnDay(ming, '2026-12-23')).toBe(false)
+    expect(scheduledCrewsOnDay([{ ...ming, doneAt: '2026-12-27T03:00:00Z' }], '2026-12-27')).toHaveLength(1)
+    expect(scheduledCrewsOnDay([{ ...ming, startsOn: '2026-12-27' }], '2026-12-27')).toHaveLength(1)
+    expect(scheduledCrewsOnDay([{ ...ming, doneAt: '2026-12-19T03:00:00Z' }], '2026-12-21')).toEqual([])
+  })
+
+  it('lists every Sunday in the range when the crew also works on Sundays, still stopping after completion', () => {
+    const ming = { ...assignment, id: 7, startsOn: '2026-12-21', endsOn: '2027-01-04', sundayWork: true }
+    const sundays = ['2026-12-20', '2026-12-27', '2027-01-03', '2027-01-10']
+    expect(sundays.filter((day) => scheduledCrewsOnDay([ming], day).length > 0)).toEqual(['2026-12-27', '2027-01-03'])
+    const done = { ...ming, doneAt: '2026-12-29T02:00:00Z' }
+    expect(sundays.filter((day) => scheduledCrewsOnDay([done], day).length > 0)).toEqual(['2026-12-27'])
   })
 })

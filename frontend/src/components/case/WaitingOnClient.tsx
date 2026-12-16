@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { formatShortDateTime } from '../../lib/format.ts'
+import { quoteExpiryLabel, waitingClientAnchor } from '../../lib/attention.ts'
+import { remindedOnText } from '../../lib/clientReminders.ts'
+import { canExtendQuote, canRemindTodo, quoteExpiresIn, recordTodoReminder, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
+import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
+import { extendedValidUntil, formatValidUntil } from '../../lib/quoteValidity.ts'
 import { formatDay } from '../../lib/schedule.ts'
+import { quotePath } from '../../lib/quoteLinks.ts'
+import { lineShareUrl } from '../../lib/share.ts'
+import { scrollBehavior } from '../../lib/reveal.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 
@@ -17,12 +24,13 @@ const actions: Record<ClientTodoKind, string> = {
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
   settlement: '確認結算單',
+  task: '設計師交辦',
 }
 
-function clientTodoPath(caseId: number, todo: CaseClientTodo): string {
+function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
   switch (todo.kind) {
     case 'quote':
-      return `/quotes/${todo.targetId}`
+      return quotePath(todo.targetId, caseId)
     case 'change_order':
       return `/change-orders/${todo.targetId}`
     case 'payment':
@@ -37,6 +45,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string {
       return `/cases/${caseId}?tab=punch`
     case 'settlement':
       return `/cases/${caseId}/settlement`
+    case 'task':
+      return null
   }
 }
 
@@ -50,11 +60,18 @@ function detail(todo: CaseClientTodo): string {
   return todo.title
 }
 
-function dueText(todo: CaseClientTodo): string {
+const dueLabels: Partial<Record<ClientTodoKind, string>> = { change_order: '回覆期限', task: '到期' }
+
+function dueText(todo: CaseClientTodo, today: string): string {
   if (!todo.dueOn) {
     return ''
   }
-  const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
+  if (todo.kind === 'quote') {
+    const soon = quoteExpiresIn(todo, today)
+    const status = todo.overdue ? '・已過期，業主不能簽' : soon !== null ? `・${quoteExpiryLabel(soon)}` : ''
+    return `報價有效至 ${formatDay(todo.dueOn)}${status}`
+  }
+  const label = dueLabels[todo.kind] ?? '付款期限'
   return `${label} ${formatDay(todo.dueOn)}${todo.overdue ? '・已逾期' : ''}`
 }
 
@@ -63,13 +80,65 @@ function waitingText(todo: CaseClientTodo): string {
   if (todo.since) {
     parts.push(todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : '今天送出')
   }
-  parts.push(todo.openedAt ? `業主 ${formatShortDateTime(todo.openedAt)} 看過` : '業主還沒開連結')
+  if (todo.kind === 'task') {
+    parts.push('業主在進度連結按「我完成了」後會通知您')
+  } else {
+    parts.push(todo.openedAt ? `業主 ${formatShortDateTime(todo.openedAt)} 看過` : '業主還沒開連結')
+  }
   return parts.join('・')
+}
+
+function TodoRow({ path, children }: { path: string | null; children: ReactNode }) {
+  return path ? (
+    <Link className="group__link" to={path}>
+      {children}
+    </Link>
+  ) : (
+    <div className="group__link">{children}</div>
+  )
 }
 
 function WaitingOnClient({ caseData }: { caseData: Case }) {
   const [todos, setTodos] = useState<CaseClientTodo[]>([])
   const [error, setError] = useState('')
+  const [extending, setExtending] = useState<number | null>(null)
+  const [notice, setNotice] = useState('')
+  const today = todayInTaipei()
+  const section = useRef<HTMLElement>(null)
+  const targeted = useLocation().hash === `#${waitingClientAnchor}`
+  const hasTodos = todos.length > 0
+
+  async function extend(todo: CaseClientTodo) {
+    setExtending(todo.targetId)
+    try {
+      const quote = await api.setQuoteValidUntil(todo.targetId, extendedValidUntil(todo.dueOn ?? '', today))
+      setTodos((current) =>
+        current.map((t) => (t.kind === 'quote' && t.targetId === todo.targetId ? { ...t, dueOn: quote.validUntil, overdue: quote.expired } : t)),
+      )
+      setNotice(`報價有效期限已延長到 ${formatValidUntil(quote.validUntil)}`)
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setExtending(null)
+    }
+  }
+
+  async function recordReminder(todo: CaseClientTodo) {
+    try {
+      const reminded = await recordTodoReminder(caseData.id, todo)
+      setTodos((current) =>
+        current.map((t) =>
+          t.kind === todo.kind && t.targetId === todo.targetId
+            ? { ...t, lastRemindedAt: reminded.lastRemindedAt ?? undefined, remindCount: reminded.remindCount }
+            : t,
+        ),
+      )
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
 
   useEffect(() => {
     api
@@ -81,7 +150,13 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseData])
 
-  if (error) {
+  useEffect(() => {
+    if (targeted && hasTodos) {
+      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    }
+  }, [targeted, hasTodos])
+
+  if (error && todos.length === 0) {
     return <ErrorText message={error} />
   }
   if (todos.length === 0) {
@@ -89,29 +164,61 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
   }
   const sorted = [...todos].sort((a, b) => Number(b.overdue) - Number(a.overdue))
   return (
-    <section className="client-todos waiting-client" aria-labelledby="waiting-client-title">
+    <section ref={section} id={waitingClientAnchor} className="client-todos waiting-client" aria-labelledby="waiting-client-title">
       <h2 id="waiting-client-title" className="section-title">
         等業主處理 <span className="badge badge--attention">{todos.length}</span>
       </h2>
       <ul className="group">
         {sorted.map((todo) => (
           <li key={`${todo.kind}-${todo.targetId}`} className={todo.overdue ? 'waiting-client__item--overdue' : undefined}>
-            <Link className="group__link" to={clientTodoPath(caseData.id, todo)}>
+            <TodoRow path={clientTodoPath(caseData.id, todo)}>
               <span className="group__main">
                 <span className="group__title">{actions[todo.kind]}</span>
                 <span>{detail(todo)}</span>
-                {todo.dueOn && <span className={todo.overdue ? 'text-danger' : 'muted'}>{dueText(todo)}</span>}
+                {todo.dueOn && (
+                  <span className={todo.overdue ? 'text-danger' : quoteExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
+                )}
                 {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
-                <span className={todo.openedAt ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
+                <span className={todo.openedAt || todo.kind === 'task' ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
+                {canRemindTodo(todo, today) && todo.lastRemindedAt && <span className="muted">{remindedOnText(todo.lastRemindedAt, todo.remindCount)}</span>}
               </span>
               <span className="group__aside">
                 {todo.amount ? <Money amount={todo.amount} /> : null}
-                <span className="chevron" aria-hidden="true">›</span>
+                {todo.kind !== 'task' && <span className="chevron" aria-hidden="true">›</span>}
               </span>
-            </Link>
+            </TodoRow>
+            {canRemindTodo(todo, today) && (
+              <div className="waiting-client__actions">
+                <a
+                  className="button button--line button--small"
+                  href={lineShareUrl(todoReminderMessage(caseData, todo))}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => void recordReminder(todo)}
+                >
+                  LINE 提醒業主
+                </a>
+                {canExtendQuote(todo, today) && (
+                  <button
+                    type="button"
+                    className={`button button--small ${todo.overdue ? 'button--primary' : 'button--secondary'}`}
+                    disabled={extending !== null}
+                    onClick={() => void extend(todo)}
+                  >
+                    延長 30 天
+                  </button>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>
+      {notice && (
+        <p className="muted" role="status">
+          {notice}
+        </p>
+      )}
+      <ErrorText message={error} />
     </section>
   )
 }

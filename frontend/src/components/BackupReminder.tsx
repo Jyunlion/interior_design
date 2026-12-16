@@ -31,7 +31,7 @@ function BackupReminder() {
         </div>
       )}
       {reminder && (
-        <div className="notice notice--warning notice--action" role="status">
+        <div className="notice notice--action" role="status">
           <span>{reminder}</span>
           <a className="button button--secondary button--small" href={fullExportUrl} download onClick={() => setReminder('')}>
             下載備份

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case } from '../api/types.ts'
-import { caseFlags, caseStage, matchesQuery, needsAttention } from './attention.ts'
+import { caseCardPath, caseFlags, caseStage, matchesQuery, needsAttention } from './attention.ts'
 
 const base: Case = {
   id: 1,
@@ -41,6 +41,81 @@ const base: Case = {
   },
 }
 
+describe('caseCardPath', () => {
+  const card = (summary: Partial<Case['summary']>) => caseCardPath({ ...base, summary: { ...base.summary, ...summary } })
+
+  it('opens the case without a tab when no flag has its own destination', () => {
+    expect(caseCardPath(base)).toBe('/cases/1')
+    expect(card({ clientTodos: 2, overdueClientTodos: 1 })).toBe('/cases/1')
+    expect(card({ overdueTodos: 2 })).toBe('/cases/1')
+    expect(card({ quoteWaitingDays: 5, quoteOpened: true })).toBe('/cases/1')
+  })
+
+  it.each([
+    ['an overdue payment', { overduePaymentsCount: 1, paymentOverdueDays: 13, paymentOverdueCount: 1 }, 'payments'],
+    ['a change order past its reply deadline', { changeReplyOverdue: 1, pendingChangeTotal: 5000 }, 'changes'],
+    ['a pending transfer report', { pendingTransferReports: 1 }, 'payments'],
+    ['a transfer reported on an overdue payment', { overduePaymentsCount: 1, overdueTransferReported: 1 }, 'payments'],
+    ['an appointment reschedule request', { appointmentRequests: 1 }, 'schedule'],
+    ['an open crew request', { openCrewRequests: 2 }, 'logs'],
+    ['an open client request', { openClientRequests: 1 }, 'changes'],
+    ['an open repair', { openRepairs: 1 }, 'punch'],
+    ['an overdue deposit', { overdueDeposits: 1 }, 'deposits'],
+    ['a deposit without a refund date', { depositsMissingRefundDate: 1 }, 'deposits'],
+    ['retention ready to bill', { retentionDue: 1 }, 'payments'],
+    ['a milestone ready to bill', { billingReady: 1 }, 'payments'],
+    ['a change order awaiting signature', { pendingChangeTotal: 12000, changeWaitingDays: 1 }, 'changes'],
+    ['change orders past 20%', { changeOrderWarning: true }, 'changes'],
+    ['open punch items', { openPunchItems: 3 }, 'punch'],
+    ['pending selections', { pendingSelections: 2 }, 'selections'],
+  ] as [string, Partial<Case['summary']>, string][])('opens the matching tab for %s', (_, summary, tab) => {
+    expect(card(summary)).toBe(`/cases/1?tab=${tab}`)
+  })
+
+  it('follows the precedence list when several flags show at once', () => {
+    const everything: Partial<Case['summary']> = {
+      clientTodos: 2,
+      overdueClientTodos: 1,
+      overduePaymentsCount: 1,
+      paymentOverdueDays: 13,
+      changeReplyOverdue: 1,
+      pendingTransferReports: 1,
+      appointmentRequests: 1,
+      openCrewRequests: 1,
+      openClientRequests: 1,
+      openRepairs: 1,
+      overdueDeposits: 1,
+      retentionDue: 1,
+      pendingChangeTotal: 3000,
+      openPunchItems: 1,
+      pendingSelections: 1,
+      overdueTodos: 1,
+      overdueCrewReports: 1,
+    }
+    const order: [keyof Case['summary'], string][] = [
+      ['paymentOverdueDays', 'payments'],
+      ['changeReplyOverdue', 'changes'],
+      ['pendingTransferReports', 'payments'],
+      ['appointmentRequests', 'schedule'],
+      ['openCrewRequests', 'logs'],
+      ['openClientRequests', 'changes'],
+      ['openRepairs', 'punch'],
+      ['overdueDeposits', 'deposits'],
+      ['retentionDue', 'payments'],
+      ['pendingChangeTotal', 'changes'],
+      ['openPunchItems', 'punch'],
+      ['pendingSelections', 'selections'],
+      ['overdueCrewReports', 'schedule'],
+    ]
+    let remaining = { ...everything }
+    for (const [flag, tab] of order) {
+      expect(card(remaining)).toBe(`/cases/1?tab=${tab}`)
+      remaining = { ...remaining, [flag]: flag === 'paymentOverdueDays' ? undefined : 0 }
+    }
+    expect(card(remaining)).toBe('/cases/1')
+  })
+})
+
 describe('caseFlags', () => {
   it('leads with how many items wait on the client, red only when some are overdue', () => {
     const waiting: Case = { ...base, summary: { ...base.summary, clientTodos: 3, overduePaymentsCount: 1 } }
@@ -53,9 +128,26 @@ describe('caseFlags', () => {
   })
 
   it('lists overdue payments and pending change orders before informational flags', () => {
-    const c: Case = { ...base, needsPermit: true, summary: { ...base.summary, overduePaymentsCount: 2, pendingChangeTotal: 7200 } }
-    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['逾期未付 2 筆', '變更單待簽 NT$ 7,200', '需室內裝修許可'])
+    const c: Case = {
+      ...base,
+      needsPermit: true,
+      summary: { ...base.summary, overduePaymentsCount: 2, paymentOverdueDays: 12, paymentOverdueCount: 2, pendingChangeTotal: 7200 },
+    }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['請款逾期 12 天（2 筆）', '變更單待簽 NT$ 7,200', '需室內裝修許可'])
     expect(needsAttention(c)).toBe(true)
+  })
+
+  it('shows days overdue for a single late payment and does not nag when the client reported a transfer', () => {
+    const one: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, paymentOverdueDays: 3, paymentOverdueCount: 1 } }
+    expect(caseFlags(one)).toEqual([{ label: '請款逾期 3 天', tone: 'danger' }])
+    const reported: Case = { ...base, summary: { ...base.summary, overduePaymentsCount: 1, overdueTransferReported: 1 } }
+    expect(caseFlags(reported)).toEqual([{ label: '業主已回報匯款，待確認', tone: 'attention' }])
+    expect(needsAttention(reported)).toBe(true)
+  })
+
+  it('flags a pending transfer report even before the payment is overdue', () => {
+    const reported: Case = { ...base, summary: { ...base.summary, pendingTransferReports: 1 } }
+    expect(caseFlags(reported)).toEqual([{ label: '業主已回報匯款，待確認', tone: 'attention' }])
   })
 
   it('flags retention that can be requested on an accepted case', () => {
@@ -93,6 +185,19 @@ describe('caseFlags', () => {
     expect(needsAttention(c)).toBe(true)
   })
 
+  it('flags deposits past their expected refund date', () => {
+    const c: Case = { ...base, summary: { ...base.summary, overdueDeposits: 1, depositsOutstanding: 30000 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['押金到期未退 1 筆'])
+    expect(needsAttention(c)).toBe(true)
+    expect(caseFlags({ ...base, summary: { ...base.summary, depositsOutstanding: 30000 } })).toEqual([])
+  })
+
+  it('flags accepted cases with deposits missing an expected refund date', () => {
+    const c: Case = { ...base, summary: { ...base.summary, depositsMissingRefundDate: 2, depositsOutstanding: 30000 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['押金未填退還日 2 筆'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
   it('flags open client repair reports as needing attention', () => {
     const c: Case = { ...base, summary: { ...base.summary, openRepairs: 1 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['業主報修 1 項'])
@@ -102,6 +207,25 @@ describe('caseFlags', () => {
   it('flags change requests the client is waiting on', () => {
     const c: Case = { ...base, summary: { ...base.summary, openClientRequests: 2 } }
     expect(caseFlags(c).map((flag) => flag.label)).toEqual(['業主想調整 2 項'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
+  it('flags materials or preparation the crew asked for', () => {
+    const c: Case = { ...base, summary: { ...base.summary, openCrewRequests: 3 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['師傅要的東西 3 項'])
+    expect(needsAttention(c)).toBe(true)
+  })
+
+  it('notes linked crews who passed their end date without a done report, without making the case urgent', () => {
+    const c: Case = { ...base, summary: { ...base.summary, overdueCrewReports: 2 } }
+    expect(caseFlags(c)).toEqual([{ label: '師傅沒回報完工 2 組', tone: 'info' }])
+    expect(needsAttention(c)).toBe(false)
+    expect(caseCardPath(c)).toBe('/cases/1?tab=schedule')
+  })
+
+  it('flags clients asking to move an onsite appointment', () => {
+    const c: Case = { ...base, summary: { ...base.summary, appointmentRequests: 2 } }
+    expect(caseFlags(c).map((flag) => flag.label)).toEqual(['業主想改到場時間 2 個'])
     expect(needsAttention(c)).toBe(true)
   })
 
@@ -129,6 +253,38 @@ describe('caseFlags', () => {
     const c: Case = { ...base, summary: { ...base.summary, changeReplyOverdue: 2 } }
     expect(caseFlags(c)).toEqual([{ label: '變更單超過回覆期限 2 張', tone: 'danger' }])
     expect(needsAttention(c)).toBe(true)
+  })
+
+  it('warns that a sent quote is about to expire, after red items and before the rest', () => {
+    const soon = (days: number, extra: Partial<Case['summary']> = {}): Case => ({ ...base, summary: { ...base.summary, quoteExpiresInDays: days, ...extra } })
+    expect(caseFlags(soon(2))).toEqual([{ label: '報價 2 天後到期', tone: 'attention' }])
+    expect(caseFlags(soon(0)).map((flag) => flag.label)).toEqual(['報價今天到期'])
+    expect(needsAttention(soon(3))).toBe(true)
+    expect(caseFlags(soon(1, { paymentOverdueDays: 5, changeReplyOverdue: 1, billingReady: 1 })).map((flag) => flag.label)).toEqual([
+      '請款逾期 5 天',
+      '變更單超過回覆期限 1 張',
+      '報價 1 天後到期',
+      '可以請款',
+    ])
+    expect(caseCardPath(soon(1, { billingReady: 1 }))).toBe('/cases/1?tab=quotes')
+    expect(caseCardPath(soon(1, { paymentOverdueDays: 5 }))).toBe('/cases/1?tab=payments')
+    expect(caseFlags({ ...base, summary: { ...base.summary, quoteExpiresInDays: null } })).toEqual([])
+  })
+
+  it('asks the designer to nudge the client after red items and quote expiry, opening the waiting list', () => {
+    const due = (count: number, extra: Partial<Case['summary']> = {}): Case => ({ ...base, summary: { ...base.summary, clientRemindsDue: count, ...extra } })
+    expect(caseFlags(due(2))).toEqual([{ label: '該提醒業主（2 份）', tone: 'attention' }])
+    expect(needsAttention(due(1))).toBe(true)
+    expect(caseFlags(due(0))).toEqual([])
+    expect(caseFlags(due(1, { paymentOverdueDays: 5, quoteExpiresInDays: 2, pendingTransferReports: 1 })).map((flag) => flag.label)).toEqual([
+      '請款逾期 5 天',
+      '報價 2 天後到期',
+      '該提醒業主（1 份）',
+      '業主已回報匯款，待確認',
+    ])
+    expect(caseCardPath(due(1, { pendingTransferReports: 1, billingReady: 1 }))).toBe('/cases/1#waiting-client')
+    expect(caseCardPath(due(1, { quoteExpiresInDays: 2 }))).toBe('/cases/1?tab=quotes')
+    expect(caseCardPath(due(1, { changeReplyOverdue: 1 }))).toBe('/cases/1?tab=changes')
   })
 
   it('reminds the designer when the warranty is about to end', () => {

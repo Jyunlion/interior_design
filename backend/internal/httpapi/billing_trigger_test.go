@@ -57,9 +57,10 @@ func TestMilestoneBecomesReadyWhenEveryAssignmentOfItsTradeIsDone(t *testing.T) 
 	}
 	ms = tc.setMilestones(caseID, 300000, 300000, 300000, 100000)
 	payments := tc.milestones(caseID)
-	if payments[0].Trigger != nil || payments[1].Trigger == nil || payments[1].Trigger.Trade != "木作" {
+	if payments[0].Trigger == nil || payments[0].Trigger.Kind != domain.BillingTriggerQuoteConfirmed || payments[1].Trigger == nil || payments[1].Trigger.Trade != "木作" {
 		t.Fatalf("trigger after replacing the plan: %+v / %+v", payments[0].Trigger, payments[1].Trigger)
 	}
+	tc.requestPayment(ms[0].ID)
 
 	*tc.clock = time.Date(2026, 12, 3, 2, 0, 0, 0, time.UTC)
 	tc.reportCrewDone(firstCarpentry)
@@ -76,7 +77,6 @@ func TestMilestoneBecomesReadyWhenEveryAssignmentOfItsTradeIsDone(t *testing.T) 
 		t.Fatalf("ready trigger: %+v", ready)
 	}
 
-	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", ms[0].ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", ms[1].ID), nil, http.StatusOK, nil)
 	if summary := tc.caseSummary(caseID); summary.BillingReady != 0 {
 		t.Fatalf("requested milestone still ready: %+v", summary)
@@ -92,6 +92,7 @@ func TestAcceptanceTriggerAndRetentionStayApart(t *testing.T) {
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(1000000)
 	ms := tc.setMilestones(caseID, 850000, 100000, 50000)
+	tc.requestPayment(ms[0].ID)
 
 	tc.setTrigger(ms[1].ID, domain.BillingTriggerAccepted, "木作", http.StatusOK)
 	tc.setTrigger(ms[2].ID, domain.BillingTriggerAccepted, "", http.StatusOK)
@@ -121,6 +122,7 @@ func TestBillingTriggerNeverReachesShareLinks(t *testing.T) {
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
 	ms := tc.setMilestones(caseID, 50000, 50000)
+	requested := tc.requestPayment(ms[0].ID)
 	tc.setTrigger(ms[1].ID, domain.BillingTriggerAccepted, "", http.StatusOK)
 	tc.acceptCase(caseID)
 	if summary := tc.caseSummary(caseID); summary.BillingReady != 1 {
@@ -128,7 +130,6 @@ func TestBillingTriggerNeverReachesShareLinks(t *testing.T) {
 	}
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
-	requested := tc.requestPayment(ms[0].ID)
 	money, _ := tc.progressMoney(progress.Token)
 	if expected := money.Construction.Lines[1].Expected; expected == nil || expected.After != domain.BillingTriggerAccepted || !expected.Soon {
 		t.Fatalf("client expected timing: %+v", expected)
@@ -186,6 +187,7 @@ func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
 	caseID := tc.costedCase("2026-12-07", "2027-01-31")
 	ms := tc.setMilestones(caseID, 300000, 300000, 300000, 100000)
 	tc.scheduleTrade(caseID, "木作", "2026-12-14")
+	tc.setTrigger(ms[0].ID, domain.BillingTriggerTradeStart, "木作", http.StatusOK)
 	tc.setTrigger(ms[1].ID, domain.BillingTriggerAccepted, "", http.StatusOK)
 	tc.setTrigger(ms[2].ID, domain.BillingTriggerTradeDone, "木作", http.StatusOK)
 	feed := calendarPath(tc.calendarFeedToken(http.MethodPost))
@@ -256,11 +258,13 @@ func TestTradeDoneReadyMilestoneAppearsInCalendarOnTheLastReport(t *testing.T) {
 		}
 	}
 	flow := tc.cashFlow("", http.StatusOK)
-	if ready := cashFlowItemsOf(flow, store.CashFlowReady); len(ready) != 1 || ready[0].On != "2026-12-17" || ready[0].OriginalOn != "2026-12-10" {
-		t.Fatalf("ready cash flow items = %+v", ready)
+	ready := cashFlowItemsOf(flow, store.CashFlowReady)
+	if len(ready) != 2 || ready[0].Label != "第 1 期" || ready[0].OriginalOn != "2026-12-01" ||
+		ready[1].Label != "第 2 期" || ready[1].On != "2026-12-17" || ready[1].OriginalOn != "2026-12-10" {
+		t.Fatalf("ready cash flow items = %+v, want the signed first milestone and the carpentry one", ready)
 	}
-	if flow.UnscheduledCount != 1 || flow.UnscheduledAmount != 300000 {
-		t.Fatalf("unscheduled = %d / %d, want only the first milestone", flow.UnscheduledCount, flow.UnscheduledAmount)
+	if flow.UnscheduledCount != 0 {
+		t.Fatalf("unscheduled = %d / %d, want none once both milestones are ready", flow.UnscheduledCount, flow.UnscheduledAmount)
 	}
 }
 
@@ -269,6 +273,7 @@ func TestTradeStartMilestoneBecomesReadyOnTheFirstCrewStartDate(t *testing.T) {
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(600000)
 	ms := tc.setMilestones(caseID, 300000, 300000)
+	tc.requestPayment(ms[0].ID)
 	tc.scheduleTrade(caseID, "木作", "2026-12-20")
 	tc.scheduleTrade(caseID, "木作", "2026-12-08")
 	tc.setTrigger(ms[1].ID, domain.BillingTriggerTradeStart, "油漆", http.StatusBadRequest)
@@ -300,5 +305,58 @@ func TestTradeStartMilestoneBecomesReadyOnTheFirstCrewStartDate(t *testing.T) {
 	}
 	if ready := cashFlowItemsOf(tc.cashFlow("", http.StatusOK), store.CashFlowReady); len(ready) != 1 || ready[0].OriginalOn != "2026-12-08" {
 		t.Fatalf("ready cash flow items = %+v", ready)
+	}
+}
+
+func TestFirstMilestoneBecomesReadyOnceTheQuoteIsConfirmed(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("簽約款")
+	draft := tc.draftQuoteVersion(caseID, item("木作", "系統櫃", "式", 1000, 600000))
+	ms := tc.setMilestones(caseID, 200000, 300000, 100000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", draft.ID), nil, http.StatusOK, &draft)
+	if trigger := tc.milestones(caseID)[0].Trigger; trigger == nil || trigger.Kind != domain.BillingTriggerQuoteConfirmed || trigger.Ready {
+		t.Fatalf("first milestone trigger before signing = %+v", trigger)
+	}
+	if trigger := tc.milestones(caseID)[1].Trigger; trigger != nil {
+		t.Fatalf("later milestone got an implied trigger: %+v", trigger)
+	}
+	if overview := tc.receivables(); len(overview.BillingReady) != 0 {
+		t.Fatalf("billing ready before signing = %+v", overview.BillingReady)
+	}
+	tc.setTrigger(ms[0].ID, domain.BillingTriggerQuoteConfirmed, "", http.StatusBadRequest)
+
+	*tc.clock = time.Date(2026, 12, 3, 17, 0, 0, 0, time.UTC)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+draft.ShareToken+"/confirm", map[string]string{"name": "陳先生"}, http.StatusOK, nil)
+	overview := tc.receivables()
+	if len(overview.BillingReady) != 1 {
+		t.Fatalf("billing ready after signing = %+v", overview.BillingReady)
+	}
+	if got := overview.BillingReady[0]; got.MilestoneID != ms[0].ID || got.TriggerKind != domain.BillingTriggerQuoteConfirmed || got.MetOn != "2026-12-04" || got.Amount != 200000 {
+		t.Fatalf("billing ready entry = %+v", got)
+	}
+	if summary := tc.caseSummary(caseID); summary.BillingReady != 1 {
+		t.Fatalf("case summary billing ready = %d, want 1", summary.BillingReady)
+	}
+	feed := calendarPath(tc.calendarFeedToken(http.MethodPost))
+	if _, body := tc.anonymous().getCalendar(feed, "", http.StatusOK); !strings.Contains(body, "業主已確認報價") {
+		t.Fatalf("calendar misses the signed first milestone:\n%s", body)
+	}
+
+	tc.setTrigger(ms[0].ID, domain.BillingTriggerAccepted, "", http.StatusOK)
+	if overview := tc.receivables(); len(overview.BillingReady) != 0 {
+		t.Fatalf("explicit trigger should replace the implied one: %+v", overview.BillingReady)
+	}
+	tc.setTrigger(ms[0].ID, domain.BillingTriggerNone, "", http.StatusOK)
+	if overview := tc.receivables(); len(overview.BillingReady) != 1 {
+		t.Fatalf("clearing the trigger should restore the implied one: %+v", overview.BillingReady)
+	}
+
+	tc.requestPayment(ms[0].ID)
+	if overview := tc.receivables(); len(overview.BillingReady) != 0 {
+		t.Fatalf("billing ready after requesting the first milestone = %+v", overview.BillingReady)
+	}
+	if trigger := tc.milestones(caseID)[1].Trigger; trigger != nil {
+		t.Fatalf("second milestone got the implied trigger after billing started: %+v", trigger)
 	}
 }

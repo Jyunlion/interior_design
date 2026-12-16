@@ -20,6 +20,8 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
   const [name, setName] = useState(latest?.by || view.statement.crewName)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const answered = latest !== null && latest.paidTotal === view.statement.paidTotal && latest.unpaidTotal === view.statement.unpaidTotal && !changing
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -37,6 +39,7 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
       setStatus(null)
       setNote('')
       setError('')
+      setChanging(false)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -55,12 +58,16 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
           <p className="muted">{replyTotals(latest)}</p>
         </div>
       )}
-      {status === null ? (
+      {status === null && answered ? (
+        <button type="button" className="button button--quiet" onClick={() => setChanging(true)}>
+          修改回覆
+        </button>
+      ) : status === null ? (
         <div className="button-row button-row--split">
-          <button type="button" className="button button--secondary" onClick={() => setStatus('question')}>
+          <button type="button" className="button button--secondary button--large" onClick={() => setStatus('question')}>
             有疑問
           </button>
-          <button type="button" className="button button--primary" onClick={() => setStatus('ok')}>
+          <button type="button" className="button button--primary button--large" onClick={() => setStatus('ok')}>
             對帳無誤
           </button>
         </div>

@@ -19,21 +19,28 @@ type Studio struct {
 	BankAccount string `json:"bankAccount"`
 	AccountName string `json:"accountName"`
 
-	TargetMarginPercent int `json:"targetMarginPercent"`
+	TargetMarginPercent int  `json:"targetMarginPercent"`
+	IssuesInvoices      bool `json:"issuesInvoices"`
+	QuoteValidDays      int  `json:"quoteValidDays"`
 }
 
 const (
 	DefaultTargetMarginPercent = 20
 	maxTargetMarginPercent     = 80
+	DefaultQuoteValidDays      = 30
+	minQuoteValidDays          = 7
+	maxQuoteValidDays          = 90
 )
 
 func (s Studio) IsEmpty() bool {
-	s.TargetMarginPercent = 0
+	s = s.ForClients()
 	return s == Studio{}
 }
 
 func (s Studio) ForClients() Studio {
 	s.TargetMarginPercent = 0
+	s.IssuesInvoices = false
+	s.QuoteValidDays = 0
 	return s
 }
 
@@ -63,6 +70,12 @@ func normalizeStudio(input Studio) (Studio, error) {
 	if input.TargetMarginPercent < 0 || input.TargetMarginPercent > maxTargetMarginPercent {
 		return Studio{}, fmt.Errorf("%w: target margin must be between 0 and 80 percent", ErrInvalid)
 	}
+	if input.QuoteValidDays == 0 {
+		input.QuoteValidDays = DefaultQuoteValidDays
+	}
+	if input.QuoteValidDays < minQuoteValidDays || input.QuoteValidDays > maxQuoteValidDays {
+		return Studio{}, fmt.Errorf("%w: quote valid days must be between 7 and 90", ErrInvalid)
+	}
 	if input.TaxID != "" && !isTaxID(input.TaxID) {
 		return Studio{}, fmt.Errorf("%w: tax id must be 8 digits", ErrInvalid)
 	}
@@ -84,12 +97,12 @@ func isTaxID(value string) bool {
 func (s *Store) GetStudio(ctx context.Context) (Studio, error) {
 	var studio Studio
 	err := s.db.QueryRowContext(ctx,
-		`SELECT name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent
+		`SELECT name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days
 		 FROM studio_profile WHERE id = 1`).
 		Scan(&studio.Name, &studio.Phone, &studio.LineID, &studio.TaxID, &studio.Address,
-			&studio.BankName, &studio.BankAccount, &studio.AccountName, &studio.TargetMarginPercent)
+			&studio.BankName, &studio.BankAccount, &studio.AccountName, &studio.TargetMarginPercent, &studio.IssuesInvoices, &studio.QuoteValidDays)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Studio{TargetMarginPercent: DefaultTargetMarginPercent}, nil
+		return Studio{TargetMarginPercent: DefaultTargetMarginPercent, QuoteValidDays: DefaultQuoteValidDays}, nil
 	}
 	if err != nil {
 		return Studio{}, fmt.Errorf("get studio: %w", err)
@@ -103,14 +116,15 @@ func (s *Store) SaveStudio(ctx context.Context, input Studio) (Studio, error) {
 		return Studio{}, err
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO studio_profile (id, name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, updated_at)
-		 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO studio_profile (id, name, phone, line_id, tax_id, address, bank_name, bank_account, account_name, target_margin_percent, issues_invoices, quote_valid_days, updated_at)
+		 VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, phone = EXCLUDED.phone, line_id = EXCLUDED.line_id,
 		   tax_id = EXCLUDED.tax_id, address = EXCLUDED.address, bank_name = EXCLUDED.bank_name,
 		   bank_account = EXCLUDED.bank_account, account_name = EXCLUDED.account_name,
-		   target_margin_percent = EXCLUDED.target_margin_percent, updated_at = EXCLUDED.updated_at`,
+		   target_margin_percent = EXCLUDED.target_margin_percent, issues_invoices = EXCLUDED.issues_invoices,
+		   quote_valid_days = EXCLUDED.quote_valid_days, updated_at = EXCLUDED.updated_at`,
 		studio.Name, studio.Phone, studio.LineID, studio.TaxID, studio.Address,
-		studio.BankName, studio.BankAccount, studio.AccountName, studio.TargetMarginPercent, s.timestamp())
+		studio.BankName, studio.BankAccount, studio.AccountName, studio.TargetMarginPercent, studio.IssuesInvoices, studio.QuoteValidDays, s.timestamp())
 	if err != nil {
 		return Studio{}, fmt.Errorf("save studio: %w", err)
 	}
@@ -120,4 +134,16 @@ func (s *Store) SaveStudio(ctx context.Context, input Studio) (Studio, error) {
 func (s Studio) WithoutBankAccount() Studio {
 	s.BankName, s.BankAccount, s.AccountName = "", "", ""
 	return s
+}
+
+func quoteValidDays(ctx context.Context, tx *Tx) (int, error) {
+	var days int
+	err := tx.QueryRowContext(ctx, `SELECT quote_valid_days FROM studio_profile WHERE id = 1`).Scan(&days)
+	if errors.Is(err, sql.ErrNoRows) {
+		return DefaultQuoteValidDays, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("read quote valid days: %w", err)
+	}
+	return days, nil
 }

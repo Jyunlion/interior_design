@@ -33,6 +33,21 @@ describe('CrewWork', () => {
     expect(section).not.toHaveTextContent(/NT\$|\$/)
   })
 
+  it('marks quote items a change order fully deducts as not needed', () => {
+    const items = [
+      workItem({ key: 'quote:1:0', name: '陽台洗衣機排水', unit: '處' }),
+      workItem({ key: 'quote:1:1', name: '廚房冷熱水出口', unit: '處', quantityMilli: 4000 }),
+      workItem({ key: 'change_order:6:0', name: '陽台洗衣機排水', unit: '處', quantityMilli: -1000, changeOrderNumber: 2, changeOrderTitle: '主浴加淨水' }),
+    ]
+    render(<CrewWork trade="水電" work={{ hasConfirmedQuote: true, items }} />)
+    const section = screen.getByRole('region', { name: '施工項目' })
+    expect(section).toHaveTextContent('1 項要做')
+    const quote = within(section).getByRole('region', { name: '原報價項目' })
+    const [drain, kitchen] = within(quote).getAllByRole('listitem')
+    expect(drain).toHaveTextContent('不用做（變更單 #2）')
+    expect(kitchen).not.toHaveTextContent('不用做')
+  })
+
   it('skips the conflict hint when only the quote has items', () => {
     render(<CrewWork trade="木作" work={{ hasConfirmedQuote: true, items: [workItem({ key: 'quote:1:0', name: '客廳電視櫃' })] }} />)
     const section = screen.getByRole('region', { name: '施工項目' })
@@ -49,5 +64,27 @@ describe('CrewWork', () => {
   it('stays hidden before the client confirms a quote', () => {
     const { container } = render(<CrewWork trade="木作" work={{ hasConfirmedQuote: false, items: [] }} />)
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('marks done and unfinished items after the crew reports completion', () => {
+    const items = [
+      workItem({ key: 'quote:1:0', name: '浴室給排水管更新' }),
+      workItem({ key: 'quote:1:1', name: '廚房冷熱水出口', unit: '處', quantityMilli: 4000 }),
+      workItem({ key: 'quote:1:2', name: '陽台插座', unit: '組' }),
+    ]
+    render(<CrewWork trade="水電" work={{ hasConfirmedQuote: true, items }} done={{ unfinishedKeys: ['quote:1:2'] }} />)
+    const section = screen.getByRole('region', { name: '施工項目' })
+    expect(section).toHaveTextContent('2 項完成・1 項還沒完成')
+    expect(section).not.toHaveTextContent('項要做')
+    const [pipes, kitchen, socket] = within(section).getAllByRole('listitem')
+    expect(within(pipes).getByLabelText('已完成')).toBeInTheDocument()
+    expect(within(kitchen).getByLabelText('已完成')).toBeInTheDocument()
+    expect(within(socket).queryByLabelText('已完成')).toBeNull()
+    expect(within(socket).getByText('還沒完成')).toBeInTheDocument()
+  })
+
+  it('says everything is done when no item was left unfinished', () => {
+    render(<CrewWork trade="木作" work={{ hasConfirmedQuote: true, items: [workItem({ key: 'quote:1:0', name: '客廳電視櫃' })] }} done={{ unfinishedKeys: [] }} />)
+    expect(screen.getByRole('region', { name: '施工項目' })).toHaveTextContent('1 項都完成')
   })
 })

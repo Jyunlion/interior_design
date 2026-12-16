@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, CreateQuoteInput, Quote, QuoteSource } from '../../api/types.ts'
+import type { Case, CreateQuoteInput, Measurement, Quote, QuoteSource } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
+import { formatTenths, totalPingTenths } from '../../lib/measurements.ts'
 import { openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { quotePath } from '../../lib/quoteLinks.ts'
 
 function QuotesTab({ caseData }: { caseData: Case }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
   const [error, setError] = useState('')
+  const [spaces, setSpaces] = useState<Measurement[] | null>(null)
   const navigate = useNavigate()
   const findOpen = useLinkOpens(caseData.id)
 
@@ -20,6 +23,10 @@ function QuotesTab({ caseData }: { caseData: Case }) {
       .listQuotes(caseData.id)
       .then(setQuotes)
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .listMeasurements(caseData.id)
+      .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
+      .catch(() => setSpaces([]))
   }, [caseData.id])
 
   const open = quotes?.find((quote) => quote.status !== 'confirmed')
@@ -28,7 +35,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   async function handleCreate(copy?: CreateQuoteInput) {
     try {
       const quote = await api.createQuote(caseData.id, copy)
-      navigate(`/quotes/${quote.id}`)
+      navigate(quotePath(quote.id, caseData.id))
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -37,6 +44,17 @@ function QuotesTab({ caseData }: { caseData: Case }) {
   return (
     <section className="stack">
       <ErrorText message={error} />
+      <Link className="group__link measure-link" to={`/cases/${caseData.id}/measurements`}>
+        <span className="group__main">
+          <span className="group__title">丈量尺寸</span>
+          <span className="muted">
+            {spaces && spaces.length > 0
+              ? `${spaces.length} 個空間・地坪合計 ${formatTenths(totalPingTenths(spaces))} 坪，報價可帶入數量`
+              : '記下各空間長寬高，自動算坪數、周長，報價一鍵帶入'}
+          </span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
       {quotes?.length === 0 && (
         <>
           <p className="empty">還沒有報價。從項目庫挑項目，或複製類似的舊案報價再改數量，幾分鐘就能做好第一版。</p>
@@ -47,10 +65,11 @@ function QuotesTab({ caseData }: { caseData: Case }) {
         <ul className="group">
           {quotes.map((quote) => (
             <li key={quote.id}>
-              <Link className="group__link" to={`/quotes/${quote.id}`}>
+              <Link className="group__link" to={quotePath(quote.id, caseData.id)}>
                 <span className="group__main">
                   <span className="group__title">
                     第 {quote.version} 版 <StatusBadge status={quote.status} />
+                    {quote.expired && <span className="badge badge--overdue">已過期</span>}
                   </span>
                   {quote.status === 'sent' && <span className="muted">{openedLabel(findOpen('quote', quote.id))}</span>}
                   {quote.confirmedBy && (
@@ -68,7 +87,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
       {quotes && (
         <ActionBar>
           {open ? (
-            <Link className="button button--primary" to={`/quotes/${open.id}`}>
+            <Link className="button button--primary" to={quotePath(open.id, caseData.id)}>
               {open.status === 'draft' ? `繼續編輯第 ${open.version} 版報價` : `查看第 ${open.version} 版報價`}
             </Link>
           ) : (

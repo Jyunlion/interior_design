@@ -1,4 +1,5 @@
 import type { SearchHit, SearchKind } from '../api/types.ts'
+import { quotePath } from './quoteLinks.ts'
 
 export const searchKindLabels: Record<SearchKind, string> = {
   case: '案件',
@@ -13,6 +14,10 @@ export const searchKindLabels: Record<SearchKind, string> = {
   quote_item: '報價項目',
   selection: '選材',
   expense: '支出',
+  deposit: '押金',
+  crew_request: '師傅叫料',
+  appointment: '業主到場行程',
+  measurement: '丈量尺寸',
 }
 
 const quoteStatusLabels: Record<string, string> = {
@@ -27,12 +32,36 @@ const selectionStatusLabels: Record<string, string> = {
   declined: '業主沒選',
 }
 
+const crewRequestStatusLabels: Record<string, string> = {
+  open: '待處理',
+  handled: '已處理',
+}
+
+const appointmentReplyLabels: Record<string, string> = {
+  ok: '業主可以到',
+  reschedule: '業主想改時間',
+}
+
+const depositStatusLabels: Record<string, string> = {
+  held: '未退',
+  refunded: '已退回',
+}
+
 export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
   if (kind === 'quote_item') {
     return [`報價第 ${hit.version} 版`, quoteStatusLabels[hit.status] ?? hit.status].join('・')
   }
   if (kind === 'selection') {
     return selectionStatusLabels[hit.status] ?? hit.status
+  }
+  if (kind === 'crew_request') {
+    return crewRequestStatusLabels[hit.status] ?? hit.status
+  }
+  if (kind === 'appointment') {
+    return appointmentReplyLabels[hit.status] ?? hit.status
+  }
+  if (kind === 'deposit') {
+    return depositStatusLabels[hit.status] ?? hit.status
   }
   return ''
 }
@@ -57,11 +86,19 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
     case 'crew':
       return `/crews/${hit.id}`
     case 'quote_item':
-      return `/quotes/${hit.parentId}`
+      return quotePath(hit.parentId, hit.caseId)
     case 'selection':
       return `/cases/${hit.caseId}?tab=selections`
     case 'expense':
       return `/cases/${hit.caseId}?tab=expenses`
+    case 'deposit':
+      return `/cases/${hit.caseId}?tab=deposits`
+    case 'crew_request':
+      return `/cases/${hit.caseId}?tab=logs`
+    case 'appointment':
+      return `/cases/${hit.caseId}?tab=schedule`
+    case 'measurement':
+      return `/cases/${hit.caseId}/measurements`
   }
 }
 

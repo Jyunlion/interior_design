@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetTargetMargin } from '../lib/targetMargin.ts'
@@ -58,6 +58,58 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByText(/還沒儲存的變更單/)).toBeTruthy()
   })
 
+  it('previews which billing period the draft total lands in', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/change-order-billing-preview')) {
+        return respond({ billing: { merged: false, periods: [{ number: 2, name: '第 2 期' }] } })
+      }
+      return respond(url.endsWith('/client-requests') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '12000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+
+    expect(await screen.findByText('同意後這筆追加會併入第 2 期請款')).toBeTruthy()
+    const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
+    expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=12000')
+    expect(previewUrl).not.toContain('changeOrderId')
+  })
+
+  it('previews the billing period on a draft converted from a client request once a price is entered', async () => {
+    const converted = { ...saved, title: '主臥加一組插座', reason: '業主從進度連結提出：主臥想加插座' }
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/change-order-billing-preview')) {
+        return respond({ billing: { merged: false, periods: [{ number: 3, name: '第 3 期' }] } })
+      }
+      if (url.endsWith('/client-requests') || url.endsWith('/measurements') || url.endsWith('/link-opens')) {
+        return respond([])
+      }
+      return respond(url.includes('/change-orders/') ? converted : { id: 7, name: '王宅', clientName: '' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await screen.findByDisplayValue('主臥加一組插座')
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/change-order-billing-preview'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '插座' } })
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '1500' } })
+
+    expect(await screen.findByText('同意後這筆追加會併入第 3 期請款')).toBeInTheDocument()
+    const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
+    expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=1500')
+    expect(previewUrl).toContain('changeOrderId=9')
+  })
+
   it('clears the draft once the change order is created', async () => {
     vi.stubGlobal(
       'fetch',
@@ -109,6 +161,86 @@ describe('ChangeOrderPage new order draft', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await screen.findByText('已儲存')
     expect(bodies[0]).toMatchObject({ title: '追加壁磚', extraDays: 7, replyDays: 3 })
+  })
+
+  it('blocks saving while an item has no price and points to it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).endsWith('/client-requests') ? [] : { id: 7, name: '王宅', clientName: '' })),
+    )
+    const item = { key: 'x', trade: '保護', name: '地面保護工程', unit: '坪', quantity: '20', unitPrice: '', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '追加保護', reason: '', drafts: [item], photoIds: [], extraDays: '', savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    expect(screen.getByRole('button', { name: /還有 1 項未填單價/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('還有 1 項未填單價：第 1 項「地面保護工程」。填好單價才能儲存或送出。')).toBeInTheDocument()
+    expect(screen.getByLabelText('單價（元）')).toHaveFocus()
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  })
+
+  it('drops an untouched blank row on save and opens an unnamed priced row at its name', async () => {
+    const bodies: { items: unknown[] }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)) as { items: unknown[] })
+          return respond(saved, 201)
+        }
+        return respond(String(input).endsWith('/client-requests') ? [] : String(input).includes('/change-orders/') ? saved : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    const blank = { key: 'a', trade: '', name: '', unit: '式', quantity: '1', unitPrice: '', brandModel: '', note: '', deduction: false }
+    const pipe = { ...blank, key: 'b', trade: '水電', name: '給水管', unitPrice: '12000' }
+    const nameless = { ...blank, key: 'c', unitPrice: '800' }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '', drafts: [blank, pipe, nameless], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    expect(document.querySelectorAll('.item-row__summary[aria-expanded="true"]')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: /給水管/ }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('第 3 項缺名稱')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /第 3 項（未命名）/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('項目名稱')).toHaveFocus()
+    expect(bodies).toEqual([])
+
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '止水閥' } })
+    expect(screen.queryByText('請填項目名稱；不需要這一項，按「⋯」刪除')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText('已儲存')
+    expect(bodies[0].items).toEqual([expect.objectContaining({ name: '給水管' }), expect.objectContaining({ name: '止水閥' })])
+  })
+
+  it('fills a deduction item from the site measurements and keeps it a deduction', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return respond(saved, 201)
+        }
+        if (url.endsWith('/measurements')) {
+          return respond([{ name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 0, note: '' }])
+        }
+        if (url.endsWith('/client-requests')) {
+          return respond([])
+        }
+        return respond(url.includes('/change-orders/') ? saved : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    const item = { key: 'x', trade: '木作', name: '取消客廳地板', unit: '坪', quantity: '1', unitPrice: '3000', brandModel: '', note: '', deduction: true }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '取消地板', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: /取消客廳地板/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '帶入丈量' }))
+    const picker = within(screen.getByRole('group', { name: '帶入丈量' }))
+    fireEvent.click(picker.getByRole('button', { name: '地坪 6.4 坪' }))
+    expect(screen.getByLabelText('數量')).toHaveValue('6.4')
+    expect(screen.getByRole('button', { name: '減項' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText('已儲存')
+    expect(bodies[0]).toMatchObject({ items: [expect.objectContaining({ unit: '坪', quantityMilli: -6400 })] })
   })
 
   it('shows the estimated margin of the restored items', () => {
@@ -181,7 +313,7 @@ describe('ChangeOrderPage new order draft', () => {
   })
 
   it('keeps the LINE share in the bottom bar and asks before withdrawing a sent change order', async () => {
-    const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token' }
+    const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token', billing: { merged: false, periods: [{ number: 2, name: '木作進場' }] } }
     const posts: string[] = []
     vi.stubGlobal(
       'fetch',
@@ -206,6 +338,7 @@ describe('ChangeOrderPage new order draft', () => {
     )
     const card = await screen.findByRole('region', { name: '業主連結' })
     await waitFor(() => expect(card).toHaveTextContent('業主還沒開啟連結'))
+    expect(screen.getByText('同意後這筆追加會併入第 2 期（木作進場）請款')).toBeInTheDocument()
     const lineLinks = screen.getAllByRole('link', { name: '傳到 LINE' })
     expect(lineLinks[lineLinks.length - 1].closest('.action-bar')).not.toBeNull()
     const withdraw = screen.getByRole('button', { name: '撤回修改' })
@@ -214,5 +347,211 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByRole('alertdialog')).toHaveTextContent('變更單回到草稿可以修改，改好再按「送給業主簽認」')
     fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
     await waitFor(() => expect(posts).toEqual(['/api/change-orders/9/withdraw']))
+  })
+
+  it('reminds the client on LINE once the reply-by date has passed and shows the reminder count', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const overdue = { ...saved, status: 'sent', total: -3000, shareToken: 'co-token', replyBy: '2026-12-12', extraDays: 2, lastRemindedAt: '2026-12-13T02:00:00Z', remindCount: 1 }
+    const posts: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          return respond({ ...overdue, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 2 })
+        }
+        if (url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+          return respond([])
+        }
+        return respond(url.includes('/change-orders/') ? overdue : { id: 7, name: '信義區', clientName: '王太太' })
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/change-orders/9']}>
+          <Routes>
+            <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      const box = await screen.findByRole('region', { name: '變更單回覆提醒' })
+      expect(within(box).getByText('上次提醒 12/13・共 1 次')).toBeTruthy()
+      const remind = within(box).getByRole('link', { name: 'LINE 提醒業主' })
+      await waitFor(() => expect(decodeURIComponent(remind.getAttribute('href') ?? '')).toContain('王太太您好'))
+      const text = decodeURIComponent(remind.getAttribute('href') ?? '')
+      expect(text).toContain('變更單「#1 更換給水管」回覆期限是 12/12（六）')
+      expect(text).toContain('減少 NT$ 3,000，完工日會延後 2 天')
+      expect(text).toContain('/s/co-token')
+      fireEvent.click(remind)
+      expect(await within(box).findByText('上次提醒 12/15・共 2 次')).toBeTruthy()
+      expect(posts).toEqual(['/api/change-orders/9/reminded'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('offers no reminder before the reply-by date', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const waiting = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token', replyBy: '2026-12-15' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+          return respond([])
+        }
+        return respond(url.includes('/change-orders/') ? waiting : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/change-orders/9']}>
+          <Routes>
+            <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      expect(await screen.findByText('請業主於 12/15（二）前回覆')).toBeTruthy()
+      expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the share link after sending a new change order even when the reload of the created draft answers late', async () => {
+    const sent = { ...saved, status: 'sent', total: 12000, shareToken: 'co-token' }
+    let answerReload: (() => void) | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          return url.endsWith('/send') ? respond(sent) : respond(saved, 201)
+        }
+        if (url.endsWith('/change-orders/9')) {
+          return new Promise<Response>((resolve) => {
+            answerReload = () => resolve(new Response(JSON.stringify(saved), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+          })
+        }
+        if (url.endsWith('/studio')) {
+          return respond({ error: 'down' }, 500)
+        }
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '12000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+
+    await act(async () => answerReload?.())
+    expect(screen.getByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '送給業主簽認' })).not.toBeInTheDocument()
+  })
+  it('keeps an existing change order out of reach until it has loaded so typing is not overwritten and saving cannot replace its items', async () => {
+    const existing = { ...saved, total: 12000, items: [{ trade: '水電', name: '給水管', unit: '式', quantity: 1, unitPrice: 12000, amount: 12000, brandModel: '', note: '', deduction: false }] }
+    let answerOrder: (() => void) | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/change-orders/9')) {
+          return new Promise<Response>((resolve) => {
+            answerOrder = () => resolve(new Response(JSON.stringify(existing), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+          })
+        }
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('載入中…')).toBeInTheDocument()
+    expect(screen.queryByLabelText('標題')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '儲存' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '送給業主簽認' })).not.toBeInTheDocument()
+
+    await act(async () => answerOrder?.())
+    expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('標題')).toHaveValue('更換給水管')
+    expect(screen.getByRole('button', { name: '儲存' })).toBeInTheDocument()
+  })
+})
+
+describe('ChangeOrderPage default unit reminder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    forgetTargetMargin()
+  })
+
+  const libraryItem = { id: 1, trade: '水電', name: '插座新增', unit: '處', unitPrice: 1500, brandModel: '', unitCost: 0, useCount: 3 }
+
+  function stubServer() {
+    const calls: { method: string; url: string; body?: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ method, url, body })
+        if (method === 'POST') {
+          return url.endsWith('/send') ? respond({ ...saved, status: 'sent', shareToken: 'co-token' }) : respond({ ...saved, items: body.items }, 201)
+        }
+        if (url.startsWith('/api/catalog')) {
+          return respond([libraryItem])
+        }
+        if (url.endsWith('/change-orders/9')) {
+          return respond(saved)
+        }
+        if (url.endsWith('/studio')) {
+          return respond({ error: 'down' }, 500)
+        }
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    return calls
+  }
+
+  function seedDraft() {
+    const item = { key: 'x', trade: '水電', name: '插座新增', unit: '式', quantity: '4', unitPrice: '12000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '增加插座', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+  }
+
+  it('reminds before sending and applies the library unit on request', async () => {
+    const calls = stubServer()
+    seedDraft()
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('1 項還是預設單位「式」')
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
+
+    fireEvent.click(within(alert).getByRole('button', { name: '插座新增 套用項目庫' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    const created = calls.find((call) => call.method === 'POST' && call.url.endsWith('/change-orders'))
+    expect((created?.body as { items: unknown[] } | undefined)?.items[0]).toEqual(expect.objectContaining({ unit: '處', unitPrice: 1500 }))
+  })
+
+  it('sends as is on request', async () => {
+    const calls = stubServer()
+    seedDraft()
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    fireEvent.click(await screen.findByRole('button', { name: '照樣送出' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    const created = calls.find((call) => call.method === 'POST' && call.url.endsWith('/change-orders'))
+    expect((created?.body as { items: unknown[] } | undefined)?.items[0]).toEqual(expect.objectContaining({ unit: '式', unitPrice: 12000 }))
   })
 })

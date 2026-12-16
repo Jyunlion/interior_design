@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, DepositDue, Payable, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
+import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -11,10 +12,12 @@ import PaidOnField from '../components/PaidOnField.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { grossMargin, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
+import UninvoicedPayments from '../components/UninvoicedPayments.tsx'
+import { caseMarginPath, caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
-import { paymentMethodLabel } from '../lib/payments.ts'
+import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
@@ -174,6 +177,9 @@ function readyCondition(ready: BillingReadyMilestone): string {
   if (ready.triggerKind === 'trade_start') {
     return `「${ready.trade ?? ''}」已進場`
   }
+  if (ready.triggerKind === 'quote_confirmed') {
+    return '業主已確認報價'
+  }
   return ready.triggerKind === 'trade_done' ? `「${ready.trade ?? ''}」全部完工` : '業主已驗收'
 }
 
@@ -208,14 +214,199 @@ function BillingReadySection({ ready }: { ready: BillingReadyMilestone[] }) {
   )
 }
 
+function OverdueSection({ overdue, studio, onReminded }: { overdue: Receivable[]; studio: Studio | null; onReminded: (id: number) => void }) {
+  const total = overdue.reduce((sum, r) => sum + r.amount, 0)
+  return (
+    <section className="stack" aria-label="逾期未付">
+      <h2 className="section-title">
+        逾期未付 <span className="muted">共 {formatMoney(total)}，逾期越久越上面</span>
+      </h2>
+      <ul className="group">
+        {overdue.map((r) => (
+          <li key={r.milestoneId}>
+            <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+              <span className="group__main">
+                <span className="group__title">
+                  {r.caseName}・{r.name}
+                </span>
+                <span className="text-danger">{overdueDaysText(r)}</span>
+                {(r.paidAmount ?? 0) > 0 && (
+                  <span className="text-warning">
+                    已收 {formatMoney(r.paidAmount ?? 0)}，尚差 {formatMoney(r.amount)}
+                  </span>
+                )}
+                {!r.transferReported && <span className="muted">{remindedText(r)}</span>}
+              </span>
+              <Money amount={r.amount} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+            <div className="overdue-nudge">
+              {r.transferReported ? (
+                <span className="badge badge--warning">業主已回報匯款，待確認</span>
+              ) : (
+                <a
+                  className="button button--line button--small"
+                  href={lineShareUrl(overdueNudgeMessage(r, studio))}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => onReminded(r.milestoneId)}
+                >
+                  {(r.remindCount ?? 0) > 0 ? '再傳催款訊息' : '傳催款訊息'}
+                </a>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function DepositsDueSection({ total, deposits }: { total: number; deposits: DepositDue[] }) {
+  return (
+    <section className="stack" aria-label="押金待退">
+      <h2 className="section-title">
+        押金待退 <Money amount={total} /> <span className="muted">管委會、房東押金，完工後記得拿回來</span>
+      </h2>
+      <ul className="group">
+        {deposits.map((d) => (
+          <li key={d.depositId}>
+            <Link className="group__link" to={`/cases/${d.caseId}?tab=deposits`}>
+              <span className="group__main">
+                <span className="group__title">
+                  {d.caseName}・{d.payee}
+                  {d.overdue && (
+                    <>
+                      {' '}
+                      <span className="badge badge--overdue">到期未退</span>
+                    </>
+                  )}
+                </span>
+                <span className="muted">
+                  {formatPlanDay(d.paidOn)} 付{d.expectedRefundOn ? `，預計 ${formatPlanDay(d.expectedRefundOn)} 退` : '，未填預計退還日'}
+                </span>
+              </span>
+              <Money amount={d.amount} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function DuePayableRow({ payable, today, onPaid }: { payable: Payable; today: string; onPaid: (paidOn: string) => Promise<void> }) {
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [paidOn, setPaidOn] = useState(today)
+  return (
+    <li>
+      <Link className="group__link" to={`/cases/${payable.caseId}?tab=expenses`}>
+        <span className="group__main">
+          <span className="group__title">{[payable.payee, payable.caseName, payable.trade].filter(Boolean).join('・')}</span>
+          <span className={payable.dueOn === today ? 'text-warning' : 'text-danger'}>{duePayableText(payable, today)}</span>
+        </span>
+        <Money amount={payable.amount} />
+        <span className="chevron" aria-hidden="true">
+          ›
+        </span>
+      </Link>
+      {confirming ? (
+        <div className="stack due-payable__confirm">
+          <p>
+            確定已付給{payable.payee} <Money amount={payable.amount} />？
+          </p>
+          <PaidOnField value={paidOn} onChange={setPaidOn} />
+          <div className="button-row button-row--split">
+            <button type="button" className="button button--secondary" onClick={() => setConfirming(false)}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={busy || !validPaidOn(paidOn)}
+              onClick={async () => {
+                setBusy(true)
+                await onPaid(paidOn)
+                setBusy(false)
+                setConfirming(false)
+              }}
+            >
+              確定已付
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="overdue-nudge">
+          <button
+            type="button"
+            className="button button--secondary button--small"
+            onClick={() => {
+              setPaidOn(todayInTaipei())
+              setConfirming(true)
+            }}
+          >
+            標記已付
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function DuePayablesSection({ due, today, onPaid }: { due: Payable[]; today: string; onPaid: (payable: Payable, paidOn: string) => Promise<void> }) {
+  return (
+    <section className="stack" aria-label="該付款了">
+      <h3 className="section-title">
+        該付款了 <span className="muted">已到付款日，共 {formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}</span>
+      </h3>
+      <ul className="group">
+        {due.map((p) => (
+          <DuePayableRow key={p.expenseId} payable={p} today={today} onPaid={(paidOn) => onPaid(p, paidOn)} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function jumpToUninvoiced() {
+  document.getElementById('uninvoiced')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function UninvoicedJump({ count }: { count: number }) {
+  return (
+    <div className="notice notice--warning notice--action" role="status">
+      <span>{count} 筆收款還沒開發票</span>
+      <button type="button" className="button button--quiet button--small" onClick={jumpToUninvoiced}>
+        去填號碼
+      </button>
+    </div>
+  )
+}
+
 function ReceivablesPage() {
   const [overview, setOverview] = useState<ReceivablesOverview | null>(null)
   const [cases, setCases] = useState<Case[]>([])
   const [error, setError] = useState('')
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
+  const [studio, setStudio] = useState<Studio | null>(null)
+  const [uninvoicedCount, setUninvoicedCount] = useState(0)
+  const uninvoicedFilled = useCallback(() => setUninvoicedCount((count) => Math.max(0, count - 1)), [])
 
   useEffect(() => {
+    api
+      .getStudio()
+      .then((loaded) => {
+        rememberIssuesInvoices(loaded.issuesInvoices)
+        setStudio(loaded)
+      })
+      .catch(() => setStudio(null))
     api
       .listCases(false)
       .then(setCases)
@@ -235,11 +426,31 @@ function ReceivablesPage() {
 
   useEffect(load, [load])
 
-  async function markPaid(dues: PayeeDues, paidOn: string) {
+  const { hash } = useLocation()
+  const loaded = overview !== null
+  useEffect(() => {
+    if (loaded && hash === '#payables') {
+      document.getElementById('payables')?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [loaded, hash])
+  const today = todayInTaipei()
+  const due = duePayables(overview?.payables ?? [], today)
+
+  async function recordReminder(id: number) {
     try {
-      await api.markExpensesPaid({ ids: dues.items.map((item) => item.expenseId), paidOn })
+      await api.recordPaymentReminder(id)
       setError('')
-      setJustPaid(paidBatchOf(dues.items, paidOn))
+      load()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function markPaid(items: Payable[], paidOn: string) {
+    try {
+      await api.markExpensesPaid({ ids: items.map((item) => item.expenseId), paidOn })
+      setError('')
+      setJustPaid(paidBatchOf(items, paidOn))
       load()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -252,7 +463,11 @@ function ReceivablesPage() {
       <ErrorText message={error} />
       {overview && (
         <>
+          {studio?.issuesInvoices && uninvoicedCount > 0 && <UninvoicedJump count={uninvoicedCount} />}
           <Figures overview={overview} />
+          {overduePayments(overview.receivables).length > 0 && (
+            <OverdueSection overdue={overduePayments(overview.receivables)} studio={studio} onReminded={recordReminder} />
+          )}
           <ul className="group" aria-label="現金流預估">
             <li>
               <Link className="group__link" to="/money/cash-flow">
@@ -308,6 +523,7 @@ function ReceivablesPage() {
               </ul>
             </section>
           )}
+          {(overview.deposits ?? []).length > 0 && <DepositsDueSection total={overview.depositsOutstanding ?? 0} deposits={overview.deposits ?? []} />}
           {(overview.unbilledAdvances ?? []).length > 0 && (
             <section className="stack" aria-label="代墊款還沒請">
               <h2 className="section-title">
@@ -380,10 +596,11 @@ function ReceivablesPage() {
             </section>
           )}
           {overview.payables.length > 0 && (
-            <section className="stack" aria-label="應付款">
+            <section className="stack" aria-label="應付款" id="payables">
               <h2 className="section-title">
                 應付款 <span className="muted">依對象合計，可傳對帳明細</span>
               </h2>
+              {due.length > 0 && <DuePayablesSection due={due} today={today} onPaid={(payable, paidOn) => markPaid([payable], paidOn)} />}
               {payablesByPayee(overview.payables).map((dues) => (
                 <div key={dues.payee} className="card stack">
                   <div className="row">
@@ -406,7 +623,7 @@ function ReceivablesPage() {
                       </li>
                     ))}
                   </ul>
-                  <PayeeActions dues={dues} onPaid={(paidOn) => markPaid(dues, paidOn)} />
+                  <PayeeActions dues={dues} onPaid={(paidOn) => markPaid(dues.items, paidOn)} />
                 </div>
               ))}
             </section>
@@ -422,32 +639,23 @@ function ReceivablesPage() {
           {overview.margins.length > 0 && (
             <section className="stack" aria-label="各案毛利">
               <h2 className="section-title">
-                各案毛利 <span className="muted">合約扣掉已記的支出</span>
+                各案毛利 <span className="muted">驗收前看預估，驗收後看實際</span>
               </h2>
               <ul className="group">
-                {overview.margins.map((m) => {
-                  const margin = grossMargin(m.contractTotal, m.expenseTotal)
-                  return (
-                    <li key={m.caseId}>
-                      <Link className="group__link" to={`/cases/${m.caseId}?tab=expenses`}>
-                        <span className="group__main">
-                          <span className="group__title">{m.caseName}</span>
-                          <span className="muted">
-                            支出 <Money amount={m.expenseTotal} />
-                            {margin.percent !== null && `，毛利率 ${margin.percent}%`}
-                          </span>
-                        </span>
-                        <Money amount={margin.amount} />
-                        <span className="chevron" aria-hidden="true">
-                          ›
-                        </span>
-                      </Link>
-                    </li>
-                  )
-                })}
+                {overview.margins.map((m) => (
+                  <li key={m.caseId}>
+                    <Link className="group__link" to={caseMarginPath(m.caseId, m.completed)}>
+                      <CaseMarginSummary caseName={m.caseName} expenseTotal={m.expenseTotal} margins={caseMargins(m.contractTotal, m.estimatedCost, m.expenseTotal, m.completed)} />
+                      <span className="chevron" aria-hidden="true">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </section>
           )}
+          {studio?.issuesInvoices && <UninvoicedPayments onAllCount={setUninvoicedCount} onFilled={uninvoicedFilled} />}
           <section className="stack" aria-label="本月已收">
             <h2 className="section-title">{monthLabel(overview.month)}已收</h2>
             {(overview.collectedByMethod ?? []).length > 0 && (
@@ -492,6 +700,43 @@ function ReceivablesPage() {
       )}
       <AppNav />
     </main>
+  )
+}
+
+function estimateText(margins: CaseMargins): string {
+  return margins.estimate ? withPercent('預估毛利', margins.estimate) : `預估毛利：${missingEstimateLabel}`
+}
+
+function CaseMarginSummary({ caseName, expenseTotal, margins }: { caseName: string; expenseTotal: number; margins: CaseMargins }) {
+  const { estimate, current, completed } = margins
+  const headline = completed ? current : estimate
+  return (
+    <>
+      <span className="group__main">
+        <span className="group__title">{caseName}</span>
+        <span className="muted">{completed ? withPercent(currentMarginLabel(true), current) : estimateText(margins)}</span>
+        <span className={completed ? 'muted' : 'muted margin-current--pending'}>
+          {completed ? (
+            <>
+              {estimateText(margins)}
+              {estimate && (
+                <>
+                  {' '}
+                  <Money amount={estimate.amount} />
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {withPercent(currentMarginLabel(false), current)} <Money amount={current.amount} />
+            </>
+          )}
+          ，已記支出 <Money amount={expenseTotal} />
+        </span>
+        {completed && <span className="margin-variance-link">看各工種預估成本對照</span>}
+      </span>
+      {headline && <Money amount={headline.amount} />}
+    </>
   )
 }
 

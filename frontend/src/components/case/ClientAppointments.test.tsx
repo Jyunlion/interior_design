@@ -1,0 +1,108 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Appointment, Case } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { addDays } from '../../lib/schedule.ts'
+import ClientAppointments from './ClientAppointments.tsx'
+
+const caseData = { id: 3, name: '王宅', clientName: '王小姐', address: '台北市信義路 1 號' } as Case
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function stubApi(initial: Appointment[], initialToken: string) {
+  let appointments = initial
+  let token = initialToken
+  const requests: { method: string; url: string; body?: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? 'GET'
+      const url = String(input)
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined
+      requests.push({ method, url, body })
+      if (method === 'POST' && url.endsWith('/appointments')) {
+        const created = { ...body, id: 9, caseId: 3, caseName: '王宅', createdAt: '' }
+        appointments = [...appointments, created]
+        return Promise.resolve(jsonResponse(created, 201))
+      }
+      if (method === 'POST' && url.endsWith('/reschedule/accept')) {
+        appointments = appointments.map((a) => (a.reply ? { ...a, startsOn: a.reply.startsOn, reply: null } : a))
+        return Promise.resolve(jsonResponse(appointments[0]))
+      }
+      if (method === 'POST' && url.endsWith('/progress-link')) {
+        token = 'tok123'
+        return Promise.resolve(jsonResponse({ token }))
+      }
+      return Promise.resolve(jsonResponse({ appointments, progressToken: token }))
+    }),
+  )
+  return requests
+}
+
+describe('ClientAppointments', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('adds an appointment with a quick-pick title and creates the progress link before the LINE reminder', async () => {
+    const today = todayInTaipei()
+    const past = { id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, -3), startsAt: '', title: '丈量', place: '', note: '', reply: null }
+    const requests = stubApi([past], '')
+    render(<ClientAppointments caseData={caseData} />)
+
+    const section = await screen.findByRole('region', { name: '業主到場' })
+    expect(await within(section).findByRole('button', { name: '顯示已過的行程（1）' })).toBeTruthy()
+    expect(within(section).queryByText('丈量')).toBeNull()
+
+    fireEvent.click(within(section).getByRole('button', { name: '＋ 新增' }))
+    fireEvent.click(within(section).getByRole('button', { name: '選材' }))
+    fireEvent.click(within(section).getByRole('button', { name: '明天' }))
+    fireEvent.change(within(section).getByLabelText('時間（選填）'), { target: { value: '14:00' } })
+    fireEvent.change(within(section).getByLabelText('地點（選填，不填就是案場）'), { target: { value: '冠軍建材' } })
+    fireEvent.click(within(section).getByRole('button', { name: '加入行程' }))
+
+    expect(await within(section).findByText('地點：冠軍建材')).toBeTruthy()
+    expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ startsOn: addDays(today, 1), startsAt: '14:00', title: '選材', place: '冠軍建材', note: '' })
+
+    fireEvent.click(within(section).getByRole('button', { name: '產生進度連結再提醒' }))
+    const line = await within(section).findByRole('link', { name: '傳 LINE 提醒' })
+    const text = decodeURIComponent(line.getAttribute('href')?.split('text=')[1] ?? '')
+    expect(text).toContain('王小姐您好，提醒您「王宅」有一個需要您親自到場的行程：')
+    expect(text).toContain('事項：選材')
+    expect(text).toContain('地點：冠軍建材')
+    expect(text).toContain('/s/tok123')
+    expect(text).toContain('請在連結裡按「可以到」或「想改時間」')
+    expect(within(section).getByText('業主還沒回覆')).toBeTruthy()
+
+    fireEvent.click(within(section).getByRole('button', { name: '顯示已過的行程（1）' }))
+    expect(within(section).getAllByText('業主還沒回覆')).toHaveLength(1)
+  })
+
+  it('shows client replies and moves the appointment to the requested date in one tap', async () => {
+    const today = todayInTaipei()
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', startsAt: '09:30', place: '', note: '' }
+    const requested = addDays(today, 6)
+    const requests = stubApi(
+      [
+        { ...base, id: 1, startsOn: addDays(today, 2), title: '丈量', reply: { status: 'ok', by: '王太太', at: '', startsOn: '', startsAt: '', message: '' } },
+        { ...base, id: 2, startsOn: addDays(today, 3), title: '選材', reply: { status: 'reschedule', by: '王太太', at: '', startsOn: requested, startsAt: '', message: '那天要上班' } },
+      ],
+      'tok',
+    )
+    render(<ClientAppointments caseData={caseData} />)
+    const section = await screen.findByRole('region', { name: '業主到場' })
+    expect(await within(section).findByText(/業主 王太太 已回覆可以到/)).toBeTruthy()
+    expect(within(section).getByText(/業主 王太太 已請求改到/)).toBeTruthy()
+    expect(within(section).getByText('「那天要上班」')).toBeTruthy()
+    expect(within(section).getAllByRole('button', { name: '改成這個時間' })).toHaveLength(1)
+    expect(within(section).getByText('業主可以到')).toBeTruthy()
+    expect(within(section).getByText('業主想改時間')).toBeTruthy()
+    const okLine = within(section).getAllByRole('link', { name: '傳 LINE 提醒' })[0]
+    expect(decodeURIComponent(okLine.getAttribute('href') ?? '')).not.toContain('可以到')
+
+    fireEvent.click(within(section).getByRole('button', { name: '改成這個時間' }))
+    await vi.waitFor(() => expect(within(section).queryByText(/已請求改到/)).toBeNull())
+    expect(within(section).getByText('業主還沒回覆')).toBeTruthy()
+    expect(requests.some((r) => r.method === 'POST' && r.url.endsWith('/appointments/2/reschedule/accept'))).toBe(true)
+  })
+})

@@ -28,6 +28,7 @@ import {
   pastDayRange,
   rescheduleConflictNotice,
   telHref,
+  unlistedCrews,
 } from './crews.ts'
 
 const crews: Crew[] = [
@@ -36,7 +37,7 @@ const crews: Crew[] = [
   { name: '阿明', trade: '冷氣', phone: '0912-000-111', lastSeen: '2026-10-01' },
 ]
 
-const blank: CrewAssignmentInput = { trade: '', crewName: '', crewPhone: '', startsOn: '2026-12-20', endsOn: '', note: '' }
+const blank: CrewAssignmentInput = { trade: '', crewName: '', crewPhone: '', startsOn: '2026-12-20', endsOn: '', note: '', agreedPay: null, sundayWork: false }
 
 describe('crews', () => {
   it('prefers the crew of the typed trade', () => {
@@ -59,7 +60,7 @@ describe('crews', () => {
   })
 
   it('finds the same crew booked on overlapping days', () => {
-    const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null }
+    const base = { trade: '水電', crewPhone: '', note: '', caseId: 2, caseAddress: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, agreedPay: null, sundayWork: false, claimedPay: 0 }
     const booked: CrewAssignment[] = [
       { ...base, id: 1, caseName: '林辦公室', crewName: '阿明', startsOn: '2026-12-11', endsOn: '2026-12-13' },
       { ...base, id: 2, caseName: '王宅', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-14' },
@@ -137,6 +138,20 @@ describe('crew directory links', () => {
     expect(missingFromDirectory(directory, { crewName: '', crewPhone: '0912-000-000' })).toBe(false)
     expect(missingFromDirectory([], { crewName: '阿明', crewPhone: '' })).toBe(true)
     expect(missingFromDirectory(directory, { crewName: '木作小林', crewPhone: '' })).toBe(false)
+  })
+
+  it('lists each unlisted scheduled crew once, merging trades and phone, minus dismissed names', () => {
+    const scheduled = [
+      { crewName: '阿忠', crewPhone: '', trade: '水電' },
+      { crewName: ' 阿忠 ', crewPhone: '0912-345-678', trade: '冷氣' },
+      { crewName: '阿忠', crewPhone: '0900-000-000', trade: '水電' },
+      { crewName: '木作小林', crewPhone: '', trade: '木作' },
+      { crewName: '', crewPhone: '', trade: '油漆' },
+      { crewName: '大同建材', crewPhone: '', trade: '玻璃' },
+    ]
+    expect(unlistedCrews(scheduled, directory, ['大同建材'])).toEqual([
+      { name: '阿忠', trades: ['水電', '冷氣'], phone: '0912-345-678', lineId: '', note: '', aliases: [] },
+    ])
   })
 
   it('finds the contact for a payee by exact name or alias', () => {

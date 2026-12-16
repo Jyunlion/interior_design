@@ -1,0 +1,289 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { api, errorMessage } from '../../api/client.ts'
+import type { Appointment, AppointmentInput, Case } from '../../api/types.ts'
+import { appointmentDayLabel, appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText, upcomingAppointments } from '../../lib/appointments.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { addDays } from '../../lib/schedule.ts'
+import { lineShareUrl, shareUrl } from '../../lib/share.ts'
+import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
+import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
+import ErrorText from '../ErrorText.tsx'
+
+type Editing = { id: number | null; input: AppointmentInput }
+
+function emptyInput(today: string): AppointmentInput {
+  return { startsOn: today, startsAt: '', title: '', place: '', note: '' }
+}
+
+function toInput(appointment: Appointment): AppointmentInput {
+  const { startsOn, startsAt, title, place, note } = appointment
+  return { startsOn, startsAt, title, place, note }
+}
+
+function ClientAppointments({ caseData }: { caseData: Case }) {
+  const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [progressToken, setProgressToken] = useState('')
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [showPast, setShowPast] = useState(false)
+  const [error, setError] = useState('')
+  const today = todayInTaipei()
+
+  const load = useCallback(() => {
+    api
+      .listCaseAppointments(caseData.id)
+      .then((result) => {
+        setAppointments(result.appointments)
+        setProgressToken(result.progressToken)
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseData.id])
+
+  useEffect(load, [load])
+
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await action()
+      setError('')
+      load()
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  async function ensureProgressLink() {
+    try {
+      setProgressToken((await api.progressLink(caseData.id)).token)
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function save(input: AppointmentInput) {
+    const id = editing?.id
+    const saved = await run(() => (id ? api.updateAppointment(id, input) : api.createAppointment(caseData.id, input)))
+    if (saved) {
+      setEditing(null)
+    }
+  }
+
+  const upcoming = upcomingAppointments(appointments, today)
+  const past = appointments.filter((appointment) => appointment.startsOn < today).reverse()
+  const link = progressToken ? shareUrl(progressToken) : ''
+
+  return (
+    <section className="appointments stack" aria-label="業主到場">
+      <div className="row">
+        <h2 className="section-title">
+          業主到場{upcoming.length > 0 && <span className="muted"> {upcoming.length} 個行程</span>}
+        </h2>
+        {!editing && (
+          <button type="button" className="button button--quiet button--small" onClick={() => setEditing({ id: null, input: emptyInput(today) })}>
+            ＋ 新增
+          </button>
+        )}
+      </div>
+      <ErrorText message={error} />
+      {editing && editing.id === null && (
+        <AppointmentForm today={today} initial={editing.input} submitLabel="加入行程" onSubmit={save} onCancel={() => setEditing(null)} />
+      )}
+      {upcoming.length === 0 && !editing && <p className="muted">丈量、選材、驗收這些要業主親自到的日子記在這裡，業主的進度連結最上面會看到。</p>}
+      {upcoming.length > 0 && (
+        <ul className="group">
+          {upcoming.map((appointment) =>
+            editing?.id === appointment.id ? (
+              <li key={appointment.id} className="group__item">
+                <AppointmentForm
+                  today={today}
+                  initial={editing.input}
+                  submitLabel="儲存"
+                  replyNotice={appointment.reply !== null}
+                  onSubmit={save}
+                  onCancel={() => setEditing(null)}
+                />
+              </li>
+            ) : (
+              <li key={appointment.id} className="group__item appointment">
+                <AppointmentSummary appointment={appointment} today={today} />
+                <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
+                <div className="appointment__actions">
+                  {link ? (
+                    <a
+                      className="button button--line button--small"
+                      href={lineShareUrl(appointmentMessage(caseData, appointment, link))}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      傳 LINE 提醒
+                    </a>
+                  ) : (
+                    <button type="button" className="button button--line button--small" onClick={ensureProgressLink}>
+                      產生進度連結再提醒
+                    </button>
+                  )}
+                  <button type="button" className="button button--secondary button--small" onClick={() => setEditing({ id: appointment.id, input: toInput(appointment) })}>
+                    修改
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--danger-text button--small"
+                    aria-label={`刪除行程：${appointment.title}`}
+                    onClick={() => run(() => api.deleteAppointment(appointment.id))}
+                  >
+                    刪除
+                  </button>
+                </div>
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+      {past.length > 0 && (
+        <button type="button" className="button button--quiet button--small" onClick={() => setShowPast(!showPast)}>
+          {showPast ? '隱藏已過的行程' : `顯示已過的行程（${past.length}）`}
+        </button>
+      )}
+      {showPast && past.length > 0 && (
+        <ul className="group">
+          {past.map((appointment) => (
+            <li key={appointment.id} className="group__item appointment appointment--past">
+              <AppointmentSummary appointment={appointment} today={today} />
+              <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
+              <div className="appointment__actions">
+                <button
+                  type="button"
+                  className="button button--danger-text button--small"
+                  aria-label={`刪除行程：${appointment.title}`}
+                  onClick={() => run(() => api.deleteAppointment(appointment.id))}
+                >
+                  刪除
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function AppointmentSummary({ appointment, today }: { appointment: Appointment; today: string }) {
+  const dayLabel = appointmentDayLabel(appointment.startsOn, today)
+  return (
+    <>
+      <div className="row">
+        <span className="group__title">{appointment.title}</span>
+        <span className={dayLabel ? 'text-warning' : 'muted'}>
+          {dayLabel && `${dayLabel} `}
+          {appointmentWhen(appointment)}
+        </span>
+      </div>
+      {appointment.startsOn >= today && (
+        <span>
+          <AppointmentReplyBadge reply={appointment.reply} />
+        </span>
+      )}
+      {appointment.place && <span className="muted">地點：{appointment.place}</span>}
+      {appointment.note && <span className="muted">備註：{appointment.note}</span>}
+      {appointment.reply && (
+        <p className={`appointment__reply appointment__reply--${appointment.reply.status}`}>
+          業主 {appointment.reply.by} {replyStatusText(appointment.reply)}
+          {appointment.reply.message && <span className="muted">「{appointment.reply.message}」</span>}
+        </p>
+      )}
+    </>
+  )
+}
+
+type FormProps = {
+  today: string
+  initial: AppointmentInput
+  submitLabel: string
+  replyNotice?: boolean
+  onSubmit: (input: AppointmentInput) => Promise<void>
+  onCancel: () => void
+}
+
+function AppointmentForm({ today, initial, submitLabel, replyNotice = false, onSubmit, onCancel }: FormProps) {
+  const [input, setInput] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<AppointmentInput>) => setInput((current) => ({ ...current, ...patch }))
+  const shortcuts = [
+    { label: '今天', value: today },
+    { label: '明天', value: addDays(today, 1) },
+    { label: '下週', value: addDays(today, 7) },
+  ]
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    await onSubmit(input)
+    setBusy(false)
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit}>
+      <div className="todo-add__row" role="group" aria-label="常用行程">
+        {appointmentTitles.map((title) => (
+          <button
+            key={title}
+            type="button"
+            className={`chip-link${input.title === title ? ' chip-link--active' : ''}`}
+            aria-pressed={input.title === title}
+            onClick={() => set({ title })}
+          >
+            {title}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>要業主到場做什麼</span>
+        <input className="input" maxLength={100} placeholder="例：丈量" value={input.title} onChange={(e) => set({ title: e.target.value })} />
+      </label>
+      <div className="todo-add__row">
+        {shortcuts.map((shortcut) => (
+          <button
+            key={shortcut.label}
+            type="button"
+            className={`chip-link${input.startsOn === shortcut.value ? ' chip-link--active' : ''}`}
+            aria-pressed={input.startsOn === shortcut.value}
+            onClick={() => set({ startsOn: shortcut.value })}
+          >
+            {shortcut.label}
+          </button>
+        ))}
+      </div>
+      <div className="grid-2">
+        <label className="field">
+          <span>日期</span>
+          <input className="input" type="date" required value={input.startsOn} onChange={(e) => set({ startsOn: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>時間（選填）</span>
+          <input className="input" type="time" value={input.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
+        </label>
+      </div>
+      {replyNotice && <p className="hint">改日期或時間會清掉業主的回覆，記得再傳 LINE 提醒。</p>}
+      <label className="field">
+        <span>地點（選填，不填就是案場）</span>
+        <input className="input" maxLength={200} placeholder="例：冠軍建材台北店" value={input.place} onChange={(e) => set({ place: e.target.value })} />
+      </label>
+      <label className="field">
+        <span>給業主的備註（選填，業主看得到）</span>
+        <input className="input" maxLength={500} placeholder="例：約 1 小時，請帶印章" value={input.note} onChange={(e) => set({ note: e.target.value })} />
+      </label>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onCancel}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy || !input.title.trim() || !input.startsOn}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export default ClientAppointments

@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Quote } from '../api/types.ts'
+import { quoteBasis } from '../lib/localDrafts.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote: Quote = {
@@ -20,6 +21,8 @@ const quote: Quote = {
   createdAt: '2026-12-10T02:00:00Z',
   terms: '未含稅',
   signed: false,
+  validUntil: '',
+  expired: false,
 }
 
 function stubServer(current: Quote) {
@@ -77,6 +80,79 @@ describe('QuotePage unsaved edits', () => {
   })
 })
 
+describe('QuotePage restored draft with unnamed items', () => {
+  const empty: Quote = { ...quote, subtotal: 0, total: 0, items: [], terms: '' }
+  const blank = { key: 'old-1', trade: '', name: '', unit: '式', quantity: '1', unitPrice: '', brandModel: '', note: '', deduction: false }
+  const ceiling = { ...blank, key: 'old-2', trade: '木作', name: '天花板', unit: '坪', quantity: '10', unitPrice: '3000' }
+  const puts: unknown[] = []
+
+  function stubSaving() {
+    puts.length = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as { items: Quote['items']; terms: string }
+          puts.push(body)
+          return respond({ ...empty, items: body.items, terms: body.terms, subtotal: 30000, total: 30000 })
+        }
+        return respond(url.includes('/quotes/') ? empty : url.includes('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 })
+      }),
+    )
+  }
+
+  function respond(body: unknown) {
+    return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+  }
+
+  function restore(drafts: unknown[]) {
+    localStorage.setItem('quoteDraft:4', JSON.stringify({ basis: quoteBasis(empty), drafts, terms: '付款三期', discount: '', savedAt: '2026-12-15T14:28:00Z' }))
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('saves without the untouched blank row left from starting the quote', async () => {
+    stubSaving()
+    restore([blank, ceiling])
+    renderPage()
+    expect(await screen.findByText(/已還原 12\/15 22:28 還沒儲存的修改/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存')).toBeInTheDocument()
+    expect(puts).toEqual([expect.objectContaining({ items: [expect.objectContaining({ name: '天花板', quantityMilli: 10000, unitPrice: 3000 })] })])
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('opens an unnamed item at its name when saving stops there, and lets it be deleted', async () => {
+    stubSaving()
+    restore([{ ...blank, unitPrice: '500' }, ceiling])
+    renderPage()
+    const unnamed = await screen.findByRole('button', { name: /第 1 項（未命名）/ })
+    expect(unnamed).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(/已還原 12\/15 22:28 還沒儲存的修改/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
+
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('第 1 項缺名稱')).toBeInTheDocument()
+    expect(unnamed).toHaveAttribute('aria-expanded', 'true')
+    const name = screen.getByLabelText('項目名稱')
+    expect(name).toHaveFocus()
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('請填項目名稱；不需要這一項，按「⋯」刪除')).toBeInTheDocument()
+    expect(puts).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: '第 1 項其他動作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '刪除' }))
+    expect(screen.queryByRole('button', { name: /未命名/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存')).toBeInTheDocument()
+    expect(puts).toHaveLength(1)
+  })
+})
+
 describe('QuotePage studio profile reminder', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -117,6 +193,29 @@ describe('QuotePage studio profile reminder', () => {
     fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('counts items without a price above the bottom bar and blocks sending until they are filled', async () => {
+    const posts = stubWithStudio({ name: '小宅設計', phone: '0912345678', lineId: '', bankAccount: '' })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /天花板/ }))
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+    expect(within(screen.getByRole('button', { name: /天花板/ })).getByText('未定價')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /還有 1 項未填單價/ }))
+    expect(screen.getByLabelText('單價（元）')).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    expect(await screen.findByText('還有 1 項未填單價：第 1 項「天花板」。填好單價才能儲存或送出。')).toBeInTheDocument()
+    expect(screen.getByLabelText('單價（元）')).toHaveAttribute('aria-invalid', 'true')
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+    expect(posts).toEqual([])
+
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '3000' } })
+    expect(screen.queryByRole('button', { name: /未填單價/ })).toBeNull()
   })
 })
 
@@ -178,6 +277,111 @@ describe('QuotePage awaiting client confirmation', () => {
     await waitFor(() => expect(posts).toEqual(['/api/quotes/4/withdraw']))
     expect(await screen.findByText('已撤回，舊連結已失效')).toBeTruthy()
     expect(screen.queryByRole('region', { name: '業主連結' })).toBeNull()
+  })
+})
+
+describe('QuotePage valid-until date', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
+  function stubValidity(current: Quote) {
+    const puts: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/reminded')) {
+          puts.push({ reminded: url })
+          return Promise.resolve(new Response(JSON.stringify({ ...current, lastRemindedAt: '2026-12-29T03:00:00Z', remindCount: 2 }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        if (init?.method === 'PUT' && url.endsWith('/valid-until')) {
+          const body = JSON.parse(String(init.body)) as { validUntil: string }
+          puts.push(body)
+          return Promise.resolve(new Response(JSON.stringify({ ...current, validUntil: body.validUntil, expired: false }), { headers: { 'Content-Type': 'application/json' } }))
+        }
+        const body = url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? current : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return puts
+  }
+
+  it('shows an expired quote and extends it 30 days from today in one tap', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-05T02:00:00Z'))
+    const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-01T02:00:00Z', validUntil: '2026-12-31', expired: true })
+    renderPage()
+    const box = await screen.findByRole('region', { name: '報價有效期限' })
+    expect(box).toHaveTextContent('報價有效至 2026/12/31')
+    expect(box).toHaveTextContent('已過期')
+    fireEvent.click(screen.getByRole('button', { name: '延長 30 天' }))
+    await waitFor(() => expect(puts).toEqual([{ validUntil: '2027-02-04' }]))
+    expect(await screen.findByText('報價有效期限已改為 2027/02/04')).toBeTruthy()
+    expect(screen.getByRole('region', { name: '報價有效期限' })).not.toHaveTextContent('已過期')
+  })
+
+  it('reminds the client on LINE about a quote expiring soon and shows when', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-29T02:00:00Z'))
+    const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-01T02:00:00Z', validUntil: '2026-12-31' })
+    renderPage()
+    const box = await screen.findByRole('region', { name: '報價有效期限' })
+    const remind = within(box).getByRole('link', { name: 'LINE 提醒業主' })
+    const text = decodeURIComponent(remind.getAttribute('href') ?? '')
+    expect(text).toContain('王先生您好，之前傳給您的報價有效到 12/31（四），如果有任何想調整的地方歡迎跟我說，確認沒問題的話可以點連結簽名：')
+    expect(text).toContain('/s/tok')
+    fireEvent.click(remind)
+    await waitFor(() => expect(puts).toEqual([{ reminded: '/api/quotes/4/reminded' }]))
+    expect(await within(box).findByText('上次提醒 12/29・共 2 次')).toBeTruthy()
+  })
+
+  it('asks whether to update an expired quote instead of sending a dead signing link', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-05T02:00:00Z'))
+    stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-01T02:00:00Z', validUntil: '2026-12-31', expired: true })
+    renderPage()
+    const box = await screen.findByRole('region', { name: '報價有效期限' })
+    const text = decodeURIComponent(within(box).getByRole('link', { name: 'LINE 提醒業主' }).getAttribute('href') ?? '')
+    expect(text).toContain('已經過期了')
+    expect(text).toContain('更新一份報價')
+    expect(text).not.toContain('/s/tok')
+  })
+
+  it('lets the designer pick another date and puts the date in the LINE message', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T02:00:00Z'))
+    const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-12-10T02:00:00Z', validUntil: '2027-01-09' })
+    renderPage()
+    await screen.findByRole('region', { name: '報價有效期限' })
+    expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
+    const lineLink = screen.getAllByRole('link', { name: '傳到 LINE' })[0]
+    expect(decodeURIComponent(lineLink.getAttribute('href') ?? '')).toContain('報價有效至 1/9（六）')
+    fireEvent.click(screen.getByRole('button', { name: '選日期' }))
+    const input = screen.getByLabelText('報價有效至')
+    expect(input).toHaveAttribute('min', '2026-12-10')
+    fireEvent.change(input, { target: { value: '2027-01-20' } })
+    fireEvent.click(screen.getByRole('button', { name: '改成這天' }))
+    await waitFor(() => expect(puts).toEqual([{ validUntil: '2027-01-20' }]))
+  })
+
+  it('offers a 30-day limit for a quote sent before validity existed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T02:00:00Z'))
+    const puts = stubValidity({ ...quote, status: 'sent', shareToken: 'tok', sentAt: '2026-11-01T02:00:00Z' })
+    renderPage()
+    expect(await screen.findByText('未設有效期限，業主隨時可以簽')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '設為 30 天' }))
+    await waitFor(() => expect(puts).toEqual([{ validUntil: '2027-01-09' }]))
+  })
+
+  it('has no validity controls on a draft', async () => {
+    stubServer(quote)
+    renderPage()
+    await screen.findByRole('button', { name: '送給業主確認' })
+    expect(screen.queryByRole('region', { name: '報價有效期限' })).toBeNull()
   })
 })
 
@@ -247,5 +451,385 @@ describe('QuotePage copied from another case', () => {
     fireEvent.click(await screen.findByRole('button', { name: '數量沒問題' }))
     expect(screen.queryByText(/請檢查數量/)).toBeNull()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/quotes/4/area-check', expect.objectContaining({ method: 'DELETE' })))
+  })
+})
+
+describe('QuotePage case hint', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function stubSlowServer(held = ['/api/quotes/4']) {
+    const releases = new Map<string, () => void>()
+    const gates = new Map(
+      held.map((url) => [
+        url,
+        new Promise<void>((resolve) => {
+          releases.set(url, resolve)
+        }),
+      ]),
+    )
+    const requested: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        requested.push(url)
+        await gates.get(url)
+        const body =
+          url === '/api/quotes/4'
+            ? quote
+            : url === '/api/studio'
+              ? { name: '木子設計', targetMarginPercent: 30 }
+              : url.endsWith('/measurements') || url.endsWith('/link-opens')
+                ? []
+                : url === '/api/cases/7'
+                  ? { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+                  : { id: 9, name: '李宅', clientName: '李小姐', areaPing: 20 }
+        return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    return { requested, release: (url = '/api/quotes/4') => releases.get(url)?.() }
+  }
+
+  function renderAt(entry: string) {
+    return render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/quotes/:quoteId" element={<QuotePage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('loads the hinted case alongside the quote and reuses those responses', async () => {
+    const { requested, release } = stubSlowServer()
+    renderAt('/quotes/4?case=7')
+    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/quotes/4', '/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-opens'])))
+    release()
+    expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
+    expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/link-opens', '/api/cases/7/measurements', '/api/cases/7/payments'])
+    expect(requested.filter((url) => url === '/api/studio')).toHaveLength(1)
+  })
+
+  it('ignores a hint for another case and loads the case the quote belongs to', async () => {
+    const { requested, release } = stubSlowServer()
+    renderAt('/quotes/4?case=9')
+    await waitFor(() => expect(requested).toContain('/api/cases/9'))
+    release()
+    expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
+    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-opens'])))
+    expect(screen.queryByText(/李宅/)).not.toBeInTheDocument()
+  })
+
+  it('waits for the quote before loading its case when the link has no hint', async () => {
+    const { requested, release } = stubSlowServer()
+    renderAt('/quotes/4')
+    await waitFor(() => expect(requested).toContain('/api/quotes/4'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(requested.filter((url) => url.startsWith('/api/cases/'))).toEqual([])
+    release()
+    expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
+    expect(requested).toContain('/api/cases/7')
+  })
+
+  it('loads the spaces of a draft quote without waiting for its case', async () => {
+    const { requested, release } = stubSlowServer(['/api/quotes/4', '/api/cases/7'])
+    renderAt('/quotes/4')
+    await waitFor(() => expect(requested).toContain('/api/quotes/4'))
+    release()
+    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/cases/7', '/api/cases/7/measurements'])))
+    release('/api/cases/7')
+    expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
+  })
+})
+
+describe('QuotePage payment milestones', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const studio = { name: '小宅設計', phone: '0912345678', lineId: 'xiao', bankAccount: '' }
+
+  function milestone(id: number, name: string, amount: number) {
+    return { id, caseId: 7, position: id, name, amount, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
+  }
+
+  function stubPayments(initial: unknown[], splitTotal = 30000) {
+    const calls: { method: string; url: string; body?: unknown }[] = []
+    let milestones = initial
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ method, url, body })
+        let result: unknown
+        if (url.endsWith('/payments') && method === 'PUT') {
+          milestones = (body as { milestones: { name: string; amount: number }[] }).milestones.map((m, i) => milestone(i + 1, m.name, m.amount))
+          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis: 'quote' } }
+        } else if (url.endsWith('/payments')) {
+          result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis: 'quote' } }
+        } else if (url === '/api/quotes/4' && method === 'PUT') {
+          result = { ...quote, items: body.items, terms: body.terms, subtotal: 40000, total: 40000 }
+        } else if (url.endsWith('/send')) {
+          result = { ...quote, status: 'sent', shareToken: 'tok' }
+        } else if (url.endsWith('/studio')) {
+          result = studio
+        } else if (url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+          result = []
+        } else if (url.includes('/quotes/')) {
+          result = quote
+        } else {
+          result = { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        }
+        return Promise.resolve(new Response(JSON.stringify(result), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return calls
+  }
+
+  it('lists the case milestones with share and amount and links to billing', async () => {
+    stubPayments([milestone(1, '簽約', 9000), milestone(2, '完工驗收', 21000)])
+    renderPage()
+    const section = await screen.findByRole('region', { name: '付款分期' })
+    expect(within(section).getByText('第 1 期 簽約')).toBeInTheDocument()
+    expect(within(section).getByText('30%')).toBeInTheDocument()
+    expect(within(section).getByText('NT$ 21,000')).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: '到帳務修改' })).toHaveAttribute('href', '/cases/7?tab=payments')
+    expect(within(section).queryByRole('group', { name: '常用分期' })).toBeNull()
+  })
+
+  it('sets milestones from a template on the quote page', async () => {
+    const calls = stubPayments([])
+    renderPage()
+    const section = await screen.findByRole('region', { name: '付款分期' })
+    fireEvent.click(within(section).getByRole('button', { name: '3 期 30/40/30' }))
+    expect(await within(section).findByText('第 2 期 木作進場')).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      milestones: [
+        { name: '簽約', amount: 9000 },
+        { name: '木作進場', amount: 12000 },
+        { name: '完工驗收', amount: 9000 },
+      ],
+    })
+    expect(screen.getByText('已排好付款分期（3 期 30/40/30）')).toBeInTheDocument()
+  })
+
+  it('saves unsaved quote edits before splitting so amounts follow the new total', async () => {
+    const calls = stubPayments([], 40000)
+    renderPage()
+    fireEvent.change(await screen.findByLabelText(/備註與條款/), { target: { value: '未含稅，付款三期' } })
+    fireEvent.click(await screen.findByRole('button', { name: '4 期 30/30/30/10' }))
+    expect(await screen.findByText('第 4 期 驗收尾款')).toBeInTheDocument()
+    const puts = calls.filter((call) => call.method === 'PUT').map((call) => call.url)
+    expect(puts).toEqual(['/api/quotes/4', '/api/cases/7/payments'])
+    expect(calls.filter((call) => call.method === 'PUT')[1].body).toEqual(expect.objectContaining({ milestones: expect.arrayContaining([{ name: '驗收尾款', amount: 4000 }]) }))
+  })
+
+  it('reminds before sending without milestones and sends anyway on request', async () => {
+    const calls = stubPayments([])
+    renderPage()
+    await screen.findByRole('region', { name: '付款分期' })
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('還沒設付款分期，業主看不到分幾期')
+    expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '先設分期' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('group', { name: '常用分期' })).toHaveFocus()
+    expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    fireEvent.click(await screen.findByRole('button', { name: '照樣傳' }))
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+  })
+
+  it('sends without a reminder when milestones exist', async () => {
+    const calls = stubPayments([milestone(1, '簽約', 30000)])
+    renderPage()
+    await screen.findByText('第 1 期 簽約')
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('QuotePage version diff', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('shows what changed since the previous version and hides it while editing', async () => {
+    stubServer({
+      ...quote,
+      version: 2,
+      versionDiff: {
+        previousVersion: 1,
+        added: [],
+        removed: [],
+        changed: [
+          {
+            before: { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 8000, unitPrice: 3000, amount: 24000 },
+            after: { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 10000, unitPrice: 3000, amount: 30000 },
+          },
+        ],
+        discountBefore: 0,
+        discountAfter: 0,
+        totalBefore: 24000,
+        totalAfter: 30000,
+        totalDelta: 6000,
+      },
+    })
+    renderPage()
+    const summary = (await screen.findByText('和上一版比較（第 1 版）')).closest('summary') as HTMLElement
+    expect(summary).toHaveTextContent('比上一版多 NT$ 6,000')
+    expect(screen.getByText('數量 8 坪 → 10 坪')).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('例：抹零 3456'), { target: { value: '100' } })
+    expect(screen.queryByText('和上一版比較（第 1 版）')).toBeNull()
+  })
+
+  it('tells the client in the LINE message how much the new version changed and why', async () => {
+    const sentQuote: Quote = {
+      ...quote,
+      version: 2,
+      status: 'sent',
+      shareToken: 'tok123',
+      sentAt: '2026-12-10T03:00:00Z',
+      total: 22000,
+      versionDiff: {
+        previousVersion: 1,
+        added: [{ trade: '系統櫃', name: '衣櫃', unit: '尺', quantityMilli: 4000, unitPrice: 5000, amount: 20000 }],
+        removed: [{ trade: '木作', name: '木作踢腳板', unit: '尺', quantityMilli: 10000, unitPrice: 300, amount: 3000 }],
+        changed: [
+          {
+            before: { trade: '拆除', name: '拆除工程', unit: '式', quantityMilli: 3000, unitPrice: 10000, amount: 30000 },
+            after: { trade: '拆除', name: '拆除工程', unit: '式', quantityMilli: 2000, unitPrice: 10000, amount: 20000 },
+          },
+        ],
+        discountBefore: 0,
+        discountAfter: 15000,
+        totalBefore: 20000,
+        totalAfter: 22000,
+        totalDelta: 2000,
+      },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        const body = url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? sentQuote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    renderPage()
+    const card = await screen.findByRole('region', { name: '業主連結' })
+    const text = decodeURIComponent(within(card).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    expect(text).toContain(
+      '第 2 版報價共 NT$ 22,000。\n這版比上一版多 NT$ 2,000，主要調整：新增 衣櫃、優惠折讓 NT$ 0→NT$ 15,000、拆除工程數量 3→2等 4 項。\n請點連結',
+    )
+  })
+})
+
+describe('QuotePage default unit reminder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const studio = { name: '小宅設計', phone: '0912345678', lineId: 'xiao', bankAccount: '' }
+  const typed: Quote = {
+    ...quote,
+    items: [
+      { trade: '水電', name: '插座新增', unit: '式', quantityMilli: 4000, unitPrice: 5000, brandModel: '', note: '', amount: 20000 },
+      { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 10000, unitPrice: 3000, brandModel: '', note: '', amount: 30000 },
+    ],
+  }
+  const libraryItem = { id: 1, trade: '水電', name: '插座新增', unit: '處', unitPrice: 1500, brandModel: '國際牌', unitCost: 900, useCount: 3 }
+  const milestone = { id: 1, caseId: 7, position: 1, name: '簽約', amount: 30000, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
+
+  function stubCatalog(current: Quote, catalog: unknown[]) {
+    const calls: { method: string; url: string; body?: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ method, url, body })
+        let result: unknown
+        if (url.startsWith('/api/catalog')) {
+          result = catalog
+        } else if (url.endsWith('/payments')) {
+          result = { milestones: [milestone], suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: 30000, basis: 'quote' } }
+        } else if (url === '/api/quotes/4' && method === 'PUT') {
+          result = { ...current, items: body.items }
+        } else if (url.endsWith('/send')) {
+          result = { ...current, status: 'sent', shareToken: 'tok' }
+        } else if (url.endsWith('/studio')) {
+          result = studio
+        } else if (url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+          result = []
+        } else if (url.includes('/quotes/')) {
+          result = current
+        } else {
+          result = { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        }
+        return Promise.resolve(new Response(JSON.stringify(result), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return calls
+  }
+
+  async function clickSend() {
+    await screen.findByText('第 1 期 簽約')
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+  }
+
+  it('lists items left on 式 and applies the library unit and price before sending', async () => {
+    const calls = stubCatalog(typed, [libraryItem])
+    renderPage()
+    await clickSend()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('1 項還是預設單位「式」')
+    expect(alert).toHaveTextContent('項目庫：插座新增，處 × NT$ 1,500')
+    expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
+
+    fireEvent.click(within(alert).getByRole('button', { name: '插座新增 套用項目庫' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('都已套用項目庫')
+    expect(screen.getByText('4 處 × NT$ 1,500，國際牌')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '送出' }))
+
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    const put = calls.find((call) => call.method === 'PUT' && call.url === '/api/quotes/4')
+    expect((put?.body as { items: unknown[] } | undefined)?.items[0]).toEqual(expect.objectContaining({ name: '插座新增', unit: '處', unitPrice: 1500, unitCost: 900, brandModel: '國際牌' }))
+  })
+
+  it('sends as is on request without saving changes', async () => {
+    const calls = stubCatalog(typed, [libraryItem])
+    renderPage()
+    await clickSend()
+    fireEvent.click(await screen.findByRole('button', { name: '照樣送出' }))
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+
+  it('sends without a reminder when the library also uses 式', async () => {
+    const calls = stubCatalog(typed, [{ ...libraryItem, unit: '式' }])
+    renderPage()
+    await clickSend()
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('does not look up the library when no item is on 式', async () => {
+    const calls = stubCatalog(quote, [libraryItem])
+    renderPage()
+    await clickSend()
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    expect(calls.some((call) => call.url.startsWith('/api/catalog'))).toBe(false)
   })
 })

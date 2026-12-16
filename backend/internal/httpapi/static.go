@@ -18,6 +18,8 @@ const (
 	hashedAssetCacheControl = "public, max-age=31536000, immutable"
 	revalidateCacheControl  = "no-cache"
 	spaIndex                = "index.html"
+	assetsPrefix            = "assets/"
+	sharePathPrefix         = "/s/"
 )
 
 var compressibleExtensions = map[string]bool{
@@ -32,9 +34,10 @@ type gzipEntry struct {
 }
 
 type staticSite struct {
-	root    *os.Root
-	mu      sync.Mutex
-	gzipped map[string]gzipEntry
+	root       *os.Root
+	mu         sync.Mutex
+	gzipped    map[string]gzipEntry
+	shareIndex shareIndexEntry
 }
 
 func spaHandler(dir string) http.Handler {
@@ -53,11 +56,16 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	name, info, ok := s.resolve(r.URL.Path)
 	if !ok {
+		w.Header().Set("Cache-Control", revalidateCacheControl)
 		http.NotFound(w, r)
 		return
 	}
 	header := w.Header()
 	header.Set("Cache-Control", cacheControlFor(name))
+	if name == spaIndex && strings.HasPrefix(r.URL.Path, sharePathPrefix) {
+		s.serveShareIndex(w, r, info)
+		return
+	}
 	if compressibleExtensions[path.Ext(name)] {
 		header.Add("Vary", "Accept-Encoding")
 		if acceptsGzip(r.Header.Get("Accept-Encoding")) {
@@ -83,6 +91,9 @@ func (s *staticSite) resolve(urlPath string) (string, os.FileInfo, bool) {
 		if info, err := s.root.Stat(name); err == nil && !info.IsDir() {
 			return name, info, true
 		}
+		if strings.HasPrefix(name, assetsPrefix) {
+			return "", nil, false
+		}
 	}
 	info, err := s.root.Stat(spaIndex)
 	if err != nil || info.IsDir() {
@@ -92,7 +103,7 @@ func (s *staticSite) resolve(urlPath string) (string, os.FileInfo, bool) {
 }
 
 func cacheControlFor(name string) string {
-	if strings.HasPrefix(name, "assets/") {
+	if strings.HasPrefix(name, assetsPrefix) {
 		return hashedAssetCacheControl
 	}
 	return revalidateCacheControl

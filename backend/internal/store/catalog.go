@@ -44,7 +44,7 @@ func (s *Store) ListCatalog(ctx context.Context, query string) ([]CatalogItem, e
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, trade, name, unit, unit_price, brand_model, use_count, updated_at, unit_cost FROM catalog_items
 		 WHERE trade ILIKE ? OR name ILIKE ? OR brand_model ILIKE ?
-		 ORDER BY use_count DESC, updated_at DESC LIMIT 200`, pattern, pattern, pattern)
+		 ORDER BY use_count DESC, updated_at DESC, id LIMIT 200`, pattern, pattern, pattern)
 	if err != nil {
 		return nil, fmt.Errorf("list catalog: %w", err)
 	}
@@ -135,4 +135,17 @@ func learnCatalog(ctx context.Context, tx *Tx, items []domain.LineItem, now stri
 		}
 	}
 	return nil
+}
+
+type DeletedCatalogResult struct {
+	Deleted int `json:"deleted"`
+}
+
+func (s *Store) DeleteUnusedUnpricedCatalog(ctx context.Context) (DeletedCatalogResult, error) {
+	result, err := s.db.ExecContext(ctx, `DELETE FROM catalog_items WHERE unit_price = 0 AND use_count = 0`)
+	if err != nil {
+		return DeletedCatalogResult{}, fmt.Errorf("delete unpriced catalog: %w", err)
+	}
+	deleted, _ := result.RowsAffected()
+	return DeletedCatalogResult{Deleted: int(deleted)}, nil
 }

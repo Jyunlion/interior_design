@@ -1,4 +1,5 @@
-import type { Case } from '../api/types.ts'
+import type { Case, CaseSummary } from '../api/types.ts'
+import type { CaseTabKey, MoneyView, SiteView } from './caseTabs.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { finishOverdueDays } from './plannedDates.ts'
 
@@ -13,8 +14,22 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     const overdue = summary.overdueClientTodos ? `，${summary.overdueClientTodos} 項逾期` : ''
     flags.push({ label: `等業主 ${summary.clientTodos} 項${overdue}`, tone: summary.overdueClientTodos ? 'danger' : 'info' })
   }
-  if (summary.overduePaymentsCount > 0) {
-    flags.push({ label: `逾期未付 ${summary.overduePaymentsCount} 筆`, tone: 'danger' })
+  if (summary.paymentOverdueDays) {
+    const count = (summary.paymentOverdueCount ?? 0) > 1 ? `（${summary.paymentOverdueCount} 筆）` : ''
+    flags.push({ label: `請款逾期 ${summary.paymentOverdueDays} 天${count}`, tone: 'danger' })
+  }
+  if (summary.changeReplyOverdue) {
+    flags.push({ label: `變更單超過回覆期限 ${summary.changeReplyOverdue} 張`, tone: 'danger' })
+  }
+  const expiresIn = summary.quoteExpiresInDays
+  if (expiresIn !== undefined && expiresIn !== null) {
+    flags.push({ label: quoteExpiryLabel(expiresIn), tone: 'attention' })
+  }
+  if (summary.clientRemindsDue) {
+    flags.push({ label: `該提醒業主（${summary.clientRemindsDue} 份）`, tone: 'attention' })
+  }
+  if (summary.pendingTransferReports || summary.overdueTransferReported) {
+    flags.push({ label: '業主已回報匯款，待確認', tone: 'attention' })
   }
   if (summary.retentionDue) {
     flags.push({ label: summary.retentionDue > 1 ? `保留款可以請款了（${summary.retentionDue} 筆）` : '保留款可以請款了', tone: 'attention' })
@@ -28,9 +43,6 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     const read = summary.changeOpened ? '，業主已讀' : late ? '，業主還沒開' : ''
     flags.push({ label: `變更單待簽 ${formatMoney(summary.pendingChangeTotal)}${waiting}${read}`, tone: 'attention' })
   }
-  if (summary.changeReplyOverdue) {
-    flags.push({ label: `變更單超過回覆期限 ${summary.changeReplyOverdue} 張`, tone: 'danger' })
-  }
   if (summary.quoteWaitingDays !== null && summary.quoteWaitingDays >= followUpDays) {
     const read = summary.quoteOpened ? '，業主已讀' : '，業主還沒開'
     flags.push({ label: `報價送出 ${summary.quoteWaitingDays} 天未確認${read}`, tone: 'attention' })
@@ -43,6 +55,18 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.openClientRequests) {
     flags.push({ label: `業主想調整 ${summary.openClientRequests} 項`, tone: 'attention' })
   }
+  if (summary.appointmentRequests) {
+    flags.push({ label: `業主想改到場時間 ${summary.appointmentRequests} 個`, tone: 'attention' })
+  }
+  if (summary.openCrewRequests) {
+    flags.push({ label: `師傅要的東西 ${summary.openCrewRequests} 項`, tone: 'attention' })
+  }
+  if (summary.pendingCrewClaims) {
+    flags.push({ label: `師傅請款待核對 ${summary.pendingCrewClaims} 筆`, tone: 'attention' })
+  }
+  if (summary.overdueCrewReports) {
+    flags.push({ label: `師傅沒回報完工 ${summary.overdueCrewReports} 組`, tone: 'info' })
+  }
   if (summary.openRepairs) {
     flags.push({ label: `業主報修 ${summary.openRepairs} 項`, tone: 'attention' })
   }
@@ -52,6 +76,12 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   const late = finishOverdueDays(c, today)
   if (late > 0) {
     flags.push({ label: `超過預計完工 ${late} 天`, tone: 'attention' })
+  }
+  if (summary.overdueDeposits) {
+    flags.push({ label: `押金到期未退 ${summary.overdueDeposits} 筆`, tone: 'attention' })
+  }
+  if (summary.depositsMissingRefundDate) {
+    flags.push({ label: `押金未填退還日 ${summary.depositsMissingRefundDate} 筆`, tone: 'attention' })
   }
   if (summary.overdueTodos) {
     flags.push({ label: `待辦逾期 ${summary.overdueTodos} 項`, tone: 'attention' })
@@ -67,6 +97,10 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
     flags.push(permit)
   }
   return flags
+}
+
+export function quoteExpiryLabel(daysLeft: number): string {
+  return daysLeft <= 0 ? '報價今天到期' : `報價 ${daysLeft} 天後到期`
 }
 
 function permitFlag(c: Case): CaseFlag | null {
@@ -86,6 +120,37 @@ function permitFlag(c: Case): CaseFlag | null {
     default:
       return null
   }
+}
+
+export const waitingClientAnchor = 'waiting-client'
+
+type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | typeof waitingClientAnchor
+
+const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
+  { tab: 'payments', when: (s) => Boolean(s.paymentOverdueDays) },
+  { tab: 'changes', when: (s) => Boolean(s.changeReplyOverdue) },
+  { tab: 'quotes', when: (s) => s.quoteExpiresInDays !== undefined && s.quoteExpiresInDays !== null },
+  { tab: waitingClientAnchor, when: (s) => Boolean(s.clientRemindsDue) },
+  { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
+  { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests) },
+  { tab: 'logs', when: (s) => Boolean(s.openCrewRequests) },
+  { tab: 'expenses', when: (s) => Boolean(s.pendingCrewClaims) },
+  { tab: 'changes', when: (s) => Boolean(s.openClientRequests) },
+  { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
+  { tab: 'deposits', when: (s) => Boolean(s.overdueDeposits || s.depositsMissingRefundDate) },
+  { tab: 'payments', when: (s) => Boolean(s.retentionDue || s.billingReady) },
+  { tab: 'changes', when: (s) => s.pendingChangeTotal !== 0 || s.changeOrderWarning },
+  { tab: 'punch', when: (s) => s.openPunchItems > 0 },
+  { tab: 'selections', when: (s) => s.pendingSelections > 0 },
+  { tab: 'schedule', when: (s) => Boolean(s.overdueCrewReports) },
+]
+
+export function caseCardPath(c: Case): string {
+  const destination = cardDestinations.find((d) => d.when(c.summary))
+  if (destination?.tab === waitingClientAnchor) {
+    return `/cases/${c.id}#${waitingClientAnchor}`
+  }
+  return destination ? `/cases/${c.id}?tab=${destination.tab}` : `/cases/${c.id}`
 }
 
 export function needsAttention(c: Case): boolean {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client.ts'
 import type { CatalogItem } from '../api/types.ts'
-import Money from './Money.tsx'
+import CatalogPrice from './CatalogPrice.tsx'
+import StarterCatalogButton from './StarterCatalogButton.tsx'
 
 type Props = {
   onPick: (item: CatalogItem) => void
@@ -12,6 +13,9 @@ function CatalogPicker({ onPick, onClose }: Props) {
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<CatalogItem[]>([])
   const [added, setAdded] = useState<Record<number, number>>({})
+  const [loaded, setLoaded] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [notice, setNotice] = useState('')
   const addedCount = Object.values(added).reduce((sum, count) => sum + count, 0)
 
   function pick(item: CatalogItem) {
@@ -27,11 +31,13 @@ function CatalogPicker({ onPick, onClose }: Props) {
         .then((result) => {
           if (active) {
             setItems(result)
+            setLoaded(true)
           }
         })
         .catch(() => {
           if (active) {
             setItems([])
+            setLoaded(true)
           }
         })
     }, 200)
@@ -39,7 +45,12 @@ function CatalogPicker({ onPick, onClose }: Props) {
       active = false
       clearTimeout(timer)
     }
-  }, [query])
+  }, [query, reloadKey])
+
+  function starterAdded(message: string) {
+    setNotice(message)
+    setReloadKey((key) => key + 1)
+  }
 
   return (
     <>
@@ -60,10 +71,20 @@ function CatalogPicker({ onPick, onClose }: Props) {
           </button>
         </div>
         <p className="hint">{addedCount > 0 ? '可以繼續點選加入，選完按「完成」回報價改數量。' : '點選即加入，可以連續選多項。'}</p>
-        {items.length === 0 ? (
-          <p className="empty">
-            {query.trim() ? `找不到「${query.trim()}」。關閉後按「新增空白項目」自己填。` : '項目庫還是空的。送出報價後，用過的項目會自動存進來。'}
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
           </p>
+        )}
+        {!loaded ? null : items.length === 0 ? (
+          query.trim() ? (
+            <p className="empty">{`找不到「${query.trim()}」。關閉後按「新增空白項目」自己填。`}</p>
+          ) : (
+            <>
+              <p className="empty">項目庫還是空的。加入常用項目範本後點選就好，不用每項手打；送出報價後，用過的項目也會自動存進來。</p>
+              <StarterCatalogButton prominent onAdded={starterAdded} onError={setNotice} />
+            </>
+          )
         ) : (
           <ul className="group">
             {items.map((item) => (
@@ -76,7 +97,7 @@ function CatalogPicker({ onPick, onClose }: Props) {
                     </span>
                     <span className="muted">{[item.trade, item.unit, item.brandModel].filter(Boolean).join('，')}</span>
                   </span>
-                  <Money amount={item.unitPrice} />
+                  <CatalogPrice amount={item.unitPrice} />
                 </button>
               </li>
             ))}

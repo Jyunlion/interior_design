@@ -33,6 +33,7 @@ const (
 	CashFlowReady      CashFlowKind = "billing_ready"
 	CashFlowPayable    CashFlowKind = "payable"
 	CashFlowCrew       CashFlowKind = "crew"
+	CashFlowDeposit    CashFlowKind = "deposit"
 )
 
 type CashFlowItem struct {
@@ -46,6 +47,8 @@ type CashFlowItem struct {
 	CaseName   string            `json:"caseName"`
 	Label      string            `json:"label"`
 	Amount     int64             `json:"amount"`
+
+	ExpectedPay bool `json:"expectedPay"`
 }
 
 type CashFlowTotals struct {
@@ -98,6 +101,7 @@ func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	var items []CashFlowItem
 	collectors := []func(context.Context, time.Time, cashFlowWindow, *CashFlow) ([]CashFlowItem, error){
 		s.cashFlowReceivables, s.cashFlowRetention, s.cashFlowMilestoneEstimates, s.cashFlowPayables, s.cashFlowCrewEstimates,
+		s.cashFlowDeposits,
 	}
 	for _, collect := range collectors {
 		collected, err := collect(ctx, now, window, &flow)
@@ -181,7 +185,7 @@ func dateString(t time.Time) string {
 }
 
 func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
-	receivables, err := s.listReceivables(ctx, now)
+	receivables, err := s.listReceivables(ctx, everyCase, now)
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +205,7 @@ func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window c
 }
 
 func (s *Store) cashFlowRetention(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
-	pending, err := s.listPendingRetention(ctx)
+	pending, err := s.listPendingRetention(ctx, everyCase)
 	if err != nil {
 		return nil, err
 	}
@@ -348,11 +352,15 @@ func (s *Store) cashFlowPayables(ctx context.Context, _ time.Time, window cashFl
 	}
 	items := []CashFlowItem{}
 	for _, p := range payables {
-		spent, err := time.Parse(time.DateOnly, p.SpentOn)
+		originalOn := p.SpentOn
+		if p.ExpectedPayOn != "" {
+			originalOn = p.ExpectedPayOn
+		}
+		original, err := time.Parse(time.DateOnly, originalOn)
 		if err != nil {
 			continue
 		}
-		on, ok := window.place(spent)
+		on, ok := window.place(original)
 		if !ok {
 			continue
 		}
@@ -360,8 +368,10 @@ func (s *Store) cashFlowPayables(ctx context.Context, _ time.Time, window cashFl
 		if p.Trade != "" {
 			label = p.Payee + "・" + p.Trade
 		}
+		expectedPay := p.ExpectedPayOn != ""
 		items = append(items, CashFlowItem{
-			On: dateString(on), OriginalOn: p.SpentOn, Direction: CashOut, Kind: CashFlowPayable,
+			On: dateString(on), OriginalOn: originalOn, Direction: CashOut, Kind: CashFlowPayable,
+			Overdue: expectedPay && original.Before(window.today), ExpectedPay: expectedPay,
 			CaseID: p.CaseID, CaseName: p.CaseName, Label: label, Amount: p.Amount,
 		})
 	}
@@ -477,13 +487,13 @@ func (s *Store) upcomingCrews(ctx context.Context, today time.Time) (map[caseTra
 func (s *Store) estimatedCostByTrade(ctx context.Context) (map[caseTrade]int64, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT q.case_id, li.trade, li.quantity_milli, li.unit_cost
-		 FROM line_items li JOIN quotes q ON li.owner_kind = ? AND li.owner_id = q.id
-		 WHERE li.unit_cost > 0 AND q.status = ?
+		 FROM line_items li JOIN quotes q ON li.owner_kind = ? AND li.owner_id = q.id JOIN cases c ON c.id = q.case_id
+		 WHERE c.archived_at IS NULL AND li.unit_cost > 0 AND q.status = ?
 		   AND q.version = (SELECT MAX(latest.version) FROM quotes latest WHERE latest.case_id = q.case_id AND latest.status = ?)
 		 UNION ALL
 		 SELECT o.case_id, li.trade, li.quantity_milli, li.unit_cost
-		 FROM line_items li JOIN change_orders o ON li.owner_kind = ? AND li.owner_id = o.id
-		 WHERE li.unit_cost > 0 AND o.status = ?`,
+		 FROM line_items li JOIN change_orders o ON li.owner_kind = ? AND li.owner_id = o.id JOIN cases c ON c.id = o.case_id
+		 WHERE c.archived_at IS NULL AND li.unit_cost > 0 AND o.status = ?`,
 		ownerQuote, QuoteConfirmed, QuoteConfirmed, ownerChangeOrder, ChangeOrderApproved)
 	if err != nil {
 		return nil, fmt.Errorf("sum estimated costs: %w", err)
@@ -525,4 +535,27 @@ func (s *Store) spentByTrade(ctx context.Context) (map[caseTrade]int64, error) {
 		return nil, fmt.Errorf("iterate spent by trade: %w", err)
 	}
 	return spent, nil
+}
+
+func (s *Store) cashFlowDeposits(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
+	due, err := s.listDepositsDue(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	items := []CashFlowItem{}
+	for _, d := range due {
+		expected, err := time.Parse(time.DateOnly, d.ExpectedRefundOn)
+		if err != nil {
+			continue
+		}
+		on, ok := window.place(expected)
+		if !ok {
+			continue
+		}
+		items = append(items, CashFlowItem{
+			On: dateString(on), OriginalOn: d.ExpectedRefundOn, Direction: CashIn, Kind: CashFlowDeposit, Overdue: d.Overdue,
+			CaseID: d.CaseID, CaseName: d.CaseName, Label: "押金退還・" + d.Payee, Amount: d.Amount,
+		})
+	}
+	return items, nil
 }

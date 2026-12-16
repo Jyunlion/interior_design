@@ -62,7 +62,12 @@ describe('labels', () => {
   it('formats weeks and explains each line', () => {
     expect(weekLabel(weeks[0])).toBe('12/7–12/13')
     expect(itemNote(item({ overdue: true, originalOn: '2026-12-07' }))).toBe('逾期（原應 12/7 收）')
+    expect(itemNote(item({ kind: 'deposit', overdue: true, originalOn: '2026-11-25' }))).toBe('押金逾期未退（原預計 11/25 退）')
+    expect(itemNote(item({ kind: 'deposit', originalOn: '2026-12-20', on: '2026-12-20' }))).toBe('押金預計退還')
+    expect(itemLink(item({ kind: 'deposit', caseId: 3 }))).toBe('/cases/3?tab=deposits')
     expect(itemNote(item({ kind: 'payable', direction: 'out', originalOn: '2026-11-30' }))).toBe('11/30 的支出還沒付')
+    expect(itemNote(item({ kind: 'payable', direction: 'out', overdue: true, expectedPay: true, originalOn: '2026-12-05' }))).toBe('原預計 12/5 付，還沒付')
+    expect(itemNote(item({ kind: 'payable', direction: 'out', expectedPay: true, originalOn: '2026-12-20', on: '2026-12-20' }))).toBe('預計付款日')
     expect(itemNote(item({ kind: 'milestone', estimated: true, originalOn: '2026-11-01', on: '2026-12-16' }))).toBe('預計 11/1 該請款，今天請款約一週後收')
     expect(itemNote(item({ kind: 'milestone', estimated: true, originalOn: '2027-01-30', on: '2027-02-06' }))).toBe('預計 1/30 請款，約一週後收')
     expect(itemNote(item({ kind: 'billing_ready', estimated: true, originalOn: '2026-12-10', on: '2026-12-18' }))).toBe('12/10 已達請款條件，今天請款約一週後收')

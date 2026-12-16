@@ -1,0 +1,536 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/blob"
+)
+
+const ShareClientIntake ShareKind = "client_intake"
+
+type IntakeHouseType string
+
+const (
+	IntakeHouseNew    IntakeHouseType = "new"
+	IntakeHouseResale IntakeHouseType = "resale"
+	IntakeHouseOld    IntakeHouseType = "old"
+)
+
+type ClientIntakeStatus string
+
+const (
+	IntakeWaiting   ClientIntakeStatus = "waiting"
+	IntakeSubmitted ClientIntakeStatus = "submitted"
+	IntakeConverted ClientIntakeStatus = "converted"
+	IntakeDisabled  ClientIntakeStatus = "disabled"
+)
+
+const (
+	MaxIntakePhotos         = 10
+	maxIntakeUploads        = 30
+	maxClientIntakes        = 500
+	maxIntakeLabelRunes     = 40
+	maxIntakeNoteRunes      = 500
+	maxIntakeNameRunes      = 40
+	maxIntakePhoneRunes     = 30
+	maxIntakeAddressRunes   = 200
+	maxIntakeSpacesRunes    = 1000
+	maxIntakeAreaPing       = 10000
+	maxIntakeBudget         = 1_000_000_000
+	clientIntakeListLimit   = 200
+	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count`
+	clientIntakeFormColumns = `id, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, submitted_at, converted_at`
+)
+
+var intakeMonth = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
+
+type ClientIntakeCreateInput struct {
+	Label string `json:"label"`
+	Note  string `json:"note"`
+}
+
+type ClientIntakeAnswers struct {
+	ContactName string          `json:"contactName"`
+	Phone       string          `json:"phone"`
+	Address     string          `json:"address"`
+	AreaPing    float64         `json:"areaPing"`
+	Budget      int64           `json:"budget"`
+	HouseType   IntakeHouseType `json:"houseType"`
+	Spaces      string          `json:"spaces"`
+	FinishBy    string          `json:"finishBy"`
+}
+
+type ClientIntakeInput struct {
+	ClientIntakeAnswers
+	PhotoIDs []int64 `json:"photoIds"`
+}
+
+type ClientIntake struct {
+	ID     int64              `json:"id"`
+	Token  string             `json:"token"`
+	Label  string             `json:"label"`
+	Note   string             `json:"note"`
+	Status ClientIntakeStatus `json:"status"`
+	ClientIntakeAnswers
+	PhotoIDs     []int64    `json:"photoIds"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	SubmittedAt  *time.Time `json:"submittedAt"`
+	UpdatedAt    *time.Time `json:"updatedAt"`
+	DisabledAt   *time.Time `json:"disabledAt"`
+	CaseID       *int64     `json:"caseId"`
+	ConvertedAt  *time.Time `json:"convertedAt"`
+	LastOpenedAt *time.Time `json:"lastOpenedAt"`
+	OpenCount    int        `json:"openCount"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt"`
+	RemindCount    int        `json:"remindCount"`
+}
+
+type ClientIntakeForm struct {
+	Label string `json:"label"`
+	ClientIntakeAnswers
+	PhotoIDs    []int64    `json:"photoIds"`
+	SubmittedAt *time.Time `json:"submittedAt"`
+	Locked      bool       `json:"locked"`
+}
+
+type IntakePhoto struct {
+	ContentType string
+	fileName    string
+}
+
+func (input ClientIntakeCreateInput) normalized() (ClientIntakeCreateInput, error) {
+	input.Label = strings.TrimSpace(input.Label)
+	input.Note = strings.TrimSpace(input.Note)
+	if utf8.RuneCountInString(input.Label) > maxIntakeLabelRunes || utf8.RuneCountInString(input.Note) > maxIntakeNoteRunes {
+		return input, fmt.Errorf("%w: intake label or note is too long", ErrInvalid)
+	}
+	return input, nil
+}
+
+func (input ClientIntakeInput) normalized() (ClientIntakeInput, error) {
+	input.ContactName = strings.TrimSpace(input.ContactName)
+	input.Phone = strings.TrimSpace(input.Phone)
+	input.Address = strings.TrimSpace(input.Address)
+	input.Spaces = strings.TrimSpace(input.Spaces)
+	input.FinishBy = strings.TrimSpace(input.FinishBy)
+	switch {
+	case input.ContactName == "":
+		return input, fmt.Errorf("%w: intake contact name is required", ErrInvalid)
+	case utf8.RuneCountInString(input.ContactName) > maxIntakeNameRunes || utf8.RuneCountInString(input.Phone) > maxIntakePhoneRunes ||
+		utf8.RuneCountInString(input.Address) > maxIntakeAddressRunes || utf8.RuneCountInString(input.Spaces) > maxIntakeSpacesRunes:
+		return input, fmt.Errorf("%w: intake answer is too long", ErrInvalid)
+	case input.AreaPing < 0 || input.AreaPing > maxIntakeAreaPing:
+		return input, fmt.Errorf("%w: intake area is out of range", ErrInvalid)
+	case input.Budget < 0 || input.Budget > maxIntakeBudget:
+		return input, fmt.Errorf("%w: intake budget is out of range", ErrInvalid)
+	case input.HouseType != "" && !slices.Contains([]IntakeHouseType{IntakeHouseNew, IntakeHouseResale, IntakeHouseOld}, input.HouseType):
+		return input, fmt.Errorf("%w: intake house type is unknown", ErrInvalid)
+	case input.FinishBy != "" && !intakeMonth.MatchString(input.FinishBy):
+		return input, fmt.Errorf("%w: intake finish month must be YYYY-MM", ErrInvalid)
+	case len(input.PhotoIDs) > MaxIntakePhotos:
+		return input, fmt.Errorf("%w: too many intake photos", ErrInvalid)
+	}
+	return input, nil
+}
+
+func (intake *ClientIntake) refreshStatus() {
+	switch {
+	case intake.ConvertedAt != nil:
+		intake.Status = IntakeConverted
+	case intake.DisabledAt != nil:
+		intake.Status = IntakeDisabled
+	case intake.SubmittedAt != nil:
+		intake.Status = IntakeSubmitted
+	default:
+		intake.Status = IntakeWaiting
+	}
+}
+
+func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error) {
+	var intake ClientIntake
+	var createdAt string
+	var submittedAt, updatedAt, disabledAt, convertedAt, lastOpenedAt, remindedAt sql.NullString
+	var caseID sql.NullInt64
+	err := row.Scan(&intake.ID, &intake.Token, &intake.Label, &intake.Note, &intake.ContactName, &intake.Phone, &intake.Address,
+		&intake.AreaPing, &intake.Budget, &intake.HouseType, &intake.Spaces, &intake.FinishBy,
+		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt, &intake.RemindCount)
+	if err != nil {
+		return ClientIntake{}, err
+	}
+	intake.CreatedAt = mustParseTime(createdAt)
+	intake.SubmittedAt = parseTime(submittedAt)
+	intake.UpdatedAt = parseTime(updatedAt)
+	intake.DisabledAt = parseTime(disabledAt)
+	intake.ConvertedAt = parseTime(convertedAt)
+	intake.LastOpenedAt = parseTime(lastOpenedAt)
+	intake.LastRemindedAt = parseTime(remindedAt)
+	if caseID.Valid {
+		intake.CaseID = &caseID.Int64
+	}
+	intake.PhotoIDs = []int64{}
+	intake.refreshStatus()
+	return intake, nil
+}
+
+func (s *Store) CreateClientIntake(ctx context.Context, input ClientIntakeCreateInput) (ClientIntake, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return ClientIntake{}, err
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM client_intakes`).Scan(&count); err != nil {
+		return ClientIntake{}, fmt.Errorf("count client intakes: %w", err)
+	}
+	if count >= maxClientIntakes {
+		return ClientIntake{}, fmt.Errorf("%w: too many client intakes", ErrWrongState)
+	}
+	token, err := randomToken()
+	if err != nil {
+		return ClientIntake{}, err
+	}
+	var id int64
+	err = s.db.QueryRowContext(ctx,
+		`INSERT INTO client_intakes (token, label, note, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
+		token, input.Label, input.Note, s.timestamp()).Scan(&id)
+	if err != nil {
+		return ClientIntake{}, fmt.Errorf("insert client intake: %w", err)
+	}
+	return s.GetClientIntake(ctx, id)
+}
+
+func (s *Store) GetClientIntake(ctx context.Context, id int64) (ClientIntake, error) {
+	intake, err := scanClientIntake(s.db.QueryRowContext(ctx, `SELECT `+clientIntakeColumns+` FROM client_intakes WHERE id = ?`, id))
+	if err != nil {
+		return ClientIntake{}, notFoundIfNoRows(err)
+	}
+	photos, err := s.keptIntakePhotos(ctx, []int64{id})
+	if err != nil {
+		return ClientIntake{}, err
+	}
+	if ids, ok := photos[id]; ok {
+		intake.PhotoIDs = ids
+	}
+	return intake, nil
+}
+
+func (s *Store) ListClientIntakes(ctx context.Context) ([]ClientIntake, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT `+clientIntakeColumns+` FROM client_intakes ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT ?`, clientIntakeListLimit)
+	if err != nil {
+		return nil, fmt.Errorf("list client intakes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	intakes := []ClientIntake{}
+	ids := []int64{}
+	for rows.Next() {
+		intake, err := scanClientIntake(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan client intake: %w", err)
+		}
+		intakes = append(intakes, intake)
+		ids = append(ids, intake.ID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate client intakes: %w", err)
+	}
+	photos, err := s.keptIntakePhotos(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for index := range intakes {
+		if list, ok := photos[intakes[index].ID]; ok {
+			intakes[index].PhotoIDs = list
+		}
+	}
+	return intakes, nil
+}
+
+func (s *Store) keptIntakePhotos(ctx context.Context, intakeIDs []int64) (map[int64][]int64, error) {
+	photos := map[int64][]int64{}
+	if len(intakeIDs) == 0 {
+		return photos, nil
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT intake_id, id FROM client_intake_photos WHERE intake_id = ANY(?) AND kept ORDER BY id`, intakeIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list intake photos: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var intakeID, photoID int64
+		if err := rows.Scan(&intakeID, &photoID); err != nil {
+			return nil, fmt.Errorf("scan intake photo: %w", err)
+		}
+		photos[intakeID] = append(photos[intakeID], photoID)
+	}
+	return photos, rows.Err()
+}
+
+func (s *Store) SetClientIntakeDisabled(ctx context.Context, id int64, disabled bool) (ClientIntake, error) {
+	query := `UPDATE client_intakes SET disabled_at = NULL WHERE id = ?`
+	args := []any{id}
+	if disabled {
+		query = `UPDATE client_intakes SET disabled_at = COALESCE(disabled_at, ?) WHERE id = ?`
+		args = []any{s.timestamp(), id}
+	}
+	result, err := s.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return ClientIntake{}, fmt.Errorf("set client intake disabled: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return ClientIntake{}, ErrNotFound
+	}
+	return s.GetClientIntake(ctx, id)
+}
+
+func (s *Store) activeIntakeID(ctx context.Context, q scopeQueryer, token string, forUpdate bool) (int64, bool, error) {
+	if token == "" {
+		return 0, false, ErrNotFound
+	}
+	query := `SELECT id, converted_at IS NOT NULL FROM client_intakes WHERE token = ? AND disabled_at IS NULL`
+	if forUpdate {
+		query += ` FOR UPDATE`
+	}
+	var id int64
+	var locked bool
+	if err := q.QueryRowContext(ctx, query, token).Scan(&id, &locked); err != nil {
+		return 0, false, notFoundIfNoRows(err)
+	}
+	return id, locked, nil
+}
+
+func (s *Store) ClientIntakeFormByToken(ctx context.Context, token string) (ClientIntakeForm, error) {
+	if token == "" {
+		return ClientIntakeForm{}, ErrNotFound
+	}
+	var form ClientIntakeForm
+	var id int64
+	var submittedAt, convertedAt sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT `+clientIntakeFormColumns+` FROM client_intakes WHERE token = ? AND disabled_at IS NULL`, token).
+		Scan(&id, &form.Label, &form.ContactName, &form.Phone, &form.Address, &form.AreaPing, &form.Budget, &form.HouseType, &form.Spaces, &form.FinishBy,
+			&submittedAt, &convertedAt)
+	if err != nil {
+		return ClientIntakeForm{}, notFoundIfNoRows(err)
+	}
+	form.SubmittedAt = parseTime(submittedAt)
+	form.Locked = convertedAt.Valid
+	photos, err := s.keptIntakePhotos(ctx, []int64{id})
+	if err != nil {
+		return ClientIntakeForm{}, err
+	}
+	form.PhotoIDs = photos[id]
+	if form.PhotoIDs == nil {
+		form.PhotoIDs = []int64{}
+	}
+	return form, nil
+}
+
+func (s *Store) SubmitClientIntake(ctx context.Context, token string, input ClientIntakeInput) error {
+	input, err := input.normalized()
+	if err != nil {
+		return err
+	}
+	var dropped []string
+	err = s.inTx(ctx, func(tx *Tx) error {
+		id, locked, err := s.activeIntakeID(ctx, tx, token, true)
+		if err != nil {
+			return err
+		}
+		if locked {
+			return fmt.Errorf("%w: intake is already a case", ErrWrongState)
+		}
+		if err := keepIntakePhotos(ctx, tx, id, input.PhotoIDs); err != nil {
+			return err
+		}
+		dropped, err = dropUnkeptIntakePhotos(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		now := s.timestamp()
+		_, err = tx.ExecContext(ctx,
+			`UPDATE client_intakes SET contact_name = ?, phone = ?, address = ?, area_ping = ?, budget = ?, house_type = ?, spaces = ?, finish_by = ?,
+			        submitted_at = COALESCE(submitted_at, ?), updated_at = ? WHERE id = ?`,
+			input.ContactName, input.Phone, input.Address, input.AreaPing, input.Budget, input.HouseType, input.Spaces, input.FinishBy, now, now, id)
+		if err != nil {
+			return fmt.Errorf("update client intake: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.deleteBlobs(ctx, dropped)
+	return nil
+}
+
+func keepIntakePhotos(ctx context.Context, tx *Tx, intakeID int64, photoIDs []int64) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE client_intake_photos SET kept = false WHERE intake_id = ?`, intakeID); err != nil {
+		return fmt.Errorf("reset intake photos: %w", err)
+	}
+	for _, photoID := range photoIDs {
+		result, err := tx.ExecContext(ctx, `UPDATE client_intake_photos SET kept = true WHERE id = ? AND intake_id = ?`, photoID, intakeID)
+		if err != nil {
+			return fmt.Errorf("keep intake photo: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return fmt.Errorf("%w: photo %d does not belong to this intake", ErrInvalid, photoID)
+		}
+	}
+	return nil
+}
+
+func dropUnkeptIntakePhotos(ctx context.Context, tx *Tx, intakeID int64) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `DELETE FROM client_intake_photos WHERE intake_id = ? AND NOT kept RETURNING file_name`, intakeID)
+	if err != nil {
+		return nil, fmt.Errorf("drop intake photos: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("scan dropped intake photo: %w", err)
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+
+func (s *Store) deleteBlobs(ctx context.Context, names []string) {
+	for _, name := range names {
+		if err := s.photos.Delete(ctx, name); err != nil {
+			slog.Warn("delete intake photo file", "file", name, "error", err)
+		}
+	}
+}
+
+func (s *Store) SaveClientIntakePhoto(ctx context.Context, token, contentType string, data io.Reader) (int64, error) {
+	extension, ok := allowedPhotoTypes[contentType]
+	if !ok {
+		return 0, fmt.Errorf("%w: unsupported photo type", ErrInvalid)
+	}
+	id, locked, err := s.activeIntakeID(ctx, s.db, token, false)
+	if err != nil {
+		return 0, err
+	}
+	if locked {
+		return 0, fmt.Errorf("%w: intake is already a case", ErrWrongState)
+	}
+	var uploads int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM client_intake_photos WHERE intake_id = ?`, id).Scan(&uploads); err != nil {
+		return 0, fmt.Errorf("count intake photos: %w", err)
+	}
+	if uploads >= maxIntakeUploads {
+		return 0, fmt.Errorf("%w: too many intake uploads", ErrWrongState)
+	}
+	content, err := readPhoto(data)
+	if err != nil {
+		return 0, err
+	}
+	if err := checkPhotoContent(contentType, content); err != nil {
+		return 0, err
+	}
+	name, err := randomToken()
+	if err != nil {
+		return 0, err
+	}
+	fileName := name + extension
+	if err := s.photos.Put(ctx, fileName, contentType, content); err != nil {
+		return 0, fmt.Errorf("store intake photo: %w", err)
+	}
+	var photoID int64
+	err = s.db.QueryRowContext(ctx,
+		`INSERT INTO client_intake_photos (intake_id, file_name, content_type, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
+		id, fileName, contentType, s.timestamp()).Scan(&photoID)
+	if err != nil {
+		_ = s.photos.Delete(ctx, fileName)
+		return 0, fmt.Errorf("insert intake photo: %w", err)
+	}
+	return photoID, nil
+}
+
+func (s *Store) ClientIntakePhotoByToken(ctx context.Context, token string, photoID int64) (IntakePhoto, error) {
+	id, _, err := s.activeIntakeID(ctx, s.db, token, false)
+	if err != nil {
+		return IntakePhoto{}, err
+	}
+	return s.intakePhoto(ctx, `SELECT file_name, content_type FROM client_intake_photos WHERE id = ? AND intake_id = ?`, photoID, id)
+}
+
+func (s *Store) ClientIntakePhoto(ctx context.Context, photoID int64) (IntakePhoto, error) {
+	return s.intakePhoto(ctx, `SELECT file_name, content_type FROM client_intake_photos WHERE id = ?`, photoID)
+}
+
+func (s *Store) intakePhoto(ctx context.Context, query string, args ...any) (IntakePhoto, error) {
+	var photo IntakePhoto
+	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&photo.fileName, &photo.ContentType); err != nil {
+		return IntakePhoto{}, notFoundIfNoRows(err)
+	}
+	return photo, nil
+}
+
+func (s *Store) OpenIntakePhoto(ctx context.Context, photo IntakePhoto) (io.ReadCloser, int64, error) {
+	reader, size, err := s.openServableBlob(ctx, photo.fileName)
+	if errors.Is(err, blob.ErrNotFound) {
+		return nil, 0, ErrNotFound
+	}
+	if err != nil {
+		return nil, 0, fmt.Errorf("open intake photo: %w", err)
+	}
+	return reader, size, nil
+}
+
+func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input CaseInput) (Case, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return Case{}, err
+	}
+	copies, err := s.copyIntakePhotos(ctx, intakeID)
+	if err != nil {
+		return Case{}, err
+	}
+	var caseID int64
+	var unused []string
+	err = s.inTx(ctx, func(tx *Tx) error {
+		var submitted, converted bool
+		err := tx.QueryRowContext(ctx,
+			`SELECT submitted_at IS NOT NULL, converted_at IS NOT NULL FROM client_intakes WHERE id = ? FOR UPDATE`, intakeID).Scan(&submitted, &converted)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if converted {
+			return fmt.Errorf("%w: intake is already a case", ErrWrongState)
+		}
+		if !submitted {
+			return fmt.Errorf("%w: intake is not submitted yet", ErrWrongState)
+		}
+		now := s.timestamp()
+		caseID, err = insertCase(ctx, tx, input, now)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE client_intakes SET case_id = ?, converted_at = ? WHERE id = ?`, caseID, now, intakeID)
+		if err != nil {
+			return fmt.Errorf("link intake case: %w", err)
+		}
+		unused, err = s.attachIntakePhotoCopies(ctx, tx, intakeID, caseID, copies, now)
+		return err
+	})
+	if err != nil {
+		s.deleteBlobs(ctx, copiedFileNames(copies))
+		return Case{}, err
+	}
+	s.deleteBlobs(ctx, unused)
+	return s.GetCase(ctx, caseID)
+}

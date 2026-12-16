@@ -6,7 +6,10 @@ import (
 	"unicode/utf8"
 )
 
-const maxLineOctets = 75
+const (
+	maxLineOctets = 75
+	utcLayout     = "20060102T150405Z"
+)
 
 type Event struct {
 	UID         string
@@ -15,6 +18,9 @@ type Event struct {
 	Location    string
 	StartsOn    time.Time
 	EndsOn      time.Time
+	StartsAt    time.Time
+	Duration    time.Duration
+	Busy        bool
 }
 
 type Calendar struct {
@@ -22,6 +28,7 @@ type Calendar struct {
 	TimeZone string
 	Stamp    time.Time
 	Events   []Event
+	Download bool
 }
 
 func (c Calendar) Encode() string {
@@ -31,11 +38,13 @@ func (c Calendar) Encode() string {
 	writeLine(&b, "PRODID:-//interior-design//calendar feed//ZH-TW")
 	writeLine(&b, "CALSCALE:GREGORIAN")
 	writeLine(&b, "METHOD:PUBLISH")
-	writeLine(&b, "X-WR-CALNAME:"+EscapeText(c.Name))
-	writeLine(&b, "X-WR-TIMEZONE:"+c.TimeZone)
-	writeLine(&b, "REFRESH-INTERVAL;VALUE=DURATION:PT1H")
-	writeLine(&b, "X-PUBLISHED-TTL:PT1H")
-	stamp := c.Stamp.UTC().Format("20060102T150405Z")
+	if !c.Download {
+		writeLine(&b, "X-WR-CALNAME:"+EscapeText(c.Name))
+		writeLine(&b, "X-WR-TIMEZONE:"+c.TimeZone)
+		writeLine(&b, "REFRESH-INTERVAL;VALUE=DURATION:PT1H")
+		writeLine(&b, "X-PUBLISHED-TTL:PT1H")
+	}
+	stamp := c.Stamp.UTC().Format(utcLayout)
 	for _, event := range c.Events {
 		writeEvent(&b, event, stamp)
 	}
@@ -51,8 +60,13 @@ func writeEvent(b *strings.Builder, event Event, stamp string) {
 	writeLine(b, "BEGIN:VEVENT")
 	writeLine(b, "UID:"+event.UID)
 	writeLine(b, "DTSTAMP:"+stamp)
-	writeLine(b, "DTSTART;VALUE=DATE:"+event.StartsOn.Format("20060102"))
-	writeLine(b, "DTEND;VALUE=DATE:"+endsOn.AddDate(0, 0, 1).Format("20060102"))
+	if event.StartsAt.IsZero() {
+		writeLine(b, "DTSTART;VALUE=DATE:"+event.StartsOn.Format("20060102"))
+		writeLine(b, "DTEND;VALUE=DATE:"+endsOn.AddDate(0, 0, 1).Format("20060102"))
+	} else {
+		writeLine(b, "DTSTART:"+event.StartsAt.UTC().Format(utcLayout))
+		writeLine(b, "DTEND:"+event.StartsAt.Add(event.Duration).UTC().Format(utcLayout))
+	}
 	writeLine(b, "SUMMARY:"+EscapeText(event.Summary))
 	if event.Location != "" {
 		writeLine(b, "LOCATION:"+EscapeText(event.Location))
@@ -60,7 +74,11 @@ func writeEvent(b *strings.Builder, event Event, stamp string) {
 	if event.Description != "" {
 		writeLine(b, "DESCRIPTION:"+EscapeText(event.Description))
 	}
-	writeLine(b, "TRANSP:TRANSPARENT")
+	if event.Busy {
+		writeLine(b, "TRANSP:OPAQUE")
+	} else {
+		writeLine(b, "TRANSP:TRANSPARENT")
+	}
 	writeLine(b, "END:VEVENT")
 }
 

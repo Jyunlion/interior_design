@@ -13,6 +13,9 @@ type PendingSettlement struct {
 	DueNow     int64
 	IssuedAt   time.Time
 	ShareToken string
+
+	LastRemindedAt *time.Time
+	RemindCount    int
 }
 
 type latestSettlementRow struct {
@@ -25,7 +28,7 @@ func (s *Store) PendingSettlements(ctx context.Context, caseIDs []int64) (map[in
 	var latest []latestSettlementRow
 	err := eachRow(ctx, s.db, "pending settlements",
 		`SELECT * FROM (
-		   SELECT DISTINCT ON (s.case_id) s.case_id, s.id, s.version, s.snapshot, s.issued_at, s.confirmed_at IS NOT NULL AS confirmed,
+		   SELECT DISTINCT ON (s.case_id) s.case_id, s.id, s.version, s.snapshot, s.issued_at, s.confirmed_at IS NOT NULL AS confirmed, s.last_reminded_at, s.remind_count,
 		     (SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = s.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) AS token
 		   FROM settlements s WHERE s.case_id = ANY(?) ORDER BY s.case_id, s.version DESC
 		 ) latest WHERE NOT confirmed AND token IS NOT NULL`,
@@ -34,11 +37,12 @@ func (s *Store) PendingSettlements(ctx context.Context, caseIDs []int64) (map[in
 			var entry latestSettlementRow
 			var issuedAt string
 			var confirmed bool
-			var token sql.NullString
-			if err := row.Scan(&entry.caseID, &entry.pending.ID, &entry.pending.Version, &entry.snapshot, &issuedAt, &confirmed, &token); err != nil {
+			var token, remindedAt sql.NullString
+			if err := row.Scan(&entry.caseID, &entry.pending.ID, &entry.pending.Version, &entry.snapshot, &issuedAt, &confirmed, &remindedAt, &entry.pending.RemindCount, &token); err != nil {
 				return err
 			}
 			entry.pending.IssuedAt = mustParseTime(issuedAt)
+			entry.pending.LastRemindedAt = parseTime(remindedAt)
 			entry.pending.ShareToken = token.String
 			latest = append(latest, entry)
 			return nil
@@ -82,12 +86,13 @@ func (s *Store) listSettlements(ctx context.Context, scope caseScope) (byCase[Se
 		func(row rowScanner) error {
 			var record SettlementRecord
 			var snapshot, issuedAt string
-			var confirmedAt sql.NullString
-			if err := row.Scan(&record.ID, &record.CaseID, &record.Version, &snapshot, &issuedAt, &confirmedAt, &record.ConfirmedBy, &record.Signed, &record.Superseded); err != nil {
+			var confirmedAt, remindedAt sql.NullString
+			if err := row.Scan(&record.ID, &record.CaseID, &record.Version, &snapshot, &issuedAt, &confirmedAt, &record.ConfirmedBy, &record.Signed, &record.Superseded, &remindedAt, &record.RemindCount); err != nil {
 				return err
 			}
 			record.IssuedAt = mustParseTime(issuedAt)
 			record.ConfirmedAt = parseTime(confirmedAt)
+			record.LastRemindedAt = parseTime(remindedAt)
 			settlement, err := decodeSettlement(snapshot)
 			if err != nil {
 				return err

@@ -7,7 +7,10 @@ import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } fro
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type SplitPreset, splitByPercents, splitPresets, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, transferReportSummary } from '../../lib/payments.ts'
+import { agreedBreakdowns } from '../../lib/moneyLineState.ts'
+import { dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
+import { useReceiptNoInput } from '../../lib/receiptNo.ts'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -22,6 +25,7 @@ import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentRecordEditor from './PaymentRecordEditor.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
 import DeletedPayments from './DeletedPayments.tsx'
+import TransferBatches from './TransferBatches.tsx'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -31,12 +35,12 @@ function toDrafts(inputs: MilestoneInput[]): DraftMilestone[] {
   return inputs.map((input) => ({ name: input.name, amount: String(input.amount) }))
 }
 
-function confirmedTerms(quotes: unknown): string {
+function agreedTerms(quotes: unknown): string {
   if (!Array.isArray(quotes)) {
     return ''
   }
-  const confirmed = (quotes as Quote[]).filter((quote) => quote.status === 'confirmed').sort((a, b) => b.version - a.version)
-  return confirmed[0]?.terms ?? ''
+  const byVersion = [...(quotes as Quote[])].sort((a, b) => b.version - a.version)
+  return (byVersion.find((quote) => quote.status === 'confirmed') ?? byVersion[0])?.terms ?? ''
 }
 
 function presetMatches(preset: SplitPreset, drafts: DraftMilestone[], total: number): boolean {
@@ -61,6 +65,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const [error, setError] = useState('')
   const [requesting, setRequesting] = useState(false)
   const requestingRef = useRef(false)
+  const [justBilledId, setJustBilledId] = useState<number | null>(null)
   const findOpen = useLinkOpens(caseData.id)
   const studioGate = useStudioGate('payment')
   const guardedRequest = (id: number) => studioGate.guard(() => void requestPayment(id))
@@ -84,17 +89,22 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   useEffect(() => {
     api
       .listQuotes(caseData.id)
-      .then((quotes) => setQuoteTerms(confirmedTerms(quotes)))
+      .then((quotes) => setQuoteTerms(agreedTerms(quotes)))
       .catch(() => setQuoteTerms(''))
   }, [caseData.id])
 
   const milestones = payments?.milestones ?? []
+  const beforeConfirm = payments?.splitBase?.basis === 'quote'
   const billingStarted = milestones.some((m) => m.requestedAt !== null)
   const draftTotal = drafts.reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
-  const nextPending = milestones.find((m) => m.status === 'pending')
-  const billingReady = billingReadyMilestones(milestones)
+  const nextPending = beforeConfirm ? undefined : milestones.find((m) => m.status === 'pending')
+  const justBilled = [...(payments?.designFees ?? []), ...milestones, ...(payments?.advances ?? [])].find((m) => m.id === justBilledId && m.shareToken !== '' && m.status !== 'pending' && m.status !== 'paid')
+  const billingReady = beforeConfirm ? [] : billingReadyMilestones(milestones)
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
-  const unbilled = caseData.summary.contractTotal - milestoneTotal
+  const contractTotal = payments?.splitBase?.total ?? caseData.summary.contractTotal
+  const baseLabel = beforeConfirm ? '報價' : '合約'
+  const unbilled = contractTotal - milestoneTotal
+  const shares = agreedBreakdowns(milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) })))
   const refresh = () => {
     void load()
     onChanged()
@@ -120,25 +130,45 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     }
   }
 
-  async function requestPayment(id: number) {
+  function lockRequests(): boolean {
     if (requestingRef.current) {
-      return
+      return false
     }
     requestingRef.current = true
     setRequesting(true)
+    return true
+  }
+
+  function releaseRequestsLater() {
+    window.setTimeout(() => {
+      requestingRef.current = false
+      setRequesting(false)
+    }, requestCooldownMs)
+  }
+
+  async function requestPayment(id: number) {
+    if (!lockRequests()) {
+      return
+    }
     try {
       await api.requestPayment(id)
       setError('')
+      setJustBilledId(id)
       onChanged()
       await load()
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
-      window.setTimeout(() => {
-        requestingRef.current = false
-        setRequesting(false)
-      }, requestCooldownMs)
+      releaseRequestsLater()
     }
+  }
+
+  function moveOnFromBilled() {
+    if (!lockRequests()) {
+      return
+    }
+    setJustBilledId(null)
+    releaseRequestsLater()
   }
 
   function updateDraft(index: number, patch: Partial<DraftMilestone>) {
@@ -149,7 +179,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     const percent = parsePercent(text)
     const patch: Partial<DraftMilestone> = { percent: text }
     if (percent !== null) {
-      patch.amount = String(amountOfPercent(caseData.summary.contractTotal, percent))
+      patch.amount = String(amountOfPercent(contractTotal, percent))
     }
     updateDraft(index, patch)
   }
@@ -158,7 +188,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     if (draft.percent !== undefined) {
       return draft.percent
     }
-    const percent = percentOf(parseMoney(draft.amount) ?? 0, caseData.summary.contractTotal)
+    const percent = percentOf(parseMoney(draft.amount) ?? 0, contractTotal)
     return percent === null ? '' : String(percent)
   }
 
@@ -169,16 +199,16 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   function balanceLastDraft() {
     const last = drafts.length - 1
     const othersTotal = drafts.slice(0, last).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
-    updateDraft(last, { amount: String(caseData.summary.contractTotal - othersTotal) })
+    updateDraft(last, { amount: String(contractTotal - othersTotal) })
   }
 
-  const contractTotal = caseData.summary.contractTotal
   const termsWarning = termsMismatchWarning(quoteTerms, drafts.map((d) => parseMoney(d.amount) ?? 0), contractTotal)
-  const balanceTarget = caseData.summary.contractTotal - drafts.slice(0, -1).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
+  const balanceTarget = contractTotal - drafts.slice(0, -1).reduce((sum, d) => sum + (parseMoney(d.amount) ?? 0), 0)
 
   return (
     <section className="stack">
       <ErrorText message={error} />
+      {payments && <TransferBatches caseData={caseData} milestones={[...payments.designFees, ...payments.milestones, ...payments.advances]} onChanged={refresh} onError={setError} />}
       {payments && (
         <DesignFees
           caseData={caseData}
@@ -208,14 +238,17 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           </button>
         </div>
       ))}
-      {milestones.length > 0 && (
+      {milestones.length > 0 && !beforeConfirm && (
         <TapeMeasure total={caseData.summary.contractTotal} filled={caseData.summary.paidTotal} marks={runningTotals(milestones.slice(0, -1).map((m) => m.amount))} />
       )}
-      {payments && milestones.length === 0 && caseData.summary.contractTotal === 0 && <p className="hint">業主確認報價後，再依合約金額設定工程款分期。</p>}
-      {payments && !billingStarted && (milestones.length > 0 || caseData.summary.contractTotal > 0) && (
+      {payments && milestones.length === 0 && contractTotal === 0 && <p className="hint">先開報價，就能依報價金額設定工程款分期。</p>}
+      {payments && beforeConfirm && (milestones.length > 0 || contractTotal > 0) && (
+        <p className="hint">報價還沒確認：分期先依報價金額排，業主打開報價連結就看得到每期多少；報價金額改了，各期會照比例跟著調整，業主確認後才能請款。</p>
+      )}
+      {payments && !billingStarted && (milestones.length > 0 || contractTotal > 0) && (
         <details className="card stack" open={milestones.length === 0}>
           <summary>{milestones.length === 0 ? '設定付款節點' : '調整付款節點'}</summary>
-          <p className="hint">點常用分期，金額依合約 {formatMoney(contractTotal)} 計算，尾數算在最後一期。6 期比例參考內政部定型化契約草案。</p>
+          <p className="hint">點常用分期，金額依{baseLabel} {formatMoney(contractTotal)} 計算，尾數算在最後一期。6 期比例參考內政部定型化契約草案。</p>
           <div className="chip-row" role="group" aria-label="常用分期">
             {splitPresets.map((preset) => {
               const active = presetMatches(preset, drafts, contractTotal)
@@ -279,13 +312,13 @@ function PaymentsTab({ caseData, onChanged }: Props) {
             </div>
           ))}
           <p className={draftTotal === contractTotal ? 'muted' : 'text-warning'}>
-            合計 {formatMoney(draftTotal)}／合約 {formatMoney(contractTotal)}，{differenceText(contractTotal - draftTotal)}
+            合計 {formatMoney(draftTotal)}／{baseLabel} {formatMoney(contractTotal)}，{differenceText(contractTotal - draftTotal)}
           </p>
           <div className="button-row">
             <button type="button" className="button button--secondary button--small" onClick={() => setDrafts([...drafts, { name: '', amount: '0' }])}>
               新增一期
             </button>
-            {drafts.length > 0 && draftTotal !== caseData.summary.contractTotal && balanceTarget >= 0 && (
+            {drafts.length > 0 && draftTotal !== contractTotal && balanceTarget >= 0 && (
               <button type="button" className="button button--secondary button--small" onClick={balanceLastDraft}>
                 差額補到最後一期
               </button>
@@ -298,11 +331,12 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       )}
       {milestones.length > 0 && (
         <ol className="group timeline">
-          {milestones.map((milestone) => (
+          {milestones.map((milestone, index) => (
             <MilestoneRow
               key={milestone.id}
               caseData={caseData}
               milestone={milestone}
+              share={shares[index]}
               opened={findOpen('payment', milestone.id)}
               onChanged={refresh}
               onError={setError}
@@ -332,12 +366,30 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         </p>
       )}
       <StudioGateNotice gate={studioGate} />
-      {nextPending && (
-        <ActionBar>
-          <button type="button" className="button button--primary" disabled={requesting} onClick={() => guardedRequest(nextPending.id)}>
-            請款：{nextPending.name} {formatMoney(nextPending.amount)}
-          </button>
+      {justBilled ? (
+        <ActionBar status={`已請款：${justBilled.name} ${formatMoney(justBilled.amount)}`}>
+          {nextPending && (
+            <button type="button" className="button button--secondary" disabled={requesting} onClick={moveOnFromBilled}>
+              下一期：{nextPending.name}
+            </button>
+          )}
+          <a
+            className="button button--line"
+            href={lineShareUrl(messageWithLink(paymentMessage(caseData, justBilled), justBilled.shareToken))}
+            target="_blank"
+            rel="noreferrer"
+          >
+            傳到 LINE：{justBilled.name}請款
+          </a>
         </ActionBar>
+      ) : (
+        nextPending && (
+          <ActionBar>
+            <button type="button" className="button button--primary" disabled={requesting} onClick={() => guardedRequest(nextPending.id)}>
+              請款：{nextPending.name} {formatMoney(nextPending.amount)}
+            </button>
+          </ActionBar>
+        )
       )}
     </section>
   )
@@ -566,6 +618,7 @@ type RowProps = {
   onChanged: () => void
   onError: (message: string) => void
   details?: ReactNode
+  share?: string
 }
 
 const retentionMonthOptions = Array.from({ length: 24 }, (_, i) => i + 1)
@@ -673,7 +726,7 @@ function tradeChoice(kind: TradeTriggerKind, trade: string): string {
 }
 
 function triggerChoice(trigger: MilestoneTrigger | undefined): string {
-  if (!trigger || trigger.kind === '') {
+  if (!trigger || trigger.kind === '' || trigger.kind === 'quote_confirmed') {
     return ''
   }
   return trigger.kind === 'accepted' ? acceptedChoice : tradeChoice(trigger.kind, trigger.trade ?? '')
@@ -755,11 +808,11 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
   )
 }
 
-function MilestoneRow({ caseData, milestone, opened, requesting = false, onRequest, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details }: RowProps) {
+function MilestoneRow({ caseData, milestone, opened, requesting = false, onRequest, onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details, share }: RowProps) {
   const [paying, setPaying] = useState(false)
   const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
-  const [receiptNo, setReceiptNo] = useState(milestone.receiptNo)
+  const receiptNo = useReceiptNoInput(milestone.receiptNo)
   const [method, setMethod] = useState<PaymentMethod>('transfer')
   const [accountLast5, setAccountLast5] = useState('')
   const [editingReceipt, setEditingReceipt] = useState(false)
@@ -785,7 +838,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
       onError('帳號末五碼要填 5 個數字，或留空')
       return
     }
-    const input = { paidAmount, paidOn, receiptNo: receiptNo.trim(), method, accountLast5: last5 }
+    const input = { paidAmount, paidOn, receiptNo: receiptNo.normalized, method, accountLast5: last5 }
     let paid: PaymentMilestone
     try {
       paid = fromReport ? await api.recordTransferReport(fromReport.id, input) : await api.markPaid(milestone.id, input)
@@ -842,6 +895,16 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
     }
   }
 
+  async function recordReminder() {
+    try {
+      await api.recordPaymentReminder(milestone.id)
+      onError('')
+      onChanged()
+    } catch (failure) {
+      onError(errorMessage(failure))
+    }
+  }
+
   async function handleWithdraw() {
     try {
       await api.withdrawPaymentRequest(milestone.id)
@@ -855,7 +918,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
 
   async function handleReceiptNo() {
     try {
-      await api.setReceiptNo(milestone.id, receiptNo.trim())
+      await api.setReceiptNo(milestone.id, receiptNo.normalized)
       setEditingReceipt(false)
       onChanged()
     } catch (failure) {
@@ -888,6 +951,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
           <span className="group__title">{milestone.name}</span>
           <Money amount={milestone.amount} />
         </div>
+        {share && <span className="muted">{share}</span>}
         <div className="row">
           <StatusBadge status={milestone.status} />
           <span className="muted">
@@ -921,6 +985,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                     {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}
                     {payment.receiptNo && `（${payment.receiptNo}）`}
                     {`・${paymentMethodText(payment) || '未記錄付款方式'}`}
+                    {!payment.receiptNo && payment.invoiceNotNeeded && '・不用開發票'}
                   </span>
                   {editingPaymentId === null && !paying && (
                     <button
@@ -1008,6 +1073,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         {milestone.status !== 'pending' && milestone.trigger && milestone.trigger.kind !== '' && <span className="muted">請款時機：{triggerName(milestone.trigger)}</span>}
         {milestone.status !== 'pending' && (milestone.retentionMonths ?? 0) > 0 && <span className="muted">保留款（驗收後 {milestone.retentionMonths} 個月）</span>}
         {awaiting && <span className="muted">{openedLabel(opened)}</span>}
+        {awaiting && milestone.lastRemindedAt && <span className="muted">{remindedText(milestone)}</span>}
         {milestone.status === 'paid' && (milestone.shareToken || receiptToken) && <span className="muted">{receiptOpenedLabel(opened, milestone)}</span>}
         {received && !editingReceipt && (
           <div className="row">
@@ -1019,7 +1085,8 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
         )}
         {editingReceipt && (
           <div className="stack">
-            <input className="input" aria-label="發票／收據號碼" maxLength={30} value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} placeholder="例：AB-12345678" />
+            <input className="input" aria-label="發票／收據號碼" {...receiptNo.inputProps} placeholder="例：AB-12345678" />
+            {receiptNo.hint && <p className="hint">{receiptNo.hint}</p>}
             <div className="button-row button-row--split">
               <button type="button" className="button button--secondary" onClick={() => setEditingReceipt(false)}>
                 取消
@@ -1049,9 +1116,15 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                 請款
               </button>
             )}
-            <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
-              {received ? '記錄後續收款' : '記錄收款'}
-            </button>
+            {reports.length === 0 ? (
+              <button type="button" className="button button--secondary button--small" onClick={() => setPaying(true)}>
+                {received ? '記錄後續收款' : '記錄收款'}
+              </button>
+            ) : (
+              <button type="button" className="button button--quiet button--small" onClick={() => setPaying(true)}>
+                其他金額或方式
+              </button>
+            )}
             {received && shortfall > 0 && (
               <button type="button" className="button button--quiet button--small" onClick={() => setConfirmingWaive(true)}>
                 差額折讓／不再收
@@ -1121,8 +1194,9 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
             <PaymentMethodFields method={method} accountLast5={accountLast5} onMethod={setMethod} onAccountLast5={setAccountLast5} />
             <label className="field">
               <span>發票／收據號碼（選填）</span>
-              <input className="input" placeholder="之後也能補，例：AB-12345678" maxLength={30} value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} />
+              <input className="input" placeholder="之後也能補，例：AB-12345678" {...receiptNo.inputProps} />
             </label>
+            {receiptNo.hint && <p className="hint">{receiptNo.hint}</p>}
             <div className="button-row button-row--split">
               <button type="button" className="button button--secondary" onClick={cancelPaying}>
                 取消
@@ -1133,7 +1207,14 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
             </div>
           </div>
         )}
-        {milestone.shareToken && awaiting && !receiptToken && !dismissed?.dismissedReport && <ShareActions token={milestone.shareToken} message={message} title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'} />}
+        {milestone.shareToken && awaiting && !receiptToken && !dismissed?.dismissedReport && (
+          <ShareActions
+            token={milestone.shareToken}
+            message={message}
+            title={milestone.status === 'overdue' ? '提醒付款連結' : '請款通知連結'}
+            onShared={milestone.status === 'overdue' ? recordReminder : undefined}
+          />
+        )}
       </div>
     </li>
   )

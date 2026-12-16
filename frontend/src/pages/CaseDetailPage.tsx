@@ -6,6 +6,7 @@ import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
 import DocumentsTab from '../components/case/DocumentsTab.tsx'
 import MeetingsTab from '../components/case/MeetingsTab.tsx'
 import ExpensesTab from '../components/case/ExpensesTab.tsx'
+import DepositsTab from '../components/case/DepositsTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
 import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
@@ -16,6 +17,8 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
+import CaseCrewRequests from '../components/case/CaseCrewRequests.tsx'
+import CaseCrewClaims from '../components/case/CaseCrewClaims.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
@@ -26,8 +29,10 @@ import { permitNotice } from '../lib/permit.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { warrantyVisitMessage } from '../lib/warranty.ts'
 import { planStatus } from '../lib/plannedDates.ts'
+import { stageSummaryLine } from '../lib/progressStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
+import { prefetchCasePage } from '../lib/casePrefetch.ts'
 
 
 function mapUrl(address: string): string {
@@ -42,18 +47,33 @@ function expensePrefill(params: URLSearchParams): { payee: string; trade: string
   return { payee: payee ?? '', trade: params.get('trade') ?? '' }
 }
 
-function tabDot(caseData: Case, key: CaseTabKey): string | null {
-  if (key === 'changes' && caseData.summary.pendingChangeTotal !== 0) {
-    return 'tabs__dot'
+type TabDot = { className: string; label: string }
+
+function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
+  const { summary } = caseData
+  if (key === 'changes' && summary.pendingChangeTotal !== 0) {
+    return { className: 'tabs__dot', label: '需要處理' }
   }
-  if (key === 'payments' && caseData.summary.overduePaymentsCount > 0) {
-    return 'tabs__dot tabs__dot--danger'
+  if (key === 'payments' && (summary.pendingTransferReports ?? 0) > 0) {
+    return { className: 'tabs__dot', label: '業主已回報匯款，待確認' }
   }
-  if (key === 'punch' && caseData.summary.openPunchItems > 0) {
-    return 'tabs__dot'
+  if (key === 'payments' && (summary.pendingCrewClaims ?? 0) > 0) {
+    return { className: 'tabs__dot', label: `師傅請款 ${summary.pendingCrewClaims} 筆待核對` }
   }
-  if (key === 'site' && caseData.summary.pendingSelections > 0) {
-    return 'tabs__dot'
+  if (key === 'payments' && summary.overduePaymentsCount > 0) {
+    return { className: 'tabs__dot tabs__dot--danger', label: '需要處理' }
+  }
+  if (key === 'payments' && (summary.overdueDeposits ?? 0) > 0) {
+    return { className: 'tabs__dot', label: '需要處理' }
+  }
+  if (key === 'punch' && summary.openPunchItems > 0) {
+    return { className: 'tabs__dot', label: '需要處理' }
+  }
+  if (key === 'site' && (summary.openCrewRequests ?? 0) > 0) {
+    return { className: 'tabs__dot', label: `師傅要的東西 ${summary.openCrewRequests} 項待處理` }
+  }
+  if (key === 'site' && summary.pendingSelections > 0) {
+    return { className: 'tabs__dot', label: '需要處理' }
   }
   return null
 }
@@ -102,6 +122,7 @@ function CaseDetailPage() {
   const [error, setError] = useState('')
   const tabsAnchor = useRef<HTMLDivElement>(null)
   const [tabSwitches, setTabSwitches] = useState(0)
+  const [firstView] = useState(() => resolveCaseTab(searchParams.get('tab')))
 
   useEffect(() => {
     if (tabSwitches > 0) {
@@ -121,6 +142,7 @@ function CaseDetailPage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
 
+  useEffect(() => prefetchCasePage(caseId, firstView), [caseId, firstView])
   useEffect(reload, [reload])
 
   if (!caseData) {
@@ -166,6 +188,11 @@ function CaseDetailPage() {
             </a>
           )}
         </div>
+        {caseData.stage && (
+          <p className="case-head__stage" aria-label="工程階段">
+            {stageSummaryLine(caseData.stage)}
+          </p>
+        )}
         {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
         <CaseFinishChanges caseId={caseData.id} finishOn={caseData.finishOn} />
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}
@@ -173,6 +200,14 @@ function CaseDetailPage() {
         {changeTotal !== 0 && (
           <p className={summary.changeOrderWarning ? 'text-warning' : 'muted'}>
             {summary.pendingChangeTotal !== 0 ? '追加減（含待簽）' : '追加減'} <Money amount={changeTotal} />，佔原報價 {summary.changeOrderPercent.toFixed(1)}%
+          </p>
+        )}
+        {(summary.pendingTransferReports ?? 0) > 0 && tab !== 'payments' && (
+          <p className="notice notice--action" role="status">
+            <span>業主已回報匯款，待確認{(summary.pendingTransferReports ?? 0) > 1 ? `（${summary.pendingTransferReports} 筆）` : ''}</span>
+            <button type="button" className="button button--secondary button--small" onClick={() => showTab(caseTabParam('payments'))}>
+              到帳務確認收款
+            </button>
           </p>
         )}
         {summary.overduePaymentsCount > 0 && <p className="error-text">有 {summary.overduePaymentsCount} 筆請款逾期未付，到「帳務」確認。</p>}
@@ -184,7 +219,9 @@ function CaseDetailPage() {
       </section>
       {!caseData.archivedAt && <SettlementPrompt caseData={caseData} />}
       {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
-      {!caseData.archivedAt && <CaseTodos caseId={caseData.id} />}
+      {!caseData.archivedAt && <CaseTodos caseId={caseData.id} onChanged={reload} />}
+      {!caseData.archivedAt && <CaseCrewRequests caseId={caseData.id} onChanged={reload} />}
+      {!caseData.archivedAt && <CaseCrewClaims caseId={caseData.id} onChanged={reload} />}
       <div ref={tabsAnchor} className="tabs-anchor" />
       <nav className="tabs" role="tablist">
         {caseTabs.map((t) => {
@@ -199,7 +236,7 @@ function CaseDetailPage() {
               onClick={() => showTab(caseTabParam(t.key))}
             >
               {t.label}
-              {dot && <span className={dot} aria-label="需要處理" />}
+              {dot && <span className={dot.className} aria-label={dot.label} />}
             </button>
           )
         })}
@@ -221,7 +258,7 @@ function CaseDetailPage() {
                 </button>
               ))}
             </div>
-            {changeView === 'changes' ? <ChangeOrdersTab caseData={caseData} /> : <MeetingsTab caseData={caseData} />}
+            {changeView === 'changes' ? <ChangeOrdersTab caseData={caseData} onChanged={reload} /> : <MeetingsTab caseData={caseData} onChanged={reload} />}
           </>
         )}
         {tab === 'payments' && (
@@ -236,12 +273,13 @@ function CaseDetailPage() {
                   onClick={() => showTab(v.key)}
                 >
                   {v.label}
+                  {v.key === 'deposits' && (caseData.summary.overdueDeposits ?? 0) > 0 && <span className="tabs__dot" aria-label="有到期未退的押金" />}
                 </button>
               ))}
             </div>
-            {moneyView === 'payments' ? <PaymentsTab caseData={caseData} onChanged={reload} /> : (
-              <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />
-            )}
+            {moneyView === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
+            {moneyView === 'expenses' && <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />}
+            {moneyView === 'deposits' && <DepositsTab caseData={caseData} onChanged={reload} />}
           </>
         )}
         {tab === 'site' && (
@@ -261,8 +299,8 @@ function CaseDetailPage() {
               ))}
             </div>
             {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
-            {siteView === 'schedule' && <ScheduleTab caseData={caseData} />}
-            {siteView === 'selections' && <SelectionsTab caseData={caseData} />}
+            {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} />}
+            {siteView === 'selections' && <SelectionsTab caseData={caseData} onChanged={reload} />}
             {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
           </>
         )}

@@ -12,8 +12,8 @@ Goal: clean, traceable history and a `develop` branch (staging) that always work
 1. **Pre-flight**
    - `git status` — only intended files; never stage `.env`, credentials, or build output.
    - You should be on your own branch created from `develop` (see Git in `AGENTS.md`). If you are on `main` or `develop`, create one now, named after what it changes.
-   - If `wf-docs` (mode B) has not run for this change, run it now so docs ship in the same commit.
-   - If no `wf-explain` briefing exists for this change, run it now. In Involved mode, stop until the owner approves it.
+   - If `wf-docs` (mode B) has not run for this change, run it now so any needed doc changes ship in the same commit. Never ship without it.
+   - If no `wf-explain` briefing exists for this change and it is more than a typo-sized fix, run it now. In Involved mode, stop until the owner approves it.
 2. **Commit** — one logical change per commit. Message format (subject in zh-TW, type/scope in English):
 
    ```

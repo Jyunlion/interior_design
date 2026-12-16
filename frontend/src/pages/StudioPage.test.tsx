@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StudioPage from './StudioPage.tsx'
@@ -63,6 +63,45 @@ describe('StudioPage', () => {
 
     fireEvent.change(screen.getByLabelText('工作室名稱'), { target: { value: '木與光設計' } })
     expect(within(bar).getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('saves the invoice toggle, off by default', async () => {
+    const saved: { issuesInvoices?: boolean }[] = []
+    stubApi(saved)
+    render(
+      <MemoryRouter>
+        <StudioPage />
+      </MemoryRouter>,
+    )
+
+    const toggle = await screen.findByRole('checkbox', { name: '我會開立發票' })
+    expect(toggle).not.toBeChecked()
+    fireEvent.click(toggle)
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText(/已儲存/)
+    expect(saved[0].issuesInvoices).toBe(true)
+  })
+
+  it('saves how many days a sent quote stays valid, 30 by default', async () => {
+    const saved: { quoteValidDays?: number }[] = []
+    stubApi(saved)
+    render(
+      <MemoryRouter>
+        <StudioPage />
+      </MemoryRouter>,
+    )
+
+    const days = await screen.findByRole('spinbutton', { name: '報價有效天數' })
+    expect(days).toHaveValue(30)
+    fireEvent.change(days, { target: { value: '5' } })
+    fireEvent.submit(days.closest('form')!)
+    expect(await screen.findByText('報價有效天數請填 7 到 90 之間的整數')).toBeInTheDocument()
+    expect(saved).toHaveLength(0)
+
+    fireEvent.change(days, { target: { value: '14' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await screen.findByText(/已儲存/)
+    expect(saved[0].quoteValidDays).toBe(14)
   })
 
   it('focuses a wrong tax ID and explains it right below the field', async () => {
@@ -150,5 +189,62 @@ describe('StudioPage', () => {
 
     expect(await screen.findByText('自動備份已經 3 天沒有成功，請檢查排程或先手動下載備份')).toBeInTheDocument()
     expect(screen.getByText('最近一次自動備份失敗：12/11 08:00，原因：store auto backup: permission denied')).toBeInTheDocument()
+  })
+  it('keeps the studio fields and save button hidden until the saved studio arrives so typing is not overwritten', async () => {
+    let answerStudio: (() => void) | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/studio')) {
+          return new Promise<Response>((resolve) => {
+            answerStudio = () => resolve(new Response(JSON.stringify(studio), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+          })
+        }
+        return json(url.includes('/calendar') ? { token: '' } : { lastExportAt: null, lastAutoBackupAt: null, due: false })
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <StudioPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('載入中…')).toBeInTheDocument()
+    expect(screen.queryByLabelText('工作室名稱')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '儲存' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '登出所有裝置' })).toBeInTheDocument()
+
+    await act(async () => answerStudio?.())
+    expect(screen.getByLabelText('工作室名稱')).toHaveValue('木與光')
+    expect(screen.getByRole('button', { name: '儲存' })).toBeEnabled()
+  })
+
+  it('never offers to save blank studio details when loading them failed', async () => {
+    const saved: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          saved.push(init.body)
+        }
+        if (url.endsWith('/api/studio')) {
+          return Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return json(url.includes('/calendar') ? { token: '' } : { lastExportAt: null, lastAutoBackupAt: null, due: false })
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <StudioPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('工作室名稱')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '儲存' })).not.toBeInTheDocument()
+    expect(saved).toHaveLength(0)
   })
 })

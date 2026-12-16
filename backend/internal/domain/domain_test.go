@@ -132,3 +132,56 @@ func TestStatusOfMilestoneWithPartialPayment(t *testing.T) {
 		})
 	}
 }
+
+func TestPaymentDaysOverdueCountsTaipeiDaysPastDueDate(t *testing.T) {
+	requested := time.Date(2026, 12, 10, 17, 30, 0, 0, time.UTC)
+	cases := []struct {
+		now  time.Time
+		want int
+	}{
+		{time.Date(2026, 12, 18, 15, 59, 0, 0, time.UTC), 0},
+		{time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC), 1},
+		{time.Date(2026, 12, 25, 3, 0, 0, 0, time.UTC), 7},
+		{time.Date(2026, 12, 11, 3, 0, 0, 0, time.UTC), 0},
+	}
+	for _, tc := range cases {
+		if got := PaymentDaysOverdue(requested, tc.now); got != tc.want {
+			t.Fatalf("days overdue at %s = %d, want %d", tc.now, got, tc.want)
+		}
+	}
+}
+
+func TestPaymentOverdueStartsTheTaipeiDayAfterTheDueDate(t *testing.T) {
+	requested := time.Date(2026, 12, 10, 17, 30, 0, 0, time.UTC)
+	cases := []struct {
+		name string
+		now  time.Time
+		want PaymentStatus
+	}{
+		{"after seven times 24 hours but still the due day", time.Date(2026, 12, 18, 15, 59, 0, 0, time.UTC), PaymentRequested},
+		{"first minute of the next Taipei day", time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC), PaymentOverdue},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := StatusOfPayment(&requested, nil, tc.now); got != tc.want {
+				t.Fatalf("got %s, want %s", got, tc.want)
+			}
+			if got := PaymentIsOverdue(requested, tc.now); got != (tc.want == PaymentOverdue) {
+				t.Fatalf("PaymentIsOverdue = %v", got)
+			}
+		})
+	}
+}
+
+func TestPaymentOverdueRequestedBeforeMatchesPaymentIsOverdue(t *testing.T) {
+	now := time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)
+	cutoff := PaymentOverdueRequestedBefore(now)
+	if got := cutoff.UTC().Format(time.RFC3339); got != "2026-12-11T16:00:00Z" {
+		t.Fatalf("cutoff %s", got)
+	}
+	for _, requested := range []time.Time{cutoff.Add(-time.Second), cutoff, cutoff.Add(time.Second)} {
+		if PaymentIsOverdue(requested, now) != requested.Before(cutoff) {
+			t.Fatalf("requested %s: overdue %v, before cutoff %v", requested, PaymentIsOverdue(requested, now), requested.Before(cutoff))
+		}
+	}
+}

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { Activity, ActivityKind } from '../api/types.ts'
+import { activityActor } from '../lib/activityActor.ts'
 import { formatDateTime } from '../lib/format.ts'
+import AppointmentReplyActions from './AppointmentReplyActions.tsx'
 import NextTradeNotify from './NextTradeNotify.tsx'
 
 const verbs: Record<ActivityKind, string> = {
@@ -20,6 +22,13 @@ const verbs: Record<ActivityKind, string> = {
   transfer_reported: '回報已匯款',
   crew_statement_reply: '',
   punch_fix_reported: '回報',
+  crew_request: '要',
+  appointment_ok: '回覆可以到',
+  appointment_reschedule: '想把',
+  crew_claim: '請款',
+  intake_submitted: '',
+  client_todo_done: '完成了',
+  crew_pay_ack: '同意',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -37,11 +46,24 @@ const tabs: Record<ActivityKind, string> = {
   transfer_reported: 'payments',
   crew_statement_reply: '',
   punch_fix_reported: 'punch',
+  crew_request: '',
+  appointment_ok: 'schedule',
+  appointment_reschedule: 'schedule',
+  crew_claim: '',
+  intake_submitted: '',
+  client_todo_done: '',
+  crew_pay_ack: 'schedule',
 }
 
 function activityPath(activity: Activity): string {
   if (activity.kind === 'crew_statement_reply') {
     return `/crews/${activity.crewContactId}`
+  }
+  if (activity.kind === 'intake_submitted') {
+    return `/intakes?open=${activity.intakeId}`
+  }
+  if (activity.kind === 'crew_request' || activity.kind === 'crew_claim' || activity.kind === 'client_todo_done') {
+    return `/cases/${activity.caseId}`
   }
   return `/cases/${activity.caseId}?tab=${tabs[activity.kind]}`
 }
@@ -50,8 +72,31 @@ function isWarning(activity: Activity): boolean {
   return (
     activity.kind === 'change_order_rejected' ||
     activity.kind === 'crew_reschedule' ||
+    activity.kind === 'appointment_reschedule' ||
     (activity.kind === 'crew_statement_reply' && activity.title !== '對帳無誤')
   )
+}
+
+function detailLabel(kind: ActivityKind): string {
+  switch (kind) {
+    case 'crew_done':
+    case 'crew_leftover_done':
+    case 'punch_fix_reported':
+    case 'client_request':
+      return '說明'
+    case 'transfer_reported':
+      return '備註'
+    case 'appointment_ok':
+    case 'appointment_reschedule':
+    case 'client_todo_done':
+      return '留言'
+    default:
+      return '原因'
+  }
+}
+
+function activityDetail(activity: Activity): string {
+  return activity.kind === 'crew_request' || activity.kind === 'crew_claim' ? activity.detail : `${detailLabel(activity.kind)}：${activity.detail}`
 }
 
 const shownCount = 5
@@ -80,9 +125,10 @@ function RecentActivity() {
             <Link className="group__link" to={activityPath(activity)}>
               <span className="group__main">
                 <span className={isWarning(activity) ? 'group__title text-danger' : 'group__title'}>
-                  {[activity.by, verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
+                  {[activityActor(activity), verbs[activity.kind], activity.title].filter(Boolean).join(' ')}
                 </span>
-                {activity.detail && <span className="muted">{activity.kind === 'crew_done' || activity.kind === 'crew_leftover_done' || activity.kind === 'punch_fix_reported' || activity.kind === 'client_request' ? '說明' : activity.kind === 'transfer_reported' ? '備註' : '原因'}：{activity.detail}</span>}
+                {activity.detail && <span className="muted">{activityDetail(activity)}</span>}
+                {activity.photoCount ? <span className="muted">附 {activity.photoCount} 張照片</span> : null}
                 <span className="muted">
                   {activity.caseName}・{formatDateTime(activity.at)}
                 </span>
@@ -91,6 +137,11 @@ function RecentActivity() {
                 ›
               </span>
             </Link>
+            {activity.kind === 'appointment_reschedule' && activity.appointment && (
+              <div className="activity-next">
+                <AppointmentReplyActions appointment={activity.appointment} onResolved={() => undefined} />
+              </div>
+            )}
             {activity.nextTrade && (
               <div className="activity-next">
                 <NextTradeNotify caseName={activity.caseName} notice={activity.nextTrade} />

@@ -1,0 +1,65 @@
+import { useState } from 'react'
+import { api, errorMessage } from '../api/client.ts'
+import { agreedPayMessage, type SavedAgreedPay } from '../lib/crewPay.ts'
+import { formatMoney } from '../lib/format.ts'
+import { lineShareUrl, shareUrl } from '../lib/share.ts'
+import ErrorText from './ErrorText.tsx'
+
+type Props = {
+  saved: SavedAgreedPay
+  who: string
+  onDone: () => void
+}
+
+function AgreedPayConfirm({ saved, who, onDone }: Props) {
+  const [token, setToken] = useState(saved.shareToken)
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const message = agreedPayMessage(saved, saved.agreedPay, token ? shareUrl(token) : '')
+
+  async function attachLink() {
+    setBusy(true)
+    try {
+      setToken((await api.crewAssignmentLink(saved.id)).token)
+      setSent(false)
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="crew-row__pay stack" role="status" aria-label={`${who}的工錢已存`}>
+      <p className="crew-status crew-status--confirmed">
+        ✓ 工錢講好 {formatMoney(saved.agreedPay)}
+        {token && '・已附師傅連結'}
+        {sent && '・已開 LINE'}
+      </p>
+      <ErrorText message={error} />
+      {!token && (
+        <button type="button" className="button button--quiet button--small" disabled={busy} aria-label={`產生${who}的連結並附上`} onClick={attachLink}>
+          產生連結並附上
+        </button>
+      )}
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onDone}>
+          完成
+        </button>
+        <a
+          className={`button ${sent ? 'button--secondary' : 'button--line'}`}
+          href={lineShareUrl(message)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`LINE 給${who}確認工錢`}
+          onClick={() => setSent(true)}
+        >
+          {sent ? '再傳一次' : 'LINE 給師傅確認工錢'}
+        </a>
+      </div>
+    </div>
+  )
+}
+
+export default AgreedPayConfirm

@@ -9,7 +9,7 @@ import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 
-function ChangeOrdersTab({ caseData }: { caseData: Case }) {
+function ChangeOrdersTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [orders, setOrders] = useState<ChangeOrder[] | null>(null)
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseData.id)
@@ -24,7 +24,7 @@ function ChangeOrdersTab({ caseData }: { caseData: Case }) {
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <CaseClientRequests caseId={caseData.id} clientName={caseData.clientName} orders={orders ?? []} />
+      <CaseClientRequests caseId={caseData.id} clientName={caseData.clientName} orders={orders ?? []} onChanged={onChanged} />
       {orders?.length === 0 && <p className="empty">目前沒有變更單。現場要追加或減項時，先開變更單讓業主在 LINE 點連結同意，再請師傅施作。</p>}
       {orders && orders.length > 0 && (
         <ul className="group">

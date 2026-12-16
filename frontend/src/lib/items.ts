@@ -50,7 +50,7 @@ export function fromCatalog(item: CatalogItem, areaPing = 0): DraftItem {
     name: item.name,
     unit: item.unit,
     quantity: useArea ? formatQuantity(Math.round(areaPing * 1000)) : '1',
-    unitPrice: String(item.unitPrice),
+    unitPrice: item.unitPrice > 0 ? String(item.unitPrice) : '',
     brandModel: item.brandModel,
     note: '',
     deduction: false,
@@ -58,33 +58,52 @@ export function fromCatalog(item: CatalogItem, areaPing = 0): DraftItem {
   }
 }
 
-export type ConversionResult = { items: LineItem[]; error: string }
+export type ItemField = 'name' | 'unit' | 'quantity' | 'unitPrice' | 'unitCost'
+
+export type ItemProblem = { field: ItemField; message: string }
+
+export function itemProblem(draft: DraftItem): ItemProblem | null {
+  const missingName = !draft.name.trim()
+  const missingUnit = !draft.unit.trim()
+  if (missingName || missingUnit) {
+    const missing = [missingName ? '名稱' : '', missingUnit ? '單位' : ''].filter(Boolean)
+    return { field: missingName ? 'name' : 'unit', message: `缺${missing.join('與')}` }
+  }
+  const quantity = parseQuantity(draft.quantity)
+  if (quantity === null || quantity <= 0) {
+    return { field: 'quantity', message: '：數量要大於 0，最多三位小數' }
+  }
+  const unitPrice = parseMoney(draft.unitPrice)
+  if (unitPrice === null || unitPrice < 0) {
+    return { field: 'unitPrice', message: '：單價要是整數元' }
+  }
+  const unitCost = draft.unitCost?.trim() ? parseMoney(draft.unitCost) : 0
+  if (unitCost === null || unitCost < 0) {
+    return { field: 'unitCost', message: '：成本單價要是整數元' }
+  }
+  return null
+}
+
+export type ConversionResult = { items: LineItem[]; error: string; invalid?: { key: string; field: ItemField } }
 
 export function toLineItems(drafts: DraftItem[]): ConversionResult {
   const items: LineItem[] = []
   for (const [index, draft] of drafts.entries()) {
-    const quantity = parseQuantity(draft.quantity)
-    const unitPrice = parseMoney(draft.unitPrice)
-    const label = `第 ${index + 1} 項`
-    if (!draft.name.trim() || !draft.unit.trim()) {
-      return { items: [], error: `${label}：請填寫名稱與單位` }
+    if (isUntouchedBlank(draft)) {
+      continue
     }
-    if (quantity === null || quantity <= 0) {
-      return { items: [], error: `${label}：數量要大於 0，最多三位小數` }
+    const problem = itemProblem(draft)
+    if (problem) {
+      return { items: [], error: `第 ${index + 1} 項${problem.message}`, invalid: { key: draft.key, field: problem.field } }
     }
-    if (unitPrice === null || unitPrice < 0) {
-      return { items: [], error: `${label}：單價要是整數元` }
-    }
-    const unitCost = draft.unitCost?.trim() ? parseMoney(draft.unitCost) : 0
-    if (unitCost === null || unitCost < 0) {
-      return { items: [], error: `${label}：成本單價要是整數元` }
-    }
+    const unitCost = draft.unitCost?.trim() ? (parseMoney(draft.unitCost) ?? 0) : 0
+    const quantity = parseQuantity(draft.quantity) ?? 0
     items.push({
       trade: draft.trade.trim(),
       name: draft.name.trim(),
       unit: draft.unit.trim(),
       quantityMilli: draft.deduction ? -quantity : quantity,
-      unitPrice,
+      unitPrice: parseMoney(draft.unitPrice) ?? 0,
       brandModel: draft.brandModel.trim(),
       note: draft.note.trim(),
       ...(unitCost > 0 ? { unitCost } : {}),
@@ -101,7 +120,11 @@ export function draftAmount(draft: DraftItem): number {
 
 
 export function isUntouchedBlank(item: DraftItem): boolean {
-  return !item.name.trim() && !item.unitPrice.trim() && !item.brandModel.trim() && !item.note.trim()
+  return !item.name.trim() && !item.unitPrice.trim() && !item.brandModel.trim() && !item.note.trim() && !item.unitCost?.trim()
+}
+
+export function appendReplacingBlanks(items: DraftItem[], added: DraftItem[]): DraftItem[] {
+  return [...items.filter((item) => !isUntouchedBlank(item)), ...added]
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {
@@ -146,9 +169,30 @@ function tradeKey(trade: string): string {
   return trade.trim() || '其他'
 }
 
+const siteOrder: string[][] = [
+  ['保護'],
+  ['拆除'],
+  ['水電', '給排水', '配電'],
+  ['泥作', '磁磚', '砌磚', '粉光'],
+  ['防水'],
+  ['木作', '天花板'],
+  ['油漆', '塗裝', '批土'],
+  ['系統櫃', '系統'],
+  ['燈具', '電器', '家電', '燈'],
+  ['清潔'],
+]
+
+const unknownTradeStage = siteOrder.length - 1.5
+
+export function siteStage(trade: string): number {
+  const stage = siteOrder.findIndex((keywords) => keywords.some((keyword) => trade.includes(keyword)))
+  return stage === -1 ? unknownTradeStage : stage
+}
+
 export function orderByTrade<T extends { trade: string }>(items: T[]): T[] {
   const trades = [...new Set(items.map((item) => tradeKey(item.trade)))]
-  return trades.flatMap((trade) => items.filter((item) => tradeKey(item.trade) === trade))
+  const ordered = trades.map((trade, index) => ({ trade, index, stage: siteStage(trade) })).sort((a, b) => a.stage - b.stage || a.index - b.index)
+  return ordered.flatMap(({ trade }) => items.filter((item) => tradeKey(item.trade) === trade))
 }
 
 export function isOrderedByTrade<T extends { trade: string }>(items: T[]): boolean {
@@ -180,3 +224,22 @@ export function draftMargin(drafts: DraftItem[], discount = 0): DraftMargin {
   return { revenue, cost, percent, missingCost }
 }
 
+
+export function isUnpriced(item: DraftItem): boolean {
+  return !item.unitPrice.trim() && !isUntouchedBlank(item)
+}
+
+export type UnpricedEntry = { key: string; label: string }
+
+export function unpricedItems(drafts: DraftItem[]): UnpricedEntry[] {
+  return drafts.flatMap((item, index) => (isUnpriced(item) ? [{ key: item.key, label: `第 ${index + 1} 項${item.name.trim() ? `「${item.name.trim()}」` : ''}` }] : []))
+}
+
+export function unpricedMessage(entries: UnpricedEntry[]): string {
+  if (entries.length === 0) {
+    return ''
+  }
+  const shown = entries.slice(0, 5).map((entry) => entry.label)
+  const more = entries.length > shown.length ? ` 等 ${entries.length} 項` : ''
+  return `還有 ${entries.length} 項未填單價：${shown.join('、')}${more}。填好單價才能儲存或送出。`
+}

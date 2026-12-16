@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -71,7 +72,7 @@ type benchClient struct {
 	counter *queryCounter
 }
 
-func measure(ctx context.Context, dataStore *store.Store, counter *queryCounter, runs int, tracePath string, out io.Writer) error {
+func measure(ctx context.Context, db *sql.DB, dataStore *store.Store, counter *queryCounter, runs int, tracePath string, out io.Writer) error {
 	server := httptest.NewServer(httpapi.NewRouter(httpapi.Config{Store: dataStore, Password: benchPassword}))
 	defer server.Close()
 	jar, err := cookiejar.New(nil)
@@ -94,44 +95,136 @@ func measure(ctx context.Context, dataStore *store.Store, counter *queryCounter,
 	if err != nil {
 		return err
 	}
-	if tracePath != "" {
-		return bench.trace(expandPath(tracePath, caseID, quoteID), out)
+	targets, err := lookupTargets(ctx, db, caseID)
+	if err != nil {
+		return err
 	}
-	results := make([]endpointResult, 0, len(benchPaths(caseID, quoteID, progressToken, calendarToken)))
-	for _, path := range benchPaths(caseID, quoteID, progressToken, calendarToken) {
+	targets.caseID, targets.quoteID, targets.progressToken, targets.calendarToken = caseID, quoteID, progressToken, calendarToken
+	if tracePath != "" {
+		return bench.trace(targets.expand(tracePath), out)
+	}
+	paths := benchPaths(targets)
+	results := make([]endpointResult, 0, len(paths))
+	for _, path := range paths {
 		result, err := bench.time(path, runs)
 		if err != nil {
 			return err
 		}
 		results = append(results, result)
 	}
+	labels := targets.shareLabels()
+	for i := range results {
+		results[i].path = labels.Replace(results[i].path)
+	}
 	writeResults(out, results)
 	return nil
 }
 
-func benchPaths(caseID, quoteID int64, progressToken, calendarToken string) []string {
-	month := time.Now().Format("2006-01")
-	casePath := fmt.Sprintf("/api/cases/%d", caseID)
+type benchTargets struct {
+	caseID, quoteID, crewContactID                        int64
+	progressToken, calendarToken                          string
+	quoteToken, sentQuoteToken, paymentToken, changeToken string
+	crewToken, statementToken, crewScheduleToken          string
+	intakeToken                                           string
+}
+
+func lookupTargets(ctx context.Context, db *sql.DB, caseID int64) (benchTargets, error) {
+	targets := benchTargets{}
+	shareToken := func(kind, where string) (string, error) {
+		var token string
+		err := db.QueryRowContext(ctx, `SELECT l.token FROM share_links l WHERE l.case_id = $1 AND l.kind = $2 AND `+where+` ORDER BY l.target_id DESC LIMIT 1`,
+			caseID, kind).Scan(&token)
+		if err != nil {
+			return "", fmt.Errorf("find %s share link: %w", kind, err)
+		}
+		return token, nil
+	}
+	var err error
+	if targets.quoteToken, err = shareToken("quote", `l.target_id IN (SELECT id FROM quotes WHERE status = 'confirmed')`); err != nil {
+		return targets, err
+	}
+	if targets.sentQuoteToken, err = shareToken("quote", `l.target_id IN (SELECT id FROM quotes WHERE status = 'sent')`); err != nil {
+		return targets, err
+	}
+	if targets.paymentToken, err = shareToken("payment", `l.target_id IN (SELECT id FROM payment_milestones WHERE paid_at IS NULL)`); err != nil {
+		return targets, err
+	}
+	if targets.changeToken, err = shareToken("change_order", `TRUE`); err != nil {
+		return targets, err
+	}
+	if targets.crewToken, err = shareToken("crew", `TRUE`); err != nil {
+		return targets, err
+	}
+	err = db.QueryRowContext(ctx, `SELECT c.id, c.statement_token, c.schedule_token FROM crew_contacts c
+		 JOIN crew_assignments a ON a.crew_name = c.name GROUP BY c.id ORDER BY COUNT(*) DESC, c.id LIMIT 1`).
+		Scan(&targets.crewContactID, &targets.statementToken, &targets.crewScheduleToken)
+	if err != nil {
+		return targets, fmt.Errorf("find crew contact: %w", err)
+	}
+	err = db.QueryRowContext(ctx, `SELECT token FROM client_intakes WHERE submitted_at IS NOT NULL AND case_id IS NULL ORDER BY id LIMIT 1`).
+		Scan(&targets.intakeToken)
+	if err != nil {
+		return targets, fmt.Errorf("find client intake: %w", err)
+	}
+	return targets, nil
+}
+
+func (t benchTargets) expand(path string) string {
+	return strings.NewReplacer("{case}", fmt.Sprint(t.caseID), "{quote}", fmt.Sprint(t.quoteID), "{crew}", fmt.Sprint(t.crewContactID),
+		"{progress}", t.progressToken, "{confirmed quote}", t.quoteToken, "{sent quote}", t.sentQuoteToken, "{payment}", t.paymentToken,
+		"{change order}", t.changeToken, "{crew link}", t.crewToken, "{crew statement}", t.statementToken, "{crew schedule}", t.crewScheduleToken,
+		"{client intake}", t.intakeToken).Replace(path)
+}
+
+func (t benchTargets) shareLabels() *strings.Replacer {
+	return strings.NewReplacer(
+		t.calendarToken, "{calendar}", t.progressToken, "{progress}", t.quoteToken, "{confirmed quote}", t.sentQuoteToken, "{sent quote}",
+		t.paymentToken, "{payment}", t.changeToken, "{change order}", t.crewToken, "{crew link}", t.statementToken, "{crew statement}",
+		t.crewScheduleToken, "{crew schedule}", t.intakeToken, "{client intake}")
+}
+
+func benchPaths(t benchTargets) []string {
+	now := time.Now()
+	month := now.Format("2006-01")
+	weekAgo, inFiveWeeks := now.AddDate(0, 0, -7).Format(time.DateOnly), now.AddDate(0, 0, 35).Format(time.DateOnly)
+	casePath := fmt.Sprintf("/api/cases/%d", t.caseID)
 	paths := []string{
 		"/api/cases",
 		"/api/cases?archived=true",
 		"/api/activity",
 		"/api/todos/due",
+		"/api/client-intakes",
+		"/api/day-reminders?day=" + now.AddDate(0, 0, 1).Format(time.DateOnly),
+		"/api/appointments?from=" + weekAgo + "&to=" + inFiveWeeks,
+		"/api/backup-status",
+		"/api/studio",
 		"/api/receivables",
+		"/api/uninvoiced-payments",
+		"/api/uninvoiced-payments?month=" + month,
 		"/api/reports/monthly?month=" + month,
 		"/api/cash-flow?days=60",
 		"/api/search?q=" + "水電",
 		"/api/search?q=" + url.QueryEscape("王12先生 水電"),
 		"/api/search?q=" + url.QueryEscape("師傅3"),
-		"/api/schedule?from=" + time.Now().AddDate(0, 0, -7).Format(time.DateOnly) + "&to=" + time.Now().AddDate(0, 0, 35).Format(time.DateOnly),
-		"/api/calendar/" + calendarToken + ".ics",
+		"/api/schedule?from=" + weekAgo + "&to=" + inFiveWeeks,
+		"/api/crews",
+		"/api/crew-contacts",
+		fmt.Sprintf("/api/crew-contacts/%d", t.crewContactID),
+		"/api/crew-name-dismissals",
+		"/api/calendar/" + t.calendarToken + ".ics",
 		"/api/export",
 		casePath,
 	}
-	for _, tab := range []string{"quotes", "change-orders", "payments", "site-logs", "expenses", "schedule", "todos", "client-todos", "selections", "punch-items", "settlement", "export"} {
+	for _, tab := range []string{"quotes", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos", "client-todos",
+		"client-requests", "crew-requests", "crew-claims", "appointments", "selections", "punch-items", "settlement", "link-opens", "export"} {
 		paths = append(paths, casePath+"/"+tab)
 	}
-	return append(paths, fmt.Sprintf("/api/quotes/%d", quoteID), "/api/share/"+progressToken)
+	paths = append(paths, fmt.Sprintf("/api/quotes/%d", t.quoteID))
+	for _, token := range []string{t.progressToken, t.quoteToken, t.sentQuoteToken, t.paymentToken, t.changeToken, t.crewToken,
+		t.statementToken, t.crewScheduleToken, t.intakeToken} {
+		paths = append(paths, "/api/share/"+token)
+	}
+	return paths
 }
 
 func (b benchClient) login() error {
@@ -253,8 +346,4 @@ func truncate(text string, limit int) string {
 		return text
 	}
 	return string(runes[:limit]) + "…"
-}
-
-func expandPath(path string, caseID, quoteID int64) string {
-	return strings.NewReplacer("{case}", fmt.Sprint(caseID), "{quote}", fmt.Sprint(quoteID)).Replace(path)
 }

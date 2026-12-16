@@ -28,6 +28,14 @@ const (
 
 const crewAliasesOf = `string_to_array(k.aliases, E'\n')`
 
+const crewNameKeys = `(SELECT id AS contact_id, name AS crew_name FROM crew_contacts
+		 UNION SELECT id, unnest(` + crewAliasesOf + `) FROM crew_contacts k)`
+
+const crewAssignmentMatches = `(SELECT n.contact_id, a.id AS assignment_id FROM ` + crewNameKeys + ` n JOIN crew_assignments a ON a.crew_name = n.crew_name
+		 UNION SELECT k.id, a.id FROM crew_contacts k JOIN crew_assignments a
+		   ON regexp_replace(a.crew_phone, '[^0-9]', '', 'g') = regexp_replace(k.phone, '[^0-9]', '', 'g')
+		 WHERE regexp_replace(k.phone, '[^0-9]', '', 'g') <> '')`
+
 const crewPayeeMatch = `(e.payee = k.name OR e.payee = ANY(` + crewAliasesOf + `))`
 
 const crewContactMatch = `(a.crew_name = k.name OR a.crew_name = ANY(` + crewAliasesOf + `) OR (regexp_replace(k.phone, '[^0-9]', '', 'g') <> '' AND regexp_replace(a.crew_phone, '[^0-9]', '', 'g') = regexp_replace(k.phone, '[^0-9]', '', 'g')))`
@@ -84,12 +92,17 @@ type CrewContactDetail struct {
 	PaidTotal   int64                   `json:"paidTotal"`
 	UnpaidTotal int64                   `json:"unpaidTotal"`
 	RecentPaid  []Payable               `json:"recentPaid"`
+	Claims      []CrewContactClaim      `json:"claims"`
+	LastPays    []CrewLastPay           `json:"lastPays"`
 
 	PayeeSuggestions []CrewPayeeSuggestion `json:"payeeSuggestions"`
 
 	StatementToken       string              `json:"statementToken"`
 	StatementOpens       CrewStatementOpens  `json:"statementOpens"`
 	LatestStatementReply *CrewStatementReply `json:"latestStatementReply"`
+
+	ScheduleToken        string     `json:"scheduleToken"`
+	ScheduleLastOpenedAt *time.Time `json:"scheduleLastOpenedAt"`
 }
 
 type CrewImportResult struct {
@@ -174,7 +187,7 @@ func splitLines(stored string) []string {
 func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any) ([]CrewContact, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT k.id, k.name, k.trades, k.aliases, k.phone, k.line_id, k.note, COALESCE(MAX(a.ends_on), ''), COUNT(DISTINCT a.case_id)
-		 FROM crew_contacts k LEFT JOIN crew_assignments a ON `+crewContactMatch+`
+		 FROM crew_contacts k LEFT JOIN (`+crewAssignmentMatches+` m JOIN crew_assignments a ON a.id = m.assignment_id) ON m.contact_id = k.id
 		 WHERE `+where+`
 		 GROUP BY k.id
 		 ORDER BY COALESCE(MAX(a.ends_on), '') DESC, k.name, k.id`, args...)
@@ -373,12 +386,18 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 	if detail.Assignments, err = s.crewContactAssignments(ctx, id); err != nil {
 		return CrewContactDetail{}, err
 	}
+	if detail.LastPays, err = s.crewContactLastPays(ctx, id); err != nil {
+		return CrewContactDetail{}, err
+	}
 	if detail.Payments, err = s.crewContactPayments(ctx, id); err != nil {
 		return CrewContactDetail{}, err
 	}
 	for _, payment := range detail.Payments {
 		detail.PaidTotal += payment.Paid
 		detail.UnpaidTotal += payment.Unpaid
+	}
+	if detail.Claims, err = s.crewContactClaims(ctx, id); err != nil {
+		return CrewContactDetail{}, err
 	}
 	if detail.RecentPaid, err = s.listRecentlyPaid(ctx, s.Now(), contact.payeeNames()); err != nil {
 		return CrewContactDetail{}, err
@@ -393,6 +412,12 @@ func (s *Store) GetCrewContactDetail(ctx context.Context, id int64) (CrewContact
 		return CrewContactDetail{}, err
 	}
 	if detail.LatestStatementReply, err = s.LatestCrewStatementReply(ctx, id); err != nil {
+		return CrewContactDetail{}, err
+	}
+	if detail.ScheduleToken, err = s.CrewScheduleToken(ctx, id); err != nil {
+		return CrewContactDetail{}, err
+	}
+	if detail.ScheduleLastOpenedAt, err = s.CrewScheduleLastOpened(ctx, id); err != nil {
 		return CrewContactDetail{}, err
 	}
 	return detail, nil
@@ -455,7 +480,7 @@ func (s *Store) crewContactPayments(ctx context.Context, contactID int64) ([]Cre
 const unmatchedPayeeSelect = `SELECT e.payee, COUNT(*),
 		        COALESCE(array_to_string(array_agg(DISTINCT e.trade) FILTER (WHERE e.trade <> ''), E'\n'), '')
 		 FROM case_expenses e
-		 WHERE NOT EXISTS (SELECT 1 FROM crew_contacts k WHERE ` + crewPayeeMatch + `)`
+		 WHERE NOT EXISTS (SELECT 1 FROM ` + crewNameKeys + ` n WHERE n.crew_name = e.payee)`
 
 func (s *Store) crewPayeeSuggestions(ctx context.Context, names []string) ([]CrewPayeeSuggestion, error) {
 	return queryPayeeSuggestions(ctx, s.db,

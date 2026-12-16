@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/types.ts'
-import { budgetByTrade, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
+import { acceptedCaseMargins, acceptedCaseTotals, budgetByTrade, costVariance, duePayableText, duePayables, caseMargins, estimatedCost, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
-  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, advanceId: null, createdAt: '' }
+  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }
 }
 
 describe('totalsByPayee', () => {
@@ -16,6 +16,29 @@ describe('totalsByPayee', () => {
   })
 })
 
+describe('caseMargins', () => {
+  it('estimates from quoted costs and keeps the current margin separate', () => {
+    expect(caseMargins(300000, 150000, 60000, false)).toEqual({ estimate: { amount: 150000, percent: 50 }, current: { amount: 240000, percent: 80 }, completed: false })
+  })
+
+  it('has no estimate when the quote has no costs', () => {
+    expect(caseMargins(300000, 0, 60000, true).estimate).toBeNull()
+  })
+
+  it('sums costs from the latest confirmed quote and approved change orders only', () => {
+    const item = (amount: number, unitCost?: number) => ({ trade: '水電', amount, quantityMilli: 2000, unitCost }) as LineItemView
+    const quotes = [
+      { version: 1, status: 'confirmed', items: [item(100000, 99999)] },
+      { version: 2, status: 'confirmed', items: [item(200000, 60000), item(50000)] },
+    ] as Quote[]
+    const orders = [
+      { status: 'approved', items: [item(40000, 10000)] },
+      { status: 'sent', items: [item(40000, 10000)] },
+    ] as ChangeOrder[]
+    expect(estimatedCost(quotes, orders)).toEqual({ cost: 140000, missingCost: 1 })
+  })
+})
+
 describe('grossMargin', () => {
   it('rounds the margin to one decimal', () => {
     expect(grossMargin(300000, 200000)).toEqual({ amount: 100000, percent: 33.3 })
@@ -25,7 +48,7 @@ describe('grossMargin', () => {
     expect(grossMargin(0, 5000)).toEqual({ amount: -5000, percent: null })
   })
 
-  it('compares quoted amounts with spending per trade', () => {
+  it('compares quoted amounts with spending per trade in site order', () => {
     const item = (trade: string, amount: number) => ({ trade, amount }) as LineItemView
     const quotes = [
       { version: 1, status: 'confirmed', items: [item('水電', 999999)] },
@@ -42,10 +65,10 @@ describe('grossMargin', () => {
       { ...expense(4, '雜支', 1000), trade: '' },
     ]
     expect(budgetByTrade(quotes, changeOrders, expenses)).toEqual([
-      { trade: '泥作', budget: 150000, spent: 0, remaining: 150000, estimatedCost: 0, missingCost: 1 },
       { trade: '水電', budget: 120000, spent: 130000, remaining: -10000, estimatedCost: 0, missingCost: 2 },
-      { trade: '未分工種', budget: 5000, spent: 1000, remaining: 4000, estimatedCost: 0, missingCost: 1 },
+      { trade: '泥作', budget: 150000, spent: 0, remaining: 150000, estimatedCost: 0, missingCost: 1 },
       { trade: '油漆', budget: 0, spent: 30000, remaining: -30000, estimatedCost: 0, missingCost: 0 },
+      { trade: '未分工種', budget: 5000, spent: 1000, remaining: 4000, estimatedCost: 0, missingCost: 1 },
     ])
     expect(budgetByTrade([], changeOrders, expenses)).toEqual([])
   })
@@ -59,6 +82,27 @@ describe('grossMargin', () => {
     expect(budgetByTrade(quotes, changeOrders, expenses)).toEqual([
       { trade: '泥作', budget: 38000, spent: 30000, remaining: 8000, estimatedCost: 28000, missingCost: 1 },
     ])
+  })
+
+  it('compares estimated cost with spending per trade, flagging overruns only when every item has a cost', () => {
+    const trade = (name: string, estimatedCost: number, spent: number, missingCost = 0) => ({ trade: name, budget: 0, spent, remaining: 0, estimatedCost, missingCost })
+    const variance = costVariance([trade('水電', 100000, 120000), trade('木作', 90000, 95000, 1), trade('油漆', 0, 30000)])
+    expect(variance.rows.map((r) => [r.trade, r.difference, r.over])).toEqual([
+      ['水電', 20000, true],
+      ['木作', 5000, false],
+      ['油漆', 30000, true],
+    ])
+    expect(variance.total).toEqual({ trade: '合計', estimatedCost: 190000, spent: 245000, difference: 55000, missingCost: 1, over: false })
+  })
+
+  it('works out estimated and actual margins for accepted cases and their totals', () => {
+    const accepted = (caseId: number, estimatedCost: number, expenseTotal: number, missingCostItems = 0) => ({ caseId, caseName: '', acceptedOn: '2026-11-10', contractTotal: 100000, estimatedCost, missingCostItems, expenseTotal })
+    expect(acceptedCaseMargins(accepted(1, 60000, 70000))).toEqual({ estimate: { amount: 40000, percent: 40 }, actual: { amount: 30000, percent: 30 }, overCost: true })
+    expect(acceptedCaseMargins(accepted(1, 60000, 70000, 1)).overCost).toBe(false)
+    expect(acceptedCaseMargins(accepted(1, 0, 70000)).estimate).toBeNull()
+    expect(acceptedCaseTotals([accepted(1, 60000, 50000), accepted(2, 70000, 80000)])).toMatchObject({ contractTotal: 200000, estimatedCost: 130000, expenseTotal: 130000, estimate: { amount: 70000, percent: 35 }, overCost: false, uncostedCases: 0 })
+    expect(acceptedCaseTotals([accepted(1, 60000, 90000), accepted(2, 0, 10000)])).toMatchObject({ estimate: null, overCost: false, uncostedCases: 1, actual: { amount: 100000, percent: 50 } })
+    expect(acceptedCaseTotals([])).toMatchObject({ contractTotal: 0, estimate: null, actual: { amount: 0, percent: null } })
   })
 
   it('groups unpaid expenses per payee with a statement to send', () => {
@@ -137,6 +181,7 @@ describe('grossMargin', () => {
       paidOn: '2026-12-11',
       photoIds: [],
       reimbursable: false,
+      expectedPayOn: '',
       advanceId: null,
       createdAt: '2026-12-01T00:00:00Z',
     })
@@ -169,5 +214,27 @@ describe('grossMargin', () => {
     expect(validPaidOn('2026-12-11', '2026-12-11')).toBe(true)
     expect(validPaidOn('2026-12-12', '2026-12-11')).toBe(false)
     expect(validPaidOn('', '2026-12-11')).toBe(false)
+  })
+})
+
+describe('duePayables', () => {
+  const payable = (expenseId: number, expectedPayOn: string, amount = 1000): Payable => ({
+    expenseId, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount, spentOn: '2026-12-01', paidOn: '', note: '', expectedPayOn, dueOn: expectedPayOn,
+  })
+  const claimPayable = (expenseId: number, claimRecordedOn: string, dueOn: string): Payable => ({ ...payable(expenseId, ''), claimRecordedOn, dueOn })
+
+  it('keeps unpaid items due today or earlier, oldest first', () => {
+    const due = duePayables([payable(1, '2026-12-15'), payable(2, ''), payable(3, '2026-12-16'), payable(4, '2026-12-10', 2500), claimPayable(5, '2026-12-05', '2026-12-12'), claimPayable(6, '2026-12-09', '2026-12-16')], '2026-12-15')
+    expect(due.map((p) => p.expenseId)).toEqual([4, 5, 1])
+  })
+
+  it('says how many days past the expected pay date', () => {
+    expect(duePayableText(payable(1, '2026-12-10'), '2026-12-15')).toBe('預計 12/10、已過 5 天')
+    expect(duePayableText(payable(1, '2026-12-15'), '2026-12-15')).toBe('預計 12/15、就是今天')
+  })
+
+  it('says how long ago a crew claim without expected pay date was recorded', () => {
+    expect(duePayableText(claimPayable(1, '2026-12-05', '2026-12-12'), '2026-12-15')).toBe('師傅請款記帳已 10 天、還沒付')
+    expect(duePayableText({ ...claimPayable(1, '2026-12-05', '2026-12-20'), expectedPayOn: '2026-12-20' }, '2026-12-20')).toBe('預計 12/20、就是今天')
   })
 })

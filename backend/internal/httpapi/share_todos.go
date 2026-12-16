@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -21,10 +22,12 @@ const (
 	todoMeeting     clientTodoKind = "meeting"
 	todoAcceptance  clientTodoKind = "acceptance"
 	todoSettlement  clientTodoKind = "settlement"
+	todoTask        clientTodoKind = "task"
 )
 
 type clientTodo struct {
 	Kind    clientTodoKind `json:"kind"`
+	ID      int64          `json:"id,omitempty"`
 	Title   string         `json:"title"`
 	Amount  int64          `json:"amount,omitempty"`
 	DueOn   string         `json:"dueOn,omitempty"`
@@ -37,20 +40,27 @@ type clientTodo struct {
 
 	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
 
-	targetID int64
-	since    *time.Time
+	targetID    int64
+	since       *time.Time
+	remindedAt  *time.Time
+	remindCount int
+	extraDays   int
+	fixedCount  int
 }
 
 type clientTodoSources = store.ClientTodoSources
 
 func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoSources) ([]clientTodo, error) {
-	quotes, err := a.store.ListQuotes(ctx, caseID)
-	if err != nil {
+	var err error
+	if sources.Quotes == nil {
+		if sources.Quotes, err = a.store.ListQuotes(ctx, caseID); err != nil {
+			return nil, err
+		}
+	}
+	if sources.SelectionsShare, err = a.store.SelectionsShare(ctx, caseID); err != nil {
 		return nil, err
 	}
-	sources.Quotes = quotes
-	sources.SelectionsToken = a.store.ActiveShareToken(ctx, store.ShareSelections, caseID)
-	if sources.SelectionsToken != "" {
+	if sources.SelectionsShare.Token != "" && sources.Selections == nil {
 		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
 			return nil, err
 		}
@@ -59,10 +69,17 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 		return nil, err
 	}
 	if sources.Case.AcceptedAt == nil {
-		sources.AcceptanceToken = a.store.ActiveShareToken(ctx, store.ShareAcceptance, caseID)
+		if sources.AcceptanceShare, err = a.store.AcceptanceShare(ctx, caseID); err != nil {
+			return nil, err
+		}
 	}
-	if sources.AcceptanceToken != "" {
+	if sources.AcceptanceShare.Token != "" {
 		if sources.PunchItems, err = a.store.ListPunchItems(ctx, caseID); err != nil {
+			return nil, err
+		}
+	}
+	if sources.ClientTasks == nil {
+		if sources.ClientTasks, err = a.store.ListOpenClientTodos(ctx, caseID); err != nil {
 			return nil, err
 		}
 	}
@@ -85,14 +102,15 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	for _, quote := range sources.Quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,
-				targetID: quote.ID, since: quote.SentAt})
+				DueOn: quote.ValidUntil, Overdue: quote.ExpiredOn(today), targetID: quote.ID, since: quote.SentAt, remindedAt: quote.LastRemindedAt, remindCount: quote.RemindCount})
 		}
 	}
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {
 		order := sources.ChangeOrders[i]
 		if order.Status == store.ChangeOrderSent {
 			todos = append(todos, clientTodo{Kind: todoChangeOrder, Title: fmt.Sprintf("#%d %s", order.Number, order.Title), Amount: order.Total,
-				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken, targetID: order.ID, since: order.SentAt})
+				DueOn: order.ReplyBy, Overdue: order.ReplyBy != "" && order.ReplyBy < today, Token: order.ShareToken, targetID: order.ID, since: order.SentAt,
+				remindedAt: order.LastRemindedAt, remindCount: order.RemindCount, extraDays: order.ExtraDays})
 		}
 	}
 	todos = append(todos, paymentTodos(todoPayment, sources.Payments)...)
@@ -103,11 +121,43 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 		note := sources.Meetings[i]
 		if note.Status == store.MeetingSent {
 			todos = append(todos, clientTodo{Kind: todoMeeting, Title: note.HeldOn + " " + note.Title, Token: note.ShareToken,
-				targetID: note.ID, since: note.SentAt})
+				targetID: note.ID, since: note.SentAt, remindedAt: note.LastRemindedAt, remindCount: note.RemindCount})
 		}
 	}
 	todos = append(todos, acceptanceTodo(sources)...)
-	return append(todos, settlementTodo(sources)...)
+	todos = append(todos, settlementTodo(sources)...)
+	return append(todos, clientTasks(today, sources.ClientTasks)...)
+}
+
+func clientTasks(today string, tasks []store.Todo) []clientTodo {
+	todos := make([]clientTodo, 0, len(tasks))
+	for _, task := range tasks {
+		since := task.CreatedAt
+		todos = append(todos, clientTodo{Kind: todoTask, ID: task.ID, Title: task.Title, DueOn: task.DueOn,
+			Overdue: task.DueOn != "" && task.DueOn < today, targetID: task.ID, since: &since})
+	}
+	return todos
+}
+
+type shareDoneTask struct {
+	ID       int64   `json:"id"`
+	Title    string  `json:"title"`
+	DoneOn   string  `json:"doneOn"`
+	PhotoIDs []int64 `json:"photoIds"`
+	Acked    bool    `json:"acked"`
+	AckNote  string  `json:"ackNote"`
+
+	doneAt time.Time
+}
+
+func shareDoneTasks(todos []store.Todo) []shareDoneTask {
+	done := make([]shareDoneTask, 0, len(todos))
+	for _, todo := range todos {
+		done = append(done, shareDoneTask{ID: todo.ID, Title: todo.Title, DoneOn: todo.DoneAt.In(domain.Taipei).Format(time.DateOnly), PhotoIDs: todo.ClientPhotoIDs,
+			Acked: todo.DesignerAckAt != nil, AckNote: todo.DesignerAckNote, doneAt: *todo.DoneAt})
+	}
+	slices.SortStableFunc(done, func(a, b shareDoneTask) int { return b.doneAt.Compare(a.doneAt) })
+	return done
 }
 
 func settlementTodo(sources clientTodoSources) []clientTodo {
@@ -116,7 +166,7 @@ func settlementTodo(sources clientTodoSources) []clientTodo {
 		return nil
 	}
 	return []clientTodo{{Kind: todoSettlement, Title: fmt.Sprintf("結算單 第 %d 版", settlement.Version), Amount: max(settlement.DueNow, 0),
-		Token: settlement.ShareToken, targetID: settlement.ID, since: &settlement.IssuedAt}}
+		Token: settlement.ShareToken, targetID: settlement.ID, since: &settlement.IssuedAt, remindedAt: settlement.LastRemindedAt, remindCount: settlement.RemindCount}}
 }
 
 func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []clientTodo {
@@ -127,6 +177,9 @@ func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []cl
 		}
 		outstanding := max(milestone.Amount-milestone.PaidAmount, 0)
 		reported := pendingReportedAmount(milestone)
+		if len(milestone.TransferReports) > 0 && reported >= outstanding {
+			continue
+		}
 		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: outstanding, DueOn: paymentDueOn(milestone),
 			Overdue: milestone.Status == domain.PaymentOverdue && outstanding > reported, Token: milestone.ShareToken,
 			TransferReported: len(milestone.TransferReports) > 0, ReportedAmount: reported, DismissedReport: milestone.DismissedReport,
@@ -151,31 +204,50 @@ func paymentDueOn(milestone store.PaymentMilestone) string {
 }
 
 func selectionsTodo(sources clientTodoSources) []clientTodo {
-	if sources.SelectionsToken == "" {
+	share := sources.SelectionsShare
+	if share.Token == "" {
 		return nil
 	}
 	groups := map[string]bool{}
+	var oldest *time.Time
 	for _, selection := range sources.Selections {
 		if selection.Status == store.SelectionDraft {
 			groups[selection.Location+"\x00"+selection.Item] = true
+			if oldest == nil || selection.CreatedAt.Before(*oldest) {
+				oldest = &selection.CreatedAt
+			}
 		}
 	}
 	if len(groups) == 0 {
 		return nil
 	}
-	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: sources.SelectionsToken, targetID: sources.Case.ID}}
+	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: share.Token, targetID: sources.Case.ID,
+		since: laterOf(share.SharedAt, oldest), remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
+}
+
+func laterOf(a, b *time.Time) *time.Time {
+	if a == nil || (b != nil && b.After(*a)) {
+		return b
+	}
+	return a
 }
 
 func acceptanceTodo(sources clientTodoSources) []clientTodo {
-	if sources.Case.AcceptedAt != nil || sources.AcceptanceToken == "" {
+	share := sources.AcceptanceShare
+	if sources.Case.AcceptedAt != nil || share.Token == "" {
 		return nil
 	}
+	fixed := 0
+	since := share.SharedAt
 	for _, item := range sources.PunchItems {
 		if item.Status == store.PunchOpen {
 			return nil
 		}
+		fixed++
+		since = laterOf(since, item.FixedAt)
 	}
-	return []clientTodo{{Kind: todoAcceptance, Title: "完工驗收簽名", Token: sources.AcceptanceToken, targetID: sources.Case.ID}}
+	return []clientTodo{{Kind: todoAcceptance, Title: "完工驗收簽名", Token: share.Token, targetID: sources.Case.ID,
+		since: since, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount, fixedCount: fixed}}
 }
 
 func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, error) {
@@ -183,21 +255,24 @@ func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, 
 	if err != nil {
 		return nil, err
 	}
+	ctx = store.WithLoadedCase(ctx, c)
 	orders, err := a.store.ListChangeOrders(ctx, caseID)
 	if err != nil {
 		return nil, err
 	}
-	payments, err := a.store.ListPayments(ctx, caseID)
+	milestones, err := a.store.ListCaseMilestones(ctx, caseID)
 	if err != nil {
 		return nil, err
 	}
-	designFees, err := a.store.ListDesignFees(ctx, caseID)
-	if err != nil {
-		return nil, err
+	return a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: orders, Payments: milestones.Payments, DesignFees: milestones.DesignFees, Advances: milestones.Advances, Case: c})
+}
+
+func withoutExpiredQuotes(todos []clientTodo) []clientTodo {
+	kept := make([]clientTodo, 0, len(todos))
+	for _, todo := range todos {
+		if todo.Kind != todoQuote || !todo.Overdue {
+			kept = append(kept, todo)
+		}
 	}
-	advances, err := a.store.ListAdvances(ctx, caseID)
-	if err != nil {
-		return nil, err
-	}
-	return a.clientTodos(ctx, caseID, clientTodoSources{ChangeOrders: orders, Payments: payments, DesignFees: designFees, Advances: advances, Case: c})
+	return kept
 }

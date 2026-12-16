@@ -49,6 +49,39 @@ describe('quoteMessage', () => {
       '您好，「林太太 中和浴室翻新」第 1 版報價共 NT$ 180,000，請點連結看明細，確認無誤後按「我確認」：',
     )
   })
+
+  it('says until when the quote is valid', () => {
+    expect(quoteMessage(wang, { version: 1, total: 500000, validUntil: '2026-12-31' })).toBe(
+      '王先生您好，「王宅」第 1 版報價共 NT$ 500,000，報價有效至 12/31（四），請點連結看明細，確認無誤後按「我確認」：',
+    )
+  })
+})
+
+describe('quoteMessage with a previous version', () => {
+  const versionDiff = {
+    previousVersion: 1,
+    added: [{ trade: '', name: '系統櫃', unit: '式', quantityMilli: 1000, unitPrice: 15000, amount: 15000 }],
+    removed: [],
+    changed: [],
+    discountBefore: 0,
+    discountAfter: 0,
+    totalBefore: 485000,
+    totalAfter: 500000,
+    totalDelta: 15000,
+  }
+
+  it('adds a line on what changed since the previous version', () => {
+    expect(quoteMessage(wang, { version: 2, total: 500000, versionDiff })).toBe(
+      '王先生您好，「王宅」第 2 版報價共 NT$ 500,000。\n這版比上一版多 NT$ 15,000，主要調整：新增 系統櫃。\n請點連結看明細，確認無誤後按「我確認」：',
+    )
+  })
+
+  it('keeps the usual text when nothing changed', () => {
+    const same = { ...versionDiff, added: [], totalBefore: 500000, totalDelta: 0 }
+    expect(quoteMessage(wang, { version: 2, total: 500000, versionDiff: same })).toBe(
+      '王先生您好，「王宅」第 2 版報價共 NT$ 500,000，請點連結看明細，確認無誤後按「我確認」：',
+    )
+  })
 })
 
 describe('changeOrderMessage', () => {

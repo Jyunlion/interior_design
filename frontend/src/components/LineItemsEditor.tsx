@@ -1,14 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { api } from '../api/client.ts'
-import type { CatalogItem, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
+import type { CatalogItem, Measurement, QuoteBundle, QuoteBundleItems } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
 import { quickUnits } from '../lib/units.ts'
-import { blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUntouchedBlank, orderByTrade, toDraftItems, type DraftItem } from '../lib/items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, duplicateItem, fromCatalog, isOrderedByTrade, isUnpriced, isUntouchedBlank, itemProblem, orderByTrade, toDraftItems, type DraftItem, type ItemField } from '../lib/items.ts'
+import { revealField } from '../lib/reveal.ts'
 import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
+import ItemNameField from './ItemNameField.tsx'
+import MeasurementPicker from './MeasurementPicker.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
+import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
+
+export type LineItemsEditorHandle = {
+  revealItem: (key: string, field: ItemField) => void
+}
 
 type Props = {
   items: DraftItem[]
@@ -16,6 +24,9 @@ type Props = {
   allowDeduction?: boolean
   areaPing?: number
   needsCheck?: (item: DraftItem) => boolean
+  spaces?: Measurement[]
+  editorRef?: Ref<LineItemsEditorHandle>
+  restored?: boolean
 }
 
 function usedTrades(items: DraftItem[]): string[] {
@@ -26,6 +37,21 @@ function itemDetail(item: DraftItem): string {
   const price = Number(item.unitPrice.replace(/[,\s]/g, ''))
   const priceText = item.unitPrice.trim() && !Number.isNaN(price) ? formatMoney(price) : '未填單價'
   return `${item.quantity || '0'} ${item.unit} × ${priceText}${item.brandModel ? `，${item.brandModel}` : ''}`
+}
+
+const fieldHints: Record<ItemField, string> = {
+  name: '請填項目名稱；不需要這一項，按「⋯」刪除',
+  unit: '請填單位',
+  quantity: '數量要大於 0，最多三位小數',
+  unitPrice: '單價要是整數元，免費贈送請填 0',
+  unitCost: '成本單價要是整數元，不確定可以留空',
+}
+
+function fieldIssue(item: DraftItem, field: ItemField): string {
+  if (field === 'unitPrice' && isUnpriced(item)) {
+    return '送出前要填單價，免費贈送請填 0'
+  }
+  return itemProblem(item)?.field === field ? fieldHints[field] : ''
 }
 
 function hasExtras(item: DraftItem): boolean {
@@ -47,21 +73,24 @@ function extrasSummary(item: DraftItem): string {
   return parts.join('・')
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], editorRef, restored = false }: Props) {
   const [picking, setPicking] = useState(false)
   const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
   const [bundleNotice, setBundleNotice] = useState('')
-  const [openKey, setOpenKey] = useState<string | null>(() => items.find((item) => !item.name.trim())?.key ?? null)
+  const [openKey, setOpenKey] = useState<string | null>(() => (restored ? null : (items.find((item) => !item.name.trim())?.key ?? null)))
   const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
   const [units, setUnits] = useState<string[]>(() => quickUnits([]))
+  const [catalog, setCatalog] = useState<CatalogItem[]>([])
   const [inherited, setInherited] = useState<{ key: string; trade: string } | null>(null)
   const catalogRequested = useRef(false)
   const revealOpen = useRef(false)
   const openRowRef = useRef<HTMLLIElement>(null)
   const doneButtonRef = useRef<HTMLButtonElement>(null)
-  const nameInputRef = useRef<HTMLInputElement>(null)
+  const fieldRefs = useRef<Partial<Record<ItemField, HTMLInputElement | null>>>({})
   const tradeInputRef = useRef<HTMLInputElement>(null)
   const focusName = useRef(false)
+  const [fieldAlert, setFieldAlert] = useState<{ key: string; field: ItemField; seq: number } | null>(null)
+  const revealedFieldAlert = useRef(0)
   const total = items.reduce((sum, item) => sum + draftAmount(item), 0)
 
   useEffect(() => {
@@ -74,6 +103,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       .then((catalog) => {
         if (Array.isArray(catalog)) {
           setUnits(quickUnits(catalog))
+          setCatalog(catalog)
         }
       })
       .catch(() => undefined)
@@ -84,13 +114,59 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       return
     }
     revealOpen.current = false
+    revealOpenRow()
+  }, [openKey])
+
+  useEffect(() => {
+    if (!fieldAlert || fieldAlert.key !== openKey || revealedFieldAlert.current === fieldAlert.seq) {
+      return
+    }
+    const input = fieldRefs.current[fieldAlert.field]
+    if (!input) {
+      return
+    }
+    revealedFieldAlert.current = fieldAlert.seq
+    revealField(input)
+  }, [fieldAlert, openKey, moreOverride])
+
+  useImperativeHandle(editorRef, () => ({
+    revealItem(key: string, field: ItemField) {
+      setFieldAlert((current) => ({ key, field, seq: (current?.seq ?? 0) + 1 }))
+      if (openKey !== key) {
+        openItem(key)
+      }
+      if (field === 'unitCost') {
+        setMoreOverride(true)
+      }
+    },
+  }))
+
+  function revealOpenRow() {
     openRowRef.current?.scrollIntoView?.({ block: 'nearest' })
     doneButtonRef.current?.scrollIntoView?.({ block: 'nearest' })
     if (focusName.current) {
       focusName.current = false
-      nameInputRef.current?.focus({ preventScroll: true })
+      fieldRefs.current.name?.focus({ preventScroll: true })
     }
-  }, [openKey])
+  }
+
+  function bindField(field: ItemField) {
+    return (input: HTMLInputElement | null) => {
+      fieldRefs.current[field] = input
+    }
+  }
+
+  function fieldError(item: DraftItem, field: ItemField): string {
+    return fieldAlert?.key === item.key && fieldAlert.field === field ? fieldIssue(item, field) : ''
+  }
+
+  function errorProps(item: DraftItem, field: ItemField) {
+    return fieldError(item, field) ? { 'aria-invalid': true, 'aria-describedby': `item-${field}-error-${item.key}` } : {}
+  }
+
+  function fieldErrorText(item: DraftItem, field: ItemField) {
+    return <ErrorText id={`item-${field}-error-${item.key}`} message={fieldError(item, field)} />
+  }
 
   function openItem(key: string | null) {
     revealOpen.current = key !== null
@@ -135,6 +211,16 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   }
 
   function addBlank() {
+    const untouched = items.find(isUntouchedBlank)
+    if (untouched) {
+      focusName.current = true
+      if (openKey === untouched.key) {
+        revealOpenRow()
+      } else {
+        openItem(untouched.key)
+      }
+      return
+    }
     const trade = items.at(-1)?.trade.trim() ?? ''
     const item = blankItem(trade)
     focusName.current = true
@@ -148,11 +234,19 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   }
 
   function addFromCatalog(item: CatalogItem) {
-    append(fromCatalog(item, areaPing))
+    const added = fromCatalog(item, areaPing)
+    onChange(appendReplacingBlanks(items, [added]))
+    openItem(added.key)
+  }
+
+  function fillFromCatalog(item: DraftItem, picked: CatalogItem) {
+    const { trade, name, unit, quantity, unitPrice, brandModel, unitCost } = fromCatalog(picked, areaPing)
+    const keepQuantity = item.quantity.trim() !== '' && item.quantity.trim() !== '1'
+    update(item.key, { trade: trade.trim() ? trade : item.trade, name, unit, unitPrice, brandModel, unitCost, quantity: keepQuantity ? item.quantity : quantity })
   }
 
   function addBundle(bundle: QuoteBundle, expanded: QuoteBundleItems) {
-    onChange([...items.filter((item) => !isUntouchedBlank(item)), ...toDraftItems(expanded.items)])
+    onChange(appendReplacingBlanks(items, toDraftItems(expanded.items)))
     openItem(null)
     setSheet('none')
     const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''
@@ -167,26 +261,42 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
   const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
   const tradeChoices = usedTrades(items)
 
-  function tradePicks(item: DraftItem) {
+  function tradeField(item: DraftItem) {
     const current = item.trade.trim()
     const keptPrevious = inherited?.key === item.key && current !== '' && current === inherited.trade
+    const inputId = `item-trade-${item.key}`
     return (
-      <div className={`unit-picks trade-picks${keptPrevious ? ' trade-picks--inherited' : ''}`} role="group" aria-label="換工種">
-        <span className="trade-picks__label">{keptPrevious ? '沿用上一項' : '工種'}</span>
-        {tradeChoices.map((trade) => (
-          <button
-            key={trade}
-            type="button"
-            className={`chip-link${current === trade ? ' chip-link--active' : ''}`}
-            aria-pressed={current === trade}
-            onClick={() => update(item.key, { trade })}
-          >
-            {trade}
-          </button>
-        ))}
-        <button type="button" className="chip-link" onClick={() => pickOtherTrade(item.key)}>
-          其他
-        </button>
+      <div className={`trade-field${keptPrevious ? ' trade-field--inherited' : ''}`}>
+        <div className="trade-field__head">
+          <label htmlFor={inputId}>工種</label>
+          {keptPrevious && <span className="trade-field__inherited">沿用上一項</span>}
+        </div>
+        {tradeChoices.length > 0 && (
+          <div className="unit-picks" role="group" aria-label="換工種">
+            {tradeChoices.map((trade) => (
+              <button
+                key={trade}
+                type="button"
+                className={`chip-link${current === trade ? ' chip-link--active' : ''}`}
+                aria-pressed={current === trade}
+                onClick={() => update(item.key, { trade })}
+              >
+                {trade}
+              </button>
+            ))}
+            <button type="button" className="chip-link" onClick={() => pickOtherTrade(item.key)}>
+              其他
+            </button>
+          </div>
+        )}
+        <input
+          id={inputId}
+          ref={tradeInputRef}
+          className="input"
+          value={item.trade}
+          placeholder="拆除、水電、木作…"
+          onChange={(e) => update(item.key, { trade: e.target.value })}
+        />
       </div>
     )
   }
@@ -200,7 +310,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
             const moreOpen = open && (moreOverride ?? hasExtras(item))
             const moreId = `item-more-${item.key}`
             const flagged = needsCheck?.(item) ?? false
-            const showTradePicks = open && tradeChoices.length > 0
+            const unpriced = isUnpriced(item)
             return (
               <li
                 key={item.key}
@@ -217,34 +327,56 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                     {item.trade && <span className="badge">{item.trade}</span>} {item.name.trim() || `第 ${index + 1} 項（未命名）`}
                     {item.deduction && <span className="badge badge--warning">減項</span>}
                     {flagged && <span className="badge badge--warning">請檢查數量</span>}
+                    {unpriced && !open && <span className="badge badge--warning">未定價</span>}
                   </span>
                   <Money amount={draftAmount(item)} />
                   <span className="item-row__detail">{itemDetail(item)}</span>
+                  {open ? (
+                    <span className="item-row__toggle item-row__toggle--open">
+                      收起 <span aria-hidden="true">︿</span>
+                    </span>
+                  ) : (
+                    <span className="item-row__toggle">
+                      <span className="visually-hidden">點開編輯</span>
+                      <span aria-hidden="true">﹀</span>
+                    </span>
+                  )}
                 </button>
                 {open && (
                   <fieldset className="item-row__form">
                     <legend className="visually-hidden">第 {index + 1} 項</legend>
-                    <label className="field">
-                      <span>項目名稱</span>
-                      <input
-                        ref={open ? nameInputRef : undefined}
-                        className="input"
-                        value={item.name}
-                        placeholder="例：客廳造型天花板"
-                        onChange={(e) => update(item.key, { name: e.target.value })}
-                      />
-                    </label>
-                    {showTradePicks && tradePicks(item)}
+                    <ItemNameField
+                      itemKey={item.key}
+                      value={item.name}
+                      trade={item.trade}
+                      catalog={catalog}
+                      inputRef={bindField('name')}
+                      errorProps={errorProps(item, 'name')}
+                      onChange={(name) => update(item.key, { name })}
+                      onPick={(picked) => fillFromCatalog(item, picked)}
+                    />
+                    {fieldErrorText(item, 'name')}
+                    {tradeField(item)}
                     <div className="grid-2">
                       <label className="field">
                         <span>數量</span>
-                        <input className="input" inputMode="decimal" value={item.quantity} onChange={(e) => update(item.key, { quantity: e.target.value })} />
+                        <input
+                          ref={bindField('quantity')}
+                          className="input"
+                          inputMode="decimal"
+                          value={item.quantity}
+                          {...errorProps(item, 'quantity')}
+                          onChange={(e) => update(item.key, { quantity: e.target.value })}
+                        />
                       </label>
                       <label className="field">
                         <span>單位</span>
-                        <input className="input" value={item.unit} onChange={(e) => update(item.key, { unit: e.target.value })} />
+                        <input ref={bindField('unit')} className="input" value={item.unit} {...errorProps(item, 'unit')} onChange={(e) => update(item.key, { unit: e.target.value })} />
                       </label>
                     </div>
+                    {fieldErrorText(item, 'quantity')}
+                    {fieldErrorText(item, 'unit')}
+                    {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch) => update(item.key, patch)} />}
                     <div className="unit-picks" role="group" aria-label="常用單位">
                       {units.map((unit) => (
                         <button
@@ -258,34 +390,30 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         </button>
                       ))}
                     </div>
-                    <div className="grid-2">
-                      <div className="item-row__price">
-                        <label className="field">
-                          <span>單價（元）</span>
-                          <input className="input" inputMode="numeric" value={item.unitPrice} onChange={(e) => update(item.key, { unitPrice: e.target.value })} />
-                        </label>
-                        {allowDeduction && (
-                          <button
-                            type="button"
-                            className={`chip-link item-row__deduction${item.deduction ? ' chip-link--active' : ''}`}
-                            aria-pressed={item.deduction}
-                            onClick={() => update(item.key, { deduction: !item.deduction })}
-                          >
-                            減項
-                          </button>
-                        )}
-                      </div>
+                    <div className="item-row__price">
                       <label className="field">
-                        <span>工種</span>
+                        <span>單價（元）</span>
                         <input
-                          ref={open ? tradeInputRef : undefined}
+                          ref={bindField('unitPrice')}
                           className="input"
-                          value={item.trade}
-                          placeholder="木作、水電…"
-                          onChange={(e) => update(item.key, { trade: e.target.value })}
+                          inputMode="numeric"
+                          value={item.unitPrice}
+                          {...errorProps(item, 'unitPrice')}
+                          onChange={(e) => update(item.key, { unitPrice: e.target.value })}
                         />
                       </label>
+                      {allowDeduction && (
+                        <button
+                          type="button"
+                          className={`chip-link item-row__deduction${item.deduction ? ' chip-link--active' : ''}`}
+                          aria-pressed={item.deduction}
+                          onClick={() => update(item.key, { deduction: !item.deduction })}
+                        >
+                          減項
+                        </button>
+                      )}
                     </div>
+                    {fieldErrorText(item, 'unitPrice')}
                     <button
                       type="button"
                       className="item-row__more"
@@ -308,8 +436,17 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
                         </label>
                         <label className="field">
                           <span>成本單價（元，只有你看得到）</span>
-                          <input className="input" inputMode="numeric" value={item.unitCost ?? ''} placeholder="工班或材料報價" onChange={(e) => update(item.key, { unitCost: e.target.value })} />
+                          <input
+                            ref={bindField('unitCost')}
+                            className="input"
+                            inputMode="numeric"
+                            value={item.unitCost ?? ''}
+                            placeholder="工班或材料報價"
+                            {...errorProps(item, 'unitCost')}
+                            onChange={(e) => update(item.key, { unitCost: e.target.value })}
+                          />
                         </label>
+                        {fieldErrorText(item, 'unitCost')}
                       </div>
                     )}
                     <div className="item-row__finish">

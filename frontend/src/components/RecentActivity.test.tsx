@@ -11,7 +11,7 @@ describe('RecentActivity', () => {
     const activities: Activity[] = [
       { kind: 'change_order_rejected', caseId: 3, caseName: '王宅', title: '#2 全熱交換器', by: '王先生', at: '2026-12-10T03:00:00Z', detail: '預算不足', nextTrade: null },
       { kind: 'client_request', caseId: 5, caseName: '陳宅', title: '想調整：主臥', by: '陳太太', at: '2026-12-09T05:00:00Z', detail: '加插座', nextTrade: null },
-      { kind: 'quote_confirmed', caseId: 4, caseName: '林宅', title: '第 1 版報價', by: '林小姐', at: '2026-12-09T03:00:00Z', detail: '', nextTrade: null },
+      { kind: 'quote_confirmed', caseId: 4, caseName: '林宅', title: '第 1 版報價', by: '林小姐', at: '2026-12-09T03:00:00Z', detail: '', nextTrade: null, clientName: '林美玲' },
     ]
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
     render(
@@ -24,7 +24,58 @@ describe('RecentActivity', () => {
     expect(screen.getByText('原因：預算不足')).toBeInTheDocument()
     expect(screen.getByText('陳太太 提出 想調整：主臥').closest('a')).toHaveAttribute('href', '/cases/5?tab=changes')
     expect(screen.getByText('說明：加插座')).toBeInTheDocument()
-    expect(screen.getByText('林小姐 確認了 第 1 版報價').closest('a')).toHaveAttribute('href', '/cases/4?tab=quotes')
+    expect(screen.getByText('林美玲（林小姐） 確認了 第 1 版報價').closest('a')).toHaveAttribute('href', '/cases/4?tab=quotes')
+  })
+
+  it('shows a crew agreeing to the pay and links to the schedule', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_pay_ack', caseId: 3, caseName: '王宅', title: '水電工錢 NT$ 65,000', by: '阿明', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('阿明 同意 水電工錢 NT$ 65,000')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
+  })
+
+  it('lets the designer accept a client appointment change from home and reply on LINE', async () => {
+    const appointment = {
+      id: 8, caseId: 3, caseName: '王宅', createdAt: '', startsOn: '2026-12-19', startsAt: '09:30', title: '選材', place: '', note: '',
+      reply: { status: 'reschedule' as const, by: '王太太', at: '2026-12-10T03:00:00Z', startsOn: '2026-12-22', startsAt: '', message: '那天要上班' },
+    }
+    const activities: Activity[] = [
+      { kind: 'appointment_reschedule', caseId: 3, caseName: '王宅', title: '選材改到 12/22', by: '王太太', at: '2026-12-10T03:00:00Z', detail: '那天要上班', nextTrade: null, appointment },
+      { kind: 'appointment_ok', caseId: 3, caseName: '王宅', title: '丈量 12/18', by: '王太太', at: '2026-12-09T03:00:00Z', detail: '', nextTrade: null },
+    ]
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push(`${init?.method ?? 'GET'} ${String(input)}`)
+        const body = String(input).endsWith('/accept') ? { ...appointment, startsOn: '2026-12-22', reply: null } : activities
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    const change = await screen.findByText('王太太 想把 選材改到 12/22')
+    expect(change).toHaveClass('text-danger')
+    expect(change.closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
+    expect(screen.getByText('留言：那天要上班')).toBeInTheDocument()
+    expect(screen.getByText('王太太 回覆可以到 丈量 12/18')).not.toHaveClass('text-danger')
+    const pending = decodeURIComponent(screen.getByRole('link', { name: 'LINE 回覆業主' }).getAttribute('href')?.split('text=')[1] ?? '')
+    expect(pending).toContain('收到您想把「王宅」的選材改到 12/22（二）')
+
+    fireEvent.click(screen.getByRole('button', { name: '改成這個時間' }))
+    expect(await screen.findByText('已改到 12/22（二） 09:30')).toBeInTheDocument()
+    expect(calls).toContain('POST /api/appointments/8/reschedule/accept')
+    const done = decodeURIComponent(screen.getByRole('link', { name: 'LINE 告訴業主已改好' }).getAttribute('href')?.split('text=')[1] ?? '')
+    expect(done).toBe('王太太您好，「王宅」的選材已改到 12/22（二） 09:30，到時見！')
   })
 
   it('shows a client transfer report linking to the billing tab', async () => {
@@ -114,5 +165,47 @@ describe('RecentActivity', () => {
 
     expect((await screen.findByText('阿德 回報 水電補完 2 項')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
     expect(screen.getByText('說明：插座補好了')).toBeInTheDocument()
+  })
+
+  it('links a prospect intake reply to the intake list', async () => {
+    const activities: Activity[] = [
+      { kind: 'intake_submitted', caseId: 0, caseName: '新客需求調查', title: '修改了需求調查', by: '王小姐', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null, intakeId: 7 },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('王小姐 修改了需求調查')).closest('a')).toHaveAttribute('href', '/intakes?open=7')
+  })
+
+  it('shows a client finishing a designer task with the reply, linking to the case', async () => {
+    const activities: Activity[] = [
+      { kind: 'client_todo_done', caseId: 3, caseName: '王宅', title: '請挑選浴室磁磚花色', by: '王太太', at: '2026-12-10T03:00:00Z', detail: '選 B 款', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('王太太 完成了 請挑選浴室磁磚花色')).closest('a')).toHaveAttribute('href', '/cases/3')
+    expect(screen.getByText('留言：選 B 款')).toBeInTheDocument()
+    expect(screen.queryByText(/張照片/)).toBeNull()
+  })
+
+  it('counts the photos a client attached when finishing a task', async () => {
+    const activities: Activity[] = [
+      { kind: 'client_todo_done', caseId: 3, caseName: '王宅', title: '請挑選浴室磁磚花色', by: '王太太', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null, photoCount: 2 },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('附 2 張照片')).toBeInTheDocument()
+    expect(screen.queryByText(/留言/)).toBeNull()
   })
 })

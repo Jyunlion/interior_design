@@ -93,7 +93,7 @@ describe('LineChatPage', () => {
   it('adds a digest todo to the case todos', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/cases/1/todos')) {
-        expect(JSON.parse(String(init?.body))).toEqual({ title: '王師傅明天試水壓', dueOn: '' })
+        expect(JSON.parse(String(init?.body))).toEqual({ title: '王師傅明天試水壓', dueOn: '', forClient: false })
         return Promise.resolve(jsonResponse({ id: 9 }, 201))
       }
       return Promise.resolve(jsonResponse(days))
@@ -121,5 +121,30 @@ describe('LineChatPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '匯入' }))
     expect(await screen.findByText('已匯入「王師傅」 1 則新訊息，共 1 天')).toBeInTheDocument()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+  })
+
+  it('reads a UTF-16 export file and refuses files over 10 MB', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/line-imports')) {
+        expect(JSON.parse(String(init?.body)).text).toBe('2026/12/09\n09:15\t王師傅\t開工')
+        return Promise.resolve(jsonResponse({ chatName: '王師傅', parsed: 1, imported: 1, duplicates: 0, dates: ['2026-12-09'] }))
+      }
+      return Promise.resolve(jsonResponse([]))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+
+    const input = await screen.findByLabelText('聊天記錄檔（.txt）')
+    const huge = new File(['x'], 'huge.txt')
+    Object.defineProperty(huge, 'size', { value: 10 * 1024 * 1024 + 1 })
+    fireEvent.change(input, { target: { files: [huge] } })
+    expect(await screen.findByText('聊天記錄超過 10 MB，請分段匯出或只貼需要的日期')).toBeInTheDocument()
+
+    const text = '2026/12/09\n09:15\t王師傅\t開工'
+    const utf16 = new Uint16Array([0xfeff, ...Array.from(text, (char) => char.charCodeAt(0))])
+    fireEvent.change(input, { target: { files: [new File([utf16], 'chat.txt')] } })
+    expect(await screen.findByText('已選取：chat.txt')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '匯入' }))
+    expect(await screen.findByText('已匯入「王師傅」 1 則新訊息，共 1 天')).toBeInTheDocument()
   })
 })

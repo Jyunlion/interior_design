@@ -1,0 +1,72 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ShareCrew, ShareView } from '../../api/types.ts'
+import CrewPayAck from './CrewPayAck.tsx'
+
+const crew: ShareCrew = {
+  trade: '水電',
+  crewName: '阿明',
+  startsOn: '2026-12-14',
+  endsOn: '2026-12-16',
+  note: '',
+  siteRules: '',
+  confirmedAt: null,
+  confirmedBy: '',
+  doneAt: null,
+  doneBy: '',
+  doneNote: '',
+  unfinished: [],
+  photoIds: [],
+  drawings: [],
+  reschedule: null,
+  neighbors: [],
+  work: { hasConfirmedQuote: false, items: [] },
+}
+
+function json(body: unknown, status = 200) {
+  return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+}
+
+describe('CrewPayAck', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('shows nothing without an agreed pay', () => {
+    const { container } = render(<CrewPayAck token="abc" crew={{ ...crew, pay: null }} onUpdated={() => {}} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('lets the crew agree to the pay with their name prefilled', async () => {
+    const sent: unknown[] = []
+    const agreed: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew: { ...crew, pay: { agreed: 65000, claimed: 0, ack: { at: '2026-12-15T02:00:00Z', by: '阿明', amount: 65000 } } } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push({ url: String(input), body: JSON.parse(String(init?.body)) })
+        return json(agreed)
+      }),
+    )
+    const onUpdated = vi.fn()
+    render(<CrewPayAck token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 0, ack: null } }} onUpdated={onUpdated} />)
+    expect(screen.getByText('NT$ 65,000')).toBeInTheDocument()
+    expect(screen.getByLabelText('您的姓名')).toHaveValue('阿明')
+    fireEvent.click(screen.getByRole('button', { name: '工錢我同意' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(agreed))
+    expect(sent).toEqual([{ url: '/api/share/abc/pay-ack', body: { name: '阿明', amount: 65000 } }])
+  })
+
+  it('shows the agreement once the crew agreed to the current amount', () => {
+    render(<CrewPayAck token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 0, ack: { at: '2026-12-15T02:00:00Z', by: '明哥', amount: 65000 } } }} onUpdated={() => {}} />)
+    expect(screen.getByText('✓ 明哥 12/15 已同意這個工錢')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '工錢我同意' })).toBeNull()
+  })
+
+  it('asks again when the designer changed the amount after the agreement', () => {
+    render(<CrewPayAck token="abc" crew={{ ...crew, pay: { agreed: 70000, claimed: 0, ack: { at: '2026-12-15T02:00:00Z', by: '明哥', amount: 65000 } } }} onUpdated={() => {}} />)
+    expect(screen.getByRole('status')).toHaveTextContent('工錢已改為 NT$ 70,000，請再確認（之前同意的是 NT$ 65,000）')
+    expect(screen.getByLabelText('您的姓名')).toHaveValue('明哥')
+    expect(screen.getByRole('button', { name: '工錢我同意' })).toBeEnabled()
+  })
+})

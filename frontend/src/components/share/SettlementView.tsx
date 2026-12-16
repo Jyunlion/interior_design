@@ -1,15 +1,26 @@
 import { api, shareSignatureUrl } from '../../api/client.ts'
-import type { SettlementRecord, Studio } from '../../api/types.ts'
+import type { SettlementRecord, SettlementTransfer as Transfer, Studio } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import BankAccount from '../BankAccount.tsx'
 import SettlementStatement from '../SettlementStatement.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import SettlementTransfer from './SettlementTransfer.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
-type Props = UpdateProps & { record: SettlementRecord; studio?: Studio }
+type Props = UpdateProps & { record: SettlementRecord; studio?: Studio; transfer?: Transfer }
 
-function SettlementView({ token, record, studio, onUpdated }: Props) {
+const reportHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
+const confirmFirstHint = '確認結算金額後，匯款完成可在這裡按「我已匯款」通知設計師。'
+
+function bankHint(record: SettlementRecord, transfer?: Transfer): string {
+  if (!transfer) {
+    return record.confirmedAt ? '' : confirmFirstHint
+  }
+  return transfer.reportable > 0 && transfer.reported === 0 && !transfer.dismissedReport ? reportHint : ''
+}
+
+function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
   const { settlement } = record
   return (
     <section className="stack">
@@ -36,7 +47,8 @@ function SettlementView({ token, record, studio, onUpdated }: Props) {
           onUpdated={onUpdated}
         />
       )}
-      {!record.superseded && settlement.dueNow > 0 && <BankAccount studio={studio} />}
+      {!record.superseded && (settlement.dueNow > 0 || (transfer?.reportable ?? 0) > 0) && <BankAccount studio={studio} hint={bankHint(record, transfer)} />}
+      {transfer && <SettlementTransfer token={token} transfer={transfer} onUpdated={onUpdated} />}
     </section>
   )
 }

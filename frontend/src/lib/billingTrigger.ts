@@ -9,6 +9,9 @@ export function triggerName(trigger: Pick<MilestoneTrigger, 'kind' | 'trade'>): 
   if (trigger.kind === 'accepted') {
     return '驗收完成'
   }
+  if (trigger.kind === 'quote_confirmed') {
+    return '業主確認報價'
+  }
   return `${trigger.trade ?? ''}${trigger.kind === 'trade_start' ? '進場' : '完工'}`
 }
 

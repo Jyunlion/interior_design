@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"sync"
 
 	"golang.org/x/image/draw"
 
@@ -20,9 +22,12 @@ const (
 	thumbMaxEdge     = 480
 	thumbQuality     = 75
 	thumbSuffix      = ".thumb.jpg"
+	maxDecodedBytes  = 96 << 20
 )
 
 var ErrNoThumbnail = errors.New("photo has no thumbnail")
+
+var thumbnailing sync.Mutex
 
 func thumbName(fileName string) string {
 	return fileName + thumbSuffix
@@ -56,6 +61,11 @@ func makeThumbnail(source io.Reader) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read photo: %w", err)
 	}
+	if err := checkDecodedSize(data); err != nil {
+		return nil, err
+	}
+	thumbnailing.Lock()
+	defer thumbnailing.Unlock()
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNoThumbnail, err)
@@ -77,4 +87,34 @@ func makeThumbnail(source io.Reader) ([]byte, error) {
 func thumbSize(width, height int) (int, int) {
 	longest := max(width, height)
 	return max(1, width*thumbMaxEdge/longest), max(1, height*thumbMaxEdge/longest)
+}
+
+func checkDecodedSize(data []byte) error {
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrNoThumbnail, err)
+	}
+	decoded := int64(config.Width) * int64(config.Height) * decodedBytesPerPixel(config.ColorModel)
+	if config.Width <= 0 || config.Height <= 0 || decoded > maxDecodedBytes {
+		return fmt.Errorf("%w: %dx%d photo is too large to decode", ErrNoThumbnail, config.Width, config.Height)
+	}
+	return nil
+}
+
+func decodedBytesPerPixel(model color.Model) int64 {
+	if _, paletted := model.(color.Palette); paletted {
+		return 1
+	}
+	switch model {
+	case color.GrayModel, color.AlphaModel:
+		return 1
+	case color.Gray16Model, color.Alpha16Model:
+		return 2
+	case color.YCbCrModel:
+		return 3
+	case color.RGBAModel, color.NRGBAModel, color.CMYKModel:
+		return 4
+	default:
+		return 8
+	}
 }

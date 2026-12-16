@@ -1,12 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import { api, caseExportUrl, casePhotosUrl, errorMessage } from '../api/client.ts'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { api, caseExportUrl, casePhotosUrl, errorMessage, intakeApi } from '../api/client.ts'
+import { caseInput } from '../api/inputs.ts'
 import type { Case, CaseInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
+import PeerShareCard from '../components/case/PeerShareCard.tsx'
 import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { caseDraftFromIntake } from '../lib/clientIntakes.ts'
+import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
 import { permitStages } from '../lib/permit.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
@@ -33,6 +37,7 @@ function CaseFormPage() {
   const [form, setForm] = useState<CaseInput>(emptyCase)
   const [existing, setExisting] = useState<Case | null>(null)
   const [area, setArea] = useState('')
+  const [measuredTenths, setMeasuredTenths] = useState(0)
   const [months, setMonths] = useState('12')
   const [warrantyItems, setWarrantyItems] = useState<WarrantyItemDraft[]>([])
   const [finishChangeReason, setFinishChangeReason] = useState('')
@@ -40,38 +45,42 @@ function CaseFormPage() {
   const [busy, setBusy] = useState(false)
   const fields = useFieldError<'area' | 'finishReason' | 'months'>()
   const navigate = useNavigate()
+  const intakeParam = useSearchParams()[0].get('intake')
+  const intakeId = id === null && intakeParam ? Number(intakeParam) : null
+  const [intakePhotoCount, setIntakePhotoCount] = useState(0)
+
+  useEffect(() => {
+    if (intakeId === null) {
+      return
+    }
+    intakeApi
+      .get(intakeId)
+      .then((intake) => {
+        const draft = caseDraftFromIntake(intake)
+        setForm((current) => ({ ...current, ...draft }))
+        setArea(draft.areaPing ? String(draft.areaPing) : '')
+        setIntakePhotoCount(intake.photoIds.length)
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [intakeId])
 
   useEffect(() => {
     if (id === null) {
       return
     }
-    api
-      .getCase(id)
-      .then((c) => {
+    Promise.all([api.getCase(id), api.listWarrantyItems(id)])
+      .then(([c, items]) => {
         setExisting(c)
-        setForm({
-          name: c.name,
-          clientName: c.clientName,
-          clientPhone: c.clientPhone,
-          address: c.address,
-          areaPing: c.areaPing,
-          needsPermit: c.needsPermit,
-          permitStage: c.permitStage,
-          notes: c.notes,
-          warrantyStart: c.warrantyStart,
-          warrantyMonths: c.warrantyMonths,
-          startOn: c.startOn,
-          finishOn: c.finishOn,
-          siteRules: c.siteRules,
-        })
+        setForm(caseInput(c))
         setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
+        setWarrantyItems(warrantyItemDrafts(items))
       })
       .catch((failure) => setError(errorMessage(failure)))
     api
-      .listWarrantyItems(id)
-      .then((items) => setWarrantyItems(warrantyItemDrafts(items)))
-      .catch((failure) => setError(errorMessage(failure)))
+      .listMeasurements(id)
+      .then((items) => setMeasuredTenths(totalPingTenths(items)))
+      .catch(() => setMeasuredTenths(0))
   }, [id])
 
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
@@ -108,7 +117,12 @@ function CaseFormPage() {
         await api.replaceWarrantyItems(id, parsedItems.items)
       }
       const input = { ...form, areaPing, warrantyMonths }
-      const saved = id === null ? await api.createCase(input) : await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
+      const saved =
+        id !== null
+          ? await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
+          : intakeId !== null
+            ? await intakeApi.createCase(intakeId, input)
+            : await api.createCase(input)
       navigate(`/cases/${saved.id}`, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
@@ -117,10 +131,20 @@ function CaseFormPage() {
     }
   }
 
+  if (id !== null && !existing) {
+    return (
+      <main className="page">
+        <PageHeader title="編輯案件" backTo={`/cases/${id}`} />
+        {error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}
+      </main>
+    )
+  }
+
   return (
     <main className="page page--with-bar">
-      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id === null ? '/' : `/cases/${id}`} />
+      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? `/cases/${id}` : intakeId !== null ? '/intakes' : '/'} />
       <form className="stack" onSubmit={handleSubmit}>
+        {intakeId !== null && <p className="notice">已帶入新客需求調查的姓名、電話、地址、坪數，需求摘要放在備註{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}；建立後對方就不能再修改需求調查。</p>}
         <label className="field">
           <span>案件名稱</span>
           <input className="input" value={form.name} placeholder="例：王先生 信義區住宅" onChange={(e) => set('name', e.target.value)} />
@@ -166,6 +190,23 @@ function CaseFormPage() {
           />
           <ErrorText id={fields.errorId('area')} message={fields.message('area')} />
         </label>
+        {measuredTenths > 0 && (
+          <div className="row">
+            <span className="hint">丈量合計 {formatTenths(measuredTenths)} 坪</span>
+            {Number(area) !== measuredTenths / 10 && (
+              <button
+                type="button"
+                className="button button--quiet button--small"
+                onClick={() => {
+                  setArea(formatTenths(measuredTenths))
+                  fields.clear('area')
+                }}
+              >
+                帶入坪數
+              </button>
+            )}
+          </div>
+        )}
         <div className="grid-2">
           <label className="field">
             <span>預計開工</span>
@@ -258,13 +299,14 @@ function CaseFormPage() {
           <a className="button button--secondary button--block" href={caseExportUrl(existing.id)} download>
             下載案件資料（JSON）
           </a>
-          <p className="hint">包含報價、變更單與簽認紀錄、請款、施工日誌、驗收缺失與排程，可自行留存備份（照片不含在內）。</p>
+          <p className="hint">包含報價、變更單與簽認紀錄、請款、施工日誌、驗收缺失、排程與丈量尺寸，可自行留存備份（照片不含在內）。</p>
           <a className="button button--secondary button--block" href={casePhotosUrl(existing.id)} download>
             下載案件照片（zip）
           </a>
           <p className="hint">施工日誌、變更單、驗收缺失與選材的照片，依類別分資料夾、日誌照片以日期命名，完工可以整包交給業主。支出收據不會放進去。</p>
         </section>
       )}
+      {existing && <PeerShareCard caseId={existing.id} caseName={existing.name} />}
       {existing && (
         <CaseLifecycle
           caseData={existing}

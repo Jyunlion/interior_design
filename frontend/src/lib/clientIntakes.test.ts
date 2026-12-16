@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import type { ClientIntake } from '../api/types.ts'
+import { caseDraftFromIntake, formatBudget, intakeMessage, parseAreaPing, parseBudget, intakeStatus, intakeSummary, intakeTitle, recentlyOpenedUnfilled } from './clientIntakes.ts'
+
+const intake: ClientIntake = {
+  id: 1,
+  token: 't',
+  label: '王小姐',
+  note: '朋友介紹',
+  status: 'submitted',
+  contactName: '王美麗',
+  phone: '0912345678',
+  address: '台北市大安區',
+  areaPing: 32.5,
+  budget: 1500000,
+  houseType: 'resale',
+  spaces: '三房兩廳',
+  finishBy: '2027-06',
+  photoIds: [],
+  createdAt: '2026-12-01T00:00:00Z',
+  submittedAt: '2026-12-02T00:00:00Z',
+  updatedAt: '2026-12-02T00:00:00Z',
+  disabledAt: null,
+  caseId: null,
+  convertedAt: null,
+  lastOpenedAt: null,
+  openCount: 0,
+  lastRemindedAt: null, remindCount: 0,
+}
+
+describe('clientIntakes', () => {
+  it('converts budget between 萬 and NT$', () => {
+    expect(parseBudget('150')).toBe(1500000)
+    expect(parseBudget('')).toBe(0)
+    expect(parseBudget('abc')).toBeNull()
+    expect(parseBudget('-1')).toBeNull()
+    expect(formatBudget(1500000)).toBe('NT$ 1,500,000（150 萬）')
+    expect(formatBudget(0)).toBe('')
+  })
+
+  it('summarises answers and pre-fills a case draft', () => {
+    expect(intakeSummary(intake)).toEqual(['預算：約 NT$ 1,500,000（150 萬）', '屋況：中古屋', '坪數：32.5 坪', '希望完工：2027 年 06 月', '空間需求：三房兩廳'])
+    expect(caseDraftFromIntake(intake)).toMatchObject({
+      name: '王美麗 台北市大安區',
+      clientName: '王美麗',
+      clientPhone: '0912345678',
+      address: '台北市大安區',
+      areaPing: 32.5,
+    })
+    expect(caseDraftFromIntake(intake).notes).toContain('新客需求調查\n預算')
+  })
+
+  it('names and greets the prospect', () => {
+    expect(intakeTitle({ label: '', contactName: '' })).toBe('未命名的新客')
+    expect(intakeTitle({ label: '王小姐', contactName: '' })).toBe('王小姐')
+    const message = intakeMessage('王小姐', 'https://x/s/t')
+    expect(message).toContain('王小姐您好')
+    expect(message).toContain('https://x/s/t')
+    expect(intakeMessage('', 'u').startsWith('您好')).toBe(true)
+  })
+
+  it('marks a link the prospect opened but has not filled', () => {
+    const waiting: ClientIntake = { ...intake, status: 'waiting', submittedAt: null, updatedAt: null }
+    const opened: ClientIntake = { ...waiting, id: 2, lastOpenedAt: '2026-12-14T00:00:00Z', openCount: 1 }
+    const stale: ClientIntake = { ...opened, id: 3, lastOpenedAt: '2026-12-01T00:00:00Z' }
+    const disabled: ClientIntake = { ...opened, id: 4, status: 'disabled' }
+    expect(intakeStatus(waiting).text).toBe('未填')
+    expect(intakeStatus(opened).text).toBe('已看過、未填')
+    expect(intakeStatus({ ...opened, status: 'submitted' }).text).toBe('已填')
+    expect(recentlyOpenedUnfilled([waiting, opened, stale, disabled, intake], new Date('2026-12-15T00:00:00Z')).map((item) => item.id)).toEqual([2])
+  })
+
+  it('reads budgets written with units, commas or full-width digits', () => {
+    expect(parseBudget('120萬')).toBe(1200000)
+    expect(parseBudget('約 120 萬元')).toBe(1200000)
+    expect(parseBudget('1,200,000')).toBe(1200000)
+    expect(parseBudget('NT$1,200,000元')).toBe(1200000)
+    expect(parseBudget('85.5')).toBe(855000)
+    expect(parseBudget('１２０萬')).toBe(1200000)
+    expect(parseBudget('500元')).toBe(500)
+    expect(parseBudget('100-150萬')).toBeNull()
+    expect(parseBudget('一百萬')).toBeNull()
+    expect(parseBudget('2000000萬')).toBeNull()
+  })
+
+  it('reads areas written with 坪', () => {
+    expect(parseAreaPing('28坪')).toBe(28)
+    expect(parseAreaPing('28.5 坪')).toBe(28.5)
+    expect(parseAreaPing('約30坪')).toBe(30)
+    expect(parseAreaPing('')).toBe(0)
+    expect(parseAreaPing('30平方公尺')).toBeNull()
+    expect(parseAreaPing('20000')).toBeNull()
+  })
+})

@@ -1,0 +1,116 @@
+import { expect, test } from './fixtures.ts'
+import { logIn } from './designer.ts'
+import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+
+const receipt = {
+  name: 'claim-receipt.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
+}
+
+test('crew sends a claim with a receipt photo, the designer records it as a paid expense and the crew sees it paid', async ({ page, browser }) => {
+  const suffix = uniqueSuffix()
+  const caseName = `E2E 李宅水電 ${suffix}`
+  const crewName = `阿德${suffix}`
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '水電', name: '全室配管配線', unit: '式', quantity: 1, unitPrice: 120000 }], '台北市中山區南京東路二段 20 號')
+  const assignment = page.getByRole('listitem').filter({ hasText: `水電・${crewName}` })
+
+  const crewLink = await test.step('designer schedules the plumber and generates the crew link', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
+    await page.getByLabel('工種', { exact: true }).fill('水電')
+    await page.getByLabel('師傅', { exact: true }).fill(crewName)
+    await page.getByRole('button', { name: '加入排程' }).click()
+    await expect(assignment).toBeVisible()
+    await assignment.getByRole('button', { name: '傳給師傅' }).click()
+    await expect(assignment.getByText('連結已產生，傳給師傅')).toBeVisible()
+    const href = await assignment.getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
+    expect(href).toMatch(/\/s\/[\w-]+$/)
+    return new URL(href ?? '', page.url()).pathname
+  })
+
+  const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
+  const claims = crewPage.getByRole('region', { name: '請款', exact: true })
+
+  await test.step('crew submits a claim with an amount and a receipt photo', async () => {
+    await crewPage.goto(crewLink)
+    await expect(crewPage.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
+    await claims.getByText('請款', { exact: true }).click()
+    await claims.getByRole('button', { name: '回報請款' }).click()
+    const form = crewPage.getByRole('form', { name: '回報請款' })
+    await form.getByLabel('這次要請多少（NT$）').fill('36000')
+    await form.getByLabel('明細').fill('全室配管配線第一期')
+    await form.locator('input[type="file"]').setInputFiles(receipt)
+    await expect(form.getByRole('img', { name: '請款單據' })).toHaveCount(1)
+    await expect(form.getByLabel('您的姓名')).toHaveValue(crewName)
+    await form.getByRole('button', { name: '送給設計師核對' }).click()
+    await expect(form).toHaveCount(0)
+    const row = claims.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
+    await expect(row.getByText('待核對')).toBeVisible()
+    await expect(row.getByText('36,000')).toBeVisible()
+    await expect(row.getByRole('img', { name: '請款單據' })).toHaveCount(1)
+  })
+
+  await test.step('designer sees the pending claim and records it as a paid expense', async () => {
+    await page.goto('/')
+    const card = page.locator('.case-card').filter({ hasText: caseName })
+    await expect(card.getByText('師傅請款待核對 1 筆')).toBeVisible()
+    await page.goto(`/cases/${caseId}`)
+    const section = page.getByRole('region', { name: '師傅請款' })
+    await expect(section.getByText('（1 筆待核對）')).toBeVisible()
+    const claim = section.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
+    await expect(claim.getByText(`水電・${crewName}`)).toBeVisible()
+    await expect(claim.getByRole('img', { name: '師傅附的請款單據' })).toHaveCount(1)
+    await claim.getByRole('button', { name: '記成支出' }).click()
+    const form = claim.getByRole('form', { name: '記成支出' })
+    await expect(form.getByLabel('金額（NT$）')).toHaveValue('36000')
+    await expect(form.getByLabel('付給誰')).toHaveValue(crewName)
+    await form.getByRole('checkbox', { name: '已付款（已經匯給師傅）' }).check()
+    await expect(form.getByText('會記成「水電」已付款支出，單據照片一起帶過去。')).toBeVisible()
+    await form.getByRole('button', { name: '確定記成支出' }).click()
+    await expect(claim.getByText('傳 LINE 告訴師傅')).toBeVisible()
+    await expect(claim.getByText('已付款')).toBeVisible()
+  })
+
+  await test.step('crew link shows the claim as paid', async () => {
+    await crewPage.reload()
+    await claims.getByText('請款', { exact: true }).click()
+    const row = claims.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
+    await expect(row.getByText('已付款')).toBeVisible()
+    await expect(row.getByText('待核對')).toHaveCount(0)
+    await expect(claims.getByText('已付款 1 筆')).toBeVisible()
+  })
+
+  const statementLink = await test.step('designer imports the crew into contacts and generates the statement link', async () => {
+    await page.goto('/crews')
+    await page.getByRole('button', { name: '匯入師傅' }).click()
+    await page.getByRole('link').filter({ hasText: crewName }).click()
+    await expect(page).toHaveURL(/\/crews\/\d+$/)
+    const statement = page.getByRole('region', { name: '師傅對帳單' })
+    await statement.getByRole('button', { name: '產生對帳連結' }).click()
+    const href = await statement.getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
+    expect(href).toMatch(/\/s\/[\w-]+$/)
+    return new URL(href ?? '', page.url()).pathname
+  })
+
+  await test.step('crew statement lists the paid expense from the claim', async () => {
+    await crewPage.goto(statementLink)
+    const caseSection = crewPage.getByRole('region', { name: caseName })
+    const entry = caseSection.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
+    await expect(entry.getByText(/您的請款/)).toBeVisible()
+    await expect(entry.getByText('36,000')).toBeVisible()
+    await expect(entry.getByText(/^已付/)).toBeVisible()
+  })
+
+  await test.step('crew link links to the shared statement', async () => {
+    await crewPage.goto(crewLink)
+    await claims.getByText('請款', { exact: true }).click()
+    await expect(claims.getByRole('link', { name: '看我的對帳單（各案已付、未付合計）' })).toHaveAttribute('href', statementLink)
+  })
+
+  await crew.close()
+  expect(designerFailures).toEqual([])
+  expect(crewFailures).toEqual([])
+})

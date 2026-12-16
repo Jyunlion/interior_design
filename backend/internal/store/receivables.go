@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -20,6 +21,14 @@ type Receivable struct {
 	DaysOutstanding int                  `json:"daysOutstanding"`
 	Status          domain.PaymentStatus `json:"status"`
 	Kind            MilestoneKind        `json:"kind"`
+
+	ClientName       string     `json:"clientName"`
+	DueOn            string     `json:"dueOn"`
+	DaysOverdue      int        `json:"daysOverdue"`
+	TransferReported bool       `json:"transferReported"`
+	LastRemindedAt   *time.Time `json:"lastRemindedAt"`
+	RemindCount      int        `json:"remindCount"`
+	ShareToken       string     `json:"shareToken"`
 }
 
 type RetentionReceivable struct {
@@ -60,15 +69,24 @@ type Payable struct {
 	SpentOn   string `json:"spentOn"`
 	PaidOn    string `json:"paidOn"`
 	Note      string `json:"note"`
+
+	ExpectedPayOn string `json:"expectedPayOn"`
+
+	ClaimRecordedOn string `json:"claimRecordedOn,omitempty"`
+	DueOn           string `json:"dueOn,omitempty"`
 }
 
 const recentPaidDays = 30
+
+const crewClaimPayDueDays = 7
 
 type CaseMargin struct {
 	CaseID        int64  `json:"caseId"`
 	CaseName      string `json:"caseName"`
 	ContractTotal int64  `json:"contractTotal"`
 	ExpenseTotal  int64  `json:"expenseTotal"`
+	EstimatedCost int64  `json:"estimatedCost"`
+	Completed     bool   `json:"completed"`
 }
 
 type ReceivablesOverview struct {
@@ -93,6 +111,9 @@ type ReceivablesOverview struct {
 	UnbilledAdvances []AdvanceDue `json:"unbilledAdvances"`
 
 	BillingReady []BillingReadyMilestone `json:"billingReady"`
+
+	DepositsOutstanding int64        `json:"depositsOutstanding"`
+	Deposits            []DepositDue `json:"deposits"`
 }
 
 func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, error) {
@@ -100,8 +121,11 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	today := now.In(domain.Taipei)
 	thisMonth := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
 	overview := ReceivablesOverview{Month: thisMonth.Format("2006-01")}
-	receivables, err := s.listReceivables(ctx, now)
+	receivables, err := s.listReceivables(ctx, everyCase, now)
 	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	if err := s.attachReceivableTokens(ctx, receivables); err != nil {
 		return ReceivablesOverview{}, err
 	}
 	overview.Receivables = receivables
@@ -111,7 +135,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 			overview.Overdue += r.Amount
 		}
 	}
-	if overview.RetentionDue, err = s.listRetentionDue(ctx, now); err != nil {
+	if overview.RetentionDue, err = s.listRetentionDue(ctx, everyCase, now); err != nil {
 		return ReceivablesOverview{}, err
 	}
 	collections, err := s.listCollections(ctx, thisMonth, thisMonth.AddDate(0, 1, 0))
@@ -130,7 +154,11 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
-	overview.Unbilled, err = s.unbilledTotal(ctx)
+	active, err := s.ListCases(ctx, false)
+	if err != nil {
+		return ReceivablesOverview{}, err
+	}
+	overview.Unbilled, err = s.unbilledTotal(ctx, active)
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
@@ -146,7 +174,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if overview.RecentlyPaid, err = s.listRecentlyPaid(ctx, now, nil); err != nil {
 		return ReceivablesOverview{}, err
 	}
-	overview.Margins, err = s.caseMargins(ctx)
+	overview.Margins, err = s.caseMargins(ctx, active)
 	if err != nil {
 		return ReceivablesOverview{}, err
 	}
@@ -156,15 +184,24 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	if overview.BillingReady, err = s.listBillingReady(ctx); err != nil {
 		return ReceivablesOverview{}, err
 	}
+	if overview.Deposits, err = s.listDepositsDue(ctx, false); err != nil {
+		return ReceivablesOverview{}, err
+	}
+	for _, d := range overview.Deposits {
+		overview.DepositsOutstanding += d.Amount
+	}
 	return overview, nil
 }
 
-func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivable, error) {
+func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.Time) ([]Receivable, error) {
+	filter, args := scope.filter("c.id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.kind
+		`SELECT m.id, c.id, c.name, m.name, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.kind,
+		   c.client_name, m.last_reminded_at, m.remind_count,
+		   EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = '')
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
-		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL
-		 ORDER BY m.requested_at, m.id`)
+		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.paid_at IS NULL AND `+filter+`
+		 ORDER BY m.requested_at, m.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list receivables: %w", err)
 	}
@@ -172,8 +209,9 @@ func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivabl
 	result := []Receivable{}
 	for rows.Next() {
 		var r Receivable
-		var requestedAt sql.NullString
-		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &r.Kind); err != nil {
+		var requestedAt, remindedAt sql.NullString
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &r.Kind,
+			&r.ClientName, &remindedAt, &r.RemindCount, &r.TransferReported); err != nil {
 			return nil, fmt.Errorf("scan receivable: %w", err)
 		}
 		requested := parseTime(requestedAt)
@@ -183,6 +221,9 @@ func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivabl
 		r.RequestedAt = *requested
 		r.DaysOutstanding = int(now.Sub(*requested).Hours() / 24)
 		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, now)
+		r.DueOn = domain.PaymentDueOn(*requested).Format(time.DateOnly)
+		r.DaysOverdue = domain.PaymentDaysOverdue(*requested, now)
+		r.LastRemindedAt = parseTime(remindedAt)
 		result = append(result, r)
 	}
 	if err := rows.Err(); err != nil {
@@ -191,8 +232,22 @@ func (s *Store) listReceivables(ctx context.Context, now time.Time) ([]Receivabl
 	return result, nil
 }
 
-func (s *Store) listRetentionDue(ctx context.Context, now time.Time) ([]RetentionReceivable, error) {
-	pending, err := s.listPendingRetention(ctx)
+func (s *Store) attachReceivableTokens(ctx context.Context, receivables []Receivable) error {
+	if len(receivables) == 0 {
+		return nil
+	}
+	tokens, err := activeShareTokensForCase(ctx, s.db, SharePayment, everyCase)
+	if err != nil {
+		return err
+	}
+	for i := range receivables {
+		receivables[i].ShareToken = tokens[receivables[i].MilestoneID]
+	}
+	return nil
+}
+
+func (s *Store) listRetentionDue(ctx context.Context, scope caseScope, now time.Time) ([]RetentionReceivable, error) {
+	pending, err := s.listPendingRetention(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -206,13 +261,14 @@ func (s *Store) listRetentionDue(ctx context.Context, now time.Time) ([]Retentio
 	return result, nil
 }
 
-func (s *Store) listPendingRetention(ctx context.Context) ([]RetentionReceivable, error) {
+func (s *Store) listPendingRetention(ctx context.Context, scope caseScope) ([]RetentionReceivable, error) {
+	filter, args := scope.filter("c.id")
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, m.name, m.amount, m.retention_months, c.accepted_at
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND c.accepted_at IS NOT NULL AND m.kind = ? AND m.retention_months > 0
-		   AND m.requested_at IS NULL AND m.paid_at IS NULL
-		 ORDER BY c.accepted_at, m.position, m.id`, MilestoneConstruction)
+		   AND m.requested_at IS NULL AND m.paid_at IS NULL AND `+filter+`
+		 ORDER BY c.accepted_at, m.position, m.id`, append([]any{MilestoneConstruction}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("list retention due: %w", err)
 	}
@@ -289,16 +345,33 @@ func (s *Store) spentBetween(ctx context.Context, from, to time.Time) (int64, er
 
 func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, COALESCE(e.expected_pay_on, ''), COALESCE(k.resolved_at, '')
 		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 LEFT JOIN crew_claims k ON k.expense_id = e.id
 		 WHERE e.paid = 0
 		 ORDER BY e.spent_on, e.id`)
+}
+
+func (s *Store) ListDuePayables(ctx context.Context) ([]Payable, error) {
+	today := s.Now().In(domain.Taipei).Format(time.DateOnly)
+	payables, err := s.listPayables(ctx)
+	if err != nil {
+		return nil, err
+	}
+	due := []Payable{}
+	for _, p := range payables {
+		if p.DueOn != "" && p.DueOn <= today {
+			due = append(due, p)
+		}
+	}
+	sort.SliceStable(due, func(i, j int) bool { return due[i].DueOn < due[j].DueOn })
+	return due, nil
 }
 
 func (s *Store) listRecentlyPaid(ctx context.Context, now time.Time, payees []string) ([]Payable, error) {
 	since := now.In(domain.Taipei).AddDate(0, 0, -recentPaidDays).Format(time.DateOnly)
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note, '', ''
 		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
 		 WHERE e.paid = 1 AND e.paid_on >= ? AND (? OR e.payee = ANY(?::text[]))
 		 ORDER BY e.paid_on DESC, e.payee, e.spent_on, e.id`, since, payees == nil, append([]string{}, payees...))
@@ -313,9 +386,11 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 	payables := []Payable{}
 	for rows.Next() {
 		var p Payable
-		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note); err != nil {
+		var claimRecordedAt string
+		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note, &p.ExpectedPayOn, &claimRecordedAt); err != nil {
 			return nil, fmt.Errorf("scan payable: %w", err)
 		}
+		p.setDueOn(claimRecordedAt)
 		payables = append(payables, p)
 	}
 	if err := rows.Err(); err != nil {
@@ -324,25 +399,54 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 	return payables, nil
 }
 
-func (s *Store) caseMargins(ctx context.Context) ([]CaseMargin, error) {
-	cases, err := s.ListCases(ctx, false)
+func (p *Payable) setDueOn(claimRecordedAt string) {
+	if p.PaidOn == "" {
+		p.ClaimRecordedOn, p.DueOn = unpaidDueOn(p.ExpectedPayOn, claimRecordedAt)
+	}
+}
+
+func unpaidDueOn(expectedPayOn, claimRecordedAt string) (recordedOn, dueOn string) {
+	if recordedAt, err := time.Parse(time.RFC3339, claimRecordedAt); err == nil {
+		taipei := recordedAt.In(domain.Taipei)
+		recordedOn = taipei.Format(time.DateOnly)
+		dueOn = taipei.AddDate(0, 0, crewClaimPayDueDays).Format(time.DateOnly)
+	}
+	if expectedPayOn != "" {
+		dueOn = expectedPayOn
+	}
+	return recordedOn, dueOn
+}
+
+func (s *Store) caseMargins(ctx context.Context, cases []CaseWithSummary) ([]CaseMargin, error) {
+	costs, err := s.estimatedCostByCase(ctx)
 	if err != nil {
 		return nil, err
 	}
 	margins := []CaseMargin{}
 	for _, c := range cases {
 		if c.Summary.ExpenseTotal > 0 {
-			margins = append(margins, CaseMargin{CaseID: c.ID, CaseName: c.Name, ContractTotal: c.Summary.ContractTotal, ExpenseTotal: c.Summary.ExpenseTotal})
+			margins = append(margins, CaseMargin{
+				CaseID: c.ID, CaseName: c.Name, ContractTotal: c.Summary.ContractTotal, ExpenseTotal: c.Summary.ExpenseTotal,
+				EstimatedCost: costs[c.ID], Completed: c.AcceptedAt != nil,
+			})
 		}
 	}
 	return margins, nil
 }
 
-func (s *Store) unbilledTotal(ctx context.Context) (int64, error) {
-	cases, err := s.ListCases(ctx, false)
+func (s *Store) estimatedCostByCase(ctx context.Context) (map[int64]int64, error) {
+	byTrade, err := s.estimatedCostByTrade(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
+	costs := map[int64]int64{}
+	for key, cost := range byTrade {
+		costs[key.caseID] += cost
+	}
+	return costs, nil
+}
+
+func (s *Store) unbilledTotal(ctx context.Context, cases []CaseWithSummary) (int64, error) {
 	billed, err := s.billedByCase(ctx)
 	if err != nil {
 		return 0, err

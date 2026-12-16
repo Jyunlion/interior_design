@@ -1,4 +1,6 @@
-import type { CrewAssignment, NextTradeNotice } from '../api/types.ts'
+import type { CrewAssignment, CrewWorkItem, NextTradeNotice } from '../api/types.ts'
+import { crewWorkLine } from './crewWork.ts'
+import { formatMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -18,7 +20,7 @@ export function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-export function crewMessage(assignment: CrewAssignment, link?: string): string {
+export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewWorkItem[] = [], withPay = false): string {
   const greeting = crewGreeting(assignment.crewName, '師傅您好')
   const lines = [
     `${greeting}，「${assignment.caseName}」${assignment.trade}工程，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
@@ -26,11 +28,18 @@ export function crewMessage(assignment: CrewAssignment, link?: string): string {
   if (assignment.caseAddress) {
     lines.push(`地址：${assignment.caseAddress}`)
   }
+  const workLine = crewWorkLine(work)
+  if (workLine) {
+    lines.push(workLine)
+  }
   if (assignment.siteRules) {
     lines.push(`工地須知：\n${assignment.siteRules}`)
   }
   if (assignment.note) {
     lines.push(`備註：${assignment.note}`)
+  }
+  if (withPay && assignment.agreedPay) {
+    lines.push(`工錢：${formatMoney(assignment.agreedPay)}（已講好）`)
   }
   if (link) {
     lines.push(`施工圖和確認進場：${link}`)
@@ -41,6 +50,29 @@ export function crewMessage(assignment: CrewAssignment, link?: string): string {
 
 export function crewsOnDay(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
   return assignments.filter((a) => a.startsOn <= isoDate && isoDate <= a.endsOn)
+}
+
+export function doneOnDay(assignment: CrewAssignment, isoDate: string): boolean {
+  return assignment.doneAt !== null && taipeiDay(assignment.doneAt) === isoDate
+}
+
+function isSunday(isoDate: string): boolean {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 0
+}
+
+function listedOnDay(assignment: CrewAssignment, isoDate: string): boolean {
+  if (assignment.doneAt !== null && isoDate > taipeiDay(assignment.doneAt)) {
+    return false
+  }
+  if (isSunday(isoDate) && !assignment.sundayWork) {
+    return isoDate === assignment.startsOn || isoDate === assignment.endsOn || doneOnDay(assignment, isoDate)
+  }
+  return true
+}
+
+export function scheduledCrewsOnDay(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
+  return crewsOnDay(assignments, isoDate).filter((a) => listedOnDay(a, isoDate))
 }
 
 export function crewLabel(assignment: Pick<CrewAssignment, 'trade' | 'crewName'>): string {
@@ -61,7 +93,7 @@ export function taipeiDay(iso: string): string {
 }
 
 export function crewReportsOn(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
-  return assignments.filter((a) => a.doneAt !== null && taipeiDay(a.doneAt) === isoDate)
+  return assignments.filter((a) => doneOnDay(a, isoDate))
 }
 
 export function addCrewReport(summary: string, report: CrewAssignment): string {

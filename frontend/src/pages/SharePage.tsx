@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewStatementShare, ShareView } from '../api/types.ts'
+import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import AcceptanceView from '../components/share/AcceptanceView.tsx'
 import DocumentView from '../components/share/DocumentView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
 import CrewView from '../components/share/CrewView.tsx'
+import CrewScheduleView from '../components/share/CrewScheduleView.tsx'
+import ClientIntakeView from '../components/share/ClientIntakeView.tsx'
 import CrewStatementView from '../components/share/CrewStatementView.tsx'
 import CrewStatementReply from '../components/share/CrewStatementReply.tsx'
 import ChangeOrderView from '../components/share/ChangeOrderView.tsx'
@@ -16,6 +18,7 @@ import QuoteView from '../components/share/QuoteView.tsx'
 import SelectionsView from '../components/share/SelectionsView.tsx'
 import SettlementView from '../components/share/SettlementView.tsx'
 import PunchView from '../components/share/PunchView.tsx'
+import PeerView from '../components/share/PeerView.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { planRange } from '../lib/plannedDates.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
@@ -32,11 +35,19 @@ const kindLabels: Record<ShareView['kind'], string> = {
   crew: '進場通知',
   settlement: '完工結算單',
   punch: '驗收缺失改善',
+  peer: '案件資料（同業唯讀）',
+}
+
+function printWithFoldsOpen() {
+  document.querySelectorAll('details').forEach((details) => {
+    details.open = true
+  })
+  window.print()
 }
 
 function SharePage() {
   const token = useParams().token ?? ''
-  const [view, setView] = useState<ShareView | CrewStatementShare | null>(null)
+  const [view, setView] = useState<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -46,7 +57,7 @@ function SharePage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [token])
 
-  const scope = view && view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' ? signerScope(view.case) : ''
+  const scope = view && view.kind !== 'crew' && view.kind !== 'punch' && view.kind !== 'crew_statement' && view.kind !== 'crew_schedule' && view.kind !== 'client_intake' ? signerScope(view.case) : ''
   const memory = useMemo(() => (scope ? signerMemory(scope) : noSignerMemory), [scope])
 
   if (!view) {
@@ -57,9 +68,41 @@ function SharePage() {
     )
   }
 
-  if (view.kind === 'crew_statement') {
+  if (view.kind === 'client_intake') {
     return (
       <main className="page share-page">
+        <header className="doc-header">
+          <p className="doc-header__kind">
+            {view.studio?.name && `${view.studio.name}・`}
+            裝修需求調查
+          </p>
+          <h1>{view.intake.label ? `${view.intake.label}您好` : '您好'}</h1>
+        </header>
+        <ClientIntakeView token={token} intake={view.intake} onUpdated={setView} />
+        {view.studio && <StudioFooter studio={view.studio} />}
+      </main>
+    )
+  }
+
+  if (view.kind === 'crew_schedule') {
+    return (
+      <main className="page share-page share-page--crew">
+        <header className="doc-header">
+          <p className="doc-header__kind">
+            {view.studio?.name && `${view.studio.name}・`}
+            我的行程
+          </p>
+          <h1>{view.schedule.crewName}</h1>
+        </header>
+        <CrewScheduleView token={token} schedule={view.schedule} onUpdated={setView} />
+        {view.studio && <StudioFooter studio={view.studio} />}
+      </main>
+    )
+  }
+
+  if (view.kind === 'crew_statement') {
+    return (
+      <main className="page share-page share-page--crew">
         <header className="doc-header">
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
@@ -67,10 +110,11 @@ function SharePage() {
           </p>
           <h1>{view.statement.crewName}</h1>
         </header>
-        <CrewStatementView statement={view.statement} />
-        <CrewStatementReply token={token} view={view} onUpdated={setView} />
+        <CrewStatementView statement={view.statement}>
+          <CrewStatementReply token={token} view={view} onUpdated={setView} />
+        </CrewStatementView>
         {view.studio && <StudioFooter studio={view.studio} />}
-        <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
+        <button type="button" className="button button--quiet no-print" onClick={printWithFoldsOpen}>
           列印／存成 PDF
         </button>
       </main>
@@ -79,23 +123,23 @@ function SharePage() {
 
   return (
     <SignerNameContext.Provider value={memory}>
-      <main className="page share-page">
+      <main className={`page share-page${view.kind === 'crew' || view.kind === 'punch' ? ' share-page--crew' : ''}`}>
         <header className="doc-header">
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
             {view.kind === 'payment' && view.payment?.status === 'paid' ? '收款收據' : kindLabels[view.kind]}
           </p>
           <h1>{view.case.name}</h1>
-          {view.case.address && <p className="muted">{view.case.address}</p>}
+          {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
           {(view.kind === 'quote' || view.kind === 'progress') && planRange(view.case.startOn, view.case.finishOn) && (
             <p className="muted">{planRange(view.case.startOn, view.case.finishOn)}</p>
           )}
         </header>
-        {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} onUpdated={setView} />}
+        {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} onUpdated={setView} />}
         {view.kind === 'change_order' && view.changeOrder && (
           <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} onUpdated={setView} />
         )}
-        {view.kind === 'payment' && view.payment && <PaymentView token={token} payment={view.payment} caseInfo={view.case} studio={view.studio} onUpdated={setView} />}
+        {view.kind === 'payment' && view.payment && <PaymentView token={token} payment={view.payment} caseInfo={view.case} studio={view.studio} installments={view.installments} onUpdated={setView} />}
         {view.kind === 'progress' && view.progress && <ProgressView token={token} progress={view.progress} studio={view.studio} finishOn={view.case.finishOn} onUpdated={setView} />}
         {view.kind === 'acceptance' && view.acceptance && (
           <AcceptanceView token={token} acceptance={view.acceptance} onUpdated={setView} />
@@ -104,12 +148,13 @@ function SharePage() {
         {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
         {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} onUpdated={setView} />}
         {view.kind === 'punch' && view.punch && <PunchView token={token} punch={view.punch} address={view.case.address} onUpdated={setView} />}
+        {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}
         {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} onUpdated={setView} />}
         {view.kind === 'settlement' && view.settlement && (
-          <SettlementView token={token} record={view.settlement} studio={view.studio} onUpdated={setView} />
+          <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} onUpdated={setView} />
         )}
         {view.studio && <StudioFooter studio={view.studio} />}
-        <button type="button" className="button button--quiet no-print" onClick={() => window.print()}>
+        <button type="button" className="button button--quiet no-print" onClick={printWithFoldsOpen}>
           列印／存成 PDF
         </button>
       </main>

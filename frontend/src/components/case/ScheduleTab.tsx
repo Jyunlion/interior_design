@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewWorkItem } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
   bookingRange,
   conflictNotice,
-  contactFromAssignment,
   contactPatch,
   contactsByTrade,
   crewAutofill,
@@ -15,28 +14,51 @@ import {
   directoryCrews,
   knownTrades,
   mergeCrews,
-  missingFromDirectory,
   rescheduleConflictNotice,
+  unlistedCrews,
 } from '../../lib/crews.ts'
-import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
+import { agreedPayChanged, applyLastPay, designerPayAckLine, designerPayLine, hasAgreedPay, type LastPayHint, lastPayHint, type PayField, type SavedAgreedPay } from '../../lib/crewPay.ts'
+import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
+import AgreedPayConfirm from '../AgreedPayConfirm.tsx'
+import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
 import ErrorText from '../ErrorText.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
 import ShareActions from '../ShareActions.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
+import ClientAppointments from './ClientAppointments.tsx'
 
-function emptyInput(): CrewAssignmentInput {
-  return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '' }
+async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
+  const box: { value?: T } = {}
+  const ok = await run(async () => {
+    box.value = await action()
+  })
+  return { ok, value: box.value }
 }
 
-function ScheduleTab({ caseData }: { caseData: Case }) {
+function savedPay(before: number | null | undefined, input: CrewAssignmentInput, saved: CrewAgreedPaySaved | undefined): SavedAgreedPay | null {
+  return saved && agreedPayChanged(before, input.agreedPay) && hasAgreedPay(saved) ? saved : null
+}
+
+function crewWho(assignment: Pick<CrewAssignment, 'crewName' | 'trade'>): string {
+  return assignment.crewName || `${assignment.trade}師傅`
+}
+
+function emptyInput(): CrewAssignmentInput {
+  return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '', agreedPay: null, sundayWork: false }
+}
+
+function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [assignments, setAssignments] = useState<CaseCrewAssignment[] | null>(null)
   const [pastCrews, setPastCrews] = useState<Crew[]>([])
   const [contacts, setContacts] = useState<CrewContact[]>([])
   const [error, setError] = useState('')
-  const [offer, setOffer] = useState<CrewContactInput | null>(null)
+  const [dismissed, setDismissed] = useState<string[]>([])
+  const [added, setAdded] = useState<CrewContact | null>(null)
+  const [createdPay, setCreatedPay] = useState<SavedAgreedPay | null>(null)
   const findOpen = useLinkOpens(caseData.id)
 
   const load = useCallback(() => {
@@ -52,6 +74,10 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
       .listCrewContacts()
       .then(setContacts)
       .catch(() => setContacts([]))
+    api
+      .listCrewNameDismissals()
+      .then(setDismissed)
+      .catch(() => setDismissed([]))
   }, [caseData.id])
 
   useEffect(load, [load])
@@ -61,6 +87,7 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
       await action()
       setError('')
       load()
+      onChanged?.()
       return true
     } catch (failure) {
       setError(errorMessage(failure))
@@ -68,27 +95,59 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
     }
   }
 
-  async function save(input: CrewAssignmentInput, action: () => Promise<unknown>): Promise<boolean> {
-    const saved = await run(action)
-    if (saved) {
-      setOffer(missingFromDirectory(contacts, input) ? contactFromAssignment(input) : null)
-    }
-    return saved
-  }
-
   const today = todayInTaipei()
   const crews = mergeCrews(directoryCrews(contacts), pastCrews)
+  const unlisted = assignments ? unlistedCrews(assignments, contacts, dismissed) : []
+
+  function contactAdded(contact: CrewContact) {
+    setAdded(contact)
+    load()
+  }
+
+  function nameDismissed(name: string) {
+    setDismissed((current) => [...current, name])
+  }
 
   return (
     <section className="stack">
+      <ClientAppointments caseData={caseData} />
+      <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />
       <AssignmentForm
+        caseId={caseData.id}
         crews={crews}
         contacts={contacts}
         submitLabel="加入排程"
-        onSubmit={(input) => save(input, () => api.createCrewAssignment(caseData.id, input))}
+        onSubmit={async (input) => {
+          const result = await saveWith(run, () => api.createCrewAssignment(caseData.id, input))
+          setCreatedPay(savedPay(null, input, result.value && { ...result.value, shareToken: '' }))
+          return result.ok
+        }}
       />
-      {offer && <DirectoryOffer key={offer.name} contact={offer} onAdded={load} onDismiss={() => setOffer(null)} />}
+      {createdPay && (
+        <div className="card stack">
+          <p className="group__title">
+            已加入 {createdPay.trade}
+            {createdPay.crewName && <span className="muted">・{createdPay.crewName}</span>}
+          </p>
+          <AgreedPayConfirm key={createdPay.id} saved={createdPay} who={crewWho(createdPay)} onDone={() => setCreatedPay(null)} />
+        </div>
+      )}
+      {added && (
+        <p className="notice notice--action" role="status">
+          <span>已把{added.name}加入師傅通訊錄</span>
+          <Link className="button button--quiet button--small" to={`/crews/${added.id}`}>
+            看資料 ›
+          </Link>
+        </p>
+      )}
+      {unlisted.length > 0 && (
+        <ul className="directory-hints" aria-label="還沒在師傅通訊錄">
+          {unlisted.map((contact) => (
+            <DirectoryHint key={contact.name} contact={contact} onAdded={contactAdded} onDismissed={nameDismissed} />
+          ))}
+        </ul>
+      )}
       {assignments?.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
       {assignments && assignments.length > 0 && (
         <ul className="group">
@@ -100,7 +159,6 @@ function ScheduleTab({ caseData }: { caseData: Case }) {
               contacts={contacts}
               past={assignment.endsOn < today}
               run={run}
-              save={save}
               findOpen={findOpen}
             />
           ))}
@@ -137,7 +195,37 @@ function useBookingConflicts(booking: Booking, excludeId?: number): CrewAssignme
   return bookingConflicts(nearby, { crewName, startsOn, endsOn }, excludeId)
 }
 
+function useLastPay(caseId: number | undefined, crewName: string, trade: string, onLoaded: (hint: LastPayHint | null) => void): LastPayHint | null {
+  const [last, setLast] = useState<CrewLastPay | null>(null)
+  const name = crewName.trim()
+
+  useEffect(() => {
+    if (caseId === undefined) {
+      return
+    }
+    let current = true
+    const timer = window.setTimeout(() => {
+      const loaded = name ? api.crewLastPay(caseId, name, trade.trim()).then((response) => response.last ?? null) : Promise.resolve(null)
+      loaded
+        .catch(() => null)
+        .then((found) => {
+          if (current) {
+            setLast(found)
+            onLoaded(lastPayHint(found, trade))
+          }
+        })
+    }, 300)
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
+  }, [caseId, name, trade, onLoaded])
+
+  return caseId === undefined ? null : lastPayHint(last, trade)
+}
+
 type FormProps = {
+  caseId?: number
   crews: Crew[]
   contacts: CrewContact[]
   editingId?: number
@@ -147,20 +235,30 @@ type FormProps = {
   onCancel?: () => void
 }
 
-function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ caseId, crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
+  const [payField, setPayField] = useState<PayField>({ text: initial?.agreedPay ? String(initial.agreedPay) : '', auto: false })
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<CrewAssignmentInput>) => setInput((current) => ({ ...current, ...patch }))
   const conflicts = useBookingConflicts(input, editingId)
+  const prefillPay = useCallback((hint: LastPayHint | null) => setPayField((field) => applyLastPay(field, hint)), [])
+  const lastPay = useLastPay(editingId === undefined ? caseId : undefined, input.crewName, input.trade, prefillPay)
+  const pay = payField.text
+  const setPay = (text: string) => setPayField({ text, auto: false })
+  const agreedPay = agreedPayOf(pay)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (agreedPay === undefined) {
+      return
+    }
     setBusy(true)
-    const saved = await onSubmit(input)
+    const saved = await onSubmit({ ...input, agreedPay })
     setBusy(false)
     if (saved && !onCancel) {
       setInput({ ...emptyInput(), startsOn: input.startsOn })
+      setPayField({ text: '', auto: false })
     }
   }
 
@@ -237,10 +335,21 @@ function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSu
           <input className="input" type="date" min={input.startsOn} value={input.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />
         </label>
       </div>
+      <label className="checkbox">
+        <input type="checkbox" checked={input.sundayWork} onChange={(e) => set({ sundayWork: e.target.checked })} />
+        週日也上工
+      </label>
       <label className="field">
         <span>師傅電話（選填）</span>
         <input className="input" type="tel" value={input.crewPhone} onChange={(e) => set({ crewPhone: e.target.value })} />
       </label>
+      <label className="field">
+        <span>議定工錢（選填，NT$）</span>
+        <input className="input" inputMode="numeric" placeholder="例：65000" value={pay} onChange={(e) => setPay(e.target.value)} />
+        {lastPay && <span className="hint">{lastPay.text}</span>}
+        <span className="hint">只有這位師傅的進場連結看得到，請款時會顯示還可請多少；業主看不到。</span>
+      </label>
+      <ErrorText message={agreedPay === undefined ? '議定工錢請填大於 0 的整數，或留空' : ''} />
       <label className="field">
         <span>備註（會一起傳給師傅）</span>
         <input className="input" placeholder="例：先拆舊磁磚、停車在後巷" value={input.note} onChange={(e) => set({ note: e.target.value })} />
@@ -256,7 +365,7 @@ function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSu
             取消
           </button>
         )}
-        <button type="submit" className="button button--primary" disabled={busy || !input.trade.trim() || !input.startsOn}>
+        <button type="submit" className="button button--primary" disabled={busy || agreedPay === undefined || !input.trade.trim() || !input.startsOn}>
           {submitLabel}
         </button>
       </div>
@@ -264,68 +373,99 @@ function AssignmentForm({ crews, contacts, editingId, initial, submitLabel, onSu
   )
 }
 
-type OfferProps = {
-  contact: CrewContactInput
-  onAdded: () => void
-  onDismiss: () => void
+function agreedPayOf(text: string): number | null | undefined {
+  if (!text.trim()) {
+    return null
+  }
+  const amount = parseMoney(text)
+  return amount !== null && amount > 0 && amount <= maxClaimAmount ? amount : undefined
 }
 
-function DirectoryOffer({ contact, onAdded, onDismiss }: OfferProps) {
-  const [added, setAdded] = useState<CrewContact | null>(null)
+function AgreedPay({ assignment, onLine }: { assignment: CrewAssignment; onLine?: () => void }) {
+  if (!assignment.agreedPay) {
+    return null
+  }
+  const line = designerPayLine(assignment.agreedPay, assignment.claimedPay)
+  const ack = designerPayAckLine(assignment.agreedPay, assignment.payAck)
+  return (
+    <div className="crew-row__pay-line">
+      <p className={line.over ? 'notice notice--warning' : 'muted'}>{line.text}</p>
+      <div className="crew-row__pay-ack">
+        {ack && <span className={ack.agreed ? 'crew-status crew-status--confirmed' : 'crew-status crew-status--overdue'}>{ack.text}</span>}
+        {onLine && (
+          <button type="button" className="button button--quiet button--small" aria-label={`${crewWho(assignment)}：LINE 確認工錢`} onClick={onLine}>
+            LINE 確認工錢
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+type HintProps = {
+  contact: CrewContactInput
+  onAdded: (contact: CrewContact) => void
+  onDismissed: (name: string) => void
+}
+
+function DirectoryHint({ contact, onAdded, onDismissed }: HintProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function add() {
+  async function act(action: () => Promise<void>) {
     setBusy(true)
     try {
-      setAdded(await api.createCrewContact(contact))
+      await action()
       setError('')
-      onAdded()
     } catch (failure) {
       setError(errorMessage(failure))
     }
     setBusy(false)
   }
 
-  if (added) {
-    return (
-      <p className="notice notice--action" role="status">
-        <span>已把{added.name}加入師傅通訊錄</span>
-        <Link className="button button--quiet button--small" to={`/crews/${added.id}`}>
-          看資料 ›
-        </Link>
-      </p>
-    )
-  }
-
   const detail = [contact.trades.join('、'), contact.phone].filter(Boolean).join('・')
   return (
-    <section className="notice stack" aria-label="加入師傅通訊錄">
-      <p>
-        {contact.name}
+    <li className="directory-hint">
+      <p className="directory-hint__text">
+        <strong>{contact.name}</strong> 還沒在師傅通訊錄
         {detail && <span className="muted">（{detail}）</span>}
-        還不在師傅通訊錄，加進去下次排程、記工資直接選，名字才對得起來。
       </p>
-      <ErrorText message={error} />
       <div className="button-row">
-        <button type="button" className="button button--primary button--small" disabled={busy} onClick={add}>
-          加入師傅通訊錄
+        <button
+          type="button"
+          className="button button--primary button--small"
+          disabled={busy}
+          aria-label={`把${contact.name}加入師傅通訊錄`}
+          onClick={() => act(async () => onAdded(await api.createCrewContact(contact)))}
+        >
+          加入
         </button>
-        <button type="button" className="button button--quiet button--small" onClick={onDismiss}>
+        <button
+          type="button"
+          className="button button--quiet button--small"
+          disabled={busy}
+          aria-label={`${contact.name}不用加入師傅通訊錄`}
+          onClick={() => act(async () => {
+            await api.dismissCrewName(contact.name)
+            onDismissed(contact.name)
+          })}
+        >
           不用
         </button>
       </div>
-    </section>
+      <ErrorText message={error} />
+    </li>
   )
 }
+
+type RunAction = (action: () => Promise<unknown>) => Promise<boolean>
 
 type RowProps = {
   assignment: CaseCrewAssignment
   crews: Crew[]
   contacts: CrewContact[]
   past: boolean
-  run: (action: () => Promise<unknown>) => Promise<boolean>
-  save: (input: CrewAssignmentInput, action: () => Promise<unknown>) => Promise<boolean>
+  run: RunAction
   findOpen: FindOpen
 }
 
@@ -339,7 +479,7 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
     return `${assignment.doneBy} ${formatShortDateTime(assignment.doneAt)} 回報完工`
   }
   if (past) {
-    return ''
+    return '過了預定完工日還沒回報'
   }
   if (assignment.confirmedAt) {
     return `${assignment.confirmedBy} ${formatShortDateTime(assignment.confirmedAt)} 確認可以進場`
@@ -348,12 +488,25 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
   return open ? `${openedLabel(open, '師傅')}，還沒確認進場` : ''
 }
 
+function statusClass(assignment: CrewAssignment, past: boolean): string {
+  if (assignment.doneAt) {
+    return 'crew-status crew-status--confirmed'
+  }
+  if (past) {
+    return 'crew-status crew-status--overdue'
+  }
+  return assignment.confirmedAt ? 'crew-status crew-status--confirmed' : 'muted'
+}
+
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, contacts, past, run, save, findOpen }: RowProps) {
+function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
+  const [linkWork, setLinkWork] = useState<CrewWorkItem[]>([])
   const [reply, setReply] = useState<RescheduleReply | null>(null)
+  const [paySaved, setPaySaved] = useState<SavedAgreedPay | null>(null)
+  const [withPay, setWithPay] = useState(false)
   const status = crewStatus(assignment, findOpen, past)
 
   if (editing) {
@@ -367,11 +520,12 @@ function AssignmentRow({ assignment, crews, contacts, past, run, save, findOpen 
           submitLabel="儲存"
           onCancel={() => setEditing(false)}
           onSubmit={async (input) => {
-            const saved = await save(input, () => api.updateCrewAssignment(assignment.id, input))
-            if (saved) {
+            const result = await saveWith(run, () => api.updateCrewAssignment(assignment.id, input))
+            if (result.ok) {
               setEditing(false)
+              setPaySaved(savedPay(assignment.agreedPay, input, result.value))
             }
-            return saved
+            return result.ok
           }}
         />
       </li>
@@ -388,8 +542,16 @@ function AssignmentRow({ assignment, crews, contacts, past, run, save, findOpen 
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
+      <AgreedPay
+        assignment={assignment}
+        onLine={paySaved ? undefined : () => setPaySaved(assignment.agreedPay ? { ...assignment, agreedPay: assignment.agreedPay, shareToken: '' } : null)}
+      />
+      {paySaved && <AgreedPayConfirm key={paySaved.agreedPay} saved={paySaved} who={crewWho(paySaved)} onDone={() => setPaySaved(null)} />}
+      {assignment.agreedPay === null && (
+        <CrewPayQuickEdit crew={assignment} who={crewWho(assignment)} onSaved={() => run(() => Promise.resolve())} />
+      )}
       {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} onResolved={setReply} />}
-      {status && <p className={assignment.confirmedAt || assignment.doneAt ? 'crew-status crew-status--confirmed' : 'muted'}>{status}</p>}
+      {status && <p className={statusClass(assignment, past)}>{status}</p>}
       <UnfinishedWork
         items={assignment.unfinished}
         title="完工回報"
@@ -410,7 +572,10 @@ function AssignmentRow({ assignment, crews, contacts, past, run, save, findOpen 
           <button
             type="button"
             className="button button--line button--small"
-            onClick={() => run(() => api.crewAssignmentLink(assignment.id).then((link) => setLinkToken(link.token)))}
+            onClick={() => run(() => api.crewAssignmentLink(assignment.id).then((link) => {
+                setLinkWork(link.work.items)
+                setLinkToken(link.token)
+              }))}
           >
             傳給師傅
           </button>
@@ -444,7 +609,13 @@ function AssignmentRow({ assignment, crews, contacts, past, run, save, findOpen 
           token={linkToken}
           title="連結已產生，傳給師傅"
           previewLabel="預覽師傅畫面"
-          message={crewMessage(assignment, shareUrl(linkToken))}
+          message={crewMessage(assignment, shareUrl(linkToken), linkWork, withPay)}
+          extra={assignment.agreedPay ? (
+            <label className="checkbox">
+              <input type="checkbox" checked={withPay} onChange={(e) => setWithPay(e.target.checked)} />
+              訊息附上議定工錢
+            </label>
+          ) : undefined}
         />
       )}
     </li>

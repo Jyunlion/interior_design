@@ -57,9 +57,14 @@ func TestClientReportsTransferAndDesignerRecordsIt(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
 	var progressView shareView
 	client.do(http.MethodGet, "/api/share/"+progress.Token, nil, http.StatusOK, &progressView)
-	todo := progressView.Progress.Todos[0]
-	if todo.Kind != todoPayment || !todo.TransferReported || todo.Overdue {
-		t.Fatalf("payment todo = %+v", todo)
+	if len(progressView.Progress.Todos) != 0 {
+		t.Fatalf("fully reported milestone still a client todo: %+v", progressView.Progress.Todos)
+	}
+	if todos := tc.designerTodos(caseID); len(todos) != 0 {
+		t.Fatalf("fully reported milestone still waits on client: %+v", todos)
+	}
+	if summary := tc.caseSummary(caseID); summary.ClientTodos != 0 {
+		t.Fatalf("summary client todos = %d", summary.ClientTodos)
 	}
 	if line := progressView.Progress.Money.Construction.Lines[0]; !line.TransferReported {
 		t.Fatalf("money line = %+v", line)
@@ -204,6 +209,9 @@ func TestPartialTransferReportLeavesRemainingDue(t *testing.T) {
 	}
 	if line := view.Progress.Money.Construction.Lines[0]; !line.TransferReported || line.ReportedAmount != 15000 {
 		t.Fatalf("money line = %+v", line)
+	}
+	if summary := tc.caseSummary(caseID); summary.ClientTodos != 1 || summary.OverdueClientTodos != 1 {
+		t.Fatalf("summary client todos = %d/%d", summary.ClientTodos, summary.OverdueClientTodos)
 	}
 }
 

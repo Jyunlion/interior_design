@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { api } from '../api/client.ts'
+import { whenIdle } from '../lib/lazyPage.ts'
+import { probablySignedIn } from '../lib/sessionHint.ts'
 
 type AuthState = 'checking' | 'in' | 'out'
 
-function RequireLogin() {
+type Props = { onSignedIn?: () => void }
+
+function RequireLogin({ onSignedIn }: Props) {
   const [state, setState] = useState<AuthState>('checking')
+  const [optimistic] = useState(probablySignedIn)
   const location = useLocation()
 
   useEffect(() => {
@@ -19,7 +24,14 @@ function RequireLogin() {
     }
   }, [])
 
-  if (state === 'checking') {
+  useEffect(() => {
+    if (state !== 'in' || !onSignedIn) {
+      return
+    }
+    return whenIdle(onSignedIn)
+  }, [state, onSignedIn])
+
+  if (state === 'checking' && !optimistic) {
     return <p className="page muted">載入中…</p>
   }
   if (state === 'out') {

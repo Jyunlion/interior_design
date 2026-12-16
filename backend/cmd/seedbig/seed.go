@@ -135,6 +135,76 @@ var seedStatements = []string{
 
 	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
 	 SELECT md5('payment-' || m.id), m.case_id, 'payment', m.id, m.requested_at FROM payment_milestones m WHERE m.requested_at IS NOT NULL`,
+
+	`UPDATE crew_contacts SET statement_token = md5('statement-' || id), schedule_token = md5('crew-schedule-' || id),
+	        statement_last_opened_at = :now, statement_open_count = 1`,
+
+	`INSERT INTO share_links (token, case_id, kind, target_id, created_at)
+	 SELECT md5('crew-' || a.id), a.case_id, 'crew', a.id, a.created_at FROM crew_assignments a`,
+
+	`INSERT INTO studio_profile (id, name, phone, issues_invoices, updated_at) VALUES (1, '量測工作室', '0223456789', true, :now)`,
+
+	`UPDATE milestone_payments p SET receipt_no = 'AB' || lpad(p.id::text, 8, '0')
+	 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
+	 WHERE m.id = p.milestone_id AND c.archived_at IS NOT NULL AND c.id % 8 <> 1`,
+
+	`UPDATE quotes q SET valid_until = to_char(q.sent_at::date + 30, 'YYYY-MM-DD'),
+	        last_reminded_at = CASE WHEN q.status = 'sent' THEN to_char(q.sent_at::date + 7, 'YYYY-MM-DD') || 'T02:00:00Z' END,
+	        remind_count = CASE WHEN q.status = 'sent' THEN 1 ELSE 0 END`,
+
+	`UPDATE change_orders SET last_reminded_at = :now, remind_count = 2 WHERE status = 'sent'`,
+
+	`UPDATE payment_milestones SET last_reminded_at = :now, remind_count = 1 WHERE requested_at IS NOT NULL AND paid_at IS NULL`,
+
+	`INSERT INTO crew_claims (case_id, crew_assignment_id, amount, description, claimant, status, return_reason, expense_id, created_at, resolved_at)
+	 SELECT a.case_id, a.id, 2000 * k, '代墊材料 ' || k, a.crew_name,
+	        (ARRAY['recorded','returned','pending'])[k],
+	        CASE WHEN k = 2 THEN '缺收據' ELSE '' END,
+	        CASE WHEN k = 1 THEN (SELECT e.id FROM case_expenses e WHERE e.case_id = a.case_id ORDER BY e.id OFFSET a.rank LIMIT 1) END,
+	        to_char(a.starts_on::date + 2, 'YYYY-MM-DD') || 'T08:00:00Z',
+	        CASE WHEN k < 3 THEN to_char(a.starts_on::date + 3, 'YYYY-MM-DD') || 'T08:00:00Z' END
+	 FROM (SELECT x.*, row_number() OVER (PARTITION BY x.case_id ORDER BY x.id) - 1 AS rank FROM crew_assignments x) a
+	 CROSS JOIN generate_series(1, 3) k`,
+
+	`INSERT INTO crew_requests (case_id, crew_assignment_id, item, quantity, needed_on, requester, status, reply, created_at, handled_at)
+	 SELECT a.case_id, a.id, '矽利康', '2 支', a.starts_on, a.crew_name,
+	        CASE WHEN a.done_at IS NULL THEN 'open' ELSE 'handled' END, '', a.created_at,
+	        CASE WHEN a.done_at IS NULL THEN NULL ELSE a.done_at END
+	 FROM crew_assignments a`,
+
+	`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at)
+	 SELECT c.id, to_char(:day::date + ((c.id + i * 5) % 40)::int - 10, 'YYYY-MM-DD'), '14:00', '現場會議 ' || i, c.address, '', :now
+	 FROM cases c CROSS JOIN generate_series(1, 3) i`,
+
+	`INSERT INTO client_intakes (token, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by,
+	                             created_at, submitted_at, updated_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count)
+	 SELECT md5('intake-' || n), '新客 ' || n,
+	        CASE WHEN n % 4 >= 2 THEN '林' || n || '小姐' ELSE '' END,
+	        CASE WHEN n % 4 >= 2 THEN '0933' || lpad(n::text, 6, '0') ELSE '' END,
+	        CASE WHEN n % 4 >= 2 THEN '新北市某路 ' || n || ' 號' ELSE '' END,
+	        CASE WHEN n % 4 >= 2 THEN 25 ELSE 0 END, CASE WHEN n % 4 >= 2 THEN 1500000 ELSE 0 END,
+	        CASE WHEN n % 4 >= 2 THEN '電梯大樓' ELSE '' END, CASE WHEN n % 4 >= 2 THEN '客廳,主臥' ELSE '' END, '',
+	        to_char(:day::date - n, 'YYYY-MM-DD') || 'T01:00:00Z',
+	        CASE WHEN n % 4 >= 2 THEN to_char(:day::date - n + 1, 'YYYY-MM-DD') || 'T01:00:00Z' END,
+	        CASE WHEN n % 4 >= 2 THEN to_char(:day::date - n + 1, 'YYYY-MM-DD') || 'T01:00:00Z' END,
+	        CASE WHEN n % 4 = 3 THEN (SELECT c.id FROM cases c ORDER BY c.id OFFSET n LIMIT 1) END,
+	        CASE WHEN n % 4 = 3 THEN to_char(:day::date - n + 2, 'YYYY-MM-DD') || 'T01:00:00Z' END,
+	        CASE WHEN n % 4 = 1 THEN to_char(:day::date - n % 3, 'YYYY-MM-DD') || 'T01:00:00Z' END,
+	        CASE WHEN n % 4 = 1 THEN 2 ELSE 0 END,
+	        CASE WHEN n % 4 = 1 THEN to_char(:day::date - n, 'YYYY-MM-DD') || 'T03:00:00Z' END,
+	        CASE WHEN n % 4 = 1 THEN 1 ELSE 0 END
+	 FROM generate_series(1, :intakes::int) n`,
+
+	`INSERT INTO client_intake_photos (intake_id, file_name, content_type, kept, created_at)
+	 SELECT i.id, 'intake-' || i.id || '-' || k || '.jpg', 'image/jpeg', false, i.created_at
+	 FROM client_intakes i CROSS JOIN generate_series(1, 3) k WHERE i.submitted_at IS NOT NULL`,
+
+	`INSERT INTO crew_name_dismissals (name, dismissed_at)
+	 SELECT '臨時工' || n, :now FROM generate_series(1, 10) n`,
+
+	`INSERT INTO calendar_feed (id, token, created_at) VALUES (1, md5('calendar-feed'), :now)`,
+
+	`UPDATE site_log_phrases SET created_at = :now`,
 }
 
 func seed(ctx context.Context, db *sql.DB, cases, siteLogsPerCase int, today time.Time) error {
@@ -155,6 +225,7 @@ func seed(ctx context.Context, db *sql.DB, cases, siteLogsPerCase int, today tim
 		":day", "'"+today.Format(time.DateOnly)+"'",
 		":cases", strconv.Itoa(cases),
 		":logs", strconv.Itoa(siteLogsPerCase),
+		":intakes", strconv.Itoa(max(cases/2, 4)),
 	)
 	for i, statement := range seedStatements {
 		if _, err := tx.ExecContext(ctx, params.Replace(statement)); err != nil {

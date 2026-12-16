@@ -65,7 +65,22 @@ type CaseSummary struct {
 	ChangeWaitingDays    *int    `json:"changeWaitingDays"`
 	ClientTodos          int     `json:"clientTodos,omitempty"`
 	OverdueClientTodos   int     `json:"overdueClientTodos,omitempty"`
+	ClientRemindsDue     int     `json:"clientRemindsDue,omitempty"`
 	OpenClientRequests   int     `json:"openClientRequests,omitempty"`
+	DepositsOutstanding  int64   `json:"depositsOutstanding,omitempty"`
+	OverdueDeposits      int     `json:"overdueDeposits,omitempty"`
+	OpenCrewRequests     int     `json:"openCrewRequests,omitempty"`
+	AppointmentRequests  int     `json:"appointmentRequests,omitempty"`
+
+	PaymentOverdueDays        int `json:"paymentOverdueDays,omitempty"`
+	PaymentOverdueCount       int `json:"paymentOverdueCount,omitempty"`
+	OverdueTransferReported   int `json:"overdueTransferReported,omitempty"`
+	PendingTransferReports    int `json:"pendingTransferReports,omitempty"`
+	DepositsMissingRefundDate int `json:"depositsMissingRefundDate,omitempty"`
+	PendingCrewClaims         int `json:"pendingCrewClaims,omitempty"`
+	OverdueCrewReports        int `json:"overdueCrewReports,omitempty"`
+
+	QuoteExpiresInDays *int `json:"quoteExpiresInDays,omitempty"`
 }
 
 type CaseWithSummary struct {
@@ -156,17 +171,24 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 	if err != nil {
 		return Case{}, err
 	}
-	now := s.timestamp()
+	id, err := insertCase(ctx, s.db, input, s.timestamp())
+	if err != nil {
+		return Case{}, err
+	}
+	return s.GetCase(ctx, id)
+}
+
+func insertCase(ctx context.Context, q scopeQueryer, input CaseInput, now string) (int64, error) {
 	var id int64
-	err = s.db.QueryRowContext(ctx,
+	err := q.QueryRowContext(ctx,
 		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, site_rules, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
 		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, now, now).Scan(&id)
 	if err != nil {
-		return Case{}, fmt.Errorf("insert case: %w", err)
+		return 0, fmt.Errorf("insert case: %w", err)
 	}
-	return s.GetCase(ctx, id)
+	return id, nil
 }
 
 func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finishChangeReason string) (Case, error) {
@@ -196,6 +218,9 @@ func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finis
 }
 
 func (s *Store) GetCase(ctx context.Context, id int64) (Case, error) {
+	if c, ok := loadedCase(ctx, id); ok {
+		return c, nil
+	}
 	row := s.db.QueryRowContext(ctx, `SELECT `+caseColumns+` FROM cases WHERE id = ?`, id)
 	c, err := scanCase(row)
 	if err != nil {
@@ -228,11 +253,11 @@ func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary
 	if archived {
 		filter = `archived_at IS NOT NULL`
 	}
-	return s.queryCasesWithSummary(ctx, filter+` ORDER BY updated_at DESC, id DESC`)
+	return s.queryCasesWithSummary(ctx, everyCase, filter+` ORDER BY updated_at DESC, id DESC`)
 }
 
 func (s *Store) GetCaseWithSummary(ctx context.Context, id int64) (CaseWithSummary, error) {
-	cases, err := s.queryCasesWithSummary(ctx, `id = ?`, id)
+	cases, err := s.queryCasesWithSummary(ctx, oneCase(id), `id = ?`, id)
 	if err != nil {
 		return CaseWithSummary{}, err
 	}
@@ -270,15 +295,26 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ? AND o.reply_by <> '' AND o.reply_by < ?),
 	COALESCE((SELECT SUM(amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0),
 	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'design'), 0),
-	(SELECT COUNT(*) FROM client_requests cr WHERE cr.case_id = cases.id AND cr.status = ?)`
+	(SELECT COUNT(*) FROM client_requests cr WHERE cr.case_id = cases.id AND cr.status = ?),
+	COALESCE((SELECT SUM(amount) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = ''), 0),
+	(SELECT COUNT(*) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = '' AND d.expected_refund_on <> '' AND d.expected_refund_on < ?),
+	(SELECT COUNT(*) FROM crew_requests kr WHERE kr.case_id = cases.id AND kr.status = ?),
+	(SELECT COUNT(*) FROM case_appointments ap WHERE ap.case_id = cases.id AND ap.reply_status = ?),
+	CASE WHEN accepted_at IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM case_deposits d WHERE d.case_id = cases.id AND d.refunded_on = '' AND d.expected_refund_on = '') END,
+	(SELECT COUNT(*) FROM crew_claims kc WHERE kc.case_id = cases.id AND kc.status = ?),
+	(SELECT MIN(valid_until) FROM quotes q WHERE q.case_id = cases.id AND q.status = ? AND q.valid_until >= ?),
+	(SELECT COUNT(*) FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on < ? AND ka.ends_on >= ?
+		AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL))`
 
-func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ...any) ([]CaseWithSummary, error) {
+func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
-	overdueBefore := formatTime(now.Add(-domain.PaymentDueDays * 24 * time.Hour))
+	today := now.In(domain.Taipei).Format(time.DateOnly)
+	overdueBefore := formatTime(domain.PaymentOverdueRequestedBefore(now))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
 		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
 		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, QuoteSent, ChangeOrderSent,
-		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived}
+		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, AppointmentReplyReschedule, CrewClaimPending,
+		QuoteSent, today, today, overdueCrewReportSince(now), ShareCrew}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -288,17 +324,19 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 	result := []CaseWithSummary{}
 	for rows.Next() {
 		var summary CaseSummary
-		var quoteSentAt, changeSentAt sql.NullString
+		var quoteSentAt, changeSentAt, quoteValidUntil sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
-			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests)
+			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests,
+			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
 		summary.QuoteWaitingDays = daysSince(quoteSentAt, now)
 		summary.ChangeWaitingDays = daysSince(changeSentAt, now)
+		summary.QuoteExpiresInDays = expiringSoon(quoteValidUntil, today)
 		c.Warranty = warrantyOf(c, now)
 		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary)})
 	}
@@ -306,14 +344,35 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, where string, args ..
 		return nil, fmt.Errorf("iterate cases: %w", err)
 	}
 	_ = rows.Close()
-	if result, err = s.withRetentionDue(ctx, result, now); err != nil {
+	if !anyActive(result) {
+		return s.withBillingReady(ctx, result)
+	}
+	if result, err = s.withRetentionDue(ctx, scope, result, now); err != nil {
+		return nil, err
+	}
+	if result, err = s.withOverduePayments(ctx, scope, result, now); err != nil {
 		return nil, err
 	}
 	return s.withBillingReady(ctx, result)
 }
 
-func (s *Store) withRetentionDue(ctx context.Context, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {
-	due, err := s.listRetentionDue(ctx, now)
+const overdueCrewReportDays = 14
+
+func overdueCrewReportSince(now time.Time) string {
+	return now.In(domain.Taipei).AddDate(0, 0, -overdueCrewReportDays).Format(time.DateOnly)
+}
+
+func anyActive(cases []CaseWithSummary) bool {
+	for _, c := range cases {
+		if c.ArchivedAt == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) withRetentionDue(ctx context.Context, scope caseScope, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {
+	due, err := s.listRetentionDue(ctx, scope, now)
 	if err != nil {
 		return nil, err
 	}
@@ -327,12 +386,61 @@ func (s *Store) withRetentionDue(ctx context.Context, cases []CaseWithSummary, n
 	return cases, nil
 }
 
+func (s *Store) withOverduePayments(ctx context.Context, scope caseScope, cases []CaseWithSummary, now time.Time) ([]CaseWithSummary, error) {
+	receivables, err := s.listReceivables(ctx, scope, now)
+	if err != nil {
+		return nil, err
+	}
+	summaries := map[int64]*CaseSummary{}
+	for i := range cases {
+		summaries[cases[i].ID] = &cases[i].Summary
+	}
+	for _, r := range receivables {
+		summary := summaries[r.CaseID]
+		if summary == nil {
+			continue
+		}
+		if r.TransferReported {
+			summary.PendingTransferReports++
+		}
+		if r.DaysOverdue == 0 {
+			continue
+		}
+		if r.TransferReported {
+			summary.OverdueTransferReported++
+			continue
+		}
+		summary.PaymentOverdueCount++
+		summary.PaymentOverdueDays = max(summary.PaymentOverdueDays, r.DaysOverdue)
+	}
+	return cases, nil
+}
+
 func daysSince(value sql.NullString, now time.Time) *int {
 	since := parseTime(value)
 	if since == nil {
 		return nil
 	}
 	days := int(now.Sub(*since).Hours() / 24)
+	return &days
+}
+
+func expiringSoon(validUntil sql.NullString, today string) *int {
+	if !validUntil.Valid {
+		return nil
+	}
+	until, err := time.Parse(time.DateOnly, validUntil.String)
+	if err != nil {
+		return nil
+	}
+	from, err := time.Parse(time.DateOnly, today)
+	if err != nil {
+		return nil
+	}
+	days := int(until.Sub(from).Hours() / 24)
+	if days > QuoteExpiringSoonDays {
+		return nil
+	}
 	return &days
 }
 

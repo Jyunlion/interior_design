@@ -13,12 +13,14 @@ import (
 )
 
 type CrewAssignmentInput struct {
-	Trade     string `json:"trade"`
-	CrewName  string `json:"crewName"`
-	CrewPhone string `json:"crewPhone"`
-	StartsOn  string `json:"startsOn"`
-	EndsOn    string `json:"endsOn"`
-	Note      string `json:"note"`
+	Trade      string `json:"trade"`
+	CrewName   string `json:"crewName"`
+	CrewPhone  string `json:"crewPhone"`
+	StartsOn   string `json:"startsOn"`
+	EndsOn     string `json:"endsOn"`
+	Note       string `json:"note"`
+	AgreedPay  *int64 `json:"agreedPay"`
+	SundayWork bool   `json:"sundayWork"`
 }
 
 type CrewAssignment struct {
@@ -35,6 +37,8 @@ type CrewAssignment struct {
 	Unfinished  []CrewUnfinishedItem   `json:"unfinished"`
 	PhotoIDs    []int64                `json:"photoIds"`
 	Reschedule  *CrewRescheduleRequest `json:"reschedule"`
+	ClaimedPay  int64                  `json:"claimedPay"`
+	PayAck      *CrewPayAck            `json:"payAck"`
 	CrewAssignmentInput
 }
 
@@ -44,7 +48,8 @@ const (
 )
 
 const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note, a.done_unfinished,
-	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason`
+	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.sunday_work,
+	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned')`
 
 const maxScheduleRangeDays = 62
 
@@ -55,6 +60,12 @@ func (input CrewAssignmentInput) normalized() (CrewAssignmentInput, error) {
 	input.Note = strings.TrimSpace(input.Note)
 	if input.Trade == "" {
 		return input, fmt.Errorf("%w: trade is required", ErrInvalid)
+	}
+	if input.AgreedPay != nil && *input.AgreedPay == 0 {
+		input.AgreedPay = nil
+	}
+	if input.AgreedPay != nil && (*input.AgreedPay < 0 || *input.AgreedPay > MaxCrewClaimAmount) {
+		return input, fmt.Errorf("%w: agreed pay must be between 1 and %d", ErrInvalid, MaxCrewClaimAmount)
 	}
 	starts, err := time.Parse(time.DateOnly, input.StartsOn)
 	if err != nil {
@@ -75,9 +86,14 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var confirmedAt, doneAt, rescheduleAt sql.NullString
 	var reschedule CrewRescheduleRequest
 	var unfinished string
+	var agreedPay, payAckedAmount sql.NullInt64
+	var payAckedAt sql.NullString
+	var payAckedBy string
 	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
-		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason)
+		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &a.SundayWork, &a.ClaimedPay)
+	a.AgreedPay = nullableID(agreedPay)
+	a.PayAck = crewPayAck(payAckedAt, payAckedBy, payAckedAmount)
 	if err == nil {
 		a.Unfinished, err = decodeUnfinished(unfinished)
 	}
@@ -169,9 +185,9 @@ func (s *Store) CreateCrewAssignment(ctx context.Context, caseID int64, input Cr
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO crew_assignments (case_id, trade, crew_name, crew_phone, starts_on, ends_on, note, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, now).Scan(&id)
+			`INSERT INTO crew_assignments (case_id, trade, crew_name, crew_phone, starts_on, ends_on, note, agreed_pay, sunday_work, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.SundayWork, now).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert crew assignment: %w", err)
 		}
@@ -189,15 +205,37 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 		return CrewAssignment{}, err
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?,
+		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, agreed_pay = ?, sunday_work = ?,
 		 confirmed_at = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_at END,
 		 confirmed_by = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_by ELSE '' END,
 		 reschedule_requested_at = CASE WHEN starts_on = ? AND ends_on = ? THEN reschedule_requested_at END
 		 WHERE id = ?`,
-		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note,
+		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.SundayWork,
 		input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, id)
 	if err != nil {
 		return CrewAssignment{}, fmt.Errorf("update crew assignment: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return CrewAssignment{}, ErrNotFound
+	}
+	return s.GetCrewAssignment(ctx, id)
+}
+
+type CrewAgreedPayInput struct {
+	AgreedPay *int64 `json:"agreedPay"`
+}
+
+func (s *Store) SetCrewAgreedPay(ctx context.Context, id int64, input CrewAgreedPayInput) (CrewAssignment, error) {
+	pay := input.AgreedPay
+	if pay != nil && *pay == 0 {
+		pay = nil
+	}
+	if pay != nil && (*pay < 0 || *pay > MaxCrewClaimAmount) {
+		return CrewAssignment{}, fmt.Errorf("%w: agreed pay must be between 1 and %d", ErrInvalid, MaxCrewClaimAmount)
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = ? WHERE id = ?`, pay, id)
+	if err != nil {
+		return CrewAssignment{}, fmt.Errorf("set crew agreed pay: %w", err)
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
 		return CrewAssignment{}, ErrNotFound
@@ -274,7 +312,7 @@ func (s *Store) SaveCrewPhoto(ctx context.Context, assignment CrewAssignment, co
 	if count >= MaxCrewPhotos {
 		return Photo{}, fmt.Errorf("%w: too many crew photos", ErrWrongState)
 	}
-	photo, err := s.savePhoto(ctx, assignment.CaseID, contentType, data, photoOrigin{})
+	photo, err := s.savePhoto(ctx, assignment.CaseID, contentType, data, photoOrigin{link: true})
 	if err != nil {
 		return Photo{}, err
 	}

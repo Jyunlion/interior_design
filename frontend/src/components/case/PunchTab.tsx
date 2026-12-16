@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
-import type { Case, PunchDispatch, PunchItem, PunchItemInput } from '../../api/types.ts'
+import type { Case, CaseClientTodo, PunchDispatch, PunchItem, PunchItemInput } from '../../api/types.ts'
 import { acceptanceMessage } from '../../lib/clientMessages.ts'
+import { acceptanceReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { awaitingConfirmation, openItemsByTrade, punchMessage, type TradeGroup } from '../../lib/punch.ts'
+import { shareUrl } from '../../lib/share.ts'
+import { useLatestRequest } from '../../lib/useLatestRequest.ts'
+import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -20,16 +24,26 @@ function PunchTab({ caseData, onChanged }: Props) {
   const [linkToken, setLinkToken] = useState('')
   const [dispatched, setDispatched] = useState<{ group: TradeGroup; dispatch: PunchDispatch } | null>(null)
   const [error, setError] = useState('')
+  const [acceptanceTodo, setAcceptanceTodo] = useState<CaseClientTodo | null>(null)
+
+  const startRequest = useLatestRequest()
 
   const load = useCallback(() => {
+    const isLatest = startRequest()
     api
       .listPunchItems(caseData.id)
       .then((result) => {
-        setItems(result)
-        setLoaded(true)
+        if (isLatest()) {
+          setItems(result)
+          setLoaded(true)
+        }
       })
-      .catch((failure) => setError(errorMessage(failure)))
-  }, [caseData.id])
+      .catch((failure) => isLatest() && setError(errorMessage(failure)))
+    api
+      .clientTodos(caseData.id)
+      .then((todos) => isLatest() && setAcceptanceTodo(todos.find((todo) => todo.kind === 'acceptance') ?? null))
+      .catch(() => isLatest() && setAcceptanceTodo(null))
+  }, [caseData.id, startRequest])
 
   useEffect(load, [load])
 
@@ -51,6 +65,17 @@ function PunchTab({ caseData, onChanged }: Props) {
   async function handleLink() {
     try {
       setLinkToken((await api.acceptanceLink(caseData.id)).token)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function recordReminder() {
+    try {
+      const reminder = await api.recordAcceptanceReminder(caseData.id)
+      setAcceptanceTodo((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt ?? undefined, remindCount: reminder.remindCount })
+      setError('')
+      onChanged()
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -89,6 +114,16 @@ function PunchTab({ caseData, onChanged }: Props) {
             把驗收連結傳給業主，業主可以看到每一項的改善狀況，全部改好後在連結上簽認驗收。
           </p>
         )
+      )}
+      {!caseData.acceptedAt && acceptanceTodo?.token && waitedTooLong(acceptanceTodo.waitingDays) && (
+        <ClientWaitReminder
+          label="驗收簽名提醒"
+          waiting={`${acceptanceTodo.fixedCount ? '缺失都改善完' : '驗收連結傳出'} ${acceptanceTodo.waitingDays} 天，業主還沒簽認驗收`}
+          message={acceptanceReminderMessage(caseData, acceptanceTodo.fixedCount ?? 0, shareUrl(acceptanceTodo.token))}
+          lastRemindedAt={acceptanceTodo.lastRemindedAt}
+          remindCount={acceptanceTodo.remindCount}
+          onRemind={() => void recordReminder()}
+        />
       )}
       {!caseData.acceptedAt && !linkToken && (
         <button type="button" className="button button--secondary button--small" onClick={handleLink}>

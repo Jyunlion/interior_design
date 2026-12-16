@@ -1,34 +1,62 @@
-import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
-import AdjustmentList from '../AdjustmentList.tsx'
+import type { PaymentMilestone, ShareInstallments, ShareView, Studio } from '../../api/types.ts'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import BankAccount from '../BankAccount.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import InstallmentSchedule from './InstallmentSchedule.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import TransferReport from './TransferReport.tsx'
 import { formatDate, formatMoney } from '../../lib/format.ts'
-import { dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal } from '../../lib/payments.ts'
+import { installmentSummary } from '../../lib/moneyLineState.ts'
+import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
 
-type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void }
+const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
 
-function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentViewProps) {
+function bankHint(canReport: boolean, payment: PaymentMilestone, reported: boolean): string | undefined {
+  if (!canReport || !payment.requestedAt) {
+    return undefined
+  }
+  return reported || payment.dismissedReport ? '' : reportButtonHint
+}
+
+function ChangeOrderNotes({ payment }: { payment: PaymentMilestone }) {
+  const notes = changeOrderNotes(changeOrderDeltas(payment.adjustments))
+  if (notes.length === 0) {
+    return null
+  }
+  return (
+    <ul className="adjustments" aria-label="本期含的變更單">
+      {notes.map((note) => (
+        <li key={note}>{note}</li>
+      ))}
+    </ul>
+  )
+}
+
+type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void; installments?: ShareInstallments }
+
+function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments }: PaymentViewProps) {
   const reportedAmount = reportedTransferTotal(payment)
   const reported = reportedAmount > 0
   const shortfall = paymentShortfall(payment)
   const dueText = reported ? remainingDueText(payment, Math.max(shortfall - reportedAmount, 0)) : paymentDueText(payment, payment.dismissedReport ? '重新回報' : undefined)
   const partlyPaid = payment.status !== 'paid' && payment.paidAmount > 0
-  const badge = partlyPaid ? 'partial' : payment.status === 'overdue' ? 'requested' : payment.status
+  const fullyReported = reported && payment.status !== 'paid' && shortfall - reportedAmount <= 0
+  const badge = fullyReported ? 'received' : partlyPaid ? 'partial' : payment.status === 'overdue' ? 'requested' : payment.status
+  const badgeLabels: Record<string, string> = { received: transferReportedLabel, requested: '待付款' }
+  const canReport = Boolean(token && onUpdated)
   return (
     <section className="stack">
       <div className="card stack">
         <div className="row">
           <strong>{payment.name}</strong>
-          <StatusBadge status={badge} label={badge === 'requested' ? '待付款' : undefined} />
+          <StatusBadge status={badge} label={badgeLabels[badge]} />
         </div>
         <p className="share-page__amount">
           <Money amount={payment.amount} />
         </p>
-        <AdjustmentList adjustments={payment.adjustments} />
+        {installments && <p className="installments__summary">{installmentSummary(installments)}</p>}
+        <ChangeOrderNotes payment={payment} />
         {payment.advanceItems && payment.advanceItems.length > 0 && (
           <>
             <p className="muted">以下是設計師幫您代墊的款項：</p>
@@ -51,8 +79,9 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated }: PaymentVie
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
       </div>
       {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
-      {payment.status !== 'paid' && <BankAccount studio={studio} />}
+      {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}
       {token && onUpdated && <TransferReport token={token} payment={payment} onUpdated={onUpdated} />}
+      {installments && <InstallmentSchedule plan={installments} showSummary={false} />}
     </section>
   )
 }

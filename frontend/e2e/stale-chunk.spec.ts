@@ -1,0 +1,56 @@
+import { expect, test } from './fixtures.ts'
+import { designerPassword } from './designer.ts'
+import { seedSentQuote, uniqueSuffix } from './journey.ts'
+
+test('a page chunk removed by a new deploy answers 404, reloads the app once and the page opens', async ({ page }) => {
+  const loggedIn = await page.request.post('/api/auth/login', { data: { password: designerPassword } })
+  expect(loggedIn.status()).toBe(200)
+  let staleServed = 0
+  await page.route('**/assets/CatalogPage-*.js', async (route) => {
+    if (staleServed > 0) {
+      await route.continue()
+      return
+    }
+    staleServed += 1
+    await route.continue({ url: new URL('/assets/CatalogPage-removed.js', route.request().url()).href })
+  })
+  let loads = 0
+  page.on('load', () => {
+    loads += 1
+  })
+
+  await page.goto('/catalog')
+  await expect(page.getByRole('heading', { name: '項目庫', level: 1 })).toBeVisible()
+  expect(staleServed).toBe(1)
+  expect(loads).toBe(2)
+})
+
+test('a share link whose share page chunk is gone after a deploy reloads once and the quote opens', async ({ page, browser }) => {
+  const loggedIn = await page.request.post('/api/auth/login', { data: { password: designerPassword } })
+  expect(loggedIn.status()).toBe(200)
+  const { shareToken } = await seedSentQuote(page, `舊版分享頁 ${uniqueSuffix()}`, [{ trade: '木作', name: '系統櫃', unit: '尺', quantity: 8, unitPrice: 6500 }])
+  const client = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const clientPage = await client.newPage()
+  let documentRequests = 0
+  clientPage.on('request', (request) => {
+    if (request.isNavigationRequest()) {
+      documentRequests += 1
+    }
+  })
+  await clientPage.route('**/assets/SharePage-*.js', async (route) => {
+    if (documentRequests > 1) {
+      await route.continue()
+      return
+    }
+    await route.continue({ url: new URL('/assets/SharePage-removed.js', route.request().url()).href })
+  })
+  let loads = 0
+  clientPage.on('load', () => {
+    loads += 1
+  })
+
+  await clientPage.goto(`/s/${shareToken}`)
+  await expect(clientPage.getByText('系統櫃').first()).toBeVisible()
+  expect(loads).toBe(2)
+  await client.close()
+})

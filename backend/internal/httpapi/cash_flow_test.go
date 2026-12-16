@@ -70,7 +70,7 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 
 	late := tc.caseWithConfirmedQuote(80000)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", late), map[string]any{"name": "延遲案", "startOn": "2026-11-01", "finishOn": "2026-11-20"}, http.StatusOK, nil)
-	tc.setMilestones(late, 80000)
+	tc.setMilestones(late, 40000, 40000)
 
 	archived := tc.caseWithConfirmedQuote(90000)
 	archivedMs := tc.setMilestones(archived, 90000)
@@ -91,12 +91,12 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 	if len(flow.Weeks) != 9 || flow.Weeks[0].Start != "2026-12-07" || flow.Weeks[0].End != "2026-12-13" || flow.Weeks[8].Start != "2027-02-01" {
 		t.Fatalf("weeks = %+v, want 9 Monday-Sunday weeks from 2026-12-07", flow.Weeks)
 	}
-	want := store.CashFlowTotals{ConfirmedIn: 700000, EstimatedIn: 380000, ConfirmedOut: 50000, EstimatedOut: 90000}
+	want := store.CashFlowTotals{ConfirmedIn: 700000, EstimatedIn: 980000, ConfirmedOut: 50000, EstimatedOut: 90000}
 	if flow.CashFlowTotals != want {
 		t.Errorf("totals = %+v, want %+v", flow.CashFlowTotals, want)
 	}
-	if flow.UnscheduledCount != 2 || flow.UnscheduledAmount != 600000 {
-		t.Errorf("unscheduled = %d / %d, want the two pending milestones of cases without dates", flow.UnscheduledCount, flow.UnscheduledAmount)
+	if flow.UnscheduledCount != 0 || flow.UnscheduledAmount != 0 {
+		t.Errorf("unscheduled = %d / %d, want first milestones of signed cases forecast as ready", flow.UnscheduledCount, flow.UnscheduledAmount)
 	}
 	if flow.UncostedCrews != 1 {
 		t.Errorf("uncosted crews = %d, want the carpentry crew only", flow.UncostedCrews)
@@ -108,7 +108,7 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 	}
 	for _, w := range []cashFlowWeekWant{
 		{"2026-12-07", store.CashFlowTotals{ConfirmedIn: 600000, ConfirmedOut: 50000}},
-		{"2026-12-14", store.CashFlowTotals{EstimatedIn: 80000, EstimatedOut: 30000}},
+		{"2026-12-14", store.CashFlowTotals{EstimatedIn: 680000, EstimatedOut: 30000}},
 		{"2026-12-21", store.CashFlowTotals{}},
 		{"2026-12-28", store.CashFlowTotals{ConfirmedIn: 100000}},
 		{"2027-01-04", store.CashFlowTotals{EstimatedOut: 60000}},
@@ -133,11 +133,17 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 		t.Errorf("requested milestone = %+v, want due seven days after the request", first[2])
 	}
 	crew := weeks["2026-12-14"].Items
-	if len(crew) != 2 || crew[1].Kind != store.CashFlowCrew || !crew[1].Estimated || crew[1].On != "2026-12-16" || crew[1].Label != "水電・阿明" {
-		t.Errorf("crew payout = %+v, want the plumbing share at the end of the job", crew)
+	if len(crew) != 5 {
+		t.Fatalf("second week items = %+v", crew)
 	}
-	if crew[0].Kind != store.CashFlowMilestone || crew[0].OriginalOn != "2026-11-01" || crew[0].On != "2026-12-16" {
-		t.Errorf("late milestone = %+v, want it requested today and paid a week later", crew[0])
+	if crew[0].Kind != store.CashFlowReady || crew[0].OriginalOn != "2026-11-30" || crew[0].On != "2026-12-16" || crew[0].Label != "第 1 期" {
+		t.Errorf("signed first milestone = %+v, want it ready from the quote confirmation and paid a week later", crew[0])
+	}
+	if crew[1].Kind != store.CashFlowMilestone || crew[1].OriginalOn != "2026-11-20" || crew[1].On != "2026-12-16" {
+		t.Errorf("late milestone = %+v, want it requested today and paid a week later", crew[1])
+	}
+	if crewItem := crew[4]; crewItem.Kind != store.CashFlowCrew || !crewItem.Estimated || crewItem.On != "2026-12-16" || crewItem.Label != "水電・阿明" {
+		t.Errorf("crew payout = %+v, want the plumbing share at the end of the job", crew)
 	}
 	last := weeks["2027-02-01"].Items
 	if len(last) != 1 || last[0].OriginalOn != "2027-01-30" || last[0].On != "2027-02-06" || last[0].Label != "完工" {

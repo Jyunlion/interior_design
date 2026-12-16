@@ -24,6 +24,8 @@ type AreaCheckItem struct {
 func (quote Quote) ForClient() Quote {
 	quote.Items = WithoutCosts(quote.Items)
 	quote.AreaCheck = nil
+	quote.LastRemindedAt = nil
+	quote.RemindCount = 0
 	return quote
 }
 

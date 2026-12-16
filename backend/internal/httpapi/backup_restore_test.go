@@ -93,11 +93,19 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, "/api/site-log-phrases", map[string]any{"trade": "木作", "phrase": "門片安裝完成"}, http.StatusCreated, nil)
 	var contact store.CrewContact
 	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "阿明", Phone: "0911000111", Trades: []string{"水電"}, Aliases: []string{"水電阿明"}}, http.StatusCreated, &contact)
+	tc.do(http.MethodPost, "/api/crew-name-dismissals", store.CrewNameDismissalInput{Name: "大同建材"}, http.StatusNoContent, nil)
 	var statementLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/statement-link", contact.ID), nil, http.StatusOK, &statementLink)
 	tc.anonymous().do(http.MethodGet, "/api/share/"+statementLink.Token, nil, http.StatusOK, nil)
+	var scheduleLink shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/schedule-link", contact.ID), nil, http.StatusOK, &scheduleLink)
+	tc.anonymous().do(http.MethodGet, "/api/share/"+scheduleLink.Token, nil, http.StatusOK, nil)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+statementLink.Token+"/statement-reply", store.CrewStatementReplyInput{Status: store.CrewStatementQuestion, Note: "尾款金額不對", Name: "阿明"}, http.StatusCreated, nil)
 	tc.calendarFeedToken(http.MethodPost)
+	intake := tc.newIntake("王小姐", "朋友介紹")
+	var intakePhoto map[string]int64
+	tc.anonymous().uploadPhotoTo("/api/share/"+intake.Token+"/intake-photos", http.StatusCreated, &intakePhoto)
+	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(intakePhoto["id"]), http.StatusOK, nil)
 
 	client := tc.anonymous()
 	caseID := tc.newCase("林宅")
@@ -112,7 +120,8 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.approvedChangeOrder(caseID, "加做書櫃", 1000, 12000)
 	wrong := tc.recordPayment(milestones[0].ID, 3000, "2026-12-01", "R-000")
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payment-records/%d/delete", wrong.Payments[0].ID), store.PaymentRecordDeleteInput{Reason: "金額打錯"}, http.StatusOK, nil)
-	tc.recordPayment(milestones[0].ID, 30000, "2026-12-01", "R-001")
+	paid := tc.recordPayment(milestones[0].ID, 30000, "2026-12-01", "R-001")
+	tc.setInvoiceNotNeeded(paid.Payments[0], true)
 	second := tc.requestPayment(milestones[1].ID)
 	transferPath := "/api/share/" + second.ShareToken + "/transfer"
 	var transferView shareView
@@ -122,6 +131,7 @@ func seedEveryBackupTable(tc *testClient) {
 	screenshot := transferInput(5000, tc.clock.In(domain.Taipei).Format(time.DateOnly), "")
 	screenshot.PhotoIDs = []int64{uploadedPhotoID(client, "/api/share/"+second.ShareToken+"/transfer-photos")}
 	client.do(http.MethodPost, transferPath, screenshot, http.StatusCreated, nil)
+	tc.remindPayment(second.ID, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 30000}, http.StatusCreated, nil)
 
 	var crewView shareView
@@ -130,11 +140,37 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/done", map[string]any{"name": "阿明", "unfinishedItemKeys": []string{items[1].Key}}, http.StatusOK, &crewView)
 	*tc.clock = tc.clock.Add(time.Hour)
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/leftover-done", map[string]any{"name": "阿明", "itemKeys": []string{crewView.Crew.Unfinished[0].Key}}, http.StatusOK, nil)
+	materialPhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-request-photos")
+	var requestView shareView
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-requests", store.CrewRequestInput{Name: "阿明", Item: "PVC 管", Quantity: "20 支", PhotoIDs: []int64{materialPhoto}}, http.StatusCreated, &requestView)
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-requests", store.CrewRequestInput{Name: "阿明", Item: "需要先清場"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", requestView.Crew.Requests[0].ID), store.CrewRequestHandleInput{Reply: "明天早上送到"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/line-sent", requestView.Crew.Requests[0].ID), nil, http.StatusOK, nil)
+	claimPhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-claim-photos")
+	var claimView shareView
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-claims", store.CrewClaimInput{Name: "阿明", Amount: 36000, Description: "配管第一期", PhotoIDs: []int64{claimPhoto}}, http.StatusCreated, &claimView)
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-claims", store.CrewClaimInput{Name: "阿明", Amount: 800, Description: "材料代墊"}, http.StatusCreated, &claimView)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-claims/%d/record", claimView.Crew.Claims[1].ID), store.CrewClaimRecordInput{Amount: 35000, SpentOn: "2026-12-01"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-claims/%d/return", claimView.Crew.Claims[0].ID), store.CrewClaimReturnInput{Reason: "已含在第一期"}, http.StatusOK, nil)
+	returnedClaimID := claimView.Crew.Claims[0].ID
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-claims", store.CrewClaimInput{Name: "阿明", Amount: 600, Description: "材料代墊（扣掉後）", ResubmittedFrom: &returnedClaimID}, http.StatusCreated, nil)
 
 	photo := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "水電配管完成", PhotoIDs: []int64{photo.ID}}, http.StatusCreated, nil)
 	tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true})
+	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
+	var schedule []store.CrewAssignment
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", caseID), nil, http.StatusOK, &schedule)
+	agreed := schedule[0].CrewAssignmentInput
+	agreed.AgreedPay = canaryAmount("65000")
+	agreed.SundayWork = true
+	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d", schedule[0].ID), agreed, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/pay-ack", store.CrewPayAckInput{Name: "阿明", Amount: 65000}, http.StatusOK, nil)
+	tc.addDeposit(caseID, map[string]any{"payee": "管委會", "amount": 30000, "paidOn": "2026-11-20", "expectedRefundOn": "2027-03-31", "note": "裝修保證金"})
+	withheld := tc.addDeposit(caseID, map[string]any{"payee": "房東", "amount": 20000, "paidOn": "2026-11-20", "note": "房東押金"})
+	tc.do(http.MethodPost, fmt.Sprintf("/api/deposits/%d/refund", withheld.ID), map[string]any{"refundedOn": "2026-11-30", "refundedAmount": 18000}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/deposits/%d/expense", withheld.ID), store.ExpenseInput{SpentOn: "2026-11-30", Payee: "房東", Trade: "其他", Amount: 2000, Note: "押金被扣（房東押金）", Paid: true, PaidOn: "2026-11-30"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
 	var punch store.PunchItem
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, &punch)
@@ -146,20 +182,35 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/punch-items/%d/fix", punchDispatch.Token, tile.ID), store.PunchFixInput{Name: "阿泥", Note: "重新貼好", PhotoIDs: []int64{fixPhoto["id"]}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", tile.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "確認磁磚色號", DueOn: "2026-12-20"}, http.StatusCreated, nil)
+	var appointment store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "14:00", Title: "選材", Place: "建材行"}, http.StatusCreated, &appointment)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), map[string]any{"heldOn": "2026-12-01", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/warranty-items", caseID), map[string]any{"items": []map[string]any{{"trade": "浴室防水", "months": 60, "note": ""}}}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{{"name": "主臥", "lengthCm": 420, "widthCm": 360, "heightCm": 280, "note": "含衣櫃"}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-imports", caseID), map[string]string{"text": crewExport}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-days/2026-11-30/digest", caseID), nil, http.StatusOK, nil)
 
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/requests", map[string]any{"location": "客浴", "description": "想加暖風機", "name": "王太太"}, http.StatusCreated, nil)
+	var clientTodo store.Todo
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "請挑選浴室磁磚花色", ForClient: true}, http.StatusCreated, &clientTodo)
+	tilePhoto := uploadedPhotoID(client, "/api/share/"+progress.Token+"/photos")
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/todos/%d/done", progress.Token, clientTodo.ID), store.ClientTodoDoneInput{Name: "王太太", Reply: "選 B 款", PhotoIDs: []int64{tilePhoto}}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/todos/%d/ack", clientTodo.ID), store.TodoAckInput{Note: "B 款下週叫貨"}, http.StatusOK, nil)
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", progress.Token, appointment.ID),
+		store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-21", StartsAt: "10:00", Message: "週日比較方便"}, http.StatusOK, nil)
 	var acceptance shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", caseID), nil, http.StatusOK, &acceptance)
 	signature, _ := signaturePNG(tc.t)
 	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "業主", "signature": signature}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/repairs", map[string]any{"location": "主臥浴室", "description": "天花板漏水", "name": "王先生"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, nil)
+	var pendingSettlement store.SettlementRecord
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &pendingSettlement)
+	tc.remindSettlement(pendingSettlement.ID, http.StatusOK)
+	_, _, settlementToken := tc.confirmedSettlementWithRequests()
+	client.do(http.MethodPost, "/api/share/"+settlementToken+"/confirm", map[string]string{"name": "王小明"}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+settlementToken+"/transfer", transferInput(180000, tc.clock.In(domain.Taipei).Format(time.DateOnly), ""), http.StatusCreated, nil)
 
 	areaSource := tc.confirmedQuoteVersion(tc.caseWithArea("舊案 30 坪", 30), item("木作", "平釘天花板", "坪", 30000, 3800))
 	if copied := tc.copiedQuote(tc.caseWithArea("新案 20 坪", 20), areaSource.ID); copied.AreaCheck == nil {
@@ -167,6 +218,8 @@ func seedEveryBackupTable(tc *testClient) {
 	}
 
 	archived := tc.caseWithConfirmedQuote(50000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", archived), nil, http.StatusOK, nil)
+	tc.remindAcceptance(archived, http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
 }
 
@@ -187,8 +240,50 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if len(empty) > 0 {
 		t.Fatalf("seed data must cover every backed-up table; empty: %v", empty)
 	}
+	if !anyRowHas(t, tables["case_appointments"], "reply_at") {
+		t.Fatal("seed data must include a client reply to an appointment")
+	}
 	if !anyRowHas(t, tables["payment_transfer_reports"], "photo_id") || !anyRowHas(t, tables["photos"], "transfer_milestone_id") {
 		t.Fatal("seed data must include a transfer report with a screenshot")
+	}
+	if !anyRowHas(t, tables["case_deposits"], "expense_id") || !anyRowHas(t, tables["payment_transfer_reports"], "batch_id") {
+		t.Fatal("seed data must include a deposit deduction expense and a settlement transfer batch")
+	}
+	if !anyRowHas(t, tables["crew_claims"], "expense_id") || !anyRowHas(t, tables["photos"], "crew_claim_id") {
+		t.Fatal("seed data must include a crew claim recorded as an expense with its receipt photo")
+	}
+	if !anyRowHas(t, tables["crew_claims"], "resubmitted_from") {
+		t.Fatal("seed data must include a resubmitted crew claim")
+	}
+	if !anyRowHas(t, tables["crew_assignments"], "agreed_pay") || !anyRowHas(t, tables["case_expenses"], "expected_pay_on") {
+		t.Fatal("seed data must include a crew agreed pay and an unpaid expense with an expected pay date")
+	}
+	if !anyRowIsTrue(t, tables["crew_assignments"], "sunday_work") {
+		t.Fatal("seed data must include a crew schedule that works on Sundays")
+	}
+	if !anyRowHas(t, tables["crew_assignments"], "pay_acked_at") || !anyRowHas(t, tables["crew_assignments"], "pay_acked_amount") {
+		t.Fatal("seed data must include a crew pay acknowledgment")
+	}
+	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
+		t.Fatal("seed data must include a crew request reply sent on LINE")
+	}
+	if !anyRowIsTrue(t, tables["case_todos"], "for_client") || !anyRowContains(t, tables["case_todos"], "client_reply", "選 B 款") {
+		t.Fatal("seed data must include a client-assigned todo the client finished with a reply")
+	}
+	if !anyRowHas(t, tables["case_todos"], "designer_ack_at") || !anyRowContains(t, tables["case_todos"], "designer_ack_note", "B 款下週叫貨") {
+		t.Fatal("seed data must include a client-finished todo the designer acknowledged with a note")
+	}
+	if !anyRowHas(t, tables["photos"], "client_todo_id") {
+		t.Fatal("seed data must include a photo the client attached to a finished todo")
+	}
+	if !anyRowIsTrue(t, tables["milestone_payments"], "invoice_not_needed") {
+		t.Fatal("seed data must include a payment marked as needing no invoice")
+	}
+	if !anyRowHas(t, tables["payment_milestones"], "last_reminded_at") {
+		t.Fatal("seed data must include a payment reminder")
+	}
+	if !anyRowHas(t, tables["settlements"], "last_reminded_at") || !anyRowHas(t, tables["cases"], "acceptance_reminded_at") {
+		t.Fatal("seed data must include a settlement reminder and an acceptance reminder")
 	}
 	for _, excluded := range store.BackupExcludedTables() {
 		if _, ok := tables[excluded]; ok {
@@ -244,6 +339,34 @@ func anyRowHas(t *testing.T, rows json.RawMessage, column string) bool {
 	}
 	for _, row := range decoded {
 		if row[column] != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func anyRowIsTrue(t *testing.T, rows json.RawMessage, column string) bool {
+	t.Helper()
+	var decoded []map[string]any
+	if err := json.Unmarshal(rows, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range decoded {
+		if row[column] == true {
+			return true
+		}
+	}
+	return false
+}
+
+func anyRowContains(t *testing.T, rows json.RawMessage, column, value string) bool {
+	t.Helper()
+	var decoded []map[string]any
+	if err := json.Unmarshal(rows, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range decoded {
+		if row[column] == value {
 			return true
 		}
 	}

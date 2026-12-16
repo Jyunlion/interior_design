@@ -13,7 +13,12 @@ import (
 const (
 	LedgerIncome  = "income"
 	LedgerExpense = "expense"
+
+	LedgerDepositPaid   = "deposit_paid"
+	LedgerDepositRefund = "deposit_refund"
 )
+
+var ledgerKindOrder = map[string]int{LedgerIncome: 0, LedgerExpense: 1, LedgerDepositPaid: 2, LedgerDepositRefund: 3}
 
 type LedgerEntry struct {
 	Date         string `json:"date"`
@@ -28,9 +33,12 @@ type LedgerEntry struct {
 	Note         string `json:"note"`
 	ReceiptNo    string `json:"receiptNo"`
 	Advance      bool   `json:"advance"`
+	Withheld     int64  `json:"withheld"`
 
 	Method       PaymentMethod `json:"method"`
 	AccountLast5 string        `json:"accountLast5"`
+
+	InvoiceNotNeeded bool `json:"invoiceNotNeeded"`
 }
 
 func ParseLedgerMonth(month string) (time.Time, error) {
@@ -52,18 +60,23 @@ func (s *Store) Ledger(ctx context.Context, monthStart time.Time) ([]LedgerEntry
 		return nil, err
 	}
 	entries = append(entries, expenses...)
+	deposits, err := s.ledgerDeposits(ctx, monthStart, monthEnd)
+	if err != nil {
+		return nil, err
+	}
+	entries = append(entries, deposits...)
 	sort.SliceStable(entries, func(i, j int) bool {
 		if entries[i].Date != entries[j].Date {
 			return entries[i].Date < entries[j].Date
 		}
-		return entries[i].Kind == LedgerIncome && entries[j].Kind == LedgerExpense
+		return ledgerKindOrder[entries[i].Kind] < ledgerKindOrder[entries[j].Kind]
 	})
 	return entries, nil
 }
 
 func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT p.paid_at, c.name, c.client_name, m.name, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5
+		`SELECT p.paid_at, c.name, c.client_name, m.name, p.amount, p.receipt_no, m.kind = 'advance', p.method, p.account_last5, p.invoice_not_needed
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at, p.id`, formatTime(from), formatTime(to))
@@ -75,7 +88,7 @@ func (s *Store) ledgerIncome(ctx context.Context, from, to time.Time) ([]LedgerE
 	for rows.Next() {
 		entry := LedgerEntry{Kind: LedgerIncome, Paid: true}
 		var paidAt sql.NullString
-		if err := rows.Scan(&paidAt, &entry.CaseName, &entry.Counterparty, &entry.Item, &entry.Amount, &entry.ReceiptNo, &entry.Advance, &entry.Method, &entry.AccountLast5); err != nil {
+		if err := rows.Scan(&paidAt, &entry.CaseName, &entry.Counterparty, &entry.Item, &entry.Amount, &entry.ReceiptNo, &entry.Advance, &entry.Method, &entry.AccountLast5, &entry.InvoiceNotNeeded); err != nil {
 			return nil, fmt.Errorf("scan ledger income: %w", err)
 		}
 		if paid := parseTime(paidAt); paid != nil {
@@ -112,6 +125,23 @@ func (s *Store) ledgerExpenses(ctx context.Context, from, to time.Time) ([]Ledge
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate ledger expenses: %w", err)
+	}
+	return entries, nil
+}
+
+func (s *Store) ledgerDeposits(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
+	moves, err := s.listDepositMoves(ctx, from.Format(time.DateOnly), to.Format(time.DateOnly))
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]LedgerEntry, 0, len(moves))
+	for _, m := range moves {
+		entry := LedgerEntry{Date: m.On, Kind: LedgerDepositPaid, CaseName: m.CaseName, Counterparty: m.Payee, Item: "押金", Amount: m.Amount, Paid: true, PaidOn: m.On, Note: m.Note}
+		if m.Refund {
+			entry.Kind = LedgerDepositRefund
+			entry.Withheld = m.Withheld
+		}
+		entries = append(entries, entry)
 	}
 	return entries, nil
 }

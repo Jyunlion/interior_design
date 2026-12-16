@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewContactDetail, CrewContactInput } from '../api/types.ts'
+import type { CrewClaim, CrewContactDetail, CrewContactInput } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
+import { CrewClaimActions } from '../components/case/CaseCrewClaims.tsx'
+import CrewClaimsBatchRecord from '../components/CrewClaimsBatchRecord.tsx'
 import CopyLineId from '../components/CopyLineId.tsx'
 import CrewAliasSuggestions from '../components/CrewAliasSuggestions.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
+import CrewScheduleLink from '../components/CrewScheduleLink.tsx'
 import CrewStatementLink from '../components/CrewStatementLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
+import StatusBadge from '../components/StatusBadge.tsx'
+import { contactLastPayLine } from '../lib/crewPay.ts'
+import { claimStatusBadge, claimStatusLabel, pendingClaimCount } from '../lib/crewClaims.ts'
 import { assignmentState, contactNames, pastDayRange, telHref } from '../lib/crews.ts'
-import { todayInTaipei } from '../lib/format.ts'
+import { formatDate, todayInTaipei } from '../lib/format.ts'
 
 const stateLabels = {
   done: { text: '已完工', badge: 'badge--confirmed' },
@@ -25,6 +31,7 @@ function CrewContactPage() {
   const id = Number(crewId)
   const navigate = useNavigate()
   const [detail, setDetail] = useState<CrewContactDetail | null>(null)
+  const [resolved, setResolved] = useState<ReadonlyMap<number, CrewClaim['status']>>(new Map())
   const [editing, setEditing] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [error, setError] = useState('')
@@ -33,7 +40,10 @@ function CrewContactPage() {
   const load = useCallback(() => {
     api
       .getCrewContact(id)
-      .then(setDetail)
+      .then((loaded) => {
+        setDetail(loaded)
+        setResolved(new Map())
+      })
       .catch((failure) => setError(errorMessage(failure)))
   }, [id])
 
@@ -62,13 +72,16 @@ function CrewContactPage() {
   }
 
   const contact = detail?.contact
+  const claims = (detail?.claims ?? []).map((claim) => ({ ...claim, status: resolved.get(claim.id) ?? claim.status }))
+  const waiting = pendingClaimCount(claims)
+  const markResolved = (claim: CrewClaim) => setResolved((current) => new Map(current).set(claim.id, claim.status))
 
   return (
     <main className="page page--with-bar">
       <PageHeader title={contact?.name ?? '師傅'} backTo="/crews" />
       <ErrorText message={error} />
       {contact && editing && <CrewContactForm initial={contact} submitLabel="儲存" onSubmit={save} onCancel={() => setEditing(false)} />}
-      {contact && !editing && (
+      {contact && detail && !editing && (
         <section className="card stack" aria-label="聯絡資料">
           {contact.trades.length > 0 && (
             <p className="chip-row">
@@ -78,6 +91,15 @@ function CrewContactPage() {
                 </span>
               ))}
             </p>
+          )}
+          {detail.lastPays.length > 0 && (
+            <ul className="crew-last-pays" aria-label="上次議定工錢">
+              {detail.lastPays.map((last) => (
+                <li key={last.trade}>
+                  <span className="badge">{last.trade}</span> {contactLastPayLine(last)}
+                </li>
+              ))}
+            </ul>
           )}
           {contact.aliases.length > 0 && <p className="muted">別名：{contact.aliases.join('、')}</p>}
           <p>{contact.phone || <span className="muted">沒有電話</span>}</p>
@@ -185,7 +207,51 @@ function CrewContactPage() {
           )}
         </section>
       )}
+      {detail && detail.claims.length > 0 && (
+        <section className="stack" aria-label="師傅請款">
+          <h2 className="section-title">
+            師傅請款{' '}
+            <span className="muted">
+              {claims.length} 筆{waiting > 0 && `・${waiting} 筆待核對`}
+            </span>
+          </h2>
+          <p className="hint">師傅從各案進場連結送來的請款，待核對的可以直接記成支出或退回。</p>
+          <CrewClaimsBatchRecord
+            contactId={id}
+            name={detail.contact.name}
+            claims={claims}
+            statementToken={detail.statementToken}
+            onChanged={load}
+          />
+          <ul className="group">
+            {claims.map((claim) => (
+              <li key={claim.id}>
+                <Link className="group__link" to={`/cases/${claim.caseId}`}>
+                  <span className="group__main">
+                    <span className="group__title">{claim.caseName}</span>
+                    <span className="muted">
+                      {[claim.trade, formatDate(claim.createdAt), claim.description].filter(Boolean).join('・')}
+                    </span>
+                    {claim.status === 'returned' && claim.returnReason && <span className="muted">退回原因：{claim.returnReason}</span>}
+                    {claim.resubmitted && <span className="muted">師傅已修改後重送</span>}
+                  </span>
+                  <span className="group__aside">
+                    <Money amount={claim.amount} />
+                    <StatusBadge status={claimStatusBadge(claim.status)} label={claimStatusLabel(claim.status)} />
+                  </span>
+                </Link>
+                {(claim.status === 'pending' || resolved.has(claim.id)) && (
+                  <div className="crew-contact-claim__actions">
+                    <CrewClaimActions claim={claim} onResolved={markResolved} onChanged={load} />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {detail && <CrewAliasSuggestions contactId={id} name={detail.contact.name} suggestions={detail.payeeSuggestions} onChanged={load} />}
+      {detail && <CrewScheduleLink contactId={id} name={detail.contact.name} token={detail.scheduleToken} lastOpenedAt={detail.scheduleLastOpenedAt} onChanged={load} />}
       {detail && <CrewStatementLink contactId={id} name={detail.contact.name} token={detail.statementToken} detail={detail} onChanged={load} />}
       <AppNav />
     </main>

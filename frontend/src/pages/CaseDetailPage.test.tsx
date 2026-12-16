@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CaseDetailPage from './CaseDetailPage.tsx'
+import { settleEffects } from '../test/settle.ts'
 
 const caseData = {
   id: 1,
@@ -69,6 +70,7 @@ describe('CaseDetailPage', () => {
     )
 
     const paymentsTab = await screen.findByRole('tab', { name: '帳務' })
+    await settleEffects()
     expect(scrolled).toHaveLength(0)
 
     fireEvent.click(paymentsTab)
@@ -101,5 +103,191 @@ describe('CaseDetailPage', () => {
     )
     const line = await screen.findByText(/^追加減/)
     expect(line.textContent?.startsWith(text)).toBe(true)
+  })
+
+  it('shows the same stage line the client sees near the top of the case', async () => {
+    const stage = {
+      phase: 'working',
+      current: [{ trade: '水電', startsOn: '2026-12-16', endsOn: '2026-12-18' }],
+      next: [{ trade: '泥作', startsOn: '2026-12-19', endsOn: '2026-12-21' }],
+      percent: 35,
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? { ...caseData, stage } : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByLabelText('工程階段')).toHaveTextContent('目前：水電進行中・下一步：泥作 12/19・約 35%')
+  })
+
+  it('marks the site tab when crews are waiting on requested materials', async () => {
+    const withRequests = { ...caseData, summary: { ...caseData.summary, openCrewRequests: 2 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? withRequests : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const siteTab = await screen.findByRole('tab', { name: /工地/ })
+    expect(siteTab).toContainElement(screen.getByLabelText('師傅要的東西 2 項待處理'))
+  })
+
+  it('points the designer to 帳務 when the client reported a transfer that is not overdue', async () => {
+    HTMLElement.prototype.scrollIntoView = () => {}
+    const reported = { ...caseData, summary: { ...caseData.summary, pendingTransferReports: 2 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? reported : String(input).includes('/payments') ? { milestones: [], designFees: [], advances: [] } : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('業主已回報匯款，待確認（2 筆）')).toBeInTheDocument()
+    const paymentsTab = screen.getByRole('tab', { name: /帳務/ })
+    expect(paymentsTab).toContainElement(screen.getByLabelText('業主已回報匯款，待確認'))
+    fireEvent.click(screen.getByRole('button', { name: '到帳務確認收款' }))
+    expect(paymentsTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByText('業主已回報匯款，待確認（2 筆）')).not.toBeInTheDocument()
+  })
+
+  it.each(['quotes', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch'])(
+    'starts every read of the %s view together with the case, so a slow network costs one round',
+    async (tab) => {
+      let releaseCase: () => void = () => undefined
+      const caseAnswered = new Promise<void>((done) => {
+        releaseCase = done
+      })
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/cases/1')) {
+          await caseAnswered
+        }
+        const body = url.endsWith('/api/cases/1')
+          ? caseData
+          : url.endsWith('/payments')
+            ? { milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }
+            : url.endsWith('/appointments')
+              ? { appointments: [], progressToken: '' }
+              : []
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      render(
+        <MemoryRouter initialEntries={[`/cases/1?tab=${tab}`]}>
+          <Routes>
+            <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      await new Promise((done) => setTimeout(done, 0))
+      const before = fetchMock.mock.calls.length
+      expect(before).toBeGreaterThan(1)
+
+      releaseCase()
+      await screen.findByRole('tab', { name: /報價/ })
+      await new Promise((done) => setTimeout(done, 50))
+
+      const late = fetchMock.mock.calls.slice(before).map(([input]) => String(input))
+      expect(late).toEqual([])
+    },
+  )
+  it('refreshes 等業主處理 and the case right after a todo is handed to the client', async () => {
+    let forClient = false
+    const todo = { id: 5, caseId: 1, caseName: '王宅', title: '請挑選浴室磁磚花色', dueOn: '', createdAt: '', doneAt: null, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }
+    const caseLoads: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        let body: unknown = []
+        if (init?.method === 'PUT') {
+          forClient = true
+          body = { ...todo, forClient }
+        } else if (url.endsWith('/api/cases/1')) {
+          caseLoads.push(url)
+          body = caseData
+        } else if (url.endsWith('/todos')) {
+          body = [{ ...todo, forClient }]
+        } else if (url.endsWith('/client-todos')) {
+          body = forClient ? [{ kind: 'task', targetId: 5, title: todo.title, waitingDays: 0 }] : []
+        }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const todos = await screen.findByRole('region', { name: '待辦' })
+    fireEvent.click(await within(todos).findByRole('button', { name: '給業主：請挑選浴室磁磚花色' }))
+
+    const waiting = await screen.findByRole('region', { name: /等業主處理/ })
+    expect(within(waiting).getByText('設計師交辦')).toBeInTheDocument()
+    expect(caseLoads).toHaveLength(2)
+  })
+
+  it('marks pending selections on the case page right after one is added', async () => {
+    let added = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        let body: unknown = []
+        if (init?.method === 'POST' && url.endsWith('/selections')) {
+          added = true
+          body = { id: 2, caseId: 1, location: '客浴', item: '地磚', spec: '霧面灰', note: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '' }
+        } else if (url.endsWith('/api/cases/1')) {
+          body = { ...caseData, summary: { ...caseData.summary, pendingSelections: added ? 1 : 0 } }
+        }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1?tab=selections']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 新增選材' }))
+    expect(screen.queryByLabelText('有待業主確認的選材')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('位置'), { target: { value: '客浴' } })
+    fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })
+    fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '霧面灰' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入選材' }))
+
+    expect(await screen.findByLabelText('有待業主確認的選材')).toBeInTheDocument()
   })
 })

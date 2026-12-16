@@ -3,20 +3,23 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CrewAssignment } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays, crewMessage } from '../lib/schedule.ts'
-import { lineShareUrl } from '../lib/share.ts'
+import { doneOnDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
+import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 
 function UpcomingCrews() {
   const [assignments, setAssignments] = useState<CrewAssignment[]>([])
   const today = todayInTaipei()
-  const tomorrow = addDays(today, 1)
 
   useEffect(() => {
     api
-      .listSchedule(today, tomorrow)
-      .then(setAssignments)
+      .listSchedule(today, today)
+      .then((result) => setAssignments(scheduledCrewsOnDay(result, today)))
       .catch(() => setAssignments([]))
-  }, [today, tomorrow])
+  }, [today])
+
+  function paySaved(saved: CrewAssignment) {
+    setAssignments((current) => current.map((entry) => (entry.id === saved.id ? { ...entry, agreedPay: saved.agreedPay } : entry)))
+  }
 
   const calendarLink = (
     <Link className="button button--quiet button--small" to="/schedule">
@@ -26,65 +29,48 @@ function UpcomingCrews() {
   if (assignments.length === 0) {
     return calendarLink
   }
-  const onSite = (day: string) => assignments.filter((a) => a.startsOn <= day && a.endsOn >= day)
-  const days = [
-    { label: '今天', list: onSite(today) },
-    { label: '明天', list: onSite(tomorrow) },
-  ].filter((day) => day.list.length > 0)
-
   return (
-    <section className="stack" aria-label="近兩天進場的工班">
-      {days.map((day) => (
-        <div key={day.label} className="stack">
-          <h2 className="section-title">
-            {day.label}進場 <span className="muted">{day.list.length} 組</span>
-          </h2>
-          <ul className="group">
-            {day.list.map((assignment) => (
-              <li key={assignment.id} className="crew-row">
-                <Link className="group__link" to={`/cases/${assignment.caseId}?tab=schedule`}>
-                  <span className="group__main">
-                    <span className="group__title">
-                      {assignment.trade}
-                      {assignment.crewName && `・${assignment.crewName}`}
-                    </span>
-                    <span className="muted">
-                      {assignment.caseName}
-                      {assignment.confirmedAt && '・師傅已確認'}
-                    </span>
-                    {assignment.reschedule && <span className="text-danger">師傅要求改期，請到排程處理</span>}
-                  </span>
-                  <span className="chevron" aria-hidden="true">
-                    ›
-                  </span>
-                </Link>
-                <span className="crew-row__actions">
-                  {day.label === '明天' && (
-                    <a
-                      className="button button--line button--small"
-                      href={lineShareUrl(crewMessage(assignment))}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`用 LINE 提醒${assignment.crewName || assignment.trade}明天進場`}
-                    >
-                      提醒
-                    </a>
-                  )}
-                  {assignment.crewPhone && (
-                    <a
-                      className="button button--secondary button--small"
-                      href={`tel:${assignment.crewPhone.replace(/[^\d+]/g, '')}`}
-                      aria-label={`撥打給${assignment.crewName || assignment.trade}`}
-                    >
-                      撥打
-                    </a>
-                  )}
+    <section className="stack" aria-label="今天進場的工班">
+      <h2 className="section-title">
+        今天進場 <span className="muted">{assignments.length} 組</span>
+      </h2>
+      <ul className="group">
+        {assignments.map((assignment) => (
+          <li key={assignment.id} className="crew-row">
+            <Link className="group__link" to={`/cases/${assignment.caseId}?tab=schedule`}>
+              <span className="group__main">
+                <span className="group__title">
+                  {assignment.trade}
+                  {assignment.crewName && `・${assignment.crewName}`}
                 </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+                <span className="muted">
+                  {assignment.caseName}
+                  {assignment.confirmedAt && '・師傅已確認'}
+                </span>
+                {doneOnDay(assignment, today) && <span className="badge badge--confirmed crew-row__done">已完工</span>}
+                {assignment.reschedule && <span className="text-danger">師傅要求改期，請到排程處理</span>}
+              </span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+            <span className="crew-row__actions">
+              {assignment.crewPhone && (
+                <a
+                  className="button button--secondary button--small"
+                  href={`tel:${assignment.crewPhone.replace(/[^\d+]/g, '')}`}
+                  aria-label={`撥打給${assignment.crewName || assignment.trade}`}
+                >
+                  撥打
+                </a>
+              )}
+            </span>
+            {assignment.agreedPay === null && (
+              <CrewPayQuickEdit crew={assignment} who={assignment.crewName || `${assignment.trade}師傅`} onSaved={paySaved} />
+            )}
+          </li>
+        ))}
+      </ul>
       {calendarLink}
     </section>
   )

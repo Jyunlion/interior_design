@@ -15,6 +15,7 @@ func TestRequestPaymentTwiceRequestsOnlyThatMilestone(t *testing.T) {
 	tc.login()
 	var home store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "王宅", "clientName": "王小姐"}, http.StatusCreated, &home)
+	tc.confirmedQuoteVersion(home.ID, item("木作", "系統櫃", "式", 1000, 500000))
 	milestones := tc.setMilestones(home.ID, 300000, 200000)
 	first := milestones[0].ID
 
@@ -35,6 +36,7 @@ func TestWithdrawPaymentRequest(t *testing.T) {
 	tc.login()
 	var home store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "王宅", "clientName": "王小姐"}, http.StatusCreated, &home)
+	tc.confirmedQuoteVersion(home.ID, item("木作", "系統櫃", "式", 1000, 500000))
 	milestones := tc.setMilestones(home.ID, 300000, 200000)
 	first, second := milestones[0].ID, milestones[1].ID
 	withdraw := func(id int64) string { return fmt.Sprintf("/api/payments/%d/withdraw", id) }
@@ -84,6 +86,7 @@ func TestRevokedLinkIsNotShownAsWithdrawn(t *testing.T) {
 	tc.login()
 	var home store.CaseWithSummary
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "王宅", "clientName": "王小姐"}, http.StatusCreated, &home)
+	tc.confirmedQuoteVersion(home.ID, item("木作", "系統櫃", "式", 1000, 500000))
 	first := tc.setMilestones(home.ID, 300000)[0].ID
 	var requested store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", first), nil, http.StatusOK, &requested)

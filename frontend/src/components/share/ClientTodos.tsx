@@ -1,9 +1,13 @@
-import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
+import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
+import type { ClientDoneTask, ClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { changeAmountText } from '../../lib/clientMessages.ts'
 import { formatMoney } from '../../lib/format.ts'
+import { monthDay } from '../../lib/moneyLineState.ts'
 import { dismissedReportBrief, remainingAfterReports, transferPendingText } from '../../lib/payments.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
+import ClientTaskItem from './ClientTaskItem.tsx'
+import type { UpdateProps } from './updateProps.ts'
 
 const actions: Record<ClientTodoKind, string> = {
   quote: '確認報價',
@@ -15,11 +19,15 @@ const actions: Record<ClientTodoKind, string> = {
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
   settlement: '確認結算單',
+  task: '設計師請您',
 }
 
 function dueText(todo: ClientTodo): string {
   if (!todo.dueOn) {
     return ''
+  }
+  if (todo.kind === 'quote') {
+    return `報價有效至 ${formatDay(todo.dueOn)}`
   }
   const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
   return `${label} ${formatDay(todo.dueOn)}`
@@ -81,19 +89,42 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
   )
 }
 
-function ClientTodos({ todos }: { todos: ClientTodo[] }) {
-  if (todos.length === 0) {
+function DoneTaskItem({ token, task }: { token: string; task: ClientDoneTask }) {
+  return (
+    <div className="group__item client-task stack">
+      <span className="group__main">
+        <span className="group__title">{task.title}</span>
+        <span className="client-task__done">已完成 {monthDay(task.doneOn)}</span>
+      </span>
+      {task.acked && <p className="client-task__ack">{task.ackNote ? `設計師已收到：${task.ackNote}` : '設計師已收到'}</p>}
+      {task.photoIds.length > 0 && (
+        <div className="photo-grid todo__photos">
+          {task.photoIds.map((id, index) => (
+            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+              <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${task.title} 的照片 ${index + 1}`} loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ClientTodos({ token, todos, doneTasks = [], onUpdated }: UpdateProps & { todos: ClientTodo[]; doneTasks?: ClientDoneTask[] }) {
+  if (todos.length === 0 && doneTasks.length === 0) {
     return null
   }
   return (
     <section className="client-todos" aria-labelledby="client-todos-title">
       <h2 id="client-todos-title">
-        待您處理 <span className="badge badge--attention">{todos.length}</span>
+        待您處理 {todos.length > 0 && <span className="badge badge--attention">{todos.length}</span>}
       </h2>
       <ul className="group">
         {todos.map((todo, index) => (
-          <li key={`${todo.kind}-${todo.token ?? index}`}>
-            {todo.token ? (
+          <li key={`${todo.kind}-${todo.token ?? todo.id ?? index}`}>
+            {todo.kind === 'task' ? (
+              <ClientTaskItem token={token} todo={todo} onUpdated={onUpdated} />
+            ) : todo.token ? (
               <a className="group__link" href={`/s/${todo.token}`}>
                 <TodoBody todo={todo} />
               </a>
@@ -102,6 +133,11 @@ function ClientTodos({ todos }: { todos: ClientTodo[] }) {
                 <TodoBody todo={todo} />
               </div>
             )}
+          </li>
+        ))}
+        {doneTasks.map((task) => (
+          <li key={`done-${task.id}`}>
+            <DoneTaskItem token={token} task={task} />
           </li>
         ))}
       </ul>

@@ -9,7 +9,7 @@ function DocumentList({ token, documents, heading = '圖面與合約' }: { token
   }
   return (
     <>
-      <h2>{heading}</h2>
+      {heading && <h2>{heading}</h2>}
       <ul className="group">
         {documents.map((document) => (
           <li key={document.id} className="group__item">

@@ -8,6 +8,7 @@ import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import { changeOrderBillingText } from '../../lib/changeOrderBilling.ts'
 import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
@@ -54,11 +55,18 @@ function ContractImpact({ order, contract }: { order: ChangeOrder; contract: Con
   )
 }
 
+function scheduleAfter(order: ChangeOrder, finishOn: string): string {
+  if (order.status === 'approved') {
+    return `，新的完工日 ${formatPlanDay(finishOn)}`
+  }
+  return `，同意後預計完工日延到 ${formatPlanDay(addDays(finishOn, order.extraDays))}`
+}
+
 function ScheduleImpact({ order, finishOn }: { order: ChangeOrder; finishOn?: string }) {
   if (order.extraDays <= 0 || order.status === 'rejected') {
     return null
   }
-  const after = finishOn && order.status === 'sent' ? `，同意後預計完工日延到 ${formatPlanDay(addDays(finishOn, order.extraDays))}` : ''
+  const after = finishOn ? scheduleAfter(order, finishOn) : ''
   return (
     <p className="notice">
       工期增加 {order.extraDays} 天{after}
@@ -87,12 +95,31 @@ function ReplyElsewhere({ order }: { order: ChangeOrder }) {
   )
 }
 
+function DecisionSent({ order, finishOn }: { order: ChangeOrder; finishOn?: string }) {
+  const extended = order.status === 'approved' && order.extraDays > 0 && finishOn
+  return (
+    <div className="notice notice--done decision-sent" role="status">
+      <strong>已送出，設計師會收到通知</strong>
+      {extended && <span>預計完工日改為 {formatDay(finishOn)}</span>}
+    </div>
+  )
+}
+
 function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatureSrc, readOnly = false }: ChangeOrderViewProps) {
   const [mode, setMode] = useState<'approve' | 'reject'>('approve')
   const [name, setName, rememberName] = useSignerName()
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const rejectForm = useRef<HTMLFormElement>(null)
+  const top = useRef<HTMLElement>(null)
+  const [submitted, setSubmitted] = useState(false)
+  const billingText = changeOrderBillingText(order.total, order.status, order.billing)
+
+  function handleDecided(view: ShareView) {
+    setSubmitted(true)
+    onUpdated(view)
+    top.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
 
   function startReject() {
     flushSync(() => setMode('reject'))
@@ -108,14 +135,15 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
     try {
       const view = await api.rejectShare(token, name.trim(), reason)
       rememberName(name)
-      onUpdated(view)
+      handleDecided(view)
     } catch (failure) {
       setError(errorMessage(failure))
     }
   }
 
   return (
-    <section className="stack">
+    <section ref={top} className="stack">
+      {submitted && order.status !== 'sent' && <DecisionSent order={order} finishOn={finishOn} />}
       <h2>
         #{order.number} {order.title}
       </h2>
@@ -127,6 +155,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
       {order.items.length > 0 && <p className="change-summary">{changeOrderSummary(order.items, order.total)}</p>}
       <ItemsTable items={order.items} total={order.total} change />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
+      {billingText && <p className="notice">{billingText}</p>}
       <ScheduleImpact order={order} finishOn={finishOn} />
       <PhotoLightbox urls={order.photoIds.map((id) => sharePhotoUrl(token, id))} alt="現場照片" />
       {order.status === 'sent' && readOnly && <ReplyElsewhere order={order} />}
@@ -142,7 +171,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
                 initialName={name}
                 onNameChange={setName}
                 onConfirm={(confirmName, signature) => api.confirmShare(token, confirmName, { signature })}
-                onUpdated={onUpdated}
+                onUpdated={handleDecided}
               />
               <button type="button" className="button button--danger-text no-print" onClick={startReject}>
                 我不同意
@@ -172,8 +201,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
       )}
       {order.decidedBy && (
         <p className="notice">
-          {order.decidedBy} 已於 {formatDateTime(order.decidedAt)}
-          {order.status === 'approved' ? '同意' : '退回'}
+          {order.decidedBy} 已於 {formatDateTime(order.decidedAt)} {order.status === 'approved' ? '同意' : '退回'}
           {order.rejectReason && `：${order.rejectReason}`}
         </p>
       )}

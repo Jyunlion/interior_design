@@ -15,7 +15,10 @@ type CalendarFeedEntries struct {
 	Retention   []RetentionReceivable
 	Todos       []Todo
 
+	Appointments []Appointment
+
 	BillingReady []BillingReadyMilestone
+	Deposits     []DepositDue
 }
 
 func (s *Store) CalendarFeedToken(ctx context.Context) (string, error) {
@@ -69,17 +72,23 @@ func (s *Store) CalendarFeedEntries(ctx context.Context, from, to string) (Calen
 	if entries.Cases, err = s.activeCases(ctx); err != nil {
 		return CalendarFeedEntries{}, err
 	}
-	if entries.Receivables, err = s.listReceivables(ctx, s.Now()); err != nil {
+	if entries.Receivables, err = s.listReceivables(ctx, everyCase, s.Now()); err != nil {
 		return CalendarFeedEntries{}, err
 	}
-	if entries.Retention, err = s.listPendingRetention(ctx); err != nil {
+	if entries.Retention, err = s.listPendingRetention(ctx, everyCase); err != nil {
 		return CalendarFeedEntries{}, err
 	}
 	if entries.BillingReady, err = s.listBillingReady(ctx); err != nil {
 		return CalendarFeedEntries{}, err
 	}
+	if entries.Deposits, err = s.listDepositsDue(ctx, true); err != nil {
+		return CalendarFeedEntries{}, err
+	}
 	entries.Todos, err = s.queryTodos(ctx, `c.archived_at IS NULL AND t.done_at IS NULL AND t.due_on <> '' AND t.due_on >= ? AND t.due_on <= ?`, from, to)
 	if err != nil {
+		return CalendarFeedEntries{}, err
+	}
+	if entries.Appointments, err = s.ListAppointmentsBetween(ctx, from, to); err != nil {
 		return CalendarFeedEntries{}, err
 	}
 	return entries, nil

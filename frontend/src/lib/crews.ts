@@ -172,8 +172,12 @@ function phoneDigits(phone: string): string {
   return phone.replace(/\D/g, '')
 }
 
+function crewNameText(name: string): string {
+  return name.trim().split(/\s+/).join(' ')
+}
+
 export function missingFromDirectory(contacts: CrewContact[], input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone'>): boolean {
-  const name = input.crewName.trim()
+  const name = crewNameText(input.crewName)
   if (!name) {
     return false
   }
@@ -183,7 +187,35 @@ export function missingFromDirectory(contacts: CrewContact[], input: Pick<CrewAs
 
 export function contactFromAssignment(input: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone' | 'trade'>): CrewContactInput {
   const trade = input.trade.trim()
-  return { name: input.crewName.trim(), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '', aliases: [] }
+  return { name: crewNameText(input.crewName), trades: trade ? [trade] : [], phone: input.crewPhone.trim(), lineId: '', note: '', aliases: [] }
+}
+
+const maxSuggestedTrades = 5
+
+export function unlistedCrews(
+  assignments: Pick<CrewAssignmentInput, 'crewName' | 'crewPhone' | 'trade'>[],
+  contacts: CrewContact[],
+  dismissed: string[],
+): CrewContactInput[] {
+  const skipped = new Set(dismissed)
+  const found = new Map<string, CrewContactInput>()
+  for (const assignment of assignments) {
+    if (!missingFromDirectory(contacts, assignment)) {
+      continue
+    }
+    const candidate = contactFromAssignment(assignment)
+    if (skipped.has(candidate.name)) {
+      continue
+    }
+    const known = found.get(candidate.name)
+    if (!known) {
+      found.set(candidate.name, candidate)
+      continue
+    }
+    const trades = [...known.trades, ...candidate.trades.filter((trade) => !known.trades.includes(trade))].slice(0, maxSuggestedTrades)
+    found.set(candidate.name, { ...known, trades, phone: known.phone || candidate.phone })
+  }
+  return [...found.values()]
 }
 
 export type PayeeOption = { value: string; label: string }
@@ -208,6 +240,14 @@ export function crewStatementMessage(name: string, link: string): string {
     `${crewGreeting(name, '師傅您好')}，這是您的對帳單，列出各案應付、已付金額和付款日，之後付款會自動更新，隨時點開就能看：`,
     link,
     '有對不上的地方再跟我說，謝謝！',
+  ].join('\n')
+}
+
+export function crewScheduleMessage(name: string, link: string): string {
+  return [
+    `${crewGreeting(name, '師傅您好')}，這是您在我這邊所有案子接下來的進場行程（日期、案名、地址），每筆都能點進該案的進場連結確認或回報。也可以在頁面上按「加到手機行事曆」，之後排程有變會自動更新：`,
+    link,
+    '有排不過來的再跟我說，謝謝！',
   ].join('\n')
 }
 

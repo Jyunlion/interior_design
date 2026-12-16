@@ -20,38 +20,45 @@ const (
 )
 
 type Quote struct {
-	ID          int64           `json:"id"`
-	CaseID      int64           `json:"caseId"`
-	Version     int64           `json:"version"`
-	Status      QuoteStatus     `json:"status"`
-	Subtotal    int64           `json:"subtotal"`
-	Discount    int64           `json:"discount"`
-	Total       int64           `json:"total"`
-	Items       []LineItemView  `json:"items"`
-	SentAt      *time.Time      `json:"sentAt"`
-	ConfirmedAt *time.Time      `json:"confirmedAt"`
-	ConfirmedBy string          `json:"confirmedBy"`
-	ShareToken  string          `json:"shareToken"`
-	CreatedAt   time.Time       `json:"createdAt"`
-	Terms       string          `json:"terms"`
-	Signed      bool            `json:"signed"`
-	AreaCheck   *QuoteAreaCheck `json:"areaCheck,omitempty"`
+	ID          int64                    `json:"id"`
+	CaseID      int64                    `json:"caseId"`
+	Version     int64                    `json:"version"`
+	Status      QuoteStatus              `json:"status"`
+	Subtotal    int64                    `json:"subtotal"`
+	Discount    int64                    `json:"discount"`
+	Total       int64                    `json:"total"`
+	Items       []LineItemView           `json:"items"`
+	SentAt      *time.Time               `json:"sentAt"`
+	ConfirmedAt *time.Time               `json:"confirmedAt"`
+	ConfirmedBy string                   `json:"confirmedBy"`
+	ShareToken  string                   `json:"shareToken"`
+	CreatedAt   time.Time                `json:"createdAt"`
+	Terms       string                   `json:"terms"`
+	Signed      bool                     `json:"signed"`
+	AreaCheck   *QuoteAreaCheck          `json:"areaCheck,omitempty"`
+	ValidUntil  string                   `json:"validUntil"`
+	Expired     bool                     `json:"expired"`
+	VersionDiff *domain.QuoteVersionDiff `json:"versionDiff,omitempty"`
+
+	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
+	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
-var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes")
+var quoteColumns = `id, case_id, version, status, total, confirmed_at, confirmed_by, created_at, terms, discount, sent_at, copied_from_area_ping, area_check_items, ` + signedExpr(SignQuote, "quotes") + `, valid_until, last_reminded_at, remind_count`
 
 func scanQuote(row interface{ Scan(...any) error }) (Quote, error) {
 	var quote Quote
-	var confirmedAt, sentAt sql.NullString
+	var confirmedAt, sentAt, remindedAt sql.NullString
 	var createdAt string
 	var areaPing sql.NullFloat64
 	var areaItems []byte
-	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed)
+	err := row.Scan(&quote.ID, &quote.CaseID, &quote.Version, &quote.Status, &quote.Total, &confirmedAt, &quote.ConfirmedBy, &createdAt, &quote.Terms, &quote.Discount, &sentAt, &areaPing, &areaItems, &quote.Signed, &quote.ValidUntil, &remindedAt, &quote.RemindCount)
 	if err != nil {
 		return Quote{}, err
 	}
 	quote.ConfirmedAt = parseTime(confirmedAt)
 	quote.SentAt = parseTime(sentAt)
+	quote.LastRemindedAt = parseTime(remindedAt)
 	quote.CreatedAt = mustParseTime(createdAt)
 	quote.Subtotal = quote.Total + quote.Discount
 	quote.AreaCheck = parseAreaCheck(areaPing, areaItems)
@@ -68,10 +75,35 @@ func (s *Store) loadQuote(ctx context.Context, id int64) (Quote, error) {
 		return Quote{}, err
 	}
 	quote.Items = viewItems(items)
+	quote.Expired = quote.ExpiredOn(s.today())
 	if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
 		quote.ShareToken = activeShareToken(ctx, s.db, ShareQuote, id)
 	}
+	quote.VersionDiff, err = s.quoteVersionDiff(ctx, quote, items)
+	if err != nil {
+		return Quote{}, err
+	}
 	return quote, nil
+}
+
+func (s *Store) quoteVersionDiff(ctx context.Context, quote Quote, items []domain.LineItem) (*domain.QuoteVersionDiff, error) {
+	var previous domain.QuoteSide
+	var previousID int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, version, discount FROM quotes WHERE case_id = ? AND version < ? AND status IN (?, ?) ORDER BY version DESC LIMIT 1`,
+		quote.CaseID, quote.Version, QuoteSent, QuoteConfirmed).Scan(&previousID, &previous.Version, &previous.Discount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load previous quote: %w", err)
+	}
+	previous.Items, err = loadItems(ctx, s.db, ownerQuote, previousID)
+	if err != nil {
+		return nil, err
+	}
+	diff := domain.DiffQuotes(previous, domain.QuoteSide{Version: quote.Version, Items: items, Discount: quote.Discount})
+	return &diff, nil
 }
 
 func (s *Store) GetQuote(ctx context.Context, id int64) (Quote, error) {
@@ -102,12 +134,14 @@ func (s *Store) listQuotes(ctx context.Context, scope caseScope) (byCase[Quote],
 	}
 	defer func() { _ = rows.Close() }()
 	quotes := byCase[Quote]{}
+	today := s.today()
 	for rows.Next() {
 		quote, err := scanQuote(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan quote: %w", err)
 		}
 		quote.Items = viewItems(items[quote.ID])
+		quote.Expired = quote.ExpiredOn(today)
 		if quote.Status == QuoteSent || quote.Status == QuoteConfirmed {
 			quote.ShareToken = tokens[quote.ID]
 		}
@@ -211,12 +245,19 @@ func (s *Store) UpdateQuoteItems(ctx context.Context, id int64, update QuoteUpda
 		if err != nil {
 			return err
 		}
+		var oldTotal int64
+		if err := tx.QueryRowContext(ctx, `SELECT total FROM quotes WHERE id = ?`, id).Scan(&oldTotal); err != nil {
+			return fmt.Errorf("load quote total: %w", err)
+		}
 		if err := replaceItems(ctx, tx, ownerQuote, id, items); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET total = ?, discount = ? WHERE id = ?`,
 			domain.Total(items)-discount, discount, id); err != nil {
 			return fmt.Errorf("update quote total: %w", err)
+		}
+		if err := rescalePlannedMilestones(ctx, tx, caseID, oldTotal, domain.Total(items)-discount); err != nil {
+			return err
 		}
 		if terms != nil {
 			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET terms = ? WHERE id = ?`, *terms, id); err != nil {
@@ -252,7 +293,11 @@ func (s *Store) SendQuote(ctx context.Context, id int64) (Quote, error) {
 			if err := learnCatalog(ctx, tx, items, now); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ? WHERE id = ?`, now, id); err != nil {
+			days, err := quoteValidDays(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE quotes SET sent_at = ?, valid_until = ? WHERE id = ?`, now, s.daysFromToday(days), id); err != nil {
 				return fmt.Errorf("record quote sent time: %w", err)
 			}
 		}
@@ -280,7 +325,7 @@ func (s *Store) WithdrawQuote(ctx context.Context, id int64) (Quote, error) {
 			return fmt.Errorf("%w: only a sent quote can be withdrawn", ErrWrongState)
 		}
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ? WHERE id = ?`, QuoteDraft, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE quotes SET status = ?, valid_until = '', last_reminded_at = NULL, remind_count = 0 WHERE id = ?`, QuoteDraft, id); err != nil {
 			return fmt.Errorf("withdraw quote: %w", err)
 		}
 		if err := revokeShareLinks(ctx, tx, ShareQuote, id, now); err != nil {
@@ -309,6 +354,9 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 		}
 		if status != QuoteSent {
 			return fmt.Errorf("%w: quote is not awaiting confirmation", ErrWrongState)
+		}
+		if err := s.ensureQuoteValid(ctx, tx, id); err != nil {
+			return err
 		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
@@ -387,6 +435,18 @@ func startingItems(ctx context.Context, tx *Tx, latestID sql.NullInt64, source Q
 }
 
 func startingTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {
+	terms, err := copiedTerms(ctx, tx, latestID, copyFromQuoteID)
+	if err != nil {
+		return "", err
+	}
+	days, err := quoteValidDays(ctx, tx)
+	if err != nil {
+		return "", err
+	}
+	return domain.WithQuoteValidDays(terms, days), nil
+}
+
+func copiedTerms(ctx context.Context, tx *Tx, latestID sql.NullInt64, copyFromQuoteID int64) (string, error) {
 	var terms string
 	var err error
 	switch {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogItem } from '../api/types.ts'
@@ -22,13 +22,15 @@ describe('CatalogPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('adds a new item with a price', async () => {
-    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+    const stored: CatalogItem[] = []
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
         expect(body).toEqual({ trade: '油漆', name: '全室乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', unitCost: 900 })
-        return Promise.resolve(jsonResponse({ ...body, id: 2, useCount: 0 }, 201))
+        stored.push({ ...body, id: 2, useCount: 0 })
+        return Promise.resolve(jsonResponse(stored[0], 201))
       }
-      return Promise.resolve(jsonResponse([]))
+      return Promise.resolve(jsonResponse(String(input).includes('/catalog') ? [...stored] : []))
     })
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
@@ -43,6 +45,40 @@ describe('CatalogPage', () => {
     fireEvent.change(screen.getByLabelText('成本單價（選填，只有你看得到）'), { target: { value: '900' } })
     fireEvent.click(screen.getByRole('button', { name: '加入項目庫' }))
     expect(await screen.findByText('全室乳膠漆')).toBeTruthy()
+  })
+
+  it('keeps an item added while the first list is still loading', async () => {
+    let releaseList = () => {}
+    const listHeld = new Promise<void>((resolve) => {
+      releaseList = resolve
+    })
+    const requested: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        requested.push(url)
+        if (init?.method === 'POST') {
+          return jsonResponse({ ...JSON.parse(String(init.body)), id: 2, useCount: 0 }, 201)
+        }
+        if (url.startsWith('/api/catalog')) {
+          await listHeld
+        }
+        return jsonResponse([])
+      }),
+    )
+    renderPage()
+    await waitFor(() => expect(requested).toContain('/api/catalog?q='))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 新增項目' }))
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '油漆' } })
+    fireEvent.change(screen.getByLabelText('單位'), { target: { value: '坪' } })
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '全室乳膠漆' } })
+    fireEvent.change(screen.getByLabelText('單價（NT$）'), { target: { value: '1200' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入項目庫' }))
+    expect(await screen.findByText('全室乳膠漆')).toBeInTheDocument()
+    releaseList()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByText('全室乳膠漆')).toBeInTheDocument()
   })
 
   it('updates a price and deletes only after confirming', async () => {
@@ -111,5 +147,64 @@ describe('CatalogPage', () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
     expect(await screen.findByText('報價套組（0）')).toBeTruthy()
+  })
+
+  it('offers the starter items when the library is empty and later only fills gaps', async () => {
+    let stocked = false
+    const starter: CatalogItem = { id: 5, trade: '拆除', name: '地坪磁磚打除', unit: '坪', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 }
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST' && String(input).includes('/catalog/starter')) {
+        const added = stocked ? 0 : 48
+        stocked = true
+        return Promise.resolve(jsonResponse({ added }))
+      }
+      return Promise.resolve(jsonResponse(String(input).includes('/catalog') && stocked ? [starter] : []))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /加入常用項目範本/ }))
+    expect(await screen.findByText(/已加入 48 項常用項目/)).toBeInTheDocument()
+    expect(await screen.findByText('地坪磁磚打除')).toBeInTheDocument()
+    expect(screen.getByText('未定價')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /加入常用項目範本/ })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '補上常用項目範本（只加沒有的）' }))
+    expect(await screen.findByText('常用項目範本都已經在項目庫裡了。')).toBeInTheDocument()
+  })
+
+  it('filters unpriced items and deletes the unused ones after confirming', async () => {
+    const used: CatalogItem = { id: 6, trade: '清潔', name: '細清', unit: '式', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 2 }
+    const starters: CatalogItem[] = [
+      { id: 7, trade: '拆除', name: '地坪磁磚打除', unit: '坪', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 },
+      { id: 8, trade: '保護', name: '門框保護', unit: '樘', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 },
+    ]
+    let stored = [ceiling, used, ...starters]
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'DELETE' && String(input) === '/api/catalog/unpriced') {
+        stored = [ceiling, used]
+        return Promise.resolve(jsonResponse({ deleted: 2 }))
+      }
+      return Promise.resolve(jsonResponse(String(input).startsWith('/api/catalog') ? stored : []))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    const chip = await screen.findByRole('button', { name: '未定價（3）' })
+    expect(screen.getByText('平釘天花板')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '刪除這些未定價項目' })).toBeNull()
+
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('平釘天花板')).toBeNull()
+    expect(screen.getByText('門框保護')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '刪除這些未定價項目' }))
+    expect(screen.getByText(/刪除 2 個還沒用過的未定價項目？用過的 1 項會保留。/)).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
+
+    expect(await screen.findByText('已刪除 2 個未定價項目')).toBeInTheDocument()
+    expect(screen.getByText('平釘天花板')).toBeInTheDocument()
+    expect(screen.getByText('細清')).toBeInTheDocument()
+    expect(screen.queryByText('門框保護')).toBeNull()
+    expect(screen.getByRole('button', { name: '未定價（1）' })).toHaveAttribute('aria-pressed', 'false')
   })
 })

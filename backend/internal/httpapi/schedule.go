@@ -10,9 +10,11 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/schedule":                          a.listSchedule,
 		"GET /api/crews":                             a.listCrews,
+		"GET /api/cases/{id}/crew-last-pay":          a.crewLastPay,
 		"GET /api/cases/{id}/schedule":               a.listCaseSchedule,
 		"POST /api/cases/{id}/schedule":              a.createCrewAssignment,
 		"PUT /api/schedule/{id}":                     a.updateCrewAssignment,
+		"PUT /api/schedule/{id}/agreed-pay":          a.setCrewAgreedPay,
 		"DELETE /api/schedule/{id}":                  a.deleteCrewAssignment,
 		"POST /api/schedule/{id}/link":               a.crewAssignmentLink,
 		"POST /api/schedule/{id}/reschedule/accept":  a.resolveCrewReschedule(true),
@@ -75,7 +77,33 @@ func (a *api) updateCrewAssignment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assignment, err := a.store.UpdateCrewAssignment(r.Context(), id, input)
-	respond(w, http.StatusOK, assignment, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, crewAgreedPaySaved{CrewAssignment: assignment, ShareToken: a.store.ActiveShareToken(r.Context(), store.ShareCrew, id)})
+}
+
+func (a *api) setCrewAgreedPay(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewAgreedPayInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	assignment, err := a.store.SetCrewAgreedPay(r.Context(), id, input)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, crewAgreedPaySaved{CrewAssignment: assignment, ShareToken: a.store.ActiveShareToken(r.Context(), store.ShareCrew, id)})
+}
+
+type crewAgreedPaySaved struct {
+	store.CrewAssignment
+	ShareToken string `json:"shareToken"`
 }
 
 func (a *api) deleteCrewAssignment(w http.ResponseWriter, r *http.Request) {
@@ -95,6 +123,20 @@ func (a *api) listCrews(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, crews, err)
 }
 
+func (a *api) crewLastPay(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	query := r.URL.Query()
+	last, err := a.store.LastCrewAgreedPay(r.Context(), id, query.Get("crewName"), query.Get("trade"))
+	respond(w, http.StatusOK, crewLastPayResponse{Last: last}, err)
+}
+
+type crewLastPayResponse struct {
+	Last *store.CrewLastPay `json:"last"`
+}
+
 func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -106,7 +148,17 @@ func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, err := a.store.EnsureShareLink(r.Context(), assignment.CaseID, store.ShareCrew, assignment.ID)
-	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	work, err := a.store.CrewWorkForTrade(r.Context(), assignment.CaseID, assignment.Trade)
+	respond(w, http.StatusOK, crewLinkResponse{Token: token, Work: work}, err)
+}
+
+type crewLinkResponse struct {
+	Token string         `json:"token"`
+	Work  store.CrewWork `json:"work"`
 }
 
 func (a *api) resolveCrewReschedule(accept bool) http.HandlerFunc {

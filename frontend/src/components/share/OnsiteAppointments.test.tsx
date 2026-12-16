@@ -1,0 +1,106 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ShareAppointment } from '../../api/types.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { addDays } from '../../lib/schedule.ts'
+import OnsiteAppointments from './OnsiteAppointments.tsx'
+
+const noop = () => undefined
+
+function appointment(patch: Partial<ShareAppointment>): ShareAppointment {
+  return { id: 1, startsOn: todayInTaipei(), startsAt: '', title: '丈量', place: '', note: '', reply: null, ...patch }
+}
+
+describe('OnsiteAppointments', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lists today and later only, with the place defaulting to the site', () => {
+    const today = todayInTaipei()
+    render(
+      <OnsiteAppointments
+        token="tok"
+        onUpdated={noop}
+        appointments={[
+          appointment({ id: 1, startsOn: addDays(today, -1), title: '已過的丈量' }),
+          appointment({ id: 2, startsOn: today, startsAt: '10:00', title: '水電確認', note: '請留人開門' }),
+          appointment({ id: 3, startsOn: addDays(today, 5), title: '選材', place: '冠軍建材' }),
+        ]}
+      />,
+    )
+    const section = screen.getByRole('region', { name: '需要您到場' })
+    expect(within(section).queryByText('已過的丈量')).toBeNull()
+    expect(within(section).getByText('今天')).toBeTruthy()
+    expect(within(section).getByText('地點：案場')).toBeTruthy()
+    expect(within(section).getByText('地點：冠軍建材')).toBeTruthy()
+    expect(within(section).getByText('請留人開門')).toBeTruthy()
+    expect(within(section).getByRole('link', { name: '把「選材」加入行事曆' })).toHaveAttribute('href', '/api/share/tok/appointments/3/calendar.ics')
+    expect(within(section).queryByRole('link', { name: '把「已過的丈量」加入行事曆' })).toBeNull()
+  })
+
+  it('tells LINE users to open the default browser but still offers the calendar link', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36 Line/14.19.1/IAB')
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ id: 4, title: '驗收' })]} />)
+    expect(screen.getByRole('link', { name: '把「驗收」加入行事曆' })).toHaveAttribute('href', '/api/share/tok/appointments/4/calendar.ics')
+    expect(screen.getByText('LINE 裡無法直接加入行事曆，請點右上角「⋯」選「以預設瀏覽器開啟」')).toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+
+  it('shows no LINE hint in a normal browser', () => {
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ id: 4, title: '驗收' })]} />)
+    expect(screen.queryByText(/以預設瀏覽器開啟/)).toBeNull()
+  })
+
+  it('renders nothing without upcoming appointments', () => {
+    const { container } = render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[]} />)
+    expect(container.innerHTML).toBe('')
+  })
+
+  it('sends a reschedule request with a quick date and shows the reply status', async () => {
+    const today = todayInTaipei()
+    const requests: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push({ url: String(input), body: JSON.parse(String(init?.body)) })
+        return Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    const onUpdated = vi.fn()
+    render(<OnsiteAppointments token="tok" onUpdated={onUpdated} appointments={[appointment({ id: 7, startsOn: addDays(today, 3), title: '選材' })]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '想改時間' }))
+    const form = screen.getByRole('form', { name: '想改時間：選材' })
+    fireEvent.click(within(form).getByRole('button', { name: '明天' }))
+    fireEvent.change(within(form).getByLabelText('時間（選填）'), { target: { value: '14:00' } })
+    fireEvent.change(within(form).getByLabelText('想說的話（選填）'), { target: { value: '那天要上班' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送出想改的時間' }))
+    expect(await within(form).findByText('請輸入您的姓名')).toBeTruthy()
+    fireEvent.change(within(form).getByLabelText('您的姓名'), { target: { value: '王太太' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送出想改的時間' }))
+
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    expect(requests[0]).toEqual({
+      url: '/api/share/tok/appointments/7/reply',
+      body: { name: '王太太', status: 'reschedule', startsOn: addDays(today, 1), startsAt: '14:00', message: '那天要上班' },
+    })
+  })
+
+  it('shows the current reply and lets the client change it', async () => {
+    const today = todayInTaipei()
+    const reply = { status: 'reschedule' as const, by: '王太太', at: '', startsOn: addDays(today, 4), startsAt: '', message: '週末方便' }
+    const requests: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(new Response(JSON.stringify({ kind: 'progress' }), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(<OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ startsOn: addDays(today, 2), reply })]} />)
+    expect(screen.getByRole('status').textContent).toContain('已請求改到')
+    expect(screen.getByText('「週末方便」')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '改提其他時間' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '可以到' }))
+    await vi.waitFor(() => expect(requests).toEqual([{ name: '王太太', status: 'ok', startsOn: '', startsAt: '', message: '' }]))
+  })
+})

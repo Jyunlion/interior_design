@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -23,6 +24,13 @@ const (
 	ActivityTransferReported    ActivityKind = "transfer_reported"
 	ActivityCrewStatementReply  ActivityKind = "crew_statement_reply"
 	ActivityPunchFixReported    ActivityKind = "punch_fix_reported"
+	ActivityCrewRequest         ActivityKind = "crew_request"
+	ActivityAppointmentOK       ActivityKind = "appointment_ok"
+	ActivityAppointmentChange   ActivityKind = "appointment_reschedule"
+	ActivityCrewClaim           ActivityKind = "crew_claim"
+	ActivityIntakeSubmitted     ActivityKind = "intake_submitted"
+	ActivityClientTodoDone      ActivityKind = "client_todo_done"
+	ActivityCrewPayAck          ActivityKind = "crew_pay_ack"
 )
 
 type Activity struct {
@@ -35,7 +43,18 @@ type Activity struct {
 	Detail   string       `json:"detail"`
 	SourceID int64        `json:"-"`
 
-	CrewContactID int64 `json:"crewContactId,omitempty"`
+	CrewContactID int64        `json:"crewContactId,omitempty"`
+	IntakeID      int64        `json:"intakeId,omitempty"`
+	Appointment   *Appointment `json:"appointment,omitempty"`
+	PhotoCount    int          `json:"photoCount,omitempty"`
+	ClientName    string       `json:"clientName,omitempty"`
+}
+
+var clientActivityKinds = map[ActivityKind]bool{
+	ActivityQuoteConfirmed: true, ActivityChangeOrderApproved: true, ActivityChangeOrderRejected: true,
+	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivityRepairReported: true,
+	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
+	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true,
 }
 
 const (
@@ -113,6 +132,40 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          p.fix_reported_by, p.fix_reported_at, p.fix_note, p.id
 		   FROM punch_items p JOIN cases c ON c.id = p.case_id
 		   WHERE p.fix_reported_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '：' || kr.item || CASE WHEN kr.quantity = '' THEN '' ELSE ' ' || kr.quantity END,
+		          kr.requester, kr.created_at,
+		          CASE WHEN kr.needed_on = '' THEN '' ELSE to_char(CAST(kr.needed_on AS DATE), 'FMMM/FMDD') || ' 前要' END, kr.id
+		   FROM crew_requests kr JOIN crew_assignments a ON a.id = kr.crew_assignment_id JOIN cases c ON c.id = kr.case_id
+		   WHERE kr.created_at > ? AND kr.status = ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CASE WHEN ap.reply_status = ? THEN CAST(? AS TEXT) ELSE CAST(? AS TEXT) END, c.id, c.name,
+		          CASE WHEN ap.reply_status = ? THEN ap.title || ' ' || to_char(CAST(ap.starts_on AS DATE), 'FMMM/FMDD')
+		               ELSE ap.title || '改到 ' || to_char(CAST(ap.reply_starts_on AS DATE), 'FMMM/FMDD') ||
+		                    CASE WHEN ap.reply_starts_at = '' THEN '' ELSE ' ' || ap.reply_starts_at END END,
+		          ap.reply_by, ap.reply_at, ap.reply_message, ap.id
+		   FROM case_appointments ap JOIN cases c ON c.id = ap.case_id
+		   WHERE ap.reply_at > ? AND ap.reply_status <> '' AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || ' NT$ ' || to_char(kc.amount, 'FM999,999,999,990'),
+		          kc.claimant, kc.created_at, kc.description, kc.id
+		   FROM crew_claims kc JOIN crew_assignments a ON a.id = kc.crew_assignment_id JOIN cases c ON c.id = kc.case_id
+		   WHERE kc.created_at > ? AND kc.status = ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '新客需求調查',
+		          CASE WHEN ci.updated_at = ci.submitted_at THEN '填好需求調查' ELSE '修改了需求調查' END,
+		          ci.contact_name, ci.updated_at, '', ci.id
+		   FROM client_intakes ci
+		   WHERE ci.updated_at > ? AND ci.disabled_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, t.title, t.client_done_by, t.done_at, t.client_reply, t.id
+		   FROM case_todos t JOIN cases c ON c.id = t.case_id
+		   WHERE t.done_at > ? AND t.client_done_by <> '' AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || '工錢 NT$ ' || to_char(a.pay_acked_amount, 'FM999,999,999,990'),
+		          a.pay_acked_by, a.pay_acked_at, '', a.id
+		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
+		   WHERE a.pay_acked_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -129,6 +182,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityTransferReported, since,
 		ActivityCrewStatementReply, CrewStatementOK, since,
 		ActivityPunchFixReported, since,
+		ActivityCrewRequest, since, CrewRequestOpen,
+		AppointmentReplyOK, ActivityAppointmentOK, ActivityAppointmentChange, AppointmentReplyOK, since,
+		ActivityCrewClaim, since, CrewClaimPending,
+		ActivityIntakeSubmitted, since,
+		ActivityClientTodoDone, since,
+		ActivityCrewPayAck, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -142,13 +201,101 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 			return nil, fmt.Errorf("scan activity: %w", err)
 		}
 		activity.At = mustParseTime(at)
-		if activity.Kind == ActivityCrewStatementReply {
+		switch activity.Kind {
+		case ActivityCrewStatementReply:
 			activity.CrewContactID = activity.SourceID
+		case ActivityIntakeSubmitted:
+			activity.IntakeID = activity.SourceID
 		}
 		activities = append(activities, activity)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate activity: %w", err)
+	}
+	_ = rows.Close()
+	if err := s.withClientTodoPhotoCounts(ctx, activities); err != nil {
+		return nil, err
+	}
+	if err := s.withActivityClientNames(ctx, activities); err != nil {
+		return nil, err
+	}
+	return s.withActivityAppointments(ctx, activities)
+}
+
+func (s *Store) withClientTodoPhotoCounts(ctx context.Context, activities []Activity) error {
+	todoIDs := []int64{}
+	for _, activity := range activities {
+		if activity.Kind == ActivityClientTodoDone {
+			todoIDs = append(todoIDs, activity.SourceID)
+		}
+	}
+	if len(todoIDs) == 0 {
+		return nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT client_todo_id, COUNT(*) FROM photos WHERE client_todo_id = ANY(?) GROUP BY client_todo_id`, todoIDs)
+	if err != nil {
+		return fmt.Errorf("count client todo photos: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	counts := map[int64]int{}
+	for rows.Next() {
+		var todoID int64
+		var count int
+		if err := rows.Scan(&todoID, &count); err != nil {
+			return fmt.Errorf("scan client todo photo count: %w", err)
+		}
+		counts[todoID] = count
+	}
+	for i, activity := range activities {
+		if activity.Kind == ActivityClientTodoDone {
+			activities[i].PhotoCount = counts[activity.SourceID]
+		}
+	}
+	return rows.Err()
+}
+
+func (s *Store) withActivityClientNames(ctx context.Context, activities []Activity) error {
+	caseIDs := []int64{}
+	for _, activity := range activities {
+		if clientActivityKinds[activity.Kind] {
+			caseIDs = append(caseIDs, activity.CaseID)
+		}
+	}
+	if len(caseIDs) == 0 {
+		return nil
+	}
+	names := map[int64]string{}
+	err := eachRow(ctx, s.db, "activity client names", `SELECT id, client_name FROM cases WHERE id = ANY(?)`, []any{caseIDs},
+		func(row rowScanner) error {
+			var id int64
+			var name string
+			if err := row.Scan(&id, &name); err != nil {
+				return err
+			}
+			names[id] = strings.TrimSpace(name)
+			return nil
+		})
+	if err != nil {
+		return err
+	}
+	for i, activity := range activities {
+		if clientActivityKinds[activity.Kind] {
+			activities[i].ClientName = names[activity.CaseID]
+		}
+	}
+	return nil
+}
+
+func (s *Store) withActivityAppointments(ctx context.Context, activities []Activity) ([]Activity, error) {
+	for i, activity := range activities {
+		if activity.Kind != ActivityAppointmentChange {
+			continue
+		}
+		appointment, err := s.getAppointment(ctx, activity.SourceID)
+		if err != nil {
+			return nil, err
+		}
+		activities[i].Appointment = &appointment
 	}
 	return activities, nil
 }

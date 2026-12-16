@@ -1,0 +1,23 @@
+import { useState, type ReactNode } from 'react'
+
+type Props = { id: string; title: string; meta?: string; metaTone?: 'danger'; defaultOpen?: boolean; className?: string; before?: ReactNode; children: ReactNode }
+
+function ShareFold({ id, title, meta, metaTone, defaultOpen = false, className = '', before, children }: Props) {
+  const [initiallyOpen] = useState(defaultOpen)
+  return (
+    <section className={`card share-fold ${className}`.trim()} aria-labelledby={id}>
+      {before}
+      <details className="share-fold__details" open={initiallyOpen || undefined}>
+        <summary className="share-fold__summary">
+          <h2 id={id} className="share-fold__title">
+            {title}
+          </h2>
+          {meta && <span className={`share-fold__meta${metaTone ? ` share-fold__meta--${metaTone}` : ''}`}>{meta}</span>}
+        </summary>
+        <div className="stack share-fold__body">{children}</div>
+      </details>
+    </section>
+  )
+}
+
+export default ShareFold

@@ -1,0 +1,92 @@
+import type { QuoteDiffItem, QuoteVersionDiff as Diff } from '../api/types.ts'
+import { formatMoney, formatQuantity } from '../lib/format.ts'
+import { totalDeltaText } from '../lib/quoteDiff.ts'
+
+function itemLabel(item: QuoteDiffItem): string {
+  return item.trade ? `${item.trade}・${item.name}` : item.name
+}
+
+function lineText(item: QuoteDiffItem): string {
+  return `${formatQuantity(item.quantityMilli)} ${item.unit} × ${formatMoney(item.unitPrice)} ＝ ${formatMoney(item.amount)}`
+}
+
+function changeParts({ before, after }: { before: QuoteDiffItem; after: QuoteDiffItem }): string[] {
+  const parts: string[] = []
+  if (before.trade !== after.trade) {
+    parts.push(`工種 ${before.trade || '未分類'} → ${after.trade || '未分類'}`)
+  }
+  if (before.quantityMilli !== after.quantityMilli || before.unit !== after.unit) {
+    parts.push(`數量 ${formatQuantity(before.quantityMilli)} ${before.unit} → ${formatQuantity(after.quantityMilli)} ${after.unit}`)
+  }
+  if (before.unitPrice !== after.unitPrice) {
+    parts.push(`單價 ${formatMoney(before.unitPrice)} → ${formatMoney(after.unitPrice)}`)
+  }
+  if (before.amount !== after.amount) {
+    parts.push(`小計 ${formatMoney(before.amount)} → ${formatMoney(after.amount)}`)
+  }
+  return parts
+}
+
+function DiffList({ title, items }: { title: string; items: QuoteDiffItem[] }) {
+  if (items.length === 0) {
+    return null
+  }
+  return (
+    <div className="quote-diff__group">
+      <h3 className="quote-diff__heading">{title}</h3>
+      <ul className="quote-diff__list">
+        {items.map((item, index) => (
+          <li key={index}>
+            <strong>{itemLabel(item)}</strong>
+            <span className="muted">{lineText(item)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function QuoteVersionDiff({ diff }: { diff: Diff }) {
+  const nothingChanged =
+    diff.added.length === 0 && diff.removed.length === 0 && diff.changed.length === 0 && diff.discountBefore === diff.discountAfter
+  return (
+    <details className="quote-diff">
+      <summary className="quote-diff__summary">
+        <span>和上一版比較（第 {diff.previousVersion} 版）</span>
+        <strong className="quote-diff__delta">{totalDeltaText(diff.totalDelta)}</strong>
+      </summary>
+      <div className="stack quote-diff__body">
+        {nothingChanged && <p className="muted">項目與優惠折讓都和上一版相同。</p>}
+        <DiffList title={`新增 ${diff.added.length} 項`} items={diff.added} />
+        <DiffList title={`移除 ${diff.removed.length} 項`} items={diff.removed} />
+        {diff.changed.length > 0 && (
+          <div className="quote-diff__group">
+            <h3 className="quote-diff__heading">調整 {diff.changed.length} 項</h3>
+            <ul className="quote-diff__list">
+              {diff.changed.map((change, index) => (
+                <li key={index}>
+                  <strong>{itemLabel(change.after)}</strong>
+                  {changeParts(change).map((part) => (
+                    <span key={part} className="muted">
+                      {part}
+                    </span>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {diff.discountBefore !== diff.discountAfter && (
+          <p>
+            優惠折讓 {formatMoney(diff.discountBefore)} → {formatMoney(diff.discountAfter)}
+          </p>
+        )}
+        <p className="quote-diff__total">
+          總計 {formatMoney(diff.totalBefore)} → {formatMoney(diff.totalAfter)}，{totalDeltaText(diff.totalDelta)}
+        </p>
+      </div>
+    </details>
+  )
+}
+
+export default QuoteVersionDiff

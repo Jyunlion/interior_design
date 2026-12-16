@@ -14,9 +14,12 @@ import (
 )
 
 const (
-	slowRequest        = 2 * time.Second
-	manyQueriesRequest = 100
+	slowRequest           = 2 * time.Second
+	manyQueriesRequest    = 100
+	manyQueriesFullBackup = 300
 )
+
+var fullBackupPatterns = map[string]bool{"GET /api/export": true, "POST /api/jobs/daily-backup": true}
 
 var secretSegmentParents = map[string]bool{"share": true, "share-links": true, "calendar": true}
 
@@ -90,7 +93,7 @@ func logRequest(r *http.Request, recorder *responseRecorder, latency time.Durati
 	if status == 0 {
 		status = http.StatusOK
 	}
-	level, message, ok := requestLogLevel(status, latency, queries)
+	level, message, ok := requestLogLevel(status, latency, queries, manyQueriesFor(r.Pattern))
 	if !ok {
 		return
 	}
@@ -110,13 +113,20 @@ func logRequest(r *http.Request, recorder *responseRecorder, latency time.Durati
 	slog.Log(r.Context(), level, message, attrs...)
 }
 
-func requestLogLevel(status int, latency time.Duration, queries int64) (slog.Level, string, bool) {
+func manyQueriesFor(pattern string) int64 {
+	if fullBackupPatterns[pattern] {
+		return manyQueriesFullBackup
+	}
+	return manyQueriesRequest
+}
+
+func requestLogLevel(status int, latency time.Duration, queries, manyQueries int64) (slog.Level, string, bool) {
 	switch {
 	case status >= http.StatusInternalServerError:
 		return slog.LevelError, "server error", true
 	case latency > slowRequest:
 		return slog.LevelWarn, "slow request", true
-	case queries > manyQueriesRequest:
+	case queries > manyQueries:
 		return slog.LevelWarn, "many queries", true
 	default:
 		return slog.LevelInfo, "", false

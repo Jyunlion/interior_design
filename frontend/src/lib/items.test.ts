@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems } from './items.ts'
+import { appendReplacingBlanks, blankItem, draftAmount, draftMargin, duplicateItem, fromCatalog, groupByTrade, isOrderedByTrade, itemProblem, isUnpriced, orderByTrade, sectionNumber, toDraftItems, tradeHeading, toLineItems, unpricedItems, unpricedMessage } from './items.ts'
 
 describe('items', () => {
   it('converts drafts to line items with deductions as negative quantities', () => {
@@ -14,6 +14,39 @@ describe('items', () => {
     const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
     const bad = { ...blankItem(), name: '天花板', quantity: '0', unitPrice: '3800' }
     expect(toLineItems([ok, bad]).error).toBe('第 2 項：數量要大於 0，最多三位小數')
+  })
+
+  it('names only the missing fields of an item', () => {
+    const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
+    expect(toLineItems([ok, { ...blankItem(), unitPrice: '100' }]).error).toBe('第 2 項缺名稱')
+    expect(toLineItems([{ ...ok, unit: ' ' }]).error).toBe('第 1 項缺單位')
+    expect(toLineItems([{ ...blankItem(), unit: '', unitPrice: '100' }]).error).toBe('第 1 項缺名稱與單位')
+  })
+
+  it('skips untouched blank items on save and keeps the on-screen numbers in errors', () => {
+    const blank = blankItem('木作')
+    const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
+    const nameless = { ...blankItem(), unitPrice: '500' }
+    expect(toLineItems([blank, ok, { ...blankItem(), unit: '' }])).toEqual({ items: toLineItems([ok]).items, error: '' })
+    expect(toLineItems([blank, ok, nameless])).toEqual({ items: [], error: '第 3 項缺名稱', invalid: { key: nameless.key, field: 'name' } })
+  })
+
+  it('points at the field that blocks saving', () => {
+    const ok = { ...blankItem(), name: '油漆', unitPrice: '1200' }
+    expect(itemProblem(ok)).toBeNull()
+    expect(itemProblem({ ...ok, unit: '' })?.field).toBe('unit')
+    expect(itemProblem({ ...ok, quantity: '0' })?.field).toBe('quantity')
+    expect(itemProblem({ ...ok, unitPrice: '12.5' })?.field).toBe('unitPrice')
+    expect(itemProblem({ ...ok, unitCost: 'abc' })?.field).toBe('unitCost')
+    expect(toLineItems([{ ...blankItem(), unitCost: '800' }]).invalid?.field).toBe('name')
+  })
+
+  it('drops untouched blank items when appending', () => {
+    const blank = blankItem('木作')
+    const typed = { ...blankItem(), note: '待確認' }
+    const named = { ...blankItem(), name: '油漆' }
+    const added = { ...blankItem(), name: '天花板' }
+    expect(appendReplacingBlanks([blank, typed, named], [added])).toEqual([typed, named, added])
   })
 
   it('restores deduction flag from saved items', () => {
@@ -60,6 +93,29 @@ describe('groupByTrade', () => {
     expect(isOrderedByTrade(orderByTrade(items))).toBe(true)
   })
 
+  it('orders trades by site construction order, matching trade keywords', () => {
+    const trades = ['清潔', '系統櫃', '油漆工程', '水電工程', '木作', '防水', '泥作', '保護', '拆除工程', '燈具', '電器']
+    const items = trades.map((trade, n) => ({ trade, n }))
+    expect(orderByTrade(items).map((i) => i.trade)).toEqual(['保護', '拆除工程', '水電工程', '泥作', '防水', '木作', '油漆工程', '系統櫃', '燈具', '電器', '清潔'])
+    expect(isOrderedByTrade([{ trade: '水電' }, { trade: '拆除' }])).toBe(false)
+  })
+
+  it('puts unknown trades before 清潔 in their first-appearance order', () => {
+    const items = [{ trade: '清潔' }, { trade: '窗簾' }, { trade: '木作' }, { trade: '' }, { trade: '冷氣' }, { trade: '拆除' }]
+    expect(orderByTrade(items).map((i) => i.trade)).toEqual(['拆除', '木作', '窗簾', '', '冷氣', '清潔'])
+  })
+
+  it('numbers sections in site order once items are ordered', () => {
+    const line = (trade: string) => ({ trade, amount: 1 })
+    const groups = groupByTrade(orderByTrade([line('水電'), line('拆除'), line('水電')]))
+    expect(groups.map((g, i) => `${sectionNumber(i)}、${tradeHeading(g.trade)}`)).toEqual(['一、拆除工程', '二、水電工程'])
+  })
+
+  it('leaves the price blank for unpriced catalog items', () => {
+    const starter = { id: 2, trade: '拆除', name: '地坪磁磚打除', unit: '坪', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 }
+    expect(fromCatalog(starter).unitPrice).toBe('')
+  })
+
   it('starts per-ping catalog items at the case area', () => {
     const catalogItem = { id: 1, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', unitCost: 0, useCount: 1 }
     expect(fromCatalog(catalogItem, 32.5).quantity).toBe('32.5')
@@ -87,5 +143,27 @@ describe('item cost conversion', () => {
     expect(toLineItems([{ ...base, unitCost: '4800' }]).items[0].unitCost).toBe(4800)
     expect('unitCost' in toLineItems([{ ...base, unitCost: '' }]).items[0]).toBe(false)
     expect(toLineItems([{ ...base, unitCost: '-1' }]).error).toBe('第 1 項：成本單價要是整數元')
+  })
+})
+
+describe('unpriced items', () => {
+  it('counts named items with a blank price but not untouched blanks or a typed 0', () => {
+    const drafts = [
+      blankItem(),
+      { ...blankItem('保護'), name: '地面保護工程' },
+      { ...blankItem('清潔'), name: '細清', unitPrice: '0' },
+      { ...blankItem('拆除'), name: '廢棄物清運', unitPrice: ' ' },
+    ]
+    expect(drafts.map(isUnpriced)).toEqual([false, true, false, true])
+    const entries = unpricedItems(drafts)
+    expect(entries.map((entry) => entry.label)).toEqual(['第 2 項「地面保護工程」', '第 4 項「廢棄物清運」'])
+    expect(entries[0].key).toBe(drafts[1].key)
+    expect(unpricedMessage(entries)).toBe('還有 2 項未填單價：第 2 項「地面保護工程」、第 4 項「廢棄物清運」。填好單價才能儲存或送出。')
+    expect(unpricedMessage([])).toBe('')
+  })
+
+  it('lists the first five and says how many in total', () => {
+    const drafts = Array.from({ length: 7 }, (_, index) => ({ ...blankItem(), name: `項目${index + 1}` }))
+    expect(unpricedMessage(unpricedItems(drafts))).toContain('第 5 項「項目5」 等 7 項。')
   })
 })

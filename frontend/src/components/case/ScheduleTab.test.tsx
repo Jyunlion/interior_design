@@ -1,8 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Crew } from '../../api/types.ts'
 import ScheduleTab from './ScheduleTab.tsx'
+import { todayInTaipei } from '../../lib/format.ts'
+import { addDays } from '../../lib/schedule.ts'
+
+vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
 
 const caseData = { id: 7, name: '陳宅' } as Case
 const crews: Crew[] = [{ name: '阿明', trade: '水電', phone: '0912-345-678', lastSeen: '2026-12-11' }]
@@ -74,9 +78,18 @@ describe('ScheduleTab', () => {
     expect(posted[0]).toMatchObject({ trade: '油漆', crewName: '小林', crewPhone: '0933-111-222' })
   })
 
-  it('offers to add a new crew to the directory after saving', async () => {
+  it('keeps hinting scheduled crews missing from the directory until added or dismissed', async () => {
     const created: unknown[] = []
-    let contacts = [{ id: 3, name: '小林', trades: ['木作'], phone: '0933-111-222', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
+    const dismissedPosts: unknown[] = []
+    let contacts = [{ id: 3, name: '小林', trades: ['木作'], phone: '0933-111-222', lineId: '', note: '', aliases: ['林師傅'], lastWorkedOn: '', caseCount: 0 }]
+    let dismissed = ['大同建材']
+    const assignments = [
+      { id: 1, caseId: 7, trade: '水電', crewName: '阿忠', crewPhone: '', startsOn: '2026-12-20', endsOn: '2026-12-21', note: '', photoIds: [], unfinished: [] },
+      { id: 2, caseId: 7, trade: '冷氣', crewName: ' 阿忠 ', crewPhone: '0912-345-678', startsOn: '2026-12-22', endsOn: '2026-12-22', note: '', photoIds: [], unfinished: [] },
+      { id: 3, caseId: 7, trade: '木作', crewName: '林師傅', crewPhone: '', startsOn: '2026-12-23', endsOn: '2026-12-24', note: '', photoIds: [], unfinished: [] },
+      { id: 4, caseId: 7, trade: '玻璃', crewName: '大同建材', crewPhone: '', startsOn: '2026-12-25', endsOn: '2026-12-25', note: '', photoIds: [], unfinished: [] },
+      { id: 5, caseId: 7, trade: '油漆', crewName: '阿彬', crewPhone: '', startsOn: '2026-12-26', endsOn: '2026-12-26', note: '', photoIds: [], unfinished: [] },
+    ]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -88,10 +101,19 @@ describe('ScheduleTab', () => {
           contacts = [...contacts, contact]
           return Promise.resolve(jsonResponse(contact, 201))
         }
-        if (init?.method === 'POST') {
-          return Promise.resolve(jsonResponse({}, 201))
+        if (init?.method === 'POST' && url.endsWith('/crew-name-dismissals')) {
+          const body = JSON.parse(String(init.body))
+          dismissedPosts.push(body)
+          dismissed = [...dismissed, body.name]
+          return Promise.resolve(new Response(null, { status: 204 }))
         }
-        return Promise.resolve(jsonResponse(url.endsWith('/crew-contacts') ? contacts : []))
+        if (url.endsWith('/crew-contacts')) {
+          return Promise.resolve(jsonResponse(contacts))
+        }
+        if (url.endsWith('/crew-name-dismissals')) {
+          return Promise.resolve(jsonResponse(dismissed))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/cases/7/schedule') ? assignments : []))
       }),
     )
     render(
@@ -99,26 +121,22 @@ describe('ScheduleTab', () => {
         <ScheduleTab caseData={caseData} />
       </MemoryRouter>,
     )
-    await screen.findByLabelText('從師傅通訊錄選')
+    const hints = await screen.findByRole('list', { name: '還沒在師傅通訊錄' })
+    await vi.waitFor(() => expect(hints.querySelectorAll('li')).toHaveLength(2))
+    expect(hints.textContent).toContain('阿忠 還沒在師傅通訊錄（水電、冷氣・0912-345-678）')
+    expect(hints.textContent).toContain('阿彬 還沒在師傅通訊錄（油漆）')
+    expect(hints.textContent).not.toContain('林師傅')
+    expect(hints.textContent).not.toContain('大同建材')
 
-    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '油漆' } })
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '林師傅' } })
-    fireEvent.change(screen.getByLabelText('師傅電話（選填）'), { target: { value: '0933111222' } })
-    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
-    await vi.waitFor(() => expect((screen.getByLabelText('師傅') as HTMLInputElement).value).toBe(''))
-    expect(screen.queryByRole('button', { name: '加入師傅通訊錄' })).toBeNull()
-
-    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '水電' } })
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
-    fireEvent.change(screen.getByLabelText('師傅電話（選填）'), { target: { value: '0912-345-678' } })
-    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
-    const offer = await screen.findByRole('region', { name: '加入師傅通訊錄' })
-    expect(offer.textContent).toContain('阿明（水電・0912-345-678）還不在師傅通訊錄')
-
-    fireEvent.click(screen.getByRole('button', { name: '加入師傅通訊錄' }))
-    expect(await screen.findByText('已把阿明加入師傅通訊錄')).toBeTruthy()
-    expect(created).toEqual([{ name: '阿明', trades: ['水電'], phone: '0912-345-678', lineId: '', note: '', aliases: [] }])
+    fireEvent.click(screen.getByRole('button', { name: '把阿忠加入師傅通訊錄' }))
+    expect(await screen.findByText('已把阿忠加入師傅通訊錄')).toBeTruthy()
+    expect(created).toEqual([{ name: '阿忠', trades: ['水電', '冷氣'], phone: '0912-345-678', lineId: '', note: '', aliases: [] }])
     expect(screen.getByRole('link', { name: '看資料 ›' })).toHaveAttribute('href', '/crews/8')
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: '把阿忠加入師傅通訊錄' })).toBeNull())
+
+    fireEvent.click(screen.getByRole('button', { name: '阿彬不用加入師傅通訊錄' }))
+    await vi.waitFor(() => expect(screen.queryByRole('list', { name: '還沒在師傅通訊錄' })).toBeNull())
+    expect(dismissedPosts).toEqual([{ name: '阿彬' }])
   })
 
   it('warns when the crew is already booked elsewhere on those days', async () => {
@@ -308,15 +326,365 @@ describe('ScheduleTab', () => {
         return Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? schedule : []))
       }),
     )
+    const onChanged = vi.fn()
     render(
       <MemoryRouter>
-        <ScheduleTab caseData={caseData} />
+        <ScheduleTab caseData={caseData} onChanged={onChanged} />
       </MemoryRouter>,
     )
 
     fireEvent.click(await screen.findByRole('button', { name: '浴室排水改為已完成' }))
     await vi.waitFor(() => expect(screen.getByRole('region', { name: '完工回報' })).toHaveTextContent('完工回報：1 項未完成廚房加迴路'))
     expect(posted).toEqual([{ url: '/api/schedule/4/unfinished/resolve', body: { itemKeys: ['quote:3:1'] } }])
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves the agreed pay and shows it against what the crew claimed', async () => {
+    const posted: unknown[] = []
+    const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-10', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
+    const schedule = [
+      { ...base, agreedPay: 65000, claimedPay: 30000 },
+      { ...base, id: 5, trade: '木作', agreedPay: 50000, claimedPay: 52000 },
+      { ...base, id: 6, trade: '油漆', agreedPay: null, claimedPay: 8000 },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({}, 201))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? schedule : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('議定工錢 NT$ 65,000・師傅已請 NT$ 30,000・還可請 NT$ 35,000')).toBeInTheDocument()
+    expect(screen.getByText(/超過 NT\$ 2,000/)).toHaveClass('notice--warning')
+    expect(screen.getAllByText(/議定工錢 NT/)).toHaveLength(2)
+
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '泥作' } })
+    const pay = screen.getByLabelText(/^議定工錢/)
+    fireEvent.change(pay, { target: { value: '-5' } })
+    expect(screen.getByRole('button', { name: '加入排程' })).toBeDisabled()
+    fireEvent.change(pay, { target: { value: '65,000' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ trade: '泥作', agreedPay: 65000 })
+  })
+
+  it('prefills the agreed pay from the same crew and trade last time, keeping manual edits', async () => {
+    const posted: unknown[] = []
+    const asked: string[] = []
+    const history: Record<string, { amount: number; trade: string; caseId: number; caseName: string; startsOn: string }> = {
+      阿明: { amount: 65000, trade: '水電', caseId: 3, caseName: '王宅', startsOn: '2026-11-03' },
+      阿華: { amount: 30000, trade: '泥作', caseId: 7, caseName: '陳宅', startsOn: '2026-12-01' },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), 'http://localhost')
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({}, 201))
+        }
+        if (url.pathname.endsWith('/cases/7/crew-last-pay')) {
+          asked.push(`${url.searchParams.get('crewName')}|${url.searchParams.get('trade')}`)
+          return Promise.resolve(jsonResponse({ last: history[url.searchParams.get('crewName') ?? ''] ?? null }))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await screen.findByText(/還沒有排程/)
+    const pay = screen.getByLabelText(/^議定工錢/) as HTMLInputElement
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '水電' } })
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    await vi.waitFor(() => expect(pay.value).toBe('65000'))
+    expect(screen.getByText('上次 NT$ 65,000（王宅 11/3），已帶入，可以改')).toBeInTheDocument()
+    expect(asked).toContain('阿明|水電')
+
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿華' } })
+    expect(await screen.findByText('上次做泥作 NT$ 30,000（陳宅 12/1），工種不同沒帶入')).toBeInTheDocument()
+    expect(pay.value).toBe('')
+
+    fireEvent.change(pay, { target: { value: '40000' } })
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    expect(await screen.findByText(/上次 NT\$ 65,000/)).toBeInTheDocument()
+    expect(pay.value).toBe('40000')
+
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ trade: '水電', crewName: '阿明', agreedPay: 40000 })
+  })
+
+  it('fills agreed pay inline on a row without it and offers a LINE confirmation without a link when none exists', async () => {
+    const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-16', endsOn: '2026-12-16', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, claimedPay: 0 }
+    let agreedPay: number | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT' && url.endsWith('/schedule/4/agreed-pay')) {
+          agreedPay = JSON.parse(String(init.body)).agreedPay
+          return Promise.resolve(jsonResponse({ ...base, agreedPay, shareToken: '' }))
+        }
+        if (url.includes('/crew-last-pay')) {
+          return Promise.resolve(jsonResponse({ last: null }))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/7/schedule') ? [{ ...base, agreedPay }, { ...base, id: 5, trade: '木作', agreedPay: 50000 }] : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const mark = await screen.findByRole('button', { name: '填阿明的議定工錢' })
+    expect(screen.getAllByText('還沒講好工錢')).toHaveLength(1)
+    fireEvent.click(mark)
+    fireEvent.change(within(screen.getByRole('form', { name: '阿明的議定工錢' })).getByRole('textbox'), { target: { value: '12,000' } })
+    fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
+    const line = await screen.findByRole('link', { name: 'LINE 給阿明確認工錢' })
+    expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe('阿明師傅您好，陳宅 水電 12/16 工錢講好 NT$ 12,000，有問題再跟我說')
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(await screen.findByText('議定工錢 NT$ 12,000・師傅已請 NT$ 0・還可請 NT$ 12,000')).toBeInTheDocument()
+    expect(screen.queryByText('還沒講好工錢')).toBeNull()
+  })
+
+  it('offers a LINE pay confirmation after adding with agreed pay and attaches a new crew link on request', async () => {
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, claimedPay: 0 }
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/cases/7/schedule')) {
+          const body = JSON.parse(String(init.body))
+          calls.push('create')
+          return Promise.resolve(jsonResponse({ ...base, ...body, id: 9, endsOn: body.endsOn || body.startsOn }, 201))
+        }
+        if (init?.method === 'POST' && url.endsWith('/schedule/9/link')) {
+          calls.push('link')
+          return Promise.resolve(jsonResponse({ token: 'tok9', work: { items: [] } }))
+        }
+        if (url.includes('/crew-last-pay')) {
+          return Promise.resolve(jsonResponse({ last: null }))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await screen.findByText(/還沒有排程/)
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '水電' } })
+    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    fireEvent.change(screen.getByLabelText('進場日'), { target: { value: '2026-12-16' } })
+    fireEvent.change(screen.getByLabelText(/^議定工錢/), { target: { value: '12000' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+
+    const line = await screen.findByRole('link', { name: 'LINE 給阿明確認工錢' })
+    expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe('阿明師傅您好，陳宅 水電 12/16 工錢講好 NT$ 12,000，有問題再跟我說')
+    expect(calls).toEqual(['create'])
+
+    fireEvent.click(screen.getByRole('button', { name: '產生阿明的連結並附上' }))
+    await vi.waitFor(() => expect(calls).toEqual(['create', 'link']))
+    await vi.waitFor(() =>
+      expect(new URL(screen.getByRole('link', { name: 'LINE 給阿明確認工錢' }).getAttribute('href') ?? '').searchParams.get('text')).toBe(
+        `阿明師傅您好，陳宅 水電 12/16 工錢講好 NT$ 12,000，有問題再跟我說\n${window.location.origin}/s/tok9`,
+      ),
+    )
+    expect(screen.queryByRole('button', { name: '產生阿明的連結並附上' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(screen.queryByRole('link', { name: 'LINE 給阿明確認工錢' })).toBeNull()
+  })
+
+  it('does not offer a pay confirmation after adding without agreed pay', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          const body = JSON.parse(String(init.body))
+          return Promise.resolve(jsonResponse({ ...body, id: 9, caseId: 7, caseName: '陳宅' }, 201))
+        }
+        return Promise.resolve(jsonResponse(String(input).includes('/crew-last-pay') ? { last: null } : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await screen.findByText(/還沒有排程/)
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '水電' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect((screen.getByLabelText('工種') as HTMLInputElement).value).toBe(''))
+    expect(screen.queryByRole('status', { name: /工錢已存/ })).toBeNull()
+  })
+
+  it('offers a LINE pay confirmation with the active crew link after changing the agreed pay in the edit form', async () => {
+    const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-16', endsOn: '2026-12-18', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, claimedPay: 0 }
+    let agreedPay: number | null = 50000
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT' && url.endsWith('/schedule/4')) {
+          agreedPay = JSON.parse(String(init.body)).agreedPay
+          return Promise.resolve(jsonResponse({ ...base, agreedPay, shareToken: 'tok4' }))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/7/schedule') ? [{ ...base, agreedPay }] : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '編輯' }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: '儲存' })).toBeNull())
+    expect(screen.queryByRole('status', { name: '阿明的工錢已存' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '編輯' }))
+    const forms = screen.getAllByLabelText(/^議定工錢/)
+    fireEvent.change(forms[forms.length - 1], { target: { value: '55000' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    const line = await screen.findByRole('link', { name: 'LINE 給阿明確認工錢' })
+    expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toBe(
+      `阿明師傅您好，陳宅 水電 12/16–12/18 工錢講好 NT$ 55,000，有問題再跟我說\n${window.location.origin}/s/tok4`,
+    )
+    expect(screen.queryByRole('button', { name: '產生阿明的連結並附上' })).toBeNull()
+    expect(await screen.findByText('議定工錢 NT$ 55,000・師傅已請 NT$ 0・還可請 NT$ 55,000')).toBeInTheDocument()
+  })
+  it('keeps a LINE pay confirmation on every row with agreed pay and shows the crew acknowledgment', async () => {
+    const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-12-16', endsOn: '2026-12-18', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, claimedPay: 0 }
+    const schedule = [
+      { ...base, agreedPay: 65000, payAck: { at: '2026-12-15T02:00:00Z', by: '阿明', amount: 65000 } },
+      { ...base, id: 5, trade: '木作', crewName: '阿華', startsOn: '2026-12-19', endsOn: '2026-12-19', agreedPay: 90000, payAck: { at: '2026-12-14T02:00:00Z', by: '阿華', amount: 80000 } },
+      { ...base, id: 6, trade: '油漆', crewName: '阿志', agreedPay: null, payAck: null },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/schedule/5/link')) {
+          return Promise.resolve(jsonResponse({ token: 'tok5', work: { items: [] } }))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/7/schedule') ? schedule : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('師傅已同意 12/15')).toHaveClass('crew-status--confirmed')
+    expect(screen.getByText('工錢改過，師傅 12/14 同意的是 NT$ 80,000，待再確認')).toHaveClass('crew-status--overdue')
+    expect(screen.getByRole('button', { name: '阿明：LINE 確認工錢' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '阿志：LINE 確認工錢' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '阿華：LINE 確認工錢' }))
+    const line = await screen.findByRole('link', { name: 'LINE 給阿華確認工錢' })
+    const text = () => new URL(line.getAttribute('href') ?? '').searchParams.get('text')
+    expect(text()).toBe('阿華師傅您好，陳宅 木作 12/19 工錢講好 NT$ 90,000，有問題再跟我說')
+    expect(screen.queryByRole('button', { name: '阿華：LINE 確認工錢' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '產生阿華的連結並附上' }))
+    await vi.waitFor(() => expect(text()).toBe(`阿華師傅您好，陳宅 木作 12/19 工錢講好 NT$ 90,000，有問題再跟我說\n${window.location.origin}/s/tok5`))
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(await screen.findByRole('button', { name: '阿華：LINE 確認工錢' })).toBeInTheDocument()
+  })
+
+  it('adds the agreed pay to the crew message only when the designer ticks it', async () => {
+    const start = addDays(todayInTaipei(), 1)
+    const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: start, endsOn: start, note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, claimedPay: 0 }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/link')) {
+          return Promise.resolve(jsonResponse({ token: 'tok', work: { items: [] } }))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/7/schedule') ? [{ ...base, agreedPay: 65000 }, { ...base, id: 5, trade: '木作', crewName: '阿華', agreedPay: null }] : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const [paid, unpaid] = await screen.findAllByRole('button', { name: '傳給師傅' })
+    const messageText = () => new URL(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '').searchParams.get('text') ?? ''
+    fireEvent.click(paid)
+    const option = await screen.findByRole('checkbox', { name: '訊息附上議定工錢' })
+    expect(option).not.toBeChecked()
+    expect(messageText()).not.toContain('工錢')
+    fireEvent.click(option)
+    expect(messageText()).toContain('工錢：NT$ 65,000（已講好）')
+
+    fireEvent.click(unpaid)
+    await vi.waitFor(() => expect(screen.getAllByRole('link', { name: '傳到 LINE' })).toHaveLength(2))
+    expect(screen.getAllByRole('checkbox', { name: '訊息附上議定工錢' })).toHaveLength(1)
+  })
+
+  it('marks past schedules without a done report for the designer', async () => {
+    const yesterday = addDays(todayInTaipei(), -1)
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewName: '', crewPhone: '', startsOn: addDays(yesterday, -2), endsOn: yesterday, note: '', confirmedAt: null, confirmedBy: '', doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay: null, claimedPay: 0 }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        return Promise.resolve(jsonResponse(url.endsWith('/7/schedule') ? [
+          { ...base, id: 1, trade: '水電', doneAt: null },
+          { ...base, id: 2, trade: '木作', doneAt: '2026-12-01T09:00:00Z', doneBy: '阿華' },
+          { ...base, id: 3, trade: '油漆', doneAt: null, startsOn: todayInTaipei(), endsOn: todayInTaipei() },
+        ] : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findAllByText('過了預定完工日還沒回報')).toHaveLength(1)
+    const row = screen.getByText('過了預定完工日還沒回報').closest('li') as HTMLElement
+    expect(within(row).getByText('水電')).toBeInTheDocument()
+  })
+
+  it('saves the Sunday work setting with the schedule', async () => {
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({}, 201))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(await screen.findByLabelText('工種'), { target: { value: '泥作' } })
+    const sunday = screen.getByRole('checkbox', { name: '週日也上工' })
+    expect(sunday).not.toBeChecked()
+    fireEvent.click(sunday)
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ trade: '泥作', sundayWork: true })
   })
 })
 
