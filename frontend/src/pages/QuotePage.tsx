@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, Measurement, Payments, Quote } from '../api/types.ts'
+import type { Case, CatalogItem, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
@@ -11,6 +11,7 @@ import Money from '../components/Money.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
+import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import QuoteValidity from '../components/QuoteValidity.tsx'
@@ -33,6 +34,8 @@ import { quoteCaseHint } from '../lib/quoteLinks.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
 import { splitByPercents, type SplitPreset } from '../lib/milestoneSplit.ts'
 import { revealField } from '../lib/reveal.ts'
+import { applyCatalogMatch } from '../lib/defaultUnit.ts'
+import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 
 function discountText(amount: number): string {
   return amount > 0 ? String(amount) : ''
@@ -69,6 +72,7 @@ function QuotePage() {
   const [settingMilestones, setSettingMilestones] = useState(false)
   const [milestonePrompt, setMilestonePrompt] = useState(false)
   const milestonePresets = useRef<HTMLDivElement>(null)
+  const unitGuard = useDefaultUnitGuard()
 
   useEffect(() => {
     if (caseHint) {
@@ -197,6 +201,20 @@ function QuotePage() {
       return
     }
     void send()
+  }
+
+  function guardUnits() {
+    void unitGuard.guard(drafts, guardMilestones)
+  }
+
+  function sendDespiteUnits() {
+    unitGuard.close()
+    guardMilestones()
+  }
+
+  function applyUnit(key: string, match: CatalogItem) {
+    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, caseData?.areaPing ?? 0) : item)))
+    markEdited()
   }
 
   function sendWithoutMilestones() {
@@ -388,6 +406,9 @@ function QuotePage() {
         />
       )}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
+      {quote.status === 'draft' && unitGuard.catalog && (
+        <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />
+      )}
       {quote.status === 'draft' && milestonePrompt && milestones?.length === 0 && (
         <MilestoneGateNotice onSet={goSetMilestones} onSkip={sendWithoutMilestones} />
       )}
@@ -405,7 +426,7 @@ function QuotePage() {
             <button type="button" className="button button--secondary" onClick={save} disabled={!dirty}>
               儲存
             </button>
-            <button type="button" className="button button--primary" onClick={() => blockUnpriced() || studioGate.guard(guardMilestones)}>
+            <button type="button" className="button button--primary" disabled={unitGuard.checking} onClick={() => blockUnpriced() || studioGate.guard(guardUnits)}>
               送給業主確認
             </button>
           </>
