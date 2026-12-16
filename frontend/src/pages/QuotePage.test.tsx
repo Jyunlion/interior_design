@@ -692,7 +692,7 @@ describe('QuotePage version diff', () => {
   })
 
   it('tells the client in the LINE message how much the new version changed and why', async () => {
-    stubServer({
+    const sentQuote: Quote = {
       ...quote,
       version: 2,
       status: 'sent',
@@ -715,7 +715,15 @@ describe('QuotePage version diff', () => {
         totalAfter: 22000,
         totalDelta: 2000,
       },
-    })
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        const body = url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? sentQuote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
     renderPage()
     const card = await screen.findByRole('region', { name: '業主連結' })
     const text = decodeURIComponent(within(card).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
