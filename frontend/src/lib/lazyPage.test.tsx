@@ -75,6 +75,20 @@ describe('chunk-load error recovery', () => {
     expect(await screen.findByRole('heading', { name: '報價單' })).toBeInTheDocument()
   })
 
+  it('renders a preloaded page right away without the loading fallback', async () => {
+    const importer = vi.fn(() => Promise.resolve({ default: () => <h1>分享頁</h1> }))
+    const Page = lazyPage(importer)
+    await Page.preload()
+    render(
+      <Suspense fallback={<p>載入中…</p>}>
+        <Page />
+      </Suspense>,
+    )
+    expect(screen.getByRole('heading', { name: '分享頁' })).toBeInTheDocument()
+    expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
+    expect(importer).toHaveBeenCalledTimes(1)
+  })
+
   it('swallows preload failures without reloading', async () => {
     const Page = lazyPage(chunkError)
     await expect(Page.preload()).resolves.toBeUndefined()

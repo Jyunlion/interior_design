@@ -34,6 +34,8 @@ func TestSPAHandlerServesFilesAndFallsBackToIndex(t *testing.T) {
 		{"/cases/1", http.StatusOK, "index"},
 		{"/assets", http.StatusOK, "index"},
 		{"/missing.png", http.StatusOK, "index"},
+		{"/assets/SharePage-old.js", http.StatusNotFound, "404 page not found\n"},
+		{"/assets/nested/missing.css", http.StatusNotFound, "404 page not found\n"},
 	}
 	for _, tc := range cases {
 		recorder := httptest.NewRecorder()

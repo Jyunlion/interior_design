@@ -131,3 +131,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [item-name-suggestions](2026-12-15-item-name-suggestions.md) | 報價與變更單打項目名稱 2 字以上時，欄位下方列出最多 5 筆項目庫建議（同工種優先），點選或方向鍵＋Enter 帶入工種、名稱、單位、單價、成本、規格 | 自主開發 #282 |
 | [quote-version-diff](2026-12-15-quote-version-diff.md) | 報價連結與設計師報價頁顯示收合的「和上一版比較」：新增、移除、調整項目（工種＋名稱＋單位配對，再用名稱），折讓變化與「比上一版多／少 NT$ X」；後端 `domain.DiffQuotes` 計算，不含成本 | 自主開發 #286 |
 | [schedule-hide-done](2026-12-15-schedule-hide-done.md) | 兩週工班行程與首頁「今天進場」：師傅回報完工後之後的日子不再列、完工當天標「已完工」；週日不列，除非排程在週日進場或結束、或週日回報完工 | 自主開發 #283 |
+| [share-page-preload](2026-12-16-share-page-preload.md) | `/s/` 分享連結的 HTML 依 Vite manifest 預載分享頁程式檔，前端在分享路徑等模組載入再顯示（4G 量測 1433 → 878 ms）；缺少的 `/assets/*` 回 404 | 自主開發 #292 |
