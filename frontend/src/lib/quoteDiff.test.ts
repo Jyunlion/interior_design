@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import type { QuoteDiffItem, QuoteVersionDiff } from '../api/types.ts'
+import { quoteDiffSummary } from './quoteDiff.ts'
+
+function item(name: string, quantity: number, unitPrice: number, trade = ''): QuoteDiffItem {
+  return { trade, name, unit: '式', quantityMilli: quantity * 1000, unitPrice, amount: quantity * unitPrice }
+}
+
+function diff(overrides: Partial<QuoteVersionDiff>): QuoteVersionDiff {
+  return {
+    previousVersion: 1,
+    added: [],
+    removed: [],
+    changed: [],
+    discountBefore: 0,
+    discountAfter: 0,
+    totalBefore: 100000,
+    totalAfter: 100000,
+    totalDelta: 0,
+    ...overrides,
+  }
+}
+
+describe('quoteDiffSummary', () => {
+  it('says the total change and the main adjustments ordered by amount', () => {
+    expect(
+      quoteDiffSummary(
+        diff({
+          changed: [{ before: item('拆除工程', 3, 20000, '拆除'), after: item('拆除工程', 2, 20000, '拆除') }],
+          added: [item('系統櫃', 1, 15000)],
+          removed: [item('木作踢腳板', 1, 3000)],
+          totalAfter: 92000,
+          totalDelta: -8000,
+        }),
+      ),
+    ).toBe('這版比上一版少 NT$ 8,000，主要調整：拆除工程數量 3→2、新增 系統櫃、刪除 木作踢腳板')
+  })
+
+  it('lists at most three adjustments and counts the rest', () => {
+    expect(
+      quoteDiffSummary(
+        diff({
+          added: [item('小燈', 1, 500), item('系統櫃', 1, 40000)],
+          removed: [item('木作踢腳板', 1, 3000), item('窗簾', 1, 9000)],
+          totalDelta: 28500,
+        }),
+      ),
+    ).toBe('這版比上一版多 NT$ 28,500，主要調整：新增 系統櫃、刪除 窗簾、刪除 木作踢腳板等 4 項')
+  })
+
+  it('names a unit price change', () => {
+    expect(
+      quoteDiffSummary(
+        diff({ changed: [{ before: item('油漆', 10, 800), after: item('油漆', 10, 1000) }], totalDelta: 2000 }),
+      ),
+    ).toBe('這版比上一版多 NT$ 2,000，主要調整：油漆單價 NT$ 800→NT$ 1,000')
+  })
+
+  it('says the discount change when nothing else changed', () => {
+    expect(quoteDiffSummary(diff({ discountBefore: 0, discountAfter: 5000, totalDelta: -5000 }))).toBe(
+      '這版比上一版少 NT$ 5,000，優惠折讓 NT$ 0→NT$ 5,000',
+    )
+  })
+
+  it('ranks a discount change among the item changes', () => {
+    expect(
+      quoteDiffSummary(
+        diff({ added: [item('系統櫃', 1, 15000)], discountBefore: 2000, discountAfter: 20000, totalDelta: -3000 }),
+      ),
+    ).toBe('這版比上一版少 NT$ 3,000，主要調整：優惠折讓 NT$ 2,000→NT$ 20,000、新增 系統櫃')
+  })
+
+  it('says items moved even when the total stayed the same', () => {
+    expect(
+      quoteDiffSummary(
+        diff({ added: [item('系統櫃', 1, 3000)], removed: [item('木作踢腳板', 1, 3000)] }),
+      ),
+    ).toBe('這版總計和上一版相同，主要調整：新增 系統櫃、刪除 木作踢腳板')
+  })
+
+  it('adds nothing when the versions are identical', () => {
+    expect(quoteDiffSummary(diff({}))).toBe('')
+  })
+})
