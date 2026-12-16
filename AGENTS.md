@@ -29,7 +29,7 @@ only point here. Keep it short: every line costs context in every session.
 - Single user: the designer is the only account. Clients and crews never sign up; they open unguessable share links (confirm a quote, sign a change order, view progress).
 - All outside communication is 1:1 private LINE chats. v1 integrates by producing links and text the designer pastes into LINE, and by importing chats the designer exports from LINE (`backend/internal/linechat`). Do not build a LINE Official Account, bot or group features in v1.
 - Phone first: every designer screen must work one-handed on a phone on site. Quotes replace handwritten ones, so entry must be fast (item library, copy from past cases).
-- Feature order: cases → mobile quote + item library → change orders with client sign-off → billing/payment tracking → daily site log. Punch list, warranty reminders, crew scheduling and LINE OA are phase 2.
+- Phase 1 (cases, quotes, change orders, billing, site logs) and most phase 2 items are built (see README 功能); LINE Official Account stays a proposal in `docs/autopilot.md`.
 - Data lives in PostgreSQL (`pgx/v5` via `database/sql`; SQL uses `?` placeholders rebound to `$n`); photos go through `blob.Store` (GCS in production). Production: Cloud Run us-central1 + Neon free Postgres + GCS free tier, all in US regions to stay free. Go is 1.26 (`go.mod` `toolchain` pins the patch; Dockerfile `golang:1.26-alpine`); golangci-lint is v2.16.0 (built with Go 1.26). `backend/internal/repocheck` fails if these Go/golangci-lint versions drift apart. When raising Go, raise golangci-lint in `ci.yml` to a release built with that Go, and keep Go on a supported release so `govulncheck` stays green.
 - Money is integer NT$ (no floats). Quotes and signed change orders are immutable once confirmed; edits create a new version.
 - UI text is zh-TW; identifiers and code stay English.
@@ -38,7 +38,7 @@ only point here. Keep it short: every line costs context in every session.
 - The frontend predates the shadcn/ui + Tailwind rule and uses plain CSS (`frontend/src/index.css`); keep that stack unless the owner asks to migrate.
 - Involvement default: autonomous <!-- autonomous | involved -->
 - Deploys: `main` → production Cloud Run `interior-design` (`deploy.yml`); `develop` → staging `interior-design-dev` (`deploy-dev.yml`, separate DB `DEV_DATABASE_URL`). These workflow names predate `wf-ci`'s `deploy-staging.yml` / `deploy-production.yml`; keep them.
-- CI (`ci.yml`: backend, frontend, `e2e` (Playwright on real Go + Postgres; not a required check), govulncheck/npm audit, `workflows` (actionlint + zizmor + Dependabot schema), Docker build) runs in full on every PR into `develop` or `main` (docs-only PRs skipped); on push to `main` only backend and frontend run again, and `deploy.yml` deploys only after that run passes. The repo is public since 2026-12-11, so Actions minutes are free: this overrides the core CI/CD line and the "no CI on PRs into develop" parts of `wf-ci` and `wf-ship`. Still run `wf-verify` full mode locally, and merge a feature PR only after its CI is green.
+- CI (`ci.yml`: backend, frontend, `e2e` (Playwright on real Go + Postgres; not a required check), govulncheck/npm audit, `workflows` (actionlint + zizmor + Dependabot schema), Docker build) runs every job on every PR into `develop` or `main` (docs-only PRs skipped), not only on PRs into `main` as `wf-ci` suggests; the repo is public, so Actions minutes are free. On push to `main` only backend and frontend run again, and `deploy.yml` deploys only after that run passes.
 - Branch protection is enforced now that the repo is public, overriding the core "do not rely on branch protection" line: ruleset `protect-develop` blocks deleting and force-pushing `develop`; `protect-main` blocks the same on `main` and requires a PR with the `backend` and `frontend` checks green. Releases still go through a temporary `release/YYYY-MM-DD` head (`wf-release`), since head branches auto-delete on merge. Fork PRs need the owner's approval before Actions run. CodeQL, secret scanning and Dependabot alerts are on: treat their alerts like failing checks. zizmor (`.github/zizmor.yml`) allows tag-pinned actions and ignores only `deploy.yml`'s `workflow_run` trigger; checkouts set `persist-credentials: false`, workflows grant `contents: read`.
 - Dependabot (`.github/dependabot.yml`) opens weekly grouped PRs into `develop` for gomod, npm, Docker and Actions. Their English `chore(deps)` subjects are exempt from the zh-TW subject rule; merge them like feature PRs once CI is green. Go minor and Node major image bumps are ignored there: upgrade those by hand with `go.mod`, `ci.yml` and golangci-lint.
 <!-- ai-workflow:project:end -->
@@ -76,11 +76,11 @@ Default loop for any non-trivial change: **Explore → Tidy docs → Plan → Im
 2. **Tidy docs** — `wf-docs` mode A: verify and condense the docs the task relies on.
 3. **Plan** — `wf-plan` for new features, changes touching more than ~3 files, schema/API changes or anything ambiguous; it runs `wf-design` when the task touches any UI. Involved mode stops here for approval.
 4. **Implement** — small, focused steps following existing patterns. No unrelated refactors or drive-by reformatting.
-5. **Verify** — `wf-verify`. Never claim something works without running it.
+5. **Verify** — `wf-verify`: the checks related to the change; CI on the PR runs the full suite. Never claim something works without running it.
 6. **Review** — `wf-review` on your own diff.
 7. **Sync docs** — `wf-docs` mode B, after every finished item, however small: assess whether related docs need updating, tidying or condensing, and make the needed changes in the same PR.
 8. **Explain** — `wf-explain`: complete zh-TW briefing of flow and business logic. Involved mode stops here for approval.
-9. **Ship** — `wf-ship`: full local checks, PR into `develop`, merge, delete the branch.
+9. **Ship** — `wf-ship`: PR into `develop`, merge once CI passes, delete the branch.
 10. **Release** — `wf-release`, only when the owner asks to go live (「上線」「發布」).
 
 Other skills: `wf-init` (new project setup), `wf-ci` (any CI/CD change), `wf-research` (weekly research), `wf-usertest` (simulated user testing), `wf-autopilot` (自主開發).
@@ -109,13 +109,13 @@ Applies to new projects and components. An existing project keeps its stack; nev
 ## Git and releases
 
 - **`main` is production; `develop` is staging** (every update deploys staging). `develop` is long-lived: never delete it, never use it as a PR head; if missing, create it from `main`. Do not rely on branch protection: GitHub Free does not enforce it on private repositories.
-- **Every change:** its own branch from the latest `origin/develop` → full local checks → PR into `develop` → merge it yourself, without asking → delete the branch locally and on the remote (`wf-ship`).
+- **Every change:** its own branch from the latest `origin/develop` → related local checks → PR into `develop` → merge it yourself once CI passes, without asking → delete the branch locally and on the remote (`wf-ship`).
 - **Going live:** only via `wf-release`: a temporary `release/YYYY-MM-DD` branch from `develop`, a PR into `main`, merged by the owner.
 - **Never commit directly to `main` or `develop`**, except syncing `main` back into `develop` after a release and Autopilot bookkeeping in `docs/autopilot.md` and `docs/user-feedback.md`.
 - **Branch names:** `<type>/<short-kebab-description>`, 2–5 lowercase English words that say what the branch changes (e.g. `feat/user-login`, `fix/null-avatar`). Never generic or opaque names (`feat/update`, `fix/bug`, `wip`, `task-1`, dates, random or session suffixes, tool prefixes like `claude/`). Only exception: `release/YYYY-MM-DD` (add `-2`, `-3` for further releases the same day).
 - **Working with branches:** create, split, switch and commit on your own branches freely, and merge `develop` into them to stay current. Never switch with uncommitted changes (commit or stash; never discard work), only rewrite or delete branches you created, never force-push. List the branches you created in the briefing.
 - **Commits:** Conventional Commits, subject in zh-TW, ≤ 72 chars: `fix(auth): 修正 token 過期未重新整理`.
-- **CI/CD:** use `wf-ci` for any workflow change. In short: no CI on PRs into `develop`, full CI on PRs into `main`, nothing for docs-only changes.
+- **CI/CD:** use `wf-ci` for any workflow change. In short: tests, lint, typecheck and build on every PR; vulnerability scans and Docker build only on PRs into `main`; nothing for docs-only changes.
 
 ## Docs
 

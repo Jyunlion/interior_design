@@ -1,11 +1,11 @@
 ---
 name: wf-ship
-description: Ship a finished change into develop - run the full local checks, commit with a Conventional Commit message in Traditional Chinese, open a PR into develop with the check results, merge it, and delete the branch. Use at the end of every task (after owner approval in Involved mode) and for each Autopilot item. Never merges into main; releases use wf-release.
+description: Ship a finished change into develop - run the checks related to the change, commit with a Conventional Commit message in Traditional Chinese, open a PR into develop, merge it once CI passes, and delete the branch. Use at the end of every task (after owner approval in Involved mode) and for each Autopilot item. Never merges into main; releases use wf-release.
 ---
 
 # Ship
 
-Goal: clean, traceable history and a `develop` branch (staging) that always works. PRs into `develop` get no CI on GitHub, so the local checks are the gate.
+Goal: clean, traceable history and a `develop` branch (staging) that always works. CI on the PR runs the full checks; locally you run only the checks related to the change.
 
 ## Steps
 
@@ -25,7 +25,7 @@ Goal: clean, traceable history and a `develop` branch (staging) that always work
    Types: `feat` `fix` `refactor` `perf` `test` `docs` `build` `ci` `chore` `style` `revert`.
    Append any attribution trailer your tool or the owner requires.
 3. **Catch up with `develop`** — `git fetch`; if `origin/develop` moved since you branched (e.g. a parallel item merged first), merge it into your branch and resolve conflicts.
-4. **Full local checks** — run `wf-verify` in full mode on the final state of the branch: tests, lint, typecheck, build and dependency audit. Everything must pass. Docs-only changes skip this step.
+4. **Local checks** — `wf-verify` on the final state of the branch: the checks related to the change must pass. Docs-only changes skip this step. Where no CI covers the PR (no CI workflow yet, or merging without a PR), run `wf-verify` in full mode instead.
 5. **Push and open the PR** — `git push -u origin <branch>`, then `gh pr create --base develop`. Use the repo's PR template if one exists; otherwise (zh-TW):
 
    ```markdown
@@ -34,14 +34,15 @@ Goal: clean, traceable history and a `develop` branch (staging) that always work
    ## 摘要
    ## 變更內容
    ## 驗證結果
-   <wf-verify 的結果表，註明「本機執行」>
+   <本機相關檢查的結果；完整檢查由 CI 執行>
    ## 風險與注意事項
    ```
 
-   Omit the first two sections when empty. Link the plan in `docs/plans/` and add this PR's link to the plan. If the work is blocked by an item the owner must handle first, open the PR as a draft, leave it unmerged, and stop here.
-6. **Merge into `develop`** — no approval needed in any mode. If `develop` moved again since step 3, repeat steps 3–4 first.
+   Omit the first two sections when empty. Link the plan in `docs/plans/` and add this PR's link to the plan. If the work is blocked by an item the owner must handle first, open the PR as a draft, leave it unmerged, and stop here. An Autopilot item agent also stops here: the coordinator merges at the batch close.
+6. **Merge into `develop` once CI passes** — no approval needed in any mode. Wait with one blocking command (`gh pr checks <number> --watch`), never by repeated polling. If CI fails, fix, push and wait again. If the PR conflicts with `develop`, repeat step 3 and push. Docs-only PRs have no CI: merge right away.
    - With `gh`: `gh pr merge --squash --delete-branch`.
-   - Without PR tooling: `git switch develop && git pull`, `git merge --squash <branch>`, commit with the same message, `git push`.
+   - If `gh pr` commands fail but the GitHub REST API works (e.g. GraphQL is blocked), do every PR step through `gh api`: create `repos/{owner}/{repo}/pulls` (`-f title= -f head= -f base= -F body=@file`), check `repos/{owner}/{repo}/commits/{sha}/check-runs`, merge with `-X PUT repos/{owner}/{repo}/pulls/{number}/merge -f merge_method=squash`.
+   - Without any PR access: `git switch develop && git pull`, `git merge --squash <branch>`, commit with the same message, `git push`.
 7. **Delete the branch** — after confirming the merge landed on `develop`, delete it locally (`git branch -D <branch>`) and on the remote (`git push origin --delete <branch>`) if it still exists, then `git fetch --prune`. Only delete branches you created.
 8. **Report** to the owner in zh-TW: the merged PR link, that staging updates automatically (docs-only changes do not deploy), and that saying 「上線」 starts a release.
 
