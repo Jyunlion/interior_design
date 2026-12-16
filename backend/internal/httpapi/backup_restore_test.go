@@ -164,6 +164,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", caseID), nil, http.StatusOK, &schedule)
 	agreed := schedule[0].CrewAssignmentInput
 	agreed.AgreedPay = canaryAmount("65000")
+	agreed.SundayWork = true
 	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d", schedule[0].ID), agreed, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/pay-ack", store.CrewPayAckInput{Name: "阿明", Amount: 65000}, http.StatusOK, nil)
 	tc.addDeposit(caseID, map[string]any{"payee": "管委會", "amount": 30000, "paidOn": "2026-11-20", "expectedRefundOn": "2027-03-31", "note": "裝修保證金"})
@@ -256,6 +257,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "agreed_pay") || !anyRowHas(t, tables["case_expenses"], "expected_pay_on") {
 		t.Fatal("seed data must include a crew agreed pay and an unpaid expense with an expected pay date")
+	}
+	if !anyRowIsTrue(t, tables["crew_assignments"], "sunday_work") {
+		t.Fatal("seed data must include a crew schedule that works on Sundays")
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "pay_acked_at") || !anyRowHas(t, tables["crew_assignments"], "pay_acked_amount") {
 		t.Fatal("seed data must include a crew pay acknowledgment")

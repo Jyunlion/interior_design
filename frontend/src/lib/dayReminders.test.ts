@@ -22,7 +22,7 @@ const crew: CrewReminder = {
   unfinished: [],
   photoIds: [],
   reschedule: null,
-  agreedPay: null,
+  agreedPay: null, sundayWork: false,
   claimedPay: 0,
   shareToken: 'crew-token',
   work: [],
