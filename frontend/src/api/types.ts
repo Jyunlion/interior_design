@@ -1376,6 +1376,7 @@ export type CrewStatementEntry = {
   paidOn: string
   claimedOn: string
   expectedPayOn: string
+  dueOn?: string
 }
 
 export type CrewStatementCase = {

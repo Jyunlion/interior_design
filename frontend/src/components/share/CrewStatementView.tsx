@@ -100,7 +100,7 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
                   ) : (
                     <>
                       <span className="badge badge--warning">未付</span>
-                      {entry.expectedPayOn && <span className="muted"> 預計 {claimMonthDay(entry.expectedPayOn)} 匯款</span>}
+                      {entry.dueOn && <span className="muted"> 預計 {claimMonthDay(entry.dueOn)} 匯款</span>}
                     </>
                   )}
                 </p>
