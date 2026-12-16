@@ -33,7 +33,7 @@ On 「繼續自主開發」 (from the owner or a scheduled task), read `docs/aut
 
 ## Ideate (whenever fewer than 3 items are waiting, or a category has none waiting)
 
-1. **Users** — findings you accept in `wf-usertest` rounds (Work loop step 6) become requirements. Until the app can run, write down who uses the product and their key journeys, and walk them through the code and tests instead.
+1. **Users** — findings you accept in `wf-usertest` rounds (Work loop step 7) become requirements. Until the app can run, write down who uses the product and their key journeys, and walk them through the code and tests instead.
 2. **Gather ideas** from:
    - open findings in `docs/user-feedback.md`;
    - `docs/research-updates.md` suggestions and other research docs; run `wf-research` if it has nothing recent;
@@ -50,15 +50,16 @@ Ideation runs alongside development: keep building while you refill the list. Ne
 
 ## Work loop
 
-Never pause between items or batches to wait for instructions.
+Work in batches. Never wait for instructions between batches.
 
-1. **Pick** the top waiting item of each category that has nothing 「進行中」. At most one item per category is in progress; different categories run at the same time.
-2. **Run in parallel** when your tool supports it (e.g. Claude Code subagents, each in its own git worktree): give each item its own agent, worktree and branch from the latest `develop`, named after the item. Otherwise interleave the items yourself, one branch each.
-3. **Each item** runs the normal loop in Autonomous mode: `wf-docs` (A) → `wf-plan` (with `wf-design` for UI) → implement → `wf-verify` → `wf-review` → `wf-docs` (B) → `wf-explain` (short) → `wf-ship`. Keep each item to one reviewable PR; split big features into several items so `develop` works after each one.
-4. **Merge in completion order.** An item that finishes later must merge the latest `develop` into its branch and re-run the full local checks before merging (`wf-ship` steps 3–6).
-5. If `develop` is ever broken, fixing or reverting that comes before anything else.
-6. **User testing.** After every 3 merged items, and whenever fewer than 3 items are waiting, run a `wf-usertest` round against the latest `develop`. Run it as its own agent alongside the category items; it is not a category and does not block them. Rotate personas, and let the User re-check shipped findings.
-7. **Bookkeeping.** Only you, the coordinating session, edit `docs/autopilot.md` and `docs/user-feedback.md`; item branches never touch them. After each merge, update them, condensing when needed (item done, PR link, major decisions, new ideas; mark the `docs/user-feedback.md` findings it resolves with the PR link), commit them directly to `develop` (docs-only: no CI, no deploy), and push. If the push is rejected, pull and retry. Then post one zh-TW line on what was merged and what is next.
+1. **Plan the batch** — the top waiting item of each category, at most one per category. Size agents to the work: group several small items (copy text, hints, small UI tweaks) into one agent with one branch and PR; give each large feature its own agent. Split a feature too big for one reviewable PR into several items.
+2. **Brief each agent concisely** — only what the item must do (requirement and acceptance criteria) and the pitfalls it must know. Never paste `README.md` or docs into a brief; the agent reads what it needs itself.
+3. **Pick the model per agent** where your tool allows it: the most capable model (e.g. Opus) for core logic and complex changes; a smaller one (e.g. Sonnet or Haiku) for doc tidying, bookkeeping and user testing.
+4. **Run the agents in parallel** when your tool supports it (e.g. Claude Code subagents, each in its own git worktree, on a branch from the latest `develop` named after its work). Otherwise do the items yourself one after another.
+5. **Each agent** runs the normal loop in Autonomous mode — `wf-docs` (A) → `wf-plan` (with `wf-design` for UI) → implement → `wf-verify` (checks related to the change only) → `wf-review` → `wf-docs` (B) → `wf-explain` (short) → `wf-ship` up to opening the PR — and then ends. Agents never poll CI and never merge.
+6. **Close the batch** once every agent has ended: check the CI of all its PRs in one pass (e.g. `gh pr list --base develop --json number,title,statusCheckRollup`, or the REST API, see `wf-ship` step 6). Merge each green PR oldest first, with `wf-ship`'s merge and cleanup steps. If a PR falls behind or conflicts after an earlier merge, merge `develop` into it and push; it and any PR whose CI is still running wait for the next batch's close. A failed PR becomes a fix item (fix it at once if trivial). If `develop` is broken, fixing or reverting it comes before anything else.
+7. **User testing** — run a `wf-usertest` round every 3–4 batches and before every release, not every batch. Run it as its own agent alongside the next batch. Rotate personas, and let the User re-check shipped findings.
+8. **Bookkeeping** — only the coordinating session edits `docs/autopilot.md` and `docs/user-feedback.md` (it may hand the edit to one agent at a time); item branches never touch them. At each batch close, update them, condensing when needed (items done, PR links, major decisions, new ideas; mark the user-feedback findings each PR resolves), commit directly to `develop` (docs-only: no CI, no deploy) and push; if the push is rejected, pull and retry. Then post one zh-TW line on what was merged and what is next.
 
 Owner messages during a run are input, not stops: a new request or direction becomes a top item or changes priorities.
 
@@ -66,9 +67,9 @@ Owner messages during a run are input, not stops: a new request or direction bec
 
 - **Graceful stop** — any message that means ending (「結束」「收尾」「停止」「先到這裡」「先上線結束」):
   1. Start nothing new.
-  2. Finish every in-progress item through merge into `develop`. If one has a large remainder, cut it to the smallest subset that works and passes checks, and put the rest back as a new item. If no working subset exists, push its branch, leave it unmerged and note it.
+  2. Finish every in-progress item through merge into `develop` (close the batch as usual). If one has a large remainder, cut it to the smallest subset that works and passes checks, and put the rest back as a new item. If no working subset exists, push its branch, leave it unmerged and note it.
   3. Wrap-up: `wf-docs` (B) across what this run touched, and a full `wf-explain` briefing covering every item of this run (重大決策（已照建議處理）, 需要你執行或核准, 提案（未實作）, then each feature's flow and business logic). Save it under 執行摘要 in `docs/autopilot.md` and post it in chat.
-  4. If the message asks to go live (e.g. 「先上線結束」「上線後結束」): run `wf-release`, set 狀態 to 等待上線, keep the auto-resume schedule, report the release PR link and stop. The run ends on a later resume once the owner has merged it.
+  4. If the message asks to go live (e.g. 「先上線結束」「上線後結束」): run the pre-release `wf-usertest` round and fix any blocking finding, then run `wf-release`, set 狀態 to 等待上線, keep the auto-resume schedule, report the release PR link and stop. The run ends on a later resume once the owner has merged it.
   5. Otherwise end the run now.
 - **Ending the run** — set 狀態 to 已結束 and push `docs/autopilot.md`; delete the auto-resume scheduled task (keep weekly research); if you cannot delete it, tell the owner its name. Report in zh-TW and stop.
 - **Immediate stop** — 「立刻停止」「馬上停」: commit work in progress on each branch (`wip:`), push without merging, then end the run as above with a 3-line report.

@@ -9,7 +9,7 @@
 | [AGENTS.md](../AGENTS.md) | AI | 所有 AI 共用的規則：指令表、專案規則、參與模式、工作流程、分支與 commit 規則（英文） |
 | [CLAUDE.md](../CLAUDE.md) | AI | 只指向 `AGENTS.md`，放 Claude 專屬設定 |
 | [docs/design.md](design.md) | 你、AI | 介面設計方向：使用情境、色彩與字體 token、版面與元件慣例 |
-| [docs/autopilot.md](autopilot.md) | 你、AI | 自主開發：狀態、開發方式、需要你處理的事、提案、重大決策（各功能的細部規則）、已完成需求與每輪摘要 |
+| [docs/autopilot.md](autopilot.md) | 你、AI | 自主開發：狀態、類別、需要你處理的事、提案、重大決策（各功能的細部規則）、已完成需求與每輪摘要 |
 | [docs/plans/](plans/README.md) | 你、AI | 較大變更的實作計畫與決策紀錄，附索引 |
 | [docs/user-feedback.md](user-feedback.md) | 你、AI | 模擬使用者測試：角色、每輪發現與處理結果 |
 | `docs/research-updates.md` | 你、AI | 每週研究的產品建議（每週一排程用 PR 建立與更新，第一次執行前還不存在） |

@@ -12,7 +12,7 @@ Goal: the owner reviews one release PR with everything that is going live, merge
 1. **Check state** — `git fetch --prune`. If a release PR into `main` is already open, update it instead of cutting a new one: merge the latest `origin/develop` into its branch, push, and go to step 5.
 2. **Sync `main` into `develop`** — if `origin/main` has commits `develop` lacks, merge `origin/main` into a local `develop`, run `wf-verify` in full mode, and push `develop`.
 3. **Cut the release branch** — `git switch -c release/YYYY-MM-DD origin/develop` (today's date; add `-2`, `-3` if that name is taken), then `git push -u origin <branch>`.
-4. **Open the release PR** — `gh pr create --base main --head <release branch>`, titled `發布：YYYY-MM-DD <主要變更摘要>`. Description (zh-TW):
+4. **Open the release PR** — `gh pr create --base main --head <release branch>` (or the REST API, see `wf-ship` step 6), titled `發布：YYYY-MM-DD <主要變更摘要>`. Description (zh-TW):
 
    ```markdown
    ## 重大決策（已照建議處理）
