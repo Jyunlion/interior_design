@@ -1,18 +1,18 @@
 ---
 name: wf-ci
-description: Create or change the project's GitHub Actions CI/CD while keeping Actions usage low - no CI on PRs into develop, full CI with vulnerability scans and Docker build on release PRs into main, nothing for docs-only changes, superseded runs cancelled, staging deploys from develop and production deploys from main. Use when setting up a project (wf-init), adding or editing a workflow, or when CI or deploys need changing.
+description: Create or change the project's GitHub Actions CI/CD - tests, lint, typecheck and build on every PR, plus vulnerability scans and Docker build only on release PRs into main, nothing for docs-only changes, superseded runs cancelled, staging deploys from develop and production deploys from main. Use when setting up a project (wf-init), adding or editing a workflow, or when CI or deploys need changing.
 ---
 
 # CI/CD
 
-Goal: GitHub Actions only runs where local checks cannot replace it, so the Actions quota lasts. PRs into `develop` are gated by the full local checks in `wf-ship`.
+Goal: CI runs the full checks on every PR, so agents only run the checks related to their change locally; the heavier scans and Docker build run only on release PRs, keeping Actions usage low.
 
 ## Rules
 
 | Trigger | Workflow | Runs |
 |---------|----------|------|
-| PR into `develop` | none | nothing on GitHub |
-| PR into `main` (release) | `ci.yml` | tests, lint, typecheck, build, vulnerability scans, Docker build if a `Dockerfile` exists |
+| PR into `develop` | `ci.yml` | tests, lint, typecheck, build |
+| PR into `main` (release) | `ci.yml` | the above plus vulnerability scans, and a Docker build if a `Dockerfile` exists |
 | push to `develop` | `deploy-staging.yml` | deploy staging |
 | push to `main` | `deploy-production.yml` | deploy production |
 | docs-only change (`**/*.md`, `docs/**`) | none | `paths-ignore` on every workflow |
@@ -32,7 +32,7 @@ Every workflow sets `concurrency` with `cancel-in-progress: true`, per the owner
 name: ci
 on:
   pull_request:
-    branches: [main]
+    branches: [develop, main]
     paths-ignore: ['**/*.md', 'docs/**']
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -53,7 +53,8 @@ jobs:
       - uses: golangci/golangci-lint-action@v8
         with:
           working-directory: backend
-      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - if: github.base_ref == 'main'
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
   backend-rust:
     runs-on: ubuntu-latest
     defaults:
@@ -67,7 +68,8 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
-      - run: cargo install cargo-audit --locked && cargo audit
+      - if: github.base_ref == 'main'
+        run: cargo install cargo-audit --locked && cargo audit
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -85,8 +87,10 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test -- --run
       - run: npm run build
-      - run: npm audit --audit-level=high
+      - if: github.base_ref == 'main'
+        run: npm audit --audit-level=high
   docker:
+    if: github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
