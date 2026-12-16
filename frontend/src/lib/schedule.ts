@@ -65,7 +65,7 @@ function listedOnDay(assignment: CrewAssignment, isoDate: string): boolean {
   if (assignment.doneAt !== null && isoDate > taipeiDay(assignment.doneAt)) {
     return false
   }
-  if (isSunday(isoDate)) {
+  if (isSunday(isoDate) && !assignment.sundayWork) {
     return isoDate === assignment.startsOn || isoDate === assignment.endsOn || doneOnDay(assignment, isoDate)
   }
   return true
