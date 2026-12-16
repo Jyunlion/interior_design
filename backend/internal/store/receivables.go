@@ -84,6 +84,7 @@ type CaseMargin struct {
 	CaseID        int64  `json:"caseId"`
 	CaseName      string `json:"caseName"`
 	ContractTotal int64  `json:"contractTotal"`
+	ContractTax   int64  `json:"contractTax"`
 	ExpenseTotal  int64  `json:"expenseTotal"`
 	EstimatedCost int64  `json:"estimatedCost"`
 	Completed     bool   `json:"completed"`
@@ -426,7 +427,7 @@ func (s *Store) caseMargins(ctx context.Context, cases []CaseWithSummary) ([]Cas
 	for _, c := range cases {
 		if c.Summary.ExpenseTotal > 0 {
 			margins = append(margins, CaseMargin{
-				CaseID: c.ID, CaseName: c.Name, ContractTotal: c.Summary.ContractTotal, ExpenseTotal: c.Summary.ExpenseTotal,
+				CaseID: c.ID, CaseName: c.Name, ContractTotal: c.Summary.ContractTotal, ContractTax: c.Summary.ContractTax, ExpenseTotal: c.Summary.ExpenseTotal,
 				EstimatedCost: costs[c.ID], Completed: c.AcceptedAt != nil,
 			})
 		}

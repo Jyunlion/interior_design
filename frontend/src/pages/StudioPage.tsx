@@ -191,7 +191,7 @@ function StudioPage() {
               <input type="checkbox" checked={studio.issuesInvoices ?? false} onChange={(e) => update({ issuesInvoices: e.target.checked })} />
               我會開立發票
             </label>
-            <p className="hint">開啟後，收支頁會列出還沒填發票號碼的收款，報稅前方便補齊。只有你看得到。</p>
+            <p className="hint">開啟後，收支頁會列出還沒填發票號碼的收款，報稅前方便補齊；新案件的第一份報價也會預設加 5% 營業稅。只有你看得到。</p>
           </>
         ) : (
           !error && <p className="muted">載入中…</p>

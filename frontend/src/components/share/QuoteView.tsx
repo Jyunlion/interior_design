@@ -36,7 +36,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
         </p>
       )}
       {quote.versionDiff && <QuoteVersionDiff diff={quote.versionDiff} />}
-      <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
+      <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} tax={quote.tax} />
       {quote.terms && <QuoteTerms terms={quote.terms} />}
       {installments && <InstallmentSchedule plan={installments} />}
       {quote.status === 'sent' && !quote.expired && !readOnly && (

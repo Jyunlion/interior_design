@@ -833,3 +833,41 @@ describe('QuotePage default unit reminder', () => {
     expect(calls.some((call) => call.url.startsWith('/api/catalog'))).toBe(false)
   })
 })
+
+describe('QuotePage business tax', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('adds 5% business tax to the total and saves the tax rate', async () => {
+    const puts: { taxRate?: number }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        let result: unknown
+        if (url === '/api/quotes/4' && init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as { items: Quote['items']; terms: string; taxRate: number }
+          puts.push(body)
+          result = { ...quote, items: body.items, terms: body.terms, taxRate: body.taxRate, tax: 1500, total: 31500 }
+        } else if (url.endsWith('/measurements') || url.endsWith('/link-opens')) {
+          result = []
+        } else if (url.includes('/quotes/')) {
+          result = quote
+        } else {
+          result = { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        }
+        return Promise.resolve(new Response(JSON.stringify(result), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    renderPage()
+    fireEvent.click(await screen.findByRole('checkbox', { name: /加 5% 營業稅/ }))
+    expect(screen.getByText('總計（含稅）')).toBeInTheDocument()
+    expect(screen.getByText(/總計、請款分期和之後的變更單都以含稅金額計算/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存')).toBeInTheDocument()
+    expect(puts).toEqual([expect.objectContaining({ taxRate: 5 })])
+    expect(screen.getByRole('checkbox', { name: /加 5% 營業稅/ })).toBeChecked()
+  })
+})

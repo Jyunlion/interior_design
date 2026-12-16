@@ -34,6 +34,7 @@ import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useChangeOrderBillingPreview } from '../lib/useChangeOrderBillingPreview.ts'
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
 import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
+import { BUSINESS_TAX_PERCENT, businessTax } from '../lib/tax.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -66,7 +67,9 @@ function ChangeOrderPage() {
   const editor = useRef<LineItemsEditorHandle>(null)
   const unitGuard = useDefaultUnitGuard()
   const editable = !order || order.status === 'draft'
-  const draftTotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
+  const taxRate = caseData?.summary?.taxRate ?? order?.taxRate ?? 0
+  const draftSubtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
+  const draftTotal = draftSubtotal + businessTax(draftSubtotal, taxRate)
   const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && (orderId === null || order !== null))
 
   useEffect(() => {
@@ -317,7 +320,7 @@ function ChangeOrderPage() {
               }}
               onError={setError}
             />
-            <ItemsTable items={order.items} total={order.total} change />
+            <ItemsTable items={order.items} total={order.total} tax={order.tax} change />
             {billingText && <p className="notice">{billingText}</p>}
             <div className="photo-grid">
               {order.photoIds.map((id) => (
@@ -332,12 +335,17 @@ function ChangeOrderPage() {
       {(editable || order) && (
         <QuoteMargin drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
       )}
+      {editable && taxRate > 0 && (
+        <p className="hint">
+          這個案件的報價有加 {BUSINESS_TAX_PERCENT}% 營業稅，變更單也照項目淨額加稅：營業稅 <Money amount={businessTax(draftSubtotal, taxRate)} />
+        </p>
+      )}
       {editable && <StudioGateNotice gate={studioGate} />}
       {editable && unitGuard.catalog && <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />}
       {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
       <ActionBar status={notice} notice={editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}>
         <span className="action-bar__total">
-          淨額
+          {(editable ? taxRate : (order?.taxRate ?? 0)) > 0 ? '淨額（含稅）' : '淨額'}
           <Money amount={total} />
         </span>
         {editable && (

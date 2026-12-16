@@ -110,15 +110,15 @@ func (s *Store) PaymentTotals(ctx context.Context, caseID int64) (domain.Settlem
 
 func settlementQuotes(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
 	return eachRow(ctx, q, "settlement quotes",
-		`SELECT DISTINCT ON (case_id) case_id, version, total, discount FROM quotes WHERE case_id = ANY(?) AND status = ? ORDER BY case_id, version DESC`,
+		`SELECT DISTINCT ON (case_id) case_id, version, total, discount, tax FROM quotes WHERE case_id = ANY(?) AND status = ? ORDER BY case_id, version DESC`,
 		[]any{caseIDs, QuoteConfirmed},
 		func(row rowScanner) error {
 			var caseID int64
 			var quote domain.SettlementQuote
-			if err := row.Scan(&caseID, &quote.Version, &quote.Total, &quote.Discount); err != nil {
+			if err := row.Scan(&caseID, &quote.Version, &quote.Total, &quote.Discount, &quote.Tax); err != nil {
 				return err
 			}
-			quote.Subtotal = quote.Total + quote.Discount
+			quote.Subtotal = quote.Total + quote.Discount - quote.Tax
 			inputs[caseID].quote = &quote
 			return nil
 		})

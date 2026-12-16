@@ -244,21 +244,23 @@ export function costVariance(trades: TradeBudget[]): CostVariance {
 
 export type AcceptedCaseMargins = { estimate: Margin | null; actual: Margin; overCost: boolean }
 
-export function acceptedCaseMargins(c: Pick<ReportAcceptedCase, 'contractTotal' | 'estimatedCost' | 'missingCostItems' | 'expenseTotal'>): AcceptedCaseMargins {
-  const estimate = c.estimatedCost > 0 ? grossMargin(c.contractTotal, c.estimatedCost) : null
+export function acceptedCaseMargins(c: Pick<ReportAcceptedCase, 'contractTotal' | 'contractTax' | 'estimatedCost' | 'missingCostItems' | 'expenseTotal'>): AcceptedCaseMargins {
+  const revenue = c.contractTotal - (c.contractTax ?? 0)
+  const estimate = c.estimatedCost > 0 ? grossMargin(revenue, c.estimatedCost) : null
   return {
     estimate,
-    actual: grossMargin(c.contractTotal, c.expenseTotal),
+    actual: grossMargin(revenue, c.expenseTotal),
     overCost: estimate !== null && c.missingCostItems === 0 && c.expenseTotal > c.estimatedCost,
   }
 }
 
-export type AcceptedCaseTotals = AcceptedCaseMargins & { contractTotal: number; estimatedCost: number; expenseTotal: number; missingCostItems: number; uncostedCases: number }
+export type AcceptedCaseTotals = AcceptedCaseMargins & { contractTotal: number; contractTax: number; estimatedCost: number; expenseTotal: number; missingCostItems: number; uncostedCases: number }
 
 export function acceptedCaseTotals(cases: ReportAcceptedCase[]): AcceptedCaseTotals {
   const sum = (pick: (c: ReportAcceptedCase) => number) => cases.reduce((total, c) => total + pick(c), 0)
   const totals = {
     contractTotal: sum((c) => c.contractTotal),
+    contractTax: sum((c) => c.contractTax ?? 0),
     estimatedCost: sum((c) => c.estimatedCost),
     expenseTotal: sum((c) => c.expenseTotal),
     missingCostItems: sum((c) => c.missingCostItems),

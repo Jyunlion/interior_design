@@ -27,6 +27,14 @@ function discountText(diff: QuoteVersionDiff): string {
   return `優惠折讓 ${formatMoney(diff.discountBefore)}→${formatMoney(diff.discountAfter)}`
 }
 
+export function taxToggled(diff: QuoteVersionDiff): boolean {
+  return ((diff.taxBefore ?? 0) === 0) !== ((diff.taxAfter ?? 0) === 0)
+}
+
+function taxText(diff: QuoteVersionDiff): string {
+  return (diff.taxAfter ?? 0) !== 0 ? '加 5% 營業稅' : '改為未稅'
+}
+
 function itemAdjustments(diff: QuoteVersionDiff): Adjustment[] {
   return [
     ...diff.changed.map(({ before, after }) => ({ text: changedText(before, after), size: Math.abs(after.amount - before.amount) })),
@@ -39,11 +47,13 @@ export function quoteDiffSummary(diff: QuoteVersionDiff): string {
   const items = itemAdjustments(diff)
   const discountChanged = diff.discountBefore !== diff.discountAfter
   const head = `這版${totalDeltaText(diff.totalDelta)}`
-  if (items.length === 0) {
-    return discountChanged ? `${head}，${discountText(diff)}` : ''
-  }
   const discount = discountChanged ? [{ text: discountText(diff), size: Math.abs(diff.discountAfter - diff.discountBefore) }] : []
-  const ranked = [...items, ...discount].sort((a, b) => b.size - a.size)
+  const tax = taxToggled(diff) ? [{ text: taxText(diff), size: Math.abs((diff.taxAfter ?? 0) - (diff.taxBefore ?? 0)) }] : []
+  if (items.length === 0) {
+    const pricing = [...discount, ...tax].map((adjustment) => adjustment.text).join('、')
+    return pricing ? `${head}，${pricing}` : ''
+  }
+  const ranked = [...items, ...discount, ...tax].sort((a, b) => b.size - a.size)
   const shown = ranked.slice(0, maxAdjustments).map((adjustment) => adjustment.text).join('、')
   const more = ranked.length > maxAdjustments ? `等 ${ranked.length} 項` : ''
   return `${head}，主要調整：${shown}${more}`
