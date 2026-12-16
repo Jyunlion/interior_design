@@ -31,7 +31,7 @@
 目前沒有待辦；已完成的需求見「循環紀錄」。
 
 ## 需要你處理
-- #293 營業稅已合併進 `develop`（測試站），還沒上線；要上線時說「上線」。
+- 2026-12-16 營業稅 #293 已上線（[PR #336](https://github.com/Jyunlion/interior_design/pull/336)）：正式資料庫自動新增 `tax_rate`、`tax` 欄位（預設 0，舊資料不變）。
 - 2026-12-16 已上線（[PR #334](https://github.com/Jyunlion/interior_design/pull/334)，含第六、七輪）：#285 每日排程會刪除分享連結上傳 7 天仍沒附到紀錄的照片；#281 已確認報價、第一期未請款的案件顯示「可以請款」；#212 已替已收款期數補付款連結、#211 回填 `batch_id`。
 - 確認自動備份：正式站若已有呼叫 `/api/jobs/daily-digest` 的 Cloud Scheduler 排程就會每天備份；沒有的話要建一個每天呼叫 `/api/jobs/daily-backup` 的排程（指令見 [deploy.md](deploy.md)「每日自動備份」）。
 - 重新下載一次完整備份：#166 之前下載的備份沒有逐表資料，不能用還原工具還原。
