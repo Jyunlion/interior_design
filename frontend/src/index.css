@@ -3945,3 +3945,8 @@ html {
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+.crew-hero__sunday {
+  margin: 0;
+  font-weight: 700;
+}

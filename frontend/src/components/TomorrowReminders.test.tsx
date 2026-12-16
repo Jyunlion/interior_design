@@ -5,7 +5,7 @@ import type { CrewReminder, CrewRequestReminder, DayReminders } from '../api/typ
 import TomorrowReminders from './TomorrowReminders.tsx'
 
 function crew(id: number, trade: string, crewName: string, shareToken: string): CrewReminder {
-  return { id, caseId: 1, caseName: '王宅', caseAddress: '', siteRules: '', trade, crewName, crewPhone: '', startsOn: '2026-12-11', endsOn: '2026-12-11', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, agreedPay: null, claimedPay: 0, shareToken, work: [] }
+  return { id, caseId: 1, caseName: '王宅', caseAddress: '', siteRules: '', trade, crewName, crewPhone: '', startsOn: '2026-12-11', endsOn: '2026-12-11', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, agreedPay: null, sundayWork: false, claimedPay: 0, shareToken, work: [] }
 }
 
 const reminders: DayReminders = {

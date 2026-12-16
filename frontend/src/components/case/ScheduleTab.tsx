@@ -48,7 +48,7 @@ function crewWho(assignment: Pick<CrewAssignment, 'crewName' | 'trade'>): string
 }
 
 function emptyInput(): CrewAssignmentInput {
-  return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '', agreedPay: null }
+  return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '', agreedPay: null, sundayWork: false }
 }
 
 function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
@@ -335,6 +335,10 @@ function AssignmentForm({ caseId, crews, contacts, editingId, initial, submitLab
           <input className="input" type="date" min={input.startsOn} value={input.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />
         </label>
       </div>
+      <label className="checkbox">
+        <input type="checkbox" checked={input.sundayWork} onChange={(e) => set({ sundayWork: e.target.checked })} />
+        週日也上工
+      </label>
       <label className="field">
         <span>師傅電話（選填）</span>
         <input className="input" type="tel" value={input.crewPhone} onChange={(e) => set({ crewPhone: e.target.value })} />
