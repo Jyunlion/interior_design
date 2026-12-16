@@ -219,16 +219,22 @@ describe('grossMargin', () => {
 
 describe('duePayables', () => {
   const payable = (expenseId: number, expectedPayOn: string, amount = 1000): Payable => ({
-    expenseId, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount, spentOn: '2026-12-01', paidOn: '', note: '', expectedPayOn,
+    expenseId, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount, spentOn: '2026-12-01', paidOn: '', note: '', expectedPayOn, dueOn: expectedPayOn,
   })
+  const claimPayable = (expenseId: number, claimRecordedOn: string, dueOn: string): Payable => ({ ...payable(expenseId, ''), claimRecordedOn, dueOn })
 
-  it('keeps unpaid items expected today or earlier, oldest first', () => {
-    const due = duePayables([payable(1, '2026-12-15'), payable(2, ''), payable(3, '2026-12-16'), payable(4, '2026-12-10', 2500)], '2026-12-15')
-    expect(due.map((p) => p.expenseId)).toEqual([4, 1])
+  it('keeps unpaid items due today or earlier, oldest first', () => {
+    const due = duePayables([payable(1, '2026-12-15'), payable(2, ''), payable(3, '2026-12-16'), payable(4, '2026-12-10', 2500), claimPayable(5, '2026-12-05', '2026-12-12'), claimPayable(6, '2026-12-09', '2026-12-16')], '2026-12-15')
+    expect(due.map((p) => p.expenseId)).toEqual([4, 5, 1])
   })
 
   it('says how many days past the expected pay date', () => {
-    expect(duePayableText('2026-12-10', '2026-12-15')).toBe('預計 12/10、已過 5 天')
-    expect(duePayableText('2026-12-15', '2026-12-15')).toBe('預計 12/15、就是今天')
+    expect(duePayableText(payable(1, '2026-12-10'), '2026-12-15')).toBe('預計 12/10、已過 5 天')
+    expect(duePayableText(payable(1, '2026-12-15'), '2026-12-15')).toBe('預計 12/15、就是今天')
+  })
+
+  it('says how long ago a crew claim without expected pay date was recorded', () => {
+    expect(duePayableText(claimPayable(1, '2026-12-05', '2026-12-12'), '2026-12-15')).toBe('師傅請款記帳已 10 天、還沒付')
+    expect(duePayableText({ ...claimPayable(1, '2026-12-05', '2026-12-20'), expectedPayOn: '2026-12-20' }, '2026-12-20')).toBe('預計 12/20、就是今天')
   })
 })

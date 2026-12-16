@@ -204,13 +204,19 @@ export function expectedPayOnError(value: string, spentOn: string): string {
   return value && spentOn && value < spentOn ? '預計付款日不能早於支出日期' : ''
 }
 
+export const claimExpectedPayHint = '師傅的對帳單會顯示「預計哪天匯款」；沒填的話，記帳 7 天後首頁會提醒你付款'
+
 export function duePayables(payables: Payable[], today: string): Payable[] {
   return payables
-    .filter((p) => p.expectedPayOn && p.expectedPayOn <= today)
-    .sort((a, b) => (a.expectedPayOn ?? '').localeCompare(b.expectedPayOn ?? '') || a.spentOn.localeCompare(b.spentOn) || a.expenseId - b.expenseId)
+    .filter((p) => p.dueOn && p.dueOn <= today)
+    .sort((a, b) => (a.dueOn ?? '').localeCompare(b.dueOn ?? '') || a.spentOn.localeCompare(b.spentOn) || a.expenseId - b.expenseId)
 }
 
-export function duePayableText(expectedPayOn: string, today: string): string {
+export function duePayableText(payable: Payable, today: string): string {
+  if (!payable.expectedPayOn && payable.claimRecordedOn) {
+    return `師傅請款記帳已 ${daysBetween(payable.claimRecordedOn, today)} 天、還沒付`
+  }
+  const expectedPayOn = payable.expectedPayOn ?? ''
   const late = daysBetween(expectedPayOn, today)
   return `預計 ${monthDay(expectedPayOn)}、${late > 0 ? `已過 ${late} 天` : '就是今天'}`
 }

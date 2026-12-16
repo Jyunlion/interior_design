@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { CrewContactClaim } from '../api/types.ts'
 import { crewClaimsBatchReply, crewClaimsTotal } from '../lib/crewClaims.ts'
-import { expectedPayOnError } from '../lib/expenses.ts'
+import { claimExpectedPayHint, expectedPayOnError } from '../lib/expenses.ts'
 import { formatMoney, todayInTaipei } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
 import ExpectedPayOnField from './ExpectedPayOnField.tsx'
@@ -124,7 +124,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
         <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
         已付款（這幾筆都已經匯給師傅）
       </label>
-      {paid ? <PaidOnField value={paidOn} onChange={setPaidOn} /> : <ExpectedPayOnField value={expectedPayOn} spentOn={todayInTaipei()} onChange={setExpectedPayOn} />}
+      {paid ? <PaidOnField value={paidOn} onChange={setPaidOn} /> : <ExpectedPayOnField value={expectedPayOn} spentOn={todayInTaipei()} onChange={setExpectedPayOn} hint={claimExpectedPayHint} />}
       <p className="hint">
         每筆記成各案一筆{paid ? '已付款' : '未付款'}
         支出，日期是今天，金額、工種、付款對象和備註照師傅請款，單據照片一起帶過去。要改金額的請用單筆「記成支出」。

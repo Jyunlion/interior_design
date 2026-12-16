@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -70,9 +71,14 @@ type Payable struct {
 	Note      string `json:"note"`
 
 	ExpectedPayOn string `json:"expectedPayOn"`
+
+	ClaimRecordedOn string `json:"claimRecordedOn,omitempty"`
+	DueOn           string `json:"dueOn,omitempty"`
 }
 
 const recentPaidDays = 30
+
+const crewClaimPayDueDays = 7
 
 type CaseMargin struct {
 	CaseID        int64  `json:"caseId"`
@@ -339,25 +345,33 @@ func (s *Store) spentBetween(ctx context.Context, from, to time.Time) (int64, er
 
 func (s *Store) listPayables(ctx context.Context) ([]Payable, error) {
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, COALESCE(e.expected_pay_on, '')
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, COALESCE(e.expected_pay_on, ''), COALESCE(k.resolved_at, '')
 		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 LEFT JOIN crew_claims k ON k.expense_id = e.id
 		 WHERE e.paid = 0
 		 ORDER BY e.spent_on, e.id`)
 }
 
 func (s *Store) ListDuePayables(ctx context.Context) ([]Payable, error) {
 	today := s.Now().In(domain.Taipei).Format(time.DateOnly)
-	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, '', e.note, e.expected_pay_on
-		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
-		 WHERE e.paid = 0 AND e.expected_pay_on IS NOT NULL AND e.expected_pay_on <= ?
-		 ORDER BY e.expected_pay_on, e.spent_on, e.id`, today)
+	payables, err := s.listPayables(ctx)
+	if err != nil {
+		return nil, err
+	}
+	due := []Payable{}
+	for _, p := range payables {
+		if p.DueOn != "" && p.DueOn <= today {
+			due = append(due, p)
+		}
+	}
+	sort.SliceStable(due, func(i, j int) bool { return due[i].DueOn < due[j].DueOn })
+	return due, nil
 }
 
 func (s *Store) listRecentlyPaid(ctx context.Context, now time.Time, payees []string) ([]Payable, error) {
 	since := now.In(domain.Taipei).AddDate(0, 0, -recentPaidDays).Format(time.DateOnly)
 	return s.queryPayables(ctx,
-		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note, ''
+		`SELECT e.id, c.id, c.name, e.payee, e.trade, e.amount, e.spent_on, e.paid_on, e.note, '', ''
 		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
 		 WHERE e.paid = 1 AND e.paid_on >= ? AND (? OR e.payee = ANY(?::text[]))
 		 ORDER BY e.paid_on DESC, e.payee, e.spent_on, e.id`, since, payees == nil, append([]string{}, payees...))
@@ -372,15 +386,30 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 	payables := []Payable{}
 	for rows.Next() {
 		var p Payable
-		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note, &p.ExpectedPayOn); err != nil {
+		var claimRecordedAt string
+		if err := rows.Scan(&p.ExpenseID, &p.CaseID, &p.CaseName, &p.Payee, &p.Trade, &p.Amount, &p.SpentOn, &p.PaidOn, &p.Note, &p.ExpectedPayOn, &claimRecordedAt); err != nil {
 			return nil, fmt.Errorf("scan payable: %w", err)
 		}
+		p.setDueOn(claimRecordedAt)
 		payables = append(payables, p)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate payables: %w", err)
 	}
 	return payables, nil
+}
+
+func (p *Payable) setDueOn(claimRecordedAt string) {
+	if recordedAt, err := time.Parse(time.RFC3339, claimRecordedAt); err == nil && p.PaidOn == "" {
+		recordedOn := recordedAt.In(domain.Taipei)
+		p.ClaimRecordedOn = recordedOn.Format(time.DateOnly)
+		if p.ExpectedPayOn == "" {
+			p.DueOn = recordedOn.AddDate(0, 0, crewClaimPayDueDays).Format(time.DateOnly)
+		}
+	}
+	if p.ExpectedPayOn != "" {
+		p.DueOn = p.ExpectedPayOn
+	}
 }
 
 func (s *Store) caseMargins(ctx context.Context, cases []CaseWithSummary) ([]CaseMargin, error) {

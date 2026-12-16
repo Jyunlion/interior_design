@@ -350,9 +350,11 @@ describe('ReceivablesPage', () => {
     let current: ReceivablesOverview = {
       ...overview,
       payables: [
-        { ...payable, expectedPayOn: '2026-12-16' },
-        { ...payable, expenseId: 10, caseName: '林宅', amount: 8000, expectedPayOn: '2026-12-15' },
-        { ...payable, expenseId: 11, payee: '阿華', trade: '木作', amount: 5000, expectedPayOn: '2026-12-10' },
+        { ...payable, expectedPayOn: '2026-12-16', dueOn: '2026-12-16' },
+        { ...payable, expenseId: 10, caseName: '林宅', amount: 8000, expectedPayOn: '2026-12-15', dueOn: '2026-12-15' },
+        { ...payable, expenseId: 11, payee: '阿華', trade: '木作', amount: 5000, expectedPayOn: '2026-12-10', dueOn: '2026-12-10' },
+        { ...payable, expenseId: 12, payee: '老李', trade: '木作', amount: 600, expectedPayOn: '', claimRecordedOn: '2026-12-05', dueOn: '2026-12-12' },
+        { ...payable, expenseId: 13, payee: '老李', trade: '木作', amount: 100, expectedPayOn: '', claimRecordedOn: '2026-12-09', dueOn: '2026-12-16' },
       ],
     }
     vi.stubGlobal(
@@ -373,16 +375,17 @@ describe('ReceivablesPage', () => {
       )
       const due = await screen.findByRole('region', { name: '該付款了' })
       await waitFor(() => expect(scrolled).toHaveBeenCalled())
-      expect(within(due).getByText(/共 NT\$ 13,000/)).toBeInTheDocument()
+      expect(within(due).getByText(/共 NT\$ 13,600/)).toBeInTheDocument()
       const rows = within(due).getAllByRole('link')
       expect(rows.map((row) => row.textContent)).toEqual([
         expect.stringMatching(/^阿華・王宅・木作預計 12\/10、已過 5 天/),
+        expect.stringMatching(/^老李・王宅・木作師傅請款記帳已 10 天、還沒付/),
         expect.stringMatching(/^阿明・林宅・水電預計 12\/15、就是今天/),
       ])
       fireEvent.click(screen.getAllByRole('button', { name: '全部標記已付' })[0])
       expect(screen.getByText(/確定已付給阿明共/)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: '確定已付' }))
-      await waitFor(() => expect(within(screen.getByRole('region', { name: '該付款了' })).getAllByRole('link')).toHaveLength(1))
+      await waitFor(() => expect(within(screen.getByRole('region', { name: '該付款了' })).getAllByRole('link')).toHaveLength(2))
       expect(within(screen.getByRole('region', { name: '該付款了' })).getByText(/阿華/)).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
@@ -396,8 +399,8 @@ describe('ReceivablesPage', () => {
     let current: ReceivablesOverview = {
       ...overview,
       payables: [
-        { ...payable, expectedPayOn: '2026-12-10' },
-        { ...payable, expenseId: 10, caseName: '林宅', amount: 8000, expectedPayOn: '2026-12-15' },
+        { ...payable, expectedPayOn: '2026-12-10', dueOn: '2026-12-10' },
+        { ...payable, expenseId: 10, caseName: '林宅', amount: 8000, expectedPayOn: '2026-12-15', dueOn: '2026-12-15' },
       ],
     }
     let paidBody: unknown = null

@@ -309,7 +309,7 @@ function DuePayableRow({ payable, today, onPaid }: { payable: Payable; today: st
       <Link className="group__link" to={`/cases/${payable.caseId}?tab=expenses`}>
         <span className="group__main">
           <span className="group__title">{[payable.payee, payable.caseName, payable.trade].filter(Boolean).join('・')}</span>
-          <span className={payable.expectedPayOn === today ? 'text-warning' : 'text-danger'}>{duePayableText(payable.expectedPayOn ?? '', today)}</span>
+          <span className={payable.dueOn === today ? 'text-warning' : 'text-danger'}>{duePayableText(payable, today)}</span>
         </span>
         <Money amount={payable.amount} />
         <span className="chevron" aria-hidden="true">
@@ -363,7 +363,7 @@ function DuePayablesSection({ due, today, onPaid }: { due: Payable[]; today: str
   return (
     <section className="stack" aria-label="該付款了">
       <h3 className="section-title">
-        該付款了 <span className="muted">已到預計付款日，共 {formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}</span>
+        該付款了 <span className="muted">已到付款日，共 {formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}</span>
       </h3>
       <ul className="group">
         {due.map((p) => (
