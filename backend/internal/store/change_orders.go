@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -35,6 +36,9 @@ type ChangeOrder struct {
 	Title        string            `json:"title"`
 	Reason       string            `json:"reason"`
 	Status       ChangeOrderStatus `json:"status"`
+	Subtotal     int64             `json:"subtotal"`
+	TaxRate      int               `json:"taxRate"`
+	Tax          int64             `json:"tax"`
 	Total        int64             `json:"total"`
 	Items        []LineItemView    `json:"items"`
 	PhotoIDs     []int64           `json:"photoIds"`
@@ -75,14 +79,14 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count`
+var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count, tax_rate, tax`
 
 func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
 	var decidedAt, sentAt, remindedAt sql.NullString
 	var createdAt string
 	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount)
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount, &order.TaxRate, &order.Tax)
 	if err != nil {
 		return ChangeOrder{}, err
 	}
@@ -90,6 +94,7 @@ func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	order.SentAt = parseTime(sentAt)
 	order.LastRemindedAt = parseTime(remindedAt)
 	order.CreatedAt = mustParseTime(createdAt)
+	order.Subtotal = order.Total - order.Tax
 	return order, nil
 }
 
@@ -192,9 +197,15 @@ func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOr
 		`SELECT COALESCE(MAX(number), 0) + 1 FROM change_orders WHERE case_id = ?`, caseID).Scan(&number); err != nil {
 		return 0, fmt.Errorf("next change order number: %w", err)
 	}
-	err := tx.QueryRowContext(ctx,
-		`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at, extra_days, reply_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, number, input.Title, input.Reason, ChangeOrderDraft, domain.Total(input.Items), now, input.ExtraDays, input.ReplyDays).Scan(&id)
+	taxRate, err := changeOrderTaxRate(ctx, tx, caseID)
+	if err != nil {
+		return 0, err
+	}
+	subtotal := domain.Total(input.Items)
+	tax := domain.Tax(subtotal, taxRate)
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at, extra_days, reply_days, tax_rate, tax) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, number, input.Title, input.Reason, ChangeOrderDraft, subtotal+tax, now, input.ExtraDays, input.ReplyDays, taxRate, tax).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert change order: %w", err)
 	}
@@ -214,10 +225,13 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		if status != ChangeOrderDraft {
 			return fmt.Errorf("%w: only a draft change order can be edited", ErrWrongState)
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ?, total = ?, extra_days = ?, reply_days = ? WHERE id = ?`,
-			input.Title, input.Reason, domain.Total(input.Items), input.ExtraDays, input.ReplyDays, id)
+		_, err = tx.ExecContext(ctx, `UPDATE change_orders SET title = ?, reason = ?, extra_days = ?, reply_days = ? WHERE id = ?`,
+			input.Title, input.Reason, input.ExtraDays, input.ReplyDays, id)
 		if err != nil {
 			return fmt.Errorf("update change order: %w", err)
+		}
+		if err := applyChangeOrderAmounts(ctx, tx, caseID, id, input.Items); err != nil {
+			return err
 		}
 		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
 			return err
@@ -228,6 +242,33 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		return ChangeOrder{}, err
 	}
 	return s.loadChangeOrder(ctx, id)
+}
+
+func changeOrderTaxRate(ctx context.Context, tx *Tx, caseID int64) (int, error) {
+	var taxRate int
+	err := tx.QueryRowContext(ctx,
+		`SELECT tax_rate FROM quotes WHERE case_id = ? ORDER BY status = ? DESC, version DESC LIMIT 1`,
+		caseID, QuoteConfirmed).Scan(&taxRate)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("load change order tax rate: %w", err)
+	}
+	return taxRate, nil
+}
+
+func applyChangeOrderAmounts(ctx context.Context, tx *Tx, caseID, id int64, items []domain.LineItem) error {
+	taxRate, err := changeOrderTaxRate(ctx, tx, caseID)
+	if err != nil {
+		return err
+	}
+	subtotal := domain.Total(items)
+	tax := domain.Tax(subtotal, taxRate)
+	if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET total = ?, tax_rate = ?, tax = ? WHERE id = ?`, subtotal+tax, taxRate, tax, id); err != nil {
+		return fmt.Errorf("update change order total: %w", err)
+	}
+	return nil
 }
 
 func writeChangeOrderDetails(ctx context.Context, tx *Tx, caseID, id int64, input ChangeOrderInput) error {
@@ -259,6 +300,9 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 		now := s.timestamp()
 		if status == ChangeOrderDraft {
 			if err := learnCatalog(ctx, tx, items, now); err != nil {
+				return err
+			}
+			if err := applyChangeOrderAmounts(ctx, tx, caseID, id, items); err != nil {
 				return err
 			}
 			replyBy, err := s.replyDeadline(ctx, tx, id)

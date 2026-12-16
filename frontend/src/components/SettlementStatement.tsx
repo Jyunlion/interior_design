@@ -81,7 +81,8 @@ function SettlementStatement({ settlement }: { settlement: Settlement }) {
       <Section title="一、工程合約">
         <Row label={`報價第 ${quote.version} 版小計`} amount={quote.subtotal} />
         {quote.discount > 0 && <Row label="優惠折扣" amount={-quote.discount} />}
-        <Row label="合約金額" amount={quote.total} tone="total" />
+        {(quote.tax ?? 0) !== 0 && <Row label="營業稅 5%" amount={quote.tax ?? 0} />}
+        <Row label={(quote.tax ?? 0) !== 0 ? '合約金額（含稅）' : '合約金額'} amount={quote.total} tone="total" />
       </Section>
       <Section title="二、追加減">
         {settlement.changes.length === 0 && <Row label="無追加減" amount={0} />}

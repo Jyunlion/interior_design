@@ -645,7 +645,7 @@ function ReceivablesPage() {
                 {overview.margins.map((m) => (
                   <li key={m.caseId}>
                     <Link className="group__link" to={caseMarginPath(m.caseId, m.completed)}>
-                      <CaseMarginSummary caseName={m.caseName} expenseTotal={m.expenseTotal} margins={caseMargins(m.contractTotal, m.estimatedCost, m.expenseTotal, m.completed)} />
+                      <CaseMarginSummary caseName={m.caseName} expenseTotal={m.expenseTotal} margins={caseMargins(m.contractTotal - (m.contractTax ?? 0), m.estimatedCost, m.expenseTotal, m.completed)} />
                       <span className="chevron" aria-hidden="true">
                         ›
                       </span>

@@ -57,6 +57,14 @@ describe('quoteMessage', () => {
   })
 })
 
+describe('quoteMessage with business tax', () => {
+  it('says the total includes the 5% business tax', () => {
+    expect(quoteMessage(wang, { version: 1, total: 525000, tax: 25000 })).toBe(
+      '王先生您好，「王宅」第 1 版報價共 NT$ 525,000（含 5% 營業稅 NT$ 25,000），請點連結看明細，確認無誤後按「我確認」：',
+    )
+  })
+})
+
 describe('quoteMessage with a previous version', () => {
   const versionDiff = {
     previousVersion: 1,

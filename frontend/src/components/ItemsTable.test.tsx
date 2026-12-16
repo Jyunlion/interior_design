@@ -25,6 +25,13 @@ describe('ItemsTable', () => {
     expect(screen.getByText('書櫃').closest('tr')).not.toHaveTextContent('減')
   })
 
+  it('shows the business tax between the subtotal and the tax-included total', () => {
+    render(<ItemsTable items={[added]} total={28350} discount={3000} tax={1350} />)
+    expect(within(screen.getByRole('table').querySelector('tfoot') as HTMLElement).getAllByText('NT$ 30,000')).toHaveLength(1)
+    expect(within(screen.getByText('營業稅 5%').closest('tr') as HTMLElement).getByText('NT$ 1,350')).toBeInTheDocument()
+    expect(within(screen.getByText('合計（含稅）').closest('tr') as HTMLElement).getByText('NT$ 28,350')).toBeInTheDocument()
+  })
+
   it('keeps the plain 合計 label on quotes', () => {
     render(<ItemsTable items={[added]} total={30000} />)
     expect(screen.getByText('合計')).toBeInTheDocument()

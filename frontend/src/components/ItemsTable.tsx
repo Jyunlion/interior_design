@@ -7,16 +7,17 @@ function SignedMoney({ amount }: { amount: number }) {
   return amount < 0 ? <span className="money">減 {formatMoney(-amount)}</span> : <Money amount={amount} />
 }
 
-function totalLabel(total: number, change: boolean): string {
+function totalLabel(total: number, change: boolean, taxed: boolean): string {
+  const suffix = taxed ? '（含稅）' : ''
   if (!change || total === 0) {
-    return '合計'
+    return '合計' + suffix
   }
-  return total > 0 ? '合計追加' : '合計減少'
+  return (total > 0 ? '合計追加' : '合計減少') + suffix
 }
 
-type ItemsTableProps = { items: LineItemView[]; total: number; discount?: number; change?: boolean }
+type ItemsTableProps = { items: LineItemView[]; total: number; discount?: number; tax?: number; change?: boolean }
 
-function ItemsTable({ items, total, discount = 0, change = false }: ItemsTableProps) {
+function ItemsTable({ items, total, discount = 0, tax = 0, change = false }: ItemsTableProps) {
   const groups = groupByTrade(items)
   const grouped = groups.length > 1
   return (
@@ -60,24 +61,32 @@ function ItemsTable({ items, total, discount = 0, change = false }: ItemsTablePr
         </tbody>
       ))}
       <tfoot>
+        {(discount > 0 || tax !== 0) && (
+          <tr className="items-table__sub">
+            <td colSpan={2}>小計</td>
+            <td>
+              <SignedMoney amount={total + discount - tax} />
+            </td>
+          </tr>
+        )}
         {discount > 0 && (
-          <>
-            <tr className="items-table__sub">
-              <td colSpan={2}>小計</td>
-              <td>
-                <Money amount={total + discount} />
-              </td>
-            </tr>
-            <tr className="items-table__sub">
-              <td colSpan={2}>優惠折讓</td>
-              <td>
-                <Money amount={-discount} />
-              </td>
-            </tr>
-          </>
+          <tr className="items-table__sub">
+            <td colSpan={2}>優惠折讓</td>
+            <td>
+              <Money amount={-discount} />
+            </td>
+          </tr>
+        )}
+        {tax !== 0 && (
+          <tr className="items-table__sub">
+            <td colSpan={2}>營業稅 5%</td>
+            <td>
+              <SignedMoney amount={tax} />
+            </td>
+          </tr>
         )}
         <tr>
-          <td colSpan={2}>{totalLabel(total, change)}</td>
+          <td colSpan={2}>{totalLabel(total, change, tax !== 0)}</td>
           <td>
             {change ? <Money amount={Math.abs(total)} /> : <SignedMoney amount={total} />}
           </td>

@@ -832,3 +832,7 @@ UPDATE photos SET link_upload = true WHERE NOT link_upload AND (client_upload OR
 CREATE INDEX IF NOT EXISTS photos_link_upload ON photos (created_at) WHERE link_upload;
 CREATE INDEX IF NOT EXISTS client_intake_photos_unkept ON client_intake_photos (created_at) WHERE NOT kept;
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS sunday_work BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS tax_rate INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE quotes ADD COLUMN IF NOT EXISTS tax BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS tax_rate INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS tax BIGINT NOT NULL DEFAULT 0;

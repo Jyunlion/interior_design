@@ -44,7 +44,7 @@ describe('QuoteVersionDiff', () => {
 
   it('says when nothing changed', () => {
     render(<QuoteVersionDiff diff={{ ...diff, added: [], removed: [], changed: [], discountAfter: 0, totalAfter: 1000000, totalDelta: 0 }} />)
-    expect(screen.getByText('項目與優惠折讓都和上一版相同。')).toBeInTheDocument()
+    expect(screen.getByText('項目、優惠折讓與營業稅都和上一版相同。')).toBeInTheDocument()
   })
 
   it('words the difference as 多 or 少', () => {

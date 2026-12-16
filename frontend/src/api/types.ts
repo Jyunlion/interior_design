@@ -41,6 +41,8 @@ export type CaseSummary = {
   approvedChangeTotal: number
   pendingChangeTotal: number
   contractTotal: number
+  contractTax?: number
+  taxRate?: number
   changeOrderPercent: number
   changeOrderWarning: boolean
   paidTotal: number
@@ -114,6 +116,8 @@ export type Quote = {
   status: QuoteStatus
   subtotal: number
   discount: number
+  taxRate?: number
+  tax?: number
   total: number
   items: LineItemView[]
   sentAt: string | null
@@ -147,6 +151,8 @@ export type QuoteVersionDiff = {
   changed: { before: QuoteDiffItem; after: QuoteDiffItem }[]
   discountBefore: number
   discountAfter: number
+  taxBefore?: number
+  taxAfter?: number
   totalBefore: number
   totalAfter: number
   totalDelta: number
@@ -166,6 +172,9 @@ export type ChangeOrder = {
   title: string
   reason: string
   status: ChangeOrderStatus
+  subtotal?: number
+  taxRate?: number
+  tax?: number
   total: number
   items: LineItemView[]
   photoIds: number[]
@@ -938,7 +947,7 @@ export type AdvanceDue = { caseId: number; caseName: string; count: number; amou
 
 export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string }
 
-export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; expenseTotal: number; estimatedCost: number; completed: boolean }
+export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; contractTax?: number; expenseTotal: number; estimatedCost: number; completed: boolean }
 
 export type ReceivablesOverview = {
   month: string
@@ -1177,7 +1186,7 @@ export type SettlementPayment = {
 }
 
 export type Settlement = {
-  quote: { version: number; subtotal: number; discount: number; total: number }
+  quote: { version: number; subtotal: number; discount: number; tax?: number; total: number }
   changes: { number: number; title: string; total: number; decidedOn: string }[]
   addedTotal: number
   deductedTotal: number
@@ -1785,6 +1794,7 @@ export type ReportAcceptedCase = {
   caseName: string
   acceptedOn: string
   contractTotal: number
+  contractTax?: number
   estimatedCost: number
   missingCostItems: number
   expenseTotal: number

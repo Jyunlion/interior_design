@@ -79,7 +79,7 @@ function MilestoneList({ milestones }: { milestones: PaymentMilestone[] }) {
 function PeerView({ token, peer }: Props) {
   const c = peer.case
   const expenseTotal = costExpenses(peer.expenses).reduce((sum, expense) => sum + expense.amount, 0)
-  const margin = grossMargin(c.summary.contractTotal, expenseTotal)
+  const margin = grossMargin(c.summary.contractTotal - (c.summary.contractTax ?? 0), expenseTotal)
   const plan = planRange(c.startOn, c.finishOn)
   const documents = latestDocuments(peer.documents)
   return (
@@ -143,7 +143,7 @@ function PeerView({ token, peer }: Props) {
               <strong>第 {quote.version} 版</strong>
               <StatusBadge status={quote.status} />
             </div>
-            <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
+            <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} tax={quote.tax} />
             <CostLine items={quote.items} total={quote.total} />
           </div>
         ))}
@@ -158,7 +158,7 @@ function PeerView({ token, peer }: Props) {
               <StatusBadge status={order.status} />
             </div>
             {order.reason && <p className="muted pre-wrap">{order.reason}</p>}
-            <ItemsTable items={order.items} total={order.total} change />
+            <ItemsTable items={order.items} total={order.total} tax={order.tax} change />
             <CostLine items={order.items} total={order.total} />
             <Photos token={token} ids={order.photoIds} alt={`變更單 #${order.number} 照片`} />
           </div>

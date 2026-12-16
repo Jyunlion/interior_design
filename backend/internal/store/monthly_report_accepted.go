@@ -14,6 +14,7 @@ type ReportAcceptedCase struct {
 	CaseName         string `json:"caseName"`
 	AcceptedOn       string `json:"acceptedOn"`
 	ContractTotal    int64  `json:"contractTotal"`
+	ContractTax      int64  `json:"contractTax"`
 	EstimatedCost    int64  `json:"estimatedCost"`
 	MissingCostItems int    `json:"missingCostItems"`
 	ExpenseTotal     int64  `json:"expenseTotal"`
@@ -24,9 +25,11 @@ func (s *Store) reportAcceptedCases(ctx context.Context, from, to time.Time) ([]
 		`SELECT c.id, c.name, c.accepted_at,
 		   COALESCE((SELECT total FROM quotes q WHERE q.case_id = c.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
 		   COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = c.id AND o.status = ?), 0),
+		   COALESCE((SELECT tax FROM quotes q WHERE q.case_id = c.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
+		   COALESCE((SELECT SUM(tax) FROM change_orders o WHERE o.case_id = c.id AND o.status = ?), 0),
 		   COALESCE((SELECT SUM(amount) FROM case_expenses e WHERE e.case_id = c.id AND NOT e.reimbursable), 0)
 		 FROM cases c WHERE c.accepted_at >= ? AND c.accepted_at < ?
-		 ORDER BY c.accepted_at, c.id`, QuoteConfirmed, ChangeOrderApproved, formatTime(from), formatTime(to))
+		 ORDER BY c.accepted_at, c.id`, QuoteConfirmed, ChangeOrderApproved, QuoteConfirmed, ChangeOrderApproved, formatTime(from), formatTime(to))
 	if err != nil {
 		return nil, fmt.Errorf("list report accepted cases: %w", err)
 	}
@@ -35,7 +38,7 @@ func (s *Store) reportAcceptedCases(ctx context.Context, from, to time.Time) ([]
 	for rows.Next() {
 		var c ReportAcceptedCase
 		var acceptedAt sql.NullString
-		if err := rows.Scan(&c.CaseID, &c.CaseName, &acceptedAt, &c.ContractTotal, &c.ExpenseTotal); err != nil {
+		if err := rows.Scan(&c.CaseID, &c.CaseName, &acceptedAt, &c.ContractTotal, &c.ContractTax, &c.ExpenseTotal); err != nil {
 			return nil, fmt.Errorf("scan report accepted case: %w", err)
 		}
 		if accepted := parseTime(acceptedAt); accepted != nil {

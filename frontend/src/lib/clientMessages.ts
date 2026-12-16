@@ -26,18 +26,20 @@ export function changeOrderSummary(items: Pick<LineItemView, 'quantityMilli'>[],
 
 export function quoteMessage(
   caseData: MessageCase,
-  quote: Pick<Quote, 'version' | 'total'> & Partial<Pick<Quote, 'validUntil' | 'versionDiff'>>,
+  quote: Pick<Quote, 'version' | 'total'> & Partial<Pick<Quote, 'validUntil' | 'versionDiff' | 'tax'>>,
 ): string {
+  const taxNote = quote.tax ? `（含 5% 營業稅 ${formatMoney(quote.tax)}）` : ''
   const validity = quote.validUntil ? `，報價有效至 ${formatDay(quote.validUntil)}` : ''
-  const head = `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}${validity}`
+  const head = `${clientGreeting(caseData)}，「${caseData.name}」第 ${quote.version} 版報價共 ${formatMoney(quote.total)}${taxNote}${validity}`
   const ask = '請點連結看明細，確認無誤後按「我確認」：'
   const changes = quote.versionDiff ? quoteDiffSummary(quote.versionDiff) : ''
   return changes ? `${head}。\n${changes}。\n${ask}` : `${head}，${ask}`
 }
 
-export function changeOrderMessage(caseData: MessageCase, order: Pick<ChangeOrder, 'number' | 'title' | 'total' | 'replyBy'>): string {
+export function changeOrderMessage(caseData: MessageCase, order: Pick<ChangeOrder, 'number' | 'title' | 'total' | 'replyBy' | 'tax'>): string {
   const deadline = order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」變更單 #${order.number}「${order.title}」${changeAmountText(order.total)}，請${deadline}點連結確認是否同意：`
+  const taxNote = order.tax ? '（含 5% 營業稅）' : ''
+  return `${clientGreeting(caseData)}，「${caseData.name}」變更單 #${order.number}「${order.title}」${changeAmountText(order.total)}${taxNote}，請${deadline}點連結確認是否同意：`
 }
 
 export function acceptanceMessage(caseData: MessageCase): string {
