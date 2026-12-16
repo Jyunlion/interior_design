@@ -3,6 +3,9 @@ import { configDefaults, defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    manifest: true,
+  },
   server: {
     proxy: {
       '/api': 'http://localhost:8080',

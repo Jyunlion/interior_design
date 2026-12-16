@@ -7,6 +7,7 @@ import CaseDetailPage from './pages/CaseDetailPage.tsx'
 import CaseListPage from './pages/CaseListPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import { lazyPage } from './lib/lazyPage.ts'
+import { SharePage } from './sharePage.ts'
 
 const CaseFormPage = lazyPage(() => import('./pages/CaseFormPage.tsx'))
 const CatalogPage = lazyPage(() => import('./pages/CatalogPage.tsx'))
@@ -23,7 +24,6 @@ const LineChatPage = lazyPage(() => import('./pages/LineChatPage.tsx'))
 const SettlementPage = lazyPage(() => import('./pages/SettlementPage.tsx'))
 const MeasurementsPage = lazyPage(() => import('./pages/MeasurementsPage.tsx'))
 const QuotePage = lazyPage(() => import('./pages/QuotePage.tsx'))
-const SharePage = lazyPage(() => import('./pages/SharePage.tsx'))
 const SiteLogFormPage = lazyPage(() => import('./pages/SiteLogFormPage.tsx'))
 const SearchPage = lazyPage(() => import('./pages/SearchPage.tsx'))
 const ClientIntakesPage = lazyPage(() => import('./pages/ClientIntakesPage.tsx'))
