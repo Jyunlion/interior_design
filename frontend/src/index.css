@@ -3924,3 +3924,24 @@ html {
 .name-suggest__option--active {
   background: var(--tape-soft);
 }
+
+.default-unit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.default-unit-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.default-unit-list__row .button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

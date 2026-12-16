@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } from '../api/types.ts'
+import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
+import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
@@ -31,6 +32,8 @@ import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } fro
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { useChangeOrderBillingPreview } from '../lib/useChangeOrderBillingPreview.ts'
+import { applyCatalogMatch } from '../lib/defaultUnit.ts'
+import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -61,6 +64,7 @@ function ChangeOrderPage() {
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
   const editor = useRef<LineItemsEditorHandle>(null)
+  const unitGuard = useDefaultUnitGuard()
   const editable = !order || order.status === 'draft'
   const draftTotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
   const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && (orderId === null || order !== null))
@@ -185,6 +189,15 @@ function ChangeOrderPage() {
     } catch (failure) {
       setError(errorMessage(failure))
     }
+  }
+
+  function sendDespiteUnits() {
+    unitGuard.close()
+    void send()
+  }
+
+  function applyUnit(key: string, match: CatalogItem) {
+    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, 0) : item)))
   }
 
   async function withdraw() {
@@ -320,6 +333,7 @@ function ChangeOrderPage() {
         <QuoteMargin drafts={editable ? drafts : toDraftItems(order?.items ?? [])} discount={0} editable={editable} />
       )}
       {editable && <StudioGateNotice gate={studioGate} />}
+      {editable && unitGuard.catalog && <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />}
       {order?.status === 'sent' && <WithdrawSent document="變更單" resendLabel="送給業主簽認" onWithdraw={() => void withdraw()} />}
       <ActionBar status={notice} notice={editable && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}>
         <span className="action-bar__total">
@@ -331,7 +345,9 @@ function ChangeOrderPage() {
             <button type="button" className="button button--secondary" disabled={photosPending > 0} onClick={save}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={photosPending > 0} onClick={() => blockUnpriced() || studioGate.guard(() => void send())}>
+            <button type="button" className="button button--primary" disabled={photosPending > 0 || unitGuard.checking}
+              onClick={() => blockUnpriced() || studioGate.guard(() => void unitGuard.guard(drafts, () => void send()))}
+            >
               送給業主簽認
             </button>
           </>

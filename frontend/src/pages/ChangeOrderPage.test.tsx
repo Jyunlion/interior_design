@@ -486,3 +486,72 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByRole('button', { name: '儲存' })).toBeInTheDocument()
   })
 })
+
+describe('ChangeOrderPage default unit reminder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    forgetTargetMargin()
+  })
+
+  const libraryItem = { id: 1, trade: '水電', name: '插座新增', unit: '處', unitPrice: 1500, brandModel: '', unitCost: 0, useCount: 3 }
+
+  function stubServer() {
+    const calls: { method: string; url: string; body?: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ method, url, body })
+        if (method === 'POST') {
+          return url.endsWith('/send') ? respond({ ...saved, status: 'sent', shareToken: 'co-token' }) : respond({ ...saved, items: body.items }, 201)
+        }
+        if (url.startsWith('/api/catalog')) {
+          return respond([libraryItem])
+        }
+        if (url.endsWith('/change-orders/9')) {
+          return respond(saved)
+        }
+        if (url.endsWith('/studio')) {
+          return respond({ error: 'down' }, 500)
+        }
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    return calls
+  }
+
+  function seedDraft() {
+    const item = { key: 'x', trade: '水電', name: '插座新增', unit: '式', quantity: '4', unitPrice: '12000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '增加插座', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+  }
+
+  it('reminds before sending and applies the library unit on request', async () => {
+    const calls = stubServer()
+    seedDraft()
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('1 項還是預設單位「式」')
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
+
+    fireEvent.click(within(alert).getByRole('button', { name: '插座新增 套用項目庫' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    const created = calls.find((call) => call.method === 'POST' && call.url.endsWith('/change-orders'))
+    expect((created?.body as { items: unknown[] } | undefined)?.items[0]).toEqual(expect.objectContaining({ unit: '處', unitPrice: 1500 }))
+  })
+
+  it('sends as is on request', async () => {
+    const calls = stubServer()
+    seedDraft()
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    fireEvent.click(await screen.findByRole('button', { name: '照樣送出' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    const created = calls.find((call) => call.method === 'POST' && call.url.endsWith('/change-orders'))
+    expect((created?.body as { items: unknown[] } | undefined)?.items[0]).toEqual(expect.objectContaining({ unit: '式', unitPrice: 12000 }))
+  })
+})
