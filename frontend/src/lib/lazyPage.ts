@@ -42,10 +42,20 @@ export function loadPage(importer: PageImporter): Promise<PageModule> {
   })
 }
 
+function settledPage(page: PageModule): Promise<PageModule> {
+  return { then: (resolve: (loaded: PageModule) => void) => resolve(page) } as unknown as Promise<PageModule>
+}
+
 export function lazyPage(importer: PageImporter) {
+  let loaded: PageModule | undefined
+  const importOnce = () =>
+    importer().then((page) => {
+      loaded = page
+      return page
+    })
   return Object.assign(
-    lazy(() => loadPage(importer)),
-    { preload: () => importer().then(() => undefined, () => undefined) },
+    lazy(() => (loaded ? settledPage(loaded) : loadPage(importOnce))),
+    { preload: () => importOnce().then(() => undefined, () => undefined) },
   )
 }
 
