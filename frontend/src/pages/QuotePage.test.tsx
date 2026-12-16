@@ -690,6 +690,47 @@ describe('QuotePage version diff', () => {
     fireEvent.change(screen.getByPlaceholderText('例：抹零 3456'), { target: { value: '100' } })
     expect(screen.queryByText('和上一版比較（第 1 版）')).toBeNull()
   })
+
+  it('tells the client in the LINE message how much the new version changed and why', async () => {
+    const sentQuote: Quote = {
+      ...quote,
+      version: 2,
+      status: 'sent',
+      shareToken: 'tok123',
+      sentAt: '2026-12-10T03:00:00Z',
+      total: 22000,
+      versionDiff: {
+        previousVersion: 1,
+        added: [{ trade: '系統櫃', name: '衣櫃', unit: '尺', quantityMilli: 4000, unitPrice: 5000, amount: 20000 }],
+        removed: [{ trade: '木作', name: '木作踢腳板', unit: '尺', quantityMilli: 10000, unitPrice: 300, amount: 3000 }],
+        changed: [
+          {
+            before: { trade: '拆除', name: '拆除工程', unit: '式', quantityMilli: 3000, unitPrice: 10000, amount: 30000 },
+            after: { trade: '拆除', name: '拆除工程', unit: '式', quantityMilli: 2000, unitPrice: 10000, amount: 20000 },
+          },
+        ],
+        discountBefore: 0,
+        discountAfter: 15000,
+        totalBefore: 20000,
+        totalAfter: 22000,
+        totalDelta: 2000,
+      },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        const body = url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? sentQuote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    renderPage()
+    const card = await screen.findByRole('region', { name: '業主連結' })
+    const text = decodeURIComponent(within(card).getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    expect(text).toContain(
+      '第 2 版報價共 NT$ 22,000。\n這版比上一版多 NT$ 2,000，主要調整：新增 衣櫃、優惠折讓 NT$ 0→NT$ 15,000、拆除工程數量 3→2等 4 項。\n請點連結',
+    )
+  })
 })
 
 describe('QuotePage default unit reminder', () => {
