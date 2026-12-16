@@ -323,14 +323,15 @@ describe('SharePage', () => {
       statement: {
         crewName: '阿明',
         paidTotal: 30000,
-        unpaidTotal: 12000,
+        unpaidTotal: 18000,
         cases: [
           {
             caseName: '林宅',
             paid: 30000,
-            unpaid: 12000,
+            unpaid: 18000,
             entries: [
-              { spentOn: '2026-11-25', trade: '水電', note: '尾款', amount: 12000, paid: false, paidOn: '', claimedOn: '2026-11-24', expectedPayOn: '2026-12-20' },
+              { spentOn: '2026-11-28', trade: '水電', note: '追加', amount: 6000, paid: false, paidOn: '', claimedOn: '2026-11-27', expectedPayOn: '', dueOn: '2026-12-09' },
+              { spentOn: '2026-11-25', trade: '水電', note: '尾款', amount: 12000, paid: false, paidOn: '', claimedOn: '2026-11-24', expectedPayOn: '2026-12-20', dueOn: '2026-12-20' },
               { spentOn: '2026-11-10', trade: '水電', note: '第一期', amount: 30000, paid: true, paidOn: '2026-11-12', claimedOn: '', expectedPayOn: '' },
             ],
           },
@@ -349,15 +350,16 @@ describe('SharePage', () => {
     expect(screen.getByText(/木與光設計・/)).toHaveTextContent('木與光設計・師傅對帳單')
     const totals = screen.getByLabelText('合計')
     expect(within(totals).getByText('NT$ 30,000')).toBeInTheDocument()
-    expect(within(totals).getByText('NT$ 12,000')).toBeInTheDocument()
+    expect(within(totals).getByText('NT$ 18,000')).toBeInTheDocument()
     const lin = screen.getByRole('region', { name: '林宅' })
     expect(within(lin).getByText('水電・尾款')).toBeInTheDocument()
-    expect(within(lin).getByText('未付')).toBeInTheDocument()
+    expect(within(lin).getAllByText('未付')).toHaveLength(2)
     expect(within(lin).getByText('預計 12/20 匯款')).toBeInTheDocument()
-    expect(within(lin).getAllByText(/預計/)).toHaveLength(1)
+    expect(within(lin).getByText('預計 12/9 匯款')).toBeInTheDocument()
+    expect(within(lin).getAllByText(/預計/)).toHaveLength(2)
     expect(within(lin).getByText('已付・2026/11/12')).toBeInTheDocument()
     expect(within(lin).getByText(/您的請款 11\/24/)).toBeInTheDocument()
-    expect(within(lin).getAllByText(/您的請款/)).toHaveLength(1)
+    expect(within(lin).getAllByText(/您的請款/)).toHaveLength(2)
     const claims = screen.getByRole('region', { name: '您送出的請款' })
     expect(within(claims).getByText('1 筆核對中')).toBeInTheDocument()
     expect(within(claims).getByText('待核對')).toBeInTheDocument()

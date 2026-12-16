@@ -400,16 +400,21 @@ func (s *Store) queryPayables(ctx context.Context, query string, args ...any) ([
 }
 
 func (p *Payable) setDueOn(claimRecordedAt string) {
-	if recordedAt, err := time.Parse(time.RFC3339, claimRecordedAt); err == nil && p.PaidOn == "" {
-		recordedOn := recordedAt.In(domain.Taipei)
-		p.ClaimRecordedOn = recordedOn.Format(time.DateOnly)
-		if p.ExpectedPayOn == "" {
-			p.DueOn = recordedOn.AddDate(0, 0, crewClaimPayDueDays).Format(time.DateOnly)
-		}
+	if p.PaidOn == "" {
+		p.ClaimRecordedOn, p.DueOn = unpaidDueOn(p.ExpectedPayOn, claimRecordedAt)
 	}
-	if p.ExpectedPayOn != "" {
-		p.DueOn = p.ExpectedPayOn
+}
+
+func unpaidDueOn(expectedPayOn, claimRecordedAt string) (recordedOn, dueOn string) {
+	if recordedAt, err := time.Parse(time.RFC3339, claimRecordedAt); err == nil {
+		taipei := recordedAt.In(domain.Taipei)
+		recordedOn = taipei.Format(time.DateOnly)
+		dueOn = taipei.AddDate(0, 0, crewClaimPayDueDays).Format(time.DateOnly)
 	}
+	if expectedPayOn != "" {
+		dueOn = expectedPayOn
+	}
+	return recordedOn, dueOn
 }
 
 func (s *Store) caseMargins(ctx context.Context, cases []CaseWithSummary) ([]CaseMargin, error) {
