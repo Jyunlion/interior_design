@@ -44,6 +44,8 @@ type CaseSummary struct {
 	ApprovedChangeTotal  int64   `json:"approvedChangeTotal"`
 	PendingChangeTotal   int64   `json:"pendingChangeTotal"`
 	ContractTotal        int64   `json:"contractTotal"`
+	ContractTax          int64   `json:"contractTax"`
+	TaxRate              int     `json:"taxRate"`
 	ChangeOrderPercent   float64 `json:"changeOrderPercent"`
 	ChangeOrderWarning   bool    `json:"changeOrderWarning"`
 	PaidTotal            int64   `json:"paidTotal"`
@@ -304,7 +306,10 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM crew_claims kc WHERE kc.case_id = cases.id AND kc.status = ?),
 	(SELECT MIN(valid_until) FROM quotes q WHERE q.case_id = cases.id AND q.status = ? AND q.valid_until >= ?),
 	(SELECT COUNT(*) FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on < ? AND ka.ends_on >= ?
-		AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL))`
+		AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL)),
+	COALESCE((SELECT tax FROM quotes q WHERE q.case_id = cases.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
+	COALESCE((SELECT SUM(tax) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
+	COALESCE((SELECT tax_rate FROM quotes q WHERE q.case_id = cases.id ORDER BY q.status = ? DESC, q.version DESC LIMIT 1), 0)`
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
@@ -314,7 +319,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, wher
 		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
 		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, QuoteSent, ChangeOrderSent,
 		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, AppointmentReplyReschedule, CrewClaimPending,
-		QuoteSent, today, today, overdueCrewReportSince(now), ShareCrew}
+		QuoteSent, today, today, overdueCrewReportSince(now), ShareCrew, QuoteConfirmed, ChangeOrderApproved, QuoteConfirmed}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -330,7 +335,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, wher
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests,
-			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports)
+			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}

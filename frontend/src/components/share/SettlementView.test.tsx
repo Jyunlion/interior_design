@@ -61,6 +61,14 @@ function renderShare(fetchMock: ReturnType<typeof vi.fn>) {
 describe('SettlementView', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('lists the business tax in the contract section when the quote was taxed', async () => {
+    const taxed = { ...settlement, quote: { version: 2, subtotal: 520000, discount: 20000, tax: 25000, total: 525000 } }
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse(view({ settlement: taxed })))))
+    expect(await screen.findByText('營業稅 5%')).toBeInTheDocument()
+    expect(screen.getByText('合約金額（含稅）')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 525,000')).toBeInTheDocument()
+  })
+
   it('shows the contract, change orders, payments and balance and lets the client sign', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       scale: vi.fn(),

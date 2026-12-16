@@ -35,15 +35,16 @@ import { formatValidUntil } from '../lib/quoteValidity.ts'
 import { splitByPercents, type SplitPreset } from '../lib/milestoneSplit.ts'
 import { revealField } from '../lib/reveal.ts'
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
+import { BUSINESS_TAX_PERCENT, quoteAmounts } from '../lib/tax.ts'
 import { useDefaultUnitGuard } from '../lib/useDefaultUnitGuard.ts'
 
 function discountText(amount: number): string {
   return amount > 0 ? String(amount) : ''
 }
 
-function draftTotal(drafts: DraftItem[], discount: string): number {
+function draftTotal(drafts: DraftItem[], discount: string, taxRate: number): number {
   const subtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
-  return subtotal - (parseMoney(discount) ?? 0)
+  return quoteAmounts(subtotal, parseMoney(discount) ?? 0, taxRate).total
 }
 
 function knownMilestones(payments: Payments | null): Payments['milestones'] | null {
@@ -59,6 +60,7 @@ function QuotePage() {
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [terms, setTerms] = useState('')
   const [discount, setDiscount] = useState('')
+  const [taxRate, setTaxRate] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [edited, setEdited] = useState(false)
   const [restoredAt, setRestoredAt] = useState<string | null>(null)
@@ -87,6 +89,7 @@ function QuotePage() {
           setDrafts(local.drafts)
           setTerms(local.terms)
           setDiscount(local.discount)
+          setTaxRate(local.taxRate ?? loaded.taxRate ?? 0)
           setDirty(true)
           setEdited(true)
           setRestoredAt(local.savedAt)
@@ -95,6 +98,7 @@ function QuotePage() {
           setDrafts(startBlank ? [blankItem()] : toDraftItems(loaded.items))
           setTerms(loaded.terms)
           setDiscount(discountText(loaded.discount))
+          setTaxRate(loaded.taxRate ?? 0)
           setDirty(startBlank)
         }
         if (loaded.status === 'draft') {
@@ -123,17 +127,18 @@ function QuotePage() {
       return
     }
     if (edited) {
-      saveLocalQuote(quote, { drafts, terms, discount })
+      saveLocalQuote(quote, { drafts, terms, discount, taxRate })
     } else {
       clearLocalQuote(quote.id)
     }
-  }, [quote, edited, drafts, terms, discount])
+  }, [quote, edited, drafts, terms, discount, taxRate])
 
   function apply(updated: Quote) {
     setQuote(updated)
     setDrafts(toDraftItems(updated.items))
     setTerms(updated.terms)
     setDiscount(discountText(updated.discount))
+    setTaxRate(updated.taxRate ?? 0)
     setDirty(false)
     setEdited(false)
     setRestoredAt(null)
@@ -174,7 +179,7 @@ function QuotePage() {
       return false
     }
     try {
-      apply(await api.updateQuote(quoteId, items, terms, discountAmount))
+      apply(await api.updateQuote(quoteId, items, terms, discountAmount, taxRate))
       setNotice('已儲存')
       return true
     } catch (failure) {
@@ -356,7 +361,7 @@ function QuotePage() {
           }}
         />
       ) : (
-        <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} />
+        <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} tax={quote.tax} />
       )}
       <QuoteMargin
         drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
@@ -377,6 +382,28 @@ function QuotePage() {
             }}
           />
           <span className="hint">從項目小計扣掉，業主看到的是折讓後的總計，合約金額也以總計為準。</span>
+        </label>
+      )}
+      {quote.status === 'draft' && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={taxRate > 0}
+            onChange={(event) => {
+              setTaxRate(event.target.checked ? BUSINESS_TAX_PERCENT : 0)
+              markEdited()
+            }}
+          />
+          <span>
+            加 {BUSINESS_TAX_PERCENT}% 營業稅（開發票）
+            {taxRate > 0 && (
+              <span className="hint">
+                {' '}
+                營業稅 <Money amount={quoteAmounts(drafts.reduce((sum, d) => sum + draftAmount(d), 0), parseMoney(discount) ?? 0, taxRate).tax} />
+                ，總計、請款分期和之後的變更單都以含稅金額計算。
+              </span>
+            )}
+          </span>
         </label>
       )}
       {quote.status === 'draft' ? (
@@ -418,8 +445,8 @@ function QuotePage() {
         notice={quote.status === 'draft' && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}
       >
         <span className="action-bar__total">
-          總計
-          <Money amount={quote.status === 'draft' && dirty ? draftTotal(drafts, discount) : quote.total} />
+          {(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '總計（含稅）' : '總計'}
+          <Money amount={quote.status === 'draft' && dirty ? draftTotal(drafts, discount, taxRate) : quote.total} />
         </span>
         {quote.status === 'draft' && (
           <>

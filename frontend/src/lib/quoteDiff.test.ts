@@ -56,6 +56,12 @@ describe('quoteDiffSummary', () => {
     ).toBe('這版比上一版多 NT$ 2,000，主要調整：油漆單價 NT$ 800→NT$ 1,000')
   })
 
+  it('says when business tax was added or dropped, but not when only its amount moved', () => {
+    expect(quoteDiffSummary(diff({ taxBefore: 0, taxAfter: 5000, totalDelta: 5000 }))).toBe('這版比上一版多 NT$ 5,000，加 5% 營業稅')
+    expect(quoteDiffSummary(diff({ taxBefore: 5000, taxAfter: 0, totalDelta: -5000 }))).toBe('這版比上一版少 NT$ 5,000，改為未稅')
+    expect(quoteDiffSummary(diff({ taxBefore: 5000, taxAfter: 5100, totalDelta: 100 }))).toBe('')
+  })
+
   it('says the discount change when nothing else changed', () => {
     expect(quoteDiffSummary(diff({ discountBefore: 0, discountAfter: 5000, totalDelta: -5000 }))).toBe(
       '這版比上一版少 NT$ 5,000，優惠折讓 NT$ 0→NT$ 5,000',

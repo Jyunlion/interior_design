@@ -32,6 +32,7 @@ func (a *api) exportAcceptedMargins(w http.ResponseWriter, r *http.Request) {
 func acceptedMarginRow(c store.ReportAcceptedCase) []string {
 	money := func(amount int64) string { return strconv.FormatInt(amount, 10) }
 	estimatedCost, estimatedMargin, note := "", "", ""
+	revenue := c.ContractTotal - c.ContractTax
 	switch {
 	case c.EstimatedCost == 0 && c.MissingCostItems > 0:
 		note = "報價沒填成本"
@@ -39,7 +40,7 @@ func acceptedMarginRow(c store.ReportAcceptedCase) []string {
 		note = strconv.Itoa(c.MissingCostItems) + " 項沒填成本"
 	}
 	if c.EstimatedCost > 0 {
-		estimatedCost, estimatedMargin = money(c.EstimatedCost), money(c.ContractTotal-c.EstimatedCost)
+		estimatedCost, estimatedMargin = money(c.EstimatedCost), money(revenue-c.EstimatedCost)
 	}
 	return []string{
 		spreadsheetSafe(c.CaseName),
@@ -48,7 +49,7 @@ func acceptedMarginRow(c store.ReportAcceptedCase) []string {
 		estimatedCost,
 		money(c.ExpenseTotal),
 		estimatedMargin,
-		money(c.ContractTotal - c.ExpenseTotal),
+		money(revenue - c.ExpenseTotal),
 		note,
 	}
 }

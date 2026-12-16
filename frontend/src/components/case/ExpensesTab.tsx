@@ -69,12 +69,13 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   }
 
   const { contractTotal, paidTotal } = caseData.summary
+  const contractTax = caseData.summary.contractTax ?? 0
   const costs = costExpenses(expenses)
   const advances = advanceTotals(expenses)
   const expenseTotal = costs.reduce((sum, e) => sum + e.amount, 0)
   const unpaidTotal = expenses.filter((e) => !e.paid).reduce((sum, e) => sum + e.amount, 0)
   const estimate = estimatedCost(quotes, changeOrders)
-  const margins = caseMargins(contractTotal, estimate.cost, expenseTotal, Boolean(caseData.acceptedAt || caseData.archivedAt))
+  const margins = caseMargins(contractTotal - contractTax, estimate.cost, expenseTotal, Boolean(caseData.acceptedAt || caseData.archivedAt))
   const payees = totalsByPayee(expenses)
   const payeeChoices: PayeeChoices = {
     options: payeeOptions(contacts, payees.map((p) => p.payee)),
@@ -90,9 +91,15 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
       <p className="hint">付給工班、建材行的錢記在這裡，算出這個案子的毛利。只有你看得到；勾「代墊」的款項請款時才會列給業主（不含收據照片）。</p>
       <dl className="figure-list" aria-label="收支">
         <div>
-          <dt>合約金額</dt>
+          <dt>{contractTax > 0 ? '合約金額（含稅）' : '合約金額'}</dt>
           <dd>
             <Money amount={contractTotal} />
+            {contractTax > 0 && (
+              <span className="muted">
+                {' '}
+                毛利以未稅 <Money amount={contractTotal - contractTax} /> 計算
+              </span>
+            )}
           </dd>
         </div>
         <div>
