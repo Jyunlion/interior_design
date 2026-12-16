@@ -137,12 +137,12 @@ describe('CaseListPage today tasks', () => {
     const billing = { ...makeCase(1, '林宅', 0), summary: { ...makeCase(1, '林宅', 0).summary, billingReady: 1 } }
     const claims = (id: number, name: string) => ({ ...makeCase(id, name, 0), summary: { ...makeCase(id, name, 0).summary, pendingCrewClaims: 1 } })
     stubApi([billing, claims(2, '陳宅'), claims(3, '張宅')], {}, {
-      '/api/payables/due': [{ expenseId: 1, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount: 20000, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10' }],
+      '/api/payables/due': [{ expenseId: 1, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount: 20000, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10', dueOn: '2026-12-10' }],
       '/api/backup': { lastExportAt: null, lastAutoBackupAt: null, due: true },
     })
     renderPage()
     const today = await screen.findByRole('region', { name: '今天要做的事' })
-    expect(await within(today).findByRole('link', { name: /該付款 1 筆/ })).toHaveAttribute('href', '/money#payables')
+    expect(await within(today).findByRole('link', { name: /該付 阿明 NT\$ 20,000（/ })).toHaveAttribute('href', '/money#payables')
     expect(within(today).getByRole('link', { name: /可以請款 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
     const backup = await screen.findByRole('link', { name: '下載備份' })
     expect(today.compareDocumentPosition(backup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

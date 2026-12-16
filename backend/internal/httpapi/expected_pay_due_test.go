@@ -120,3 +120,33 @@ func TestUnpaidCrewClaimExpenseBecomesDueSevenTaipeiDaysAfterRecording(t *testin
 		t.Fatalf("paid claim expense still due: %v", got)
 	}
 }
+
+func TestCrewStatementShowsDueDateForUnpaidClaimExpenses(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 1, 17, 0, 0, 0, time.UTC)
+	var li store.CrewContact
+	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "老李"}, http.StatusCreated, &li)
+	lin := tc.newCase("林宅")
+	recordClaim := func(description string, input map[string]any) {
+		claim := tc.claimOnNewLink(lin, "木作", "老李", "老李", 60000, description)
+		tc.do(http.MethodPost, fmt.Sprintf("/api/crew-claims/%d/record", claim.ID), input, http.StatusOK, nil)
+	}
+	recordClaim("沒填日期", map[string]any{"amount": 60000, "spentOn": "2026-11-20"})
+	recordClaim("有填日期", map[string]any{"amount": 5000, "spentOn": "2026-11-20", "expectedPayOn": "2026-12-20"})
+	recordClaim("已付", map[string]any{"amount": 3000, "spentOn": "2026-11-20", "paid": true, "paidOn": "2026-12-02"})
+	tc.addExpense(lin, store.ExpenseInput{SpentOn: "2026-11-01", Payee: "老李", Amount: 8000, Note: "自己記的"})
+
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/statement-link", li.ID), nil, http.StatusOK, &link)
+	var statement crewStatementView
+	tc.anonymous().do(http.MethodGet, "/api/share/"+link.Token, nil, http.StatusOK, &statement)
+	dueOn := map[string]string{}
+	for _, entry := range statement.Statement.Cases[0].Entries {
+		dueOn[entry.Note] = entry.DueOn + "/" + entry.ExpectedPayOn
+	}
+	want := map[string]string{"沒填日期": "2026-12-09/", "有填日期": "2026-12-20/2026-12-20", "已付": "/", "自己記的": "/"}
+	if fmt.Sprint(dueOn) != fmt.Sprint(want) {
+		t.Fatalf("statement due dates: %v", dueOn)
+	}
+}

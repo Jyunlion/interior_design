@@ -204,7 +204,7 @@ export function expectedPayOnError(value: string, spentOn: string): string {
   return value && spentOn && value < spentOn ? '預計付款日不能早於支出日期' : ''
 }
 
-export const claimExpectedPayHint = '師傅的對帳單會顯示「預計哪天匯款」；沒填的話，記帳 7 天後首頁會提醒你付款'
+export const claimExpectedPayHint = '師傅的對帳單會顯示「預計哪天匯款」；沒填的話，對帳單寫記帳後 7 天，當天首頁會提醒你付款'
 
 export function duePayables(payables: Payable[], today: string): Payable[] {
   return payables
