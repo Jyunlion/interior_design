@@ -732,3 +732,104 @@ describe('QuotePage version diff', () => {
     )
   })
 })
+
+describe('QuotePage default unit reminder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const studio = { name: '小宅設計', phone: '0912345678', lineId: 'xiao', bankAccount: '' }
+  const typed: Quote = {
+    ...quote,
+    items: [
+      { trade: '水電', name: '插座新增', unit: '式', quantityMilli: 4000, unitPrice: 5000, brandModel: '', note: '', amount: 20000 },
+      { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 10000, unitPrice: 3000, brandModel: '', note: '', amount: 30000 },
+    ],
+  }
+  const libraryItem = { id: 1, trade: '水電', name: '插座新增', unit: '處', unitPrice: 1500, brandModel: '國際牌', unitCost: 900, useCount: 3 }
+  const milestone = { id: 1, caseId: 7, position: 1, name: '簽約', amount: 30000, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
+
+  function stubCatalog(current: Quote, catalog: unknown[]) {
+    const calls: { method: string; url: string; body?: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ method, url, body })
+        let result: unknown
+        if (url.startsWith('/api/catalog')) {
+          result = catalog
+        } else if (url.endsWith('/payments')) {
+          result = { milestones: [milestone], suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: 30000, basis: 'quote' } }
+        } else if (url === '/api/quotes/4' && method === 'PUT') {
+          result = { ...current, items: body.items }
+        } else if (url.endsWith('/send')) {
+          result = { ...current, status: 'sent', shareToken: 'tok' }
+        } else if (url.endsWith('/studio')) {
+          result = studio
+        } else if (url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+          result = []
+        } else if (url.includes('/quotes/')) {
+          result = current
+        } else {
+          result = { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        }
+        return Promise.resolve(new Response(JSON.stringify(result), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    return calls
+  }
+
+  async function clickSend() {
+    await screen.findByText('第 1 期 簽約')
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/studio', expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: '送給業主確認' }))
+  }
+
+  it('lists items left on 式 and applies the library unit and price before sending', async () => {
+    const calls = stubCatalog(typed, [libraryItem])
+    renderPage()
+    await clickSend()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('1 項還是預設單位「式」')
+    expect(alert).toHaveTextContent('項目庫：插座新增，處 × NT$ 1,500')
+    expect(calls.some((call) => call.url.endsWith('/send'))).toBe(false)
+
+    fireEvent.click(within(alert).getByRole('button', { name: '插座新增 套用項目庫' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('都已套用項目庫')
+    expect(screen.getByText('4 處 × NT$ 1,500，國際牌')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '送出' }))
+
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    const put = calls.find((call) => call.method === 'PUT' && call.url === '/api/quotes/4')
+    expect((put?.body as { items: unknown[] } | undefined)?.items[0]).toEqual(expect.objectContaining({ name: '插座新增', unit: '處', unitPrice: 1500, unitCost: 900, brandModel: '國際牌' }))
+  })
+
+  it('sends as is on request without saving changes', async () => {
+    const calls = stubCatalog(typed, [libraryItem])
+    renderPage()
+    await clickSend()
+    fireEvent.click(await screen.findByRole('button', { name: '照樣送出' }))
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+
+  it('sends without a reminder when the library also uses 式', async () => {
+    const calls = stubCatalog(typed, [{ ...libraryItem, unit: '式' }])
+    renderPage()
+    await clickSend()
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('does not look up the library when no item is on 式', async () => {
+    const calls = stubCatalog(quote, [libraryItem])
+    renderPage()
+    await clickSend()
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/quotes/4/send')).toBe(true))
+    expect(calls.some((call) => call.url.startsWith('/api/catalog'))).toBe(false)
+  })
+})
