@@ -666,6 +666,7 @@ describe('SharePage', () => {
     renderShare()
 
     expect(await screen.findByText('12/14（一）～12/16（三）')).toBeInTheDocument()
+    expect(screen.queryByText('週日也上工')).not.toBeInTheDocument()
     expect(screen.getByText(/進場通知/)).toBeInTheDocument()
     expect(screen.getByText('先拉總開關')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '施工項目' })).toHaveTextContent('總開關箱1 組')
@@ -679,6 +680,15 @@ describe('SharePage', () => {
     expect(await screen.findByText(/阿明 已於 .* 確認可以進場/)).toBeInTheDocument()
     expect(localStorage.length).toBe(0)
     expect(fetchMock).toHaveBeenLastCalledWith('/api/share/abc/confirm', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('tells the crew the schedule includes Sundays', async () => {
+    const crew = { trade: '泥作', crewName: '阿明', startsOn: '2026-12-21', endsOn: '2026-12-29', sundayWork: true, note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }))))
+    renderShare()
+
+    const summary = await screen.findByRole('region', { name: '進場資訊' })
+    expect(within(summary).getByText('週日也上工')).toBeInTheDocument()
   })
 
   it('lets the crew ask for new dates instead of confirming', async () => {

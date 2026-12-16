@@ -42,6 +42,7 @@ function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew;
         <span className={`badge badge--${stage.badge}`}>{stage.text}</span>
       </p>
       <p className="crew-hero__dates">{formatDayRange(crew.startsOn, crew.endsOn)}</p>
+      {crew.sundayWork && <p className="crew-hero__sunday">週日也上工</p>}
       <SiteMapLink address={address} />
       {!crew.doneAt && <AddToCalendarLink href={crewVisitCalendarUrl(token)} label="把進場日期加入行事曆" />}
     </section>

@@ -595,6 +595,7 @@ export type ShareCrew = {
   crewName: string
   startsOn: string
   endsOn: string
+  sundayWork?: boolean
   note: string
   siteRules: string
   confirmedAt: string | null
@@ -769,6 +770,7 @@ export type CrewAssignmentInput = {
   endsOn: string
   note: string
   agreedPay: number | null
+  sundayWork: boolean
 }
 
 export type Crew = {
