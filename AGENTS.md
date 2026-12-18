@@ -9,7 +9,7 @@ only point here. Keep it short: every line costs context in every session.
 
 - **What it is:** A mobile-first web app for a single Taiwanese interior designer to run renovation cases: case info, quotes, change orders, billing and site logs, shared with clients and crews through links sent in private LINE chats.
 - **Stack:** Go backend (HTTP/JSON API) + React, TypeScript and Vite frontend. Exact versions are pinned in `backend/go.mod` and `frontend/package.json`.
-- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/README.md` index of all docs; `docs/plans/` implementation plans (indexed in its README; add new plans there); `docs/design.md` UX rules (flows, navigation, screen states, interaction, forms) and visual system; `docs/autopilot.md` autopilot state, method, decisions and completed items; `docs/research-updates.md` weekly research recommendations (read when picking features, if present); `docs/user-feedback.md` simulated user-testing rounds (`wf-usertest`, if present); `.agents/` workflow skills and `doctor.sh`; `backend/internal/blob` photo storage (local dir or Google Cloud Storage); `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (`docs/deploy.md`: env vars, setup, backups, staging).
+- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/README.md` index of all docs; `docs/plans/` implementation plans (indexed in its README; add new plans there); `docs/design.md` UX rules (flows, navigation, screen states, interaction, forms) and visual system; `docs/architecture.md` folder structure, module dependencies, database/schema and API conventions, and where the code departs from the `wf-architecture` baseline; `docs/autopilot.md` autopilot state, method, decisions and completed items; `docs/research-updates.md` weekly research recommendations (read when picking features, if present); `docs/user-feedback.md` simulated user-testing rounds (`wf-usertest`, if present); `.agents/` workflow skills and `doctor.sh`; `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (`docs/deploy.md`: env vars, setup, backups, staging).
 
 ### Commands
 
@@ -74,7 +74,7 @@ Default loop for any non-trivial change: **Explore → Tidy docs → Plan → Im
 
 1. **Explore** — read the relevant code, tests and docs first. Do not guess at APIs; open the file.
 2. **Tidy docs** — `wf-docs` mode A: verify and condense the docs the task relies on.
-3. **Plan** — `wf-plan` for new features, changes touching more than ~3 files, schema/API changes or anything ambiguous; it runs `wf-design` when the task touches any UI. Involved mode stops here for approval.
+3. **Plan** — `wf-plan` for new features, changes touching more than ~3 files, schema/API changes or anything ambiguous; it runs `wf-design` when the task touches any UI and `wf-architecture` when it changes structure, schema or APIs. Involved mode stops here for approval.
 4. **Implement** — small, focused steps following existing patterns. No unrelated refactors or drive-by reformatting.
 5. **Verify** — `wf-verify`: the checks related to the change; CI on the PR runs the full suite. Never claim something works without running it.
 6. **Review** — `wf-review` on your own diff.
@@ -94,6 +94,7 @@ Applies to new projects and components. An existing project keeps its stack; nev
   - Web: separate `frontend/` (Vite) and `backend/` (Rust/Go HTTP/JSON API, no server-side rendering).
   - Desktop/mobile: Tauri (Rust, default) or Wails (Go, desktop only).
   - Terminal: Bubble Tea + Lip Gloss (Go) or Ratatui (Rust); CLIs follow clig.dev.
+- **Architecture:** folder structure, modules, database and APIs follow `docs/architecture.md` (`wf-architecture`).
 - **Design:** UI work follows the UX and visual direction in `docs/design.md` (`wf-design`) and the `frontend-design` skill.
 - **Dependencies:** install packages and tools whenever they help, without asking. Prefer well-maintained ones, use the ecosystem's package manager, commit lockfiles, and list what you added and why.
 
@@ -119,7 +120,7 @@ Applies to new projects and components. An existing project keeps its stack; nev
 
 ## Docs
 
-`docs/README.md` indexes every doc and its purpose; keep it current. AI-maintained docs: `docs/plans/` (`wf-plan`), `docs/design.md` (`wf-design`), `docs/autopilot.md` (`wf-autopilot`), `docs/research-updates.md` (`wf-research`), `docs/user-feedback.md` (`wf-usertest`).
+`docs/README.md` indexes every doc and its purpose; keep it current. AI-maintained docs: `docs/plans/` (`wf-plan`), `docs/design.md` (`wf-design`), `docs/architecture.md` (`wf-architecture`), `docs/autopilot.md` (`wf-autopilot`), `docs/research-updates.md` (`wf-research`), `docs/user-feedback.md` (`wf-usertest`).
 
 ## Keeping this file useful
 
