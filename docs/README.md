@@ -8,7 +8,7 @@
 | [docs/deploy.md](deploy.md) | 你、AI | 環境變數、正式站與測試站設定、分支與 CI、備份還原、LINE 每日整理、查日誌 |
 | [AGENTS.md](../AGENTS.md) | AI | 所有 AI 共用的規則：指令表、專案規則、參與模式、工作流程、分支與 commit 規則（英文） |
 | [CLAUDE.md](../CLAUDE.md) | AI | 只指向 `AGENTS.md`，放 Claude 專屬設定 |
-| [docs/design.md](design.md) | 你、AI | 介面設計方向：使用情境、色彩與字體 token、版面與元件慣例 |
+| [docs/design.md](design.md) | 你、AI | 設計方向：使用情境、使用體驗（主要流程、導覽、畫面狀態、互動與表單規則、元件慣例）與視覺設計（色彩、字體、版面） |
 | [docs/autopilot.md](autopilot.md) | 你、AI | 自主開發：狀態、類別、需要你處理的事、提案、重大決策（各功能的細部規則）、已完成需求與每輪摘要 |
 | [docs/plans/](plans/README.md) | 你、AI | 較大變更的實作計畫與決策紀錄，附索引 |
 | [docs/user-feedback.md](user-feedback.md) | 你、AI | 模擬使用者測試：角色、每輪發現與處理結果 |
