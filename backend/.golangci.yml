@@ -2,11 +2,24 @@ version: "2"
 linters:
   enable:
     - bodyclose
+    - depguard
     - errorlint
     - gosec
     - misspell
     - revive
   settings:
+    depguard:
+      rules:
+        leaf-packages:
+          files:
+            - "**/internal/domain/*.go"
+            - "**/internal/blob/*.go"
+            - "**/internal/ical/*.go"
+            - "**/internal/applog/*.go"
+            - "**/internal/linechat/*.go"
+          deny:
+            - pkg: github.com/Jyunlion/interior_design/backend/internal
+              desc: leaf packages depend only on the standard library and external APIs (docs/architecture.md)
     revive:
       rules:
         - name: package-comments

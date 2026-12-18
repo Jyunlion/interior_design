@@ -1,6 +1,6 @@
 ---
 name: wf-review
-description: Self-review the current diff for bugs, security issues, missing tests, UX gaps and scope creep before handing off or committing. Use after verify, or when the owner asks for a code review of a branch or PR.
+description: Self-review the current diff for bugs, security issues, missing tests, UX gaps, architecture drift and scope creep before handing off or committing. Use after verify, or when the owner asks for a code review of a branch or PR.
 ---
 
 # Review
@@ -13,12 +13,13 @@ Goal: catch what the author (you) missed. Review the diff as a skeptical senior 
 2. **Check, in priority order:**
    1. **Correctness** — logic errors, off-by-one, null/undefined, error handling, race conditions, edge cases (empty, large, unicode, timezone).
    2. **Security** — injection, authz/authn gaps, secrets in code or logs, unsafe deserialization, path traversal, SSRF.
-   3. **Data safety** — migrations are reversible, no accidental data loss, backward compatibility of APIs and stored data.
+   3. **Data safety** — migrations are backward compatible and safe on large tables, no accidental data loss, backward compatibility of APIs and stored data.
    4. **Tests** — behavior changes are covered; tests assert behavior, not implementation.
    5. **User experience** (UI changes only) — follows the UX rules in `docs/design.md`: flows match, every new screen handles loading, empty, error and success states, destructive actions offer undo or a specific confirmation, forms keep input and explain errors, keyboard and focus work, the layout holds at phone width.
-   6. **Scope** — no unrelated changes, debug leftovers, commented-out code, newly added code comments (see the no-comments rule in `AGENTS.md`), or stray files.
-   7. **Consistency** — follows existing patterns and the rules in `AGENTS.md`.
-   8. **Simplicity** — anything that could be deleted or simplified without losing behavior.
+   6. **Architecture** — follows `docs/architecture.md`: files in the right place, dependencies point the allowed way, no module reaches into another's tables or internals, database and API conventions kept.
+   7. **Scope** — no unrelated changes, debug leftovers, commented-out code, newly added code comments (see the no-comments rule in `AGENTS.md`), or stray files.
+   8. **Consistency** — follows existing patterns and the rules in `AGENTS.md`.
+   9. **Simplicity** — anything that could be deleted or simplified without losing behavior.
 3. **Fix** clear issues in your own diff directly, then re-run `wf-verify` for the affected area.
 4. **Report** remaining findings in zh-TW, most severe first:
 

@@ -9,7 +9,7 @@ Goal: a runnable skeleton that follows the Tech stack in `AGENTS.md`, with comma
 
 ## Steps
 
-1. **Understand** — From the owner's description and the repo, write down in a few lines: what the product is, who uses it, and which parts it needs (web, API, desktop, mobile, TUI, CLI, workers). If the repo already has code, follow its existing stack and skip step 3 for those parts.
+1. **Understand** — From the owner's description and the repo, write down in a few lines: what the product is, who uses it, and which parts it needs (web, API, desktop, mobile, TUI, CLI, workers). If the repo already has code, follow its existing stack and skip step 4 for those parts.
 2. **Choose the stack** per `AGENTS.md`, and record the pick with a one-line reason as a major decision:
 
    | Need | Stack | Layout |
@@ -20,17 +20,18 @@ Goal: a runnable skeleton that follows the Tech stack in `AGENTS.md`, with comma
    | Terminal UI | Bubble Tea + Lip Gloss (Go) or Ratatui (Rust) | `backend/` or root |
 
    Tauri mobile lacks some desktop plugins; if the app depends heavily on native mobile features, record that risk.
-3. **Scaffold** with each ecosystem's official generator, latest stable versions:
+3. **Architecture** — run `wf-architecture` to write `docs/architecture.md`: folder tree, modules and dependency direction, database and API conventions. The scaffold follows it.
+4. **Scaffold** with each ecosystem's official generator, latest stable versions:
    - Go: `go mod init <module>`, `cmd/<app>/main.go`, packages under `internal/`.
    - Rust: `cargo new` (workspace if several crates).
    - Web: `npm create vite@latest frontend -- --template react-ts`, then Tailwind CSS and `npx shadcn@latest init`; the API base URL comes from an env variable (`VITE_API_URL`).
    - Tauri: `npm create tauri-app@latest`; Wails: `wails init -t react-ts`.
    - Add a health endpoint or a minimal screen and one test per part so every command in the next step has something to run.
-4. **Fill the `AGENTS.md` Project section** — what it is, stack, layout, and every row of the Commands table (install, dev/run, test, lint, typecheck, build, audit). Add project rules only for what an agent cannot infer from the code. Keep `Involvement default` as it is.
-5. **Branches** — make sure `develop` exists (create it from `main` and push it).
-6. **CI/CD** — run `wf-ci`.
-7. **Docs** — a zh-TW `README.md` (what it is, how to run, how to test), and entries in `docs/README.md` for any new doc. If the project has a UI, run `wf-design` to create `docs/design.md`.
-8. **Verify and ship** — `wf-verify` in full mode, then `wf-ship` from a branch such as `chore/initial-project-setup`. Report what was set up and anything under 「需要你執行或核准」 (e.g. deploy secrets).
+5. **Fill the `AGENTS.md` Project section** — what it is, stack, layout, and every row of the Commands table (install, dev/run, test, lint, typecheck, build, audit). Add project rules only for what an agent cannot infer from the code. Keep `Involvement default` as it is.
+6. **Branches** — make sure `develop` exists (create it from `main` and push it).
+7. **CI/CD** — run `wf-ci`.
+8. **Docs** — a zh-TW `README.md` (what it is, how to run, how to test), and entries in `docs/README.md` for any new doc. If the project has a UI, run `wf-design` to create `docs/design.md`.
+9. **Verify and ship** — `wf-verify` in full mode, then `wf-ship` from a branch such as `chore/initial-project-setup`. Report what was set up and anything under 「需要你執行或核准」 (e.g. deploy secrets).
 
 ## Rules
 
