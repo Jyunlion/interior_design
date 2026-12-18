@@ -48,7 +48,7 @@ body {
   padding-top: max(6px, env(safe-area-inset-top));
   background: var(--warning);
   color: #fff;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   text-align: center;
 }
@@ -350,7 +350,7 @@ textarea.input {
 }
 
 .button--small {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   font-size: 0.875rem;
 }
@@ -480,6 +480,15 @@ textarea.input {
 
 .figure__value {
   font-size: 1.375rem;
+}
+
+.figures > .figure:not(.figure--wide) {
+  padding-inline: 12px;
+}
+
+.figures > .figure:not(.figure--wide) .figure__value {
+  font-size: 1.125rem;
+  white-space: normal;
 }
 
 .group {
@@ -653,7 +662,7 @@ textarea.input {
   align-items: center;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.6;
   background: #e6ebe8;
@@ -773,7 +782,7 @@ textarea.input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   border-radius: 999px;
   background: var(--surface);
@@ -923,7 +932,7 @@ button.chip-link {
 }
 
 .segmented__option {
-  min-height: 40px;
+  min-height: 44px;
   border: none;
   border-radius: var(--radius-control);
   background: transparent;
@@ -1054,7 +1063,7 @@ button.chip-link {
 }
 
 .items-table th {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted);
   font-weight: 400;
 }
@@ -1207,7 +1216,7 @@ button.chip-link {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   background: #e6ebe8;
   color: var(--ink);
@@ -1259,7 +1268,7 @@ button.chip-link {
 }
 
 .doc-header h1 {
-  font-size: 1.5rem;
+  font-size: 1.375rem;
 }
 
 .figure-list {
@@ -1316,7 +1325,7 @@ button.chip-link {
 }
 
 .bank-account {
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
@@ -1933,7 +1942,7 @@ details > summary {
   padding: 8px 16px;
   background: var(--ink);
   color: #fff;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.4;
   text-align: center;
@@ -1965,7 +1974,7 @@ details > summary {
   border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -2710,7 +2719,7 @@ html {
 
 .money-due__amount {
   margin: 0;
-  font-size: 2rem;
+  font-size: 1.75rem;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -3124,13 +3133,13 @@ html {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   font-weight: 700;
 }
 
 .crew-hero__dates {
   margin: 0;
-  font-size: 1.625rem;
+  font-size: 1.75rem;
   font-weight: 800;
   line-height: 1.25;
 }
@@ -3172,13 +3181,15 @@ html {
 }
 
 .share-fold__title {
+  flex-shrink: 0;
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
 }
 
 .share-fold__meta {
   margin-left: auto;
   color: var(--muted);
+  text-align: right;
   font-weight: 400;
   font-size: 0.9375rem;
 }
@@ -3811,7 +3822,7 @@ html {
 
 .crew-pay-ack__amount {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
 }
 
 .crew-pay-ack__amount strong {
