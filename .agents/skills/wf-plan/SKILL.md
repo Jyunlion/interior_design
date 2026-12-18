@@ -12,7 +12,7 @@ Goal: agree on *what* and *how* before writing code, so the owner reviews a shor
 1. **Clarify** — Restate the request in one or two sentences. Involved mode: if a decision only the owner can make is unclear (scope, UX, trade-off), ask now — at most 3 concise questions. Otherwise ask nothing; follow your recommendation for every open point, including major decisions, and record them. Only the always-ask items in `AGENTS.md` are never decided by you. Either way, list defaults as assumptions.
 2. **Explore** — Read the code paths, tests and docs involved. Note existing patterns to follow. Do not modify code yet.
 3. **Tidy docs** — Run the `wf-docs` skill in mode A (before planning). Docs-only edits are allowed here; record them in the plan's 「文件整理」 section.
-4. **Design** — If the task adds or reshapes any user interface (web, desktop, mobile, TUI, CLI output), run `wf-design` now. Skip otherwise.
+4. **Design and architecture** — If the task adds or reshapes any user interface (web, desktop, mobile, TUI, CLI output), run `wf-design`. If it adds a module or top-level directory, a table or schema change, an API surface or external service, or changes how parts depend on each other, run `wf-architecture`. Skip what does not apply.
 5. **Write the plan** to `docs/plans/YYYY-MM-DD-<short-kebab-slug>.md` in **Traditional Chinese (zh-TW, Taiwan usage)** using the template below. Keep file paths, identifiers and commands in their original form.
 6. **Involved mode — stop.** Summarize the plan in chat (zh-TW) and wait for explicit approval. Do not start implementing in the same turn.
    **Otherwise — continue.** Post a 3–5 line summary of the plan in chat, then start implementing.
@@ -44,7 +44,7 @@ Goal: agree on *what* and *how* before writing code, so the owner reviews a shor
 - ...
 
 ## 技術設計
-<做法、API 介面、關鍵決策與考慮過的替代方案>
+<依 `docs/architecture.md`：這次涉及的模組、資料表與 API 路由；做法、關鍵決策與考慮過的替代方案>
 
 ## 步驟
 1. [ ] <小步驟，每步都能獨立驗證> — 影響檔案：`path/to/file`
