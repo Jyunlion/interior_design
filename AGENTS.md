@@ -9,7 +9,7 @@ only point here. Keep it short: every line costs context in every session.
 
 - **What it is:** A mobile-first web app for a single Taiwanese interior designer to run renovation cases: case info, quotes, change orders, billing and site logs, shared with clients and crews through links sent in private LINE chats.
 - **Stack:** Go backend (HTTP/JSON API) + React, TypeScript and Vite frontend. Exact versions are pinned in `backend/go.mod` and `frontend/package.json`.
-- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/README.md` index of all docs; `docs/plans/` implementation plans (indexed in its README; add new plans there); `docs/design.md` UI design direction (tokens, layout, principles); `docs/autopilot.md` autopilot state, method, decisions and completed items; `docs/research-updates.md` weekly research recommendations (read when picking features, if present); `docs/user-feedback.md` simulated user-testing rounds (`wf-usertest`, if present); `.agents/` workflow skills and `doctor.sh`; `backend/internal/blob` photo storage (local dir or Google Cloud Storage); `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (`docs/deploy.md`: env vars, setup, backups, staging).
+- **Layout:** `backend/` Go API server; `frontend/` React SPA; `docs/README.md` index of all docs; `docs/plans/` implementation plans (indexed in its README; add new plans there); `docs/design.md` UX rules (flows, navigation, screen states, interaction, forms) and visual system; `docs/autopilot.md` autopilot state, method, decisions and completed items; `docs/research-updates.md` weekly research recommendations (read when picking features, if present); `docs/user-feedback.md` simulated user-testing rounds (`wf-usertest`, if present); `.agents/` workflow skills and `doctor.sh`; `backend/internal/blob` photo storage (local dir or Google Cloud Storage); `Dockerfile` + `.github/workflows/` for CI and Cloud Run deploy (`docs/deploy.md`: env vars, setup, backups, staging).
 
 ### Commands
 
@@ -94,7 +94,7 @@ Applies to new projects and components. An existing project keeps its stack; nev
   - Web: separate `frontend/` (Vite) and `backend/` (Rust/Go HTTP/JSON API, no server-side rendering).
   - Desktop/mobile: Tauri (Rust, default) or Wails (Go, desktop only).
   - Terminal: Bubble Tea + Lip Gloss (Go) or Ratatui (Rust); CLIs follow clig.dev.
-- **Design:** UI work follows `docs/design.md` (`wf-design`) and the `frontend-design` skill.
+- **Design:** UI work follows the UX and visual direction in `docs/design.md` (`wf-design`) and the `frontend-design` skill.
 - **Dependencies:** install packages and tools whenever they help, without asking. Prefer well-maintained ones, use the ecosystem's package manager, commit lockfiles, and list what you added and why.
 
 ## Engineering rules

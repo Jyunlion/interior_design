@@ -35,7 +35,7 @@ Goal: agree on *what* and *how* before writing code, so the owner reviews a shor
 - 不包含：...
 
 ## 設計方向
-- <wf-design 的摘要與 `docs/design.md` 連結；沒有介面就寫「不適用」>
+- <wf-design 的摘要：這次涉及的使用流程、畫面狀態與視覺方向，附 `docs/design.md` 連結；沒有介面就寫「不適用」>
 
 ## 文件整理
 - <wf-docs 模式 A 的結果，沒有就寫「無」>
