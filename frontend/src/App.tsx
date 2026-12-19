@@ -18,6 +18,7 @@ const ReceivablesPage = lazyPage(() => import('./pages/ReceivablesPage.tsx'))
 const MonthlyReportPage = lazyPage(() => import('./pages/MonthlyReportPage.tsx'))
 const TaxPeriodPage = lazyPage(() => import('./pages/TaxPeriodPage.tsx'))
 const AnnualSummaryPage = lazyPage(() => import('./pages/AnnualSummaryPage.tsx'))
+const PayeeAnnualPage = lazyPage(() => import('./pages/PayeeAnnualPage.tsx'))
 const CashFlowPage = lazyPage(() => import('./pages/CashFlowPage.tsx'))
 const StudioPage = lazyPage(() => import('./pages/StudioPage.tsx'))
 const CareGuidesPage = lazyPage(() => import('./pages/CareGuidesPage.tsx'))
@@ -31,7 +32,7 @@ const SearchPage = lazyPage(() => import('./pages/SearchPage.tsx'))
 const ClientIntakesPage = lazyPage(() => import('./pages/ClientIntakesPage.tsx'))
 const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, CashFlowPage, StudioPage, CareGuidesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage]
+const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, CashFlowPage, StudioPage, CareGuidesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage]
 
 function preloadDesignerPages() {
   for (const page of designerPages) {
@@ -68,6 +69,7 @@ function App() {
             <Route path="/money/report" element={<MonthlyReportPage />} />
             <Route path="/money/tax" element={<TaxPeriodPage />} />
             <Route path="/money/year" element={<AnnualSummaryPage />} />
+            <Route path="/money/payees" element={<PayeeAnnualPage />} />
             <Route path="/money/cash-flow" element={<CashFlowPage />} />
             <Route path="/schedule" element={<SchedulePage />} />
             <Route path="/crews" element={<CrewsPage />} />

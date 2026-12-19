@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { annualSummaryExportUrl, api, errorMessage } from '../api/client.ts'
 import type { AnnualSummary } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
@@ -223,6 +223,9 @@ function SummaryBody({ summary }: { summary: AnnualSummary }) {
       <a className="button button--secondary no-print" href={annualSummaryExportUrl(summary.year)} download>
         下載年度 CSV
       </a>
+      <Link className="button button--secondary no-print" to={`/money/payees?year=${summary.year}`}>
+        各師傅與廠商付了多少（扣繳憑單）
+      </Link>
     </article>
   )
 }
