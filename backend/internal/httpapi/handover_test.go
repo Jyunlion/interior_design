@@ -177,6 +177,11 @@ func TestHandoverListIsTickedAndSignedByTheClientThenLocked(t *testing.T) {
 	if handoverTodoOf(todos) != nil {
 		t.Fatal("signed handover must leave the waiting list")
 	}
+	var activities []store.Activity
+	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activities)
+	if len(activities) == 0 || activities[0].Kind != store.ActivityHandoverSigned || activities[0].CaseID != caseID || activities[0].By != "王小姐" {
+		t.Fatalf("signed handover missing from recent activity: %+v", activities)
+	}
 	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/cases/%d/handover", caseID), nil, http.StatusUnauthorized, nil)
 
 	var exported struct {
