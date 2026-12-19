@@ -32,8 +32,7 @@ import TapeMeasure from '../components/TapeMeasure.tsx'
 import { caseStage } from '../lib/attention.ts'
 import { type CaseTabKey, caseTabParam, caseTabs, changeViews, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { permitNotice } from '../lib/permit.ts'
-import { lineShareUrl } from '../lib/share.ts'
-import { warrantyVisitMessage } from '../lib/warranty.ts'
+import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
 import { planStatus } from '../lib/plannedDates.ts'
 import { handoverSignedLine } from '../lib/handover.ts'
 import { stageSummaryLine } from '../lib/progressStage.ts'
@@ -81,7 +80,7 @@ function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   return null
 }
 
-function WarrantyLine({ caseData, warranty }: { caseData: Case; warranty: Warranty }) {
+function WarrantyLine({ caseData, warranty, onSent }: { caseData: Case; warranty: Warranty; onSent: () => void }) {
   const period = `保固 ${warranty.startsOn.replaceAll('-', '/')} 起至 ${warranty.endsOn.replaceAll('-', '/')}`
   if (warranty.status === 'expired') {
     return <p className="muted">{period}，已到期</p>
@@ -90,11 +89,9 @@ function WarrantyLine({ caseData, warranty }: { caseData: Case; warranty: Warran
     return (
       <div className="notice notice--warning stack">
         <p>
-          {period}，剩 {warranty.daysLeft} 天。建議到期前回訪一次，確認有沒有要保固維修的地方。
+          {period}，剩 {warranty.daysLeft} 天。到期前邀業主檢查一次，有問題請他用進度連結拍照報修。
         </p>
-        <a className="button button--line button--small" href={lineShareUrl(warrantyVisitMessage(caseData, warranty))} target="_blank" rel="noreferrer">
-          傳 LINE 約回訪
-        </a>
+        <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
       </div>
     )
   }
@@ -220,7 +217,7 @@ function CaseDetailPage() {
         {summary.changeOrderWarning && (
           <p className="notice notice--warning">追加減已超過原報價 20%，依定型化契約草案需業主另行同意，建議與業主確認預算。</p>
         )}
-        {caseData.warranty && <WarrantyLine caseData={caseData} warranty={caseData.warranty} />}
+        {caseData.warranty && <WarrantyLine caseData={caseData} warranty={caseData.warranty} onSent={reload} />}
         {caseData.needsPermit && <PermitLine caseData={caseData} />}
       </section>
       {!caseData.archivedAt && <SettlementPrompt caseData={caseData} />}

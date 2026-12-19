@@ -956,3 +956,4 @@ CREATE TABLE IF NOT EXISTS stop_notice_cases (
     PRIMARY KEY (stop_notice_id, case_id)
 );
 CREATE INDEX IF NOT EXISTS stop_notice_cases_case ON stop_notice_cases (case_id);
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS warranty_checkin_sent_at TEXT;

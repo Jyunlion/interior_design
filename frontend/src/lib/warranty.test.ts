@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { longestWarranty, parseWarrantyItems, warrantyVisitMessage, withCommonWarranty } from './warranty.ts'
+import { longestWarranty, parseWarrantyItems, warrantyCheckinMessage, withCommonWarranty } from './warranty.ts'
 
 const warranty = { startsOn: '2025-12-20', endsOn: '2026-12-20', daysLeft: 10, status: 'expiring' as const }
 
-describe('warrantyVisitMessage', () => {
-  it('greets the client and names the end date', () => {
-    expect(warrantyVisitMessage({ name: '王宅', clientName: '王先生' }, warranty)).toBe(
-      '王先生您好，「王宅」的保固將在 2026/12/20 到期。想跟您約個時間回訪，看看有沒有需要保固維修的地方，請回覆您方便的日期與時段，謝謝！',
+describe('warrantyCheckinMessage', () => {
+  it('greets the client, names the end date and ends with the progress link', () => {
+    expect(warrantyCheckinMessage({ name: '王宅', clientName: '王先生' }, warranty, 'https://x.test/s/tok')).toBe(
+      '王先生您好，「王宅」的保固將在 2026/12/20 到期。到期前想請您在家裡看看有沒有需要處理的地方（漏水、門片、五金等），有的話直接在進度連結的「保固報修」拍照回報，我們會安排處理，謝謝！\nhttps://x.test/s/tok',
     )
   })
 
   it('falls back to a plain greeting without a client name', () => {
-    expect(warrantyVisitMessage({ name: '王宅', clientName: '' }, warranty)).toMatch(/^您好，「王宅」/)
+    expect(warrantyCheckinMessage({ name: '王宅', clientName: '' }, warranty, 'L')).toMatch(/^您好，「王宅」/)
   })
 })
 
