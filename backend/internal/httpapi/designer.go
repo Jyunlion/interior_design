@@ -159,6 +159,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerAppointments(mux)
 	a.registerClientItems(mux)
 	a.registerClientFeedback(mux)
+	a.registerInvoiceInfo(mux)
 	a.registerBeforeAfter(mux)
 	a.registerSelections(mux)
 	a.registerExpenses(mux)

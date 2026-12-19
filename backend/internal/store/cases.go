@@ -37,6 +37,7 @@ type Case struct {
 	AcceptedBy       string           `json:"acceptedBy"`
 	AcceptanceSigned bool             `json:"acceptanceSigned"`
 	Warranty         *domain.Warranty `json:"warranty"`
+	InvoiceInfo      *InvoiceInfo     `json:"invoiceInfo"`
 }
 
 type CaseSummary struct {
@@ -148,19 +149,22 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, ` + signedExpr(SignAcceptance, "cases")
+var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, ` + signedExpr(SignAcceptance, "cases") + `, ` + invoiceInfoColumns
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
 	var needsPermit int
 	var createdAt, updatedAt string
 	var archivedAt, acceptedAt sql.NullString
+	var invoice invoiceInfoScan
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
 		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.AcceptanceSigned}
+	targets = append(targets, invoice.targets()...)
 	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
 		return Case{}, err
 	}
+	c.InvoiceInfo = invoice.result()
 	c.NeedsPermit = needsPermit == 1
 	c.CreatedAt = mustParseTime(createdAt)
 	c.UpdatedAt = mustParseTime(updatedAt)

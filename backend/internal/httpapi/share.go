@@ -106,6 +106,9 @@ type shareView struct {
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
 	Installments *shareInstallments `json:"installments,omitempty"`
+
+	InvoiceInfoEnabled bool                    `json:"invoiceInfoEnabled,omitempty"`
+	InvoiceInfo        *store.InvoiceInfoInput `json:"invoiceInfo,omitempty"`
 }
 
 type shareCrew struct {
@@ -287,6 +290,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	if err != nil {
 		return shareView{}, err
 	}
+	issuesInvoices := studio.IssuesInvoices
 	studio = studio.ForClients()
 	if link.Kind != store.SharePayment && link.Kind != store.ShareSettlement {
 		studio = studio.WithoutBankAccount()
@@ -320,6 +324,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		}
 		payment = payment.WithoutReminder()
 		view.Payment = &payment
+		if issuesInvoices {
+			view.InvoiceInfoEnabled = true
+			view.InvoiceInfo = shareInvoiceInfo(c)
+		}
 		view.Installments, err = a.paymentInstallments(ctx, c, payment)
 		return view, err
 	case store.ShareProgress:

@@ -20,10 +20,12 @@ type UninvoicedPayment struct {
 	PaidOn       string        `json:"paidOn"`
 	Method       PaymentMethod `json:"method"`
 	AccountLast5 string        `json:"accountLast5"`
+	ClientName   string        `json:"clientName"`
+	InvoiceInfo  *InvoiceInfo  `json:"invoiceInfo"`
 }
 
 func (s *Store) UninvoicedPayments(ctx context.Context, monthStart *time.Time) ([]UninvoicedPayment, error) {
-	query := `SELECT p.id, m.id, c.id, c.name, m.name, m.kind, p.amount, p.paid_at, p.method, p.account_last5
+	query := `SELECT p.id, m.id, c.id, c.name, m.name, m.kind, p.amount, p.paid_at, p.method, p.account_last5, c.client_name, ` + qualifiedInvoiceInfoColumns + `
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN cases c ON c.id = m.case_id
 		 WHERE TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed`
 	args := []any{}
@@ -40,10 +42,13 @@ func (s *Store) UninvoicedPayments(ctx context.Context, monthStart *time.Time) (
 	for rows.Next() {
 		var payment UninvoicedPayment
 		var paidAt sql.NullString
-		if err := rows.Scan(&payment.PaymentID, &payment.MilestoneID, &payment.CaseID, &payment.CaseName, &payment.Name, &payment.Kind,
-			&payment.Amount, &paidAt, &payment.Method, &payment.AccountLast5); err != nil {
+		var invoice invoiceInfoScan
+		targets := []any{&payment.PaymentID, &payment.MilestoneID, &payment.CaseID, &payment.CaseName, &payment.Name, &payment.Kind,
+			&payment.Amount, &paidAt, &payment.Method, &payment.AccountLast5, &payment.ClientName}
+		if err := rows.Scan(append(targets, invoice.targets()...)...); err != nil {
 			return nil, fmt.Errorf("scan uninvoiced payment: %w", err)
 		}
+		payment.InvoiceInfo = invoice.result()
 		if paid := parseTime(paidAt); paid != nil {
 			payment.PaidOn = paid.In(domain.Taipei).Format(time.DateOnly)
 		}
