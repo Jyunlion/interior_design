@@ -1,7 +1,8 @@
-import type { Quote } from '../api/types.ts'
+import type { Quote, StopReason } from '../api/types.ts'
+import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
 
-export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; savedAt: string }
+export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; savedAt: string }
 
 export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; discount: string; taxRate?: number; savedAt: string }
 
@@ -62,13 +63,14 @@ export function loadLocalSiteLog(caseId: number): LocalSiteLog | null {
       typeof v.summary === 'string' &&
       typeof v.concealedWork === 'boolean' &&
       typeof v.savedAt === 'string' &&
+      (v.stopReason === undefined || v.stopReason === '' || isStopReason(v.stopReason)) &&
       Array.isArray(v.photoIds) &&
       v.photoIds.every((id) => typeof id === 'number'),
   )
 }
 
 export function saveLocalSiteLog(caseId: number, draft: Omit<LocalSiteLog, 'savedAt'>, now = new Date()): void {
-  if (draft.summary.trim() === '' && draft.photoIds.length === 0) {
+  if (draft.summary.trim() === '' && draft.photoIds.length === 0 && !draft.stopReason) {
     clear(siteLogKey(caseId))
     return
   }

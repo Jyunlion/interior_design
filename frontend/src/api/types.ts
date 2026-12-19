@@ -377,6 +377,7 @@ export type SiteLog = {
   summary: string
   concealedWork: boolean
   photoIds: number[]
+  stopReason?: StopReason | ''
   createdAt: string
 }
 
@@ -385,7 +386,14 @@ export type SiteLogInput = {
   summary: string
   concealedWork: boolean
   photoIds: number[]
+  stopReason?: StopReason | ''
 }
+
+export type StopReason = 'weather' | 'client_change' | 'material' | 'other'
+
+export type StopDay = { date: string; reason: StopReason }
+
+export type StopDays = { days: StopDay[]; lastChangeOn: string }
 
 export type Photo = { id: number; caseId: number; contentType: string }
 
@@ -600,6 +608,7 @@ export type ShareView = {
     appointments?: ShareAppointment[]
     stage?: ProgressStage | null
     clientItems?: ShareClientItem[]
+    beforeAfter?: ShareBeforeAfterPair[]
   }
   acceptance?: {
     items: PunchItem[]
@@ -1893,3 +1902,10 @@ export type TaxPeriodReport = {
   inputTotals: TaxPeriodTotals
   estimatedTax: number
 }
+export type BeforeAfterPairInput = { space: string; beforePhotoId: number; afterPhotoId: number }
+export type BeforeAfterOrderInput = { pairIds: number[] }
+export type BeforeAfterPair = BeforeAfterPairInput & { id: number; caseId: number; position: number }
+export type PairablePhotoSource = 'site_log' | 'change_order' | 'punch_item' | 'punch_fix' | 'selection' | 'crew'
+export type PairablePhoto = { id: number; source: PairablePhotoSource; label: string; takenOn: string }
+export type CaseBeforeAfter = { pairs: BeforeAfterPair[]; photos: PairablePhoto[] }
+export type ShareBeforeAfterPair = { id: number; space: string; beforePhotoId: number; afterPhotoId: number }

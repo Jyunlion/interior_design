@@ -106,6 +106,13 @@ describe('SharePage client polish', () => {
     expect(document.querySelector('.doc-header__address')).toBeNull()
   })
 
+  it('tags stopped days on the client progress log with the reason only', async () => {
+    const stoppedLog = { id: 2, caseId: 1, logDate: '2026-12-06', summary: '颱風停工', concealedWork: false, photoIds: [], stopReason: 'weather' as const, createdAt: '' }
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress: { ...progress, siteLogs: [stoppedLog, ...progress.siteLogs] } })
+    expect(await screen.findByText('停工：天候')).toBeInTheDocument()
+    expect(screen.getAllByText(/^停工：/)).toHaveLength(1)
+  })
+
   it('keeps the address when the case name does not contain it', async () => {
     show({ kind: 'progress', case: { name: '林宅', address: '台中市西區民生路 10 號', clientName: '林小姐' }, progress })
     expect(await screen.findByText('台中市西區民生路 10 號')).toHaveClass('doc-header__address')
