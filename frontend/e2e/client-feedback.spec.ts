@@ -1,0 +1,74 @@
+import { expect, test } from './fixtures.ts'
+import { logIn } from './designer.ts'
+import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, uniqueSuffix } from './journey.ts'
+
+test('client leaves completion feedback after acceptance and the designer sees the consents', async ({ page, browser }) => {
+  const suffix = uniqueSuffix()
+  const caseName = `E2E 簡宅回饋 ${suffix}`
+  const comment = `工班準時、收尾乾淨 ${suffix}`
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '油漆', name: '全室粉刷', unit: '式', quantity: 1, unitPrice: 60000 }])
+  const progress = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
+  const acceptance = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/acceptance-link`)
+  const { client, clientPage, clientFailures } = await openClient(browser)
+
+  await test.step('before acceptance the client sees no feedback card and the designer sees none', async () => {
+    await clientPage.goto(`/s/${progress.token}`)
+    await expect(clientPage.getByRole('heading', { name: caseName })).toBeVisible()
+    await expect(clientPage.getByRole('heading', { name: '完工回饋' })).toHaveCount(0)
+    await page.goto(`/cases/${caseId}?tab=punch`)
+    await expect(page.getByRole('heading', { name: '前後對照' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '業主回饋' })).toHaveCount(0)
+  })
+
+  await test.step('client signs the acceptance', async () => {
+    await clientPage.goto(`/s/${acceptance.token}`)
+    await clientPage.getByLabel('您的姓名').fill('簡美玲')
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我確認驗收完成' }).click()
+    await expect(clientPage.getByText(/簡美玲 已於 .+簽認驗收完成/)).toBeVisible()
+  })
+
+  await test.step('progress link now offers feedback and the client gives 4 stars with only the photo consent', async () => {
+    await clientPage.goto(`/s/${progress.token}`)
+    const card = clientPage.getByRole('region', { name: '完工回饋' })
+    await expect(card).toBeVisible()
+    const submit = card.getByRole('button', { name: '送出回饋' })
+    await expect(submit).toBeDisabled()
+    await card.getByRole('button', { name: '4 星' }).click()
+    await expect(card.getByText(/4 星・/)).toBeVisible()
+    await card.getByLabel('想對我們說的話（選填）').fill(comment)
+    await card.getByLabel('引用時怎麼稱呼您（選填）').fill('簡小姐')
+    await card.getByRole('checkbox', { name: /同意設計師使用前後對照照片/ }).check()
+    await expect(card.getByRole('checkbox', { name: /同意引用我的回饋文字/ })).not.toBeChecked()
+    await submit.click()
+    await expect(card.getByText('謝謝您的回饋！')).toBeVisible()
+    await expect(card.getByText(comment)).toBeVisible()
+    await expect(card.getByText('稱呼：簡小姐')).toBeVisible()
+    await expect(card.getByRole('button', { name: '修改回饋' })).toBeVisible()
+  })
+
+  await test.step('designer sees the feedback on the acceptance tab', async () => {
+    await page.goto(`/cases/${caseId}?tab=punch`)
+    const card = page.getByRole('region', { name: '業主回饋' })
+    await expect(card.getByLabel('4 星')).toBeVisible()
+    await expect(card.getByText(comment)).toBeVisible()
+    await expect(card.getByText('稱呼：簡小姐')).toBeVisible()
+    await expect(card.getByText('前後對照照片：同意')).toBeVisible()
+    await expect(card.getByText('引用回饋文字：未同意')).toBeVisible()
+  })
+
+  await test.step('designer sees it on the 業主回饋 list', async () => {
+    await page.goto('/feedback')
+    const row = page.getByRole('listitem').filter({ hasText: caseName })
+    await expect(row.getByLabel('4 星')).toBeVisible()
+    await expect(row.getByText(comment)).toBeVisible()
+    await expect(row.getByText('前後對照照片：同意')).toBeVisible()
+    await expect(row.getByText('引用回饋文字：未同意')).toBeVisible()
+  })
+
+  await client.close()
+  expect(designerFailures).toEqual([])
+  expect(clientFailures).toEqual([])
+})
