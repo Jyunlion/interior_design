@@ -38,7 +38,7 @@ function CaseDelayRisks({ caseData }: { caseData: Case }) {
           <Link className="button button--secondary button--small" to={`/cases/${caseData.id}/edit`}>
             調整完工日
           </Link>
-          <p className="hint">改完工日要寫原因，會記進工期調整紀錄，業主的進度連結也看得到。</p>
+          <p className="hint">改完工日要寫原因，會記進工期調整紀錄，業主的進度連結也看得到。業主連結會顯示排程晚於完工日。</p>
         </div>
       )}
     </section>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scheduleChart } from './scheduleChart.ts'
+import { scheduleBeyondFinish, scheduleChart } from './scheduleChart.ts'
 
 describe('scheduleChart', () => {
   it('places each trade on its own row across the whole schedule', () => {
@@ -24,5 +24,22 @@ describe('scheduleChart', () => {
   it('hides today outside the schedule and skips empty input', () => {
     expect(scheduleChart([{ trade: '油漆', startsOn: '2026-12-01', endsOn: '2026-12-01' }], '2027-01-01')?.today).toBeNull()
     expect(scheduleChart([], '2026-12-01')).toBeNull()
+  })
+})
+
+describe('scheduleBeyondFinish', () => {
+  const items = [
+    { trade: '水電', startsOn: '2027-02-01', endsOn: '2027-02-20' },
+    { trade: '油漆', startsOn: '2027-03-01', endsOn: '2027-03-10' },
+  ]
+
+  it('returns the latest upcoming end date after the finish date', () => {
+    expect(scheduleBeyondFinish(items, '2027-02-26', '2027-02-10')).toBe('2027-03-10')
+  })
+
+  it('returns empty when consistent, past or without a finish date', () => {
+    expect(scheduleBeyondFinish(items, '2027-03-10', '2027-02-10')).toBe('')
+    expect(scheduleBeyondFinish(items, '2027-02-26', '2027-03-11')).toBe('')
+    expect(scheduleBeyondFinish(items, undefined, '2027-02-10')).toBe('')
   })
 })
