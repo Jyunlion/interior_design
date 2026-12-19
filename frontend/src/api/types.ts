@@ -2107,7 +2107,7 @@ export type StopNoticeInput = {
   caseIds: number[]
 }
 
-export type StopNoticeCrew = { assignmentId: number; trade: string; crewName: string; startsOn: string; endsOn: string; sentAt: string | null }
+export type StopNoticeCrew = { assignmentId: number; trade: string; crewName: string; startsOn: string; endsOn: string; sentAt: string | null; confirmedAt?: string | null }
 
 export type StopNoticeCase = { caseId: number; name: string; clientName: string; clientSentAt: string | null; crews: StopNoticeCrew[] }
 
@@ -2125,7 +2125,29 @@ export type StopNoticeBilling = {
   trade?: string
 }
 
-export type StopNotice = Omit<StopNoticeInput, 'caseIds'> & { id: number; cases: StopNoticeCase[]; billing: StopNoticeBilling[]; createdAt: string; updatedAt: string }
+export type StopNoticeResumeCrew = { assignmentId: number; trade: string; crewName: string; entersOn: string; startsOn: string; endsOn: string; confirmedAt: string | null }
+
+export type StopNoticeResumeCase = {
+  caseId: number
+  name: string
+  clientName: string
+  address: string
+  workHours: string
+  resumesOn: string
+  firstWeekEndsOn: string
+  crews: StopNoticeResumeCrew[]
+}
+
+export type StopNoticeResume = { cases: StopNoticeResumeCase[] }
+
+export type StopNotice = Omit<StopNoticeInput, 'caseIds'> & {
+  id: number
+  cases: StopNoticeCase[]
+  billing: StopNoticeBilling[]
+  resume?: StopNoticeResume | null
+  createdAt: string
+  updatedAt: string
+}
 
 export type ShareStopNotice = { title: string; startsOn: string; endsOn: string; message: string; caseNames?: string[] }
 

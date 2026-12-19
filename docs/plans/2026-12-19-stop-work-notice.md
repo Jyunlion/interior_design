@@ -81,3 +81,23 @@
   - 重複按會更新傳送時間，不累計次數。
 - 測試：`httpapi/stop_notices_test.go`（分別記錄業主與師傅、404／400、編輯清除規則、刪案、查詢數固定）、`backup_restore_test.go`、`todayTasks.test.ts`、`StopNoticesPage.test.tsx`。
 
+## 後續：復工清單（#344）
+
+- 日期：2026-12-19
+- 需求：#344
+- 目標：年後順利開工。公告結束前 3 天到結束後 7 天（含），公告卡片顯示「復工清單」：每個套用案件（未封存、未驗收）的復工日，與復工前 7 個工作天內有排程、還沒回報完工的師傅及確認狀態（已確認／未確認）。
+- 規則：
+  - 復工日＝公告結束日後第一個可施工日，用該案行事曆（休息日、國定假日、其他不施工日與所有套用的公告）算；「前 7 個工作天」含復工日（`EndAfterWorkingDays(復工日, 7)`）。
+  - 師傅列入條件：排程與〔復工日, 第 7 個工作天〕重疊、未回報完工、結束日不早於今天（沿用公告師傅查詢）。進場日＝排程開始日與復工日較晚者；遇到不施工日就往後找第一個可施工日（不超過排程結束日）。
+  - 確認狀態直接看排程的 `confirmed_at`（師傅在進場連結按「確認進場」，改期會清掉）。
+- 文字（沿用 `crewGreeting`、`clientGreeting`、`formatDay`、`workCalendarLines` 與 `ShareActions` 附連結）：
+  - 師傅：「阿木師傅您好，「林宅」年後復工：2/15（週一）起進場。／地址：…／可施工時間：…／請按連結確認進場：」＋師傅進場連結。
+  - 業主：「林小姐您好，「林宅」2/15（週一）起復工，第一週安排：・2/15（一） 木作…／施工進度隨時看這裡：」＋進度連結；第一週沒排師傅時改說「還沒安排師傅進場，排好再跟您說」。
+- 首頁：`TodayTasks` 沿用既有 `GET /api/stop-notices`，有 `resume` 且有未確認師傅時出一列「復工：N 位師傅還沒確認進場」，連到 `/studio/stop-notices`；每則公告各一列。
+- 技術：`StopNotice.resume`（時間窗外為 `null`）`{cases[{caseId, name, clientName, address, workHours, resumesOn, firstWeekEndsOn, crews[{assignmentId, trade, crewName, entersOn, startsOn, endsOn, confirmedAt}]}]}`；`StopNoticeCrew` 多 `confirmedAt`。案件與師傅資料由公告列表原本的兩個查詢多讀幾欄（地址、可施工時間、行事曆欄位、`confirmed_at`）後在 Go 計算，查詢數不變（`TestStopNoticeListQueryCountIsFlat` 仍通過）。新檔 `store/stop_notice_resume.go`、`components/ResumeChecklist.tsx`；`lib/stopNotices.ts` 加 `resumeCrewMessage`、`resumeClientMessage`、`unconfirmedResumeCrews`。
+- 重大決策：
+  - 停工前就按過的「確認進場」算已確認，不要求年後再按一次：師傅連結確認後不再顯示確認按鈕，若改成只認停工後的確認，師傅無法清掉提醒；要重新確認就改期（改期會清掉確認）。
+  - 「年後復工」只在公告標題含「春節／過年／新年」時使用，其他公告（颱風、社區停工）寫「復工」。
+  - 只產生文字，不記錄復工訊息已傳／未傳（確認狀態本身就是回覆）。
+- 測試：`httpapi/stop_notice_resume_test.go`（復工日、週日開始的進場日、已完工與第 8 個工作天後的師傅不列、時間窗前後、週六日休息的案件、已封存案件不列）、`lib/stopNotices.test.ts`、`lib/todayTasks.test.ts`、`StopNoticesPage.test.tsx`。
+- 不包含：師傅週日施工（`sunday_work`）的進場日微調（以案件行事曆計算）、復工訊息已傳記錄。

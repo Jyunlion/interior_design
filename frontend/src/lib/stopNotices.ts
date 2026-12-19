@@ -1,8 +1,8 @@
-import type { Case, ShareStopNotice, StopNotice, StopNoticeBilling, StopNoticeCrew, StopNoticeInput } from '../api/types.ts'
+import type { Case, ShareStopNotice, StopNotice, StopNoticeBilling, StopNoticeCrew, StopNoticeInput, StopNoticeResumeCase, StopNoticeResumeCrew } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
-import { formatDayRange } from './schedule.ts'
+import { formatDay, formatDayRange, workCalendarLines } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
 export const defaultStopNoticeTitle = '春節停工公告'
@@ -109,4 +109,35 @@ export function stopNoticeForwardText(notice: ShareStopNotice, caseName: string)
 
 export function unsentCases(notice: Pick<StopNotice, 'cases'>): StopNotice['cases'] {
   return notice.cases.filter((linked) => !linked.clientSentAt || linked.crews.some((crew) => !crew.sentAt))
+}
+
+function resumeDay(isoDate: string): string {
+  return formatDay(isoDate).replace('（', '（週')
+}
+
+function resumeWord(notice: Pick<StopNotice, 'title'>): string {
+  return /春節|過年|新年/.test(notice.title) ? '年後復工' : '復工'
+}
+
+export function resumeCrewMessage(notice: Pick<StopNotice, 'title'>, entry: Pick<StopNoticeResumeCase, 'name' | 'address' | 'workHours'>, crew: Pick<StopNoticeResumeCrew, 'crewName' | 'entersOn'>): string {
+  const lines = [`${crewGreeting(crew.crewName, '師傅您好')}，「${entry.name}」${resumeWord(notice)}：${resumeDay(crew.entersOn)}起進場。`]
+  if (entry.address) {
+    lines.push(`地址：${entry.address}`)
+  }
+  lines.push(...workCalendarLines({ workHours: entry.workHours, offDays: [] }, ''))
+  lines.push('請按連結確認進場：')
+  return lines.join('\n')
+}
+
+export function resumeClientMessage(entry: Pick<StopNoticeResumeCase, 'name' | 'clientName' | 'resumesOn' | 'crews'>): string {
+  const head = `${clientGreeting(entry)}，「${entry.name}」${resumeDay(entry.resumesOn)}起復工`
+  const plan =
+    entry.crews.length === 0
+      ? '，第一週還沒安排師傅進場，排好再跟您說。'
+      : `，第一週安排：\n${entry.crews.map((crew) => `・${formatDay(crew.entersOn)} ${crew.trade}`).join('\n')}`
+  return `${head}${plan}\n施工進度隨時看這裡：`
+}
+
+export function unconfirmedResumeCrews(notice: Pick<StopNotice, 'resume'>): { entry: StopNoticeResumeCase; crew: StopNoticeResumeCrew }[] {
+  return (notice.resume?.cases ?? []).flatMap((entry) => entry.crews.filter((crew) => !crew.confirmedAt).map((crew) => ({ entry, crew })))
 }
