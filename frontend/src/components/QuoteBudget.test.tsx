@@ -1,0 +1,53 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import QuoteBudget from './QuoteBudget.tsx'
+
+const items = [
+  { trade: '木作', amount: 600_000 },
+  { trade: '泥作', amount: 300_000 },
+  { trade: '水電', amount: 200_000 },
+  { trade: '油漆', amount: 100_000 },
+]
+
+function region() {
+  return screen.getByRole('region', { name: /業主預算比較/ })
+}
+
+describe('QuoteBudget', () => {
+  it('renders nothing without a budget', () => {
+    const { container } = render(<QuoteBudget budget={0} total={500_000} quoteLabel="目前報價" items={items} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows a within-budget line without the trade list', () => {
+    render(<QuoteBudget budget={1_300_000} total={1_200_000} quoteLabel="目前報價（含稅）" items={items} />)
+    expect(region()).toHaveAttribute('data-state', 'within')
+    expect(region()).toHaveTextContent('業主預算 NT$ 1,300,000')
+    expect(region()).toHaveTextContent('目前報價（含稅） NT$ 1,200,000')
+    expect(region()).toHaveTextContent('差額 −NT$ 100,000（在預算內）')
+    expect(screen.queryByText('超出最多的工種')).not.toBeInTheDocument()
+  })
+
+  it('marks up to 10% over as a warning and lists the largest trades', () => {
+    render(<QuoteBudget budget={1_100_000} total={1_200_000} quoteLabel="目前報價" items={items} />)
+    expect(region()).toHaveAttribute('data-state', 'slightlyOver')
+    expect(region()).toHaveTextContent('差額 +NT$ 100,000（超出 9.1%）')
+    fireEvent.click(screen.getByText('超出最多的工種'))
+    const rows = screen.getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent('木作NT$ 600,000（佔 50%）')
+    expect(rows[2]).toHaveTextContent('水電NT$ 200,000（佔 17%）')
+  })
+
+  it('marks more than 10% over as over budget', () => {
+    render(<QuoteBudget budget={1_000_000} total={1_200_000} quoteLabel="目前報價" items={items} />)
+    expect(region()).toHaveAttribute('data-state', 'over')
+    expect(region()).toHaveTextContent('超出 20%')
+    expect(screen.getByText('超出最多的工種')).toBeInTheDocument()
+  })
+
+  it('leaves out the trade list when no items are given', () => {
+    render(<QuoteBudget budget={1_000_000} total={1_200_000} quoteLabel="第 2 版報價" />)
+    expect(screen.queryByText('超出最多的工種')).not.toBeInTheDocument()
+  })
+})
