@@ -377,6 +377,7 @@ export type SiteLog = {
   summary: string
   concealedWork: boolean
   photoIds: number[]
+  stopReason?: StopReason | ''
   createdAt: string
 }
 
@@ -385,7 +386,14 @@ export type SiteLogInput = {
   summary: string
   concealedWork: boolean
   photoIds: number[]
+  stopReason?: StopReason | ''
 }
+
+export type StopReason = 'weather' | 'client_change' | 'material' | 'other'
+
+export type StopDay = { date: string; reason: StopReason }
+
+export type StopDays = { days: StopDay[]; lastChangeOn: string }
 
 export type Photo = { id: number; caseId: number; contentType: string }
 
@@ -1044,6 +1052,7 @@ export type ExpenseInput = {
   photoIds: number[]
   reimbursable: boolean
   expectedPayOn: string
+  invoiceNo: string
 }
 
 export type Expense = ExpenseInput & {
@@ -1864,15 +1873,33 @@ export type TaxPeriodPayment = {
   tax: number
 }
 
+export type TaxPeriodTotals = { count: number; amount: number; net: number; tax: number }
+
+export type TaxPeriodInput = {
+  expenseId: number
+  caseId: number
+  caseName: string
+  spentOn: string
+  payee: string
+  invoiceNo: string
+  advance: boolean
+  amount: number
+  net: number
+  tax: number
+}
+
 export type TaxPeriodReport = {
   period: string
   from: string
   to: string
   issuesInvoices: boolean
   invoiced: TaxPeriodPayment[]
-  totals: { count: number; amount: number; net: number; tax: number }
+  totals: TaxPeriodTotals
   uninvoicedCount: number
   uninvoicedTotal: number
+  inputs: TaxPeriodInput[]
+  inputTotals: TaxPeriodTotals
+  estimatedTax: number
 }
 export type BeforeAfterPairInput = { space: string; beforePhotoId: number; afterPhotoId: number }
 export type BeforeAfterOrderInput = { pairIds: number[] }

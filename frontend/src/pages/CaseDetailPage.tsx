@@ -19,6 +19,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
+import CaseStopDays from '../components/case/CaseStopDays.tsx'
 import CaseCrewRequests from '../components/case/CaseCrewRequests.tsx'
 import CaseCrewClaims from '../components/case/CaseCrewClaims.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
@@ -200,6 +201,7 @@ function CaseDetailPage() {
         )}
         {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
         <CaseFinishChanges caseId={caseData.id} finishOn={caseData.finishOn} />
+        <CaseStopDays caseId={caseData.id} finishOn={caseData.finishOn} />
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}
         {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示收款進度。</p>}
         {changeTotal !== 0 && (

@@ -8,7 +8,11 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-var taxPeriodHeader = []string{"收款日", "案件", "款項", "發票號碼", "含稅金額", "未稅金額", "稅額"}
+var (
+	taxPeriodHeader      = []string{"收款日", "案件", "款項", "發票號碼", "含稅金額", "未稅金額", "稅額"}
+	taxPeriodInputHeader = []string{"支出日", "案件", "付款對象", "發票號碼", "含稅金額", "未稅金額", "稅額"}
+	taxPeriodBlankRow    = make([]string, len(taxPeriodHeader))
+)
 
 func (a *api) loadTaxPeriodReport(r *http.Request) (store.TaxPeriodReport, error) {
 	start, err := store.ParseTaxPeriod(r.URL.Query().Get("period"))
@@ -47,7 +51,44 @@ func (a *api) exportTaxPeriod(w http.ResponseWriter, r *http.Request) {
 			money(payment.Tax),
 		})
 	}
-	totals := report.Totals
-	_ = writer.Write([]string{"合計", "", "", strconv.Itoa(totals.Count) + " 筆", money(totals.Amount), money(totals.Net), money(totals.Tax)})
+	totalsRow := func(totals store.TaxPeriodTotals) []string {
+		return []string{"合計", "", "", strconv.Itoa(totals.Count) + " 筆", money(totals.Amount), money(totals.Net), money(totals.Tax)}
+	}
+	_ = writer.Write(totalsRow(report.Totals))
+	_ = writer.Write(taxPeriodBlankRow)
+	_ = writer.Write(append([]string{"進項發票"}, taxPeriodBlankRow[1:]...))
+	_ = writer.Write(taxPeriodInputHeader)
+	for _, input := range report.Inputs {
+		payee := input.Payee
+		if input.Advance {
+			payee += "（代墊）"
+		}
+		_ = writer.Write([]string{
+			input.SpentOn,
+			spreadsheetSafe(input.CaseName),
+			spreadsheetSafe(payee),
+			spreadsheetSafe(input.InvoiceNo),
+			money(input.Amount),
+			money(input.Net),
+			money(input.Tax),
+		})
+	}
+	_ = writer.Write(totalsRow(report.InputTotals))
+	_ = writer.Write(taxPeriodBlankRow)
+	_ = writer.Write([]string{estimatedTaxLabel(report.EstimatedTax), "", "", "銷項稅額 − 進項稅額", "", "", money(abs(report.EstimatedTax))})
 	writer.Flush()
+}
+
+func estimatedTaxLabel(estimated int64) string {
+	if estimated < 0 {
+		return "估計留抵"
+	}
+	return "估計應納"
+}
+
+func abs(amount int64) int64 {
+	if amount < 0 {
+		return -amount
+	}
+	return amount
 }

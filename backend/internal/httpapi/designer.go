@@ -122,6 +122,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/payments/{id}/retention":                 a.setRetention,
 		"PUT /api/payments/{id}/trigger":                   a.setMilestoneTrigger,
 		"GET /api/cases/{id}/site-logs":                    a.listSiteLogs,
+		"GET /api/cases/{id}/stop-days":                    a.listStopDays,
 		"POST /api/cases/{id}/site-logs":                   a.createSiteLog,
 		"PUT /api/site-logs/{id}":                          a.updateSiteLog,
 		"DELETE /api/site-logs/{id}":                       a.deleteSiteLog,
@@ -747,6 +748,15 @@ func (a *api) listSiteLogs(w http.ResponseWriter, r *http.Request) {
 	}
 	logs, err := a.store.ListSiteLogs(r.Context(), id)
 	respond(w, http.StatusOK, logs, err)
+}
+
+func (a *api) listStopDays(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	days, err := a.store.ListStopDays(r.Context(), id)
+	respond(w, http.StatusOK, days, err)
 }
 
 func (a *api) createSiteLog(w http.ResponseWriter, r *http.Request) {

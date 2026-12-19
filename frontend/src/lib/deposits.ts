@@ -40,5 +40,6 @@ export function depositExpenseDraft(d: Deposit): ExpenseInput {
     photoIds: [],
     reimbursable: false,
     expectedPayOn: '',
+    invoiceNo: '',
   }
 }

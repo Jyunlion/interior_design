@@ -32,6 +32,7 @@ describe('depositTotals', () => {
       photoIds: [],
       reimbursable: false,
       expectedPayOn: '',
+      invoiceNo: '',
     })
   })
 })
