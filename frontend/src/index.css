@@ -4230,3 +4230,28 @@ button.before-after-pick__slot {
   flex: 1;
   min-width: 0;
 }
+
+.client-item--delivered {
+  opacity: 0.65;
+}
+
+.client-item__skip {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.client-feedback .checkbox {
+  align-items: flex-start;
+  min-height: 44px;
+}
+
+.client-feedback .checkbox input {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin: 10px 0;
+}
+
+.client-feedback .checkbox span {
+  padding: 10px 0;
+}

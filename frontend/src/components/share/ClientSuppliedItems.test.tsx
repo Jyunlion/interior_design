@@ -31,11 +31,32 @@ describe('ClientSuppliedItems', () => {
     expect(within(section).getByText('規格提醒：開孔 9.5 cm')).toBeInTheDocument()
     expect(within(section).getByText('請於 12/16（三）前送到工地（水電進場要用）')).toHaveClass('text-warning')
     expect(within(section).getAllByRole('button')).toHaveLength(2)
+    expect(within(section).getByText('✓ 已送到')).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: '我買好了' })).toBeInTheDocument()
 
-    fireEvent.click(within(section).getByRole('button', { name: '已送到工地' }))
+    fireEvent.click(within(section).getByRole('button', { name: '已直接送到工地' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(view))
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('/api/share/tok/client-items/1/status')
     expect(JSON.parse(String(init.body))).toEqual({ status: 'delivered' })
+  })
+
+  it('keeps the order stable by needed-by date then id, whatever the status', () => {
+    const items = [
+      { ...base, id: 3, name: '無日期', neededBy: '' },
+      { ...base, id: 2, name: '冰箱', neededBy: '2026-12-20', status: 'delivered' as const },
+      { ...base, id: 1, name: '嵌燈', neededBy: '2026-12-20' },
+    ]
+    render(<ClientSuppliedItems token="t" items={items} onUpdated={() => undefined} />)
+    const names = screen.getAllByRole('listitem').map((row) => row.textContent ?? '')
+    expect(names[0]).toContain('嵌燈')
+    expect(names[1]).toContain('冰箱')
+    expect(names[2]).toContain('無日期')
+  })
+
+  it('offers one next-step button per stage', () => {
+    render(<ClientSuppliedItems token="t" items={[{ ...base, status: 'bought' }]} onUpdated={() => undefined} />)
+    expect(screen.getByRole('button', { name: '已送到工地' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '已直接送到工地' })).toBeNull()
   })
 })
