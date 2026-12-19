@@ -32,6 +32,7 @@ const verbs: Record<ActivityKind, string> = {
   crew_labor_day: '回報',
   handover_signed: '簽收了',
   crew_insurance: '填了',
+  crew_rework_done: '回報',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -59,6 +60,7 @@ const tabs: Record<ActivityKind, string> = {
   crew_labor_day: 'schedule',
   handover_signed: 'punch',
   crew_insurance: '',
+  crew_rework_done: 'schedule',
 }
 
 function activityPath(activity: Activity): string {
@@ -87,6 +89,7 @@ function detailLabel(kind: ActivityKind): string {
   switch (kind) {
     case 'crew_done':
     case 'crew_leftover_done':
+    case 'crew_rework_done':
     case 'punch_fix_reported':
     case 'client_request':
       return '說明'

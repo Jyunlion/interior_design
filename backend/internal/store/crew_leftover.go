@@ -70,12 +70,12 @@ func (s *Store) finishLeftovers(ctx context.Context, tx *Tx, id int64, keys []st
 		return "", nil, fmt.Errorf("%w: choose finished items", ErrInvalid)
 	}
 	var caseID int64
-	var doneAt, lastReport *string
+	var doneAt, lastReport, reworkDoneAt *string
 	var raw string
 	err := tx.QueryRowContext(ctx,
 		`SELECT case_id, done_at, done_unfinished,
-		        (SELECT MAX(reported_at) FROM crew_leftover_reports r WHERE r.crew_assignment_id = a.id)
-		 FROM crew_assignments a WHERE id = ? FOR UPDATE`, id).Scan(&caseID, &doneAt, &raw, &lastReport)
+		        (SELECT MAX(reported_at) FROM crew_leftover_reports r WHERE r.crew_assignment_id = a.id), rework_done_at
+		 FROM crew_assignments a WHERE id = ? FOR UPDATE`, id).Scan(&caseID, &doneAt, &raw, &lastReport, &reworkDoneAt)
 	if err != nil {
 		return "", nil, notFoundIfNoRows(err)
 	}
@@ -112,8 +112,10 @@ func (s *Store) finishLeftovers(ctx context.Context, tx *Tx, id int64, keys []st
 		return "", nil, err
 	}
 	since := *doneAt
-	if lastReport != nil && *lastReport > since {
-		since = *lastReport
+	for _, later := range []*string{lastReport, reworkDoneAt} {
+		if later != nil && *later > since {
+			since = *later
+		}
 	}
 	return since, finished, nil
 }

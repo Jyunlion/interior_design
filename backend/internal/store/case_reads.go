@@ -62,7 +62,7 @@ func (r *caseReads) shareTokensOf(ctx context.Context, q queryer, kind ShareKind
 var casePhotoOwners = []photoOwner{
 	photoOwnerSiteLog, photoOwnerChangeOrder, photoOwnerPunchItem, photoOwnerSelection, photoOwnerExpense, photoOwnerRepair,
 	photoOwnerCrew, photoOwnerClientRequest, photoOwnerPunchFix, photoOwnerCrewRequest, photoOwnerCrewClaim, photoOwnerClientTodo,
-	photoOwnerCrewHandoff,
+	photoOwnerCrewHandoff, photoOwnerCrewRework,
 }
 
 func casePhotoOwnersQuery() string {

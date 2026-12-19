@@ -987,3 +987,11 @@ CREATE TABLE IF NOT EXISTS task_snoozes (
     created_at TEXT NOT NULL,
     PRIMARY KEY (task_key, fingerprint)
 );
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS done_confirmed_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS rework_requested_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS rework_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS rework_done_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS rework_done_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS rework_done_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS crew_rework_assignment_id BIGINT;
+CREATE INDEX IF NOT EXISTS photos_crew_rework ON photos (crew_rework_assignment_id) WHERE crew_rework_assignment_id IS NOT NULL;

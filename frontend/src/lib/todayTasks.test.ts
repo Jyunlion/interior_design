@@ -107,6 +107,14 @@ describe('todayTasks', () => {
     expect(todayTasks(two, [])).toEqual([{ key: 'crewInsurance', label: '師傅意外險快到期 3 位', detail: '林宅、陳宅', focus: 'crewInsurance' }])
   })
 
+  it('lists crew done reports waiting for confirmation right after crew claims', () => {
+    const one = [makeCase(7, '林宅', { crewDoneToConfirm: 2, pendingCrewClaims: 1, crewInsuranceDue: 1 })]
+    expect(todayTasks(one, []).map((task) => task.key)).toEqual(['crewClaims', 'crewDone', 'crewInsurance'])
+    expect(todayTasks(one, [])[1]).toEqual({ key: 'crewDone', label: '師傅完工待確認 2 項', detail: '林宅', to: '/cases/7?tab=schedule' })
+    const two = [makeCase(7, '林宅', { crewDoneToConfirm: 1 }), makeCase(8, '陳宅', { crewDoneToConfirm: 2 })]
+    expect(todayTasks(two, [])).toEqual([{ key: 'crewDone', label: '師傅完工待確認 3 項', detail: '林宅、陳宅', focus: 'crewDone' }])
+  })
+
   it('counts a crew once when it is scheduled on several cases', () => {
     const cases = [makeCase(7, '林宅', { crewInsuranceDue: 2, crewInsuranceContactIds: [1, 2] }), makeCase(8, '陳宅', { crewInsuranceDue: 1, crewInsuranceContactIds: [2] })]
     expect(todayTasks(cases, [])).toEqual([{ key: 'crewInsurance', label: '師傅意外險快到期 2 位', detail: '林宅、陳宅', focus: 'crewInsurance' }])

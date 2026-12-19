@@ -96,6 +96,7 @@ export type CaseSummary = {
   unpaidLaborScheduleId?: number
   crewInsuranceDue?: number
   warrantyCheckinDue?: number
+  crewDoneToConfirm?: number
   crewInsuranceContactIds?: number[]
   delayRisks?: DelayRisk[]
 }
@@ -711,6 +712,8 @@ export type ShareCrew = {
   labor?: ShareCrewLabor | null
   handoff?: CrewOwnHandoff | null
   previousHandoffs?: ShareCrewHandoff[]
+  doneConfirmedAt?: string | null
+  rework?: CrewRework | null
 }
 
 export type ShareCrewLabor = {
@@ -974,6 +977,8 @@ export type CrewAssignment = CrewAssignmentInput & {
   workHours?: string
   offDays?: OffDay[]
   handoff?: CrewHandoff | null
+  doneConfirmedAt?: string | null
+  rework?: CrewRework | null
 }
 
 export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }
@@ -991,7 +996,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done'
 
 export type Activity = {
   kind: ActivityKind
@@ -2334,3 +2339,18 @@ export type TaskSnoozeClearInput = {
   taskKey: string
   fingerprint: string
 }
+
+export type CrewRework = {
+  requestedAt: string
+  note: string
+  photoIds: number[]
+  doneAt: string | null
+  doneBy: string
+  doneNote: string
+}
+
+export type CrewDoneConfirmInput = { confirmed: boolean }
+
+export type CrewReworkInput = { note: string; photoIds: number[] }
+
+export type CrewReworkDoneInput = { name: string; note: string; photoIds: number[] }
