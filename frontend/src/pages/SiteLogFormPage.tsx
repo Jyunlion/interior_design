@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewAssignment, StopReason } from '../api/types.ts'
+import type { CrewAssignment, StopReason, WorkCalendar } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -13,7 +13,8 @@ import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/lo
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { appendPhrase } from '../lib/phrases.ts'
 import { laborReportsOn, laborReportsText, stopReasonChoices } from '../lib/stopDays.ts'
-import { addCrewReport, addTradeLine, crewLabel, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
+import { addCrewReport, addTradeLine, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
+import { offReason } from '../lib/workCalendar.ts'
 
 function SiteLogFormPage() {
   const params = useParams()
@@ -35,6 +36,7 @@ function SiteLogFormPage() {
   const [photosPending, setPhotosPending] = useState(0)
   const [uploaderRound, setUploaderRound] = useState(0)
   const [schedule, setSchedule] = useState<CrewAssignment[]>([])
+  const [workCalendar, setWorkCalendar] = useState<WorkCalendar>()
   const [loading, setLoading] = useState(logId !== null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const backTo = `/cases/${caseId}?tab=logs`
@@ -45,6 +47,13 @@ function SiteLogFormPage() {
       .listCaseSchedule(caseId)
       .then(setSchedule)
       .catch(() => setSchedule([]))
+  }, [caseId])
+
+  useEffect(() => {
+    api
+      .getCase(caseId)
+      .then((found) => setWorkCalendar(found.workCalendar))
+      .catch(() => setWorkCalendar(undefined))
   }, [caseId])
 
   useEffect(() => {
@@ -90,6 +99,8 @@ function SiteLogFormPage() {
 
   const crews = crewsOnDay(schedule, logDate)
   const reports = crewReportsOn(schedule, logDate)
+  const prefillLines = crewPrefillLines(schedule, logDate)
+  const dayOffReason = offReason(workCalendar, logDate)
   const laborReports = stopped ? laborReportsOn(schedule, logDate) : []
 
   async function handleSubmit(event: FormEvent) {
@@ -189,6 +200,19 @@ function SiteLogFormPage() {
                 <p className="notice notice--warning" role="status">
                   這天師傅回報出工：{laborReportsText(laborReports)}，確定要記停工？（仍可儲存）
                 </p>
+              )}
+            </div>
+          )}
+          {(dayOffReason || prefillLines.length > 0) && (
+            <div className="stack">
+              {dayOffReason ? (
+                <p className="hint" role="status">
+                  今天是不施工日（{dayOffReason}）
+                </p>
+              ) : (
+                <button type="button" className="button button--secondary button--block" onClick={() => setSummary(appendLines(summary, prefillLines))}>
+                  帶入今天在場的工班
+                </button>
               )}
             </div>
           )}

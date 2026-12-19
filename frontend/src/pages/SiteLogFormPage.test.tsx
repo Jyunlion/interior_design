@@ -143,6 +143,55 @@ describe('SiteLogFormPage new log draft', () => {
   })
 })
 
+describe('SiteLogFormPage crew prefill', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const crew = {
+    id: 3, caseId: 7, caseName: '王宅', caseAddress: '', trade: '木作', crewName: '阿木', crewPhone: '', startsOn: '2026-12-07', endsOn: '2026-12-09', note: '',
+    confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [],
+    laborDays: [{ workOn: '2026-12-08', workers: 2, note: '', reportedBy: '', reportedAt: '', correctedAt: null }],
+  }
+
+  function renderPrefill(workCalendar: unknown) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/schedule')) {
+          return Promise.resolve(jsonResponse([crew]))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/cases/7') ? { id: 7, workCalendar } : []))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
+        <Routes>
+          <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-08' } })
+  }
+
+  it('appends crew lines with headcount and can be edited', async () => {
+    renderPrefill({ offWeekdays: [], offDates: [] })
+    fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '開工' } })
+    fireEvent.click(await screen.findByRole('button', { name: '帶入今天在場的工班' }))
+    expect(screen.getByLabelText('今日施工內容')).toHaveValue('開工\n木作（阿木）2 人')
+    fireEvent.click(screen.getByRole('button', { name: '帶入今天在場的工班' }))
+    expect(screen.getByLabelText('今日施工內容')).toHaveValue('開工\n木作（阿木）2 人')
+  })
+
+  it('shows the off day hint instead of the button on a non-working day', async () => {
+    renderPrefill({ offWeekdays: [], offDates: [{ date: '2026-12-08', reason: '颱風假' }] })
+    await screen.findByText('今天是不施工日（颱風假）')
+    expect(screen.queryByRole('button', { name: '帶入今天在場的工班' })).toBeNull()
+  })
+})
+
 describe('SiteLogFormPage phrases', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
