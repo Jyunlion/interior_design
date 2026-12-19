@@ -1,11 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
 import CaseFormPage from './CaseFormPage.tsx'
 
 describe('CaseFormPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    forgetIssuesInvoices()
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
@@ -195,7 +197,7 @@ describe('CaseFormPage', () => {
     expect(area).toHaveAttribute('aria-describedby', message.id)
     expect(area).toHaveFocus()
     expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.filter(([url]) => !String(url).includes('/api/studio'))).toEqual([])
 
     fireEvent.change(area, { target: { value: '3' } })
     expect(screen.queryByText('坪數請只填數字，例如 32.5')).not.toBeInTheDocument()
@@ -400,5 +402,52 @@ describe('CaseFormPage', () => {
     const update = saved.find((call) => call.url === '/api/cases/3')
     expect(update?.body).toMatchObject({ finishOn: '2027-02-02', finishChangeReason: '停工 2 天（天候 2）' })
   })
-})
 
+  it('edits the case invoice info only when the studio issues invoices and marks what the client filled', async () => {
+    const saved: { method: string; url: string; body: unknown }[] = []
+    const existing = {
+      id: 5, name: '陳宅', clientName: '陳先生', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', notes: '', warrantyStart: '', warrantyMonths: 12,
+      startOn: '', finishOn: '', siteRules: '', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', archivedAt: null, acceptedAt: null, acceptedBy: '',
+      acceptanceSigned: false, warranty: null, summary: {},
+      invoiceInfo: { buyerType: 'personal', buyerName: '', taxId: '', carrier: '/ABC1234', source: 'client', updatedAt: '2026-12-01T00:00:00Z' },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (method !== 'GET') {
+          saved.push({ method, url, body: JSON.parse(String(init?.body)) })
+        }
+        const json = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.includes('/api/studio')) return json({ issuesInvoices: true })
+        if (url.endsWith('/warranty-items') || url.endsWith('/measurements')) return json([])
+        return json(existing)
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/5/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const group = await screen.findByRole('group', { name: '發票開給' })
+    expect(await screen.findByText('業主填寫')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^手機條碼載具/)).toHaveValue('/ABC1234')
+    fireEvent.click(within(group).getByRole('button', { name: '公司' }))
+    expect(screen.queryByText('業主填寫')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('發票抬頭'), { target: { value: '陳氏股份有限公司' } })
+    fireEvent.change(screen.getByLabelText('統一編號'), { target: { value: '12345678' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('統一編號不正確，請確認 8 位數字')).toBeInTheDocument()
+    expect(saved).toEqual([])
+
+    fireEvent.change(screen.getByLabelText('統一編號'), { target: { value: '2209-9131' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    expect(saved.at(-1)).toEqual({ method: 'PUT', url: '/api/cases/5/invoice-info', body: { buyerType: 'company', buyerName: '陳氏股份有限公司', taxId: '22099131', carrier: '' } })
+  })
+})

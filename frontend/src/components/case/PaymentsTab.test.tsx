@@ -784,6 +784,27 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.queryByRole('button', { name: '儲存' })).toBeNull()
   })
 
+  it('copies invoice details for a recorded payment without an invoice number when the studio issues invoices', async () => {
+    rememberIssuesInvoices(true)
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const paid: PaymentMilestone = {
+      ...base, status: 'partial', requestedAt: '2026-12-01T00:00:00Z', paidAmount: 21000, shareToken: 'tok',
+      payments: [
+        { id: 5, paidOn: '2026-12-03', amount: 21000, receiptNo: '', method: 'cash' },
+        { id: 6, paidOn: '2026-12-04', amount: 1000, receiptNo: 'AB-12345678', method: 'cash' },
+      ],
+    }
+    stubMilestones([paid], () => null)
+    const invoiced = { ...caseData, invoiceInfo: { buyerType: 'personal', buyerName: '', taxId: '', carrier: '/ABC1234', source: 'designer', updatedAt: null } } as Case
+    render(<PaymentsTab caseData={invoiced} onChanged={() => undefined} />)
+
+    const copies = await screen.findAllByRole('button', { name: /開票資料$/ })
+    expect(copies).toHaveLength(1)
+    fireEvent.click(copies[0])
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('買受人：王小姐\n載具：/ABC1234\n品名：室內裝修工程款（開工款）\n金額（含稅）：NT$ 21,000\n銷售額：20,000\n稅額：1,000'))
+  })
+
   it('marks a recorded payment as needing no invoice and undoes it', async () => {
     const marked = { id: 5, paidOn: '2026-12-03', amount: 10000, receiptNo: '', method: 'cash' as const, invoiceNotNeeded: true }
     const partial: PaymentMilestone = {

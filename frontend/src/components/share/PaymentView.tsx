@@ -5,6 +5,7 @@ import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
+import ShareInvoiceInfo from './ShareInvoiceInfo.tsx'
 import TransferReport from './TransferReport.tsx'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { installmentSummary } from '../../lib/moneyLineState.ts'
@@ -33,9 +34,17 @@ function ChangeOrderNotes({ payment }: { payment: PaymentMilestone }) {
   )
 }
 
-type PaymentViewProps = { payment: PaymentMilestone; caseInfo: ShareView['case']; studio?: Studio; token?: string; onUpdated?: (view: ShareView) => void; installments?: ShareInstallments }
+type PaymentViewProps = {
+  payment: PaymentMilestone
+  caseInfo: ShareView['case']
+  studio?: Studio
+  token?: string
+  onUpdated?: (view: ShareView) => void
+  installments?: ShareInstallments
+  invoice?: { enabled: boolean; info: ShareView['invoiceInfo'] }
+}
 
-function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments }: PaymentViewProps) {
+function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments, invoice }: PaymentViewProps) {
   const reportedAmount = reportedTransferTotal(payment)
   const reported = reportedAmount > 0
   const shortfall = paymentShortfall(payment)
@@ -81,6 +90,7 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
       {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
       {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}
       {token && onUpdated && <TransferReport token={token} payment={payment} onUpdated={onUpdated} />}
+      {token && onUpdated && invoice?.enabled && <ShareInvoiceInfo token={token} info={invoice.info ?? null} clientName={caseInfo.clientName} onUpdated={onUpdated} />}
       {installments && <InstallmentSchedule plan={installments} showSummary={false} />}
     </section>
   )

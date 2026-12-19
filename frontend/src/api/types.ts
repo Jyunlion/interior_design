@@ -92,6 +92,7 @@ export type Case = CaseInput & {
   warranty: Warranty | null
   summary: CaseSummary
   stage?: ProgressStage | null
+  invoiceInfo?: InvoiceInfo | null
 }
 
 export type CatalogInput = {
@@ -578,6 +579,8 @@ export type CaseClientTodo = ClientTodo & {
 
 export type ShareView = {
   kind: ShareKind
+  invoiceInfoEnabled?: boolean
+  invoiceInfo?: InvoiceInfoInput | null
   peer?: PeerCase
   case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string }
   quote?: Quote
@@ -1697,6 +1700,8 @@ export type UninvoicedPayment = {
   paidOn: string
   method: PaymentMethod
   accountLast5: string
+  clientName: string
+  invoiceInfo: InvoiceInfo | null
 }
 
 export type IntakeHouseType = '' | 'new' | 'resale' | 'old'
@@ -2008,3 +2013,9 @@ export type CaseFeedback = {
   remindCount: number
 }
 export type ShareFeedback = ClientFeedbackInput & { submitted: boolean; submittedAt: string | null; editableUntil: string | null; editable: boolean }
+
+export type InvoiceBuyerType = '' | 'personal' | 'company'
+
+export type InvoiceInfoInput = { buyerType: InvoiceBuyerType; buyerName: string; taxId: string; carrier: string }
+
+export type InvoiceInfo = InvoiceInfoInput & { source: 'designer' | 'client'; updatedAt: string | null }

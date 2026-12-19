@@ -61,6 +61,8 @@ const (
 	canaryCrewCLabor    leakCanary = "crew C labor day note"
 	canaryClientItem    leakCanary = "client supplied item spec note"
 	canaryFeedback      leakCanary = "client feedback comment"
+	canaryInvoiceBuyer  leakCanary = "case invoice buyer"
+	canaryOtherInvoice  leakCanary = "other case invoice buyer"
 )
 
 var commonDeniedKeys = []string{
@@ -89,7 +91,7 @@ type shareLeakRule struct {
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
-	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments"}},
+	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
 	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback}, tokenKinds: clientLinkKinds},
 	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSelections:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
@@ -159,7 +161,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryTodoAck:     "TODOACKCANARY",
 			canaryCrewAPayAck: "PAYACKACANARY", canaryCrewBPayAck: "PAYACKBCANARY",
 			canaryCrewCDayRate: "99731", canaryCrewCLabor: "LABORNOTECANARY",
-			canaryFeedback: "FEEDBACKCANARY",
+			canaryFeedback:     "FEEDBACKCANARY",
+			canaryInvoiceBuyer: "INVOICEBUYERCANARY", canaryOtherInvoice: "OTHERINVOICECANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -169,7 +172,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 
 	tc.do(http.MethodPut, "/api/studio", map[string]any{
 		"name": "林設計", "phone": "0225550000", "bankName": "台灣銀行", "bankAccount": value(canaryBankAccount), "accountName": "林設計",
-		"targetMarginPercent": 37,
+		"targetMarginPercent": 37, "issuesInvoices": true,
 	}, http.StatusOK, nil)
 
 	var c store.CaseWithSummary
@@ -178,6 +181,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 		"notes": value(canaryCaseNotes), "siteRules": "垃圾每日清運", "startOn": "2026-12-01", "finishOn": "2027-02-28",
 	}, http.StatusCreated, &c)
 	caseID := c.ID
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/invoice-info", caseID), store.InvoiceInfoInput{BuyerType: store.InvoiceBuyerCompany, BuyerName: value(canaryInvoiceBuyer), TaxID: "22099131"}, http.StatusOK, nil)
 
 	var quote store.Quote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &quote)
@@ -333,6 +337,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.tokens[otherIntake.Token] = store.ShareClientIntake
 
 	other := tc.newCase(value(canaryOtherCase))
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/invoice-info", other), store.InvoiceInfoInput{BuyerType: store.InvoiceBuyerPersonal, BuyerName: value(canaryOtherInvoice)}, http.StatusOK, nil)
 	tc.addExpense(other, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "乙師傅", Trade: "木作", Amount: 9000, Note: value(canaryOtherCaseNote)})
 	var otherLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", other), nil, http.StatusOK, &otherLink)

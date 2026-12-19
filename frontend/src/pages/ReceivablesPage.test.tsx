@@ -680,6 +680,23 @@ describe('ReceivablesPage uninvoiced payments', () => {
     expect(within(section).getByText('1 筆')).toBeInTheDocument()
   })
 
+  it('copies the invoice details with the buyer and the tax split', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    uninvoiced[0] = { ...uninvoiced[0], amount: 105000, clientName: '王小明', invoiceInfo: { buyerType: 'company', buyerName: 'XX股份有限公司', taxId: '22099131', carrier: '', source: 'client', updatedAt: null } } as (typeof uninvoiced)[0]
+    try {
+      stubMoney(true)
+      const section = await screen.findByRole('region', { name: '還沒開發票' })
+      expect(await within(section).findByText(/統編 22099131（業主填寫）/)).toBeInTheDocument()
+      expect(within(section).getByText('還沒填發票資訊')).toBeInTheDocument()
+      fireEvent.click(within(section).getByRole('button', { name: '複製 王宅・第 1 期 開票資料' }))
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('買受人：XX股份有限公司\n統一編號：22099131\n品名：室內裝修工程款（第 1 期）\n金額（含稅）：NT$ 105,000\n銷售額：100,000\n稅額：5,000'))
+      expect(await within(section).findByText('已複製')).toBeInTheDocument()
+    } finally {
+      uninvoiced[0] = { ...uninvoiced[0], amount: 300000, invoiceInfo: undefined } as (typeof uninvoiced)[0]
+    }
+  })
+
   it('filters uninvoiced payments by month', async () => {
     stubMoney(true)
     const section = await screen.findByRole('region', { name: '還沒開發票' })

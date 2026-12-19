@@ -296,6 +296,13 @@ var messages = map[string]string{
 	"a newer document version has been uploaded":        "設計師已上傳新版圖面，這一版不能再確認",
 	"price adjustment is out of range":                  "調幅請填 -50% 到 +100%，或正負 100 萬元以內的整數金額",
 	"no catalog prices to adjust":                       "選到的工種沒有要調整的單價",
+
+	"company invoice needs a buyer name":             "請填寫發票抬頭",
+	"buyer name must be at most 60 characters":       "發票抬頭請在 60 字以內",
+	"buyer name must be at most 30 characters":       "買受人姓名請在 30 字以內",
+	"tax id is not a valid business id":              "統一編號不正確，請確認 8 位數字",
+	"carrier must be a mobile barcode like /ABC1234": "手機條碼載具是「/」加 7 碼英數字，例：/ABC1234",
+	"unknown invoice buyer type":                     "請選擇個人或公司",
 }
 
 func translate(err error, fallback string) string {

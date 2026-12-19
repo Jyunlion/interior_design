@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { UninvoicedPayment } from '../api/types.ts'
+import CopyInvoiceDetails from './CopyInvoiceDetails.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import { formatDate } from '../lib/format.ts'
+import { invoiceCopyText, invoiceInfoSummary } from '../lib/invoiceInfo.ts'
 import { useReceiptNoInput } from '../lib/receiptNo.ts'
 
 function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFilled: () => void }) {
@@ -71,6 +73,16 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
         </button>
       </form>
       {receiptNo.hint && <p className="hint">{receiptNo.hint}</p>}
+      <div className="row uninvoiced-buyer">
+        <span className="muted">
+          {payment.invoiceInfo ? invoiceInfoSummary(payment.invoiceInfo, payment.clientName) : '還沒填發票資訊'}
+          {payment.invoiceInfo?.source === 'client' && '（業主填寫）'}
+        </span>
+        <CopyInvoiceDetails
+          label={`複製 ${payment.caseName}・${payment.name} 開票資料`}
+          text={invoiceCopyText({ info: payment.invoiceInfo, clientName: payment.clientName, kind: payment.kind, name: payment.name, amount: payment.amount })}
+        />
+      </div>
       <ErrorText message={error} />
     </li>
   )
