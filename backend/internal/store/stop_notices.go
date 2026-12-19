@@ -45,14 +45,15 @@ type StopNoticeCase struct {
 }
 
 type StopNotice struct {
-	ID        int64            `json:"id"`
-	Title     string           `json:"title"`
-	StartsOn  string           `json:"startsOn"`
-	EndsOn    string           `json:"endsOn"`
-	Message   string           `json:"message"`
-	Cases     []StopNoticeCase `json:"cases"`
-	CreatedAt time.Time        `json:"createdAt"`
-	UpdatedAt time.Time        `json:"updatedAt"`
+	ID        int64               `json:"id"`
+	Title     string              `json:"title"`
+	StartsOn  string              `json:"startsOn"`
+	EndsOn    string              `json:"endsOn"`
+	Message   string              `json:"message"`
+	Cases     []StopNoticeCase    `json:"cases"`
+	Billing   []StopNoticeBilling `json:"billing"`
+	CreatedAt time.Time           `json:"createdAt"`
+	UpdatedAt time.Time           `json:"updatedAt"`
 }
 
 type CaseStopNotice struct {
@@ -245,6 +246,9 @@ func (s *Store) queryStopNotices(ctx context.Context, tail string, args ...any) 
 		if linked := cases[notices[i].ID]; linked != nil {
 			notices[i].Cases = linked
 		}
+	}
+	if err := s.withStopNoticeBilling(ctx, notices); err != nil {
+		return nil, err
 	}
 	return notices, nil
 }

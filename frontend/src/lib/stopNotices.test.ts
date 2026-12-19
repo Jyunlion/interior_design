@@ -6,6 +6,9 @@ import {
   newStopNoticeDraft,
   noticeStatus,
   parseStopNotice,
+  preBreakBillingLine,
+  preBreakBillingTotal,
+  preBreakReadyText,
   stopNoticeForwardText,
 } from './stopNotices.ts'
 
@@ -49,5 +52,23 @@ describe('stop notices', () => {
   it('forwards the notice without any link', () => {
     expect(stopNoticeForwardText(notice, '林宅')).toBe('春節停工公告：「林宅」2/5（五）～2/14（日）停工。\n有急事請 LINE 我')
     expect(stopNoticeForwardText({ ...notice, caseNames: ['林宅', '陳宅'] }, '')).toContain('「林宅、陳宅」')
+  })
+
+  it('adds the pre-break billing line only when installments are given', () => {
+    const billing = [
+      { ordinal: 2, amount: 300000 },
+      { ordinal: 3, amount: 120000 },
+    ]
+    expect(preBreakBillingLine([])).toBe('')
+    expect(preBreakBillingTotal(billing)).toBe(420000)
+    expect(clientStopNoticeMessage({ ...notice, message: '' }, { name: '林宅', clientName: '' }, billing)).toBe(
+      '您好，「林宅」春節停工公告：2/5（五）～2/14（日）停工。\n停工前請款：第 2 期 NT$ 300,000、第 3 期 NT$ 120,000\n施工進度隨時看這裡：',
+    )
+  })
+
+  it('says when each pre-break installment becomes billable', () => {
+    expect(preBreakReadyText({ readyNow: true, readyOn: '2026-12-01', triggerKind: 'quote_confirmed' })).toBe('現在就可以請款')
+    expect(preBreakReadyText({ readyNow: false, readyOn: '2027-01-10', triggerKind: 'trade_start', trade: '木作' })).toBe('預計 1/10「木作」進場後可請')
+    expect(preBreakReadyText({ readyNow: false, readyOn: '2027-01-20', triggerKind: 'trade_done', trade: '油漆' })).toBe('預計 1/20「油漆」完工後可請')
   })
 })
