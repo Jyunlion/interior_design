@@ -275,6 +275,7 @@ export const api = {
   logout: () => signOut('/auth/logout'),
   logoutAll: () => signOut('/auth/logout-all'),
 
+  holidayCoverage: () => request<{ throughYear: number }>('GET', '/holiday-coverage'),
   listActivity: () => request<Activity[]>('GET', '/activity'),
   receivables: () => request<ReceivablesOverview>('GET', '/receivables'),
   uninvoicedPayments: (month: string) =>

@@ -60,6 +60,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/activity":                                a.listActivity,
 		"GET /api/receivables":                             a.receivablesOverview,
 		"GET /api/studio":                                  a.getStudio,
+		"GET /api/holiday-coverage":                        a.holidayCoverage,
 		"GET /api/export":                                  a.exportAll,
 		"GET /api/backup-status":                           a.backupStatus,
 		"GET /api/ledger.csv":                              a.exportLedger,

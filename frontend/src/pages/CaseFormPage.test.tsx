@@ -39,6 +39,28 @@ describe('CaseFormPage', () => {
     expect(bodies[0]).toMatchObject({ name: '林宅', siteRules: '管理室 02-2700-1234\n大門密碼 1234#' })
   })
 
+  it('warns near the holiday toggle only when case dates pass the holiday data year', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ throughYear: 2027 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/new']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const finish = screen.getByLabelText(/預計完工/)
+    fireEvent.change(finish, { target: { value: '2027-12-31' } })
+    await act(async () => undefined)
+    expect(screen.queryByText(/國定假日資料只到/)).not.toBeInTheDocument()
+    fireEvent.change(finish, { target: { value: '2028-01-10' } })
+    expect(await screen.findByText(/國定假日資料只到 2027 年/)).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText(/國定假日不施工/))
+    expect(screen.queryByText(/國定假日資料只到/)).not.toBeInTheDocument()
+  })
+
   it('saves non-working days and allowed hours with a new case, Sunday and holidays off by default', async () => {
     const bodies: unknown[] = []
     vi.stubGlobal(
@@ -265,7 +287,7 @@ describe('CaseFormPage', () => {
     expect(area).toHaveAttribute('aria-describedby', message.id)
     expect(area).toHaveFocus()
     expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
-    expect(fetchMock.mock.calls.filter(([url]) => !String(url).includes('/api/studio'))).toEqual([])
+    expect(fetchMock.mock.calls.filter(([url]) => !String(url).includes('/api/studio') && !String(url).includes('/api/holiday-coverage'))).toEqual([])
 
     fireEvent.change(area, { target: { value: '3' } })
     expect(screen.queryByText('坪數請只填數字，例如 32.5')).not.toBeInTheDocument()
