@@ -118,6 +118,8 @@ import type { Measurement, MeasurementInput } from './types.ts'
 import { clientItemInput, clientItemStatusInput } from './inputs.ts'
 import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
 import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
+import { clientFeedbackInput } from './inputs.ts'
+import type { CaseFeedback, ClientFeedbackInput, StudioFeedback } from './types.ts'
 import type { BeforeAfterPair, BeforeAfterPairInput, CaseBeforeAfter } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
@@ -526,6 +528,11 @@ export const api = {
   deleteBeforeAfter: (id: number) => request<void>('DELETE', `/before-after/${id}`),
   reorderBeforeAfter: (caseId: number, pairIds: number[]) =>
     request<BeforeAfterPair[]>('PUT', `/cases/${caseId}/before-after/order`, beforeAfterOrderInput({ pairIds })),
+  caseFeedback: (caseId: number) => request<CaseFeedback>('GET', `/cases/${caseId}/feedback`),
+  recordFeedbackReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/feedback-reminded`),
+  listFeedback: () => request<StudioFeedback[]>('GET', '/feedback'),
+  submitFeedback: (token: string, input: ClientFeedbackInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/feedback`, clientFeedbackInput(input)),
   dayReminders: (day: string) => request<DayReminders>('GET', `/day-reminders?day=${encodeURIComponent(day)}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getPeerLink: (caseId: number) => request<{ token: string }>('GET', `/cases/${caseId}/peer-link`),

@@ -28,6 +28,7 @@ const actions: Record<ClientTodoKind, string> = {
   drawing: '簽名確認圖面',
   task: '設計師交辦',
   client_item: '自備品送到工地',
+  feedback: '留下完工回饋',
 }
 
 function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
@@ -45,6 +46,7 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
     case 'meeting':
       return `/cases/${caseId}?tab=meetings`
     case 'acceptance':
+    case 'feedback':
       return `/cases/${caseId}?tab=punch`
     case 'settlement':
       return `/cases/${caseId}/settlement`

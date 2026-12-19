@@ -1,6 +1,7 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ClientDoneTask, ClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { clientItemsAnchor, quantityText } from '../../lib/clientItems.ts'
+import { clientFeedbackAnchor } from '../../lib/clientFeedback.ts'
 import { changeAmountText } from '../../lib/clientMessages.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { monthDay } from '../../lib/moneyLineState.ts'
@@ -23,7 +24,10 @@ const actions: Record<ClientTodoKind, string> = {
   drawing: '簽名確認圖面',
   task: '設計師請您',
   client_item: '自備品送到工地',
+  feedback: '留下完工回饋',
 }
+
+const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, feedback: clientFeedbackAnchor }
 
 function dueText(todo: ClientTodo): string {
   if (!todo.dueOn) {
@@ -48,6 +52,9 @@ function detail(todo: ClientTodo): string {
   }
   if (todo.kind === 'client_item') {
     return `${todo.title}${quantityText(todo.count ?? 1)}`
+  }
+  if (todo.kind === 'feedback') {
+    return '有空時給我們評分與幾句話'
   }
   return todo.title
 }
@@ -88,11 +95,11 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
             {todo.overdue && '・已逾期'}
           </span>
         )}
-        {!todo.token && todo.kind !== 'client_item' && <span className="muted">請向設計師索取連結</span>}
+        {!todo.token && !anchors[todo.kind] && <span className="muted">請向設計師索取連結</span>}
       </span>
       <span className="group__aside">
         {amount ? <TodoAmount kind={todo.kind} amount={amount} /> : null}
-        {(todo.token || todo.kind === 'client_item') && <span className="chevron" aria-hidden="true">›</span>}
+        {(todo.token || anchors[todo.kind]) && <span className="chevron" aria-hidden="true">›</span>}
       </span>
     </>
   )
@@ -133,8 +140,8 @@ function ClientTodos({ token, todos, doneTasks = [], onUpdated }: UpdateProps & 
           <li key={`${todo.kind}-${todo.token ?? todo.id ?? index}`}>
             {todo.kind === 'task' ? (
               <ClientTaskItem token={token} todo={todo} onUpdated={onUpdated} />
-            ) : todo.kind === 'client_item' ? (
-              <a className="group__link" href={`#${clientItemsAnchor}`}>
+            ) : anchors[todo.kind] ? (
+              <a className="group__link" href={`#${anchors[todo.kind]}`}>
                 <TodoBody todo={todo} />
               </a>
             ) : todo.token ? (
