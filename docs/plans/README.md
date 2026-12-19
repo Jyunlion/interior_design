@@ -166,3 +166,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [construction-allowed-days](2026-12-19-construction-allowed-days.md) | 案件可施工日：不施工的星期、國定假日（含補假）、社區不施工日、可施工時間 | #323 |
 | [handover-checklist](2026-12-19-handover-checklist.md) | 交屋點交清單與業主逐項勾選、簽收 | #325 |
 | [crew-insurance-roster](2026-12-19-crew-insurance-roster.md) | 師傅意外險到期日、排程過期提醒與施工人員名冊 | #326 |
+| [stop-work-notice](2026-12-19-stop-work-notice.md) | 停工公告：一次套到進行中案件，算進可施工日，業主／師傅連結顯示並逐案產生 LINE 文字 | #331 |

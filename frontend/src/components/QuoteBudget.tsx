@@ -40,11 +40,9 @@ function QuoteBudget({ budget, total, quoteLabel, items, note, action }: Props) 
         <span>
           業主預算 <Money amount={gap.budget} />
         </span>
-        <span aria-hidden="true">／</span>
         <span>
           {quoteLabel} <Money amount={gap.total} />
         </span>
-        <span aria-hidden="true">／</span>
         <span>
           差額 <strong className="budget-gap__diff">{gapText(gap)}</strong>
         </span>

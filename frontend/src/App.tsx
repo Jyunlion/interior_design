@@ -6,6 +6,7 @@ import OfflineBanner from './components/OfflineBanner.tsx'
 import CaseDetailPage from './pages/CaseDetailPage.tsx'
 import CaseListPage from './pages/CaseListPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
+import NotFoundPage from './pages/NotFoundPage.tsx'
 import { lazyPage } from './lib/lazyPage.ts'
 import { SharePage } from './sharePage.ts'
 
@@ -52,6 +53,7 @@ function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/s/:token" element={<SharePage />} />
+          <Route path="/s/*" element={<NotFoundPage shared />} />
           <Route element={<RequireLogin onSignedIn={preloadDesignerPages} />}>
             <Route path="/" element={<CaseListPage />} />
             <Route path="/cases/new" element={<CaseFormPage />} />
@@ -82,6 +84,7 @@ function App() {
             <Route path="/intakes" element={<ClientIntakesPage />} />
             <Route path="/feedback" element={<FeedbackPage />} />
           </Route>
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

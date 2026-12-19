@@ -59,3 +59,9 @@
 - 前端：`lib/budgetGap.ts` 加 `afterSignGap`、`afterSignText`、`pendingChangesText`；`QuoteBudget` 加 `note`；新元件 `components/CaseBudget.tsx`。
 - 假設：「待簽」只算已送出給業主的變更單（與 `pendingChangeTotal` 一致），草稿不算；變更單頁的「簽了之後」只加這張，不含其他待簽單。
 - 測試：store/API `pendingChangeCount`（含草稿不算）、`budgetGap` 新函式、案件頁合約狀態、變更單頁有／無預算。
+
+## 後續：404 頁與預算卡排版（需求 #334）
+
+- 預算卡三項（業主預算、目前報價、差額）改用間距並排，不再放「／」分隔字元，換行時不會出現落單的斜線。
+- 「超出最多的工種」只在有金額為正的工種時出現；撤回成草稿後項目金額為 0 或無效時整塊不顯示（元件測試涵蓋 0、NaN、負數、空陣列）。
+- 未知網址的 404 畫面見 `docs/design.md` 畫面狀態。

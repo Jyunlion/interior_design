@@ -50,4 +50,35 @@ describe('QuoteBudget', () => {
     render(<QuoteBudget budget={1_000_000} total={1_200_000} quoteLabel="第 2 版報價" />)
     expect(screen.queryByText('超出最多的工種')).not.toBeInTheDocument()
   })
+
+  it('hides the trade expander when no trade has an amount', () => {
+    render(
+      <QuoteBudget
+        budget={1_000_000}
+        total={1_200_000}
+        quoteLabel="目前報價"
+        items={[
+          { trade: '木作', amount: 0 },
+          { trade: '泥作', amount: Number.NaN },
+          { trade: '', amount: -50_000 },
+        ]}
+      />,
+    )
+    expect(region()).toHaveAttribute('data-state', 'over')
+    expect(screen.queryByText('超出最多的工種')).not.toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('hides the trade expander for an empty item list', () => {
+    render(<QuoteBudget budget={1_000_000} total={1_200_000} quoteLabel="目前報價" items={[]} />)
+    expect(screen.queryByText('超出最多的工種')).not.toBeInTheDocument()
+  })
+
+  it('shows the budget, quote and gap without literal slash separators', () => {
+    render(<QuoteBudget budget={1_100_000} total={1_200_000} quoteLabel="目前報價" items={items} />)
+    expect(region()).not.toHaveTextContent('／')
+    expect(region()).toHaveTextContent('業主預算')
+    expect(region()).toHaveTextContent('目前報價')
+    expect(region()).toHaveTextContent('差額')
+  })
 })
