@@ -569,6 +569,35 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.queryByRole('link', { name: '傳到 LINE：2 期請款' })).toBeNull()
   })
 
+  it('writes one reminder for every requested unpaid installment and records each reminder once', async () => {
+    const requestedAt = '2026-12-01T00:00:00Z'
+    const first: PaymentMilestone = { ...base, status: 'requested', requestedAt, shareToken: 'tok21' }
+    const second: PaymentMilestone = { ...base, id: 22, position: 1, name: '中期款', amount: 40000, status: 'overdue', requestedAt, shareToken: 'tok22', dueOn: '2026-12-08' }
+    const paid: PaymentMilestone = { ...base, id: 23, position: 2, name: '尾款', status: 'paid', requestedAt, shareToken: 'tok23' }
+    const calls = stubMilestones([first, second, paid], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '王宅一起提醒（2 期）' }))
+    expect(screen.getByText('一起提醒 2 期，共 NT$ 70,000，傳一則給業主')).toBeInTheDocument()
+    const line = screen.getByRole('link', { name: '傳到 LINE：2 期提醒' })
+    const text = new URL(line.getAttribute('href') ?? '').searchParams.get('text') ?? ''
+    expect(text).toContain('王小姐您好，「王宅」以下 2 期款項還沒收到，共 NT$ 70,000')
+    expect(text).toContain('/s/tok21')
+    expect(text).toContain('/s/tok22')
+    expect(text).not.toContain('/s/tok23')
+    line.addEventListener('click', (event) => event.preventDefault())
+    fireEvent.click(line)
+    fireEvent.click(line)
+    await vi.waitFor(() => expect(calls.filter((call) => call.startsWith('POST'))).toEqual(['POST /api/payments/21/reminded', 'POST /api/payments/22/reminded']))
+  })
+
+  it('does not offer a combined reminder for a single requested installment', async () => {
+    stubMilestones([{ ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok' }], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    expect(await screen.findByText('請款通知連結')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /一起提醒/ })).toBeNull()
+  })
+
   it('does not offer a combined request for a single ready installment', async () => {
     stubMilestones([{ ...base, trigger: { kind: 'accepted', metOn: '2026-12-10', ready: true } }], () => null)
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
