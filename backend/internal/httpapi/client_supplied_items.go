@@ -1,0 +1,174 @@
+package httpapi
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type caseClientItems struct {
+	Items         []store.ClientItem `json:"items"`
+	ProgressToken string             `json:"progressToken"`
+	Trades        []tradeStart       `json:"trades"`
+}
+
+type tradeStart struct {
+	Trade    string `json:"trade"`
+	StartsOn string `json:"startsOn"`
+}
+
+type shareClientItem struct {
+	ID       int64                  `json:"id"`
+	Name     string                 `json:"name"`
+	Quantity int                    `json:"quantity"`
+	SpecNote string                 `json:"specNote"`
+	NeededBy string                 `json:"neededBy"`
+	Trade    string                 `json:"trade"`
+	Status   store.ClientItemStatus `json:"status"`
+	DueSoon  bool                   `json:"dueSoon"`
+	Overdue  bool                   `json:"overdue"`
+}
+
+func (a *api) registerClientItems(mux *http.ServeMux) {
+	routes := map[string]http.HandlerFunc{
+		"GET /api/cases/{id}/client-items":  a.listClientItems,
+		"POST /api/cases/{id}/client-items": a.createClientItem,
+		"PUT /api/client-items/{id}":        a.updateClientItem,
+		"DELETE /api/client-items/{id}":     a.deleteClientItem,
+	}
+	for pattern, handler := range routes {
+		mux.HandleFunc(pattern, a.requireDesigner(handler))
+	}
+	mux.HandleFunc("POST /api/share/{token}/client-items/{id}/status", a.limitShareWrite(a.markShareClientItem))
+}
+
+func (a *api) listClientItems(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	items, err := a.store.ListClientItems(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	schedule, err := a.store.ListCaseSchedule(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	token := a.store.ActiveShareToken(r.Context(), store.ShareProgress, id)
+	writeJSON(w, http.StatusOK, caseClientItems{Items: items, ProgressToken: token, Trades: firstTradeStarts(schedule)})
+}
+
+func firstTradeStarts(schedule []store.CrewAssignment) []tradeStart {
+	starts := []tradeStart{}
+	for _, assignment := range schedule {
+		index := slices.IndexFunc(starts, func(start tradeStart) bool { return start.Trade == assignment.Trade })
+		switch {
+		case index < 0:
+			starts = append(starts, tradeStart{Trade: assignment.Trade, StartsOn: assignment.StartsOn})
+		case assignment.StartsOn < starts[index].StartsOn:
+			starts[index].StartsOn = assignment.StartsOn
+		}
+	}
+	slices.SortStableFunc(starts, func(a, b tradeStart) int { return strings.Compare(a.StartsOn, b.StartsOn) })
+	return starts
+}
+
+func (a *api) createClientItem(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ClientItemInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	item, err := a.store.CreateClientItem(r.Context(), id, input)
+	respond(w, http.StatusCreated, item, err)
+}
+
+func (a *api) updateClientItem(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ClientItemInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	item, err := a.store.UpdateClientItem(r.Context(), id, input)
+	respond(w, http.StatusOK, item, err)
+}
+
+func (a *api) deleteClientItem(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteClientItem(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) markShareClientItem(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.progressLinkFor(w, r, anyClientReport, "")
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ClientItemStatusInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if _, err := a.store.MarkClientItemByClient(r.Context(), link.CaseID, id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}
+
+func shareClientItems(items []store.ClientItem, today string) []shareClientItem {
+	shared := make([]shareClientItem, len(items))
+	for i, item := range items {
+		shared[i] = shareClientItem{ID: item.ID, Name: item.Name, Quantity: item.Quantity, SpecNote: item.SpecNote, NeededBy: item.NeededBy,
+			Trade: item.Trade, Status: item.Status, DueSoon: item.DueSoon(today), Overdue: clientItemOverdue(item, today)}
+	}
+	return shared
+}
+
+func clientItemOverdue(item store.ClientItem, today string) bool {
+	return item.Status != store.ClientItemDelivered && item.NeededBy != "" && item.NeededBy < today
+}
+
+func clientItemTodos(today string, items []store.ClientItem) []clientTodo {
+	todos := []clientTodo{}
+	for _, item := range items {
+		if !item.DueSoon(today) {
+			continue
+		}
+		since := item.CreatedAt
+		todos = append(todos, clientTodo{Kind: todoClientItem, ID: item.ID, Title: item.Name, Count: item.Quantity, DueOn: item.NeededBy,
+			Overdue: clientItemOverdue(item, today), targetID: item.ID, since: &since})
+	}
+	return todos
+}
+
+func countClientItemsDue(todos []clientTodo) int {
+	due := 0
+	for _, todo := range todos {
+		if todo.Kind == todoClientItem {
+			due++
+		}
+	}
+	return due
+}

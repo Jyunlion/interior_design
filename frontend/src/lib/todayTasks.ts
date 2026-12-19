@@ -1,9 +1,10 @@
 import type { Case, CaseSummary, Payable } from '../api/types.ts'
 import { waitingClientAnchor } from './attention.ts'
+import { clientItemsAnchor } from './clientItems.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { daysBetween } from './todos.ts'
 
-export type TodayFocus = 'remind' | 'crewClaims' | 'clientReplies'
+export type TodayFocus = 'remind' | 'crewClaims' | 'clientReplies' | 'clientItems'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | TodayFocus
@@ -36,6 +37,10 @@ export function crewClaimCount(summary: CaseSummary): number {
   return summary.pendingCrewClaims ?? 0
 }
 
+export function clientItemsDueCount(summary: CaseSummary): number {
+  return summary.clientItemsDue ?? 0
+}
+
 export function remindCount(summary: CaseSummary): number {
   return summary.clientRemindsDue ?? 0
 }
@@ -51,18 +56,21 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   remind: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   crewClaims: (c) => `/cases/${c.id}?tab=expenses`,
   clientReplies: (c) => `/cases/${c.id}?tab=${clientReplyTab(c.summary)}`,
+  clientItems: (c) => `/cases/${c.id}?tab=selections#${clientItemsAnchor}`,
 }
 
 export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
   remind: remindCount,
   crewClaims: crewClaimCount,
   clientReplies: clientReplyCount,
+  clientItems: clientItemsDueCount,
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
   remind: '該提醒業主',
   crewClaims: '師傅請款待核對',
   clientReplies: '業主回覆待看',
+  clientItems: '業主自備品快到期',
 }
 
 function caseTask(key: TodayFocus, entries: CaseCount[], label: string): TodayTask {
@@ -107,6 +115,10 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   const remind = countsBy(cases, remindCount)
   if (remind.length > 0) {
     tasks.push(caseTask('remind', remind, `${focusLabels.remind} ${remind.length} 案`))
+  }
+  const clientItems = countsBy(cases, clientItemsDueCount)
+  if (clientItems.length > 0) {
+    tasks.push(caseTask('clientItems', clientItems, `${focusLabels.clientItems} ${total(clientItems)} 項`))
   }
   const claims = countsBy(cases, crewClaimCount)
   if (claims.length > 0) {

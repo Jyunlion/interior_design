@@ -33,8 +33,10 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView }: C
     api.listCrewNameDismissals()
   } else if (tab === 'site' && siteView === 'selections') {
     api.listSelections(caseId)
+    api.listClientItems(caseId)
   } else if (tab === 'site' && siteView === 'documents') {
     api.listDocuments(caseId)
+    api.listLinkOpens(caseId)
   } else if (tab === 'site') {
     api.listSiteLogs(caseId)
     api.listCaseSchedule(caseId)

@@ -8,6 +8,7 @@ import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
+import ClientSuppliedItems from './ClientSuppliedItems.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
@@ -42,6 +43,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
       {progress.stage && <StageCard stage={progress.stage} />}
       <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
       <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />
+      <ClientSuppliedItems token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
       <ClientRequestSection
         token={token}
         requests={progress.requests}

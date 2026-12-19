@@ -77,6 +77,7 @@ export type CaseSummary = {
   pendingTransferReports?: number
   pendingCrewClaims?: number
   overdueCrewReports?: number
+  clientItemsDue?: number
   quoteExpiresInDays?: number | null
 }
 
@@ -496,6 +497,23 @@ export type CaseDocument = {
   clientVisible: boolean
   createdAt: string
   latest: boolean
+  approval?: DocumentApproval | null
+}
+
+export type DocumentApproval = {
+  requestedAt: string
+  confirmedAt: string | null
+  confirmedBy: string
+  signed: boolean
+  shareToken?: string
+  lastRemindedAt?: string | null
+  remindCount?: number
+}
+
+export type DrawingApprovalView = {
+  document: CaseDocument
+  latestVersion: number
+  superseded: boolean
 }
 
 export type DocumentUpload = {
@@ -506,7 +524,7 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval'
 
 export type PeerCase = {
   case: Case
@@ -523,7 +541,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'task'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item'
 
 export type ClientTodo = {
   kind: ClientTodoKind
@@ -581,6 +599,7 @@ export type ShareView = {
     quote?: Quote | null
     appointments?: ShareAppointment[]
     stage?: ProgressStage | null
+    clientItems?: ShareClientItem[]
   }
   acceptance?: {
     items: PunchItem[]
@@ -597,6 +616,7 @@ export type ShareView = {
   settlement?: SettlementRecord
   settlementTransfer?: SettlementTransfer
   punch?: SharePunch
+  drawingApproval?: DrawingApprovalView
 }
 
 export type ShareCrew = {
@@ -1824,6 +1844,12 @@ export type CrewPayAckInput = { name: string; amount: number }
 export type CrewLaborReportInput = { name: string; workOn: string; workers: number; note: string }
 
 export type CrewLaborDayInput = { workers: number; note: string }
+export type ClientItemStatus = 'pending' | 'bought' | 'delivered'
+export type ClientItemInput = { name: string; quantity: number; specNote: string; neededBy: string; trade: string; status: ClientItemStatus }
+export type ClientItemStatusInput = { status: ClientItemStatus }
+export type ClientItem = ClientItemInput & { id: number; caseId: number; statusBy: '' | 'client' | 'designer'; statusAt: string | null; createdAt: string }
+export type CaseClientItems = { items: ClientItem[]; progressToken: string; trades: { trade: string; startsOn: string }[] }
+export type ShareClientItem = Omit<ClientItemInput, 'status'> & { id: number; status: ClientItemStatus; dueSoon: boolean; overdue: boolean }
 export type TaxPeriodPayment = {
   paymentId: number
   caseId: number

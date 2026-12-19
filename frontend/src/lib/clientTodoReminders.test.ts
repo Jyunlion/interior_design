@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseClientTodo } from '../api/types.ts'
-import { remindersDue } from './clientTodoReminders.ts'
+import { remindersDue, todoReminderMessage } from './clientTodoReminders.ts'
 
 const today = '2026-12-15'
 
@@ -21,5 +21,19 @@ describe('remindersDue', () => {
       { kind: 'quote', title: '報價單 第 2 版', dueOn: '2027-01-30', overdue: false, token: 'q2', targetId: 12, waitingDays: 1 },
     ]
     expect(remindersDue(todos, today).map((todo) => `${todo.kind}-${todo.targetId}`)).toEqual(['meeting-41', 'meeting-44', 'change_order-21', 'quote-11'])
+  })
+})
+
+describe('drawing approval reminders', () => {
+  const drawing: CaseClientTodo = { kind: 'drawing', title: '平面配置圖 第 3 版', overdue: false, token: 'd', targetId: 51, since: '2026-12-11T02:00:00Z', waitingDays: 4 }
+
+  it('waits 3 days before reminding the client to sign a drawing', () => {
+    expect(remindersDue([drawing, { ...drawing, targetId: 52, waitingDays: 2 }], today).map((todo) => todo.targetId)).toEqual([51])
+  })
+
+  it('names the drawing version and links to the signing page', () => {
+    const message = todoReminderMessage({ name: '王宅', clientName: '陳小姐' }, drawing)
+    expect(message).toContain('陳小姐您好，之前傳給您的「平面配置圖 第 3 版」')
+    expect(message).toContain('/s/d')
   })
 })

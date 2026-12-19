@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -15,6 +16,9 @@ func (a *api) registerDocuments(mux *http.ServeMux) {
 		"GET /api/documents/{id}/file":   a.getDocumentFile,
 		"DELETE /api/documents/{id}":     a.deleteDocument,
 		"POST /api/documents/{id}/link":  a.documentLink,
+
+		"POST /api/documents/{id}/approval":          a.requestDocumentApproval,
+		"POST /api/documents/{id}/approval/reminded": a.recordDocumentApprovalReminder,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -101,11 +105,7 @@ func (a *api) getShareDocumentFile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if link.Kind != store.ShareDocument {
-		writeError(w, http.StatusNotFound, "not_found", "找不到檔案")
-		return
-	}
-	document, err := a.store.LatestDocument(r.Context(), link.TargetID)
+	document, err := a.sharedDocument(r.Context(), link)
 	if err != nil || document.CaseID != link.CaseID {
 		writeError(w, http.StatusNotFound, "not_found", "找不到檔案")
 		return
@@ -152,4 +152,51 @@ func (a *api) serveDocument(w http.ResponseWriter, r *http.Request, document sto
 	name := fmt.Sprintf("%s-v%d%s", document.Title, document.Version, store.DocumentExtension(document.ContentType))
 	w.Header().Del("Content-Security-Policy")
 	writePhoto(w, reader, size, document.ContentType, name)
+}
+
+func (a *api) sharedDocument(ctx context.Context, link store.ShareLink) (store.CaseDocument, error) {
+	switch link.Kind {
+	case store.ShareDocument:
+		return a.store.LatestDocument(ctx, link.TargetID)
+	case store.ShareDrawingApproval:
+		return a.store.GetDocument(ctx, link.TargetID)
+	default:
+		return store.CaseDocument{}, store.ErrNotFound
+	}
+}
+
+func (a *api) requestDocumentApproval(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	token, err := a.store.RequestDocumentApproval(r.Context(), id)
+	respond(w, http.StatusOK, shareLinkResponse{Token: token}, err)
+}
+
+func (a *api) recordDocumentApprovalReminder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	document, err := a.store.RecordDocumentApprovalReminder(r.Context(), id)
+	respond(w, http.StatusOK, document, err)
+}
+
+type shareDrawingApproval struct {
+	Document      store.CaseDocument `json:"document"`
+	LatestVersion int64              `json:"latestVersion"`
+	Superseded    bool               `json:"superseded"`
+}
+
+func (a *api) buildDrawingApproval(ctx context.Context, link store.ShareLink) (*shareDrawingApproval, error) {
+	document, err := a.store.GetDocument(ctx, link.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	latest, err := a.store.LatestDocument(ctx, document.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	return &shareDrawingApproval{Document: document.ForClient(), LatestVersion: latest.Version, Superseded: !document.Latest}, nil
 }

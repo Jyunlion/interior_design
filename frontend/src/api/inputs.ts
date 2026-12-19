@@ -95,3 +95,6 @@ export const crewPayAckInput = only<CrewPayAckInput>({ name: true, amount: true 
 import type { CrewLaborReportInput, CrewLaborDayInput } from './types.ts'
 export const crewLaborReportInput = only<CrewLaborReportInput>({ name: true, workOn: true, workers: true, note: true })
 export const crewLaborDayInput = only<CrewLaborDayInput>({ workers: true, note: true })
+import type { ClientItemInput, ClientItemStatusInput } from './types.ts'
+export const clientItemInput = only<ClientItemInput>({ name: true, quantity: true, specNote: true, neededBy: true, trade: true, status: true })
+export const clientItemStatusInput = only<ClientItemStatusInput>({ status: true })
