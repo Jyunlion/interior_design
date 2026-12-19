@@ -30,18 +30,25 @@ type StopNoticeInput struct {
 }
 
 type StopNoticeCrew struct {
-	AssignmentID int64  `json:"assignmentId"`
-	Trade        string `json:"trade"`
-	CrewName     string `json:"crewName"`
-	StartsOn     string `json:"startsOn"`
-	EndsOn       string `json:"endsOn"`
+	AssignmentID int64      `json:"assignmentId"`
+	Trade        string     `json:"trade"`
+	CrewName     string     `json:"crewName"`
+	StartsOn     string     `json:"startsOn"`
+	EndsOn       string     `json:"endsOn"`
+	SentAt       *time.Time `json:"sentAt"`
 }
 
 type StopNoticeCase struct {
-	CaseID     int64            `json:"caseId"`
-	Name       string           `json:"name"`
-	ClientName string           `json:"clientName"`
-	Crews      []StopNoticeCrew `json:"crews"`
+	CaseID       int64            `json:"caseId"`
+	Name         string           `json:"name"`
+	ClientName   string           `json:"clientName"`
+	ClientSentAt *time.Time       `json:"clientSentAt"`
+	Crews        []StopNoticeCrew `json:"crews"`
+}
+
+type StopNoticeSentInput struct {
+	CaseID       int64 `json:"caseId"`
+	AssignmentID int64 `json:"assignmentId"`
 }
 
 type StopNotice struct {
@@ -153,6 +160,12 @@ func (s *Store) UpdateStopNotice(ctx context.Context, id int64, input StopNotice
 		return StopNotice{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM stop_notice_sends WHERE stop_notice_id = ?
+			   AND EXISTS (SELECT 1 FROM stop_notices WHERE id = ? AND (title <> ? OR starts_on <> ? OR ends_on <> ? OR message <> ?))`,
+			id, id, input.Title, input.StartsOn, input.EndsOn, input.Message); err != nil {
+			return fmt.Errorf("reset stop notice sends: %w", err)
+		}
 		result, err := tx.ExecContext(ctx,
 			`UPDATE stop_notices SET title = ?, starts_on = ?, ends_on = ?, message = ?, updated_at = ? WHERE id = ?`,
 			input.Title, input.StartsOn, input.EndsOn, input.Message, s.timestamp(), id)
@@ -195,7 +208,64 @@ func linkStopNoticeCases(ctx context.Context, tx *Tx, noticeID int64, caseIDs []
 			return fmt.Errorf("link stop notice case: %w", err)
 		}
 	}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM stop_notice_sends WHERE stop_notice_id = ? AND case_id NOT IN (SELECT case_id FROM stop_notice_cases WHERE stop_notice_id = ?)`,
+		noticeID, noticeID); err != nil {
+		return fmt.Errorf("drop sends of removed cases: %w", err)
+	}
 	return nil
+}
+
+func (s *Store) RecordStopNoticeSent(ctx context.Context, id int64, input StopNoticeSentInput) (StopNotice, error) {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		var linked bool
+		if err := tx.QueryRowContext(ctx,
+			`SELECT EXISTS (SELECT 1 FROM stop_notice_cases WHERE stop_notice_id = ? AND case_id = ?)`, id, input.CaseID).Scan(&linked); err != nil {
+			return fmt.Errorf("check stop notice case: %w", err)
+		}
+		if !linked {
+			return ErrNotFound
+		}
+		if input.AssignmentID != 0 {
+			var belongs bool
+			if err := tx.QueryRowContext(ctx,
+				`SELECT EXISTS (SELECT 1 FROM crew_assignments WHERE id = ? AND case_id = ?)`, input.AssignmentID, input.CaseID).Scan(&belongs); err != nil {
+				return fmt.Errorf("check stop notice crew: %w", err)
+			}
+			if !belongs {
+				return fmt.Errorf("%w: assignment %d is not on case %d", ErrInvalid, input.AssignmentID, input.CaseID)
+			}
+		}
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO stop_notice_sends (stop_notice_id, case_id, assignment_id, sent_at) VALUES (?, ?, ?, ?)
+			 ON CONFLICT (stop_notice_id, case_id, assignment_id) DO UPDATE SET sent_at = EXCLUDED.sent_at`,
+			id, input.CaseID, input.AssignmentID, s.timestamp())
+		if err != nil {
+			return fmt.Errorf("record stop notice send: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return StopNotice{}, err
+	}
+	return s.GetStopNotice(ctx, id)
+}
+
+type stopNoticeSendKey struct{ noticeID, caseID, assignmentID int64 }
+
+func (s *Store) stopNoticeSends(ctx context.Context) (map[stopNoticeSendKey]*time.Time, error) {
+	sends := map[stopNoticeSendKey]*time.Time{}
+	err := eachRow(ctx, s.db, "stop notice sends", `SELECT stop_notice_id, case_id, assignment_id, sent_at FROM stop_notice_sends`, nil,
+		func(row rowScanner) error {
+			var key stopNoticeSendKey
+			var sentAt string
+			if err := row.Scan(&key.noticeID, &key.caseID, &key.assignmentID, &sentAt); err != nil {
+				return err
+			}
+			sends[key] = parseTime(sql.NullString{String: sentAt, Valid: true})
+			return nil
+		})
+	return sends, err
 }
 
 func (s *Store) DeleteStopNotice(ctx context.Context, id int64) error {
@@ -245,9 +315,21 @@ func (s *Store) queryStopNotices(ctx context.Context, tail string, args ...any) 
 	if err != nil {
 		return nil, err
 	}
+	sends, err := s.stopNoticeSends(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for i := range notices {
-		if linked := cases[notices[i].ID]; linked != nil {
-			notices[i].Cases = linked
+		notice := &notices[i]
+		for _, linked := range cases[notice.ID] {
+			linked.ClientSentAt = sends[stopNoticeSendKey{notice.ID, linked.CaseID, 0}]
+			crews := make([]StopNoticeCrew, len(linked.Crews))
+			for j, crew := range linked.Crews {
+				crew.SentAt = sends[stopNoticeSendKey{notice.ID, linked.CaseID, crew.AssignmentID}]
+				crews[j] = crew
+			}
+			linked.Crews = crews
+			notice.Cases = append(notice.Cases, linked)
 		}
 	}
 	if err := s.withStopNoticeBilling(ctx, notices); err != nil {

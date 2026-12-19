@@ -204,3 +204,127 @@ func TestStopNoticeBannerShowsOnLinksOnlyWhileCurrentOrWithinTwoWeeks(t *testing
 		t.Fatalf("other case export = %v", otherExport["stopNotices"])
 	}
 }
+
+func stopNoticeSentSummary(tc *testClient, id int64) store.StopNoticeCase {
+	tc.t.Helper()
+	var listed []store.StopNotice
+	tc.do(http.MethodGet, "/api/stop-notices", nil, http.StatusOK, &listed)
+	for _, notice := range listed {
+		if notice.ID == id && len(notice.Cases) > 0 {
+			return notice.Cases[0]
+		}
+	}
+	tc.t.Fatalf("notice %d not listed with a case: %+v", id, listed)
+	return store.StopNoticeCase{}
+}
+
+func TestStopNoticeRecordsClientAndCrewSendsSeparately(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	other := tc.newCase("王宅")
+	assignment := tc.assign(caseID, store.CrewAssignmentInput{Trade: "木作", CrewName: "阿木", StartsOn: "2026-12-10", EndsOn: "2027-01-20"})
+	notice := tc.stopNotice(store.StopNoticeInput{StartsOn: "2027-02-05", EndsOn: "2027-02-14", Message: "暫停施工", CaseIDs: []int64{caseID}})
+	path := fmt.Sprintf("/api/stop-notices/%d/sent", notice.ID)
+
+	linked := stopNoticeSentSummary(tc, notice.ID)
+	if linked.ClientSentAt != nil || linked.Crews[0].SentAt != nil {
+		t.Fatalf("nothing is sent yet: %+v", linked)
+	}
+	tc.do(http.MethodPost, path, store.StopNoticeSentInput{CaseID: caseID}, http.StatusOK, nil)
+	linked = stopNoticeSentSummary(tc, notice.ID)
+	if linked.ClientSentAt == nil || linked.Crews[0].SentAt != nil {
+		t.Fatalf("only the client text is sent: %+v", linked)
+	}
+	tc.do(http.MethodPost, path, store.StopNoticeSentInput{CaseID: caseID}, http.StatusOK, nil)
+	tc.do(http.MethodPost, path, store.StopNoticeSentInput{CaseID: caseID, AssignmentID: assignment}, http.StatusOK, nil)
+	linked = stopNoticeSentSummary(tc, notice.ID)
+	if linked.ClientSentAt == nil || linked.Crews[0].SentAt == nil {
+		t.Fatalf("client and crew texts are both sent: %+v", linked)
+	}
+
+	tc.do(http.MethodPost, path, store.StopNoticeSentInput{CaseID: other}, http.StatusNotFound, nil)
+	tc.do(http.MethodPost, path, store.StopNoticeSentInput{CaseID: caseID, AssignmentID: 999999}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPost, "/api/stop-notices/999999/sent", store.StopNoticeSentInput{CaseID: caseID}, http.StatusNotFound, nil)
+	tc.anonymous().do(http.MethodPost, path, store.StopNoticeSentInput{CaseID: caseID}, http.StatusUnauthorized, nil)
+}
+
+func TestStopNoticeEditClearsSendsOnlyWhenWordingOrDatesChange(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	other := tc.newCase("王宅")
+	input := store.StopNoticeInput{StartsOn: "2027-02-05", EndsOn: "2027-02-14", Message: "暫停施工", CaseIDs: []int64{caseID, other}}
+	notice := tc.stopNotice(input)
+	path := fmt.Sprintf("/api/stop-notices/%d", notice.ID)
+	tc.do(http.MethodPost, path+"/sent", store.StopNoticeSentInput{CaseID: caseID}, http.StatusOK, nil)
+
+	tc.do(http.MethodPut, path, input, http.StatusOK, &notice)
+	if notice.Cases[0].ClientSentAt == nil && notice.Cases[1].ClientSentAt == nil {
+		t.Fatalf("saving without changes must keep the send marks: %+v", notice.Cases)
+	}
+
+	input.CaseIDs = []int64{other}
+	tc.do(http.MethodPut, path, input, http.StatusOK, nil)
+	input.CaseIDs = []int64{caseID, other}
+	tc.do(http.MethodPut, path, input, http.StatusOK, &notice)
+	for _, linked := range notice.Cases {
+		if linked.ClientSentAt != nil {
+			t.Fatalf("a case removed and re-added starts unsent: %+v", linked)
+		}
+	}
+
+	tc.do(http.MethodPost, path+"/sent", store.StopNoticeSentInput{CaseID: caseID}, http.StatusOK, nil)
+	input.EndsOn = "2027-02-16"
+	tc.do(http.MethodPut, path, input, http.StatusOK, &notice)
+	for _, linked := range notice.Cases {
+		if linked.ClientSentAt != nil {
+			t.Fatalf("changed dates make earlier sends stale: %+v", linked)
+		}
+	}
+}
+
+func TestStopNoticeListQueryCountIsFlat(t *testing.T) {
+	t.Parallel()
+	const budget = 6
+	tc, counter := newQueryCountingTestClient(t)
+	tc.login()
+	listQueries := func() int64 {
+		before := counter.count.Load()
+		tc.do(http.MethodGet, "/api/stop-notices", nil, http.StatusOK, nil)
+		return counter.count.Load() - before
+	}
+	first := tc.newCase("林宅")
+	tc.assign(first, store.CrewAssignmentInput{Trade: "木作", CrewName: "阿木", StartsOn: "2026-12-10", EndsOn: "2027-01-20"})
+	tc.stopNotice(store.StopNoticeInput{StartsOn: "2027-02-05", EndsOn: "2027-02-14", CaseIDs: []int64{first}})
+	few := listQueries()
+	for _, name := range []string{"王宅", "李宅", "陳宅"} {
+		caseID := tc.newCase(name)
+		tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿水", StartsOn: "2026-12-10", EndsOn: "2027-01-20"})
+		sent := tc.stopNotice(store.StopNoticeInput{StartsOn: "2027-02-05", EndsOn: "2027-02-14", CaseIDs: []int64{caseID}})
+		tc.do(http.MethodPost, fmt.Sprintf("/api/stop-notices/%d/sent", sent.ID), store.StopNoticeSentInput{CaseID: caseID}, http.StatusOK, nil)
+	}
+	many := listQueries()
+	if many > budget || many != few {
+		t.Fatalf("GET /api/stop-notices ran %d queries with one notice and %d with four, budget %d", few, many, budget)
+	}
+}
+
+func TestStopNoticeSendsDisappearWithTheirCase(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	keep := tc.newCase("王宅")
+	notice := tc.stopNotice(store.StopNoticeInput{StartsOn: "2027-02-05", EndsOn: "2027-02-14", CaseIDs: []int64{caseID, keep}})
+	tc.do(http.MethodPost, fmt.Sprintf("/api/stop-notices/%d/sent", notice.ID), store.StopNoticeSentInput{CaseID: caseID}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", caseID), nil, http.StatusOK, nil)
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusNoContent, nil)
+	var listed []store.StopNotice
+	tc.do(http.MethodGet, "/api/stop-notices", nil, http.StatusOK, &listed)
+	if len(listed) != 1 || len(listed[0].Cases) != 1 || listed[0].Cases[0].CaseID != keep {
+		t.Fatalf("notice after deleting a case = %+v", listed)
+	}
+}

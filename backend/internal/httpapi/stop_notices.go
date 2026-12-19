@@ -8,10 +8,11 @@ import (
 
 func (a *api) registerStopNotices(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/stop-notices":         a.listStopNotices,
-		"POST /api/stop-notices":        a.createStopNotice,
-		"PUT /api/stop-notices/{id}":    a.updateStopNotice,
-		"DELETE /api/stop-notices/{id}": a.deleteStopNotice,
+		"GET /api/stop-notices":            a.listStopNotices,
+		"POST /api/stop-notices":           a.createStopNotice,
+		"PUT /api/stop-notices/{id}":       a.updateStopNotice,
+		"DELETE /api/stop-notices/{id}":    a.deleteStopNotice,
+		"POST /api/stop-notices/{id}/sent": a.recordStopNoticeSent,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -55,4 +56,17 @@ func (a *api) deleteStopNotice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) recordStopNoticeSent(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.StopNoticeSentInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	notice, err := a.store.RecordStopNoticeSent(r.Context(), id, input)
+	respond(w, http.StatusOK, notice, err)
 }

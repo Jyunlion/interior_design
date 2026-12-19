@@ -956,4 +956,12 @@ CREATE TABLE IF NOT EXISTS stop_notice_cases (
     PRIMARY KEY (stop_notice_id, case_id)
 );
 CREATE INDEX IF NOT EXISTS stop_notice_cases_case ON stop_notice_cases (case_id);
+
+CREATE TABLE IF NOT EXISTS stop_notice_sends (
+    stop_notice_id BIGINT NOT NULL REFERENCES stop_notices(id) ON DELETE CASCADE,
+    case_id BIGINT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    assignment_id BIGINT NOT NULL DEFAULT 0,
+    sent_at TEXT NOT NULL,
+    PRIMARY KEY (stop_notice_id, case_id, assignment_id)
+);
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS warranty_checkin_sent_at TEXT;

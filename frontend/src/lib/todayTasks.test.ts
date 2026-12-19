@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Case, CaseSummary, Payable } from '../api/types.ts'
+import type { Case, CaseSummary, Payable, StopNotice } from '../api/types.ts'
 import { todayTasks } from './todayTasks.ts'
 
 function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case {
@@ -118,5 +118,33 @@ describe('todayTasks', () => {
       { key: 'feedback', label: '驗收滿 7 天還沒留回饋 1 案', detail: '林宅', to: '/cases/7?tab=punch#case-feedback' },
       { key: 'invoiceReady', label: '可以開發票了：3 筆收款已有業主發票資訊', detail: '林宅、陳宅', to: '/money#uninvoiced' },
     ])
+  })
+
+  describe('stop notices', () => {
+    const sentAt = '2026-12-19T01:00:00Z'
+    const notice = (overrides: Partial<StopNotice>): StopNotice => ({
+      id: 7, title: '春節停工公告', startsOn: '2027-01-05', endsOn: '2027-01-14', message: '', billing: [], createdAt: '', updatedAt: '',
+      cases: [
+        { caseId: 1, name: '林宅', clientName: '', clientSentAt: sentAt, crews: [{ assignmentId: 11, trade: '木作', crewName: '阿木', startsOn: '', endsOn: '', sentAt: null }] },
+        { caseId: 2, name: '陳宅', clientName: '', clientSentAt: null, crews: [] },
+        { caseId: 3, name: '王宅', clientName: '', clientSentAt: sentAt, crews: [] },
+      ],
+      ...overrides,
+    })
+
+    it('counts cases whose client or crew text is still unsent while the notice is within 14 days or running', () => {
+      const tasks = todayTasks([], [], '2026-12-22', [notice({})])
+      expect(tasks).toEqual([
+        { key: 'stopNotice-7', label: '春節停工公告：還有 2 案沒通知', detail: '1/5（二）～1/14（四）停工・林宅、陳宅', to: '/studio/stop-notices' },
+      ])
+      expect(todayTasks([], [], '2027-01-08', [notice({})])).toHaveLength(1)
+    })
+
+    it('stays quiet when the notice is far away, over, or fully sent', () => {
+      expect(todayTasks([], [], '2026-12-19', [notice({})])).toEqual([])
+      expect(todayTasks([], [], '2027-01-15', [notice({})])).toEqual([])
+      const sent = notice({ cases: [{ caseId: 3, name: '王宅', clientName: '', clientSentAt: sentAt, crews: [{ assignmentId: 12, trade: '水電', crewName: '', startsOn: '', endsOn: '', sentAt }] }] })
+      expect(todayTasks([], [], '2026-12-22', [sent])).toEqual([])
+    })
   })
 })

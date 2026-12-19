@@ -106,3 +106,7 @@ export function stopNoticeForwardText(notice: ShareStopNotice, caseName: string)
   const where = notice.caseNames?.length ? notice.caseNames.join('、') : caseName
   return withMessage(`${notice.title}：「${where}」${formatDayRange(notice.startsOn, notice.endsOn)}停工。`, notice.message)
 }
+
+export function unsentCases(notice: Pick<StopNotice, 'cases'>): StopNotice['cases'] {
+  return notice.cases.filter((linked) => !linked.clientSentAt || linked.crews.some((crew) => !crew.sentAt))
+}

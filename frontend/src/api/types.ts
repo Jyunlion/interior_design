@@ -2107,9 +2107,11 @@ export type StopNoticeInput = {
   caseIds: number[]
 }
 
-export type StopNoticeCrew = { assignmentId: number; trade: string; crewName: string; startsOn: string; endsOn: string }
+export type StopNoticeCrew = { assignmentId: number; trade: string; crewName: string; startsOn: string; endsOn: string; sentAt: string | null }
 
-export type StopNoticeCase = { caseId: number; name: string; clientName: string; crews: StopNoticeCrew[] }
+export type StopNoticeCase = { caseId: number; name: string; clientName: string; clientSentAt: string | null; crews: StopNoticeCrew[] }
+
+export type StopNoticeSentInput = { caseId: number; assignmentId: number }
 
 export type StopNoticeBilling = {
   milestoneId: number

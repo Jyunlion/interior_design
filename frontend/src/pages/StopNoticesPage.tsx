@@ -16,6 +16,7 @@ import {
   noticeStatus,
   parseStopNotice,
   stopNoticeDraft,
+  unsentCases,
   type StopNoticeDraft,
   type StopNoticeField,
 } from '../lib/stopNotices.ts'
@@ -23,7 +24,7 @@ import { useFieldError } from '../lib/useFieldError.ts'
 
 type Editing = { id: number | null; draft: StopNoticeDraft }
 
-type MessageTarget = { key: string; token: string; message: string; title: string }
+type MessageTarget = { key: string; token: string; message: string; title: string; assignmentId: number }
 
 function LinkMessageButton({ label, ariaLabel, open, onOpen }: { label: string; ariaLabel: string; open: () => Promise<MessageTarget>; onOpen: (target: MessageTarget) => void }) {
   const [busy, setBusy] = useState(false)
@@ -51,22 +52,52 @@ function LinkMessageButton({ label, ariaLabel, open, onOpen }: { label: string; 
   )
 }
 
-function NoticeCaseRow({ notice, linked, billing }: { notice: StopNotice; linked: StopNoticeCase; billing: StopNoticeBilling[] }) {
+function SentBadge({ label, sentAt }: { label: string; sentAt: string | null }) {
+  return <span className={`badge badge--${sentAt ? 'confirmed' : 'warning'}`}>{`${label}${sentAt ? '已傳' : '未傳'}`}</span>
+}
+
+function NoticeCaseRow({
+  notice,
+  linked,
+  billing,
+  onRecorded,
+}: {
+  notice: StopNotice
+  linked: StopNoticeCase
+  billing: StopNoticeBilling[]
+  onRecorded: (notice: StopNotice) => void
+}) {
   const [target, setTarget] = useState<MessageTarget | null>(null)
+  const [error, setError] = useState('')
+
+  async function handleShared(shared: MessageTarget) {
+    try {
+      onRecorded(await api.recordStopNoticeSent(notice.id, { caseId: linked.caseId, assignmentId: shared.assignmentId }))
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
 
   async function clientTarget(): Promise<MessageTarget> {
     const { token } = await api.progressLink(linked.caseId)
-    return { key: 'client', token, message: clientStopNoticeMessage(notice, linked, billing), title: `傳給${linked.clientName.trim() || '業主'}` }
+    return { key: 'client', token, message: clientStopNoticeMessage(notice, linked, billing), title: `傳給${linked.clientName.trim() || '業主'}`, assignmentId: 0 }
   }
 
   async function crewTarget(crew: StopNoticeCrew): Promise<MessageTarget> {
     const { token } = await api.crewAssignmentLink(crew.assignmentId)
-    return { key: `crew-${crew.assignmentId}`, token, message: crewStopNoticeMessage(notice, linked.name, crew), title: `傳給${crew.crewName || crew.trade}` }
+    return { key: `crew-${crew.assignmentId}`, token, message: crewStopNoticeMessage(notice, linked.name, crew), title: `傳給${crew.crewName || crew.trade}`, assignmentId: crew.assignmentId }
   }
 
   return (
     <li>
       <strong>{linked.name}</strong>
+      <p className="stop-notice__sent">
+        <SentBadge label="業主" sentAt={linked.clientSentAt} />
+        {linked.crews.map((crew) => (
+          <SentBadge key={crew.assignmentId} label={crew.crewName || crew.trade} sentAt={crew.sentAt} />
+        ))}
+      </p>
       <div className="button-row">
         <LinkMessageButton label="業主訊息" ariaLabel={`${linked.name}業主訊息`} open={clientTarget} onOpen={setTarget} />
         {linked.crews.map((crew) => (
@@ -80,16 +111,18 @@ function NoticeCaseRow({ notice, linked, billing }: { notice: StopNotice; linked
         ))}
       </div>
       {linked.crews.length === 0 && <p className="hint">這案沒有還沒做完的排程，不用通知師傅。</p>}
-      {target && <ShareActions key={target.key} token={target.token} message={target.message} title={target.title} previewLabel="預覽連結" />}
+      {target && <ShareActions key={target.key} token={target.token} message={target.message} title={target.title} previewLabel="預覽連結" onShared={() => handleShared(target)} />}
+      <ErrorText message={error} />
     </li>
   )
 }
 
-function NoticeCard({ notice, today, onEdit, onDeleted }: { notice: StopNotice; today: string; onEdit: () => void; onDeleted: () => void }) {
+function NoticeCard({ notice, today, onEdit, onDeleted, onRecorded }: { notice: StopNotice; today: string; onEdit: () => void; onDeleted: () => void; onRecorded: (notice: StopNotice) => void }) {
   const [sending, setSending] = useState(false)
   const [withBilling, setWithBilling] = useState(false)
   const [error, setError] = useState('')
   const status = noticeStatus(notice, today)
+  const unsent = unsentCases(notice).length
   const upcoming = notice.startsOn > today
   const billing = upcoming ? notice.billing : []
 
@@ -111,6 +144,7 @@ function NoticeCard({ notice, today, onEdit, onDeleted }: { notice: StopNotice; 
       <p>
         {formatDayRange(notice.startsOn, notice.endsOn)}・套用 {notice.cases.length} 案
       </p>
+      {unsent > 0 && <p className="hint">還有 {unsent} 案沒通知完。</p>}
       <p className="hint">{status.onLinks ? '業主進度連結與師傅連結正在顯示這則公告。' : status.text === '已結束' ? '已結束，連結不再顯示；停工日仍算在案件的不施工日。' : '開始前 14 天起才會出現在連結上。'}</p>
       {upcoming && <PreBreakBilling notice={{ cases: notice.cases, billing }} />}
       <div className="button-row">
@@ -137,6 +171,7 @@ function NoticeCard({ notice, today, onEdit, onDeleted }: { notice: StopNotice; 
                 notice={notice}
                 linked={linked}
                 billing={withBilling ? billing.filter((b) => b.caseId === linked.caseId) : []}
+                onRecorded={onRecorded}
               />
             ))}
           </ul>
@@ -260,6 +295,10 @@ function StopNoticesPage() {
     setStatus('')
   }
 
+  function replaceNotice(notice: StopNotice) {
+    setNotices((current) => (current ?? []).map((n) => (n.id === notice.id ? notice : n)))
+  }
+
   function saved(notice: StopNotice) {
     setNotices((current) => [notice, ...(current ?? []).filter((n) => n.id !== notice.id)].sort((a, b) => b.endsOn.localeCompare(a.endsOn)))
     setEditing(null)
@@ -286,6 +325,7 @@ function StopNoticesPage() {
               notice={notice}
               today={today}
               onEdit={() => setEditing({ id: notice.id, draft: stopNoticeDraft(notice) })}
+              onRecorded={replaceNotice}
               onDeleted={() => {
                 setNotices((current) => (current ?? []).filter((n) => n.id !== notice.id))
                 setStatus('已刪除，案件的不施工日已恢復。')
