@@ -148,3 +148,10 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [annual-summary](2026-12-19-annual-summary.md) | 年度收支總表（每月與各案金流，可列印與下載 CSV） | #304 |
 | [bulk-price-adjust](2026-12-19-bulk-price-adjust.md) | 依工種批次調價：項目庫預覽後一次套用、報價草稿調整可復原 | #305 |
 | [crew-day-rate-ack](2026-12-19-crew-day-rate-ack.md) | 點工單價也能「工錢我同意」，LINE 確認工錢與派工訊息寫每工單價 | #303 |
+| [stop-days-followup](2026-12-19-stop-days-followup.md) | 停工後續：依停工調整完工日、已計入／新增分界、停工與出工衝突提示、本週進度停工天數 | #306 |
+| [crew-labor-followup](2026-12-19-crew-labor-followup.md) | 點工後續：記工資帶金額、出工不早於進場日、記住師傅姓名 | #307 |
+| [usertest11-client-polish](2026-12-19-usertest11-client-polish.md) | 第 11 輪測試小修：圖面兩種連結命名與確認頁預覽、自備品逾期天數、進項發票格式 | #308 |
+| [progress-link-queries](2026-12-19-progress-link-queries.md) | 業主進度連結與業主待辦查詢減量（53→39、24→20） | #310 |
+| [client-feedback](2026-12-19-client-feedback.md) | 完工回饋與作品授權：業主驗收後評分、分開同意使用前後對照與引用文字，「業主回饋」列表 | #311 |
+| [payee-annual-payments](2026-12-19-payee-annual-payments.md) | 師傅與廠商年度付款彙總（扣繳憑單參考、CSV） | #312 |
+| [round8-layout-audit](2026-12-19-round8-layout-audit.md) | 第八輪新畫面版面稽核（觸控目標、字級、橫向溢出）與修正 | #313 |
