@@ -23,6 +23,7 @@ func signaturePNG(t *testing.T) (string, []byte) {
 }
 
 func TestClientSignsQuoteChangeOrderAndAcceptance(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	dataURL, raw := signaturePNG(t)

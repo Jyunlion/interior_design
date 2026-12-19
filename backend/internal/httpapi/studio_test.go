@@ -10,6 +10,7 @@ import (
 )
 
 func TestStudioProfileShowsOnShareLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -48,6 +49,7 @@ func TestStudioProfileShowsOnShareLinks(t *testing.T) {
 }
 
 func TestStudioProfileValidation(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.do(http.MethodPut, "/api/studio", store.Studio{Name: "x"}, http.StatusUnauthorized, nil)
 	tc.login()
@@ -63,6 +65,7 @@ func TestStudioProfileValidation(t *testing.T) {
 }
 
 func TestBankAccountOnlyOnPaymentLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)

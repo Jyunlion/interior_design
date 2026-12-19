@@ -28,6 +28,7 @@ func (tc *testClient) fullExport() fullExport {
 }
 
 func TestFullExportQueryCountDoesNotGrowWithCases(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	exportQueries := func() int64 {
@@ -50,6 +51,7 @@ func TestFullExportQueryCountDoesNotGrowWithCases(t *testing.T) {
 }
 
 func TestFullExportMatchesPerCaseExports(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	for range 2 {
@@ -74,7 +76,7 @@ func TestFullExportMatchesPerCaseExports(t *testing.T) {
 	}
 }
 
-func TestFullExportDoesNotWarnAboutOneQueryPerTable(t *testing.T) {
+func TestFullExportDoesNotWarnAboutOneQueryPerTable(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	tc := newTestClient(t)
 	tc.login()
 	tc.busyCase()

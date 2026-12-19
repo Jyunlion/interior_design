@@ -21,6 +21,7 @@ func (tc *testClient) setQuoteTotal(quoteID, total int64) {
 }
 
 func TestSplitBaseUsesLatestQuoteBeforeConfirmation(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("簽約前分期")
@@ -48,6 +49,7 @@ func TestSplitBaseUsesLatestQuoteBeforeConfirmation(t *testing.T) {
 }
 
 func TestPlannedMilestonesFollowQuoteTotalUntilBilled(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("報價改價")
@@ -78,6 +80,7 @@ func TestPlannedMilestonesFollowQuoteTotalUntilBilled(t *testing.T) {
 }
 
 func TestConfirmedQuoteEditsDoNotRescaleMilestones(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -107,6 +110,7 @@ func (tc *testClient) draftChangeOrder(caseID int64, title string, quantityMilli
 }
 
 func TestChangeOrderShowsWhichPeriodItLandsIn(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)

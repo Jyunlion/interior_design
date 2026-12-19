@@ -9,6 +9,7 @@ import (
 )
 
 func TestCopyQuoteFromPastCase(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var past store.CaseWithSummary

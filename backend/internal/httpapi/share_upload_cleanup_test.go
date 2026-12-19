@@ -61,6 +61,7 @@ func (env backupTestEnv) track(label, table string, id int64) trackedUpload {
 }
 
 func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
+	t.Parallel()
 	env := newBackupTestEnv(t)
 	env.login()
 	*env.clock = time.Date(2026, 12, 15, 2, 0, 0, 0, time.UTC)
@@ -126,6 +127,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 }
 
 func TestShareUploadCleanupKeepsRowWhenFileDeleteFails(t *testing.T) {
+	t.Parallel()
 	blobs := &stubbornBlobs{}
 	env := newBackupTestEnvWithPhotos(t, func(photos blob.Store) blob.Store {
 		blobs.Store = photos

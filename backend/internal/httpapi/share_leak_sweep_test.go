@@ -476,6 +476,7 @@ func (rule shareLeakRule) deniesKey(key string) bool {
 }
 
 func TestEveryShareLinkHidesDesignerOnlyData(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	seed := tc.seedLeakSweepCase()
@@ -528,6 +529,7 @@ func TestEveryShareLinkHidesDesignerOnlyData(t *testing.T) {
 }
 
 func TestShareLeakSweepCoversEveryShareKind(t *testing.T) {
+	t.Parallel()
 	declared := declaredShareKinds(t)
 	if len(declared) < 13 {
 		t.Fatalf("found only %d share kinds: %v", len(declared), declared)

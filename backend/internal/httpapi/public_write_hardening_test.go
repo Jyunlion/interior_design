@@ -48,6 +48,7 @@ func publicUploadPaths(tc *testClient) map[string]string {
 }
 
 func TestPublicUploadsRejectFilesThatAreNotTheDeclaredImage(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -60,6 +61,7 @@ func TestPublicUploadsRejectFilesThatAreNotTheDeclaredImage(t *testing.T) {
 }
 
 func TestPublicUploadsRejectFilesOverTheSizeCap(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -70,6 +72,7 @@ func TestPublicUploadsRejectFilesOverTheSizeCap(t *testing.T) {
 }
 
 func TestIntakePhotosAreServedAsInertImages(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("", "")
@@ -105,6 +108,7 @@ func TestIntakePhotosAreServedAsInertImages(t *testing.T) {
 }
 
 func TestIntakePhotoOfDisabledLinkIsGone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("", "")
@@ -119,6 +123,7 @@ func TestIntakePhotoOfDisabledLinkIsGone(t *testing.T) {
 }
 
 func TestThisWeeksDesignerEndpointsRequireLogin(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	routes := []struct{ method, path string }{
 		{http.MethodGet, "/api/client-intakes"},

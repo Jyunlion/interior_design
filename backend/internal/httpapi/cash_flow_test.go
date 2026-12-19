@@ -41,6 +41,7 @@ type cashFlowWeekWant struct {
 }
 
 func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 11, 30, 2, 0, 0, 0, time.UTC)
@@ -152,6 +153,7 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 }
 
 func TestCashFlowValidatesDays(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.cashFlow("", http.StatusUnauthorized)
 	tc.login()

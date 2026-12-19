@@ -34,6 +34,7 @@ func crewWithLeftovers(t *testing.T) (*testClient, *testClient, int64, string, [
 }
 
 func TestCrewReportsLeftoverItemsDoneWithPhotos(t *testing.T) {
+	t.Parallel()
 	tc, client, caseID, token, leftovers := crewWithLeftovers(t)
 	leftover := "/api/share/" + token + "/leftover-done"
 
@@ -88,6 +89,7 @@ func TestCrewReportsLeftoverItemsDoneWithPhotos(t *testing.T) {
 }
 
 func TestCrewLeftoverNeedsDoneReport(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")
@@ -96,6 +98,7 @@ func TestCrewLeftoverNeedsDoneReport(t *testing.T) {
 }
 
 func TestDesignerMarksLeftoverItemDone(t *testing.T) {
+	t.Parallel()
 	tc, client, caseID, token, leftovers := crewWithLeftovers(t)
 	var schedule []store.CrewAssignment
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", caseID), nil, http.StatusOK, &schedule)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestChangeOrderListMatchesDetail(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)

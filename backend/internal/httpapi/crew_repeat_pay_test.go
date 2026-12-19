@@ -11,6 +11,7 @@ import (
 )
 
 func TestCrewLastPayPrefersSameTradeThenSameCaseThenLatest(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/cases/1/crew-last-pay?crewName=阿明&trade=水電", nil, http.StatusUnauthorized, nil)
 	tc.login()
@@ -59,6 +60,7 @@ func TestCrewLastPayPrefersSameTradeThenSameCaseThenLatest(t *testing.T) {
 }
 
 func TestCrewLastPayMatchesContactAliases(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	home := tc.newCase("王宅")
@@ -77,6 +79,7 @@ func TestCrewLastPayMatchesContactAliases(t *testing.T) {
 }
 
 func TestDayRemindersIncludeCrewWorkWithoutMoney(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -118,6 +121,7 @@ func TestDayRemindersIncludeCrewWorkWithoutMoney(t *testing.T) {
 }
 
 func TestDayRemindersQueryCountDoesNotGrowWithCrews(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	addCrew := func(name string) {

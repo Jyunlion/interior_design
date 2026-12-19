@@ -11,6 +11,7 @@ import (
 )
 
 func TestWriteLimiterAllowsBurstThenRefills(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	limiter := newWriteLimiter(func() time.Time { return now })
 	rule := limitRule{burst: 3, every: 10 * time.Second}
@@ -37,6 +38,7 @@ func TestWriteLimiterAllowsBurstThenRefills(t *testing.T) {
 }
 
 func TestWriteLimiterDoesNotSpendWhenAnyKeyIsFull(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	limiter := newWriteLimiter(func() time.Time { return now })
 	tight := limitKey{name: "link:a", rule: limitRule{burst: 1, every: time.Minute}}
@@ -53,6 +55,7 @@ func TestWriteLimiterDoesNotSpendWhenAnyKeyIsFull(t *testing.T) {
 }
 
 func TestWriteLimiterSweepsIdleKeys(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	limiter := newWriteLimiter(func() time.Time { return now })
 	rule := limitRule{burst: 1, every: time.Second}
@@ -86,6 +89,7 @@ func (tc *testClient) postFrom(ip, path string, wantStatus int) http.Header {
 }
 
 func TestShareWritesAreLimitedPerLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -117,6 +121,7 @@ func TestShareWritesAreLimitedPerLink(t *testing.T) {
 }
 
 func TestShareWritesAreLimitedPerIP(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	for i := range shareWritesPerIP.burst {
 		tc.postFrom("203.0.113.7", fmt.Sprintf("/api/share/guess-%d/confirm", i), http.StatusNotFound)
@@ -127,6 +132,7 @@ func TestShareWritesAreLimitedPerIP(t *testing.T) {
 }
 
 func TestCrewCanUploadAFullSetOfPhotosInARow(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -148,6 +154,7 @@ func TestCrewCanUploadAFullSetOfPhotosInARow(t *testing.T) {
 }
 
 func TestClientPhotoUploadsAreCapped(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

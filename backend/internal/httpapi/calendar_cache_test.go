@@ -49,6 +49,7 @@ func newCalendarProbe(t *testing.T) (calendarProbe, string) {
 }
 
 func TestCalendarFeedCacheHitRunsNoQueries(t *testing.T) {
+	t.Parallel()
 	probe, token := newCalendarProbe(t)
 	first := probe.get(token, "")
 	if first.status != http.StatusOK || first.queries == 0 {
@@ -91,6 +92,7 @@ func TestCalendarFeedCacheHitRunsNoQueries(t *testing.T) {
 }
 
 func TestCalendarFeedCacheIsDroppedOnDesignerWrites(t *testing.T) {
+	t.Parallel()
 	probe, token := newCalendarProbe(t)
 	tc := probe.tc
 	caseID := tc.newCase("林宅")
@@ -115,6 +117,7 @@ func TestCalendarFeedCacheIsDroppedOnDesignerWrites(t *testing.T) {
 }
 
 func TestCalendarFeedCacheIsDroppedOnCrewLinkWrites(t *testing.T) {
+	t.Parallel()
 	probe, token := newCalendarProbe(t)
 	tc := probe.tc
 	caseID := tc.newCase("林宅")
@@ -135,6 +138,7 @@ func TestCalendarFeedCacheIsDroppedOnCrewLinkWrites(t *testing.T) {
 }
 
 func TestCalendarFeedRotateAndDisableInvalidateCachedToken(t *testing.T) {
+	t.Parallel()
 	probe, first := newCalendarProbe(t)
 	tc := probe.tc
 	probe.get(first, "")
@@ -159,6 +163,7 @@ func TestCalendarFeedRotateAndDisableInvalidateCachedToken(t *testing.T) {
 }
 
 func TestCalendarFeedCacheIgnoresBuildsThatRaceAWrite(t *testing.T) {
+	t.Parallel()
 	version := &dataVersion{}
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	cache := newCalendarFeedCache(version, func() time.Time { return now })
@@ -177,6 +182,7 @@ func TestCalendarFeedCacheIgnoresBuildsThatRaceAWrite(t *testing.T) {
 }
 
 func TestETagMatches(t *testing.T) {
+	t.Parallel()
 	cases := map[string]bool{`"a"`: true, `W/"a"`: true, `"b", "a"`: true, `*`: true, `"b"`: false, ``: false, `a`: false}
 	for header, want := range cases {
 		if got := etagMatches(header, `"a"`); got != want {

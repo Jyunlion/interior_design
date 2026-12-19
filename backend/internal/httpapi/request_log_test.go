@@ -42,6 +42,7 @@ func logLines(t *testing.T, out *bytes.Buffer) []map[string]any {
 }
 
 func TestRedactPath(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"/s/" + sampleToken:                       "/s/***",
 		"/api/share/" + sampleToken + "/photos/3": "/api/share/***/photos/3",
@@ -66,7 +67,7 @@ func serveLogged(handler http.HandlerFunc, now func() time.Time, path string) *h
 	return recorder
 }
 
-func TestRequestLogSkipsFastSuccessfulRequests(t *testing.T) {
+func TestRequestLogSkipsFastSuccessfulRequests(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	out := captureLogs(t)
 	serveLogged(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, nil) }, time.Now, "/api/cases")
 	serveLogged(func(w http.ResponseWriter, _ *http.Request) {
@@ -77,7 +78,7 @@ func TestRequestLogSkipsFastSuccessfulRequests(t *testing.T) {
 	}
 }
 
-func TestRequestLogRecordsServerErrorsWithoutSecrets(t *testing.T) {
+func TestRequestLogRecordsServerErrorsWithoutSecrets(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	out := captureLogs(t)
 	serveLogged(func(w http.ResponseWriter, _ *http.Request) {
 		writeStoreError(w, errors.New("database is down"))
@@ -99,7 +100,7 @@ func TestRequestLogRecordsServerErrorsWithoutSecrets(t *testing.T) {
 	}
 }
 
-func TestRequestLogWarnsOnSlowRequests(t *testing.T) {
+func TestRequestLogWarnsOnSlowRequests(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	out := captureLogs(t)
 	clock := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	now := func() time.Time { return clock }
@@ -117,7 +118,7 @@ func TestRequestLogWarnsOnSlowRequests(t *testing.T) {
 	}
 }
 
-func TestPanicRecoveryReturnsJSONAndLogsStack(t *testing.T) {
+func TestPanicRecoveryReturnsJSONAndLogsStack(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	out := captureLogs(t)
 	recorder := serveLogged(func(http.ResponseWriter, *http.Request) {
 		panic("nil map")
@@ -142,7 +143,7 @@ func TestPanicRecoveryReturnsJSONAndLogsStack(t *testing.T) {
 	}
 }
 
-func TestPanicAfterHeadersKeepsStatus(t *testing.T) {
+func TestPanicAfterHeadersKeepsStatus(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	captureLogs(t)
 	recorder := serveLogged(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
@@ -153,7 +154,7 @@ func TestPanicAfterHeadersKeepsStatus(t *testing.T) {
 	}
 }
 
-func TestRouterDoesNotLogHealthyRequests(t *testing.T) {
+func TestRouterDoesNotLogHealthyRequests(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	out := captureLogs(t)
 	handler := NewRouter(Config{})
 	recorder := httptest.NewRecorder()
@@ -163,7 +164,7 @@ func TestRouterDoesNotLogHealthyRequests(t *testing.T) {
 	}
 }
 
-func TestRequestLogWarnsOnManyQueries(t *testing.T) {
+func TestRequestLogWarnsOnManyQueries(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	dataStore := storetest.Open(t)
 	out := captureLogs(t)
 	mux := http.NewServeMux()

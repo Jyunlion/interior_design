@@ -27,6 +27,7 @@ func (tc *testClient) remindsDue(caseID int64) int {
 }
 
 func TestCaseSummaryCountsClientRemindersDue(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	start := time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC)
 	tc.atTaipeiDay(start, 0)

@@ -10,6 +10,7 @@ import (
 )
 
 func TestRecentClientActivity(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -47,6 +48,7 @@ func TestRecentClientActivity(t *testing.T) {
 }
 
 func TestClientActivityCarriesTheCaseClientName(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

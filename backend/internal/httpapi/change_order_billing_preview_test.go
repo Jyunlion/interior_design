@@ -17,6 +17,7 @@ func (tc *testClient) billingPreview(caseID int64, query url.Values) string {
 }
 
 func TestChangeOrderBillingPreviewFollowsDraftAmount(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -62,6 +63,7 @@ func TestChangeOrderBillingPreviewFollowsDraftAmount(t *testing.T) {
 }
 
 func TestChangeOrderBillingPreviewRejectsBadInput(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)

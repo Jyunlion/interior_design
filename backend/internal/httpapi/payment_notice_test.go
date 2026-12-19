@@ -10,6 +10,7 @@ import (
 )
 
 func TestRecentlyPaidExpensesForPaymentNotice(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 11, 2, 0, 0, 0, time.UTC)

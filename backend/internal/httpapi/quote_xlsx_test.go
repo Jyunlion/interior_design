@@ -85,6 +85,7 @@ func unzippedText(t *testing.T, body []byte) string {
 }
 
 func TestQuoteXLSXExportMatchesTotalsWithoutCosts(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "木子設計", "phone": "0912-345-678", "taxId": "24681357", "issuesInvoices": true}, http.StatusOK, nil)
@@ -141,6 +142,7 @@ func TestQuoteXLSXExportMatchesTotalsWithoutCosts(t *testing.T) {
 }
 
 func TestChangeOrderXLSXExport(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

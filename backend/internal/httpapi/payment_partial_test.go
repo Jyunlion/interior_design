@@ -52,6 +52,7 @@ func (tc *testClient) ledgerIncome(month string) [][]string {
 }
 
 func TestPartialPaymentKeepsShortfallReceivable(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -112,6 +113,7 @@ func TestPartialPaymentKeepsShortfallReceivable(t *testing.T) {
 }
 
 func TestPartialPaymentAcrossMonthsInReports(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 11, 20, 2, 0, 0, 0, time.UTC)
@@ -138,6 +140,7 @@ func TestPartialPaymentAcrossMonthsInReports(t *testing.T) {
 }
 
 func TestPartialPaymentOverdueRemainder(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -161,6 +164,7 @@ func TestPartialPaymentOverdueRemainder(t *testing.T) {
 }
 
 func TestWaiveShortfallClosesMilestone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -195,6 +199,7 @@ func TestWaiveShortfallClosesMilestone(t *testing.T) {
 }
 
 func TestOverpaymentClosesMilestone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(34920)
@@ -206,6 +211,7 @@ func TestOverpaymentClosesMilestone(t *testing.T) {
 }
 
 func TestClientSeesPartialPayment(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)

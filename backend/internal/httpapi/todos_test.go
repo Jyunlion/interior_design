@@ -12,6 +12,7 @@ import (
 )
 
 func TestCaseTodosAndDueList(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/todos/due", nil, http.StatusUnauthorized, nil)
 	tc.login()

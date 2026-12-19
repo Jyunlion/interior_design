@@ -10,6 +10,7 @@ import (
 )
 
 func TestCrewNameDismissalsPersistNormalizedNames(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var names []string

@@ -10,6 +10,7 @@ import (
 )
 
 func TestExpenseInvoiceNoMustBeAUniformInvoice(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")
@@ -40,6 +41,7 @@ func TestExpenseInvoiceNoMustBeAUniformInvoice(t *testing.T) {
 }
 
 func TestTaxPeriodReportListsInputInvoicesByExpenseDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	chen := tc.newCase("陳宅")

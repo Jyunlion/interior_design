@@ -28,6 +28,7 @@ func (tc *testClient) moneyCrewCase(crewName string) moneyCrewCase {
 }
 
 func TestMoneyAndCrewPagesQueryCountsDoNotGrowWithCases(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "工作室", "issuesInvoices": true}, http.StatusOK, nil)

@@ -44,6 +44,7 @@ func (tc *testClient) discountedCase() int64 {
 }
 
 func TestSettlementTotalsAndConfirmation(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.discountedCase()
