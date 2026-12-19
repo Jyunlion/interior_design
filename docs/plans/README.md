@@ -137,3 +137,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-statement-pay-date](2026-12-16-crew-statement-pay-date.md) | 對帳單寫預計匯款日 | #288 |
 | [business-tax](2026-12-16-business-tax.md) | 報價可加 5% 營業稅 | #293 |
 | [quote-diff-line-message](2026-12-16-quote-diff-line-message.md) | 報價 LINE 文字附和上一版的差額 | #291 |
+| [drawing-client-approval](2026-12-19-drawing-client-approval.md) | 業主用連結簽名確認某一版圖面 | #295 |
