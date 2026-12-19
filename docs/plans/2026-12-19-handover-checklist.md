@@ -55,3 +55,8 @@
 ## 後續（需求 #329）
 - 業主簽收交屋補進首頁「最近的回覆」：`store/activity.go` 新增 `handover_signed`（讀 `cases.handover_signed_*`），沿用 `case_accepted` 的做法，連到案件「驗收」分頁（`?tab=punch`），並帶業主姓名。
 - 測試：`handover_test.go` 簽收後確認 `/api/activity` 第一筆；`RecentActivity.test.tsx`。
+
+## 後續（需求 #333）
+- 業主點交連結一打開就能勾：原本勾選框要等伺服器回應才打勾，雲端冷啟動時一秒內看起來「沒反應」，且請求進行中其他項被停用。`HandoverView` 改為先在畫面打勾（樂觀更新），請求依序排隊送出，失敗時還原並顯示錯誤；請求未完成前不顯示簽名表單，避免簽收早於勾選存檔。
+- 簽收後在進度連結（`progress.handoverSignedAt`，進度連結頁首階段卡下方）與案件頁（`Case.handoverSignedAt`，案件頁首階段行下方）顯示「已簽收交屋（日期）」；資料來自既有 `cases` 欄位，併入 `caseColumns`，不增加查詢，進度連結查詢預算不變。
+- 測試：`HandoverView.test.tsx`（立即打勾、請求中可再勾、失敗還原）、`handover_test.go`（案件與進度連結的簽收時間）、`SharePageClientPolish.test.tsx`、`CaseDetailPage.test.tsx`。

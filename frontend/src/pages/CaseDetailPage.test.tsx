@@ -211,6 +211,25 @@ describe('CaseDetailPage', () => {
     expect(await screen.findByLabelText('工程階段')).toHaveTextContent('目前：水電進行中・下一步：泥作 12/19・約 35%')
   })
 
+  it('shows the signed handover with its date near the top of the case', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? { ...caseData, handoverSignedAt: '2026-12-19T02:00:00Z' } : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('已簽收交屋（2026/12/19）')).toBeInTheDocument()
+  })
+
   it('marks the site tab when crews are waiting on requested materials', async () => {
     const withRequests = { ...caseData, summary: { ...caseData.summary, openCrewRequests: 2 } }
     vi.stubGlobal(

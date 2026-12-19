@@ -41,6 +41,7 @@ type Case struct {
 	AcceptedAt       *time.Time           `json:"acceptedAt"`
 	AcceptedBy       string               `json:"acceptedBy"`
 	AcceptanceSigned bool                 `json:"acceptanceSigned"`
+	HandoverSignedAt *time.Time           `json:"handoverSignedAt"`
 	Warranty         *domain.Warranty     `json:"warranty"`
 	InvoiceInfo      *InvoiceInfo         `json:"invoiceInfo"`
 	WorkCalendar     *domain.WorkCalendar `json:"workCalendar,omitempty"`
@@ -177,17 +178,17 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, ` + invoiceInfoColumns + `, ` + workCalendarColumns
+var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, handover_signed_at, ` + invoiceInfoColumns + `, ` + workCalendarColumns
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
 	var needsPermit int
 	var createdAt, updatedAt string
-	var archivedAt, acceptedAt sql.NullString
+	var archivedAt, acceptedAt, handoverSignedAt sql.NullString
 	var invoice invoiceInfoScan
 	var calendar workCalendarScan
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
-		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.Budget, &c.AcceptanceSigned}
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.Budget, &c.AcceptanceSigned, &handoverSignedAt}
 	targets = append(targets, invoice.targets()...)
 	targets = append(targets, calendar.targets(&c)...)
 	err := row.Scan(append(targets, extra...)...)
@@ -201,6 +202,7 @@ func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	c.UpdatedAt = mustParseTime(updatedAt)
 	c.ArchivedAt = parseTime(archivedAt)
 	c.AcceptedAt = parseTime(acceptedAt)
+	c.HandoverSignedAt = parseTime(handoverSignedAt)
 	return c, nil
 }
 

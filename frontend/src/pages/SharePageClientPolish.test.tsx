@@ -113,6 +113,17 @@ describe('SharePage client polish', () => {
     expect(screen.getAllByText(/^停工：/)).toHaveLength(1)
   })
 
+  it('tells the client on the progress link that the handover is signed, with the date', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress: { ...progress, handoverSignedAt: '2026-12-19T02:00:00Z' } })
+    expect(await screen.findByText('已簽收交屋（2026/12/19）')).toBeInTheDocument()
+  })
+
+  it('shows no handover line on the progress link until the client signed', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress })
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByText(/已簽收交屋/)).not.toBeInTheDocument()
+  })
+
   it('keeps the address when the case name does not contain it', async () => {
     show({ kind: 'progress', case: { name: '林宅', address: '台中市西區民生路 10 號', clientName: '林小姐' }, progress })
     expect(await screen.findByText('台中市西區民生路 10 號')).toHaveClass('doc-header__address')

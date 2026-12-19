@@ -35,6 +35,7 @@ import { permitNotice } from '../lib/permit.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { warrantyVisitMessage } from '../lib/warranty.ts'
 import { planStatus } from '../lib/plannedDates.ts'
+import { handoverSignedLine } from '../lib/handover.ts'
 import { stageSummaryLine } from '../lib/progressStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
@@ -195,6 +196,7 @@ function CaseDetailPage() {
             {stageSummaryLine(caseData.stage)}
           </p>
         )}
+        {caseData.handoverSignedAt && <p className="case-head__stage">{handoverSignedLine(caseData.handoverSignedAt)}</p>}
         {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
         <CaseFinishChanges caseId={caseData.id} finishOn={caseData.finishOn} />
         <CaseStopDays caseId={caseData.id} finishOn={caseData.finishOn} calendar={caseData.workCalendar} />
