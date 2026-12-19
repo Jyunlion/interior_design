@@ -24,4 +24,21 @@ describe('StopNoticeBanners', () => {
     rerender(<StopNoticeBanners notices={[{ title: '停工公告', startsOn: '2099-02-05', endsOn: '2099-02-05', message: '', caseNames: ['林宅', '陳宅'] }]} />)
     expect(screen.getByText('影響案件：林宅、陳宅')).toBeInTheDocument()
   })
+
+  it('shows the resume day instead of the stop notice once the stop has ended', () => {
+    render(
+      <StopNoticeBanners
+        notices={[{ title: '春節停工公告', startsOn: '2099-02-05', endsOn: '2099-02-14', message: '有急事請 LINE', resumesOn: '2099-02-15', caseNames: ['林宅'] }]}
+      />,
+    )
+    expect(screen.getByText('年後復工：2/15（週日）起進場')).toBeInTheDocument()
+    expect(screen.getByText('案件：林宅')).toBeInTheDocument()
+    expect(screen.queryByText('有急事請 LINE')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '用 LINE 轉傳' })).not.toBeInTheDocument()
+  })
+
+  it('says only 復工 when the title is not a new-year notice', () => {
+    render(<StopNoticeBanners notices={[{ title: '颱風停工', startsOn: '2099-02-05', endsOn: '2099-02-06', message: '', resumesOn: '2099-02-07' }]} />)
+    expect(screen.getByText('復工：2/7（週六）起進場')).toBeInTheDocument()
+  })
 })

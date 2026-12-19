@@ -127,6 +127,10 @@ function resumeWord(notice: Pick<StopNotice, 'title'>): string {
   return /春節|過年|新年/.test(notice.title) ? '年後復工' : '復工'
 }
 
+export function resumeBannerText(notice: Pick<StopNotice, 'title'>, resumesOn: string): string {
+  return `${resumeWord(notice)}：${resumeDay(resumesOn)}起進場`
+}
+
 export function resumeCrewMessage(notice: Pick<StopNotice, 'title'>, entry: Pick<StopNoticeResumeCase, 'name' | 'address' | 'workHours'>, crew: Pick<StopNoticeResumeCrew, 'crewName' | 'entersOn'>): string {
   const lines = [`${crewGreeting(crew.crewName, '師傅您好')}，「${entry.name}」${resumeWord(notice)}：${resumeDay(crew.entersOn)}起進場。`]
   if (entry.address) {

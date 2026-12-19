@@ -385,7 +385,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		if err != nil {
 			return view, err
 		}
-		view.StopNotices, err = a.store.ShareStopNotices(ctx, c.ID)
+		view.StopNotices, err = a.store.CrewShareStopNotices(ctx, c.ID, caseWorkCalendar(c), view.Crew != nil && view.Crew.SundayWork)
 		return view, err
 	case store.ShareSettlement:
 		record, err := a.store.GetSettlement(ctx, link.TargetID)
