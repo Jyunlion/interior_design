@@ -11,6 +11,7 @@ import (
 )
 
 func TestReceivablesOverview(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -76,6 +77,7 @@ func TestReceivablesOverview(t *testing.T) {
 }
 
 func TestReceivablesRequiresLogin(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.do(http.MethodGet, "/api/receivables", nil, http.StatusUnauthorized, nil)
 }

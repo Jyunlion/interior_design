@@ -43,6 +43,7 @@ func (tc *testClient) ledgerRows(month string) [][]string {
 }
 
 func TestDepositRecordEditRefundAndDelete(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -116,6 +117,7 @@ func TestDepositRecordEditRefundAndDelete(t *testing.T) {
 }
 
 func TestDepositsShowInMoneyViewsButNotAsExpenses(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -174,6 +176,7 @@ func TestDepositsShowInMoneyViewsButNotAsExpenses(t *testing.T) {
 }
 
 func TestDepositsNeverReachShareLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -197,6 +200,7 @@ func TestDepositsNeverReachShareLinks(t *testing.T) {
 }
 
 func TestDeletingACaseRemovesItsDeposits(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -210,6 +214,7 @@ func TestDeletingACaseRemovesItsDeposits(t *testing.T) {
 }
 
 func TestAcceptedCaseCountsDepositsWithoutRefundDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")

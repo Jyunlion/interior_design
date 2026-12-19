@@ -22,6 +22,7 @@ func (tc *testClient) issueInvoices(on bool) {
 }
 
 func TestDesignerSetsAndClearsCaseInvoiceInfo(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")
@@ -69,6 +70,7 @@ func TestDesignerSetsAndClearsCaseInvoiceInfo(t *testing.T) {
 }
 
 func TestClientFillsInvoiceInfoOnPaymentLinkOnlyWhenStudioIssuesInvoices(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID, milestones := tc.requestedMilestoneFor("陳先生", 105000, 20000)
@@ -117,6 +119,7 @@ func TestClientFillsInvoiceInfoOnPaymentLinkOnlyWhenStudioIssuesInvoices(t *test
 }
 
 func TestUninvoicedPaymentsCarryTheCaseInvoiceInfo(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var created store.CaseWithSummary

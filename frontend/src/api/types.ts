@@ -31,6 +31,7 @@ export type CaseInput = {
   workOnHolidays: boolean
   extraOffDates: string[]
   workHours: string
+  budget?: number
 }
 
 export type OffDay = { date: string; reason: string }
@@ -108,6 +109,15 @@ export type Case = CaseInput & {
   stage?: ProgressStage | null
   invoiceInfo?: InvoiceInfo | null
   workCalendar?: WorkCalendar
+  budgetQuote?: BudgetQuote | null
+}
+
+export type BudgetQuote = {
+  quoteId: number
+  version: number
+  status: QuoteStatus
+  total: number
+  taxRate: number
 }
 
 export type CatalogInput = {

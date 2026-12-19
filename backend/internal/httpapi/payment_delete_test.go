@@ -20,6 +20,7 @@ func (tc *testClient) deletePaymentRecord(id int64, reason string, status int) s
 }
 
 func TestDeletingPaymentRecordReopensMilestoneAndKeepsAudit(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID, milestones := tc.requestedMilestoneFor("陳先生", 100000)
@@ -75,6 +76,7 @@ func TestDeletingPaymentRecordReopensMilestoneAndKeepsAudit(t *testing.T) {
 }
 
 func TestDeletingWaivedPaymentClearsWaiver(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	_, milestones := tc.requestedMilestoneFor("陳先生", 100000)
@@ -91,6 +93,7 @@ func TestDeletingWaivedPaymentClearsWaiver(t *testing.T) {
 }
 
 func TestDeletingPaymentFromTransferReportReopensReport(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	_, milestones := tc.requestedMilestoneFor("陳先生", 30000)
@@ -116,6 +119,7 @@ func TestDeletingPaymentFromTransferReportReopensReport(t *testing.T) {
 }
 
 func TestPaymentInConfirmedSettlementCannotBeDeleted(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID, record := tc.pendingSettlementCase()

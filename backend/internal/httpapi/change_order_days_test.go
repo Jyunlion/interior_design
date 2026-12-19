@@ -9,6 +9,7 @@ import (
 )
 
 func TestApprovedChangeOrderExtendsFinishDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -47,6 +48,7 @@ func TestApprovedChangeOrderExtendsFinishDate(t *testing.T) {
 }
 
 func TestChangeOrderDaysWithoutFinishDateChangeNothing(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

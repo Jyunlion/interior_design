@@ -10,6 +10,7 @@ import (
 )
 
 func TestSendRecordsDocumentDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -47,6 +48,7 @@ func TestSendRecordsDocumentDate(t *testing.T) {
 }
 
 func TestCaseSummaryCountsDaysAQuoteWaits(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -74,6 +76,7 @@ func TestCaseSummaryCountsDaysAQuoteWaits(t *testing.T) {
 }
 
 func TestCaseSummaryCountsDaysAChangeOrderWaits(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)

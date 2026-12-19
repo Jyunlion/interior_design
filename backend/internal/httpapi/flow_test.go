@@ -125,6 +125,7 @@ func item(trade, name, unit string, quantityMilli, unitPrice int64) map[string]a
 }
 
 func TestDesignerEndpointsRequireLogin(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.do(http.MethodGet, "/api/cases", nil, http.StatusUnauthorized, nil)
 	tc.do(http.MethodPost, "/api/auth/login", map[string]string{"password": "wrong"}, http.StatusUnauthorized, nil)
@@ -143,6 +144,7 @@ func TestDesignerEndpointsRequireLogin(t *testing.T) {
 }
 
 func TestLoginDisabledWithoutPassword(t *testing.T) {
+	t.Parallel()
 	dataStore := storetest.Open(t)
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":""}`))
@@ -153,6 +155,7 @@ func TestLoginDisabledWithoutPassword(t *testing.T) {
 }
 
 func TestQuoteLifecycle(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 
@@ -216,6 +219,7 @@ func TestQuoteLifecycle(t *testing.T) {
 }
 
 func TestChangeOrdersPaymentsAndProgress(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 
@@ -308,6 +312,7 @@ func TestChangeOrdersPaymentsAndProgress(t *testing.T) {
 }
 
 func TestChangeOrderWarningAboveTwentyPercent(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -332,6 +337,7 @@ func TestChangeOrderWarningAboveTwentyPercent(t *testing.T) {
 }
 
 func TestRejectsUnsupportedPhotoAndUnknownShare(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

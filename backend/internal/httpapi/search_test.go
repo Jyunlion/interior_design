@@ -29,6 +29,7 @@ func searchSummary(results store.SearchResults) string {
 }
 
 func TestSearchAcrossRecords(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/search?q=漏水", nil, http.StatusUnauthorized, nil)
 	tc.login()
@@ -107,6 +108,7 @@ func TestSearchAcrossRecords(t *testing.T) {
 }
 
 func TestSearchLimitsHitsPerKind(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("大量日誌")
@@ -143,6 +145,7 @@ func detailedItem(trade, name, brandModel, note string) map[string]any {
 }
 
 func TestSearchFindsQuoteItemsOfLatestAndConfirmedVersions(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")
@@ -176,6 +179,7 @@ func TestSearchFindsQuoteItemsOfLatestAndConfirmedVersions(t *testing.T) {
 }
 
 func TestSearchFindsSelectionsAndSynonyms(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林公館")
@@ -225,6 +229,7 @@ func TestSearchFindsSelectionsAndSynonyms(t *testing.T) {
 }
 
 func TestSearchFindsExpensesIncludingCrewAliasPayees(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	lin := tc.newCase("林公館")
@@ -259,6 +264,7 @@ func TestSearchFindsExpensesIncludingCrewAliasPayees(t *testing.T) {
 }
 
 func TestSearchMatchesCaseClientFieldsForEveryRecord(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	lin := tc.newCase("林公館")
@@ -288,6 +294,7 @@ func TestSearchMatchesCaseClientFieldsForEveryRecord(t *testing.T) {
 }
 
 func TestSearchFindsCrewRequestsAppointmentsDepositsAndMeasurements(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 13, 2, 0, 0, 0, time.UTC)

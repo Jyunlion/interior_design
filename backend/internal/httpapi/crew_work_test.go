@@ -41,6 +41,7 @@ func costedItem(trade, name, unit string, quantityMilli int64, brandModel, note 
 }
 
 func TestCrewLinkListsWorkItemsOfItsTradeWithoutMoney(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -112,6 +113,7 @@ func TestCrewLinkListsWorkItemsOfItsTradeWithoutMoney(t *testing.T) {
 }
 
 func TestCrewWorkMatchesTradeExactlyAfterTrim(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")

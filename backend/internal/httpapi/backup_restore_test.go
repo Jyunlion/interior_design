@@ -238,6 +238,7 @@ func seedEveryBackupTable(tc *testClient) {
 }
 
 func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
+	t.Parallel()
 	source := newLineTestClient(t, &fakeSummarizer{})
 	source.login()
 	seedEveryBackupTable(source)
@@ -352,6 +353,7 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 }
 
 func TestRestoreRejectsTablesAndColumnsThisVersionDoesNotKnow(t *testing.T) {
+	t.Parallel()
 	target := storetest.Open(t)
 	unknownTable := map[string]json.RawMessage{"future_table": json.RawMessage(`[]`)}
 	if _, err := target.RestoreTables(context.Background(), unknownTable, false); !errors.Is(err, store.ErrRestoreIncompatible) {

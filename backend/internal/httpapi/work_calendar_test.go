@@ -11,6 +11,7 @@ import (
 )
 
 func TestCaseWorkCalendarDefaultsAndValidation(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var created store.CaseWithSummary
@@ -43,6 +44,7 @@ func TestCaseWorkCalendarDefaultsAndValidation(t *testing.T) {
 }
 
 func TestApprovedChangeOrderExtendsFinishByWorkingDays(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -62,6 +64,7 @@ func TestApprovedChangeOrderExtendsFinishByWorkingDays(t *testing.T) {
 }
 
 func TestCrewLinkShowsWorkHoursAndCalendar(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

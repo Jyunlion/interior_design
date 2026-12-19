@@ -12,6 +12,7 @@ import (
 )
 
 func TestCaseSummaryCountsRecentLinkedSchedulesWithoutDoneReport(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()

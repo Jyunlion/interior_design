@@ -10,6 +10,7 @@ import (
 )
 
 func TestMarkSeveralExpensesPaid(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodPost, "/api/expenses/paid", store.MarkExpensesPaidInput{IDs: []int64{1}}, http.StatusUnauthorized, nil)
 	tc.login()
@@ -41,6 +42,7 @@ func TestMarkSeveralExpensesPaid(t *testing.T) {
 }
 
 func TestMarkExpensesPaidOnChosenDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 11, 2, 0, 0, 0, time.UTC)

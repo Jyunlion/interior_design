@@ -53,6 +53,7 @@ func (tc *testClient) progressView(caseID int64) shareView {
 }
 
 func TestDrawingApprovalSignLocksVersionAndShowsInTodos(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.anonymous().do(http.MethodPost, "/api/documents/1/approval", nil, http.StatusUnauthorized, nil)
@@ -115,6 +116,7 @@ func TestDrawingApprovalSignLocksVersionAndShowsInTodos(t *testing.T) {
 }
 
 func TestDrawingApprovalStaysOnOldVersionWhenNewOneIsUploaded(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("改圖案")
@@ -155,6 +157,7 @@ func TestDrawingApprovalStaysOnOldVersionWhenNewOneIsUploaded(t *testing.T) {
 }
 
 func TestDrawingApprovalReminderAfterThreeDays(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("提醒簽圖")

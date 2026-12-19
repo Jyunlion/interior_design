@@ -11,6 +11,7 @@ import (
 )
 
 func TestWarrantyStartsAtClientAcceptance(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -38,6 +39,7 @@ func TestWarrantyStartsAtClientAcceptance(t *testing.T) {
 }
 
 func TestWarrantyCanBeEnteredByHand(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

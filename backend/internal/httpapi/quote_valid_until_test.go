@@ -28,6 +28,7 @@ func (tc *testClient) caseProgressTodos(caseID int64) []clientTodo {
 }
 
 func TestQuoteValidUntilBlocksLateSigning(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID, quote := tc.sentQuote("有效期限")
@@ -102,6 +103,7 @@ func TestQuoteValidUntilBlocksLateSigning(t *testing.T) {
 }
 
 func TestQuoteWithoutValidUntilNeverExpires(t *testing.T) {
+	t.Parallel()
 	env := newBackupTestEnv(t)
 	env.login()
 	tc := env.testClient
@@ -122,6 +124,7 @@ func TestQuoteWithoutValidUntilNeverExpires(t *testing.T) {
 }
 
 func TestWithdrawnQuoteRestartsValidity(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	_, quote := tc.sentQuote("撤回重送")

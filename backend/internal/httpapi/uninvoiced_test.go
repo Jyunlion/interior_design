@@ -16,6 +16,7 @@ func (tc *testClient) uninvoiced(query string) []store.UninvoicedPayment {
 }
 
 func TestUninvoicedPaymentsListOldestFirstUntilNumberFilled(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	if got := tc.uninvoiced(""); len(got) != 0 {
@@ -71,6 +72,7 @@ func TestUninvoicedPaymentsListOldestFirstUntilNumberFilled(t *testing.T) {
 }
 
 func TestIssuesInvoicesSettingStaysWithDesigner(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var studio store.Studio

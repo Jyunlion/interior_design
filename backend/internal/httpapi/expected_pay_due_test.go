@@ -21,6 +21,7 @@ func (tc *testClient) duePayableNotes() []string {
 }
 
 func TestDuePayablesUseTaipeiDateAndClearWhenPaid(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 9, 16, 30, 0, 0, time.UTC)
@@ -53,6 +54,7 @@ func TestDuePayablesUseTaipeiDateAndClearWhenPaid(t *testing.T) {
 }
 
 func TestCrewContactBatchRecordSetsExpectedPayDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var ming store.CrewContact
@@ -81,6 +83,7 @@ func TestCrewContactBatchRecordSetsExpectedPayDate(t *testing.T) {
 }
 
 func TestUnpaidCrewClaimExpenseBecomesDueSevenTaipeiDaysAfterRecording(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 17, 0, 0, 0, time.UTC)
@@ -122,6 +125,7 @@ func TestUnpaidCrewClaimExpenseBecomesDueSevenTaipeiDaysAfterRecording(t *testin
 }
 
 func TestCrewStatementShowsDueDateForUnpaidClaimExpenses(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 17, 0, 0, 0, time.UTC)

@@ -37,6 +37,7 @@ func (tc *testClient) caseSummary(caseID int64) store.CaseSummary {
 }
 
 func TestRetentionMilestoneBecomesDueMonthsAfterAcceptance(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(1000000)
@@ -97,6 +98,7 @@ func TestRetentionMilestoneBecomesDueMonthsAfterAcceptance(t *testing.T) {
 }
 
 func TestRetentionValidation(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)

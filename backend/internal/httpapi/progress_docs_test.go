@@ -9,6 +9,7 @@ import (
 )
 
 func TestProgressLinkShowsConfirmedQuoteWithoutCosts(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	signature, _ := signaturePNG(t)
@@ -53,6 +54,7 @@ func TestProgressLinkShowsConfirmedQuoteWithoutCosts(t *testing.T) {
 }
 
 func TestProgressLinkServesChangeOrderPhotosAndSignatures(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	signature, _ := signaturePNG(t)

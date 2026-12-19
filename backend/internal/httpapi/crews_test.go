@@ -9,6 +9,7 @@ import (
 )
 
 func TestCrewDirectoryFromPastAssignments(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/crews", nil, http.StatusUnauthorized, nil)
 	tc.login()

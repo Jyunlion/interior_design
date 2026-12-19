@@ -117,7 +117,8 @@ func countTodos(todos []clientTodo) (total, overdue int) {
 
 type caseDetail struct {
 	store.CaseWithSummary
-	Stage *shareStage `json:"stage"`
+	Stage       *shareStage        `json:"stage"`
+	BudgetQuote *store.BudgetQuote `json:"budgetQuote,omitempty"`
 }
 
 func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
@@ -130,5 +131,12 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 		return caseDetail{}, err
 	}
 	stage, err := a.designerCaseStage(ctx, c.Case)
-	return caseDetail{CaseWithSummary: cases[0], Stage: stage}, err
+	if err != nil {
+		return caseDetail{}, err
+	}
+	detail := caseDetail{CaseWithSummary: cases[0], Stage: stage}
+	if c.Budget > 0 {
+		detail.BudgetQuote, err = a.store.LatestBudgetQuote(ctx, id)
+	}
+	return detail, err
 }

@@ -101,7 +101,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ## 測試
 
-- Go 單元測試放在同套件 `_test.go`；資料庫測試用真的 PostgreSQL（`TEST_DATABASE_URL`，`storetest`），沒設就略過。
+- Go 單元測試放在同套件 `_test.go`；資料庫測試用真的 PostgreSQL（`TEST_DATABASE_URL`，`storetest`），沒設就略過。`storetest` 每個測試建立獨立 schema，所以 `internal/httpapi` 的頂層測試一律 `t.Parallel()`（`paralleltest` lint 強制）；只有改動行程全域狀態（如 `slog.SetDefault` 的 `captureLogs`）的測試保持循序，並以 `//nolint:paralleltest` 註明原因。
 - 前端 Vitest 測試與元件、`lib` 放在一起；端對端測試在 `frontend/e2e/`。
 - 新的分享種類要加進分享頁資料外洩掃描測試。
 

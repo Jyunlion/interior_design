@@ -18,6 +18,7 @@ func (tc *testClient) remindQuote(id int64, wantStatus int) store.Quote {
 }
 
 func TestQuoteReminderIsRecordedForDesignerOnly(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.anonymous().do(http.MethodPost, "/api/quotes/1/reminded", nil, http.StatusUnauthorized, nil)
@@ -65,6 +66,7 @@ func TestQuoteReminderIsRecordedForDesignerOnly(t *testing.T) {
 }
 
 func TestClientIntakeReminderOnlyWhileUnfilled(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.anonymous().do(http.MethodPost, "/api/client-intakes/1/reminded", nil, http.StatusUnauthorized, nil)
@@ -104,6 +106,7 @@ func (tc *testClient) remindChangeOrder(id int64, wantStatus int) store.ChangeOr
 }
 
 func TestChangeOrderReminderIsCountedForDesignerOnly(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.anonymous().do(http.MethodPost, "/api/change-orders/1/reminded", nil, http.StatusUnauthorized, nil)

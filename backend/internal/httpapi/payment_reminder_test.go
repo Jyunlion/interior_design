@@ -30,6 +30,7 @@ func receivableOf(t *testing.T, overview store.ReceivablesOverview, milestoneID 
 }
 
 func TestOverdueReceivableShowsDaysOverdueAndRecordsReminders(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -99,6 +100,7 @@ func TestOverdueReceivableShowsDaysOverdueAndRecordsReminders(t *testing.T) {
 }
 
 func TestWithdrawingRequestClearsReminders(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -113,6 +115,7 @@ func TestWithdrawingRequestClearsReminders(t *testing.T) {
 }
 
 func TestOverdueWithPendingTransferReportIsNotCountedAsOverdue(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)

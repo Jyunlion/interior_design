@@ -35,6 +35,7 @@ func stageLine(stage *shareStage) string {
 }
 
 func TestProgressStageRules(t *testing.T) {
+	t.Parallel()
 	accepted := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
 	plan := []store.CrewAssignment{
 		stageAssignment("拆除", "2026-12-10", "2026-12-13", true),
@@ -70,6 +71,7 @@ func TestProgressStageRules(t *testing.T) {
 }
 
 func TestProgressLinkShowsStageWithoutCrewDetails(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 16, 17, 0, 0, 0, time.UTC)
@@ -122,6 +124,7 @@ func TestProgressLinkShowsStageWithoutCrewDetails(t *testing.T) {
 }
 
 func TestDesignerCaseShowsStageOnlyOnCasePage(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 16, 17, 0, 0, 0, time.UTC)

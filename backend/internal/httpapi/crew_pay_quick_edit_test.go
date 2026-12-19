@@ -9,6 +9,7 @@ import (
 )
 
 func TestSetCrewAgreedPayKeepsEverythingElse(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodPut, "/api/schedule/1/agreed-pay", map[string]any{"agreedPay": 1000}, http.StatusUnauthorized, nil)
 	tc.login()
@@ -48,6 +49,7 @@ func TestSetCrewAgreedPayKeepsEverythingElse(t *testing.T) {
 }
 
 func TestSetCrewAgreedPayReturnsActiveCrewLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -72,6 +74,7 @@ func TestSetCrewAgreedPayReturnsActiveCrewLink(t *testing.T) {
 }
 
 func TestUpdateCrewAssignmentReturnsActiveCrewLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -100,6 +103,7 @@ func TestUpdateCrewAssignmentReturnsActiveCrewLink(t *testing.T) {
 }
 
 func TestSetCrewAgreedPaySwitchesToDayRate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")

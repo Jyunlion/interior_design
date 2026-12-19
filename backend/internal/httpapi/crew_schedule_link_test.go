@@ -83,6 +83,7 @@ func seedCrewSchedule(tc *testClient) crewScheduleFixture {
 var crewScheduleSecrets = []string{"林小姐", "0922-333-444", "陳師傅", "0933-222-111", "0911-000-111", "0911000111", "先拉總開關", "77777", "王宅", "週日不接", "12345678", "工作室路", "998877665544", "台灣銀行", "caseId", "泥作"}
 
 func TestCrewScheduleLinkListsUpcomingVisitsAcrossCases(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodPost, "/api/crew-contacts/1/schedule-link", nil, http.StatusUnauthorized, nil)
 	tc.anonymous().do(http.MethodDelete, "/api/crew-contacts/1/schedule-link", nil, http.StatusUnauthorized, nil)
@@ -169,6 +170,7 @@ func TestCrewScheduleLinkListsUpcomingVisitsAcrossCases(t *testing.T) {
 }
 
 func TestCrewScheduleFeedIsCachedAndRevocable(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	fixture := seedCrewSchedule(tc)

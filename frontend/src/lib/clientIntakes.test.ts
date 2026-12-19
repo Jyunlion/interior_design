@@ -46,6 +46,7 @@ describe('clientIntakes', () => {
       clientPhone: '0912345678',
       address: '台北市大安區',
       areaPing: 32.5,
+      budget: 1500000,
     })
     expect(caseDraftFromIntake(intake).notes).toContain('新客需求調查\n預算')
   })

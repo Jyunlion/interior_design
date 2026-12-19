@@ -9,6 +9,7 @@ import (
 )
 
 func TestConstructionBillingWaitsForConfirmedQuote(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("簽約前請款")

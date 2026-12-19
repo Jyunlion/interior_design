@@ -25,6 +25,7 @@ type fullExport struct {
 }
 
 func TestExportCaseAsJSONDownload(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -62,6 +63,7 @@ func TestExportCaseAsJSONDownload(t *testing.T) {
 }
 
 func TestExportAllIncludesArchivedCasesStudioAndCatalog(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	active := tc.caseWithConfirmedQuote(100000)
@@ -104,6 +106,7 @@ func (h *writeHook) Write(p []byte) (int, error) {
 }
 
 func TestFullExportReadsOneSnapshot(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.busyCase()
@@ -133,6 +136,7 @@ func TestFullExportReadsOneSnapshot(t *testing.T) {
 }
 
 func TestReadSnapshotRejectsWrites(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	err := tc.store.ReadSnapshot(context.Background(), func(snapshot *store.Store) error {
 		if err := snapshot.RecordBackup(context.Background()); err == nil || !strings.Contains(err.Error(), "read-only") {

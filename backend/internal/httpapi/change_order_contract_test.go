@@ -9,6 +9,7 @@ import (
 )
 
 func TestChangeOrderLinkShowsContractBeside(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(1000000)
@@ -34,6 +35,7 @@ func TestChangeOrderLinkShowsContractBeside(t *testing.T) {
 }
 
 func TestChangeOrderLinkWithoutConfirmedQuoteHasNoContract(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

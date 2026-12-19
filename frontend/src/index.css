@@ -4269,3 +4269,66 @@ button.before-after-pick__slot {
   min-width: 44px;
   justify-content: center;
 }
+
+.budget-gap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border-left: 4px solid var(--ok);
+  border-radius: var(--radius-control);
+  font-size: 0.9375rem;
+}
+
+.budget-gap--slightlyOver {
+  border-left-color: var(--tape);
+  background: var(--tape-soft);
+}
+
+.budget-gap--over {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.budget-gap__line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+}
+
+.budget-gap__diff {
+  font-variant-numeric: tabular-nums;
+  color: var(--ok);
+}
+
+.budget-gap--slightlyOver .budget-gap__diff {
+  color: #8a5a00;
+}
+
+.budget-gap--over .budget-gap__diff {
+  color: var(--danger);
+}
+
+.budget-gap__trades ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.budget-gap__trades li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.budget-gap__link {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  font-weight: 700;
+}

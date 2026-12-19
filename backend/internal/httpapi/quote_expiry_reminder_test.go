@@ -12,6 +12,7 @@ import (
 )
 
 func TestStudioQuoteValidDaysSetting(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var studio store.Studio
@@ -38,6 +39,7 @@ func TestStudioQuoteValidDaysSetting(t *testing.T) {
 }
 
 func TestQuoteValidDaysDriveNewQuotesOnly(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	_, before := tc.sentQuote("設定前")
@@ -62,6 +64,7 @@ func TestQuoteValidDaysDriveNewQuotesOnly(t *testing.T) {
 }
 
 func TestWithQuoteValidDaysKeepsOtherTerms(t *testing.T) {
+	t.Parallel()
 	custom := "1. 報價有效期限 45 天。\n2. 訂金 30 天內付清。"
 	if got := domain.WithQuoteValidDays(custom, 20); got != "1. 報價有效期限 20 天。\n2. 訂金 30 天內付清。" {
 		t.Fatalf("rewritten terms = %q", got)
@@ -72,6 +75,7 @@ func TestWithQuoteValidDaysKeepsOtherTerms(t *testing.T) {
 }
 
 func TestCaseSummaryFlagsQuoteExpiringSoon(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID, quote := tc.sentQuote("快到期")
