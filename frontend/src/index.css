@@ -4312,7 +4312,7 @@ button.before-after-pick__slot {
 .budget-gap__line {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 6px;
+  gap: 2px 14px;
   margin: 0;
 }
 
@@ -4417,4 +4417,19 @@ button.before-after-pick__slot {
 .budget-after {
   margin: 0;
   font-weight: 700;
+}
+
+.not-found {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding-top: 48px;
+}
+
+.not-found h1 {
+  margin: 0;
+}
+
+.not-found p {
+  margin: 0;
 }
