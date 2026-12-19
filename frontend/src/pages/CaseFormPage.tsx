@@ -2,16 +2,19 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, caseExportUrl, casePhotosUrl, errorMessage, intakeApi } from '../api/client.ts'
 import { caseInput } from '../api/inputs.ts'
-import type { Case, CaseInput, PermitStage } from '../api/types.ts'
+import type { Case, CaseInput, InvoiceInfoInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
 import PeerShareCard from '../components/case/PeerShareCard.tsx'
 import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import InvoiceInfoFields from '../components/InvoiceInfoFields.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake } from '../lib/clientIntakes.ts'
+import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
 import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
 import { permitStages } from '../lib/permit.ts'
+import { useIssuesInvoices } from '../lib/receiptNo.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import { finishChangeSuggestion, stopAdjustment } from '../lib/stopDays.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
@@ -42,6 +45,8 @@ function CaseFormPage() {
   const [measuredTenths, setMeasuredTenths] = useState(0)
   const [months, setMonths] = useState('12')
   const [warrantyItems, setWarrantyItems] = useState<WarrantyItemDraft[]>([])
+  const [invoiceInfo, setInvoiceInfo] = useState<InvoiceInfoInput>(emptyInvoiceInfo)
+  const issuesInvoices = useIssuesInvoices()
   const [finishChangeReason, setFinishChangeReason] = useState('')
   const [stopSuggestion, setStopSuggestion] = useState('')
   const [adjustNotice, setAdjustNotice] = useState('')
@@ -92,6 +97,7 @@ function CaseFormPage() {
         setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
         setWarrantyItems(warrantyItemDrafts(items))
+        setInvoiceInfo(c.invoiceInfo ?? emptyInvoiceInfo)
       })
       .catch((failure) => setError(errorMessage(failure)))
     api
@@ -107,6 +113,8 @@ function CaseFormPage() {
   }, [adjustNotice])
 
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
+  const savedInvoiceInfo = existing?.invoiceInfo ?? emptyInvoiceInfo
+  const invoiceInfoChanged = issuesInvoices && !sameInvoiceInfo(invoiceInfo, savedInvoiceInfo)
 
   function set<K extends keyof CaseInput>(key: K, value: CaseInput[K]) {
     setForm((current) => ({ ...current, [key]: value }))
@@ -136,6 +144,11 @@ function CaseFormPage() {
       fields.fail('months', '保固月數請填 1 到 120 的整數')
       return
     }
+    const invoiceProblem = invoiceInfoChanged ? invoiceInfoError(invoiceInfo) : ''
+    if (invoiceProblem) {
+      setError(invoiceProblem)
+      return
+    }
     const parsedItems = parseWarrantyItems(warrantyItems)
     if ('error' in parsedItems) {
       setError(parsedItems.error)
@@ -154,6 +167,9 @@ function CaseFormPage() {
           : intakeId !== null
             ? await intakeApi.createCase(intakeId, input)
             : await api.createCase(input)
+      if (invoiceInfoChanged) {
+        await api.setCaseInvoiceInfo(saved.id, normalizeInvoiceInfo(invoiceInfo))
+      }
       navigate(`/cases/${saved.id}`, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
@@ -298,6 +314,24 @@ function CaseFormPage() {
           <span>備註</span>
           <textarea className="input" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
+        {issuesInvoices && (
+          <fieldset className="stack fieldset">
+            <legend>
+              發票資訊{' '}
+              {existing?.invoiceInfo?.source === 'client' && !invoiceInfoChanged && <span className="badge">業主填寫</span>}
+            </legend>
+            <InvoiceInfoFields
+              value={invoiceInfo}
+              types={['', 'personal', 'company']}
+              personPlaceholder={form.clientName ? `不填就用業主姓名（${form.clientName}）` : '不填就用業主姓名'}
+              onChange={(next) => {
+                setInvoiceInfo(next)
+                setError('')
+              }}
+            />
+            <p className="hint">收款後在收支頁「還沒開發票」一鍵複製開票資料；業主也能在請款連結自己填。</p>
+          </fieldset>
+        )}
         {existing && (
           <fieldset className="stack fieldset">
             <legend>保固</legend>

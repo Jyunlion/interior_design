@@ -10,7 +10,9 @@ import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '..
 import { agreedBreakdowns } from '../../lib/moneyLineState.ts'
 import { dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
-import { useReceiptNoInput } from '../../lib/receiptNo.ts'
+import { useIssuesInvoices, useReceiptNoInput } from '../../lib/receiptNo.ts'
+import { invoiceCopyText } from '../../lib/invoiceInfo.ts'
+import CopyInvoiceDetails from '../CopyInvoiceDetails.tsx'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -813,6 +815,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
   const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei())
   const receiptNo = useReceiptNoInput(milestone.receiptNo)
+  const issuesInvoices = useIssuesInvoices()
   const [method, setMethod] = useState<PaymentMethod>('transfer')
   const [accountLast5, setAccountLast5] = useState('')
   const [editingReceipt, setEditingReceipt] = useState(false)
@@ -987,6 +990,12 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                     {`・${paymentMethodText(payment) || '未記錄付款方式'}`}
                     {!payment.receiptNo && payment.invoiceNotNeeded && '・不用開發票'}
                   </span>
+                  {issuesInvoices && !payment.receiptNo && !payment.invoiceNotNeeded && (
+                    <CopyInvoiceDetails
+                      label={`複製 ${formatDate(payment.paidOn)} 這筆收款的開票資料`}
+                      text={invoiceCopyText({ info: caseData.invoiceInfo, clientName: caseData.clientName, kind: milestone.kind, name: milestone.name, amount: payment.amount })}
+                    />
+                  )}
                   {editingPaymentId === null && !paying && (
                     <button
                       type="button"

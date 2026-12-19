@@ -92,6 +92,8 @@ import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewCl
 import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
 import type { PunchDispatch, PunchFixInput } from './types.ts'
 import { createQuoteInput } from './inputs.ts'
+import { invoiceInfoInput } from './inputs.ts'
+import type { InvoiceInfoInput } from './types.ts'
 import type { CreateQuoteInput } from './types.ts'
 import type { CrewLeftoverInput, CrewUnfinishedResolveInput } from './types.ts'
 import type { CrewWork } from './types.ts'
@@ -287,6 +289,9 @@ export const api = {
   createCase: (input: CaseInput) => request<Case>('POST', '/cases', caseInput(input)),
   updateCase: (id: number, input: CaseInput, finishChangeReason = '') =>
     request<Case>('PUT', `/cases/${id}`, { ...caseInput(input), finishChangeReason }),
+  setCaseInvoiceInfo: (id: number, input: InvoiceInfoInput) => request<Case>('PUT', `/cases/${id}/invoice-info`, invoiceInfoInput(input)),
+  submitInvoiceInfo: (token: string, input: InvoiceInfoInput) =>
+    request<ShareView>('PUT', `/share/${encodeURIComponent(token)}/invoice-info`, invoiceInfoInput(input)),
   listFinishChanges: (caseId: number) => request<FinishChange[]>('GET', `/cases/${caseId}/finish-changes`),
   archiveCase: (id: number) => request<Case>('POST', `/cases/${id}/archive`),
   unarchiveCase: (id: number) => request<Case>('POST', `/cases/${id}/unarchive`),

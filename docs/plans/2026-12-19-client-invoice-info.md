@@ -13,13 +13,13 @@
   - 設計師在編輯案件頁編輯（只在工作室開票時出現），業主填寫的資料標「業主填寫」。
   - 業主請款連結（`payment` 類）在工作室開票時出現可收合的「發票資訊」表單：還沒填時展開、已填時收合並可修改。
   - 收支頁「還沒開發票」每筆與案件請款頁每筆未開發票的收款紀錄有「複製開票資料」。
-  - 案件 JSON 匯出與完整備份自動帶到（`cases` 新欄位）。
+  - 案件 JSON 匯出與完整備份自動帶到（`cases` 新欄位）；同業分享（peer）連結不帶發票資訊。
 - 不包含：電子發票 API 開立、email 寄送發票、結算單連結上的表單、捐贈碼、自然人憑證載具。
 
 ## 設計方向
-- 依 `docs/design.md` 使用體驗：沿用 `fieldset`、`field`、`checkbox` 類的單選、`details` 收合、`button--small` 的複製按鈕與複製後「已複製」狀態（同 `BankAccount`），不新增顏色。
-- 案件表單：「發票資訊」fieldset 放在備註之後；先選「不填／個人／公司」（三個 radio，44px 觸控），選公司才出現抬頭與統編、選個人才出現姓名與載具；統編輸入 `inputMode="numeric"`、`maxLength=8`。來源是業主時在 legend 旁顯示「業主填寫」徽章，設計師改過儲存後變成設計師。
-- 業主請款頁：在匯款資訊下面一個 `<details>`「發票資訊」，沒填過預設展開並提示「要開發票給誰？填一次，之後每期都用這份」；填過顯示摘要（例：公司・木與光股份有限公司・統編 22099131）並收合，展開可修改。送出後顯示「已收到發票資訊」。
+- 依 `docs/design.md` 使用體驗：沿用 `fieldset`、`field`、`segmented` 分段按鈕、`ShareFold` 收合、`button--small` 的複製按鈕與複製後「已複製」狀態（同 `BankAccount`），不新增顏色。
+- 案件表單：「發票資訊」fieldset 放在備註之後；先用分段按鈕（`segmented`，44px 觸控）選「不填／個人／公司」，業主端只有「個人／公司」，選公司才出現抬頭與統編、選個人才出現姓名與載具；統編輸入 `inputMode="numeric"`、`maxLength=8`。來源是業主時在 legend 旁顯示「業主填寫」徽章，設計師改過儲存後變成設計師。
+- 業主請款頁：在回報匯款下面一個 `ShareFold`「發票資訊」，沒填過預設展開並提示「要開發票給誰？填一次，之後每期都用這份」；填過顯示摘要（例：公司・木與光股份有限公司・統編 22099131）並收合，展開可修改。送出後顯示「已收到發票資訊」。
 - 複製按鈕：「還沒開發票」每列發票號碼欄下方、案件收款紀錄每列「修改」旁；案件沒填發票資訊時仍可複製（買受人寫業主姓名、標「（未填發票資訊）」）。複製失敗顯示「無法自動複製」提示。
 
 ## 文件整理
@@ -54,7 +54,7 @@
   - `PUT /api/share/{token}/invoice-info`（業主，`limitShareWrite`）只接受 `payment` 類連結且工作室開票，`buyerType` 必填，回傳分享頁內容。
   - `GET /api/share/{token}`（`payment` 類、工作室開票時）多 `invoiceInfo: { buyerType, buyerName, taxId, carrier } | null`、`invoiceInfoEnabled: true`。
   - `GET /api/uninvoiced-payments` 每筆多 `invoiceInfo`、`clientName`。
-- 前端：`lib/invoiceInfo.ts`（驗證、正規化、摘要、複製文字、拆稅）、`components/InvoiceInfoFields.tsx`（表單欄位，案件表單與業主頁共用）、`components/CopyInvoiceDetails.tsx`、`CaseFormPage`、`UninvoicedPayments`、`case/PaymentsTab`、業主請款頁；`inputs.ts` 新增 `invoiceInfoInput`，`frontend_contract_test.go` 加 `InvoiceInfoInput`。
+- 前端：`lib/invoiceInfo.ts`（驗證、正規化、摘要、複製文字、拆稅）、`components/InvoiceInfoFields.tsx`（表單欄位，案件表單與業主頁共用）、`components/CopyInvoiceDetails.tsx`、`components/share/ShareInvoiceInfo.tsx`、`CaseFormPage`、`UninvoicedPayments`、`case/PaymentsTab`、業主請款頁；`inputs.ts` 新增 `invoiceInfoInput`，`frontend_contract_test.go` 加 `InvoiceInfoInput`。
 
 ## 步驟
 1. [x] domain 檢查碼與載具驗證與測試 — `backend/internal/domain/invoice_info.go`

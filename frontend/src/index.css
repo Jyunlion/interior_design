@@ -4237,3 +4237,12 @@ button.before-after-pick__slot {
 .client-feedback .checkbox span {
   padding: 10px 0;
 }
+
+.invoice-copy {
+  white-space: pre-line;
+}
+
+.uninvoiced-buyer {
+  flex-wrap: wrap;
+  padding: 0 16px 12px;
+}

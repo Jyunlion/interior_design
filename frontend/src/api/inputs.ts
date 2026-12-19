@@ -105,3 +105,5 @@ import type { CatalogPriceAdjustInput } from './types.ts'
 export const catalogPriceAdjustInput = only<CatalogPriceAdjustInput>({ trades: true, mode: true, value: true, includeCost: true })
 import type { ClientFeedbackInput } from './types.ts'
 export const clientFeedbackInput = only<ClientFeedbackInput>({ rating: true, comment: true, displayName: true, consentPhotos: true, consentQuote: true })
+import type { InvoiceInfoInput } from './types.ts'
+export const invoiceInfoInput = only<InvoiceInfoInput>({ buyerType: true, buyerName: true, taxId: true, carrier: true })

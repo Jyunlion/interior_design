@@ -141,7 +141,7 @@ function SharePage() {
         {view.kind === 'change_order' && view.changeOrder && (
           <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} onUpdated={setView} />
         )}
-        {view.kind === 'payment' && view.payment && <PaymentView token={token} payment={view.payment} caseInfo={view.case} studio={view.studio} installments={view.installments} onUpdated={setView} />}
+        {view.kind === 'payment' && view.payment && <PaymentView token={token} payment={view.payment} caseInfo={view.case} studio={view.studio} installments={view.installments} invoice={{ enabled: view.invoiceInfoEnabled ?? false, info: view.invoiceInfo }} onUpdated={setView} />}
         {view.kind === 'progress' && view.progress && <ProgressView token={token} progress={view.progress} studio={view.studio} finishOn={view.case.finishOn} onUpdated={setView} />}
         {view.kind === 'acceptance' && view.acceptance && (
           <AcceptanceView token={token} acceptance={view.acceptance} onUpdated={setView} />
