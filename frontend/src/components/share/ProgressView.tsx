@@ -10,6 +10,7 @@ import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
 import ClientSuppliedItems from './ClientSuppliedItems.tsx'
 import BeforeAfterAlbum from './BeforeAfterAlbum.tsx'
+import ClientFeedbackCard from './ClientFeedbackCard.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
@@ -54,6 +55,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
         onUpdated={onUpdated}
       />
       <BeforeAfterAlbum token={token} pairs={progress.beforeAfter ?? []} />
+      <ClientFeedbackCard token={token} feedback={progress.feedback} onUpdated={onUpdated} />
       {progress.warranty && (
         <WarrantyCard
           warranty={progress.warranty}

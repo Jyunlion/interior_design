@@ -60,6 +60,7 @@ const (
 	canaryCrewCDayRate  leakCanary = "crew C day rate"
 	canaryCrewCLabor    leakCanary = "crew C labor day note"
 	canaryClientItem    leakCanary = "client supplied item spec note"
+	canaryFeedback      leakCanary = "client feedback comment"
 )
 
 var commonDeniedKeys = []string{
@@ -89,7 +90,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments"}},
-	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem}, tokenKinds: clientLinkKinds},
+	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback}, tokenKinds: clientLinkKinds},
 	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSelections:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareDocument:        {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
@@ -106,7 +107,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryUnitCost, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
 			canaryCrewARequest, canaryCrewBRequest, canaryCrewAClaim, canaryCrewBClaim, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote, canaryCrewAPay, canaryCrewBPay, canaryClientTodo, canaryClientReply,
-			canaryTodoAck,
+			canaryTodoAck, canaryFeedback,
 			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor,
 		},
 		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays"},
@@ -158,6 +159,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryTodoAck:     "TODOACKCANARY",
 			canaryCrewAPayAck: "PAYACKACANARY", canaryCrewBPayAck: "PAYACKBCANARY",
 			canaryCrewCDayRate: "99731", canaryCrewCLabor: "LABORNOTECANARY",
+			canaryFeedback: "FEEDBACKCANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -252,8 +254,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.tokens[linkC.Token] = store.ShareCrew
 	client.do(http.MethodPost, "/api/share/"+linkC.Token+"/labor-days", map[string]any{"name": "丙師傅", "workOn": "2026-12-01", "workers": 2, "note": value(canaryCrewCLabor)}, http.StatusOK, nil)
 
-	tc.punchItem(caseID, store.PunchItemInput{Location: "主臥", Description: "插座面板歪斜", Trade: "水電"})
-	tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "牆面補漆", Trade: "油漆"})
+	outlet := tc.punchItem(caseID, store.PunchItemInput{Location: "主臥", Description: "插座面板歪斜", Trade: "水電"})
+	paint := tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "牆面補漆", Trade: "油漆"})
 	dispatch := tc.dispatchPunch(caseID, "油漆")
 	if dispatch.Kind != store.SharePunch {
 		tc.t.Fatalf("punch dispatch without a crew link made %q", dispatch.Kind)
@@ -307,6 +309,12 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &settlement)
 	tc.remindSettlement(settlement.ID, http.StatusOK)
 	seed.link(store.ShareSettlement, settlement.ShareToken)
+	for _, punch := range []int64{outlet.ID, paint.ID} {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", punch), nil, http.StatusOK, nil)
+	}
+	client.do(http.MethodPost, "/api/share/"+seed.links[store.ShareAcceptance]+"/confirm", map[string]string{"name": "陳小姐", "signature": sigDataURL}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/feedback-reminded", caseID), nil, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+seed.links[store.ShareProgress]+"/feedback", store.ClientFeedbackInput{Rating: 5, Comment: value(canaryFeedback), DisplayName: "陳小姐", ConsentPhotos: true}, http.StatusOK, nil)
 
 	var revised store.Quote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &revised)

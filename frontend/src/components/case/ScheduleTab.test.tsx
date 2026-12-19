@@ -404,6 +404,9 @@ describe('ScheduleTab', () => {
     expect(screen.getByText('阿土回報')).toBeInTheDocument()
     expect(screen.getByText('設計師補登')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /補填工錢|填工錢/ })).not.toBeInTheDocument()
+    const payLink = new URL(screen.getByRole('link', { name: '記工資' }).getAttribute('href') ?? '', 'http://localhost')
+    expect(payLink.pathname).toBe('/cases/7')
+    expect(Object.fromEntries(payLink.searchParams)).toEqual({ tab: 'expenses', payee: '阿土', trade: '泥作', amount: '7500', note: '點工 5 工 × 每工 NT$ 2,500，已扣師傅請款 NT$ 5,000' })
 
     fireEvent.click(screen.getByRole('button', { name: '改 12/10 出工' }))
     fireEvent.change(screen.getByLabelText('出工人數'), { target: { value: '21' } })

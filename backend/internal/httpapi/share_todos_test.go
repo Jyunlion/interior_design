@@ -125,6 +125,10 @@ func TestProgressListsClientTodos(t *testing.T) {
 	client.do(http.MethodPost, "/api/share/"+note.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 	signature, _ := signaturePNG(t)
 	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "業主", "signature": signature}, http.StatusOK, nil)
+	if todos := tc.progressTodos(progress.Token); len(todos) != 1 || todos[0].Kind != todoFeedback || todos[0].Overdue {
+		t.Fatalf("after acceptance only the feedback request remains: %+v", todos)
+	}
+	client.do(http.MethodPost, "/api/share/"+progress.Token+"/feedback", store.ClientFeedbackInput{Rating: 5}, http.StatusOK, nil)
 	if todos := tc.progressTodos(progress.Token); len(todos) != 0 {
 		t.Fatalf("todos after everything is done: %+v", todos)
 	}

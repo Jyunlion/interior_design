@@ -29,13 +29,22 @@ test('day-labor crew reports two workers today and both sides see the same worke
 
   const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
 
-  await test.step('crew sees the day rate and reports 2 workers today', async () => {
+  await test.step('crew agrees to the day rate', async () => {
     await crewPage.goto(crewLink)
+    const rate = crewPage.getByRole('region', { name: '點工單價' })
+    await expect(rate).toContainText('點工 每工 NT$ 2,800')
+    await expect(rate.getByText('署名').locator('..')).toContainText(crewName)
+    await rate.getByRole('button', { name: '工錢我同意' }).click()
+    await expect(rate.getByText(new RegExp(`✓ ${crewName} \\d+/\\d+ 已同意這個工錢`))).toBeVisible()
+  })
+
+  await test.step('crew sees the day rate and reports 2 workers today without retyping the name', async () => {
     const labor = crewPage.getByRole('region', { name: '出工回報' })
     await expect(labor.getByText(/點工 每工 NT\$ 2,800/)).toBeVisible()
     await labor.getByRole('button', { name: '多一人' }).click()
     await expect(labor.getByText('2 人', { exact: true })).toBeVisible()
-    await labor.getByLabel('您的姓名').fill(crewName)
+    await expect(labor.getByLabel('您的姓名')).toHaveCount(0)
+    await expect(labor.getByText('署名').locator('..')).toContainText(crewName)
     await labor.getByRole('button', { name: '回報今天出工 2 人' }).click()
     await expect(labor.getByText(/共 2 工・應計 NT\$ 5,600/)).toBeVisible()
     await expect(labor.getByRole('list', { name: '已回報的出工' })).toContainText('2 人')
@@ -47,9 +56,17 @@ test('day-labor crew reports two workers today and both sides see the same worke
     await expect(claims.getByText(/已出工 2 工、應計 NT\$ 5,600、已請 NT\$ 0、還可請 NT\$ 5,600/)).toBeVisible()
   })
 
-  await test.step('designer schedule row shows the worker-days and amount payable', async () => {
+  await test.step('designer schedule row shows the acknowledged rate, worker-days and amount payable', async () => {
     await page.reload()
     await expect(assignment.getByText(/出工 1 天・共 2 工・應付 NT\$ 5,600/)).toBeVisible()
+    await expect(assignment.getByText(/師傅已同意/)).toBeVisible()
+  })
+
+  await test.step('designer records the crew pay with the unpaid labor amount filled in', async () => {
+    await assignment.getByRole('link', { name: '記工資' }).click()
+    await expect(page.getByLabel('付給誰')).toHaveValue(crewName)
+    await expect(page.getByLabel('金額（NT$）')).toHaveValue('5600')
+    await expect(page.getByLabel('備註（選填）')).toHaveValue('點工 2 工 × 每工 NT$ 2,800')
   })
 
   await crew.close()

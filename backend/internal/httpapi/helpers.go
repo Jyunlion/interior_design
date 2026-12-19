@@ -289,6 +289,7 @@ var messages = map[string]string{
 	"the designer has set this labor day":               "設計師已經改過這天的出工人數，有問題請直接 LINE 設計師",
 	"work date cannot be in the future":                 "出工日期不能是未來的日子",
 	"work date must be within the last 7 days":          "只能回報今天與前 7 天的出工",
+	"work date is before the start date":                "進場日之前不能回報出工，日期不對請 LINE 設計師",
 	"workers must be between 1 and 20":                  "出工人數請填 1 到 20 人",
 	"schedule is not paid by the day":                   "這個排程不是點工，不用回報出工",
 	"document version is already confirmed":             "這一版圖面已經確認過了",

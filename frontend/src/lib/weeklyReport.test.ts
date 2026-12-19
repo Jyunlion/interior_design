@@ -155,3 +155,9 @@ describe('weeklyReport with client items', () => {
     expect(report).toContain('\n\n完整進度與照片：https://example.com/s/abc\n\n有問題')
   })
 })
+
+describe('todoSection with the feedback request', () => {
+  it('lists the feedback request as a gentle line without a deadline', () => {
+    expect(todoSection([{ kind: 'feedback', title: '完工回饋', overdue: false }])).toEqual(['待您處理（1 項）：', '・完工回饋（有空時留下評分與幾句話）'])
+  })
+})

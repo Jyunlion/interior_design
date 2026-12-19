@@ -549,7 +549,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback'
 
 export type ClientTodo = {
   kind: ClientTodoKind
@@ -609,6 +609,7 @@ export type ShareView = {
     stage?: ProgressStage | null
     clientItems?: ShareClientItem[]
     beforeAfter?: ShareBeforeAfterPair[]
+    feedback?: ShareFeedback | null
   }
   acceptance?: {
     items: PunchItem[]
@@ -1994,3 +1995,16 @@ export type CatalogPriceAdjustResult = {
   changes: CatalogPriceChange[]
   clamped: number
 }
+
+export type ClientFeedbackInput = { rating: number; comment: string; displayName: string; consentPhotos: boolean; consentQuote: boolean }
+export type ClientFeedback = ClientFeedbackInput & { id: number; caseId: number; submittedAt: string; updatedAt: string }
+export type StudioFeedback = ClientFeedback & { caseName: string; caseArchived: boolean }
+export type CaseFeedback = {
+  feedback: ClientFeedback | null
+  accepted: boolean
+  progressToken: string
+  editableUntil: string | null
+  lastRemindedAt: string | null
+  remindCount: number
+}
+export type ShareFeedback = ClientFeedbackInput & { submitted: boolean; submittedAt: string | null; editableUntil: string | null; editable: boolean }

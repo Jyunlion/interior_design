@@ -126,8 +126,12 @@ func (s *Store) ReportCrewLaborDay(ctx context.Context, id int64, input CrewLabo
 	if input.WorkOn > today.Format(time.DateOnly) || input.WorkOn < earliest {
 		return CrewAssignment{}, fmt.Errorf("%w: work date must be within the last %d days", ErrInvalid, CrewLaborReportDays)
 	}
-	if _, err := s.dayRateAssignment(ctx, id); err != nil {
+	assignment, err := s.dayRateAssignment(ctx, id)
+	if err != nil {
 		return CrewAssignment{}, err
+	}
+	if input.WorkOn < assignment.StartsOn {
+		return CrewAssignment{}, fmt.Errorf("%w: work date is before the start date", ErrInvalid)
 	}
 	result, err := s.db.ExecContext(ctx,
 		`INSERT INTO crew_labor_days (crew_assignment_id, work_on, workers, note, reported_by, reported_at)
