@@ -33,6 +33,7 @@ import ErrorText from '../ErrorText.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
 import ShareActions from '../ShareActions.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
+import CaseDelayRisks from './CaseDelayRisks.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
@@ -125,6 +126,7 @@ function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
 
   return (
     <section className="stack">
+      <CaseDelayRisks caseData={caseData} />
       <ClientAppointments caseData={caseData} />
       <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />

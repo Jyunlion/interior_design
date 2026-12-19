@@ -181,3 +181,25 @@ describe('todayTasks', () => {
     })
   })
 })
+
+describe('todayTasks delay risk', () => {
+  const unreported = { kind: 'unreported' as const, assignmentId: 3, trade: '水電', endsOn: '2026-12-18' }
+  const finishSoon = { kind: 'finishSoon' as const, finishOn: '2026-12-28', workdaysLeft: 6, unfinished: 2 }
+
+  it('names a single case with its reason and opens the schedule tab', () => {
+    expect(todayTasks([makeCase(7, '林宅', { delayRisks: [finishSoon, unreported] }), makeCase(8, '陳宅', {})], [])).toEqual([
+      {
+        key: 'delayRisk',
+        label: '林宅可能延誤',
+        detail: '完工日 12/28（一） 剩 6 個工作天，還有 2 組工班沒完工（共 2 項）',
+        to: '/cases/7?tab=schedule#delay-risk',
+      },
+    ])
+  })
+
+  it('counts cases and filters the list when several are at risk', () => {
+    expect(todayTasks([makeCase(7, '林宅', { delayRisks: [unreported] }), makeCase(8, '陳宅', { delayRisks: [finishSoon] })], [])).toEqual([
+      { key: 'delayRisk', label: '可能延誤 2 案', detail: '林宅、陳宅', focus: 'delayRisk' },
+    ])
+  })
+})

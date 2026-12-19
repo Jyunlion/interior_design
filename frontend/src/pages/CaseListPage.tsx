@@ -58,6 +58,7 @@ function matchesFocus(c: Case, focus: TodayFocus | null): boolean {
 }
 
 const focusEmpty: Record<TodayFocus, string> = {
+  delayRisk: '目前沒有可能延誤的案件。',
   warrantyCheckin: '目前沒有保固快到期、還沒邀業主檢查的案件。',
   remind: '目前沒有該提醒業主的案件。',
   drawings: '目前沒有等業主確認超過 3 天的圖面。',
