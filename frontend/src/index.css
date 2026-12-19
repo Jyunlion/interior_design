@@ -4549,3 +4549,8 @@ html.share-large .share-page {
 .no-break {
   white-space: nowrap;
 }
+
+.bank-line__partial {
+  margin: 0;
+  font-weight: 600;
+}
