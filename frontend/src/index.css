@@ -4746,3 +4746,10 @@ html.share-large .share-page {
     break-after: avoid;
   }
 }
+
+.todos__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}

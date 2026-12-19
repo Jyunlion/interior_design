@@ -70,6 +70,10 @@ import type {
   Studio,
   CareGuide,
   CareGuideInput,
+  TodoBulkInput,
+  TodoBulkResult,
+  TodoTemplate,
+  TodoTemplateInput,
   WarrantyItem,
   WarrantyItemInput,
   CalendarFeed,
@@ -88,6 +92,7 @@ import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
 import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
+import { todoBulkInput, todoTemplateInput } from './inputs.ts'
 import { stopNoticeInput, stopNoticeSentInput } from './inputs.ts'
 import { bankStatementInput } from './inputs.ts'
 import type { BankStatementMatch } from './types.ts'
@@ -368,6 +373,9 @@ export const api = {
   listCareGuides: () => request<CareGuide[]>('GET', '/care-guides'),
   replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuide[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
   resetCareGuides: () => request<CareGuide[]>('DELETE', '/care-guides'),
+  listTodoTemplates: () => request<TodoTemplate[]>('GET', '/todo-templates'),
+  replaceTodoTemplates: (templates: TodoTemplateInput[]) => request<TodoTemplate[]>('PUT', '/todo-templates', { templates: templates.map(todoTemplateInput) }),
+  resetTodoTemplates: () => request<TodoTemplate[]>('DELETE', '/todo-templates'),
   listStopNotices: () => request<StopNotice[]>('GET', '/stop-notices'),
   createStopNotice: (input: StopNoticeInput) => request<StopNotice>('POST', '/stop-notices', stopNoticeInput(input)),
   updateStopNotice: (id: number, input: StopNoticeInput) => request<StopNotice>('PUT', `/stop-notices/${id}`, stopNoticeInput(input)),
@@ -536,6 +544,7 @@ export const api = {
   listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
   listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),
   createTodo: (caseId: number, input: TodoInput) => request<Todo>('POST', `/cases/${caseId}/todos`, todoInput(input)),
+  createTodos: (caseId: number, input: TodoBulkInput) => request<TodoBulkResult>('POST', `/cases/${caseId}/todos/bulk`, todoBulkInput(input)),
   updateTodo: (id: number, input: TodoInput) => request<Todo>('PUT', `/todos/${id}`, todoInput(input)),
   setTodoDone: (id: number, done: boolean) => request<Todo>('POST', `/todos/${id}/${done ? 'done' : 'reopen'}`),
   deleteTodo: (id: number) => request<void>('DELETE', `/todos/${id}`),

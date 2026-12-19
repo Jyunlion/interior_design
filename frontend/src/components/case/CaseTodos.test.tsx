@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -59,31 +60,46 @@ describe('CaseTodos', () => {
     expect(within(section).getByText('送圖面')).toBeTruthy()
   })
 
-  it('adds a standard checklist without duplicating existing todos', async () => {
-    const created: string[] = []
-    let todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }]
+  it('applies a template to the client and reports skipped items', async () => {
+    const base = { caseId: 3, caseName: '王宅', createdAt: '', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }
+    let todos: Todo[] = [{ ...base, id: 1, title: '安排搬家日期' }]
+    const bulkBodies: unknown[] = []
+    const changed = vi.fn()
     vi.stubGlobal(
       'fetch',
-      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
-        if (init?.method === 'POST') {
-          const body = JSON.parse(String(init.body))
-          created.push(body.title)
-          const todo = { ...todos[0], ...body, id: todos.length + 1 }
-          todos = [...todos, todo]
-          return Promise.resolve(jsonResponse(todo, 201))
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/todo-templates')) {
+          return Promise.resolve(jsonResponse([{ name: '交屋前', forClient: true, items: ['安排搬家日期', '準備窗簾量尺'] }]))
+        }
+        if (init?.method === 'POST' && url.endsWith('/todos/bulk')) {
+          bulkBodies.push(JSON.parse(String(init.body)))
+          const added = { ...base, id: 2, title: '準備窗簾量尺', forClient: true }
+          todos = [...todos, added]
+          return Promise.resolve(jsonResponse({ added: [added], skipped: 1 }, 201))
         }
         return Promise.resolve(jsonResponse(todos))
       }),
     )
-    render(<CaseTodos caseId={3} />)
+    render(
+      <MemoryRouter>
+        <CaseTodos caseId={3} onChanged={changed} />
+      </MemoryRouter>,
+    )
     const section = await screen.findByRole('region', { name: '待辦' })
-    await within(section).findByText('約業主驗收')
-    fireEvent.click(within(section).getByRole('button', { name: '＋ 新增待辦' }))
-    fireEvent.click(within(section).getByRole('button', { name: '＋ 完工前（5 項）' }))
-    await vi.waitFor(() => expect(created).toHaveLength(4))
-    expect(created).not.toContain('約業主驗收')
-    expect(await within(section).findByText('申請退還管委會裝修保證金')).toBeTruthy()
+    await within(section).findByText('安排搬家日期')
+    fireEvent.click(within(section).getByRole('button', { name: '套用範本' }))
+    const sheet = await screen.findByRole('dialog', { name: '套用範本' })
+    expect(await within(sheet).findByText('（已在待辦，會略過）')).toBeTruthy()
+    fireEvent.click(within(sheet).getByRole('button', { name: '加入 2 項' }))
+
+    expect(await within(section).findByText('已加入 1 項，1 項已有相同的未完成待辦，已略過')).toBeTruthy()
+    expect(bulkBodies).toEqual([{ titles: ['安排搬家日期', '準備窗簾量尺'], dueOn: '', forClient: true }])
+    expect(await within(section).findByText('準備窗簾量尺')).toBeTruthy()
+    expect(screen.queryByRole('dialog', { name: '套用範本' })).toBeNull()
+    expect(changed).toHaveBeenCalled()
   })
+
   it('offers adding todos only after the existing ones have loaded so a checklist never duplicates them', async () => {
     let answerList: (() => void) | undefined
     const todos: Todo[] = [{ id: 1, caseId: 3, caseName: '王宅', createdAt: '', title: '約業主驗收', dueOn: '', doneAt: null, forClient: false, clientDoneBy: '', clientReply: '', clientPhotoIds: [], designerAckAt: null, designerAckNote: '' }]

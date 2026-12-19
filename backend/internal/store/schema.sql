@@ -987,3 +987,9 @@ CREATE TABLE IF NOT EXISTS task_snoozes (
     created_at TEXT NOT NULL,
     PRIMARY KEY (task_key, fingerprint)
 );
+
+CREATE TABLE IF NOT EXISTS studio_todo_templates (
+    id BIGINT PRIMARY KEY CHECK (id = 1),
+    templates TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
