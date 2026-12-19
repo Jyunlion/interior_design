@@ -141,7 +141,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
                 <div className="photo-grid">
                   {log.photoIds.map((id) => (
                     <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${formatPlanDay(log.logDate)} 施工照片`} loading="lazy" />
+                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
                     </a>
                   ))}
                 </div>

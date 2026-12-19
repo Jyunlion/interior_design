@@ -123,7 +123,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
                 <Link
                   className="button button--quiet button--small"
                   to={`/cases/${caseData.id}/site-logs/${log.id}/edit`}
-                  aria-label={`編輯 ${formatPlanDay(log.logDate)} 日誌`}
+                  aria-label={`編輯 ${log.logDate} 日誌`}
                 >
                   編輯
                 </Link>
@@ -133,7 +133,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
                 <div className="photo-grid">
                   {log.photoIds.map((id) => (
                     <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(photoUrl(id))} alt={`${formatPlanDay(log.logDate)} 施工照片`} loading="lazy" />
+                      <img src={thumbUrl(photoUrl(id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
                     </a>
                   ))}
                 </div>
