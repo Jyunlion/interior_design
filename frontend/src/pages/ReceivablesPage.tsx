@@ -577,7 +577,7 @@ function ReceivablesPage() {
               <Link className="group__link" to="/money/reconcile">
                 <span className="group__main">
                   <span className="group__title">對帳</span>
-                  <span className="muted">貼上網銀入帳明細或選 CSV，依金額與末五碼對到待收款</span>
+                  <span className="muted">貼上網銀或信用卡明細，入帳依金額與末五碼對到待收款，支出找出還沒記的</span>
                 </span>
                 <span className="chevron" aria-hidden="true">
                   ›

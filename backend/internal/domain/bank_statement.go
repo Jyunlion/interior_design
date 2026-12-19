@@ -34,6 +34,7 @@ type statementHeader struct {
 	deposit    int
 	withdrawal int
 	balance    int
+	amount     int
 }
 
 var (
@@ -51,6 +52,7 @@ var (
 	depositHeaders    = []string{"存入", "收入", "存款", "轉入金額", "入帳金額", "貸方"}
 	withdrawalHeaders = []string{"支出", "提出", "提款", "支取", "借方", "轉出金額"}
 	balanceHeaders    = []string{"餘額", "結餘"}
+	amountHeaders     = []string{"金額"}
 	withdrawalWords   = []string{"提款", "轉出", "扣款", "跨提", "手續費", "繳費", "消費", "支出", "提領"}
 	depositWords      = []string{"存入", "轉入", "匯入", "入帳", "存款", "收入"}
 )
@@ -74,7 +76,7 @@ func ParseBankStatement(text string) BankStatement {
 		}
 		date, dateIndex, ok := findStatementDate(fields)
 		if !ok {
-			if found, isHeader := parseStatementHeader(fields); isHeader {
+			if found := parseStatementHeader(fields); found.deposit >= 0 {
 				header = &found
 			}
 			continue
@@ -187,8 +189,8 @@ func calendarDate(yearText, monthText, dayText string) (string, bool) {
 	return date.Format(time.DateOnly), true
 }
 
-func parseStatementHeader(fields []string) (statementHeader, bool) {
-	header := statementHeader{width: len(fields), deposit: -1, withdrawal: -1, balance: -1}
+func parseStatementHeader(fields []string) statementHeader {
+	header := statementHeader{width: len(fields), deposit: -1, withdrawal: -1, balance: -1, amount: -1}
 	for i, field := range fields {
 		switch {
 		case header.deposit < 0 && containsAny(field, depositHeaders):
@@ -197,9 +199,11 @@ func parseStatementHeader(fields []string) (statementHeader, bool) {
 			header.withdrawal = i
 		case header.balance < 0 && containsAny(field, balanceHeaders):
 			header.balance = i
+		case header.amount < 0 && containsAny(field, amountHeaders):
+			header.amount = i
 		}
 	}
-	return header, header.deposit >= 0
+	return header
 }
 
 func containsAny(text string, words []string) bool {

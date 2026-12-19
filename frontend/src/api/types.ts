@@ -2199,3 +2199,32 @@ export type BankMatchLine = {
 }
 
 export type BankStatementMatch = { lines: BankMatchLine[]; ignoredLines: number }
+
+export type ExpenseMatchStatus = 'recorded' | 'possible' | 'none'
+
+export type ExpenseMatchCandidate = {
+  id: number
+  caseId: number
+  caseName: string
+  payee: string
+  trade: string
+  amount: number
+  spentOn: string
+  paid: boolean
+  paidOn: string
+  expectedPayOn: string
+  dayGap: number
+}
+
+export type ExpenseMatchLine = {
+  line: number
+  date: string
+  amount: number
+  merchant: string
+  text: string
+  status: ExpenseMatchStatus
+  recorded: ExpenseMatchCandidate | null
+  possible: ExpenseMatchCandidate[]
+}
+
+export type ExpenseStatementMatch = { lines: ExpenseMatchLine[]; ignoredLines: number }
