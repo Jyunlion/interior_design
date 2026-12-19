@@ -51,3 +51,7 @@
 ## 風險
 - 與平行分支同時改 `schema.sql`、`inputs.ts`、`index.css`，只追加在檔尾。
 - `batchCaseShareTokens` 那句 SQL 變長，但仍是一次查詢。
+
+## 後續（需求 #329）
+- 業主簽收交屋補進首頁「最近的回覆」：`store/activity.go` 新增 `handover_signed`（讀 `cases.handover_signed_*`），沿用 `case_accepted` 的做法，連到案件「驗收」分頁（`?tab=punch`），並帶業主姓名。
+- 測試：`handover_test.go` 簽收後確認 `/api/activity` 第一筆；`RecentActivity.test.tsx`。

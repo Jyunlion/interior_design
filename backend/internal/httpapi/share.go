@@ -588,6 +588,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.UnpaidLaborAmount = 0
 	summary.UnpaidLaborScheduleID = 0
 	summary.CrewInsuranceDue = 0
+	summary.CrewInsuranceContactIDs = nil
 	return summary
 }
 

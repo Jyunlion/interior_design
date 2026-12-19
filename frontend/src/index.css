@@ -4360,3 +4360,22 @@ button.before-after-pick__slot {
 .crew-schedule__calendar p {
   margin: 0;
 }
+
+.budget-gap__link--button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.budget-gap__note {
+  margin: 0;
+}
+
+.budget-after {
+  margin: 0;
+  font-weight: 700;
+}

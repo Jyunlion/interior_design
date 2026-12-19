@@ -49,3 +49,13 @@
 
 ## 實作差異
 - `LatestBudgetQuote` 放在新檔 `store/quote_budget.go`；工種比例分母改為正值工種小計合計（見假設）。
+
+## 後續：預算差距計入變更單（需求 #330）
+
+- 目標：施工中也知道離業主預算還有多少。
+- 案件頁：有已確認報價時，`CaseBudget` 改用 `summary.contractTotal`（已確認報價＋已簽變更單，含稅，沿用 `completeSummary` 的算法，不另算）對照預算，標籤「合約（含已簽變更單）」；待簽（已送出未簽）變更單以灰字「另有 N 張待簽變更單 ±X」列出，金額用 `summary.pendingChangeTotal`；連結改「看變更單 ›」切到變更單分頁。還沒確認報價時維持對照最新一版報價。
+- 變更單頁：草稿（可編輯）時在項目下方顯示「簽了之後：超出預算 Y（N%）」／「仍在預算內，還剩 Y」／「剛好用完預算」，算法是合約總額＋這張草稿含稅總額；沒預算或沒合約不顯示。
+- API：`budgetQuote` 加 `pendingChangeCount`（狀態 `sent` 的變更單張數），在原本那個查詢裡用子查詢取得，查詢數不變；leak sweep 的 denied keys 加 `pendingChangeCount`。
+- 前端：`lib/budgetGap.ts` 加 `afterSignGap`、`afterSignText`、`pendingChangesText`；`QuoteBudget` 加 `note`；新元件 `components/CaseBudget.tsx`。
+- 假設：「待簽」只算已送出給業主的變更單（與 `pendingChangeTotal` 一致），草稿不算；變更單頁的「簽了之後」只加這張，不含其他待簽單。
+- 測試：store/API `pendingChangeCount`（含草稿不算）、`budgetGap` 新函式、案件頁合約狀態、變更單頁有／無預算。
