@@ -1061,6 +1061,7 @@ export type BillingReadyMilestone = {
   milestoneId: number
   caseId: number
   caseName: string
+  clientName: string
   name: string
   amount: number
   metOn: string

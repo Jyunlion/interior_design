@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, CrewContact, DepositDue, Payable, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, DepositDue, Payable, Receivable, ReceivablesOverview, StopNotice, Studio } from '../api/types.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
+import CombinedPaymentRequest from '../components/CombinedPaymentRequest.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -12,10 +13,14 @@ import PaidOnField from '../components/PaidOnField.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
+import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import UninvoicedPayments, { type UninvoicedCount } from '../components/UninvoicedPayments.tsx'
 import { caseMarginPath, caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
-import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
+import { billingByCase, overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
+import { formatDayRange } from '../lib/schedule.ts'
+import { noticeStatus, preBreakBillingTotal, preBreakReadyText, upcomingBillingNotices } from '../lib/stopNotices.ts'
+import { useStudioGate } from '../lib/useStudioGate.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 
@@ -194,33 +199,104 @@ function readyCondition(ready: BillingReadyMilestone): string {
   return ready.triggerKind === 'trade_done' ? `「${ready.trade ?? ''}」全部完工` : '業主已驗收'
 }
 
-function BillingReadySection({ ready }: { ready: BillingReadyMilestone[] }) {
+function BillingReadySection({ ready, onChanged }: { ready: BillingReadyMilestone[]; onChanged: () => void }) {
+  const [requestedIds, setRequestedIds] = useState<number[]>([])
+  const [openCases, setOpenCases] = useState<number[]>([])
+  const gate = useStudioGate('payment')
   const total = ready.reduce((sum, r) => sum + r.amount, 0)
+  const groups = billingByCase(ready)
   return (
     <section className="stack" aria-label="可以請款">
       <h2 className="section-title">
         可以請款 <span className="muted">請款條件已達成，共 {formatMoney(total)}</span>
       </h2>
-      <ul className="group">
-        {ready.map((r) => (
-          <li key={r.milestoneId}>
-            <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
-              <span className="group__main">
-                <span className="group__title">
-                  {r.caseName}・{r.name}
+      {groups.map((group) => {
+        const first = group.items[0]
+        const pending = group.items.filter((r) => !requestedIds.includes(r.milestoneId))
+        return (
+          <div key={group.caseId} className="stack">
+            <ul className="group">
+              {group.items.map((r) => (
+                <li key={r.milestoneId}>
+                  <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+                    <span className="group__main">
+                      <span className="group__title">
+                        {r.caseName}・{r.name}
+                      </span>
+                      <span className="muted">
+                        {requestedIds.includes(r.milestoneId) ? '已請款' : `${formatDate(r.metOn)} ${readyCondition(r)}，到帳務請款`}
+                      </span>
+                    </span>
+                    <Money amount={r.amount} />
+                    <span className="chevron" aria-hidden="true">
+                      ›
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {(pending.length >= 2 || openCases.includes(group.caseId)) && (
+              <CombinedPaymentRequest
+                caseName={first.caseName}
+                clientName={first.clientName}
+                items={pending.map((r) => ({ milestoneId: r.milestoneId, name: r.name, amount: r.amount }))}
+                gate={gate}
+                onRequested={(milestones) => {
+                  setRequestedIds((current) => [...current, ...milestones.map((m) => m.id)])
+                  setOpenCases((current) => [...current, group.caseId])
+                }}
+                onDone={() => {
+                  setOpenCases((current) => current.filter((caseId) => caseId !== group.caseId))
+                  onChanged()
+                }}
+              />
+            )}
+          </div>
+        )
+      })}
+      <StudioGateNotice gate={gate} />
+    </section>
+  )
+}
+
+function PreBreakBillingCard({ notice, today }: { notice: StopNotice; today: string }) {
+  const caseName = (caseId: number) => notice.cases.find((c) => c.caseId === caseId)?.name ?? ''
+  const readyNow = notice.billing.filter((b) => b.readyNow)
+  return (
+    <section className="card stack" aria-label="停工前可以請的款">
+      <h2 className="section-title">
+        停工前可以請的款{' '}
+        <span className="muted">
+          {notice.title} {formatDayRange(notice.startsOn, notice.endsOn)}，{noticeStatus(notice, today).text}
+        </span>
+      </h2>
+      {notice.billing.length === 0 ? (
+        <p className="hint">套用的案件停工前沒有可以請的款。</p>
+      ) : (
+        <>
+          <ul className="group">
+            {notice.billing.map((b) => (
+              <li key={b.milestoneId} className="group__item row">
+                <span className="group__main">
+                  <span className="group__title">
+                    {caseName(b.caseId)}・第 {b.ordinal} 期 {b.name}
+                  </span>
+                  <span className="muted">{preBreakReadyText(b)}</span>
                 </span>
-                <span className="muted">
-                  {formatDate(r.metOn)} {readyCondition(r)}，到帳務請款
-                </span>
-              </span>
-              <Money amount={r.amount} />
-              <span className="chevron" aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <Money amount={b.amount} />
+              </li>
+            ))}
+          </ul>
+          <p className="row">
+            <strong>停工前可請合計</strong>
+            <Money amount={preBreakBillingTotal(notice.billing)} />
+          </p>
+          {readyNow.length > 0 && <p className="muted">其中現在就可以請 {formatMoney(preBreakBillingTotal(readyNow))}</p>}
+        </>
+      )}
+      <Link className="button button--secondary" to="/studio/stop-notices">
+        到停工公告請款與通知
+      </Link>
     </section>
   )
 }
@@ -409,6 +485,7 @@ function ReceivablesPage() {
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
   const [studio, setStudio] = useState<Studio | null>(null)
+  const [stopNotices, setStopNotices] = useState<StopNotice[]>([])
   const [uninvoicedCount, setUninvoicedCount] = useState<UninvoicedCount>({ total: 0, ready: 0 })
   const uninvoicedFilled = useCallback(
     (hadInvoiceInfo: boolean) =>
@@ -428,6 +505,10 @@ function ReceivablesPage() {
       .listCases(false)
       .then(setCases)
       .catch(() => setCases([]))
+    api
+      .listStopNotices()
+      .then((list) => setStopNotices(Array.isArray(list) ? list : []))
+      .catch(() => setStopNotices([]))
     api
       .listCrewContacts()
       .then((list) => setContacts(Array.isArray(list) ? list : null))
@@ -518,7 +599,10 @@ function ReceivablesPage() {
             </li>
           </ul>
           {cases.length > 0 && <QuickExpense cases={cases} />}
-          {(overview.billingReady ?? []).length > 0 && <BillingReadySection ready={overview.billingReady ?? []} />}
+          {upcomingBillingNotices(stopNotices, today).map((notice) => (
+            <PreBreakBillingCard key={notice.id} notice={notice} today={today} />
+          ))}
+          {(overview.billingReady ?? []).length > 0 && <BillingReadySection ready={overview.billingReady ?? []} onChanged={load} />}
           {overview.retentionDue.length > 0 && (
             <section className="stack" aria-label="保留款可以請款了">
               <h2 className="section-title">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { batchReceiptMessage, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -291,5 +291,43 @@ describe('overdue payment nudges', () => {
       { ...overdue, milestoneId: 3, daysOverdue: 9 },
     ])
     expect(list.map((r) => r.milestoneId)).toEqual([3, 2])
+  })
+})
+
+describe('combinedPaymentMessage', () => {
+  it('lists each installment with its amount, due date and own link plus the total', () => {
+    const origin = window.location.origin
+    const message = combinedPaymentMessage({ name: '王宅', clientName: '王小姐' }, [
+      { name: '第 2 期', amount: 300000, dueOn: '2026-12-26', shareToken: 'two' },
+      { name: '木作完工', amount: 250000, dueOn: undefined, shareToken: 'three' },
+    ])
+    expect(message).toBe(
+      [
+        '王小姐您好，「王宅」以下 2 期一起請款，共 NT$ 550,000：',
+        '・第 2 期款 NT$ 300,000，請於 12/26（六）前付款，明細：',
+        `${origin}/s/two`,
+        '・木作完工款 NT$ 250,000，明細：',
+        `${origin}/s/three`,
+        '每期可分開付款，匯款後在該期連結按「我已匯款」就好，謝謝您！',
+      ].join('\n'),
+    )
+  })
+
+  it('adds up installments as integers', () => {
+    expect(combinedPaymentTotal([{ amount: 1 }, { amount: 299999 }])).toBe(300000)
+  })
+})
+
+describe('billingByCase', () => {
+  it('groups installments by case in first-seen order', () => {
+    const groups = billingByCase([
+      { caseId: 2, id: 'a' },
+      { caseId: 1, id: 'b' },
+      { caseId: 2, id: 'c' },
+    ])
+    expect(groups.map((g) => [g.caseId, g.items.map((i) => i.id).join('')])).toEqual([
+      [2, 'ac'],
+      [1, 'b'],
+    ])
   })
 })

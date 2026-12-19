@@ -13,6 +13,7 @@ import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
 import { useIssuesInvoices, useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { invoiceCopyText } from '../../lib/invoiceInfo.ts'
 import CopyInvoiceDetails from '../CopyInvoiceDetails.tsx'
+import CombinedPaymentRequest from '../CombinedPaymentRequest.tsx'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -68,6 +69,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const [requesting, setRequesting] = useState(false)
   const requestingRef = useRef(false)
   const [justBilledId, setJustBilledId] = useState<number | null>(null)
+  const [combinedOpen, setCombinedOpen] = useState(false)
   const findOpen = useLinkOpens(caseData.id)
   const studioGate = useStudioGate('payment')
   const guardedRequest = (id: number) => studioGate.guard(() => void requestPayment(id))
@@ -231,6 +233,19 @@ function PaymentsTab({ caseData, onChanged }: Props) {
             </Link>
           )}
         </div>
+      )}
+      {(combinedOpen || billingReady.length >= 2) && (
+        <CombinedPaymentRequest
+          caseName={caseData.name}
+          clientName={caseData.clientName}
+          items={billingReady.map((m) => ({ milestoneId: m.id, name: m.name, amount: m.amount }))}
+          gate={studioGate}
+          onRequested={() => {
+            setCombinedOpen(true)
+            refresh()
+          }}
+          onDone={() => setCombinedOpen(false)}
+        />
       )}
       {billingReady.map((milestone) => (
         <div key={milestone.id} className="notice notice--action" role="status">

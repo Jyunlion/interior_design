@@ -10,6 +10,7 @@ import {
   preBreakBillingTotal,
   preBreakReadyText,
   stopNoticeForwardText,
+  upcomingBillingNotices,
 } from './stopNotices.ts'
 
 const notice = { title: '春節停工公告', startsOn: '2027-02-05', endsOn: '2027-02-14', message: '有急事請 LINE 我' }
@@ -70,5 +71,18 @@ describe('stop notices', () => {
     expect(preBreakReadyText({ readyNow: true, readyOn: '2026-12-01', triggerKind: 'quote_confirmed' })).toBe('現在就可以請款')
     expect(preBreakReadyText({ readyNow: false, readyOn: '2027-01-10', triggerKind: 'trade_start', trade: '木作' })).toBe('預計 1/10「木作」進場後可請')
     expect(preBreakReadyText({ readyNow: false, readyOn: '2027-01-20', triggerKind: 'trade_done', trade: '油漆' })).toBe('預計 1/20「油漆」完工後可請')
+  })
+})
+
+describe('upcomingBillingNotices', () => {
+  it('keeps notices starting after today and within 30 days, soonest first', () => {
+    const notices = [
+      { id: 1, startsOn: '2027-01-20' },
+      { id: 2, startsOn: '2026-12-19' },
+      { id: 3, startsOn: '2027-01-18' },
+      { id: 4, startsOn: '2027-01-19' },
+      { id: 5, startsOn: '2026-12-20' },
+    ]
+    expect(upcomingBillingNotices(notices, '2026-12-19').map((n) => n.id)).toEqual([5, 3])
   })
 })

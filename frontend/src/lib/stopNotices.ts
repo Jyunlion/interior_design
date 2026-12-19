@@ -110,3 +110,11 @@ export function stopNoticeForwardText(notice: ShareStopNotice, caseName: string)
 export function unsentCases(notice: Pick<StopNotice, 'cases'>): StopNotice['cases'] {
   return notice.cases.filter((linked) => !linked.clientSentAt || linked.crews.some((crew) => !crew.sentAt))
 }
+
+export const preBreakReminderDays = 30
+
+export function upcomingBillingNotices<T extends Pick<StopNotice, 'startsOn'>>(notices: T[], today: string): T[] {
+  return notices
+    .filter((notice) => notice.startsOn > today && daysBetween(today, notice.startsOn) <= preBreakReminderDays)
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+}

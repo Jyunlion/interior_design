@@ -66,7 +66,7 @@
 - 技術：`StopNotice.billing[{milestoneId, caseId, name, ordinal, amount, readyNow, readyOn, triggerKind, trade}]`，依公告的案件順序與期數排序；「第 N 期」是工程款依排序的序號（與業主分期表相同）。`milestoneTriggerQuery` 多讀 `last_end` 與期數兩欄。列表只多一次查詢（有即將開始的公告才查），筆數不影響查詢數（`TestStopNoticeListQueryCountStaysFlat`，上限 6）。
 - 前端：`components/PreBreakBilling.tsx`；`lib/stopNotices.ts` 加 `preBreakBillingLine`、`preBreakBillingTotal`、`preBreakReadyText`，`clientStopNoticeMessage` 多一個選填的分期參數。
 - 驗證：`domain/billing_trigger_test.go`、`httpapi/stop_notice_billing_test.go`、`lib/stopNotices.test.ts`、`StopNoticesPage.test.tsx`。
-- 不包含：首頁或收支頁的停工前提醒、一次請多期。
+- 不包含：首頁停工前提醒。收支頁提醒與一次請多期由 #343 補上（[combined-payment-request](2026-12-19-combined-payment-request.md)）。
 ## 後續：首頁提醒與已傳／未傳（#338）
 
 - 日期：2026-12-19
