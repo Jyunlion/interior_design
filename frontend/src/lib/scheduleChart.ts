@@ -39,3 +39,10 @@ export function scheduleChart(items: ScheduleItem[], today: string): ScheduleCha
   const inRange = today >= from && today <= to
   return { from, to, rows, today: inRange ? percent((daysBetween(from, today) + 0.5) / span) : null }
 }
+
+export function scheduleBeyondFinish(items: ScheduleItem[], finishOn: string | undefined, today: string): string {
+  if (!finishOn) {
+    return ''
+  }
+  return items.reduce((latest, item) => (item.endsOn >= today && item.endsOn > finishOn && item.endsOn > latest ? item.endsOn : latest), '')
+}

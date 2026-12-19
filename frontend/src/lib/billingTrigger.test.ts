@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { billingReadyLabel, billingReadyMilestones, triggerSettingLabel } from './billingTrigger.ts'
+import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, triggerSettingLabel } from './billingTrigger.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -39,5 +39,20 @@ describe('billing trigger labels', () => {
 
   it('describes acceptance before it happens', () => {
     expect(triggerSettingLabel({ kind: 'accepted', ready: false })).toBe('請款時機：驗收完成')
+  })
+})
+
+describe('combinedBillingWaitText', () => {
+  const waiting = (id: number, ready: boolean): PaymentMilestone => ({ ...milestone, id, trigger: { kind: 'trade_done', trade: '木作', ready } })
+
+  it('explains why 一起請款 is missing while fewer than two installments are billable', () => {
+    expect(combinedBillingWaitText([waiting(1, false), waiting(2, false)])).toBe('一起請款：要等 2 期都到請款時機（木作完工）才會出現')
+    expect(combinedBillingWaitText([waiting(1, true), waiting(2, false)])).toBe('一起請款：要等 2 期都到請款時機（木作完工）才會出現')
+  })
+
+  it('stays hidden when two are billable, when only one has a trigger, or when others are already requested', () => {
+    expect(combinedBillingWaitText([waiting(1, true), waiting(2, true)])).toBe('')
+    expect(combinedBillingWaitText([waiting(1, false), milestone])).toBe('')
+    expect(combinedBillingWaitText([waiting(1, false), { ...waiting(2, false), status: 'requested' }])).toBe('')
   })
 })
