@@ -119,6 +119,7 @@ export type BudgetQuote = {
   status: QuoteStatus
   total: number
   taxRate: number
+  pendingChangeCount?: number
 }
 
 export type CatalogInput = {

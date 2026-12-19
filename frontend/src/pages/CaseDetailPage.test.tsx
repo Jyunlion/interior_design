@@ -74,6 +74,41 @@ describe('CaseDetailPage', () => {
     expect(within(line).getByRole('link', { name: /看這版報價/ })).toHaveAttribute('href', '/quotes/8?case=1')
   })
 
+  it('compares the budget with the contract including signed change orders once a quote is confirmed', async () => {
+    const contracted = {
+      ...caseData,
+      budget: 1_000_000,
+      budgetQuote: { quoteId: 8, version: 2, status: 'confirmed', total: 900_000, taxRate: 0, pendingChangeCount: 2 },
+      summary: { ...caseData.summary, confirmedQuoteTotal: 900_000, approvedChangeTotal: 80_000, contractTotal: 980_000, pendingChangeTotal: 31_500 },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? contracted : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    HTMLElement.prototype.scrollIntoView = vi.fn()
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const line = await screen.findByRole('region', { name: /業主預算比較/ })
+    await settleEffects()
+    expect(line).toHaveAttribute('data-state', 'within')
+    expect(line).toHaveTextContent('合約（含已簽變更單） NT$ 980,000')
+    expect(line).toHaveTextContent('差額 −NT$ 20,000（在預算內）')
+    expect(line).toHaveTextContent('另有 2 張待簽變更單 +NT$ 31,500')
+    expect(within(line).queryByRole('link', { name: /看這版報價/ })).not.toBeInTheDocument()
+    fireEvent.click(within(line).getByRole('button', { name: /看變更單/ }))
+    await settleEffects()
+    expect(screen.getByRole('tab', { name: /變更單/, selected: true })).toBeInTheDocument()
+  })
+
   it('shows no budget line when the case has no budget comparison', async () => {
     vi.stubGlobal(
       'fetch',

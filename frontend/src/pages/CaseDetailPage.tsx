@@ -20,6 +20,7 @@ import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import CaseBudget from '../components/CaseBudget.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
 import CaseStopDays from '../components/case/CaseStopDays.tsx'
 import CaseCrewRequests from '../components/case/CaseCrewRequests.tsx'
@@ -28,8 +29,6 @@ import CaseTodos from '../components/case/CaseTodos.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
 import TapeMeasure from '../components/TapeMeasure.tsx'
-import QuoteBudget from '../components/QuoteBudget.tsx'
-import { quotePath } from '../lib/quoteLinks.ts'
 import { caseStage } from '../lib/attention.ts'
 import { type CaseTabKey, caseTabParam, caseTabs, changeViews, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { permitNotice } from '../lib/permit.ts'
@@ -199,18 +198,7 @@ function CaseDetailPage() {
         {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
         <CaseFinishChanges caseId={caseData.id} finishOn={caseData.finishOn} />
         <CaseStopDays caseId={caseData.id} finishOn={caseData.finishOn} calendar={caseData.workCalendar} />
-        {caseData.budgetQuote && (
-          <QuoteBudget
-            budget={caseData.budget}
-            total={caseData.budgetQuote.total}
-            quoteLabel={`第 ${caseData.budgetQuote.version} 版報價${caseData.budgetQuote.taxRate > 0 ? '（含稅）' : ''}`}
-            action={
-              <Link className="budget-gap__link" to={quotePath(caseData.budgetQuote.quoteId, caseData.id)}>
-                看這版報價 ›
-              </Link>
-            }
-          />
-        )}
+        <CaseBudget caseData={caseData} onShowChanges={() => showTab(caseTabParam('changes'))} />
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}
         {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示收款進度。</p>}
         {changeTotal !== 0 && (
