@@ -245,6 +245,7 @@ func crewScheduleEvent(visit store.CrewScheduleVisit, r *http.Request) ical.Even
 	} else {
 		lines = append(lines, "設計師還沒傳進場連結")
 	}
+	lines = append(lines, workCalendarDescriptionLines(visit.WorkHours, visit.ScheduleOffDays)...)
 	return ical.Event{
 		UID:         fmt.Sprintf("crew-visit-%d", visit.ID),
 		Summary:     summary,
@@ -252,6 +253,7 @@ func crewScheduleEvent(visit store.CrewScheduleVisit, r *http.Request) ical.Even
 		Location:    visit.Address,
 		StartsOn:    parseDay(visit.StartsOn),
 		EndsOn:      parseDay(visit.EndsOn),
+		SkipDays:    offDayTimes(visit.ScheduleOffDays),
 	}
 }
 
