@@ -944,6 +944,8 @@ export type CrewAssignment = CrewAssignmentInput & {
   claimedPay: number
   payAck?: CrewPayAck | null
   laborDays?: CrewLaborDay[]
+  workHours?: string
+  offDays?: OffDay[]
 }
 
 export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }
@@ -1497,6 +1499,8 @@ export type CrewScheduleVisit = {
   rescheduling: boolean
   crewToken: string
   labor?: CrewScheduleLabor
+  workHours?: string
+  offDays?: OffDay[]
 }
 
 export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }

@@ -60,6 +60,21 @@ describe('CrewScheduleView', () => {
     expect(screen.queryByRole('button', { name: /今天/ })).toBeNull()
   })
 
+  it('shows each case work hours and the off days on its visit only when set', () => {
+    const offDays = [
+      { date: '2026-12-25', reason: '行憲紀念日' },
+      { date: '2026-12-27', reason: '週日' },
+    ]
+    const building = { ...visit, id: 8, caseName: '大樓案', workHours: '平日 08:30–17:30', offDays }
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [building, { ...visit, workHours: '', offDays: [] }] }} onUpdated={() => {}} />)
+    const card = screen.getByRole('listitem', { name: '大樓案 泥作' })
+    expect(card).toHaveTextContent('可施工時間：平日 08:30–17:30')
+    expect(card).toHaveTextContent('不能施工：12/25（五）行憲紀念日、12/27（日）')
+    const plain = screen.getByRole('listitem', { name: '林宅 泥作' })
+    expect(plain).not.toHaveTextContent('可施工時間')
+    expect(plain).not.toHaveTextContent('不能施工')
+  })
+
   it('keeps the confirm button on visits without a labor report', () => {
     render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [visit] }} onUpdated={() => {}} />)
     expect(screen.getByRole('button', { name: '確認會到' })).toBeInTheDocument()

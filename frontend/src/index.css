@@ -4350,3 +4350,13 @@ button.before-after-pick__slot {
   min-height: 44px;
   font-weight: 700;
 }
+
+.crew-schedule__calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.crew-schedule__calendar p {
+  margin: 0;
+}

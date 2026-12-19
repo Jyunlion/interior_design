@@ -134,3 +134,11 @@ func datesBetween(start, end string) []string {
 	}
 	return dates
 }
+
+func (c WorkCalendar) CrewOffDaysBetween(start, end string, sundayWork bool) []OffDay {
+	days := c.OffDaysBetween(start, end)
+	if !sundayWork {
+		return days
+	}
+	return slices.DeleteFunc(days, func(day OffDay) bool { return day.Reason == weekdayReasons[time.Sunday] })
+}

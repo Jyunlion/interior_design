@@ -1,7 +1,9 @@
-import type { CrewAssignment, CrewWorkItem, NextTradeNotice } from '../api/types.ts'
+import type { CrewAssignment, CrewWorkItem, NextTradeNotice, OffDay } from '../api/types.ts'
 import { crewWorkLine } from './crewWork.ts'
 import { payTermsOf, payTermsText } from './crewPay.ts'
+import { todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
+import { offDaysText } from './workCalendar.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -28,6 +30,7 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   if (assignment.caseAddress) {
     lines.push(`地址：${assignment.caseAddress}`)
   }
+  lines.push(...workCalendarLines(assignment, todayInTaipei()))
   const workLine = crewWorkLine(work)
   if (workLine) {
     lines.push(workLine)
@@ -49,6 +52,18 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   return lines.join('\n')
 }
 
+export function workCalendarLines(assignment: Pick<CrewAssignment, 'workHours' | 'offDays'>, today: string): string[] {
+  const lines: string[] = []
+  if (assignment.workHours) {
+    lines.push(`可施工時間：${assignment.workHours}`)
+  }
+  const upcoming = (assignment.offDays ?? []).filter((day) => day.date >= today)
+  if (upcoming.length > 0) {
+    lines.push(`這段期間不能施工：${offDaysText(upcoming)}`)
+  }
+  return lines
+}
+
 export function crewsOnDay<T extends CrewAssignment>(assignments: T[], isoDate: string): T[] {
   return assignments.filter((a) => a.startsOn <= isoDate && isoDate <= a.endsOn)
 }
@@ -57,23 +72,34 @@ export function doneOnDay(assignment: CrewAssignment, isoDate: string): boolean 
   return assignment.doneAt !== null && taipeiDay(assignment.doneAt) === isoDate
 }
 
-function isSunday(isoDate: string): boolean {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay() === 0
+export function offDayOf(assignment: Pick<CrewAssignment, 'offDays'>, isoDate: string): OffDay | undefined {
+  return assignment.offDays?.find((day) => day.date === isoDate)
+}
+
+function finishedBefore(assignment: CrewAssignment, isoDate: string): boolean {
+  return assignment.doneAt !== null && isoDate > taipeiDay(assignment.doneAt)
 }
 
 function listedOnDay(assignment: CrewAssignment, isoDate: string): boolean {
-  if (assignment.doneAt !== null && isoDate > taipeiDay(assignment.doneAt)) {
+  if (finishedBefore(assignment, isoDate)) {
     return false
   }
-  if (isSunday(isoDate) && !assignment.sundayWork) {
-    return isoDate === assignment.startsOn || isoDate === assignment.endsOn || doneOnDay(assignment, isoDate)
-  }
-  return true
+  return doneOnDay(assignment, isoDate) || !offDayOf(assignment, isoDate)
 }
 
 export function scheduledCrewsOnDay<T extends CrewAssignment>(assignments: T[], isoDate: string): T[] {
   return crewsOnDay(assignments, isoDate).filter((a) => listedOnDay(a, isoDate))
+}
+
+export function offCasesOnDay(assignments: CrewAssignment[], isoDate: string): string {
+  const cases = new Map<number, string>()
+  for (const assignment of crewsOnDay(assignments, isoDate)) {
+    const off = offDayOf(assignment, isoDate)
+    if (off && !finishedBefore(assignment, isoDate) && !doneOnDay(assignment, isoDate) && !cases.has(assignment.caseId)) {
+      cases.set(assignment.caseId, `${assignment.caseName}（${off.reason}）`)
+    }
+  }
+  return [...cases.values()].join('、')
 }
 
 export function crewLabel(assignment: Pick<CrewAssignment, 'trade' | 'crewName'>): string {
