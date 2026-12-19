@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewLabor } from '../../api/types.ts'
-import { laborDayLabel, laborReportDates, laborTotals, maxLaborNote, maxLaborWorkers } from '../../lib/crewLabor.ts'
+import { laborDayLabel, laborReportDates, laborTotals, maxLaborNote } from '../../lib/crewLabor.ts'
 import { formatMoney, todayInTaipei } from '../../lib/format.ts'
 import { monthDay } from '../../lib/moneyLineState.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
+import LaborStepper from './LaborStepper.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -82,17 +83,7 @@ function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }
               )
             })}
           </div>
-          <div className="crew-labor__stepper" role="group" aria-label="出工人數">
-            <button type="button" className="button button--secondary" aria-label="少一人" disabled={workers <= 1} onClick={() => setWorkers(workers - 1)}>
-              －
-            </button>
-            <output className="crew-labor__count" aria-live="polite">
-              {workers} 人
-            </output>
-            <button type="button" className="button button--secondary" aria-label="多一人" disabled={workers >= maxLaborWorkers} onClick={() => setWorkers(workers + 1)}>
-              ＋
-            </button>
-          </div>
+          <LaborStepper workers={workers} onChange={setWorkers} />
           <label className="field">
             <span>備註（選填）</span>
             <input className="input" value={note} maxLength={maxLaborNote} onChange={(e) => setNote(e.target.value)} placeholder="例：做半天下雨收工、多帶一個小工" />

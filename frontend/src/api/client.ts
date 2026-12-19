@@ -76,7 +76,8 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
-import { advanceBillInput, clientRequestInput, clientRequestReplyInput } from './inputs.ts'
+import { advanceBillInput, clientRequestInput, clientRequestReplyInput, crewScheduleLaborInput } from './inputs.ts'
+import type { CrewScheduleLaborInput } from './types.ts'
 import type { QuoteBundle, QuoteBundleInput, QuoteBundleItems } from './types.ts'
 import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
 import { milestoneTriggerInput } from './inputs.ts'
@@ -602,6 +603,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
   confirmCrewScheduleVisit: (token: string, visitId: number, name: string) =>
     request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/confirm`, { name }),
+  reportCrewScheduleLabor: (token: string, visitId: number, input: CrewScheduleLaborInput) =>
+    request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/labor`, crewScheduleLaborInput(input)),
   replyCrewStatement: (token: string, input: CrewStatementReplyInput) =>
     request<CrewStatementShare>('POST', `/share/${encodeURIComponent(token)}/statement-reply`, crewStatementReplyInput(input)),
   uploadTransferPhoto: (token: string, file: File) => {

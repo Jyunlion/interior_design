@@ -1,11 +1,70 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import CrewScheduleView from './CrewScheduleView.tsx'
 
 const lineHint = 'LINE 裡無法直接加入行事曆，請點右上角「⋯」選「以預設瀏覽器開啟」'
 
+const visit: CrewScheduleVisit = {
+  id: 7,
+  trade: '泥作',
+  caseName: '林宅',
+  address: '台北市信義路 99 號',
+  startsOn: '2026-11-28',
+  endsOn: '2026-12-03',
+  confirmed: false,
+  rescheduling: false,
+  crewToken: 'crewtok',
+}
+
+function respondWith(view: CrewScheduleShare, sent: unknown[]) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push({ url: String(input), body: JSON.parse(String(init?.body)) })
+      return Promise.resolve(new Response(JSON.stringify(view), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    }),
+  )
+}
+
 describe('CrewScheduleView', () => {
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('reports today\'s workers on a day-labor visit with the crew name and no money', async () => {
+    const sent: unknown[] = []
+    const updated: CrewScheduleShare = { kind: 'crew_schedule', schedule: { crewName: '阿明', visits: [{ ...visit, confirmed: true, labor: { todayWorkers: 3, designerSet: false } }] } }
+    respondWith(updated, sent)
+    const onUpdated = vi.fn()
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [{ ...visit, labor: { todayWorkers: 0, designerSet: false } }] }} onUpdated={onUpdated} />)
+    const card = screen.getByRole('listitem', { name: '林宅 泥作' })
+    expect(within(card).queryByRole('button', { name: '確認會到' })).toBeNull()
+    expect(within(card).queryByText(/NT\$/)).toBeNull()
+    expect(within(card).getByText('會以「阿明」回報；更早的日子請打開進場連結。')).toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: '多一人' }))
+    fireEvent.click(within(card).getByRole('button', { name: '多一人' }))
+    fireEvent.click(within(card).getByRole('button', { name: '回報今天出工 3 人' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))
+    expect(sent).toEqual([{ url: '/api/share/tok/visits/7/labor', body: { name: '阿明', workers: 3 } }])
+  })
+
+  it('shows what was already reported today and what the designer set', () => {
+    const { unmount } = render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [{ ...visit, labor: { todayWorkers: 2, designerSet: false } }] }} onUpdated={() => {}} />)
+    expect(screen.getByText(/今天已回報/)).toHaveTextContent('今天已回報 2 人')
+    expect(screen.getByRole('button', { name: '今天改成 2 人' })).toBeInTheDocument()
+    unmount()
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [{ ...visit, labor: { todayWorkers: 4, designerSet: true } }] }} onUpdated={() => {}} />)
+    expect(screen.getByText(/設計師已記今天出工/)).toHaveTextContent('設計師已記今天出工 4 人')
+    expect(screen.queryByRole('button', { name: /今天/ })).toBeNull()
+  })
+
+  it('keeps the confirm button on visits without a labor report', () => {
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [visit] }} onUpdated={() => {}} />)
+    expect(screen.getByRole('button', { name: '確認會到' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '今天出工' })).toBeNull()
+  })
 
   it('keeps the calendar button and adds the open-in-browser hint inside LINE only', () => {
     const userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone) Safari Line/14.19.0')
