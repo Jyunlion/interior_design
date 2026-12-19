@@ -3979,3 +3979,11 @@ html {
 .document-approval p {
   margin: 0;
 }
+
+.client-item > .button--quiet {
+  align-self: flex-start;
+}
+
+.client-item .button-row > .button {
+  flex: 1;
+}

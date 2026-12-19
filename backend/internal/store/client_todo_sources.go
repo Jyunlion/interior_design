@@ -21,6 +21,7 @@ type ClientTodoSources struct {
 	Settlement      *PendingSettlement
 	ClientTasks     []Todo
 	Drawings        []PendingDocumentApproval
+	ClientItems     []ClientItem
 }
 
 func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
@@ -34,7 +35,7 @@ func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (ma
 		return sources, nil
 	}
 	loaders := []func(context.Context, []int64, map[int64]*ClientTodoSources) error{
-		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements, s.batchClientTasks, s.batchDrawingApprovals,
+		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements, s.batchClientTasks, s.batchDrawingApprovals, s.batchClientItems,
 	}
 	for _, load := range loaders {
 		if err := load(ctx, ids, sources); err != nil {
@@ -198,6 +199,14 @@ func (s *Store) batchDrawingApprovals(ctx context.Context, ids []int64, sources 
 	pending, err := s.PendingDocumentApprovals(ctx, ids)
 	for caseID, drawings := range pending {
 		sources[caseID].Drawings = drawings
+	}
+	return err
+}
+
+func (s *Store) batchClientItems(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	items, err := s.OpenDatedClientItems(ctx, ids)
+	for _, item := range items {
+		sources[item.CaseID].ClientItems = append(sources[item.CaseID].ClientItems, item)
 	}
 	return err
 }

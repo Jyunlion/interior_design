@@ -81,6 +81,7 @@ type CaseSummary struct {
 	DepositsMissingRefundDate int `json:"depositsMissingRefundDate,omitempty"`
 	PendingCrewClaims         int `json:"pendingCrewClaims,omitempty"`
 	OverdueCrewReports        int `json:"overdueCrewReports,omitempty"`
+	ClientItemsDue            int `json:"clientItemsDue,omitempty"`
 
 	QuoteExpiresInDays *int `json:"quoteExpiresInDays,omitempty"`
 }

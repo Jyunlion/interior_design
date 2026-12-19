@@ -43,6 +43,7 @@ type shareProgress struct {
 	Quote         *store.Quote             `json:"quote"`
 	Appointments  []shareAppointment       `json:"appointments"`
 	Stage         *shareStage              `json:"stage"`
+	ClientItems   []shareClientItem        `json:"clientItems"`
 }
 
 type shareWarranty struct {
@@ -465,6 +466,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	summary.PaymentOverdueCount = 0
 	summary.OverdueTransferReported = 0
 	summary.PendingTransferReports = 0
+	summary.ClientItemsDue = 0
 	schedule, upcoming, stage, err := a.caseSchedule(ctx, c)
 	if err != nil {
 		return shareProgress{}, err
@@ -485,7 +487,11 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{Quotes: quotes, Selections: allSelections, ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c, ClientTasks: openTasks})
+	clientItems, err := a.store.CaseClientItems(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
+	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{Quotes: quotes, Selections: allSelections, ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c, ClientTasks: openTasks, ClientItems: clientItems})
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -512,7 +518,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: stage}, nil
+		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei())}, nil
 }
 
 func (a *api) caseCareGuides(ctx context.Context, c store.Case, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) ([]store.CareGuide, error) {

@@ -61,6 +61,7 @@ const focusEmpty: Record<TodayFocus, string> = {
   remind: '目前沒有該提醒業主的案件。',
   crewClaims: '目前沒有待核對的師傅請款。',
   clientReplies: '目前沒有待看的業主回覆。',
+  clientItems: '目前沒有快到期的業主自備品。',
 }
 
 function CaseListPage() {

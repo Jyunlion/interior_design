@@ -70,7 +70,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ## 資料模型
 
-52 張表，全部以案件為中心：`cases` 底下有 `quotes`（版本）→ `line_items`、`change_orders`、`payment_milestones`／`milestone_payments`、`case_expenses`、`site_logs` → `photos`、`crew_assignments`、`material_selections`、`punch_items`、`settlements`、`case_documents` → `document_approvals`（業主簽名確認某一版圖面）等。跨案資料：`catalog_items`、`quote_bundles`、`crew_contacts`、`studio_profile`、`client_intakes`。對外連結統一在 `share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。完整定義看 `backend/internal/store/schema.sql`。
+53 張表，全部以案件為中心：`cases` 底下有 `quotes`（版本）→ `line_items`、`change_orders`、`payment_milestones`／`milestone_payments`、`case_expenses`、`site_logs` → `photos`、`crew_assignments`、`material_selections`、`client_supplied_items`、`punch_items`、`settlements`、`case_documents` → `document_approvals`（業主簽名確認某一版圖面）等。跨案資料：`catalog_items`、`quote_bundles`、`crew_contacts`、`studio_profile`、`client_intakes`。對外連結統一在 `share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。完整定義看 `backend/internal/store/schema.sql`。
 
 ## 資料庫規範
 

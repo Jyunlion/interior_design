@@ -195,7 +195,9 @@ describe('CaseDetailPage', () => {
             ? { milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }
             : url.endsWith('/appointments')
               ? { appointments: [], progressToken: '' }
-              : []
+              : url.endsWith('/client-items')
+                ? { items: [], progressToken: '', trades: [] }
+                : []
         return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -269,6 +271,8 @@ describe('CaseDetailPage', () => {
           body = { id: 2, caseId: 1, location: '客浴', item: '地磚', spec: '霧面灰', note: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '' }
         } else if (url.endsWith('/api/cases/1')) {
           body = { ...caseData, summary: { ...caseData.summary, pendingSelections: added ? 1 : 0 } }
+        } else if (url.endsWith('/client-items')) {
+          body = { items: [], progressToken: '', trades: [] }
         }
         return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       }),

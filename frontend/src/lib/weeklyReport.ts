@@ -1,4 +1,5 @@
 import type { ClientTodo, CrewAssignment, ProgressStage, SiteLog } from '../api/types.ts'
+import { quantityText } from './clientItems.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatMoney } from './format.ts'
 import { remainingAfterReports, transferPendingText } from './payments.ts'
@@ -84,6 +85,8 @@ export function todoLine(todo: ClientTodo): string {
       return `・圖面 ${todo.title}，請簽名確認`
     case 'task':
       return `・${todo.title}${dueNote(todo, '完成')}`
+    case 'client_item':
+      return `・自備品 ${todo.title}${quantityText(todo.count ?? 1)}${dueNote(todo, '送到工地')}`
   }
 }
 
