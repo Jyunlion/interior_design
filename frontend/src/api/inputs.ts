@@ -103,3 +103,5 @@ export const beforeAfterPairInput = only<BeforeAfterPairInput>({ space: true, be
 export const beforeAfterOrderInput = only<BeforeAfterOrderInput>({ pairIds: true })
 import type { CatalogPriceAdjustInput } from './types.ts'
 export const catalogPriceAdjustInput = only<CatalogPriceAdjustInput>({ trades: true, mode: true, value: true, includeCost: true })
+import type { ClientFeedbackInput } from './types.ts'
+export const clientFeedbackInput = only<ClientFeedbackInput>({ rating: true, comment: true, displayName: true, consentPhotos: true, consentQuote: true })

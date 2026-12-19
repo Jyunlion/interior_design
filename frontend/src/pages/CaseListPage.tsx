@@ -207,6 +207,11 @@ function CaseListPage() {
             新客需求調查
           </Link>
         )}
+        {!archived && (
+          <Link className="button button--quiet" to="/feedback">
+            業主回饋
+          </Link>
+        )}
         <button type="button" className="button button--quiet" onClick={handleLogout}>
           登出
         </button>

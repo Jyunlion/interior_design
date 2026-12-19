@@ -87,6 +87,8 @@ export function todoLine(todo: ClientTodo): string {
       return `・${todo.title}${dueNote(todo, '完成')}`
     case 'client_item':
       return `・自備品 ${todo.title}${quantityText(todo.count ?? 1)}${dueNote(todo, '送到工地')}`
+    case 'feedback':
+      return '・完工回饋（有空時留下評分與幾句話）'
   }
 }
 

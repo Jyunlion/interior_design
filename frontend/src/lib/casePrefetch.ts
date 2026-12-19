@@ -45,6 +45,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView }: C
     api.listPunchItems(caseId)
     api.listRepairs(caseId)
     api.listBeforeAfter(caseId)
+    api.caseFeedback(caseId)
   }
 }
 
