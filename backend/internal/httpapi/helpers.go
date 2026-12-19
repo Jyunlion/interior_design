@@ -41,6 +41,7 @@ func writeStoreError(w http.ResponseWriter, err error) {
 
 var messages = map[string]string{
 	"receipt number is too long":                              "發票／收據號碼請在 30 字以內",
+	"input invoice number must be 2 letters and 8 digits":     "進項發票號碼要是 2 個英文字母加 8 個數字，例如 AB-12345678",
 	"milestone is not paid yet":                               "記錄收款後才能填發票／收據號碼",
 	"target margin must be between 0 and 80 percent":          "目標毛利率請填 0 到 80 之間的整數",
 	"quote valid days must be between 7 and 90":               "報價有效天數請填 7 到 90 之間的整數",

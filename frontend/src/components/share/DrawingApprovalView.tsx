@@ -24,11 +24,20 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
           {categoryLabel(document.category)}・{formatDate(document.createdAt)} 上傳・{formatFileSize(document.size)}
         </span>
         {document.note && <p className="pre-wrap">{document.note}</p>}
-        <a className="button button--primary button--block" href={url} target="_blank" rel="noreferrer">
-          {isImage ? '開啟原圖' : '開啟 PDF'}
-        </a>
+        {isImage ? (
+          <a className="document-preview-link" href={url} target="_blank" rel="noreferrer">
+            <img className="document-preview" src={url} alt={`${document.title} 第 ${document.version} 版`} />
+            <span className="muted">點圖可放大看原圖</span>
+          </a>
+        ) : (
+          <>
+            <p className="muted">這份圖面是 PDF，請按下方按鈕開啟看完內容，再回到這頁簽名。</p>
+            <a className="button button--primary button--block" href={url} target="_blank" rel="noreferrer">
+              開啟 PDF 圖面
+            </a>
+          </>
+        )}
       </div>
-      {isImage && <img className="document-preview" src={url} alt={`${document.title} 第 ${document.version} 版`} />}
       {superseded && (
         <p className="notice notice--warning">這是舊版，設計師已上傳新版（第 {latestVersion} 版），請以設計師傳給您的新連結為準。</p>
       )}
@@ -43,7 +52,7 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
         !superseded && (
           <ConfirmForm
             label="我確認這一版圖面"
-            hint="請先開啟圖面看過內容。簽名後代表您同意依這一版施工；之後若要修改，設計師會上傳新版再請您確認。"
+            hint={`${isImage ? '請先看過上方圖面。' : '請先開啟 PDF 看過內容。'}簽名後代表您同意依這一版施工；之後若要修改，設計師會上傳新版再請您確認。`}
             requireSignature
             onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
             onUpdated={onUpdated}
