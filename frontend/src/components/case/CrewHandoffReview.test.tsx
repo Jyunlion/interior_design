@@ -7,6 +7,7 @@ const assignment = {
   id: 4,
   trade: '水電',
   crewName: '阿水',
+  doneAt: '2026-12-20T02:00:00Z',
   handoff: { note: '浴室牆面離地 30 公分有水管', photoIds: [11], hiddenAt: null },
 } as unknown as CrewAssignment
 
@@ -39,6 +40,11 @@ describe('CrewHandoffReview', () => {
 
   it('renders nothing without a handoff', () => {
     const { container } = render(<CrewHandoffReview assignment={{ ...assignment, handoff: null }} run={runNow} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('waits for the finish report before showing handoff photos the crew is still choosing', () => {
+    const { container } = render(<CrewHandoffReview assignment={{ ...assignment, doneAt: null, handoff: { note: '', photoIds: [12], hiddenAt: null } }} run={runNow} />)
     expect(container).toBeEmptyDOMElement()
   })
 })

@@ -46,8 +46,13 @@ func (a *api) uploadCrewPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = file.Close() }()
+	forHandoff := r.URL.Query().Get("for") == "handoff"
+	if forHandoff && assignment.DoneAt != nil {
+		writeError(w, http.StatusConflict, "wrong_state", "已回報完工，交接照片請 LINE 設計師")
+		return
+	}
 	a.shareUploads.Lock()
-	photo, err := a.store.SaveCrewPhoto(r.Context(), assignment, header.Header.Get("Content-Type"), file)
+	photo, err := a.store.SaveCrewPhoto(r.Context(), assignment, forHandoff, header.Header.Get("Content-Type"), file)
 	a.shareUploads.Unlock()
 	if err != nil {
 		writeStoreError(w, err)

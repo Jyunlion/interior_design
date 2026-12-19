@@ -5,7 +5,7 @@ type Props = { assignment: CrewAssignment; run: (action: () => Promise<unknown>)
 
 function CrewHandoffReview({ assignment, run }: Props) {
   const handoff = assignment.handoff
-  if (!handoff) {
+  if (!handoff || !assignment.doneAt) {
     return null
   }
   const hidden = handoff.hiddenAt !== null

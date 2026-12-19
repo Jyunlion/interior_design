@@ -45,3 +45,10 @@
 ## 風險
 - 同案很多工種時卡片變多：限 5 筆。
 - 完工照片上傳上限從 10 張變成 13 張（含交接照片），送出時仍各自檢查。
+
+## 後續
+- 2026-12-19（#374，第 16 輪測試）：
+  - 完工照片重複：用真實伺服器重現，原因是交接照片上傳時跟完工照片一樣掛在 `crew_assignment_id`，表單重新掛載（未確認時打開表單、中途按「可以進場，確認」，或重新整理）就把所有已上傳照片預填成完工照片，交接照片清空，師傅只好再上傳，結果完工照片變多。修正：交接照片改用 `POST /api/share/{token}/crew-photos?for=handoff` 上傳，直接掛 `crew_handoff_assignment_id`（完工前後面工種看不到，設計師排程分頁也等完工後才顯示）；已回報完工後不能再上傳交接照片（409）；上傳上限 13 張含兩種；送出時兩張清單可互換。表單預填交接照片，且 `CrewDone` 在未確認與已確認之間保持同一個元件，不會因確認進場而關閉、清空。
+  - 上一個工種留言移到進場資訊卡正下方（「可以進場，確認」之上），改成黃底 `notice--warning`。
+  - 提早回報完工（進場日前）後，點工「出工回報」不再顯示「進場日起才能回報出工」；沒有任何出工紀錄時整張卡不顯示。
+  - 測試：`crew_handoff_test.go`（`TestCrewHandoffUploadsStayOutOfCompletionPhotos`、`TestCrewUploadLimitCountsHandoffUploads`）、`CrewHandoffs.test.tsx`、`CrewLabor.test.tsx`、`CrewHandoffReview.test.tsx`。

@@ -36,7 +36,7 @@ function CrewHandoffs({ token, handoffs }: { token: string; handoffs: ShareCrewH
       {handoffs.map((handoff, index) => {
         const title = handoffTitle(handoff)
         return (
-          <section key={`${index}-${handoff.trade}`} className="notice crew-handoff" aria-label={title}>
+          <section key={`${index}-${handoff.trade}`} className="notice notice--warning crew-handoff" aria-label={title}>
             <h2>{title}</h2>
             {handoff.note && <p className="pre-wrap">{handoff.note}</p>}
             <HandoffPhotos token={token} photoIds={handoff.photoIds} />

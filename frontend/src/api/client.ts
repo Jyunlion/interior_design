@@ -608,6 +608,11 @@ export const api = {
     form.append('photo', file)
     return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/crew-photos`, form)
   },
+  uploadCrewHandoffPhoto: (token: string, file: File) => {
+    const form = new FormData()
+    form.append('photo', file)
+    return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/crew-photos?for=handoff`, form)
+  },
   uploadPunchFixPhoto: (token: string, itemId: number, file: File) => {
     const form = new FormData()
     form.append('photo', file)

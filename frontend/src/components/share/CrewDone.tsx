@@ -28,7 +28,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
   const [warning, setWarning] = useState('')
   const [photosPending, setPhotosPending] = useState(0)
   const [handoffNote, setHandoffNote] = useState('')
-  const [handoffPhotoIds, setHandoffPhotoIds] = useState<number[]>([])
+  const [handoffPhotoIds, setHandoffPhotoIds] = useState<number[]>(crew.handoff?.photoIds ?? [])
   const [handoffPending, setHandoffPending] = useState(0)
   const [unfinished, setUnfinished] = useState<ReadonlySet<string>>(new Set())
   const checklist = crewChecklist(crew.work.items)
@@ -169,7 +169,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
         />
         <PhotoUploader
           onPendingChange={setHandoffPending}
-          upload={(file) => api.uploadCrewPhoto(token, file)}
+          upload={(file) => api.uploadCrewHandoffPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={handoffPhotoIds}
           onChange={(ids) => setHandoffPhotoIds(ids.slice(0, maxHandoffPhotos))}
