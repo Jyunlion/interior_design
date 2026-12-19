@@ -103,9 +103,9 @@ function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOffe
   return (
     <section className="stack crew-next" aria-label="現在要做的事">
       <RescheduleNotice crew={crew} />
-      {stage === 'confirmed' && <CrewDone token={token} crew={crew} onUpdated={onUpdated} prominent onFinished={onFinished} />}
-      <CrewReschedule token={token} crew={crew} onUpdated={onUpdated} />
-      {stage === 'pending' && <CrewDone token={token} crew={crew} onUpdated={onUpdated} onFinished={onFinished} />}
+      {stage === 'pending' && <CrewReschedule key="reschedule" token={token} crew={crew} onUpdated={onUpdated} />}
+      <CrewDone key="done" token={token} crew={crew} onUpdated={onUpdated} prominent={stage === 'confirmed'} onFinished={onFinished} />
+      {stage === 'confirmed' && <CrewReschedule key="reschedule" token={token} crew={crew} onUpdated={onUpdated} />}
     </section>
   )
 }
@@ -161,6 +161,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   return (
     <section className="stack crew-share">
       <CrewSummary token={token} crew={crew} address={address} />
+      <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />
       <CrewSignerBar />
       <EntryConfirm token={token} crew={crew} onUpdated={onUpdated} />
       <CrewPayAck token={token} crew={crew} onUpdated={onUpdated} />
@@ -175,7 +176,6 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
           <p className="pre-wrap">{crew.note}</p>
         </section>
       )}
-      <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />
       {!punchWaiting && punchList}
       <CrewRequests token={token} crew={crew} onUpdated={onUpdated} />
       <CrewClaims token={token} crew={crew} onUpdated={onUpdated} />

@@ -394,9 +394,9 @@ func (s *Store) ListCrews(ctx context.Context) ([]Crew, error) {
 	return crews, nil
 }
 
-func (s *Store) SaveCrewPhoto(ctx context.Context, assignment CrewAssignment, contentType string, data io.Reader) (Photo, error) {
+func (s *Store) SaveCrewPhoto(ctx context.Context, assignment CrewAssignment, forHandoff bool, contentType string, data io.Reader) (Photo, error) {
 	var count int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM photos WHERE crew_assignment_id = ?`, assignment.ID).Scan(&count); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM photos WHERE crew_assignment_id = ? OR crew_handoff_assignment_id = ?`, assignment.ID, assignment.ID).Scan(&count); err != nil {
 		return Photo{}, fmt.Errorf("count crew photos: %w", err)
 	}
 	if count >= MaxCrewUploads {
@@ -406,10 +406,18 @@ func (s *Store) SaveCrewPhoto(ctx context.Context, assignment CrewAssignment, co
 	if err != nil {
 		return Photo{}, err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE photos SET crew_assignment_id = ? WHERE id = ?`, assignment.ID, photo.ID); err != nil {
+	owner := photoOwnerCrew
+	if forHandoff {
+		owner = photoOwnerCrewHandoff
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE photos SET `+photoOwnerColumns[owner]+` = ? WHERE id = ?`, assignment.ID, photo.ID); err != nil {
 		return Photo{}, fmt.Errorf("attach crew photo: %w", err)
 	}
-	photo.CrewID = &assignment.ID
+	if forHandoff {
+		photo.CrewHandoffID = &assignment.ID
+	} else {
+		photo.CrewID = &assignment.ID
+	}
 	return photo, nil
 }
 
@@ -486,35 +494,22 @@ func keepCrewDonePhotos(ctx context.Context, tx *Tx, id int64, input CrewDoneInp
 	if err != nil {
 		return err
 	}
-	for _, photoID := range input.PhotoIDs {
-		if !slices.Contains(uploaded, photoID) {
-			return fmt.Errorf("%w: photo %d does not belong to this case", ErrInvalid, photoID)
-		}
-	}
-	for _, photoID := range input.HandoffPhotoIDs {
-		if !slices.Contains(uploaded, photoID) && !slices.Contains(handedOff, photoID) {
+	own := slices.Concat(uploaded, handedOff)
+	for _, photoID := range slices.Concat(input.PhotoIDs, input.HandoffPhotoIDs) {
+		if !slices.Contains(own, photoID) {
 			return fmt.Errorf("%w: photo %d does not belong to this link", ErrInvalid, photoID)
 		}
 	}
-	for _, photoID := range uploaded {
-		if slices.Contains(input.PhotoIDs, photoID) || slices.Contains(input.HandoffPhotoIDs, photoID) {
-			continue
+	for _, photoID := range own {
+		var doneOwner, handoffOwner any
+		switch {
+		case slices.Contains(input.PhotoIDs, photoID):
+			doneOwner = id
+		case slices.Contains(input.HandoffPhotoIDs, photoID):
+			handoffOwner = id
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE photos SET crew_assignment_id = NULL WHERE id = ?`, photoID); err != nil {
-			return fmt.Errorf("detach crew photo: %w", err)
-		}
-	}
-	for _, photoID := range handedOff {
-		if slices.Contains(input.HandoffPhotoIDs, photoID) {
-			continue
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE photos SET crew_handoff_assignment_id = NULL WHERE id = ?`, photoID); err != nil {
-			return fmt.Errorf("detach handoff photo: %w", err)
-		}
-	}
-	for _, photoID := range input.HandoffPhotoIDs {
-		if _, err := tx.ExecContext(ctx, `UPDATE photos SET crew_assignment_id = NULL, crew_handoff_assignment_id = ? WHERE id = ?`, id, photoID); err != nil {
-			return fmt.Errorf("attach handoff photo: %w", err)
+		if _, err := tx.ExecContext(ctx, `UPDATE photos SET crew_assignment_id = ?, crew_handoff_assignment_id = ? WHERE id = ?`, doneOwner, handoffOwner, photoID); err != nil {
+			return fmt.Errorf("sort crew photo: %w", err)
 		}
 	}
 	return nil

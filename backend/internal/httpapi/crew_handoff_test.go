@@ -201,3 +201,59 @@ func (tc *testClient) progressLink(caseID int64) string {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
 	return link.Token
 }
+
+func TestCrewHandoffUploadsStayOutOfCompletionPhotos(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	client := tc.anonymous()
+	c := tc.handoffCase("照片宅")
+	own := c.links[c.plumbing]
+	done := uploadedPhotoID(client, "/api/share/"+own+"/crew-photos")
+	pipes := uploadedPhotoID(client, "/api/share/"+own+"/crew-photos?for=handoff")
+
+	before := client.crewView(own).Crew
+	if fmt.Sprint(before.PhotoIDs) != fmt.Sprint([]int64{done}) || before.Handoff == nil || fmt.Sprint(before.Handoff.PhotoIDs) != fmt.Sprint([]int64{pipes}) {
+		t.Fatalf("pending uploads before done: photos %v handoff %+v", before.PhotoIDs, before.Handoff)
+	}
+	if handoffs := client.crewView(c.links[c.carpentry]).Crew.Handoffs; len(handoffs) != 0 {
+		t.Fatalf("unsent handoff reached the next crew: %+v", handoffs)
+	}
+	if status := client.shareStatus(fmt.Sprintf("/api/share/%s/photos/%d", c.links[c.carpentry], pipes)); status != http.StatusNotFound {
+		t.Fatalf("unsent handoff photo visible to the next crew: %d", status)
+	}
+
+	report := map[string]any{"name": "阿水", "photoIds": []int64{done}, "handoffNote": "管在牆內", "handoffPhotoIds": []int64{pipes}}
+	for range 2 {
+		var view shareView
+		client.do(http.MethodPost, "/api/share/"+own+"/done", report, http.StatusOK, &view)
+		if fmt.Sprint(view.Crew.PhotoIDs) != fmt.Sprint([]int64{done}) || view.Crew.Handoff == nil || fmt.Sprint(view.Crew.Handoff.PhotoIDs) != fmt.Sprint([]int64{pipes}) {
+			t.Fatalf("after done: photos %v handoff %+v", view.Crew.PhotoIDs, view.Crew.Handoff)
+		}
+	}
+
+	swapped := map[string]any{"name": "阿水", "photoIds": []int64{pipes}, "handoffPhotoIds": []int64{done}}
+	var view shareView
+	client.do(http.MethodPost, "/api/share/"+own+"/done", swapped, http.StatusOK, &view)
+	if fmt.Sprint(view.Crew.PhotoIDs) != fmt.Sprint([]int64{pipes}) || view.Crew.Handoff == nil || fmt.Sprint(view.Crew.Handoff.PhotoIDs) != fmt.Sprint([]int64{done}) {
+		t.Fatalf("moving photos between the lists: photos %v handoff %+v", view.Crew.PhotoIDs, view.Crew.Handoff)
+	}
+	client.uploadPhotoTo("/api/share/"+own+"/crew-photos?for=handoff", http.StatusConflict, nil)
+}
+
+func TestCrewUploadLimitCountsHandoffUploads(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	client := tc.anonymous()
+	c := tc.handoffCase("上限宅")
+	path := "/api/share/" + c.links[c.plumbing] + "/crew-photos"
+	for range store.MaxCrewPhotos {
+		client.uploadPhotoTo(path, http.StatusCreated, nil)
+	}
+	for range store.MaxCrewHandoffPhotos {
+		client.uploadPhotoTo(path+"?for=handoff", http.StatusCreated, nil)
+	}
+	client.uploadPhotoTo(path+"?for=handoff", http.StatusConflict, nil)
+	client.uploadPhotoTo(path, http.StatusConflict, nil)
+}

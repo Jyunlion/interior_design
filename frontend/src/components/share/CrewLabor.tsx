@@ -25,7 +25,8 @@ function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }
   const signer = useSignerField()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  if (!labor) {
+  const reportedDone = crew.doneAt !== null
+  if (!labor || (reportedDone && reportDates.length === 0 && labor.days.length === 0)) {
     return null
   }
   const totals = laborTotals(labor.dayRate, labor.days)
@@ -69,7 +70,7 @@ function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }
         已出工 {totals.days} 天・共 <strong>{totals.workerDays}</strong> 工・應計 <strong>{formatMoney(totals.payable)}</strong>
       </p>
       {reportDates.length === 0 ? (
-        <p className="hint">進場日 {monthDay(crew.startsOn)} 起才能回報出工。</p>
+        !reportedDone && <p className="hint">進場日 {monthDay(crew.startsOn)} 起才能回報出工。</p>
       ) : (
         <form className="stack" onSubmit={handleSubmit} aria-label="回報出工人數">
           <div className="chip-row" role="group" aria-label="哪一天">

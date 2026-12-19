@@ -92,6 +92,12 @@ describe('CrewLabor', () => {
     expect(screen.queryByRole('form', { name: '回報出工人數' })).not.toBeInTheDocument()
   })
 
+  it('drops the before-start hint once the crew reported done early', () => {
+    renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, startsOn: '2026-12-03', doneAt: '2026-12-01T02:00:00Z', doneBy: '阿土', labor: { ...labor, days: [] } }} onUpdated={() => {}} />)
+    expect(screen.queryByText(/起才能回報出工/)).toBeNull()
+    expect(screen.queryByRole('region', { name: '出工回報' })).toBeNull()
+  })
+
   it('signs with the name remembered for this link instead of asking every time', async () => {
     const sent: unknown[] = []
     vi.stubGlobal(

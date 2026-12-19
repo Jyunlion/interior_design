@@ -76,4 +76,64 @@ describe('CrewHandoffs', () => {
     expect(body).toMatchObject({ handoffNote: '櫃體後方有插座', handoffPhotoIds: [] })
     expect(screen.getByText('櫃體後方有插座')).toBeInTheDocument()
   })
+
+  it('puts earlier trades\' notes right under the entry card as a warning, above the entry confirmation', () => {
+    const crew: ShareCrew = { ...base, confirmedAt: null, confirmedBy: '', previousHandoffs: [{ trade: '水電', crewName: '阿水', doneOn: '2026-12-20', note: '牆內有水管', photoIds: [] }] }
+    render(<CrewView token="abc" crew={crew} address="" onUpdated={() => {}} />)
+    const card = screen.getByRole('region', { name: /^上一個工種留言：水電/ })
+    expect(card).toHaveClass('notice--warning')
+    const entry = screen.getByRole('region', { name: '進場資訊' })
+    expect(entry.nextElementSibling).toBe(card)
+    const confirm = screen.getByRole('button', { name: '可以進場，確認' })
+    expect(card.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps pending handoff photos out of the completion photos when the form opens again', () => {
+    const crew: ShareCrew = { ...base, photoIds: [5], handoff: { note: '', photoIds: [6] } }
+    render(<CrewView token="abc" crew={crew} address="" onUpdated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+    const report = screen.getByRole('form', { name: '完工回報' })
+    expect(within(report).getAllByRole('img', { name: '完工照片' })).toHaveLength(1)
+    expect(within(report).getAllByRole('img', { name: '交接照片' })).toHaveLength(1)
+  })
+
+  it('keeps the open finish form and its photos when the crew confirms entry meanwhile', async () => {
+    const pending: ShareCrew = { ...base, confirmedAt: null, confirmedBy: '', photoIds: [], handoff: undefined }
+    const confirmed: ShareCrew = { ...pending, confirmedAt: '2026-12-19T02:00:00Z', confirmedBy: '阿木', photoIds: [5], handoff: { note: '', photoIds: [6] } }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew: confirmed }
+    const sent: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        sent.push(url)
+        if (url.endsWith('/crew-photos')) {
+          return Promise.resolve(new Response(JSON.stringify({ id: 5 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+        }
+        if (url.endsWith('/crew-photos?for=handoff')) {
+          return Promise.resolve(new Response(JSON.stringify({ id: 6 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(JSON.stringify(view), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    function PendingHarness() {
+      const [crew, setCrew] = useState(pending)
+      return <CrewView token="abc" crew={crew} address="" onUpdated={(next) => next.crew && setCrew(next.crew)} />
+    }
+    render(<PendingHarness />)
+    fireEvent.click(screen.getByRole('button', { name: '已經做完了？回報完工' }))
+    const report = screen.getByRole('form', { name: '完工回報' })
+    const photo = new File(['x'], 'p.png', { type: 'image/png' })
+    const [doneInput, handoffInput] = Array.from(report.querySelectorAll<HTMLInputElement>('input[type="file"]'))
+    fireEvent.change(doneInput, { target: { files: [photo] } })
+    expect(await within(report).findByRole('img', { name: '完工照片' })).toBeInTheDocument()
+    fireEvent.change(handoffInput, { target: { files: [photo] } })
+    expect(await within(report).findByRole('img', { name: '交接照片' })).toBeInTheDocument()
+    expect(sent).toEqual(['/api/share/abc/crew-photos', '/api/share/abc/crew-photos?for=handoff'])
+
+    fireEvent.click(screen.getByRole('button', { name: '可以進場，確認' }))
+    expect(await screen.findByText(/確認可以進場/)).toBeInTheDocument()
+    const still = screen.getByRole('form', { name: '完工回報' })
+    expect(within(still).getAllByRole('img', { name: '完工照片' })).toHaveLength(1)
+    expect(within(still).getAllByRole('img', { name: '交接照片' })).toHaveLength(1)
+  })
 })
