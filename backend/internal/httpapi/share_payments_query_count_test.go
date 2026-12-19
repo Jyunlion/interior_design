@@ -52,8 +52,8 @@ func TestCasePaymentPagesLoadTheCaseOnceAndStayUnderQueryBudgets(t *testing.T) {
 		maxQueries int
 	}{
 		{tc, fmt.Sprintf("/api/cases/%d/payments", caseID), 15},
-		{tc, fmt.Sprintf("/api/cases/%d/client-todos", caseID), 24},
-		{anonymous, "/api/share/" + progressToken, 53},
+		{tc, fmt.Sprintf("/api/cases/%d/client-todos", caseID), 20},
+		{anonymous, "/api/share/" + progressToken, 39},
 	}
 	for _, budget := range budgets {
 		tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "觸發快取更新"}, http.StatusCreated, nil)
@@ -142,7 +142,7 @@ func TestProgressLinkReadsQuotesAndSelectionsOnce(t *testing.T) {
 	tc.anonymous().do(http.MethodGet, "/api/share/"+progressToken, nil, http.StatusOK, &view)
 	statements := counter.since(mark)
 	t.Logf("progress link with a selections link: %d queries", len(statements))
-	for _, read := range []string{" FROM quotes WHERE case_id = $1 ORDER BY version DESC", "FROM line_items WHERE owner_kind = $1 AND owner_id IN (SELECT id FROM quotes ",
+	for _, read := range []string{" FROM quotes WHERE case_id = $1 ORDER BY version DESC", "FROM line_items WHERE ", "FROM photos WHERE case_id = $1", "FROM share_links WHERE case_id = $1 AND revoked_at IS NULL",
 		" FROM material_selections WHERE case_id = $1 ORDER BY"} {
 		if reads := countMatching(statements, read); reads != 1 {
 			t.Errorf("progress link ran %q %d times, want once", read, reads)

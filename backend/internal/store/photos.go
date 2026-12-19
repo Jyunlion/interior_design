@@ -248,6 +248,9 @@ func attachPhotos(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, o
 }
 
 func photoIDsByOwner(ctx context.Context, q queryer, owner photoOwner, scope caseScope) (map[int64][]int64, error) {
+	if reads, ok := caseReadsFor(ctx, scope); ok {
+		return reads.photoIDsOf(ctx, q, owner)
+	}
 	column := photoOwnerColumns[owner]
 	where, args := scope.filter("case_id")
 	rows, err := q.QueryContext(ctx,

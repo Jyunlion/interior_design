@@ -91,7 +91,7 @@ export const clientTodoDoneInput = only<ClientTodoDoneInput>({ name: true, reply
 import type { TodoAckInput } from './types.ts'
 export const todoAckInput = only<TodoAckInput>({ note: true })
 import type { CrewPayAckInput } from './types.ts'
-export const crewPayAckInput = only<CrewPayAckInput>({ name: true, amount: true })
+export const crewPayAckInput = only<CrewPayAckInput>({ name: true, amount: true, perDay: true })
 import type { CrewLaborReportInput, CrewLaborDayInput } from './types.ts'
 export const crewLaborReportInput = only<CrewLaborReportInput>({ name: true, workOn: true, workers: true, note: true })
 export const crewLaborDayInput = only<CrewLaborDayInput>({ workers: true, note: true })

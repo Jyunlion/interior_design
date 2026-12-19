@@ -163,7 +163,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM case_todos t JOIN cases c ON c.id = t.case_id
 		   WHERE t.done_at > ? AND t.client_done_by <> '' AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || '工錢 NT$ ' || to_char(a.pay_acked_amount, 'FM999,999,999,990'),
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || CASE WHEN a.pay_acked_per_day THEN '點工每工 NT$ ' ELSE '工錢 NT$ ' END || to_char(a.pay_acked_amount, 'FM999,999,999,990'),
 		          a.pay_acked_by, a.pay_acked_at, '', a.id
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.pay_acked_at > ? AND c.archived_at IS NULL
