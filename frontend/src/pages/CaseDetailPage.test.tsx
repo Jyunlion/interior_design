@@ -49,6 +49,52 @@ describe('CaseDetailPage', () => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
+  it('compares the client budget with the latest quote and links to it', async () => {
+    const budgeted = { ...caseData, budget: 1_000_000, budgetQuote: { quoteId: 8, version: 2, status: 'sent', total: 1_150_000, taxRate: 5 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? budgeted : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const line = await screen.findByRole('region', { name: /業主預算比較/ })
+    await settleEffects()
+    expect(line).toHaveAttribute('data-state', 'over')
+    expect(line).toHaveTextContent('第 2 版報價（含稅） NT$ 1,150,000')
+    expect(line).toHaveTextContent('差額 +NT$ 150,000（超出 15%）')
+    expect(within(line).getByRole('link', { name: /看這版報價/ })).toHaveAttribute('href', '/quotes/8?case=1')
+  })
+
+  it('shows no budget line when the case has no budget comparison', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? caseData : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await screen.findByRole('tab', { name: '帳務' })
+    await settleEffects()
+    expect(screen.queryByRole('region', { name: /業主預算比較/ })).toBeNull()
+  })
+
   it('brings the tab bar back into view when a tab is picked, so the new content is not off screen', async () => {
     vi.stubGlobal(
       'fetch',
