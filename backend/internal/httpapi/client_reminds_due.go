@@ -19,18 +19,20 @@ var waitReminderKinds = map[clientTodoKind]bool{
 	todoDrawing:    true,
 }
 
-func countRemindsDue(todos []clientTodo, today string) int {
+func countRemindsDue(todos []clientTodo, today string) (due, drawings int) {
 	day, err := time.Parse(time.DateOnly, today)
 	if err != nil {
-		return 0
+		return 0, 0
 	}
-	due := 0
 	for _, todo := range todos {
 		if canRemindClient(todo, day) && !remindedRecently(todo, day) {
 			due++
+			if todo.Kind == todoDrawing {
+				drawings++
+			}
 		}
 	}
-	return due
+	return due, drawings
 }
 
 func canRemindClient(todo clientTodo, today time.Time) bool {

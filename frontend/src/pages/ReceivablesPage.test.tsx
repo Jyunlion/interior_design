@@ -680,6 +680,16 @@ describe('ReceivablesPage uninvoiced payments', () => {
     expect(within(section).getByText('1 筆')).toBeInTheDocument()
   })
 
+  it('says how many uninvoiced payments already have the client invoice info', async () => {
+    uninvoiced[0] = { ...uninvoiced[0], invoiceInfo: { buyerType: 'personal', buyerName: '王小明', taxId: '', carrier: '', source: 'client', updatedAt: null } } as (typeof uninvoiced)[0]
+    try {
+      stubMoney(true)
+      expect(await screen.findByText('2 筆收款還沒開發票，其中 1 筆已有業主發票資訊')).toBeInTheDocument()
+    } finally {
+      uninvoiced[0] = { ...uninvoiced[0], invoiceInfo: undefined } as (typeof uninvoiced)[0]
+    }
+  })
+
   it('copies the invoice details with the buyer and the tax split', async () => {
     const writeText = vi.fn(() => Promise.resolve())
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })

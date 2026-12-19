@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseFeedback as CaseFeedbackData, ClientFeedback } from '../../api/types.ts'
-import { editableUntilText, feedbackRequestMessage, ratingText, stars } from '../../lib/clientFeedback.ts'
+import { caseFeedbackAnchor, editableUntilText, feedbackRequestMessage, ratingText, stars } from '../../lib/clientFeedback.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { formatDate } from '../../lib/format.ts'
+import { scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -41,6 +42,15 @@ function CaseFeedback({ caseData }: Props) {
   const [data, setData] = useState<CaseFeedbackData | null>(null)
   const [error, setError] = useState('')
   const startRequest = useLatestRequest()
+  const section = useRef<HTMLElement>(null)
+  const targeted = useLocation().hash === `#${caseFeedbackAnchor}`
+  const accepted = data?.accepted ?? false
+
+  useEffect(() => {
+    if (targeted && accepted) {
+      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    }
+  }, [targeted, accepted])
 
   const load = useCallback(() => {
     const isLatest = startRequest()
@@ -76,7 +86,7 @@ function CaseFeedback({ caseData }: Props) {
     return <ErrorText message={error} />
   }
   return (
-    <section className="card stack" aria-labelledby="case-feedback-title">
+    <section ref={section} id={caseFeedbackAnchor} className="card stack" aria-labelledby="case-feedback-title">
       <div className="row">
         <h2 id="case-feedback-title" className="section-title">
           業主回饋

@@ -160,4 +160,23 @@ describe('CaseListPage today tasks', () => {
     await screen.findByText('林宅')
     expect(screen.queryByRole('region', { name: '今天要做的事' })).toBeNull()
   })
+
+  it('filters cases by drawings waiting on the client and by day-rate wages not yet recorded', async () => {
+    const withSummary = (id: number, name: string, summary: Partial<Case['summary']>) => ({ ...makeCase(id, name, 0), summary: { ...makeCase(id, name, 0).summary, ...summary } })
+    stubApi([
+      withSummary(1, '林宅', { clientRemindsDue: 1, drawingRemindsDue: 1, unpaidLabor: 1, unpaidLaborAmount: 5000, unpaidLaborScheduleId: 9 }),
+      withSummary(2, '陳宅', { clientRemindsDue: 1, drawingRemindsDue: 1 }),
+      withSummary(3, '張宅', { feedbackDue: 1 }),
+    ], {})
+    renderPage()
+    const today = await screen.findByRole('region', { name: '今天要做的事' })
+    expect(within(today).queryByRole('button', { name: /該提醒業主/ })).toBeNull()
+    expect(within(today).getByRole('link', { name: /點工還沒記工資 1 位/ })).toHaveAttribute('href', '/cases/1?tab=schedule#schedule-9')
+    expect(within(today).getByRole('link', { name: /驗收滿 7 天還沒留回饋 1 案/ })).toHaveAttribute('href', '/cases/3?tab=punch#case-feedback')
+    fireEvent.click(within(today).getByRole('button', { name: /圖面等業主確認 2 份/ }))
+    expect(screen.queryByRole('link', { name: /^張宅/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '圖面等業主確認 ✕' }))
+    expect(await screen.findByRole('link', { name: /^張宅/ })).toBeTruthy()
+  })
 })
