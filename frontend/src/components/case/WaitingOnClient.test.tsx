@@ -317,6 +317,35 @@ describe('WaitingOnClient', () => {
     }
   })
 
+  it('links the handover todo to its card and reminds with the items still unticked', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const posts: string[] = []
+    const todos: CaseClientTodo[] = [{ kind: 'handover', title: '交屋點交簽收', count: 2, overdue: false, token: 'hand', targetId: 7, since: '2026-12-11T02:00:00Z', waitingDays: 4 }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push(String(input))
+          return Promise.resolve(new Response(JSON.stringify({ lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        }
+        return Promise.resolve(new Response(JSON.stringify(todos), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    try {
+      renderCard()
+      const section = await screen.findByRole('region', { name: /等業主處理/ })
+      expect(within(section).getByText('業主還有 2 項沒勾收到')).toBeTruthy()
+      expect(within(section).getByText('交屋點交簽收').closest('a')?.getAttribute('href')).toBe('/cases/7?tab=punch#case-handover')
+      const remind = within(section).getByRole('link', { name: 'LINE 提醒業主' })
+      expect(decodeURIComponent(remind.getAttribute('href') ?? '')).toContain('還有 2 項等您確認收到')
+      fireEvent.click(remind)
+      await vi.waitFor(() => expect(posts).toEqual(['/api/cases/7/handover-reminded']))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('scrolls itself into view when the home card opened the case for reminders', async () => {
     stubTodos([{ kind: 'meeting', title: '2026-12-01 廚房討論', overdue: false, token: 'm', targetId: 41, since: '2026-12-01T02:00:00Z', waitingDays: 10 }])
     const scrolled = vi.fn()

@@ -559,7 +559,7 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover'
 
 export type PeerCase = {
   case: Case
@@ -576,7 +576,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover'
 
 export type ClientTodo = {
   kind: ClientTodoKind
@@ -640,6 +640,7 @@ export type ShareView = {
     beforeAfter?: ShareBeforeAfterPair[]
     feedback?: ShareFeedback | null
   }
+  handover?: Handover
   acceptance?: {
     items: PunchItem[]
     acceptedAt: string | null
@@ -2053,6 +2054,17 @@ export type InvoiceInfoInput = { buyerType: InvoiceBuyerType; buyerName: string;
 
 export type InvoiceInfo = InvoiceInfoInput & { source: 'designer' | 'client'; updatedAt: string | null }
 export type CrewScheduleLaborInput = { name: string; workers: number }
+export type HandoverItemInput = { name: string; quantity: number; note: string; photoId: number | null }
+export type HandoverItem = HandoverItemInput & { id: number; caseId: number; position: number; receivedAt: string | null; createdAt: string }
+export type Handover = { items: HandoverItem[]; signedAt: string | null; signedBy: string; signed: boolean }
+export type CaseHandover = Handover & {
+  token: string
+  sharedAt: string | null
+  openedAt: string | null
+  lastRemindedAt: string | null
+  remindCount: number
+}
+
 
 export type CrewInsuranceInput = {
   expiresOn: string

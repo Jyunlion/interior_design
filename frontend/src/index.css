@@ -4270,6 +4270,16 @@ button.before-after-pick__slot {
   justify-content: center;
 }
 
+.handover-item__check {
+  cursor: pointer;
+}
+
+.handover-item__check input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
 .crew-roster__text {
   white-space: pre-wrap;
 }

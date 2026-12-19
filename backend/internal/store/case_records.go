@@ -29,6 +29,7 @@ type CaseRecords struct {
 	ClientItems    []ClientItem       `json:"clientItems"`
 	BeforeAfter    []BeforeAfterPair  `json:"beforeAfter"`
 	ClientFeedback []ClientFeedback   `json:"clientFeedback"`
+	HandoverItems  []HandoverItem     `json:"handoverItems"`
 }
 
 type caseRecordSets struct {
@@ -58,6 +59,7 @@ type caseRecordSets struct {
 	clientItems    byCase[ClientItem]
 	beforeAfter    byCase[BeforeAfterPair]
 	clientFeedback byCase[ClientFeedback]
+	handoverItems  byCase[HandoverItem]
 }
 
 func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
@@ -125,6 +127,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.clientItems, err = s.listClientItems(ctx, scope); return err },
 		func() (err error) { sets.beforeAfter, err = s.listBeforeAfterPairs(ctx, scope); return err },
 		func() (err error) { sets.clientFeedback, err = s.listClientFeedback(ctx, scope); return err },
+		func() (err error) { sets.handoverItems, err = s.listHandoverItems(ctx, scope); return err },
 	}
 	for _, load := range loaders {
 		if err := load(); err != nil {
@@ -162,5 +165,6 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		ClientItems:    sets.clientItems.of(caseID),
 		BeforeAfter:    sets.beforeAfter.of(caseID),
 		ClientFeedback: sets.clientFeedback.of(caseID),
+		HandoverItems:  sets.handoverItems.of(caseID),
 	}
 }

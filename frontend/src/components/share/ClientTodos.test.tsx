@@ -43,6 +43,13 @@ describe('ClientTodos', () => {
     expect(link).toHaveTextContent('有空時給我們評分與幾句話')
     expect(screen.queryByText('請向設計師索取連結')).not.toBeInTheDocument()
   })
+  it('sends the client to the handover link with how many items are left', () => {
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'handover', title: '交屋點交簽收', count: 3, token: 'hand', overdue: false }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveAttribute('href', '/s/hand')
+    expect(link).toHaveTextContent('交屋點交簽收')
+    expect(link).toHaveTextContent('還有 3 項等您確認收到')
+  })
   it('points a due client supplied item to the list below', () => {
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'client_item', id: 4, title: '嵌燈', count: 12, dueOn: '2026-12-16', overdue: false }]} />)
     const link = screen.getByRole('link')

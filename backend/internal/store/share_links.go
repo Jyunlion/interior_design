@@ -27,6 +27,7 @@ const (
 	ShareCrewSchedule  ShareKind = "crew_schedule"
 
 	ShareDrawingApproval ShareKind = "drawing_approval"
+	ShareHandover        ShareKind = "handover"
 )
 
 type ShareLink struct {

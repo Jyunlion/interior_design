@@ -1,0 +1,81 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Case, CaseHandover as CaseHandoverData, HandoverItem } from '../../api/types.ts'
+import CaseHandover from './CaseHandover.tsx'
+
+const caseData = { id: 3, name: '信義區 陳宅', clientName: '王太太' } as Case
+
+function item(id: number, name: string, receivedAt: string | null = null): HandoverItem {
+  return { id, caseId: 3, position: id, name, quantity: 1, note: '', photoId: null, receivedAt, createdAt: '2026-12-19T02:00:00Z' }
+}
+
+const empty: CaseHandoverData = { items: [], signedAt: null, signedBy: '', signed: false, token: '', sharedAt: null, openedAt: null, lastRemindedAt: null, remindCount: 0 }
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function stubApi(data: CaseHandoverData) {
+  const requests: { method: string; url: string; body: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? 'GET'
+      const url = String(input)
+      requests.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null })
+      if (method === 'POST' && url.endsWith('/handover-items')) {
+        return Promise.resolve(jsonResponse(item(9, '大門鑰匙'), 201))
+      }
+      if (url.endsWith('/handover-link')) {
+        return Promise.resolve(jsonResponse({ token: 'tok123' }))
+      }
+      return Promise.resolve(jsonResponse(data))
+    }),
+  )
+  return requests
+}
+
+function renderCard() {
+  render(
+    <MemoryRouter>
+      <CaseHandover caseData={caseData} />
+    </MemoryRouter>,
+  )
+}
+
+describe('CaseHandover', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('adds a common item in one tap and links to the warranty card and care guides', async () => {
+    const requests = stubApi(empty)
+    renderCard()
+    const card = await screen.findByRole('region', { name: '交屋點交' })
+    expect(within(card).getByRole('link', { name: '保固卡設定' })).toHaveAttribute('href', '/cases/3/edit')
+    expect(within(card).getByRole('link', { name: '保養須知' })).toHaveAttribute('href', '/care-guides')
+    expect(within(card).queryByRole('button', { name: '點交連結給業主' })).not.toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: '＋ 大門鑰匙' }))
+    await vi.waitFor(() => expect(requests.some((r) => r.method === 'POST' && r.url === '/api/cases/3/handover-items')).toBe(true))
+    expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ name: '大門鑰匙', quantity: 1, note: '', photoId: null })
+  })
+
+  it('creates the link once there are items and shows how many the client ticked', async () => {
+    stubApi({ ...empty, items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z'), item(2, '遙控器')] })
+    renderCard()
+    const card = await screen.findByRole('region', { name: '交屋點交' })
+    expect(within(card).queryByRole('button', { name: '＋ 大門鑰匙' })).not.toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: '點交連結給業主' }))
+    expect(await within(card).findByText('點交連結')).toBeInTheDocument()
+    expect(within(card).getByText(/業主已勾 1／2 項/)).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: '傳到 LINE' }).getAttribute('href')).toContain(encodeURIComponent('・遙控器 ×1'))
+  })
+
+  it('locks the list after the client signs', async () => {
+    stubApi({ ...empty, items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')], token: 'tok', signedAt: '2026-12-19T02:00:00Z', signedBy: '王小姐', signed: true })
+    renderCard()
+    const card = await screen.findByRole('region', { name: '交屋點交' })
+    expect(within(card).getByText(/王小姐 已於 .* 簽收 1 項，清單已鎖定/)).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: '編輯' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: '加入點交清單' })).not.toBeInTheDocument()
+  })
+})

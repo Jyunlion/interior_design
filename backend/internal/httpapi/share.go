@@ -93,6 +93,7 @@ type shareView struct {
 	Payment     *store.PaymentMilestone `json:"payment,omitempty"`
 	Progress    *shareProgress          `json:"progress,omitempty"`
 	Acceptance  *shareAcceptance        `json:"acceptance,omitempty"`
+	Handover    *store.Handover         `json:"handover,omitempty"`
 	Selections  []store.Selection       `json:"selections,omitempty"`
 	Studio      *store.Studio           `json:"studio,omitempty"`
 	Contract    *shareContract          `json:"contract,omitempty"`
@@ -346,6 +347,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 			items[index] = items[index].WithoutFixReport()
 		}
 		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned}
+		return view, err
+	case store.ShareHandover:
+		handover, err := a.store.CaseHandover(ctx, link.CaseID)
+		view.Handover = &handover
 		return view, err
 	case store.ShareSelections:
 		view.Selections, err = a.store.ListSelections(ctx, link.CaseID)
@@ -653,6 +658,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		_, err = a.store.DecideChangeOrder(r.Context(), link.TargetID, true, "", by)
 	case store.ShareAcceptance:
 		err = a.store.AcceptCase(r.Context(), link.CaseID, by)
+	case store.ShareHandover:
+		err = a.store.SignHandover(r.Context(), link.CaseID, by)
 	case store.ShareSelections:
 		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by, request.Choices)
 	case store.ShareMeeting:

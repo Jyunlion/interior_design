@@ -22,6 +22,7 @@ type ClientTodoSources struct {
 	ClientTasks     []Todo
 	Drawings        []PendingDocumentApproval
 	ClientItems     []ClientItem
+	Handover        HandoverShare
 }
 
 func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
@@ -154,17 +155,23 @@ func (s *Store) batchPunchItems(ctx context.Context, ids []int64, sources map[in
 func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	return eachRow(ctx, s.db, "share tokens",
 		`SELECT c.id, sel.token, sel.created_at, c.selections_reminded_at, c.selections_remind_count,
-		   acc.token, acc.created_at, c.acceptance_reminded_at, c.acceptance_remind_count
+		   acc.token, acc.created_at, c.acceptance_reminded_at, c.acceptance_remind_count,
+		   hand.token, hand.created_at, c.handover_reminded_at, c.handover_remind_count, c.handover_signed_at,
+		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id),
+		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL)
 		 FROM cases c
 		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
 		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
+		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) hand ON true
 		 WHERE c.id = ANY(?)`,
-		[]any{ShareSelections, ShareAcceptance, ids},
+		[]any{ShareSelections, ShareAcceptance, ShareHandover, ids},
 		func(row rowScanner) error {
 			var caseID int64
 			var selToken, selAt, selReminded, accToken, accAt, accReminded sql.NullString
-			var selCount, accCount int
-			if err := row.Scan(&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount); err != nil {
+			var handToken, handAt, handReminded, handSigned sql.NullString
+			var selCount, accCount, handCount, handItems, handPending int
+			if err := row.Scan(&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount,
+				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending); err != nil {
 				return err
 			}
 			source := sources[caseID]
@@ -172,16 +179,18 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(selReminded), RemindCount: selCount}}
 			source.AcceptanceShare = AcceptanceShare{Token: accToken.String, SharedAt: parseTime(accAt),
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(accReminded), RemindCount: accCount}}
+			source.Handover = HandoverShare{Token: handToken.String, SharedAt: parseTime(handAt), Items: handItems, Pending: handPending, SignedAt: parseTime(handSigned),
+				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(handReminded), RemindCount: handCount}}
 			return nil
 		})
 }
 
-func (s *Store) CaseClientShares(ctx context.Context, caseID int64) (SelectionsShare, AcceptanceShare, error) {
+func (s *Store) CaseClientShares(ctx context.Context, caseID int64) (*ClientTodoSources, error) {
 	sources := map[int64]*ClientTodoSources{caseID: {}}
 	if err := s.batchCaseShareTokens(ctx, []int64{caseID}, sources); err != nil {
-		return SelectionsShare{}, AcceptanceShare{}, err
+		return nil, err
 	}
-	return sources[caseID].SelectionsShare, sources[caseID].AcceptanceShare, nil
+	return sources[caseID], nil
 }
 
 func (s *Store) batchSettlements(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
