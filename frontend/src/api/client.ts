@@ -91,7 +91,9 @@ import { stopNoticeInput, stopNoticeSentInput } from './inputs.ts'
 import { bankStatementInput } from './inputs.ts'
 import type { BankStatementMatch } from './types.ts'
 import type { ExpenseStatementMatch } from './types.ts'
+import type { TaskSnooze, TaskSnoozeClearInput, TaskSnoozeInput } from './types.ts'
 import { crewNameDismissalInput } from './inputs.ts'
+import { taskSnoozeClearInput, taskSnoozeInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
 import { crewHandoffHiddenInput } from './inputs.ts'
 import type { CrewHandoffHiddenInput } from './types.ts'
@@ -506,6 +508,9 @@ export const api = {
   addCrewAlias: (id: number, alias: string) => request<CrewContact>('POST', `/crew-contacts/${id}/aliases`, crewAliasInput({ alias })),
   listCrewNameDismissals: () => request<string[]>('GET', '/crew-name-dismissals'),
   dismissCrewName: (name: string) => request<void>('POST', '/crew-name-dismissals', crewNameDismissalInput({ name })),
+  listTaskSnoozes: () => request<TaskSnooze[]>('GET', '/task-snoozes'),
+  snoozeTask: (input: TaskSnoozeInput) => request<void>('PUT', '/task-snoozes', taskSnoozeInput(input)),
+  clearTaskSnooze: (input: TaskSnoozeClearInput) => request<void>('POST', '/task-snoozes/clear', taskSnoozeClearInput(input)),
   crewStatementLink: (id: number) => request<{ token: string }>('POST', `/crew-contacts/${id}/statement-link`),
   revokeCrewStatementLink: (id: number) => request<void>('DELETE', `/crew-contacts/${id}/statement-link`),
   crewScheduleLink: (id: number) => request<{ token: string }>('POST', `/crew-contacts/${id}/schedule-link`),

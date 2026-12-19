@@ -980,3 +980,10 @@ EXCEPTION WHEN insufficient_privilege OR internal_error OR unique_violation THEN
     NULL;
 END
 $$;
+CREATE TABLE IF NOT EXISTS task_snoozes (
+    task_key TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    until_on TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (task_key, fingerprint)
+);

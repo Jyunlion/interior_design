@@ -95,6 +95,7 @@ func seedEveryBackupTable(tc *testClient) {
 	var contact store.CrewContact
 	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "阿明", Phone: "0911000111", Trades: []string{"水電"}, Aliases: []string{"水電阿明"}}, http.StatusCreated, &contact)
 	tc.do(http.MethodPost, "/api/crew-name-dismissals", store.CrewNameDismissalInput{Name: "大同建材"}, http.StatusNoContent, nil)
+	tc.do(http.MethodPut, "/api/task-snoozes", store.TaskSnoozeInput{TaskKey: "billing", Fingerprint: "可以請款 1 期|林宅", Until: tc.clock.In(domain.Taipei).AddDate(0, 0, 3).Format(time.DateOnly)}, http.StatusNoContent, nil)
 	var statementLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/statement-link", contact.ID), nil, http.StatusOK, &statementLink)
 	tc.anonymous().do(http.MethodGet, "/api/share/"+statementLink.Token, nil, http.StatusOK, nil)

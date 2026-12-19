@@ -2249,3 +2249,16 @@ export type ShareClosing = {
   handover: { signedAt: string; signedBy: string; items: { name: string; quantity: number; note: string; receivedAt: string | null }[] } | null
   settlement: SettlementRecord | null
 }
+
+export type TaskSnooze = {
+  taskKey: string
+  fingerprint: string
+  until: string
+}
+
+export type TaskSnoozeInput = TaskSnooze
+
+export type TaskSnoozeClearInput = {
+  taskKey: string
+  fingerprint: string
+}
