@@ -722,6 +722,29 @@ describe('ReceivablesPage uninvoiced payments', () => {
     expect(screen.getByRole('link', { name: '付款對象年度彙總（扣繳憑單）' })).toHaveAttribute('href', '/money/payees')
   })
 
+  it('offers the year-end close check from November to February', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-10T04:00:00Z'))
+    try {
+      stubMoney(false)
+      expect(await screen.findByRole('link', { name: '年底結帳檢查（2026）' })).toHaveAttribute('href', '/money/year-end?year=2026')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('hides the year-end close check outside the closing season', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-10T04:00:00Z'))
+    try {
+      stubMoney(false)
+      await screen.findByRole('link', { name: '年度收支總表（報稅、對帳）' })
+      expect(screen.queryByRole('link', { name: /年底結帳檢查/ })).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('scrolls to the uninvoiced list when opened from the tax period report', async () => {
     const scrolled: Element[] = []
     const originalScroll = Element.prototype.scrollIntoView

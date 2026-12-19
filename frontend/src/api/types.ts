@@ -2043,6 +2043,77 @@ export type PayeeAnnual = {
   payees: PayeeAnnualRow[]
 }
 
+export type YearEndList<T> = {
+  count: number
+  amount: number
+  items: T[]
+}
+
+export type YearEndPayment = {
+  paymentId: number
+  caseId: number
+  caseName: string
+  name: string
+  paidOn: string
+  amount: number
+}
+
+export type YearEndRequest = {
+  milestoneId: number
+  caseId: number
+  caseName: string
+  name: string
+  requestedOn: string
+  daysOverdue: number
+  amount: number
+}
+
+export type YearEndExpense = {
+  expenseId: number
+  caseId: number
+  caseName: string
+  spentOn: string
+  payee: string
+  trade: string
+  amount: number
+}
+
+export type YearEndPayee = {
+  payee: string
+  count: number
+  paid: number
+  largeCount: number
+}
+
+export type YearEndPeriod = {
+  period: string
+  from: string
+  to: string
+  salesCount: number
+  salesAmount: number
+  salesTax: number
+  inputCount: number
+  inputTax: number
+  estimatedTax: number
+  uninvoicedCount: number
+  uninvoicedAmount: number
+}
+
+export type YearEndCheck = {
+  year: string
+  from: string
+  to: string
+  asOf: string
+  issuesInvoices: boolean
+  hasTaxId: boolean
+  uninvoiced: YearEndList<YearEndPayment>
+  unpaidRequests: YearEndList<YearEndRequest>
+  missingReceipts: YearEndList<YearEndExpense>
+  missingInputInvoices: YearEndList<YearEndExpense>
+  unlistedPayees: YearEndList<YearEndPayee>
+  periods: YearEndPeriod[]
+}
+
 export type CatalogPriceAdjustInput = {
   trades: string[]
   mode: 'percent' | 'amount'

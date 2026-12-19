@@ -1,6 +1,7 @@
 import type {
   AnnualSummary,
   PayeeAnnual,
+  YearEndCheck,
   CrewDoneInput,
   CrewRescheduleInput,
   BackupStatus,
@@ -292,6 +293,7 @@ export const api = {
   monthlyReport: (month: string) => request<MonthlyReport>('GET', `/reports/monthly?month=${encodeURIComponent(month)}`),
   annualSummary: (year: string) => request<AnnualSummary>('GET', `/reports/annual?year=${encodeURIComponent(year)}`),
   payeeAnnual: (year: string) => request<PayeeAnnual>('GET', `/reports/payees?year=${encodeURIComponent(year)}`),
+  yearEndCheck: (year: string) => request<YearEndCheck>('GET', `/reports/year-end?year=${encodeURIComponent(year)}`),
   taxPeriodReport: (period: string) => request<TaxPeriodReport>('GET', `/reports/tax-period?period=${encodeURIComponent(period)}`),
   cashFlow: (days: number) => request<CashFlow>('GET', `/cash-flow?days=${days}`),
   backupStatus: () => request<BackupStatus>('GET', '/backup-status'),

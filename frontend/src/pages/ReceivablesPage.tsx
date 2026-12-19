@@ -23,6 +23,7 @@ import { noticeStatus, preBreakBillingTotal, preBreakReadyText, upcomingBillingN
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
+import { defaultYearEndYear, showYearEndEntry } from '../lib/yearEndCheck.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
@@ -35,6 +36,11 @@ function LedgerExport({ currentMonth, issuesInvoices }: { currentMonth: string; 
   return (
     <section className="stack" aria-label="匯出給會計">
       <h2 className="section-title">匯出給會計</h2>
+      {showYearEndEntry(todayInTaipei()) && (
+        <Link className="button" to={`/money/year-end?year=${defaultYearEndYear(todayInTaipei())}`}>
+          年底結帳檢查（{defaultYearEndYear(todayInTaipei())}）
+        </Link>
+      )}
       <div className="grid-2">
         <label className="field">
           <span>月份</span>
