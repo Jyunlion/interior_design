@@ -376,6 +376,56 @@ describe('ScheduleTab', () => {
     expect(posted[0]).toMatchObject({ trade: '泥作', agreedPay: 65000 })
   })
 
+  it('saves a day-rate schedule and lets the designer fix or delete reported labor days', async () => {
+    const calls: { method: string; url: string; body: unknown }[] = []
+    const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '泥作', crewName: '阿土', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-20', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
+    const laborDays = [
+      { workOn: '2026-12-10', workers: 3, note: '貼磚', reportedBy: '阿土', reportedAt: '2026-12-10T09:00:00Z', correctedAt: null },
+      { workOn: '2026-12-09', workers: 2, note: '', reportedBy: '', reportedAt: '2026-12-09T09:00:00Z', correctedAt: null },
+    ]
+    const schedule = [{ ...base, agreedPay: null, dayRate: 2500, claimedPay: 5000, laborDays }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        if (method !== 'GET') {
+          calls.push({ method, url: String(input), body: init?.body ? JSON.parse(String(init.body)) : null })
+          return Promise.resolve(jsonResponse(schedule[0], method === 'POST' ? 201 : 200))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? schedule : []))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('點工 每工 NT$ 2,500・出工 2 天・共 5 工・應付 NT$ 12,500・師傅已請 NT$ 5,000')).toBeInTheDocument()
+    expect(screen.getByText('阿土回報')).toBeInTheDocument()
+    expect(screen.getByText('設計師補登')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /補填工錢|填工錢/ })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '改 12/10 出工' }))
+    fireEvent.change(screen.getByLabelText('出工人數'), { target: { value: '21' } })
+    expect(screen.getByRole('button', { name: '儲存' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('出工人數'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toEqual({ method: 'PUT', url: '/api/schedule/4/labor-days/2026-12-10', body: { workers: 2, note: '貼磚' } })
+    fireEvent.click(screen.getByRole('button', { name: '刪除 12/9 出工' }))
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+    expect(calls[1]).toMatchObject({ method: 'DELETE', url: '/api/schedule/4/labor-days/2026-12-09' })
+
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '拆除' } })
+    fireEvent.click(screen.getByRole('button', { name: '點工（每工單價）' }))
+    fireEvent.change(screen.getByLabelText(/^每工單價/), { target: { value: '200000' } })
+    expect(screen.getByRole('button', { name: '加入排程' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/^每工單價/), { target: { value: '2,800' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect(calls).toHaveLength(3))
+    expect(calls[2].body).toMatchObject({ trade: '拆除', agreedPay: null, dayRate: 2800 })
+  })
+
   it('prefills the agreed pay from the same crew and trade last time, keeping manual edits', async () => {
     const posted: unknown[] = []
     const asked: string[] = []
