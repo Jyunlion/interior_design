@@ -6,7 +6,7 @@ import { scheduleAnchor } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { daysBetween } from './todos.ts'
 
-export type TodayFocus = 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback'
+export type TodayFocus = 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'invoiceReady' | TodayFocus
@@ -59,6 +59,10 @@ export function feedbackDueCount(summary: CaseSummary): number {
   return summary.feedbackDue ?? 0
 }
 
+export function crewInsuranceDueCount(summary: CaseSummary): number {
+  return summary.crewInsuranceDue ?? 0
+}
+
 function unpaidLaborPath(c: Case): string {
   const path = `/cases/${c.id}?tab=schedule`
   return c.summary.unpaidLabor === 1 && c.summary.unpaidLaborScheduleId ? `${path}#${scheduleAnchor(c.summary.unpaidLaborScheduleId)}` : path
@@ -79,6 +83,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   feedback: (c) => `/cases/${c.id}?tab=punch#${caseFeedbackAnchor}`,
   clientReplies: (c) => `/cases/${c.id}?tab=${clientReplyTab(c.summary)}`,
   clientItems: (c) => `/cases/${c.id}?tab=selections#${clientItemsAnchor}`,
+  crewInsurance: (c) => `/cases/${c.id}?tab=schedule`,
 }
 
 export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
@@ -89,6 +94,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
   feedback: feedbackDueCount,
   clientReplies: clientReplyCount,
   clientItems: clientItemsDueCount,
+  crewInsurance: crewInsuranceDueCount,
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
@@ -99,6 +105,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   feedback: '驗收滿 7 天還沒留回饋',
   clientReplies: '業主回覆待看',
   clientItems: '業主自備品快到期',
+  crewInsurance: '師傅意外險快到期',
 }
 
 function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix = ''): TodayTask {
@@ -155,6 +162,10 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   const claims = countsBy(cases, crewClaimCount)
   if (claims.length > 0) {
     tasks.push(caseTask('crewClaims', claims, `${focusLabels.crewClaims} ${total(claims)} 筆`))
+  }
+  const insurance = countsBy(cases, crewInsuranceDueCount)
+  if (insurance.length > 0) {
+    tasks.push(caseTask('crewInsurance', insurance, `${focusLabels.crewInsurance} ${total(insurance)} 位`))
   }
   const labor = countsBy(cases, unpaidLaborCount)
   if (labor.length > 0) {

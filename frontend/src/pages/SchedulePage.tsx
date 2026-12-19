@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Appointment, CrewAssignment } from '../api/types.ts'
+import type { Appointment, ScheduledCrew } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import AppointmentList from '../components/AppointmentList.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { uninsuredOnDay } from '../lib/crewInsurance.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { addDays, doneOnDay, formatDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
 
@@ -24,7 +25,7 @@ function dayLabel(day: string, today: string): string {
 function SchedulePage() {
   const today = todayInTaipei()
   const [from, setFrom] = useState(today)
-  const [assignments, setAssignments] = useState<CrewAssignment[] | null>(null)
+  const [assignments, setAssignments] = useState<ScheduledCrew[] | null>(null)
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [error, setError] = useState('')
   const to = addDays(from, spanDays - 1)
@@ -91,6 +92,7 @@ function SchedulePage() {
                       <span className="muted">{crew.caseName}</span>
                       {doneOnDay(crew, day) && <span className="badge badge--confirmed crew-row__done">已完工</span>}
                       {crew.reschedule && <span className="text-danger">師傅要求改期</span>}
+                      {uninsuredOnDay(crew, day) && <span className="text-danger">意外險已過期</span>}
                     </span>
                     <span className="chevron" aria-hidden="true">
                       ›

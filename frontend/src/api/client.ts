@@ -75,6 +75,8 @@ import type {
 } from './types.ts'
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
+import { crewInsuranceInput } from './inputs.ts'
+import type { CrewInsuranceInput, ScheduledCrew } from './types.ts'
 import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
 import { advanceBillInput, clientRequestInput, clientRequestReplyInput, crewScheduleLaborInput } from './inputs.ts'
 import type { CrewScheduleLaborInput } from './types.ts'
@@ -474,12 +476,13 @@ export const api = {
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>
-    request<CrewAssignment[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    request<ScheduledCrew[]>('GET', `/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   listCrews: () => request<Crew[]>('GET', '/crews'),
   crewLastPay: (caseId: number, crewName: string, trade: string) =>
     request<{ last: CrewLastPay | null }>('GET', `/cases/${caseId}/crew-last-pay?${new URLSearchParams({ crewName, trade })}`),
   listCrewContacts: () => request<CrewContact[]>('GET', '/crew-contacts'),
   getCrewContact: (id: number) => request<CrewContactDetail>('GET', `/crew-contacts/${id}`),
+  setCrewInsurance: (id: number, input: CrewInsuranceInput) => request<CrewContact>('PUT', `/crew-contacts/${id}/insurance`, crewInsuranceInput(input)),
   createCrewContact: (input: CrewContactInput) => request<CrewContact>('POST', '/crew-contacts', crewContactInput(input)),
   updateCrewContact: (id: number, input: CrewContactInput) => request<CrewContact>('PUT', `/crew-contacts/${id}`, crewContactInput(input)),
   deleteCrewContact: (id: number) => request<void>('DELETE', `/crew-contacts/${id}`),
@@ -616,6 +619,8 @@ export const api = {
     request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/confirm`, { name }),
   reportCrewScheduleLabor: (token: string, visitId: number, input: CrewScheduleLaborInput) =>
     request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/visits/${visitId}/labor`, crewScheduleLaborInput(input)),
+  setCrewScheduleInsurance: (token: string, input: CrewInsuranceInput) =>
+    request<CrewScheduleShare>('POST', `/share/${encodeURIComponent(token)}/insurance`, crewInsuranceInput(input)),
   replyCrewStatement: (token: string, input: CrewStatementReplyInput) =>
     request<CrewStatementShare>('POST', `/share/${encodeURIComponent(token)}/statement-reply`, crewStatementReplyInput(input)),
   uploadTransferPhoto: (token: string, file: File) => {

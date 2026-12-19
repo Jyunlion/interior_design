@@ -65,6 +65,7 @@ const (
 	canaryHandover      leakCanary = "handover item note"
 	canaryInvoiceBuyer  leakCanary = "case invoice buyer"
 	canaryOtherInvoice  leakCanary = "other case invoice buyer"
+	canaryCrewBInsure   leakCanary = "crew B insurance note"
 	canaryCaseBudget    leakCanary = "case client budget"
 )
 
@@ -170,7 +171,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryFeedback:     "FEEDBACKCANARY",
 			canaryHandover:     "HANDOVERCANARY",
 			canaryInvoiceBuyer: "INVOICEBUYERCANARY", canaryOtherInvoice: "OTHERINVOICECANARY",
-			canaryCaseBudget: "2468013",
+			canaryCrewBInsure: "CREWBINSURECANARY",
+			canaryCaseBudget:  "2468013",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -293,6 +295,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.link(store.ShareCrewSchedule, schedule.Token)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/schedule-link", contactB.ID), nil, http.StatusOK, &scheduleB)
 	seed.tokens[scheduleB.Token] = store.ShareCrewSchedule
+	tc.do(http.MethodPut, fmt.Sprintf("/api/crew-contacts/%d/insurance", contactB.ID), store.CrewInsuranceInput{ExpiresOn: "2027-05-01", Note: value(canaryCrewBInsure)}, http.StatusOK, nil)
 
 	var meeting store.MeetingNote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), store.MeetingInput{HeldOn: "2026-11-25", Title: "第一次會議", Attendees: "陳小姐", Body: "確認動線"}, http.StatusCreated, &meeting)
@@ -429,6 +432,13 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 			t.Fatalf("schedule labor report not shown: %s", reported)
 		}
 		bodies[laborPath] = string(reported)
+		insurancePath := base + "/insurance"
+		var insured json.RawMessage
+		client.do(http.MethodPost, insurancePath, store.CrewInsuranceInput{ExpiresOn: "2027-04-30", Note: "甲師傅保單"}, http.StatusOK, &insured)
+		if !strings.Contains(string(insured), `"expiresOn":"2027-04-30"`) {
+			t.Fatalf("schedule insurance not shown: %s", insured)
+		}
+		bodies[insurancePath] = string(insured)
 	case store.ShareProgress:
 		fetch(fmt.Sprintf("%s/appointments/%d/calendar.ics", base, seed.appointmentID), http.StatusOK)
 	}

@@ -78,4 +78,20 @@ describe('CrewScheduleView', () => {
     expect(screen.getByRole('link', { name: '加到手機行事曆（自動更新）' })).toBeInTheDocument()
     expect(screen.queryByText(lineHint)).toBeNull()
   })
+
+  it('lets the crew fill in their own accident insurance from the schedule link', async () => {
+    const sent: unknown[] = []
+    const updated: CrewScheduleShare = { kind: 'crew_schedule', schedule: { crewName: '阿明', visits: [], insurance: { expiresOn: '2027-06-30', note: '國泰產險' } } }
+    respondWith(updated, sent)
+    const onUpdated = vi.fn()
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [], insurance: { expiresOn: '', note: '' } }} onUpdated={onUpdated} />)
+    const section = screen.getByRole('region', { name: '意外險' })
+    expect(within(section).getByText(/不用身分證字號或生日/)).toBeInTheDocument()
+    fireEvent.change(within(section).getByLabelText('意外險到期日'), { target: { value: '2027-06-30' } })
+    fireEvent.change(within(section).getByLabelText('保險公司或保單號碼（選填）'), { target: { value: '國泰產險' } })
+    fireEvent.click(within(section).getByRole('button', { name: '儲存意外險' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))
+    expect(sent).toEqual([{ url: '/api/share/tok/insurance', body: { expiresOn: '2027-06-30', note: '國泰產險' } }])
+    expect(await screen.findByText('已更新，謝謝')).toBeInTheDocument()
+  })
 })

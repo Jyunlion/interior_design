@@ -111,3 +111,5 @@ import type { CrewScheduleLaborInput } from './types.ts'
 export const crewScheduleLaborInput = only<CrewScheduleLaborInput>({ name: true, workers: true })
 import type { HandoverItemInput } from './types.ts'
 export const handoverItemInput = only<HandoverItemInput>({ name: true, quantity: true, note: true, photoId: true })
+import type { CrewInsuranceInput } from './types.ts'
+export const crewInsuranceInput = only<CrewInsuranceInput>({ expiresOn: true, note: true })
