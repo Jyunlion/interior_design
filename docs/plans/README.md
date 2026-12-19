@@ -176,3 +176,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [home-case-list-perf](2026-12-19-home-case-list-perf.md) | 首頁與案件列表在案件多時仍快：並行獨立查詢、連線池 10、關閉 JIT、seedbig -home -db-latency | #351 |
 | [site-log-crew-prefill](2026-12-19-site-log-crew-prefill.md) | 施工日誌一鍵帶入今天在場的工班與出工人數（不施工日提示） | #352 |
 | [home-delay-risk](2026-12-19-home-delay-risk.md) | 首頁「可能延誤」：完工日剩 7 個工作天仍有工班沒完工、排到完工日後、師傅沒回報完工；排程分頁列原因並可調整完工日或 LINE 提醒師傅 | #358 |
+| [trade-handoff-notes](2026-12-19-trade-handoff-notes.md) | 完工回報留「給下一個工種的話」與最多 3 張照片，同案後續工種師傅連結看得到，設計師可隱藏 | #368 |

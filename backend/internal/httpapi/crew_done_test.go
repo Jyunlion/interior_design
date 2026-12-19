@@ -63,7 +63,7 @@ func TestCrewReportsDoneWithPhotosThroughTheirLink(t *testing.T) {
 		t.Fatalf("site log with crew photo: %+v", progressView.Progress.SiteLogs)
 	}
 
-	for range store.MaxCrewPhotos - 1 {
+	for range store.MaxCrewUploads - 1 {
 		client.uploadPhotoTo("/api/share/"+link.Token+"/crew-photos", http.StatusCreated, nil)
 	}
 	client.uploadPhotoTo("/api/share/"+link.Token+"/crew-photos", http.StatusConflict, nil)

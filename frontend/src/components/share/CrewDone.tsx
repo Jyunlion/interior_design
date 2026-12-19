@@ -8,10 +8,12 @@ import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CrewLeftover from './CrewLeftover.tsx'
+import { OwnHandoff } from './CrewHandoffs.tsx'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
 
 const maxPhotos = 10
+const maxHandoffPhotos = 3
 
 type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; prominent?: boolean; onFinished?: () => void }
 
@@ -25,6 +27,9 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
   const [busy, setBusy] = useState(false)
   const [warning, setWarning] = useState('')
   const [photosPending, setPhotosPending] = useState(0)
+  const [handoffNote, setHandoffNote] = useState('')
+  const [handoffPhotoIds, setHandoffPhotoIds] = useState<number[]>([])
+  const [handoffPending, setHandoffPending] = useState(0)
   const [unfinished, setUnfinished] = useState<ReadonlySet<string>>(new Set())
   const checklist = crewChecklist(crew.work.items)
 
@@ -58,6 +63,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
             ))}
           </div>
         )}
+        {crew.handoff && <OwnHandoff token={token} handoff={crew.handoff} />}
       </section>
     )
   }
@@ -97,6 +103,8 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
           note: note.trim(),
           photoIds,
           unfinishedItemKeys: checklist.filter((item) => unfinished.has(item.key)).map((item) => item.key),
+          handoffNote: handoffNote.trim(),
+          handoffPhotoIds,
         }),)
       signer.remember(name)
       setWarning('')
@@ -147,6 +155,29 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
         <span>說明（選填）</span>
         <textarea className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：管線已試壓，明天可以封板" />
       </label>
+      <fieldset className="crew-handoff-field">
+        <legend>給下一個工種的話（選填）</legend>
+        <p className="hint">管線位置、注意事項，下一個進場的師傅會在他的連結看到。</p>
+        <textarea
+          className="input"
+          rows={3}
+          maxLength={500}
+          aria-label="給下一個工種的話"
+          value={handoffNote}
+          onChange={(e) => setHandoffNote(e.target.value)}
+          placeholder="例：浴室牆面離地 30 公分有冷熱水管，鑽孔請避開"
+        />
+        <PhotoUploader
+          onPendingChange={setHandoffPending}
+          upload={(file) => api.uploadCrewPhoto(token, file)}
+          srcFor={(id) => sharePhotoUrl(token, id)}
+          photoIds={handoffPhotoIds}
+          onChange={(ids) => setHandoffPhotoIds(ids.slice(0, maxHandoffPhotos))}
+          disabled={handoffPhotoIds.length >= maxHandoffPhotos}
+          addLabel={`拍管線位置（最多 ${maxHandoffPhotos} 張）`}
+          alt="交接照片"
+        />
+      </fieldset>
       <SignerNameField field={signer} />
       <ErrorText message={error} />
       {warning ? (
@@ -166,7 +197,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
           <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>
             取消
           </button>
-          <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
+          <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0 || handoffPending > 0}>
             送出完工回報
           </button>
         </div>

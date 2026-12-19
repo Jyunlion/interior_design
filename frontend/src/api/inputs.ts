@@ -23,7 +23,7 @@ export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, tra
 export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true })
 export const todoInput = only<TodoInput>({ title: true, dueOn: true, forClient: true })
 export const repairInput = only<RepairInput>({ location: true, description: true, name: true, photoIds: true })
-export const crewDoneInput = only<CrewDoneInput>({ name: true, note: true, photoIds: true, unfinishedItemKeys: true })
+export const crewDoneInput = only<CrewDoneInput>({ name: true, note: true, photoIds: true, unfinishedItemKeys: true, handoffNote: true, handoffPhotoIds: true })
 export const meetingInput = only<MeetingInput>({ heldOn: true, title: true, attendees: true, body: true })
 export const siteLogPhraseInput = only<SiteLogPhraseInput>({ trade: true, phrase: true })
 export const crewRescheduleInput = only<CrewRescheduleInput>({ name: true, startsOn: true, endsOn: true, reason: true })
@@ -119,3 +119,5 @@ import type { StopNoticeSentInput } from './types.ts'
 export const stopNoticeSentInput = only<StopNoticeSentInput>({ caseId: true, assignmentId: true })
 import type { BankStatementInput } from './types.ts'
 export const bankStatementInput = only<BankStatementInput>({ text: true })
+import type { CrewHandoffHiddenInput } from './types.ts'
+export const crewHandoffHiddenInput = only<CrewHandoffHiddenInput>({ hidden: true })

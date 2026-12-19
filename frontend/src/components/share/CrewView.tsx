@@ -10,6 +10,7 @@ import ConfirmForm from './ConfirmForm.tsx'
 import DayRangeText from './DayRangeText.tsx'
 import CrewDone from './CrewDone.tsx'
 import CrewNeighbors from './CrewNeighbors.tsx'
+import CrewHandoffs from './CrewHandoffs.tsx'
 import CrewLabor from './CrewLabor.tsx'
 import CrewPayAck from './CrewPayAck.tsx'
 import CrewWork from './CrewWork.tsx'
@@ -174,6 +175,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
           <p className="pre-wrap">{crew.note}</p>
         </section>
       )}
+      <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />
       {!punchWaiting && punchList}
       <CrewRequests token={token} crew={crew} onUpdated={onUpdated} />
       <CrewClaims token={token} crew={crew} onUpdated={onUpdated} />

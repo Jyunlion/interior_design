@@ -142,7 +142,8 @@ func seedEveryBackupTable(tc *testClient) {
 	var crewView shareView
 	client.do(http.MethodGet, "/api/share/"+crewToken, nil, http.StatusOK, &crewView)
 	items := crewView.Crew.Work.Items
-	client.do(http.MethodPost, "/api/share/"+crewToken+"/done", map[string]any{"name": "阿明", "unfinishedItemKeys": []string{items[1].Key}}, http.StatusOK, &crewView)
+	handoffPhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-photos")
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/done", map[string]any{"name": "阿明", "unfinishedItemKeys": []string{items[1].Key}, "handoffNote": "冷熱水管走天花", "handoffPhotoIds": []int64{handoffPhoto}}, http.StatusOK, &crewView)
 	*tc.clock = tc.clock.Add(time.Hour)
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/leftover-done", map[string]any{"name": "阿明", "itemKeys": []string{crewView.Crew.Unfinished[0].Key}}, http.StatusOK, nil)
 	materialPhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-request-photos")
@@ -171,6 +172,11 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
 	var schedule []store.CrewAssignment
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", caseID), nil, http.StatusOK, &schedule)
+	for _, entry := range schedule {
+		if entry.Handoff != nil {
+			tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/handoff-hidden", entry.ID), store.CrewHandoffHiddenInput{Hidden: true}, http.StatusOK, nil)
+		}
+	}
 	agreed := schedule[0].CrewAssignmentInput
 	agreed.AgreedPay = canaryAmount("65000")
 	agreed.SundayWork = true
@@ -319,6 +325,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["cases"], "warranty_checkin_sent_at") {
 		t.Fatal("seed data must include a warranty check-in marked sent")
+	}
+	if !anyRowContains(t, tables["crew_assignments"], "handoff_note", "冷熱水管走天花") || !anyRowHas(t, tables["crew_assignments"], "handoff_hidden_at") || !anyRowHas(t, tables["photos"], "crew_handoff_assignment_id") {
+		t.Fatal("seed data must include a hidden crew handoff note with a photo")
 	}
 	if !anyRowHas(t, tables["photos"], "client_todo_id") {
 		t.Fatal("seed data must include a photo the client attached to a finished todo")

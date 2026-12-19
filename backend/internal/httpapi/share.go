@@ -147,6 +147,8 @@ type shareCrew struct {
 	Statement    string                       `json:"statementLink,omitempty"`
 	Pay          *shareCrewPay                `json:"pay"`
 	Labor        *shareCrewLabor              `json:"labor"`
+	Handoff      *shareOwnHandoff             `json:"handoff"`
+	Handoffs     []shareCrewHandoff           `json:"previousHandoffs"`
 }
 
 type shareCrewLabor struct {
@@ -455,6 +457,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
+		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule),
 	}, nil
 }
 
@@ -770,7 +773,8 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 		return photo.SelectionID != nil
 	case store.ShareCrew:
 		return (photo.CrewID != nil && *photo.CrewID == link.TargetID) ||
-			(photo.CrewRequestAssignmentID != nil && *photo.CrewRequestAssignmentID == link.TargetID)
+			(photo.CrewRequestAssignmentID != nil && *photo.CrewRequestAssignmentID == link.TargetID) ||
+			(photo.CrewHandoffID != nil && *photo.CrewHandoffID == link.TargetID)
 	default:
 		return false
 	}
