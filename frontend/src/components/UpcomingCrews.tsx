@@ -65,7 +65,7 @@ function UpcomingCrews() {
                 </a>
               )}
             </span>
-            {assignment.agreedPay === null && (
+            {assignment.agreedPay === null && !assignment.dayRate && (
               <CrewPayQuickEdit crew={assignment} who={assignment.crewName || `${assignment.trade}師傅`} onSaved={paySaved} />
             )}
           </li>

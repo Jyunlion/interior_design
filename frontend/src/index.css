@@ -3961,3 +3961,32 @@ html {
   margin: 0;
   font-weight: 700;
 }
+
+.crew-labor h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.crew-labor__total {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.crew-labor__stepper {
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  align-items: center;
+  gap: 12px;
+}
+
+.crew-labor__stepper .button {
+  min-height: 56px;
+  font-size: 1.5rem;
+}
+
+.crew-labor__count {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
