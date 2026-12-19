@@ -79,13 +79,30 @@ export function combinedPaymentTotal(milestones: Pick<PaymentMilestone, 'amount'
   return milestones.reduce((sum, milestone) => sum + milestone.amount, 0)
 }
 
-export function combinedPaymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: Pick<PaymentMilestone, 'name' | 'amount' | 'dueOn' | 'shareToken'>[]): string {
-  const lines = milestones.map((milestone) => {
+type CombinedLine = Pick<PaymentMilestone, 'name' | 'amount' | 'dueOn' | 'shareToken'>
+
+function combinedPaymentLines(milestones: CombinedLine[]): string[] {
+  return milestones.map((milestone) => {
     const due = milestone.dueOn ? `，請於 ${formatDay(milestone.dueOn)}前付款` : ''
     return `・${paymentLabel(milestone.name)} ${formatMoney(milestone.amount)}${due}，明細：\n${shareUrl(milestone.shareToken)}`
   })
+}
+
+export function combinedPaymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: CombinedLine[]): string {
   const head = `${clientGreeting(caseData)}，「${caseData.name}」以下 ${milestones.length} 期一起請款，共 ${formatMoney(combinedPaymentTotal(milestones))}：`
-  return [head, ...lines, '每期可分開付款，匯款後在該期連結按「我已匯款」就好，謝謝您！'].join('\n')
+  return [head, ...combinedPaymentLines(milestones), '每期可分開付款，匯款後在該期連結按「我已匯款」就好，謝謝您！'].join('\n')
+}
+
+type UnpaidRequested = Pick<PaymentMilestone, 'status' | 'shareToken'>
+
+export function unpaidRequested<T extends UnpaidRequested>(milestones: T[]): T[] {
+  return milestones.filter((m) => (m.status === 'requested' || m.status === 'partial' || m.status === 'overdue') && m.shareToken !== '')
+}
+
+export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: (CombinedLine & Pick<PaymentMilestone, 'paidAmount' | 'status'>)[]): string {
+  const owed = milestones.map((m) => ({ ...m, amount: paymentShortfall(m) }))
+  const head = `${clientGreeting(caseData)}，「${caseData.name}」以下 ${owed.length} 期款項還沒收到，共 ${formatMoney(combinedPaymentTotal(owed))}，想跟您確認一下：`
+  return [head, ...combinedPaymentLines(owed), '方便的話再麻煩安排，匯款後在該期連結按「我已匯款」就好，謝謝您！'].join('\n')
 }
 
 export type CaseBillingGroup<T> = { caseId: number; items: T[] }

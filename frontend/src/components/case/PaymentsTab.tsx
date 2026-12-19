@@ -8,11 +8,12 @@ import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type SplitPreset, splitByPercents, splitPresets, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { agreedBreakdowns } from '../../lib/moneyLineState.ts'
-import { dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { unpaidRequested, dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
 import { useIssuesInvoices, useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { invoiceCopyText } from '../../lib/invoiceInfo.ts'
 import CopyInvoiceDetails from '../CopyInvoiceDetails.tsx'
+import CombinedPaymentReminder from '../CombinedPaymentReminder.tsx'
 import CombinedPaymentRequest from '../CombinedPaymentRequest.tsx'
 import ActionBar from '../ActionBar.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
@@ -104,6 +105,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const nextPending = beforeConfirm ? undefined : milestones.find((m) => m.status === 'pending')
   const justBilled = [...(payments?.designFees ?? []), ...milestones, ...(payments?.advances ?? [])].find((m) => m.id === justBilledId && m.shareToken !== '' && m.status !== 'pending' && m.status !== 'paid')
   const billingReady = beforeConfirm ? [] : billingReadyMilestones(milestones)
+  const awaitingPayment = unpaidRequested(milestones)
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
   const contractTotal = payments?.splitBase?.total ?? caseData.summary.contractTotal
   const baseLabel = beforeConfirm ? '報價' : '合約'
@@ -246,6 +248,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           }}
           onDone={() => setCombinedOpen(false)}
         />
+      )}
+      {awaitingPayment.length >= 2 && (
+        <CombinedPaymentReminder key={awaitingPayment.map((m) => m.id).join('-')} caseName={caseData.name} clientName={caseData.clientName} milestones={awaitingPayment} onRecorded={refresh} />
       )}
       {billingReady.map((milestone) => (
         <div key={milestone.id} className="notice notice--action" role="status">

@@ -1,0 +1,66 @@
+import { useState } from 'react'
+import { api, errorMessage } from '../api/client.ts'
+import type { PaymentMilestone } from '../api/types.ts'
+import { combinedPaymentTotal, combinedReminderMessage, paymentShortfall } from '../lib/payments.ts'
+import { formatMoney } from '../lib/format.ts'
+import ErrorText from './ErrorText.tsx'
+import ShareActions from './ShareActions.tsx'
+
+type Props = {
+  caseName: string
+  clientName: string
+  milestones: PaymentMilestone[]
+  onRecorded: () => void
+}
+
+function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded }: Props) {
+  const [open, setOpen] = useState(false)
+  const [recorded, setRecorded] = useState(false)
+  const [error, setError] = useState('')
+  const owed = milestones.map((m) => ({ ...m, amount: paymentShortfall(m) }))
+  const total = formatMoney(combinedPaymentTotal(owed))
+
+  async function recordAll() {
+    if (recorded) {
+      return
+    }
+    setRecorded(true)
+    try {
+      for (const milestone of milestones) {
+        await api.recordPaymentReminder(milestone.id)
+      }
+      setError('')
+    } catch (failure) {
+      setError(`提醒次數沒記錄成功：${errorMessage(failure)}`)
+    }
+    onRecorded()
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="button button--secondary button--block" aria-label={`${caseName}一起提醒（${milestones.length} 期）`} onClick={() => setOpen(true)}>
+        一起提醒（{milestones.length} 期）{total}
+      </button>
+    )
+  }
+
+  return (
+    <div className="stack">
+      <ErrorText message={error} />
+      <ShareActions
+        message={combinedReminderMessage({ name: caseName, clientName }, milestones)}
+        title={`一起提醒 ${milestones.length} 期，共 ${total}，傳一則給業主`}
+        lineLabel={`傳到 LINE：${milestones.length} 期提醒`}
+        onShared={() => void recordAll()}
+      />
+      <button type="button" className="button button--quiet button--small" onClick={() => {
+          setOpen(false)
+          setRecorded(false)
+        }}>
+        收起
+      </button>
+    </div>
+  )
+}
+
+export default CombinedPaymentReminder

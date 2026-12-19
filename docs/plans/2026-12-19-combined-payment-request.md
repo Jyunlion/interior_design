@@ -45,3 +45,9 @@
 ## 風險
 - 依序呼叫 N 次 API，網路慢時要等幾秒；按鈕顯示「請款中…」並停用。
 - 收支頁多一個請求；停工公告列表查詢數已有上限測試。
+
+## 後續：一起提醒（#354）
+- 需求：已請款未收款 ≥2 期時，案件帳務分頁（在「一起請款」旁）出現「一起提醒（N 期）」，產生一則 LINE 文字：逐期列「期名 尚欠金額（付款期限）」與該期連結，並寫合計與「還沒收到」的提醒語氣。收支頁與跨案不做。
+- 沿用既有提醒次數機制（`POST /api/payments/{id}/reminded`，不新增後端）：傳到 LINE 或複製文字時，依序為每一期記錄一次提醒，帳務列顯示「上次提醒…共 N 次」；同一次展開只記一次，收起再展開才會重算，記錄失敗會顯示錯誤但不影響已產生的訊息。
+- 對象為 `requested`／`partial`／`overdue` 且有連結的期數；部分收款的期數金額用尚欠金額（`paymentShortfall`）。
+- 程式：`lib/payments.ts` 抽出 `combinedPaymentLines` 與 `combinedPaymentMessage` 共用，新增 `unpaidRequested`、`combinedReminderMessage`；新元件 `components/CombinedPaymentReminder.tsx`，`PaymentsTab` 接上。測試：`payments.test.ts`、`PaymentsTab.test.tsx`。

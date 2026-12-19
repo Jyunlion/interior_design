@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, unpaidRequested, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -329,5 +329,36 @@ describe('billingByCase', () => {
       [2, 'ac'],
       [1, 'b'],
     ])
+  })
+})
+
+describe('combinedReminderMessage', () => {
+  it('lists each unpaid installment with what is still owed, its due date and own link', () => {
+    const origin = window.location.origin
+    const message = combinedReminderMessage({ name: '王宅', clientName: '王小姐' }, [
+      { name: '第 2 期', amount: 300000, paidAmount: 100000, status: 'partial', dueOn: '2026-12-26', shareToken: 'two' },
+      { name: '木作完工', amount: 250000, paidAmount: 0, status: 'overdue', dueOn: undefined, shareToken: 'three' },
+    ])
+    expect(message).toBe(
+      [
+        '王小姐您好，「王宅」以下 2 期款項還沒收到，共 NT$ 450,000，想跟您確認一下：',
+        '・第 2 期款 NT$ 200,000，請於 12/26（六）前付款，明細：',
+        `${origin}/s/two`,
+        '・木作完工款 NT$ 250,000，明細：',
+        `${origin}/s/three`,
+        '方便的話再麻煩安排，匯款後在該期連結按「我已匯款」就好，謝謝您！',
+      ].join('\n'),
+    )
+  })
+
+  it('keeps only requested, partial and overdue installments that have a link', () => {
+    const rows = [
+      { status: 'requested' as const, shareToken: 'a' },
+      { status: 'pending' as const, shareToken: '' },
+      { status: 'paid' as const, shareToken: 'b' },
+      { status: 'overdue' as const, shareToken: 'c' },
+      { status: 'partial' as const, shareToken: '' },
+    ]
+    expect(unpaidRequested(rows).map((r) => r.shareToken)).toEqual(['a', 'c'])
   })
 })
