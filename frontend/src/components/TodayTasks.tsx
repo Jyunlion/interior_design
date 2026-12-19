@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.ts'
-import type { Case, Payable } from '../api/types.ts'
+import type { Case, Payable, StopNotice } from '../api/types.ts'
 import { todayTasks, type TodayFocus, type TodayTask } from '../lib/todayTasks.ts'
 
 type Props = {
@@ -26,15 +26,20 @@ function TaskBody({ task }: { task: TodayTask }) {
 
 function TodayTasks({ cases, focus, onFocus }: Props) {
   const [due, setDue] = useState<Payable[]>([])
+  const [notices, setNotices] = useState<StopNotice[]>([])
 
   useEffect(() => {
     api
       .listDuePayables()
       .then((list) => setDue(Array.isArray(list) ? list : []))
       .catch(() => setDue([]))
+    api
+      .listStopNotices()
+      .then((list) => setNotices(Array.isArray(list) ? list : []))
+      .catch(() => setNotices([]))
   }, [])
 
-  const tasks = todayTasks(cases, due)
+  const tasks = todayTasks(cases, due, undefined, notices)
   if (tasks.length === 0) {
     return null
   }

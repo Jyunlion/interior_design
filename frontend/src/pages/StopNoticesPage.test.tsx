@@ -20,7 +20,7 @@ const saved: StopNotice = {
   startsOn: '2027-02-05',
   endsOn: '2027-02-14',
   message: '有急事請 LINE 我',
-  cases: [{ caseId: 1, name: '林宅', clientName: '林小姐', crews: [{ assignmentId: 11, trade: '木作', crewName: '阿木', startsOn: '2027-02-15', endsOn: '2027-02-20' }] }],
+  cases: [{ caseId: 1, name: '林宅', clientName: '林小姐', clientSentAt: null, crews: [{ assignmentId: 11, trade: '木作', crewName: '阿木', startsOn: '2027-02-15', endsOn: '2027-02-20', sentAt: null }] }],
   createdAt: '2026-12-19T00:00:00Z',
   updatedAt: '2026-12-19T00:00:00Z',
 }
@@ -38,6 +38,16 @@ function stubApi(requests: { method: string; url: string; body: unknown }[]) {
       }
       if (url.endsWith('/progress-link') || url.endsWith('/link')) {
         return Promise.resolve(jsonResponse({ token: url.endsWith('/link') ? 'crewtoken' : 'progresstoken', work: { items: [] } }))
+      }
+      if (url.endsWith('/sent')) {
+        const crewSent = (body as { assignmentId: number }).assignmentId === 11
+        const [linked] = saved.cases
+        return Promise.resolve(
+          jsonResponse({
+            ...saved,
+            cases: [{ ...linked, clientSentAt: crewSent ? null : '2026-12-19T01:00:00Z', crews: linked.crews.map((crew) => ({ ...crew, sentAt: crewSent ? '2026-12-19T01:00:00Z' : null })) }],
+          }),
+        )
       }
       if (method === 'POST') {
         return Promise.resolve(jsonResponse(saved, 201))
@@ -96,5 +106,32 @@ describe('StopNoticesPage', () => {
     fireEvent.click(within(card).getByRole('button', { name: '林宅木作師傅訊息' }))
     expect(await within(card).findByText('傳給阿木')).toBeInTheDocument()
     expect(requests.some((r) => r.url.endsWith('/api/schedule/11/link') && r.method === 'POST')).toBe(true)
+  })
+
+  it('marks each audience 未傳 until its text is shared, then 已傳', async () => {
+    const requests: { method: string; url: string; body: unknown }[] = [{ method: 'POST', url: '', body: null }]
+    stubApi(requests)
+    render(
+      <MemoryRouter>
+        <StopNoticesPage />
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('article', { name: '春節停工公告' })
+    expect(within(card).getByText('還有 1 案沒通知完。')).toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: '傳給業主與師傅' }))
+    expect(within(card).getByText('業主未傳')).toBeInTheDocument()
+    expect(within(card).getByText('阿木未傳')).toBeInTheDocument()
+
+    fireEvent.click(within(card).getByRole('button', { name: '林宅業主訊息' }))
+    fireEvent.click(await within(card).findByRole('link', { name: '傳到 LINE' }))
+    expect(await within(card).findByText('業主已傳')).toBeInTheDocument()
+    expect(within(card).getByText('阿木未傳')).toBeInTheDocument()
+    expect(requests.find((r) => r.url.endsWith('/api/stop-notices/7/sent'))?.body).toEqual({ caseId: 1, assignmentId: 0 })
+
+    fireEvent.click(within(card).getByRole('button', { name: '林宅木作師傅訊息' }))
+    await within(card).findByText('傳給阿木')
+    fireEvent.click(within(card).getByRole('link', { name: '傳到 LINE' }))
+    expect(await within(card).findByText('阿木已傳')).toBeInTheDocument()
+    expect(requests.filter((r) => r.url.endsWith('/sent')).at(-1)?.body).toEqual({ caseId: 1, assignmentId: 11 })
   })
 })

@@ -4433,3 +4433,10 @@ button.before-after-pick__slot {
 .not-found p {
   margin: 0;
 }
+
+.stop-notice__sent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}

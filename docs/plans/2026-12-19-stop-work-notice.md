@@ -56,3 +56,18 @@
 ## 風險
 - `caseColumns` 多一個子查詢，案件列表每列多一次索引查詢；資料量小可接受。
 - 與 #328 同時改到案件行事曆：本次只在 `Case.Calendar()`／`caseCalendar` 合併公告日期，呼叫端不變。
+
+## 後續：首頁提醒與已傳／未傳（#338）
+
+- 日期：2026-12-19
+- 需求：#338
+- 原本沒有記錄「已傳」：新增 `stop_notice_sends(stop_notice_id, case_id, assignment_id, sent_at)`（`assignment_id` 0 代表業主，其餘為師傅排程；兩個外鍵皆 `ON DELETE CASCADE`，備份自動涵蓋、刪案時一併清除）。
+- API：`POST /api/stop-notices/{id}/sent`（`{caseId, assignmentId}`，`assignmentId` 0＝業主），回傳更新後的公告；`GET /api/stop-notices` 的案件多 `clientSentAt`、師傅多 `sentAt`。案件不在公告內回 404，排程不屬於該案回 400。
+- 前端：按「傳到 LINE」或「複製文字」就記錄（與案件頁其他「已傳 LINE」一樣以按下為準，無法確認真的送出）；傳送清單每列顯示「業主／師傅 已傳／未傳」徽章，卡片提示「還有 N 案沒通知完」。
+- 首頁：`TodayTasks` 多讀 `GET /api/stop-notices`（4 次查詢，不隨公告或案件數增加；不動案件列表查詢預算）。公告開始前 14 天內或進行中，且有案件業主或任一未完工師傅未傳，就出一列「春節停工公告：還有 N 案沒通知」，連到 `/studio/stop-notices`；每則公告各一列。
+- 重大決策：
+  - 修改公告的標題、日期或內容會清掉該公告所有已傳記錄（舊文字已過時，要重傳）；只改套用案件時，被移除的案件記錄清掉，其餘保留。
+  - 一案算「沒通知」＝業主未傳，或任何還沒做完的師傅未傳；案件沒有未完工師傅時只看業主。
+  - 重複按會更新傳送時間，不累計次數。
+- 測試：`httpapi/stop_notices_test.go`（分別記錄業主與師傅、404／400、編輯清除規則、刪案、查詢數固定）、`backup_restore_test.go`、`todayTasks.test.ts`、`StopNoticesPage.test.tsx`。
+

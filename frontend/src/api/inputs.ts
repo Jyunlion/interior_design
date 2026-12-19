@@ -115,3 +115,5 @@ import type { CrewInsuranceInput } from './types.ts'
 export const crewInsuranceInput = only<CrewInsuranceInput>({ expiresOn: true, note: true })
 import type { StopNoticeInput } from './types.ts'
 export const stopNoticeInput = only<StopNoticeInput>({ title: true, startsOn: true, endsOn: true, message: true, caseIds: true })
+import type { StopNoticeSentInput } from './types.ts'
+export const stopNoticeSentInput = only<StopNoticeSentInput>({ caseId: true, assignmentId: true })
