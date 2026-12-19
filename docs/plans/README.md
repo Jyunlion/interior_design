@@ -141,4 +141,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [drawing-client-approval](2026-12-19-drawing-client-approval.md) | 業主用連結簽名確認某一版圖面 | #295 |
 | [client-supplied-items](2026-12-19-client-supplied-items.md) | 業主自備品清單：期限、規格提醒、業主回報已送到 | #297 |
 | [tax-period-report](2026-12-19-tax-period-report.md) | 營業稅期別報表（已開發票收款的未稅與稅額） | #294 |
+| [expense-input-tax](2026-12-19-expense-input-tax.md) | 支出進項發票與期別估計應納稅額 | #299 |
 | [site-stop-days](2026-12-19-site-stop-days.md) | 施工日誌標停工與原因、案件停工統計、改完工日帶入停工依據 | #300 |

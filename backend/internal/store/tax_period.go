@@ -30,6 +30,19 @@ type TaxPeriodTotals struct {
 	Tax    int64 `json:"tax"`
 }
 
+type TaxPeriodInput struct {
+	ExpenseID int64  `json:"expenseId"`
+	CaseID    int64  `json:"caseId"`
+	CaseName  string `json:"caseName"`
+	SpentOn   string `json:"spentOn"`
+	Payee     string `json:"payee"`
+	InvoiceNo string `json:"invoiceNo"`
+	Advance   bool   `json:"advance"`
+	Amount    int64  `json:"amount"`
+	Net       int64  `json:"net"`
+	Tax       int64  `json:"tax"`
+}
+
 type TaxPeriodReport struct {
 	Period          string             `json:"period"`
 	From            string             `json:"from"`
@@ -39,6 +52,9 @@ type TaxPeriodReport struct {
 	Totals          TaxPeriodTotals    `json:"totals"`
 	UninvoicedCount int                `json:"uninvoicedCount"`
 	UninvoicedTotal int64              `json:"uninvoicedTotal"`
+	Inputs          []TaxPeriodInput   `json:"inputs"`
+	InputTotals     TaxPeriodTotals    `json:"inputTotals"`
+	EstimatedTax    int64              `json:"estimatedTax"`
 }
 
 func ParseTaxPeriod(period string) (time.Time, error) {
@@ -56,6 +72,7 @@ func (s *Store) TaxPeriodReport(ctx context.Context, start time.Time) (TaxPeriod
 		From:     start.Format(time.DateOnly),
 		To:       end.AddDate(0, 0, -1).Format(time.DateOnly),
 		Invoiced: []TaxPeriodPayment{},
+		Inputs:   []TaxPeriodInput{},
 	}
 	studio, err := s.GetStudio(ctx)
 	if err != nil {
@@ -100,5 +117,39 @@ func (s *Store) TaxPeriodReport(ctx context.Context, start time.Time) (TaxPeriod
 	if err := rows.Err(); err != nil {
 		return TaxPeriodReport{}, fmt.Errorf("iterate tax period payments: %w", err)
 	}
+	if err := s.addTaxPeriodInputs(ctx, &report, start, end); err != nil {
+		return TaxPeriodReport{}, err
+	}
+	report.EstimatedTax = report.Totals.Tax - report.InputTotals.Tax
 	return report, nil
+}
+
+func (s *Store) addTaxPeriodInputs(ctx context.Context, report *TaxPeriodReport, start, end time.Time) error {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT e.id, c.id, c.name, e.spent_on, e.payee, e.invoice_no, e.reimbursable, e.amount
+		 FROM case_expenses e JOIN cases c ON c.id = e.case_id
+		 WHERE TRIM(e.invoice_no) <> '' AND e.spent_on >= ? AND e.spent_on < ?
+		 ORDER BY e.spent_on, e.id`, start.Format(time.DateOnly), end.Format(time.DateOnly))
+	if err != nil {
+		return fmt.Errorf("list tax period inputs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var input TaxPeriodInput
+		if err := rows.Scan(&input.ExpenseID, &input.CaseID, &input.CaseName, &input.SpentOn, &input.Payee,
+			&input.InvoiceNo, &input.Advance, &input.Amount); err != nil {
+			return fmt.Errorf("scan tax period input: %w", err)
+		}
+		input.InvoiceNo = strings.TrimSpace(input.InvoiceNo)
+		input.Net, input.Tax = domain.SplitTaxIncluded(input.Amount)
+		report.Inputs = append(report.Inputs, input)
+		report.InputTotals.Count++
+		report.InputTotals.Amount += input.Amount
+		report.InputTotals.Net += input.Net
+		report.InputTotals.Tax += input.Tax
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate tax period inputs: %w", err)
+	}
+	return nil
 }

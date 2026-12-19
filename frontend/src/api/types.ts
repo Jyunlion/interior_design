@@ -1051,6 +1051,7 @@ export type ExpenseInput = {
   photoIds: number[]
   reimbursable: boolean
   expectedPayOn: string
+  invoiceNo: string
 }
 
 export type Expense = ExpenseInput & {
@@ -1871,13 +1872,31 @@ export type TaxPeriodPayment = {
   tax: number
 }
 
+export type TaxPeriodTotals = { count: number; amount: number; net: number; tax: number }
+
+export type TaxPeriodInput = {
+  expenseId: number
+  caseId: number
+  caseName: string
+  spentOn: string
+  payee: string
+  invoiceNo: string
+  advance: boolean
+  amount: number
+  net: number
+  tax: number
+}
+
 export type TaxPeriodReport = {
   period: string
   from: string
   to: string
   issuesInvoices: boolean
   invoiced: TaxPeriodPayment[]
-  totals: { count: number; amount: number; net: number; tax: number }
+  totals: TaxPeriodTotals
   uninvoicedCount: number
   uninvoicedTotal: number
+  inputs: TaxPeriodInput[]
+  inputTotals: TaxPeriodTotals
+  estimatedTax: number
 }
