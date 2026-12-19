@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, doneOnDay, formatDayRange, nextTradeMessage, offCasesOnDay, rescheduleReply, scheduledCrewsOnDay, workCalendarLines } from './schedule.ts'
+import { addCrewReport, addDays, addTradeLine, appendLines, crewPrefillLines, crewLabel, crewMessage, crewReportsOn, crewsOnDay, doneOnDay, formatDayRange, nextTradeMessage, offCasesOnDay, rescheduleReply, scheduledCrewsOnDay, workCalendarLines } from './schedule.ts'
 
 const assignment: CrewAssignment = {
   id: 1,
@@ -167,5 +167,28 @@ describe('next trade notice', () => {
     const finished = { ...wang, id: 11, caseId: 4, caseName: '張宅', doneAt: '2026-12-22T02:00:00Z' }
     expect(offCasesOnDay([wang, wangPaint, lin, open, finished], '2026-12-25')).toBe('王宅（行憲紀念日）、林宅（不施工日）')
     expect(offCasesOnDay([wang], '2026-12-24')).toBe('')
+  })
+})
+
+describe('crew prefill for site logs', () => {
+  const labor = { workOn: '2026-12-12', workers: 2, note: '', reportedBy: '', reportedAt: '', correctedAt: null }
+
+  it('lists crews on the day with reported headcount', () => {
+    const wood = { ...assignment, id: 2, trade: '木作', crewName: '阿木', laborDays: [labor] }
+    expect(crewPrefillLines([assignment, wood], '2026-12-12')).toEqual(['水電（阿明）', '木作（阿木）2 人'])
+  })
+
+  it('skips crews finished earlier, off days and other dates', () => {
+    const finished = { ...assignment, id: 2, trade: '泥作', doneAt: '2026-12-11T09:00:00Z' }
+    const off = { ...assignment, id: 3, trade: '油漆', offDays: [{ date: '2026-12-12', reason: '颱風' }] }
+    expect(crewPrefillLines([finished, off], '2026-12-12')).toEqual([])
+    expect(crewPrefillLines([assignment], '2026-12-20')).toEqual([])
+  })
+
+  it('appends lines once and keeps what was typed', () => {
+    expect(appendLines('今天順利', ['水電（阿明）'])).toBe('今天順利\n水電（阿明）')
+    expect(appendLines('水電（阿明）', ['水電（阿明）', '木作 2 人'])).toBe('水電（阿明）\n木作 2 人')
+    expect(appendLines('', ['水電（阿明）'])).toBe('水電（阿明）')
+    expect(appendLines('水電（阿明）', ['水電（阿明）'])).toBe('水電（阿明）')
   })
 })
