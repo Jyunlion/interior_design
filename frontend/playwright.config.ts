@@ -42,6 +42,10 @@ export default defineConfig({
     timezoneId: 'Asia/Taipei',
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'main', testIgnore: /studio-global.*\.spec\.ts$/ },
+    { name: 'studio-global', testMatch: /studio-global.*\.spec\.ts$/, fullyParallel: false, dependencies: ['main'] },
+  ],
   webServer: {
     command: `npm run build && go -C ${backendDir} build -o ${serverBinary} ./cmd/server && ${serverBinary}`,
     url: `${baseURL}/api/health`,
