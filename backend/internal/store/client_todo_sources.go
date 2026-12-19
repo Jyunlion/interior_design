@@ -38,10 +38,12 @@ func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (ma
 	loaders := []func(context.Context, []int64, map[int64]*ClientTodoSources) error{
 		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements, s.batchClientTasks, s.batchDrawingApprovals, s.batchClientItems,
 	}
-	for _, load := range loaders {
-		if err := load(ctx, ids, sources); err != nil {
-			return nil, err
-		}
+	steps := make([]func(context.Context) error, len(loaders))
+	for i, load := range loaders {
+		steps[i] = func(ctx context.Context) error { return load(ctx, ids, sources) }
+	}
+	if err := s.concurrently(ctx, steps...); err != nil {
+		return nil, err
 	}
 	return sources, nil
 }

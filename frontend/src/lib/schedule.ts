@@ -102,6 +102,29 @@ export function offCasesOnDay(assignments: CrewAssignment[], isoDate: string): s
   return [...cases.values()].join('、')
 }
 
+function laborWorkersOn(assignment: CrewAssignment, isoDate: string): number {
+  return (assignment.laborDays ?? []).filter((day) => day.workOn === isoDate).reduce((sum, day) => sum + day.workers, 0)
+}
+
+export function crewPrefillLines(assignments: CrewAssignment[], isoDate: string): string[] {
+  return crewsOnDay(assignments, isoDate)
+    .filter((a) => !finishedBefore(a, isoDate) && (listedOnDay(a, isoDate) || laborWorkersOn(a, isoDate) > 0))
+    .map((a) => {
+      const workers = laborWorkersOn(a, isoDate)
+      return workers > 0 ? `${crewLabel(a)}${workers} 人` : crewLabel(a)
+    })
+}
+
+export function appendLines(summary: string, lines: string[]): string {
+  const existing = summary.split('\n')
+  const fresh = lines.filter((line) => !existing.includes(line))
+  if (fresh.length === 0) {
+    return summary
+  }
+  const trimmed = summary.trimEnd()
+  return trimmed ? `${trimmed}\n${fresh.join('\n')}` : fresh.join('\n')
+}
+
 export function crewLabel(assignment: Pick<CrewAssignment, 'trade' | 'crewName'>): string {
   return assignment.crewName ? `${assignment.trade}（${assignment.crewName}）` : assignment.trade
 }

@@ -161,3 +161,12 @@ func (c WorkCalendar) CrewOffDaysBetween(start, end string, sundayWork bool) []O
 	}
 	return slices.DeleteFunc(days, func(day OffDay) bool { return day.Reason == weekdayReasons[time.Sunday] })
 }
+
+func (c WorkCalendar) FirstCrewWorkingDay(from, until string, sundayWork bool) (string, bool) {
+	for _, date := range datesBetween(from, until) {
+		if len(c.CrewOffDaysBetween(date, date, sundayWork)) == 0 {
+			return date, true
+		}
+	}
+	return "", false
+}

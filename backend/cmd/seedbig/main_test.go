@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -18,5 +19,14 @@ func TestSeedClockUsesGivenDateAtMidnightUTC(t *testing.T) {
 	}
 	if now, err := seedClock(""); err != nil || time.Since(now) > time.Minute {
 		t.Fatalf("empty date should mean now: %v %v", now, err)
+	}
+}
+
+func TestHomePathsUseTaipeiTodayAndTomorrow(t *testing.T) {
+	paths := homePaths(time.Date(2026, 12, 19, 17, 0, 0, 0, time.UTC))
+	for _, want := range []string{"/api/cases", "/api/stop-notices", "/api/schedule?from=2026-12-20&to=2026-12-20", "/api/day-reminders?day=2026-12-21"} {
+		if !slices.Contains(paths, want) {
+			t.Errorf("home paths %v lack %s", paths, want)
+		}
 	}
 }
