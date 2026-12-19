@@ -37,8 +37,9 @@ type CrewScheduleLaborInput struct {
 }
 
 type CrewSchedule struct {
-	CrewName string              `json:"crewName"`
-	Visits   []CrewScheduleVisit `json:"visits"`
+	CrewName  string              `json:"crewName"`
+	Visits    []CrewScheduleVisit `json:"visits"`
+	Insurance CrewInsuranceInput  `json:"insurance"`
 }
 
 func (s *Store) CrewScheduleToken(ctx context.Context, contactID int64) (string, error) {
@@ -83,7 +84,8 @@ func (s *Store) CrewScheduleByToken(ctx context.Context, token, from string) (Cr
 	}
 	var contactID int64
 	var schedule CrewSchedule
-	err := s.db.QueryRowContext(ctx, `SELECT id, name FROM crew_contacts WHERE schedule_token = ?`, token).Scan(&contactID, &schedule.CrewName)
+	err := s.db.QueryRowContext(ctx, `SELECT id, name, insurance_expires_on, insurance_note FROM crew_contacts WHERE schedule_token = ?`, token).
+		Scan(&contactID, &schedule.CrewName, &schedule.Insurance.ExpiresOn, &schedule.Insurance.Note)
 	if err != nil {
 		return CrewSchedule{}, notFoundIfNoRows(err)
 	}

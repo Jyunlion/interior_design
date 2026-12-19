@@ -14,6 +14,7 @@ type caseBudgetDetail struct {
 }
 
 func TestCaseBudgetIsSavedAndComparedWithLatestQuote(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var created store.CaseWithSummary
@@ -47,6 +48,7 @@ func TestCaseBudgetIsSavedAndComparedWithLatestQuote(t *testing.T) {
 }
 
 func TestCaseBudgetMustBeInRange(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "林宅", "budget": -1}, http.StatusBadRequest, nil)
@@ -54,6 +56,7 @@ func TestCaseBudgetMustBeInRange(t *testing.T) {
 }
 
 func TestIntakeBudgetCarriesIntoNewCase(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("王小姐", "")

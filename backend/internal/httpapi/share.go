@@ -572,6 +572,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.UnpaidLabor = 0
 	summary.UnpaidLaborAmount = 0
 	summary.UnpaidLaborScheduleID = 0
+	summary.CrewInsuranceDue = 0
 	return summary
 }
 

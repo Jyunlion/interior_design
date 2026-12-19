@@ -79,6 +79,7 @@ var frontendInputTypes = map[string]any{
 	"ClientFeedbackInput":        store.ClientFeedbackInput{},
 	"BeforeAfterPairInput":       store.BeforeAfterPairInput{},
 	"BeforeAfterOrderInput":      store.BeforeAfterOrderInput{},
+	"CrewInsuranceInput":         store.CrewInsuranceInput{},
 }
 
 var (

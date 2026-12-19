@@ -109,3 +109,5 @@ import type { InvoiceInfoInput } from './types.ts'
 export const invoiceInfoInput = only<InvoiceInfoInput>({ buyerType: true, buyerName: true, taxId: true, carrier: true })
 import type { CrewScheduleLaborInput } from './types.ts'
 export const crewScheduleLaborInput = only<CrewScheduleLaborInput>({ name: true, workers: true })
+import type { CrewInsuranceInput } from './types.ts'
+export const crewInsuranceInput = only<CrewInsuranceInput>({ expiresOn: true, note: true })
