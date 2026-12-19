@@ -4440,3 +4440,33 @@ button.before-after-pick__slot {
   gap: 6px;
   margin: 0;
 }
+
+.week-ahead__day {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+
+.week-ahead__date {
+  flex: 0 0 8.5em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-ahead__trades {
+  font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.week-ahead__off {
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.week-ahead__later {
+  margin: 0;
+}

@@ -91,13 +91,16 @@ type shareLeakRule struct {
 	ownTokens   []store.ShareKind
 	noTokenKeys bool
 	shownKeys   []string
+	deniedKeys  []string
 }
+
+var clientCrewKeys = []string{"crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay"}
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
-	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback}, tokenKinds: clientLinkKinds},
+	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead"}, deniedKeys: clientCrewKeys},
 	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareHandover:        {visible: []leakCanary{canaryClientName, canaryHandover}, tokenKinds: clientLinkKinds, shownKeys: []string{"handover"}},
 	store.ShareSelections:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
@@ -494,6 +497,9 @@ func deniedJSONKeys(value any, path string, denied func(string) bool, found *[]s
 
 func (rule shareLeakRule) deniesKey(key string) bool {
 	if rule.noTokenKeys && strings.HasSuffix(strings.ToLower(key), "token") {
+		return true
+	}
+	if slices.Contains(rule.deniedKeys, key) {
 		return true
 	}
 	return slices.Contains(commonDeniedKeys, key) && !slices.Contains(rule.allowedKeys, key)

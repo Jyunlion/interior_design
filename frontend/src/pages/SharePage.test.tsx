@@ -592,6 +592,7 @@ describe('SharePage', () => {
         money: { contractReady: false, construction: { lines: [], total: 0, paid: 0, remaining: 0 }, retentionHeld: 0, designFees: { lines: [{ name: '丈量費', amount: 3000, status: 'paid', paidOn: '2026-11-21', paidAmount: 3000 }], total: 3000, paid: 3000, remaining: 0 }, advances: { lines: [], total: 0, paid: 0, remaining: 0 }, paidTotal: 3000, remainingTotal: 0 },
         summary,
         upcoming: [{ trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' }],
+        weekAhead: [{ date: '2026-12-15', trades: ['泥作'] }],
         schedule: [
           { trade: '拆除', startsOn: '2026-12-01', endsOn: '2026-12-02' },
           { trade: '泥作', startsOn: '2026-12-15', endsOn: '2026-12-16' },
@@ -625,8 +626,8 @@ describe('SharePage', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
     renderShare()
 
-    expect(await screen.findByRole('heading', { name: '接下來兩週進場' })).toBeInTheDocument()
-    expect(screen.getByText('12/15（二）～12/16（三）')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '接下來 7 天' })).toBeInTheDocument()
+    expect(screen.getByText('今天 12/15（二）')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '拆除 12/1（二）～12/2（三）' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '已確認的選材' })).toBeInTheDocument()
     expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()

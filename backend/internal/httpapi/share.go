@@ -28,6 +28,7 @@ type shareProgress struct {
 	Payments      []store.PaymentMilestone `json:"payments"`
 	Summary       store.CaseSummary        `json:"summary"`
 	Upcoming      []shareScheduleItem      `json:"upcoming"`
+	WeekAhead     []shareWeekDay           `json:"weekAhead"`
 	Schedule      []shareScheduleItem      `json:"schedule"`
 	DesignFees    []store.PaymentMilestone `json:"designFees"`
 	Selections    []store.Selection        `json:"selections"`
@@ -504,10 +505,11 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		return shareProgress{}, err
 	}
 	summary = clientProgressSummary(summary)
-	schedule, upcoming, stage, err := a.caseSchedule(ctx, c)
+	plan, err := a.caseSchedule(ctx, c)
 	if err != nil {
 		return shareProgress{}, err
 	}
+	schedule := plan.All
 	finishChanges, err := a.store.ListFinishChanges(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
@@ -562,9 +564,9 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		return shareProgress{}, err
 	}
 	todos = withFeedbackTodo(todos, feedback)
-	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
+	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter, Feedback: feedback, HandoverSignedAt: c.HandoverSignedAt}, nil
+		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter, Feedback: feedback, HandoverSignedAt: c.HandoverSignedAt}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
@@ -632,24 +634,32 @@ func confirmedSelections(selections []store.Selection) []store.Selection {
 	return confirmed
 }
 
-func (a *api) caseSchedule(ctx context.Context, c store.Case) ([]shareScheduleItem, []shareScheduleItem, *shareStage, error) {
+type progressSchedule struct {
+	All       []shareScheduleItem
+	Upcoming  []shareScheduleItem
+	WeekAhead []shareWeekDay
+	Stage     *shareStage
+}
+
+func (a *api) caseSchedule(ctx context.Context, c store.Case) (progressSchedule, error) {
 	assignments, err := a.store.ListCaseSchedule(ctx, c.ID)
 	if err != nil {
-		return nil, nil, nil, err
+		return progressSchedule{}, err
 	}
 	today := a.store.Now().In(taipei)
 	from := today.Format(time.DateOnly)
 	to := today.AddDate(0, 0, progressScheduleDays).Format(time.DateOnly)
-	all := []shareScheduleItem{}
-	upcoming := []shareScheduleItem{}
+	plan := progressSchedule{All: []shareScheduleItem{}, Upcoming: []shareScheduleItem{}}
 	for _, assignment := range assignments {
 		item := shareScheduleItem{Trade: assignment.Trade, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn}
-		all = append(all, item)
+		plan.All = append(plan.All, item)
 		if assignment.EndsOn >= from && assignment.StartsOn <= to {
-			upcoming = append(upcoming, item)
+			plan.Upcoming = append(plan.Upcoming, item)
 		}
 	}
-	return all, upcoming, progressStage(c, assignments, from), nil
+	plan.WeekAhead = weekAhead(c, assignments, today)
+	plan.Stage = progressStage(c, assignments, from)
+	return plan, nil
 }
 
 func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {

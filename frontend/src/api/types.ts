@@ -625,6 +625,7 @@ export type ShareView = {
     payments: PaymentMilestone[]
     summary: CaseSummary
     upcoming: { trade: string; startsOn: string; endsOn: string }[]
+    weekAhead?: { date: string; trades: string[]; offReason?: string }[]
     schedule: { trade: string; startsOn: string; endsOn: string }[]
     designFees: PaymentMilestone[]
     selections: Selection[]
