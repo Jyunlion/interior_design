@@ -50,6 +50,9 @@ function LedgerExport({ currentMonth, issuesInvoices }: { currentMonth: string; 
       <Link className="button button--secondary" to="/money/year">
         年度收支總表（報稅、對帳）
       </Link>
+      <Link className="button button--secondary" to="/money/payees">
+        付款對象年度彙總（扣繳憑單）
+      </Link>
       {issuesInvoices && (
         <Link className="button button--secondary" to="/money/tax">
           營業稅期別（報 401 參考）

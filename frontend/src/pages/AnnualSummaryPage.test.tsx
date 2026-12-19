@@ -104,6 +104,7 @@ describe('AnnualSummaryPage', () => {
     expect(cases.getByText('王宅')).toBeInTheDocument()
     expect(cases.getAllByText('1,050,000')).toHaveLength(2)
     expect(screen.getByRole('link', { name: '下載年度 CSV' })).toHaveAttribute('href', '/api/reports/annual.csv?year=2026')
+    expect(screen.getByRole('link', { name: '各師傅與廠商付了多少（扣繳憑單）' })).toHaveAttribute('href', '/money/payees?year=2026')
   })
 
   it('defaults to last year in January', async () => {

@@ -1930,6 +1930,45 @@ export type AnnualSummary = {
   cases: AnnualCase[]
 }
 
+export type PayeeAnnualExpense = {
+  expenseId: number
+  caseId: number
+  caseName: string
+  paidOn: string
+  payee: string
+  trade: string
+  note: string
+  amount: number
+  advance: boolean
+}
+
+export type PayeeAnnualRow = {
+  key: string
+  crewId: number
+  name: string
+  aliases: string[]
+  trades: string[]
+  paid: number
+  count: number
+  largeCount: number
+  advance: number
+  expenses: PayeeAnnualExpense[]
+}
+
+export type PayeeAnnual = {
+  year: string
+  from: string
+  to: string
+  asOf: string
+  studio: Studio
+  largeThreshold: number
+  paid: number
+  count: number
+  largeCount: number
+  advance: number
+  payees: PayeeAnnualRow[]
+}
+
 export type CatalogPriceAdjustInput = {
   trades: string[]
   mode: 'percent' | 'amount'
