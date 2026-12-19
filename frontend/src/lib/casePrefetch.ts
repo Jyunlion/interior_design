@@ -44,12 +44,14 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView }: C
   } else if (tab === 'punch') {
     api.listPunchItems(caseId)
     api.listRepairs(caseId)
+    api.listBeforeAfter(caseId)
   }
 }
 
 export function prefetchCasePage(caseId: number, view: CaseTabState): void {
   prefetch(() => {
     api.listFinishChanges(caseId)
+    api.listStopDays(caseId)
     api.listTodos(caseId)
     api.listCrewRequests(caseId)
     api.listCrewClaims(caseId)

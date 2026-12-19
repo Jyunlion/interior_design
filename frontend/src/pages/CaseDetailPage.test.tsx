@@ -197,7 +197,9 @@ describe('CaseDetailPage', () => {
               ? { appointments: [], progressToken: '' }
               : url.endsWith('/client-items')
                 ? { items: [], progressToken: '', trades: [] }
-                : []
+                : url.endsWith('/before-after')
+                  ? { pairs: [], photos: [] }
+                  : []
         return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
       })
       vi.stubGlobal('fetch', fetchMock)

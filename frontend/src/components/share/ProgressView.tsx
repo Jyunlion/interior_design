@@ -9,6 +9,7 @@ import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
 import ClientSuppliedItems from './ClientSuppliedItems.tsx'
+import BeforeAfterAlbum from './BeforeAfterAlbum.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
@@ -20,6 +21,7 @@ import WarrantyCard from './WarrantyCard.tsx'
 import CareGuideSection from './CareGuideSection.tsx'
 import { ClientDocumentDetail, ClientDocumentList } from './ProgressDocuments.tsx'
 import { useOpenedDocument } from '../../lib/clientDocuments.ts'
+import { stopReasonLabel } from '../../lib/stopDays.ts'
 
 type ProgressViewProps = UpdateProps & {
   progress: NonNullable<ShareView['progress']>
@@ -51,6 +53,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
         canRequest={progress.canRequest}
         onUpdated={onUpdated}
       />
+      <BeforeAfterAlbum token={token} pairs={progress.beforeAfter ?? []} />
       {progress.warranty && (
         <WarrantyCard
           warranty={progress.warranty}
@@ -127,6 +130,12 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
           {progress.siteLogs.map((log) => (
             <li key={log.id} className="group__item">
               <strong>{formatPlanDay(log.logDate)}</strong>
+              {log.stopReason && (
+                <>
+                  {' '}
+                  <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>
+                </>
+              )}
               <p className="pre-wrap">{log.summary}</p>
               {log.photoIds.length > 0 && (
                 <div className="photo-grid">
