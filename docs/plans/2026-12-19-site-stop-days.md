@@ -60,3 +60,11 @@
 2. 案件頁 `CaseStopDays` 呼叫 `GET /api/cases/{id}/stop-days`（`store.ListStopDays` 依日期去重），顯示「停工 N 天：天候 3、業主變更 2」與日期清單。
 3. 編輯案件改完工日：`CaseFormPage` 用 `finishChangeSuggestion` 取上次調整後的停工天數，原因欄空白時帶入；送出仍走原本的 `finishChangeReason`。
 4. 業主進度連結：`ProgressView` 在日誌日期旁顯示「停工：原因」。
+
+## 後續：業主進度連結顯示完工日改過幾次（#359）
+
+- 現況：#101 起就沒有獨立計畫檔；進度連結已有 `finishChanges`（含變更單加天自動寫入的原因，如「變更單 #2 …：業主同意工期增加 3 天」），但只是常駐清單，沒有次數與目前完工日。
+- 變更：進度連結的「工期調整」改為收合的「預計完工 X/X（改過 N 次）」（`share/FinishChangeSummary`），展開列日期異動、舊→新日期與原因；目前完工日取案件 `finishOn`，無則取最後一次調整後日期。沒有調整不顯示。
+- 重大決策（已照建議處理）：不加「內部原因」旗標，原因一律給業主看（編輯案件的原因欄本來就提示「業主的進度連結也看得到」）；變更單加天不另外列，沿用既有自動原因文字；不改後端，查詢數與外洩範圍不變。
+- 測試：`share/FinishChangeSummary.test.tsx`、`pages/SharePage.test.tsx`。
+

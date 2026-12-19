@@ -2,7 +2,7 @@ import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
-import FinishChangeList from '../FinishChangeList.tsx'
+import FinishChangeSummary from './FinishChangeSummary.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
@@ -81,12 +81,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
       />
       <ScheduleChart items={progress.schedule} today={todayInTaipei()} />
       <DocumentList token={token} documents={progress.documents} />
-      {progress.finishChanges.length > 0 && (
-        <>
-          <h2>工期調整</h2>
-          <FinishChangeList changes={progress.finishChanges} />
-        </>
-      )}
+      <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} />
       <PaymentOverview money={progress.money} listedTokens={todoTokens} />
       <ClientDocumentList quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
       {progress.selections.length > 0 && (
