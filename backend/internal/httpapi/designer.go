@@ -85,6 +85,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/catalog":                                a.createCatalogItem,
 		"POST /api/catalog/starter":                        a.addStarterCatalog,
 		"DELETE /api/catalog/unpriced":                     a.deleteUnpricedCatalog,
+		"POST /api/catalog/price-adjust/preview":           a.previewCatalogPriceAdjust,
+		"POST /api/catalog/price-adjust":                   a.adjustCatalogPrices,
 		"PUT /api/catalog/{id}":                            a.updateCatalogItem,
 		"DELETE /api/catalog/{id}":                         a.deleteCatalogItem,
 		"GET /api/cases/{id}/quotes":                       a.listQuotes,
@@ -282,6 +284,24 @@ func (a *api) addStarterCatalog(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) deleteUnpricedCatalog(w http.ResponseWriter, r *http.Request) {
 	result, err := a.store.DeleteUnusedUnpricedCatalog(r.Context())
+	respond(w, http.StatusOK, result, err)
+}
+
+func (a *api) previewCatalogPriceAdjust(w http.ResponseWriter, r *http.Request) {
+	var input store.CatalogPriceAdjustInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	result, err := a.store.PreviewCatalogPriceAdjust(r.Context(), input)
+	respond(w, http.StatusOK, result, err)
+}
+
+func (a *api) adjustCatalogPrices(w http.ResponseWriter, r *http.Request) {
+	var input store.CatalogPriceAdjustInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	result, err := a.store.AdjustCatalogPrices(r.Context(), input)
 	respond(w, http.StatusOK, result, err)
 }
 

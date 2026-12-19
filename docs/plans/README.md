@@ -143,3 +143,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [tax-period-report](2026-12-19-tax-period-report.md) | 營業稅期別報表（已開發票收款的未稅與稅額） | #294 |
 | [expense-input-tax](2026-12-19-expense-input-tax.md) | 支出進項發票與期別估計應納稅額 | #299 |
 | [site-stop-days](2026-12-19-site-stop-days.md) | 施工日誌標停工與原因、案件停工統計、改完工日帶入停工依據 | #300 |
+| [bulk-price-adjust](2026-12-19-bulk-price-adjust.md) | 依工種批次調價：項目庫預覽後一次套用、報價草稿調整可復原 | #305 |

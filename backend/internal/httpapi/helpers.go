@@ -282,6 +282,8 @@ var messages = map[string]string{
 	"only an unfilled intake can be reminded": "對方已經填好或連結已停用，不用再提醒",
 	"agreed pay changed":                      "工錢剛改過，請重新整理後再確認",
 	"no agreed pay to acknowledge":            "設計師還沒填工錢，有問題請直接 LINE 設計師",
+	"price adjustment is out of range":        "調幅請填 -50% 到 +100%，或正負 100 萬元以內的整數金額",
+	"no catalog prices to adjust":             "選到的工種沒有要調整的單價",
 }
 
 func translate(err error, fallback string) string {

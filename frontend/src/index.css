@@ -4016,3 +4016,29 @@ html {
 .client-item .button-row > .button {
   flex: 1;
 }
+
+.price-adjust__count {
+  font-weight: 600;
+}
+
+.price-adjust__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.price-adjust__row {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.price-adjust__row--clamped {
+  color: var(--danger);
+}
