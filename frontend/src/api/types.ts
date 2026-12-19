@@ -1825,3 +1825,27 @@ export type TodoAckInput = { note: string }
 export type CrewPayAck = { at: string; by: string; amount: number }
 
 export type CrewPayAckInput = { name: string; amount: number }
+
+export type TaxPeriodPayment = {
+  paymentId: number
+  caseId: number
+  caseName: string
+  name: string
+  kind: MilestoneKind
+  paidOn: string
+  receiptNo: string
+  amount: number
+  net: number
+  tax: number
+}
+
+export type TaxPeriodReport = {
+  period: string
+  from: string
+  to: string
+  issuesInvoices: boolean
+  invoiced: TaxPeriodPayment[]
+  totals: { count: number; amount: number; net: number; tax: number }
+  uninvoicedCount: number
+  uninvoicedTotal: number
+}
