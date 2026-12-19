@@ -4350,3 +4350,22 @@ button.before-after-pick__slot {
   min-height: 44px;
   font-weight: 700;
 }
+
+.budget-gap__link--button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.budget-gap__note {
+  margin: 0;
+}
+
+.budget-after {
+  margin: 0;
+  font-weight: 700;
+}

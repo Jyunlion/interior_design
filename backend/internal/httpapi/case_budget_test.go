@@ -67,3 +67,25 @@ func TestIntakeBudgetCarriesIntoNewCase(t *testing.T) {
 		t.Fatalf("case from intake budget = %d", created.Budget)
 	}
 }
+
+func TestCaseBudgetCountsPendingChangeOrdersBesideContract(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	var created store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "林宅", "budget": 1_000_000}, http.StatusCreated, &created)
+	tc.confirmedQuoteVersion(created.ID, item("木作", "櫃體", "式", 1000, 900_000))
+	tc.approvedChangeOrder(created.ID, "加做書櫃", 1000, 80_000)
+	tc.sentChangeOrder(created.ID, "加插座", 0)
+	tc.sentChangeOrder(created.ID, "再加插座", 0)
+	tc.draftChangeOrder(created.ID, "草稿不算", 1000, 50_000)
+
+	var detail caseBudgetDetail
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", created.ID), nil, http.StatusOK, &detail)
+	if detail.BudgetQuote == nil || detail.BudgetQuote.PendingChangeCount != 2 {
+		t.Fatalf("budgetQuote = %+v, want 2 pending change orders", detail.BudgetQuote)
+	}
+	if detail.Summary.ContractTotal != 980_000 || detail.Summary.PendingChangeTotal != 3_000 {
+		t.Fatalf("contract %d pending %d", detail.Summary.ContractTotal, detail.Summary.PendingChangeTotal)
+	}
+}
