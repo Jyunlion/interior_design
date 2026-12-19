@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { acceptedMarginsExportUrl, api, errorMessage } from '../api/client.ts'
-import type { MonthlyReport, ReportAcceptedCase, Studio } from '../api/types.ts'
+import type { MonthlyReport, ReportAcceptedCase } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel, paymentMethodText } from '../lib/payments.ts'
@@ -23,17 +24,6 @@ const numberFormat = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 }
 
 function Amount({ value }: { value: number }) {
   return <span className="money">{numberFormat.format(value)}</span>
-}
-
-function StudioHeader({ studio }: { studio: Studio }) {
-  const contact = [studio.phone && `電話 ${studio.phone}`, studio.taxId && `統編 ${studio.taxId}`].filter(Boolean).join('　')
-  return (
-    <div className="report__studio">
-      <strong>{studio.name || '設計工作室'}</strong>
-      {contact && <span>{contact}</span>}
-      {studio.address && <span>{studio.address}</span>}
-    </div>
-  )
 }
 
 function Summary({ report }: { report: MonthlyReport }) {
@@ -176,7 +166,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
   return (
     <article className="report">
       <header className="report__head">
-        <StudioHeader studio={report.studio} />
+        <ReportStudioHeader studio={report.studio} />
         <h1 className="report__title">{monthTitle(report.month)} 收支月報</h1>
         <p className="muted">
           期間 {formatDate(report.from)}–{formatDate(report.to)}，應收款計至 {formatDate(report.asOf)}；表格金額單位：新台幣元
