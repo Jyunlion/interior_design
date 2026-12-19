@@ -36,11 +36,22 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	if _, err := time.Parse(time.DateOnly, day); err != nil {
 		return DayReminders{}, fmt.Errorf("%w: day must be YYYY-MM-DD", ErrInvalid)
 	}
-	assignments, err := s.queryCrewAssignments(ctx, `c.archived_at IS NULL AND a.starts_on = ? AND a.done_at IS NULL`, day)
-	if err != nil {
-		return DayReminders{}, err
-	}
-	appointments, err := s.ListAppointmentsBetween(ctx, day, day)
+	var assignments []CrewAssignment
+	var appointments []Appointment
+	var crewRequests []CrewRequestReminder
+	err := s.concurrently(ctx,
+		func(ctx context.Context) (err error) {
+			assignments, err = s.queryCrewAssignments(ctx, `c.archived_at IS NULL AND a.starts_on = ? AND a.done_at IS NULL`, day)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			appointments, err = s.ListAppointmentsBetween(ctx, day, day)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			crewRequests, err = s.crewRequestsNeededOn(ctx, day)
+			return err
+		})
 	if err != nil {
 		return DayReminders{}, err
 	}
@@ -56,23 +67,26 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	for _, appointment := range appointments {
 		caseIDs = append(caseIDs, appointment.CaseID)
 	}
-	crewTokens, err := s.activeShareTokensFor(ctx, ShareCrew, assignmentIDs)
-	if err != nil {
-		return DayReminders{}, err
-	}
-	progressTokens, err := s.activeShareTokensFor(ctx, ShareProgress, caseIDs)
-	if err != nil {
-		return DayReminders{}, err
-	}
-	clients, err := s.clientContacts(ctx, caseIDs)
-	if err != nil {
-		return DayReminders{}, err
-	}
-	crewWork, err := s.crewWorkItems(ctx, crewCaseIDs, crewTrades)
-	if err != nil {
-		return DayReminders{}, err
-	}
-	crewRequests, err := s.crewRequestsNeededOn(ctx, day)
+	var crewTokens, progressTokens map[int64]string
+	var clients map[int64]clientContact
+	var crewWork map[crewWorkKey][]CrewWorkItem
+	err = s.concurrently(ctx,
+		func(ctx context.Context) (err error) {
+			crewTokens, err = s.activeShareTokensFor(ctx, ShareCrew, assignmentIDs)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			progressTokens, err = s.activeShareTokensFor(ctx, ShareProgress, caseIDs)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			clients, err = s.clientContacts(ctx, caseIDs)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			crewWork, err = s.crewWorkItems(ctx, crewCaseIDs, crewTrades)
+			return err
+		})
 	if err != nil {
 		return DayReminders{}, err
 	}

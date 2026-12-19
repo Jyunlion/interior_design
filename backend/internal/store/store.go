@@ -28,6 +28,8 @@ type Store struct {
 	photos blob.Store
 }
 
+const maxConns = 10
+
 func Open(ctx context.Context, databaseURL string, photos blob.Store) (*Store, error) {
 	if databaseURL == "" {
 		return nil, errors.New("database URL is required")
@@ -36,7 +38,8 @@ func Open(ctx context.Context, databaseURL string, photos blob.Store) (*Store, e
 	if err != nil {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}
-	sqlDB.SetMaxOpenConns(5)
+	sqlDB.SetMaxOpenConns(maxConns)
+	sqlDB.SetMaxIdleConns(maxConns)
 	sqlDB.SetConnMaxIdleTime(4 * time.Minute)
 	if _, err := sqlDB.ExecContext(ctx, schema); err != nil {
 		_ = sqlDB.Close()

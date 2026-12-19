@@ -376,16 +376,27 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, wher
 	if !anyActive(result) {
 		return s.withBillingReady(ctx, result)
 	}
-	if result, err = s.withRetentionDue(ctx, scope, result, now); err != nil {
+	err = s.concurrently(ctx,
+		func(ctx context.Context) error {
+			_, err := s.withRetentionDue(ctx, scope, result, now)
+			return err
+		},
+		func(ctx context.Context) error {
+			_, err := s.withOverduePayments(ctx, scope, result, now)
+			return err
+		},
+		func(ctx context.Context) error {
+			_, err := s.withUnpaidLabor(ctx, scope, result, now)
+			return err
+		},
+		func(ctx context.Context) error {
+			_, err := s.withBillingReady(ctx, result)
+			return err
+		})
+	if err != nil {
 		return nil, err
 	}
-	if result, err = s.withOverduePayments(ctx, scope, result, now); err != nil {
-		return nil, err
-	}
-	if result, err = s.withUnpaidLabor(ctx, scope, result, now); err != nil {
-		return nil, err
-	}
-	return s.withBillingReady(ctx, result)
+	return result, nil
 }
 
 func (s *Store) ClientCaseSummary(ctx context.Context, caseID int64) (CaseSummary, error) {
