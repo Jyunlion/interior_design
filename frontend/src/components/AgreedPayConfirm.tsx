@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import { agreedPayMessage, type SavedAgreedPay } from '../lib/crewPay.ts'
-import { formatMoney } from '../lib/format.ts'
+import { agreedPayMessage, payTermsOf, payTermsText, type SavedAgreedPay } from '../lib/crewPay.ts'
 import { lineShareUrl, shareUrl } from '../lib/share.ts'
 import ErrorText from './ErrorText.tsx'
 
@@ -16,7 +15,7 @@ function AgreedPayConfirm({ saved, who, onDone }: Props) {
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const message = agreedPayMessage(saved, saved.agreedPay, token ? shareUrl(token) : '')
+  const terms = payTermsOf(saved)
 
   async function attachLink() {
     setBusy(true)
@@ -30,10 +29,15 @@ function AgreedPayConfirm({ saved, who, onDone }: Props) {
     setBusy(false)
   }
 
+  if (!terms) {
+    return null
+  }
+  const message = agreedPayMessage(saved, terms, token ? shareUrl(token) : '')
+
   return (
     <div className="crew-row__pay stack" role="status" aria-label={`${who}的工錢已存`}>
       <p className="crew-status crew-status--confirmed">
-        ✓ 工錢講好 {formatMoney(saved.agreedPay)}
+        ✓ 工錢講好 {payTermsText(terms)}
         {token && '・已附師傅連結'}
         {sent && '・已開 LINE'}
       </p>

@@ -876,3 +876,5 @@ CREATE TABLE IF NOT EXISTS crew_labor_days (
 CREATE INDEX IF NOT EXISTS crew_labor_days_reported_at ON crew_labor_days (reported_at);
 
 ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS invoice_no TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_acked_per_day BOOLEAN NOT NULL DEFAULT FALSE;

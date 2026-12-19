@@ -650,6 +650,7 @@ export type ShareCrewLabor = {
   dayRate: number
   claimed: number
   days: ShareCrewLaborDay[]
+  ack?: CrewPayAck | null
 }
 
 export type ShareCrewLaborDay = { workOn: string; workers: number; note: string }
@@ -1799,7 +1800,7 @@ export type CrewClaimBatchRecordInput = {
 
 export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: number }
 
-export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string }
+export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string; perDay?: boolean }
 
 export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contract' }
 
@@ -1838,9 +1839,9 @@ export type ClientDoneTask = { id: number; title: string; doneOn: string; photoI
 
 export type TodoAckInput = { note: string }
 
-export type CrewPayAck = { at: string; by: string; amount: number }
+export type CrewPayAck = { at: string; by: string; amount: number; perDay?: boolean }
 
-export type CrewPayAckInput = { name: string; amount: number }
+export type CrewPayAckInput = { name: string; amount: number; perDay: boolean }
 
 export type CrewLaborReportInput = { name: string; workOn: string; workers: number; note: string }
 
