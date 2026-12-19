@@ -14,6 +14,7 @@ func (tc *testClient) setLaborDay(scheduleID int64, date string, workers int) {
 }
 
 func TestUnpaidLaborListsDayRateCrewsWithWagesNotYetRecorded(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -55,6 +56,7 @@ func TestUnpaidLaborListsDayRateCrewsWithWagesNotYetRecorded(t *testing.T) {
 }
 
 func TestFeedbackDueOnceSevenDaysAfterAcceptance(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	reminded := tc.newCase("王宅")
@@ -89,6 +91,7 @@ func TestFeedbackDueOnceSevenDaysAfterAcceptance(t *testing.T) {
 }
 
 func TestInvoiceReadyCountsUninvoicedPaymentsOfCasesWithInvoiceInfo(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -112,6 +115,7 @@ func TestInvoiceReadyCountsUninvoicedPaymentsOfCasesWithInvoiceInfo(t *testing.T
 }
 
 func TestDrawingRemindsAreCountedApartFromOtherReminders(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("簽圖")
