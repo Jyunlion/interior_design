@@ -2,7 +2,7 @@
 
 - 日期：2026-12-19
 - 狀態：完成
-- PR：<交付後補上連結>
+- PR：https://github.com/Jyunlion/interior_design/pull/375
 
 ## 目標
 CI `backend` job 的 `go test ./...` 約 4 分鐘，是最慢的必要檢查，卡住每次合併。目標是 `go test` 牆鐘時間減少至少 40%，且不刪、不略過任何測試。
