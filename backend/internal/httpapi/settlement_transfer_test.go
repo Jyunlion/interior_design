@@ -26,6 +26,7 @@ func (tc *testClient) confirmedSettlementWithRequests() (int64, []store.PaymentM
 }
 
 func TestSettlementTransferNeedsConfirmedLatestStatement(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
@@ -39,6 +40,7 @@ func TestSettlementTransferNeedsConfirmedLatestStatement(t *testing.T) {
 }
 
 func TestSettlementTransferSpreadsOverRequestedPayments(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
@@ -112,6 +114,7 @@ func TestSettlementTransferSpreadsOverRequestedPayments(t *testing.T) {
 }
 
 func TestSettlementTransferShowsDismissedReport(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)

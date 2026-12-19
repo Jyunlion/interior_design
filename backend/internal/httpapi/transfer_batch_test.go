@@ -11,6 +11,7 @@ import (
 )
 
 func TestSettlementTransferBatchConfirmsEveryPart(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
@@ -61,6 +62,7 @@ func TestSettlementTransferBatchConfirmsEveryPart(t *testing.T) {
 }
 
 func TestSettlementTransferBatchSkipsPartsConfirmedOneByOne(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
@@ -83,6 +85,7 @@ func TestSettlementTransferBatchSkipsPartsConfirmedOneByOne(t *testing.T) {
 }
 
 func TestPaymentLinkTransferHasNoBatch(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)

@@ -30,6 +30,7 @@ func (tc *testClient) laterDays(days int) {
 }
 
 func TestAcceptanceReminderWaitsForFixesAndClearsWhenReopened(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.anonymous().do(http.MethodPost, "/api/cases/1/acceptance-reminded", nil, http.StatusUnauthorized, nil)
@@ -95,6 +96,7 @@ func TestAcceptanceReminderWaitsForFixesAndClearsWhenReopened(t *testing.T) {
 }
 
 func TestAcceptanceWithoutPunchItemsWaitsFromTheLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("沒有缺失")
@@ -112,6 +114,7 @@ func TestAcceptanceWithoutPunchItemsWaitsFromTheLink(t *testing.T) {
 }
 
 func TestSettlementReminderIsCountedAndClearedOnRefreshAndSign(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.anonymous().do(http.MethodPost, "/api/settlements/1/reminded", nil, http.StatusUnauthorized, nil)

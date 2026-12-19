@@ -13,6 +13,7 @@ import (
 )
 
 func TestAcceptedMarginsCSVListsCasesAcceptedThatMonth(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 11, 10, 2, 0, 0, 0, time.UTC)
 	tc.anonymous().do(http.MethodGet, "/api/reports/accepted-margins.csv?month=2026-11", nil, http.StatusUnauthorized, nil)

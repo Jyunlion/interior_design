@@ -31,6 +31,7 @@ func (tc *testClient) peerLink(method, path string, wantStatus int) string {
 }
 
 func TestPeerLinkShowsTheWholeCaseWithoutClientLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.costedCase("2026-12-01", "2027-02-01")
@@ -81,6 +82,7 @@ func TestPeerLinkShowsTheWholeCaseWithoutClientLinks(t *testing.T) {
 var shareWriteRoute = regexp.MustCompile(`"(POST|PUT|PATCH|DELETE) (/api/share/\{token\}[^"]*)"`)
 
 func TestPeerLinkRefusesEveryShareWrite(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -113,6 +115,7 @@ func TestPeerLinkRefusesEveryShareWrite(t *testing.T) {
 }
 
 func TestPeerLinkRenewAndRevoke(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")

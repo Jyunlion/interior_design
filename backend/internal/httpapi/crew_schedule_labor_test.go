@@ -47,6 +47,7 @@ func seedCrewScheduleLabor(tc *testClient) crewScheduleLaborFixture {
 }
 
 func TestCrewScheduleShowsTodayLaborWithoutMoney(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	fixture := seedCrewScheduleLabor(tc)
@@ -76,6 +77,7 @@ func TestCrewScheduleShowsTodayLaborWithoutMoney(t *testing.T) {
 }
 
 func TestCrewScheduleReportsTodayLaborOnlyForThisCrew(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	fixture := seedCrewScheduleLabor(tc)

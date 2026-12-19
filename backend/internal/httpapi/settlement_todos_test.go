@@ -29,6 +29,7 @@ func settlementTodos(todos []designerTodoResponse) []designerTodoResponse {
 }
 
 func TestSettlementClientTodo(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID, record := tc.pendingSettlementCase()
@@ -73,6 +74,7 @@ func TestSettlementClientTodo(t *testing.T) {
 }
 
 func TestCaseExportIncludesSettlements(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID, record := tc.pendingSettlementCase()

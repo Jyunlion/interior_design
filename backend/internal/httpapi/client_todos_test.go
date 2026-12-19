@@ -39,6 +39,7 @@ func (tc *testClient) designerTodos(caseID int64) []designerTodoResponse {
 }
 
 func TestDesignerClientTodos(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

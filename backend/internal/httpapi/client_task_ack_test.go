@@ -11,6 +11,7 @@ import (
 )
 
 func TestDesignerAcknowledgesClientFinishedTodoOnProgressLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 15, 2, 0, 0, 0, time.UTC)

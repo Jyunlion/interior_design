@@ -9,6 +9,7 @@ import (
 )
 
 func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -41,6 +42,7 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 }
 
 func TestQuoteAndPaymentListsKeepShareTokens(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)

@@ -94,6 +94,7 @@ func (tc *testClient) seedClientTodoCases() []int64 {
 }
 
 func TestCaseListClientTodoCountsMatchPerCaseTodos(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	ids := tc.seedClientTodoCases()
@@ -134,6 +135,7 @@ func TestCaseListClientTodoCountsMatchPerCaseTodos(t *testing.T) {
 }
 
 func TestProgressLinkHidesClientTodoCounts(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("分享不外洩")
@@ -205,6 +207,7 @@ func newQueryCountingTestClient(t *testing.T) (*testClient, *queryCounter) {
 }
 
 func TestCaseListQueryCountDoesNotGrowWithCases(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 

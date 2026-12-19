@@ -65,6 +65,7 @@ const (
 	canaryInvoiceBuyer  leakCanary = "case invoice buyer"
 	canaryOtherInvoice  leakCanary = "other case invoice buyer"
 	canaryCrewBInsure   leakCanary = "crew B insurance note"
+	canaryCaseBudget    leakCanary = "case client budget"
 )
 
 var commonDeniedKeys = []string{
@@ -73,7 +74,7 @@ var commonDeniedKeys = []string{
 	"lastRemindedAt", "remindCount", "lineSentAt",
 	"notes", "clientPhone", "crewPhone",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
-	"bankName", "bankAccount", "accountName", "payAck", "laborDays",
+	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetQuote",
 }
 
 var clientLinkKinds = []store.ShareKind{
@@ -105,7 +106,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.SharePunch:           {},
 	store.ShareCrewStatement:   {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
 	store.ShareCrewSchedule:    {tokenKinds: []store.ShareKind{store.ShareCrew}},
-	store.ShareClientIntake:    {},
+	store.ShareClientIntake:    {allowedKeys: []string{"budget"}},
 	store.SharePeer: {
 		visible: []leakCanary{
 			canaryUnitCost, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
@@ -168,6 +169,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryFeedback:     "FEEDBACKCANARY",
 			canaryInvoiceBuyer: "INVOICEBUYERCANARY", canaryOtherInvoice: "OTHERINVOICECANARY",
 			canaryCrewBInsure: "CREWBINSURECANARY",
+			canaryCaseBudget:  "2468013",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -184,6 +186,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, "/api/cases", map[string]any{
 		"name": "陳宅", "clientName": value(canaryClientName), "clientPhone": value(canaryClientPhone), "address": "台北市信義區",
 		"notes": value(canaryCaseNotes), "siteRules": "垃圾每日清運", "startOn": "2026-12-01", "finishOn": "2027-02-28",
+		"budget": json.Number(value(canaryCaseBudget)),
 	}, http.StatusCreated, &c)
 	caseID := c.ID
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/invoice-info", caseID), store.InvoiceInfoInput{BuyerType: store.InvoiceBuyerCompany, BuyerName: value(canaryInvoiceBuyer), TaxID: "22099131"}, http.StatusOK, nil)
@@ -486,6 +489,7 @@ func (rule shareLeakRule) deniesKey(key string) bool {
 }
 
 func TestEveryShareLinkHidesDesignerOnlyData(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	seed := tc.seedLeakSweepCase()
@@ -538,6 +542,7 @@ func TestEveryShareLinkHidesDesignerOnlyData(t *testing.T) {
 }
 
 func TestShareLeakSweepCoversEveryShareKind(t *testing.T) {
+	t.Parallel()
 	declared := declaredShareKinds(t)
 	if len(declared) < 13 {
 		t.Fatalf("found only %d share kinds: %v", len(declared), declared)

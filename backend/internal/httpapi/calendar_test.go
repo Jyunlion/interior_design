@@ -43,6 +43,7 @@ func calendarPath(token string) string {
 }
 
 func TestCalendarFeedSecretCanBeRotatedAndDisabled(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	client := tc.anonymous()
 	client.do(http.MethodGet, "/api/calendar-feed", nil, http.StatusUnauthorized, nil)
@@ -87,6 +88,7 @@ func TestCalendarFeedSecretCanBeRotatedAndDisabled(t *testing.T) {
 }
 
 func TestCalendarFeedListsScheduleBillingWarrantyAndTodos(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(1000000)
@@ -156,6 +158,7 @@ func TestCalendarFeedListsScheduleBillingWarrantyAndTodos(t *testing.T) {
 }
 
 func TestCalendarFeedIsRateLimitedPerIP(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	token := tc.calendarFeedToken(http.MethodPost)
@@ -171,6 +174,7 @@ func TestCalendarFeedIsRateLimitedPerIP(t *testing.T) {
 }
 
 func TestFormatNTD(t *testing.T) {
+	t.Parallel()
 	for amount, want := range map[int64]string{0: "NT$0", 999: "NT$999", 1000: "NT$1,000", 1234567: "NT$1,234,567", -50000: "-NT$50,000"} {
 		if got := formatNTD(amount); got != want {
 			t.Errorf("formatNTD(%d) = %q, want %q", amount, got, want)

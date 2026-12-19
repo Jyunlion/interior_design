@@ -38,6 +38,7 @@ func (tc *testClient) shareInstallmentsOf(token string) (*shareInstallments, str
 }
 
 func TestQuoteLinkShowsInstallmentSchedule(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("分期報價")
@@ -85,6 +86,7 @@ func TestQuoteLinkShowsInstallmentSchedule(t *testing.T) {
 }
 
 func TestPaymentLinkHighlightsThisInstallment(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.discountedCase()

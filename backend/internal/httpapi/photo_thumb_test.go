@@ -62,6 +62,7 @@ func (tc *testClient) fetch(path string) (string, []byte) {
 }
 
 func TestPhotoThumbnailIsSmallJPEG(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -90,6 +91,7 @@ func TestPhotoThumbnailIsSmallJPEG(t *testing.T) {
 }
 
 func TestSmallPhotoIsServedAsIs(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -102,6 +104,7 @@ func TestSmallPhotoIsServedAsIs(t *testing.T) {
 }
 
 func TestPhotoThumbnailFallsBackToOriginal(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

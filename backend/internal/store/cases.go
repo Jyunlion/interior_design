@@ -25,6 +25,7 @@ type CaseInput struct {
 	StartOn        string  `json:"startOn"`
 	FinishOn       string  `json:"finishOn"`
 	SiteRules      string  `json:"siteRules"`
+	Budget         int64   `json:"budget"`
 }
 
 type Case struct {
@@ -108,6 +109,9 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	if input.AreaPing < 0 {
 		return input, fmt.Errorf("%w: area must not be negative", ErrInvalid)
 	}
+	if input.Budget < 0 || input.Budget > maxCaseBudget {
+		return input, fmt.Errorf("%w: case budget is out of range", ErrInvalid)
+	}
 	input.WarrantyStart = strings.TrimSpace(input.WarrantyStart)
 	if input.WarrantyStart != "" {
 		if _, err := time.Parse(time.DateOnly, input.WarrantyStart); err != nil {
@@ -146,7 +150,10 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	return input, nil
 }
 
-const maxSiteRulesRunes = 1000
+const (
+	maxSiteRulesRunes = 1000
+	maxCaseBudget     = 1_000_000_000
+)
 
 const (
 	PermitNotSubmitted = ""
@@ -157,7 +164,7 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, ` + signedExpr(SignAcceptance, "cases") + `, ` + invoiceInfoColumns
+var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, ` + invoiceInfoColumns
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
@@ -166,7 +173,7 @@ func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var archivedAt, acceptedAt sql.NullString
 	var invoice invoiceInfoScan
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
-		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.AcceptanceSigned}
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.Budget, &c.AcceptanceSigned}
 	targets = append(targets, invoice.targets()...)
 	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
@@ -196,10 +203,10 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 func insertCase(ctx context.Context, q scopeQueryer, input CaseInput, now string) (int64, error) {
 	var id int64
 	err := q.QueryRowContext(ctx,
-		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, site_rules, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, now, now).Scan(&id)
+		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget, now, now).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert case: %w", err)
 	}
@@ -217,10 +224,10 @@ func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finis
 		}
 		_, err := tx.ExecContext(ctx,
 			`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
-			 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, site_rules = ?, updated_at = ?
+			 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, site_rules = ?, budget = ?, updated_at = ?
 			 WHERE id = ?`,
 			input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-			input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, s.timestamp(), id)
+			input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget, s.timestamp(), id)
 		if err != nil {
 			return fmt.Errorf("update case: %w", err)
 		}

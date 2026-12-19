@@ -9,6 +9,7 @@ import (
 )
 
 func TestScheduleSundayWorkIsSavedAndShownOnCrewLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")

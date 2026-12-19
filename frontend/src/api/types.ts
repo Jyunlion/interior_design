@@ -27,6 +27,7 @@ export type CaseInput = {
   startOn: string
   finishOn: string
   siteRules: string
+  budget?: number
 }
 
 export type Warranty = {
@@ -100,6 +101,15 @@ export type Case = CaseInput & {
   summary: CaseSummary
   stage?: ProgressStage | null
   invoiceInfo?: InvoiceInfo | null
+  budgetQuote?: BudgetQuote | null
+}
+
+export type BudgetQuote = {
+  quoteId: number
+  version: number
+  status: QuoteStatus
+  total: number
+  taxRate: number
 }
 
 export type CatalogInput = {

@@ -22,6 +22,7 @@ func (tc *testClient) contactClaimStatuses(contactID int64) map[int64]store.Crew
 }
 
 func TestRecordCrewContactClaimsInOneStep(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var ming store.CrewContact
@@ -95,6 +96,7 @@ func TestRecordCrewContactClaimsInOneStep(t *testing.T) {
 }
 
 func TestCrewStatementMarksResubmittedClaim(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var ming store.CrewContact

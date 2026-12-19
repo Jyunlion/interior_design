@@ -22,6 +22,7 @@ func uploadedPhotoID(tc *testClient, path string) int64 {
 }
 
 func TestTransferScreenshotStaysWithDesignerAndPaymentLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
@@ -101,6 +102,7 @@ func archiveEntries(t *testing.T, tc *testClient, caseID int64) []string {
 }
 
 func TestDismissedReportNoticeOnProgressLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)

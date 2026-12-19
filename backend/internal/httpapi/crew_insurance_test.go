@@ -31,6 +31,7 @@ func (tc *testClient) crewContactDetail(contactID int64) store.CrewContactDetail
 }
 
 func TestDesignerRecordsCrewInsurance(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	ming := tc.newContact(store.CrewContactInput{Name: "阿明", Phone: "0911-000-111"})
@@ -58,6 +59,7 @@ func TestDesignerRecordsCrewInsurance(t *testing.T) {
 }
 
 func TestCrewFillsOwnInsuranceFromScheduleLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	ming := tc.newContact(store.CrewContactInput{Name: "阿明"})
@@ -93,6 +95,7 @@ func TestCrewFillsOwnInsuranceFromScheduleLink(t *testing.T) {
 }
 
 func TestScheduleListsCarryMatchedCrewInsurance(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	ming := tc.newContact(store.CrewContactInput{Name: "阿明", Phone: "0911-000-111", Aliases: []string{"水電阿明"}})
@@ -137,6 +140,7 @@ func TestScheduleListsCarryMatchedCrewInsurance(t *testing.T) {
 }
 
 func TestHomeListsCrewInsuranceDueForScheduledCrews(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	soon := tc.newContact(store.CrewContactInput{Name: "快到期"})

@@ -40,6 +40,7 @@ func (tc *testClient) marginOf(caseID int64) store.CaseMargin {
 }
 
 func TestCaseMarginsIncludeEstimatedCostAndCompletion(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithCostedQuote(

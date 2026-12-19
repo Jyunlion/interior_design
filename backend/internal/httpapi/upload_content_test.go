@@ -17,6 +17,7 @@ func (tc *testClient) documentUploadError(caseID int64, contentType, body string
 }
 
 func TestDocumentUploadsRejectFilesThatAreNotTheDeclaredType(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("檔頭檢查")
@@ -81,6 +82,7 @@ func assertInlineFile(t *testing.T, header http.Header, contentType, disposition
 }
 
 func TestFileResponsesNameTheFileInline(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -114,6 +116,7 @@ func TestFileResponsesNameTheFileInline(t *testing.T) {
 }
 
 func TestLineImportRejectsUnreadableOrOversizedText(t *testing.T) {
+	t.Parallel()
 	tc := newLineTestClient(t, &fakeSummarizer{})
 	tc.login()
 	path := fmt.Sprintf("/api/cases/%d/line-imports", createLineCase(tc))

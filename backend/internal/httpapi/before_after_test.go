@@ -11,6 +11,7 @@ import (
 )
 
 func TestBeforeAfterPairsShowOnlyPairedPhotosOnTheProgressLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -128,6 +129,7 @@ func TestBeforeAfterPairsShowOnlyPairedPhotosOnTheProgressLink(t *testing.T) {
 }
 
 func TestBeforeAfterPairsAreCappedPerCaseAndGoWithTheCase(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")

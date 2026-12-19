@@ -34,6 +34,7 @@ func transferInput(amount int64, on, last5 string) store.TransferReportInput {
 }
 
 func TestClientReportsTransferAndDesignerRecordsIt(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -95,6 +96,7 @@ func TestClientReportsTransferAndDesignerRecordsIt(t *testing.T) {
 }
 
 func TestTransferReportValidationAndLimits(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
@@ -138,6 +140,7 @@ func TestTransferReportValidationAndLimits(t *testing.T) {
 }
 
 func TestTransferReportOnlyOnPaymentLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("進度宅")
@@ -147,6 +150,7 @@ func TestTransferReportOnlyOnPaymentLinks(t *testing.T) {
 }
 
 func TestPartialRecordKeepsOtherReportsUntilClosed(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
@@ -173,6 +177,7 @@ func TestPartialRecordKeepsOtherReportsUntilClosed(t *testing.T) {
 }
 
 func TestRecordingAPaymentDirectlyHandlesPendingReports(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
@@ -189,6 +194,7 @@ func TestRecordingAPaymentDirectlyHandlesPendingReports(t *testing.T) {
 }
 
 func TestPartialTransferReportLeavesRemainingDue(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -216,6 +222,7 @@ func TestPartialTransferReportLeavesRemainingDue(t *testing.T) {
 }
 
 func TestDismissedReportNoticeOnClientPaymentLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -264,6 +271,7 @@ func TestDismissedReportNoticeOnClientPaymentLink(t *testing.T) {
 }
 
 func TestDismissedReportNoticeEndsWithPayment(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)

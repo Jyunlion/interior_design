@@ -42,6 +42,7 @@ func caseLoads(statements []string) int {
 }
 
 func TestCasePaymentPagesLoadTheCaseOnceAndStayUnderQueryBudgets(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	caseID, progressToken := tc.caseWithEveryPaymentKind()
@@ -96,6 +97,7 @@ func countMatching(statements []string, fragment string) int {
 }
 
 func TestSingleCaseSummaryReadsOnlyThatCaseAndMatchesTheList(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	caseID, progressToken := tc.caseWithEveryPaymentKind()
@@ -132,6 +134,7 @@ func TestSingleCaseSummaryReadsOnlyThatCaseAndMatchesTheList(t *testing.T) {
 }
 
 func TestProgressLinkReadsQuotesAndSelectionsOnce(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	caseID, progressToken := tc.caseWithEveryPaymentKind()

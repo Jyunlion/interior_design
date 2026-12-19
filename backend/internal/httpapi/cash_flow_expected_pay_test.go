@@ -10,6 +10,7 @@ import (
 )
 
 func TestCashFlowPlacesUnpaidExpensesOnExpectedPayDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 8, 17, 0, 0, 0, time.UTC)

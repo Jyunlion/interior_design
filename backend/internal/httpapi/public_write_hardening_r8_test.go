@@ -36,6 +36,7 @@ func (tc *testClient) roundEightLinks() roundEightLinks {
 }
 
 func TestRoundEightShareWritesOnlyAcceptTheirOwnLinkKind(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	links := tc.roundEightLinks()
@@ -61,6 +62,7 @@ func TestRoundEightShareWritesOnlyAcceptTheirOwnLinkKind(t *testing.T) {
 }
 
 func TestRoundEightShareWritesRefuseRevokedLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	links := tc.roundEightLinks()
@@ -76,6 +78,7 @@ func TestRoundEightShareWritesRefuseRevokedLinks(t *testing.T) {
 }
 
 func TestRoundEightShareWritesAreRateLimited(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	for _, path := range []string{"/labor-days", "/client-items/1/status", "/confirm", "/insurance"} {
 		token := "guess" + strings.ReplaceAll(path, "/", "-")
@@ -87,6 +90,7 @@ func TestRoundEightShareWritesAreRateLimited(t *testing.T) {
 }
 
 func TestRoundEightShareRoutesAreRedactedInLogs(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"/labor-days", "/client-items/7/status", "/confirm", "/insurance"} {
 		if got := redactPath("/api/share/" + sampleToken + path); got != "/api/share/***"+path {
 			t.Errorf("redactPath = %q", got)
@@ -95,6 +99,7 @@ func TestRoundEightShareRoutesAreRedactedInLogs(t *testing.T) {
 }
 
 func TestDrawingApprovalSignerNameIsCapped(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	links := tc.roundEightLinks()
@@ -107,6 +112,7 @@ func TestDrawingApprovalSignerNameIsCapped(t *testing.T) {
 }
 
 func TestClientItemStatusErrorsSpeakToTheClient(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	links := tc.roundEightLinks()
@@ -125,6 +131,7 @@ func TestClientItemStatusErrorsSpeakToTheClient(t *testing.T) {
 }
 
 func TestCrewCannotOverwriteDesignerLaborDays(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	links := tc.roundEightLinks()
@@ -154,6 +161,7 @@ func TestCrewCannotOverwriteDesignerLaborDays(t *testing.T) {
 }
 
 func TestDesignerCannotRecordFutureLaborDays(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	links := tc.roundEightLinks()

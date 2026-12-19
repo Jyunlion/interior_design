@@ -13,6 +13,7 @@ import (
 )
 
 func TestPaymentMethodIsRecordedPerPayment(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home store.CaseWithSummary
@@ -64,6 +65,7 @@ func TestPaymentMethodIsRecordedPerPayment(t *testing.T) {
 }
 
 func TestRecordingTransferReportDefaultsToTransfer(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	_, milestones := tc.requestedMilestoneFor("林小姐", 30000)
@@ -84,6 +86,7 @@ func TestRecordingTransferReportDefaultsToTransfer(t *testing.T) {
 }
 
 func TestPaymentRecordMethodCanBeCorrected(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home store.CaseWithSummary
@@ -131,6 +134,7 @@ func TestPaymentRecordMethodCanBeCorrected(t *testing.T) {
 }
 
 func TestCollectedThisMonthIsSplitByMethod(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home store.CaseWithSummary

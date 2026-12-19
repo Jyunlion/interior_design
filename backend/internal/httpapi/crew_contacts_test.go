@@ -10,6 +10,7 @@ import (
 )
 
 func TestCrewContactsCreateEditDelete(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/crew-contacts", nil, http.StatusUnauthorized, nil)
 	tc.anonymous().do(http.MethodPost, "/api/crew-contacts/import", nil, http.StatusUnauthorized, nil)
@@ -61,6 +62,7 @@ func TestCrewContactsCreateEditDelete(t *testing.T) {
 }
 
 func TestCrewContactHistoryAndPayments(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	home := tc.newCase("王宅")
@@ -106,6 +108,7 @@ func TestCrewContactHistoryAndPayments(t *testing.T) {
 }
 
 func TestCrewContactsImportFromSchedule(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	home := tc.newCase("王宅")
@@ -147,6 +150,7 @@ func TestCrewContactsImportFromSchedule(t *testing.T) {
 }
 
 func TestCrewContactListsAnAssignmentOnceWhenNameAliasAndPhoneAllMatch(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	home := tc.newCase("王宅")

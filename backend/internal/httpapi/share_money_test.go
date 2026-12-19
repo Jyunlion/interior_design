@@ -53,6 +53,7 @@ func (tc *testClient) requestPayment(id int64) store.PaymentMilestone {
 }
 
 func TestProgressShowsPaymentOverview(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.discountedCase()
@@ -138,6 +139,7 @@ func TestProgressShowsPaymentOverview(t *testing.T) {
 }
 
 func TestShareMoneyBeforeQuoteConfirmed(t *testing.T) {
+	t.Parallel()
 	paidAt := time.Date(2026, 11, 30, 16, 30, 0, 0, time.UTC)
 	fee := store.PaymentMilestone{Name: "丈量費", Amount: 3000, Status: domain.PaymentPaid, PaidAt: &paidAt, PaidAmount: 3000}
 	draft := store.PaymentMilestone{Name: "代墊款", Amount: 5000, Status: domain.PaymentPending}
@@ -152,6 +154,7 @@ func TestShareMoneyBeforeQuoteConfirmed(t *testing.T) {
 }
 
 func TestShareMoneyExpectedTiming(t *testing.T) {
+	t.Parallel()
 	requestedAt := time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
 	payments := []store.PaymentMilestone{
 		{Name: "開工", Amount: 100, Status: domain.PaymentRequested, RequestedAt: &requestedAt},
@@ -193,6 +196,7 @@ func TestShareMoneyExpectedTiming(t *testing.T) {
 }
 
 func TestShareMoneyShowsChangeOrderDeltasAndReceiptLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -225,6 +229,7 @@ func TestShareMoneyShowsChangeOrderDeltasAndReceiptLinks(t *testing.T) {
 }
 
 func TestProgressOpensReceiptForMilestonePaidWithoutRequest(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)

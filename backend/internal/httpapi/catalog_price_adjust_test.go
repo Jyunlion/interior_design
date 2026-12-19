@@ -20,6 +20,7 @@ func (tc *testClient) catalogPrices() map[string]store.CatalogItem {
 }
 
 func TestCatalogPriceAdjustPreviewsThenAppliesByTrade(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	for _, input := range []store.CatalogInput{
@@ -75,6 +76,7 @@ func TestCatalogPriceAdjustPreviewsThenAppliesByTrade(t *testing.T) {
 }
 
 func TestCatalogPriceAdjustLeavesQuotesAndChangeOrdersAlone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(5000)

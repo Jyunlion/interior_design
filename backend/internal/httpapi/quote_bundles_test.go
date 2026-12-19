@@ -20,6 +20,7 @@ func bathroomItems() []domain.LineItem {
 }
 
 func TestQuoteBundlesCreateRenameDelete(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/quote-bundles", nil, http.StatusUnauthorized, nil)
 	tc.login()
@@ -76,6 +77,7 @@ func TestQuoteBundlesCreateRenameDelete(t *testing.T) {
 }
 
 func TestQuoteBundlesLimitCount(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	for i := range 50 {
@@ -85,6 +87,7 @@ func TestQuoteBundlesLimitCount(t *testing.T) {
 }
 
 func TestQuoteBundleItemsUseLatestCatalogPrice(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var bundle store.QuoteBundle
@@ -117,6 +120,7 @@ func TestQuoteBundleItemsUseLatestCatalogPrice(t *testing.T) {
 }
 
 func TestExportAllIncludesQuoteBundles(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.do(http.MethodPost, "/api/quote-bundles", store.QuoteBundleInput{Name: "浴室翻新", Items: bathroomItems()}, http.StatusCreated, nil)
