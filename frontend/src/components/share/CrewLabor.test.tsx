@@ -1,7 +1,9 @@
+import type { ReactElement } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import CrewLabor from './CrewLabor.tsx'
+import CrewSignerProvider from './CrewSignerProvider.tsx'
 
 const crew: ShareCrew = {
   trade: '泥作',
@@ -25,6 +27,21 @@ const crew: ShareCrew = {
 
 const labor = { dayRate: 2500, claimed: 0, days: [{ workOn: '2026-11-30', workers: 2, note: '貼磚' }] }
 
+type CrewElement = ReactElement<{ token: string; crew: ShareCrew }>
+
+function withSigner(ui: CrewElement) {
+  return (
+    <CrewSignerProvider token={ui.props.token} crew={ui.props.crew}>
+      {ui}
+    </CrewSignerProvider>
+  )
+}
+
+function renderWithSigner(ui: CrewElement) {
+  const result = render(withSigner(ui))
+  return { ...result, rerender: (next: CrewElement) => result.rerender(withSigner(next)) }
+}
+
 describe('CrewLabor', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -38,7 +55,7 @@ describe('CrewLabor', () => {
   })
 
   it('shows nothing for a lump-sum schedule', () => {
-    const { container } = render(<CrewLabor token="abc" crew={{ ...crew, labor: null }} onUpdated={() => {}} />)
+    const { container } = renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, labor: null }} onUpdated={() => {}} />)
     expect(container).toBeEmptyDOMElement()
   })
 
@@ -53,7 +70,7 @@ describe('CrewLabor', () => {
       }),
     )
     const onUpdated = vi.fn()
-    render(<CrewLabor token="abc" crew={{ ...crew, labor }} onUpdated={onUpdated} />)
+    renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, labor }} onUpdated={onUpdated} />)
     expect(screen.getByText(/已出工 1 天/)).toHaveTextContent('已出工 1 天・共 2 工・應計 NT$ 5,000')
     expect(screen.getByRole('button', { name: '今天' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: '多一人' }))
@@ -63,8 +80,43 @@ describe('CrewLabor', () => {
     expect(sent).toEqual([{ url: '/api/share/abc/labor-days', body: { name: '阿土', workOn: '2026-12-01', workers: 3, note: '' } }])
   })
 
+  it('offers only days from the start date and waits for a start date in the future', () => {
+    const { unmount } = renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, startsOn: '2026-11-29', labor }} onUpdated={() => {}} />)
+    const days = screen.getByRole('group', { name: '哪一天' })
+    expect(Array.from(days.querySelectorAll('button')).map((button) => button.textContent)).toEqual(['今天', '昨天 ✓2', '11/29'])
+    unmount()
+    renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, startsOn: '2026-12-03', labor: { ...labor, days: [] } }} onUpdated={() => {}} />)
+    expect(screen.getByText('進場日 12/3 起才能回報出工。')).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: '回報出工人數' })).not.toBeInTheDocument()
+  })
+
+  it('signs with the name remembered for this link instead of asking every time', async () => {
+    const sent: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(new Response(JSON.stringify({ kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew: { ...crew, labor } }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    localStorage.setItem('crewSignerName:abc', '阿土的兒子')
+    renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, labor }} onUpdated={() => {}} />)
+    expect(screen.queryByLabelText('您的姓名')).not.toBeInTheDocument()
+    expect(screen.getByText('署名').parentElement).toHaveTextContent('署名 阿土的兒子')
+    fireEvent.click(screen.getByRole('button', { name: '回報今天出工 1 人' }))
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ name: '阿土的兒子' })
+  })
+
+  it('asks for a name when none is known', () => {
+    renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, crewName: '', labor }} onUpdated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '回報今天出工 1 人' }))
+    expect(screen.getByText('請輸入您的姓名')).toBeInTheDocument()
+    expect(screen.getByLabelText('您的姓名')).toHaveValue('')
+  })
+
   it('loads a reported day to fix it', () => {
-    render(<CrewLabor token="abc" crew={{ ...crew, labor }} onUpdated={() => {}} />)
+    renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, labor }} onUpdated={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: '昨天 ✓2' }))
     expect(screen.getByLabelText('備註（選填）')).toHaveValue('貼磚')
     expect(screen.getByRole('button', { name: '昨天改成 2 人' })).toBeInTheDocument()

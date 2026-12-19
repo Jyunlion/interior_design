@@ -4,6 +4,7 @@ import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
 import { advanceTotals, budgetByTrade, caseMargins, costExpenses, costVariance, costVarianceAnchor, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type CostVarianceRow, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
+import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import CaseMarginRows from '../CaseMarginRows.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -17,7 +18,7 @@ import { scrollBehavior } from '../../lib/reveal.ts'
 import { inputInvoiceError, parseInputInvoiceNo, useIssuesInvoices } from '../../lib/receiptNo.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 
-type Props = { caseData: Case; onChanged: () => void; prefill?: Pick<ExpenseInput, 'payee' | 'trade'> }
+type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 

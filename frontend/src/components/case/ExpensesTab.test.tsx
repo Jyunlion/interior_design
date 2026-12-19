@@ -220,6 +220,16 @@ describe('ExpensesTab', () => {
     expect((screen.getByLabelText('金額（NT$）') as HTMLInputElement).value).toBe('')
   })
 
+  it('opens the form with the unpaid day-labor pay filled in and editable', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} prefill={{ payee: '阿土', trade: '泥作', amount: 7500, note: '點工 5 工 × 每工 NT$ 2,500' }} />)
+    const amount = (await screen.findByLabelText('金額（NT$）')) as HTMLInputElement
+    expect(amount.value).toBe('7500')
+    expect((screen.getByLabelText('備註（選填）') as HTMLInputElement).value).toBe('點工 5 工 × 每工 NT$ 2,500')
+    fireEvent.change(amount, { target: { value: '5000' } })
+    expect(amount.value).toBe('5000')
+  })
+
   it('suggests directory crews first and fills the trade when one is picked', async () => {
     const posted: unknown[] = []
     const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]

@@ -35,19 +35,12 @@ import { planStatus } from '../lib/plannedDates.ts'
 import { stageSummaryLine } from '../lib/progressStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
+import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
 
 
 function mapUrl(address: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
-}
-
-function expensePrefill(params: URLSearchParams): { payee: string; trade: string } | undefined {
-  const payee = params.get('payee')
-  if (!payee && params.get('add') !== 'expense') {
-    return undefined
-  }
-  return { payee: payee ?? '', trade: params.get('trade') ?? '' }
 }
 
 type TabDot = { className: string; label: string }

@@ -1,7 +1,9 @@
+import { useContext } from 'react'
 import { api, crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
+import { SignerNameContext } from '../../lib/signerName.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import CrewDone from './CrewDone.tsx'
@@ -10,6 +12,7 @@ import CrewLabor from './CrewLabor.tsx'
 import CrewPayAck from './CrewPayAck.tsx'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
+import CrewSignerProvider from './CrewSignerProvider.tsx'
 import CrewRequests from './CrewRequests.tsx'
 import CrewClaims, { ReturnedClaimsNotice } from './CrewClaims.tsx'
 import DocumentList from './DocumentList.tsx'
@@ -61,7 +64,7 @@ function CrewNextStep({ token, crew, onUpdated }: UpdateProps & { crew: ShareCre
       {stage === 'pending' ? (
         <ConfirmForm
           label="可以進場，確認"
-          initialName={crew.reschedule?.by || crew.crewName}
+          compactName
           hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : '日期不行，請按下面「無法如期進場」。'}
           onConfirm={(name) => api.confirmShare(token, name)}
           onUpdated={onUpdated}
@@ -82,12 +85,19 @@ function CrewNextStep({ token, crew, onUpdated }: UpdateProps & { crew: ShareCre
   )
 }
 
-function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
+function CrewView(props: UpdateProps & { crew: ShareCrew; address: string }) {
+  return (
+    <CrewSignerProvider token={props.token} crew={props.crew}>
+      <CrewViewBody {...props} />
+    </CrewSignerProvider>
+  )
+}
+
+function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
   const punchItems = crew.punchItems ?? []
   const punchWaiting = punchItems.some((item) => !item.fixReport)
-  const punchList = punchItems.length > 0 && (
-    <PunchFixList token={token} items={punchItems} crewName={crew.doneBy || crew.confirmedBy || crew.crewName} onUpdated={onUpdated} />
-  )
+  const signer = useContext(SignerNameContext)
+  const punchList = punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} />
   return (
     <section className="stack crew-share">
       <CrewSummary token={token} crew={crew} address={address} />
