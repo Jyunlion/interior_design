@@ -20,6 +20,7 @@ type ClientTodoSources struct {
 	AcceptanceShare AcceptanceShare
 	Settlement      *PendingSettlement
 	ClientTasks     []Todo
+	ClientItems     []ClientItem
 }
 
 func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
@@ -33,7 +34,7 @@ func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (ma
 		return sources, nil
 	}
 	loaders := []func(context.Context, []int64, map[int64]*ClientTodoSources) error{
-		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements, s.batchClientTasks,
+		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements, s.batchClientTasks, s.batchClientItems,
 	}
 	for _, load := range loaders {
 		if err := load(ctx, ids, sources); err != nil {
@@ -189,6 +190,14 @@ func (s *Store) batchClientTasks(ctx context.Context, ids []int64, sources map[i
 	todos, err := s.queryTodos(ctx, `t.case_id = ANY(?) AND t.for_client AND t.done_at IS NULL`, ids)
 	for _, todo := range todos {
 		sources[todo.CaseID].ClientTasks = append(sources[todo.CaseID].ClientTasks, todo)
+	}
+	return err
+}
+
+func (s *Store) batchClientItems(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
+	items, err := s.OpenDatedClientItems(ctx, ids)
+	for _, item := range items {
+		sources[item.CaseID].ClientItems = append(sources[item.CaseID].ClientItems, item)
 	}
 	return err
 }

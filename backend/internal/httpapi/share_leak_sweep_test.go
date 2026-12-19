@@ -57,6 +57,7 @@ const (
 	canaryTodoAck       leakCanary = "designer todo ack note"
 	canaryCrewAPayAck   leakCanary = "crew A pay acknowledgment name"
 	canaryCrewBPayAck   leakCanary = "crew B pay acknowledgment name"
+	canaryClientItem    leakCanary = "client supplied item spec note"
 )
 
 var commonDeniedKeys = []string{
@@ -86,7 +87,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff"}},
 	store.ShareChangeOrder:   {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:       {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments"}},
-	store.ShareProgress:      {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck}, tokenKinds: clientLinkKinds},
+	store.ShareProgress:      {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem}, tokenKinds: clientLinkKinds},
 	store.ShareAcceptance:    {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSelections:    {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareDocument:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
@@ -274,6 +275,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/todos/%d/done", link.Token, answered.ID),
 		store.ClientTodoDoneInput{Name: "陳小姐", Reply: value(canaryClientReply), PhotoIDs: []int64{seed.todoPhoto}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/todos/%d/ack", answered.ID), store.TodoAckInput{Note: value(canaryTodoAck)}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), store.ClientItemInput{Name: "嵌燈", Quantity: 6, SpecNote: value(canaryClientItem), NeededBy: "2026-12-05"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
 	tc.remindSelections(caseID, http.StatusOK)
 	seed.link(store.ShareSelections, link.Token)

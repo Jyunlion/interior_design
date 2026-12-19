@@ -3961,3 +3961,11 @@ html {
   margin: 0;
   font-weight: 700;
 }
+
+.client-item > .button--quiet {
+  align-self: flex-start;
+}
+
+.client-item .button-row > .button {
+  flex: 1;
+}

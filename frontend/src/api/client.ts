@@ -110,6 +110,8 @@ import type { PaymentRecordUpdateInput } from './types.ts'
 import { appointmentInput, appointmentReplyInput, clientTodoDoneInput, crewPayAckInput, todoAckInput } from './inputs.ts'
 import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, ClientTodoDoneInput, CrewPayAckInput, DayReminders, TodoAckInput } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
+import { clientItemInput, clientItemStatusInput } from './inputs.ts'
+import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
 import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
@@ -492,6 +494,12 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/appointments/${id}/reply`, appointmentReplyInput(input)),
   completeClientTodo: (token: string, id: number, input: ClientTodoDoneInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/todos/${id}/done`, clientTodoDoneInput(input)),
+  listClientItems: (caseId: number) => request<CaseClientItems>('GET', `/cases/${caseId}/client-items`),
+  createClientItem: (caseId: number, input: ClientItemInput) => request<ClientItem>('POST', `/cases/${caseId}/client-items`, clientItemInput(input)),
+  updateClientItem: (id: number, input: ClientItemInput) => request<ClientItem>('PUT', `/client-items/${id}`, clientItemInput(input)),
+  deleteClientItem: (id: number) => request<void>('DELETE', `/client-items/${id}`),
+  markClientItem: (token: string, id: number, status: ClientItemStatus) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/client-items/${id}/status`, clientItemStatusInput({ status })),
   dayReminders: (day: string) => request<DayReminders>('GET', `/day-reminders?day=${encodeURIComponent(day)}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getPeerLink: (caseId: number) => request<{ token: string }>('GET', `/cases/${caseId}/peer-link`),

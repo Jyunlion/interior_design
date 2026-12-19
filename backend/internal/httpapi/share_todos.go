@@ -23,6 +23,7 @@ const (
 	todoAcceptance  clientTodoKind = "acceptance"
 	todoSettlement  clientTodoKind = "settlement"
 	todoTask        clientTodoKind = "task"
+	todoClientItem  clientTodoKind = "client_item"
 )
 
 type clientTodo struct {
@@ -83,6 +84,11 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 			return nil, err
 		}
 	}
+	if sources.ClientItems == nil {
+		if sources.ClientItems, err = a.store.OpenDatedClientItems(ctx, []int64{caseID}); err != nil {
+			return nil, err
+		}
+	}
 	pending, err := a.store.PendingSettlements(ctx, []int64{caseID})
 	if err != nil {
 		return nil, err
@@ -126,7 +132,8 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	}
 	todos = append(todos, acceptanceTodo(sources)...)
 	todos = append(todos, settlementTodo(sources)...)
-	return append(todos, clientTasks(today, sources.ClientTasks)...)
+	todos = append(todos, clientTasks(today, sources.ClientTasks)...)
+	return append(todos, clientItemTodos(today, sources.ClientItems)...)
 }
 
 func clientTasks(today string, tasks []store.Todo) []clientTodo {

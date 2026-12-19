@@ -12,6 +12,7 @@ import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import ScheduleTab from '../components/case/ScheduleTab.tsx'
 import SelectionsTab from '../components/case/SelectionsTab.tsx'
+import CaseClientItems from '../components/case/CaseClientItems.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -71,6 +72,9 @@ function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   }
   if (key === 'site' && (summary.openCrewRequests ?? 0) > 0) {
     return { className: 'tabs__dot', label: `師傅要的東西 ${summary.openCrewRequests} 項待處理` }
+  }
+  if (key === 'site' && (summary.clientItemsDue ?? 0) > 0) {
+    return { className: 'tabs__dot', label: `業主自備品 ${summary.clientItemsDue} 項快到期` }
   }
   if (key === 'site' && summary.pendingSelections > 0) {
     return { className: 'tabs__dot', label: '需要處理' }
@@ -295,12 +299,20 @@ function CaseDetailPage() {
                 >
                   {v.label}
                   {v.key === 'selections' && caseData.summary.pendingSelections > 0 && <span className="tabs__dot" aria-label="有待業主確認的選材" />}
+                  {v.key === 'selections' && caseData.summary.pendingSelections === 0 && (caseData.summary.clientItemsDue ?? 0) > 0 && (
+                    <span className="tabs__dot" aria-label="業主自備品快到期" />
+                  )}
                 </button>
               ))}
             </div>
             {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
             {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} />}
-            {siteView === 'selections' && <SelectionsTab caseData={caseData} onChanged={reload} />}
+            {siteView === 'selections' && (
+              <>
+                <SelectionsTab caseData={caseData} onChanged={reload} />
+                {!caseData.archivedAt && <CaseClientItems caseData={caseData} onChanged={reload} />}
+              </>
+            )}
             {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
           </>
         )}

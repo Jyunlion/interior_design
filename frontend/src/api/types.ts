@@ -77,6 +77,7 @@ export type CaseSummary = {
   pendingTransferReports?: number
   pendingCrewClaims?: number
   overdueCrewReports?: number
+  clientItemsDue?: number
   quoteExpiresInDays?: number | null
 }
 
@@ -523,7 +524,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'task'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'task' | 'client_item'
 
 export type ClientTodo = {
   kind: ClientTodoKind
@@ -581,6 +582,7 @@ export type ShareView = {
     quote?: Quote | null
     appointments?: ShareAppointment[]
     stage?: ProgressStage | null
+    clientItems?: ShareClientItem[]
   }
   acceptance?: {
     items: PunchItem[]
@@ -1807,3 +1809,10 @@ export type TodoAckInput = { note: string }
 export type CrewPayAck = { at: string; by: string; amount: number }
 
 export type CrewPayAckInput = { name: string; amount: number }
+
+export type ClientItemStatus = 'pending' | 'bought' | 'delivered'
+export type ClientItemInput = { name: string; quantity: number; specNote: string; neededBy: string; trade: string; status: ClientItemStatus }
+export type ClientItemStatusInput = { status: ClientItemStatus }
+export type ClientItem = ClientItemInput & { id: number; caseId: number; statusBy: '' | 'client' | 'designer'; statusAt: string | null; createdAt: string }
+export type CaseClientItems = { items: ClientItem[]; progressToken: string; trades: { trade: string; startsOn: string }[] }
+export type ShareClientItem = Omit<ClientItemInput, 'status'> & { id: number; status: ClientItemStatus; dueSoon: boolean; overdue: boolean }
