@@ -1,7 +1,9 @@
 import { useState, type ChangeEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { BankMatchCandidate, BankMatchLine, BankStatementMatch } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
+import ExpenseReconcile from '../components/ExpenseReconcile.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositPayment, lineChoices, partialNote } from '../lib/bankStatement.ts'
@@ -117,7 +119,7 @@ function Summary({ match }: { match: BankStatementMatch }) {
   )
 }
 
-function BankReconcilePage() {
+function DepositReconcile() {
   const [text, setText] = useState('')
   const [match, setMatch] = useState<BankStatementMatch | null>(null)
   const [matching, setMatching] = useState(false)
@@ -159,8 +161,7 @@ function BankReconcilePage() {
   }
 
   return (
-    <main className="page">
-      <PageHeader title="對帳" backTo="/money" />
+    <>
       <section className="stack" aria-label="貼上網銀明細">
         <label className="field">
           <span>貼上網銀入帳明細</span>
@@ -205,6 +206,36 @@ function BankReconcilePage() {
             </ul>
           </section>
         ))}
+    </>
+  )
+}
+
+const modes = [
+  { value: 'deposits', label: '收款' },
+  { value: 'expenses', label: '支出' },
+] as const
+
+function BankReconcilePage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const mode = searchParams.get('mode') === 'expenses' ? 'expenses' : 'deposits'
+
+  return (
+    <main className="page">
+      <PageHeader title="對帳" backTo="/money" />
+      <div className="segmented segmented--4" role="group" aria-label="對帳種類">
+        {modes.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={option.value === mode}
+            className={option.value === mode ? 'segmented__option segmented__option--active' : 'segmented__option'}
+            onClick={() => setSearchParams(option.value === 'expenses' ? { mode: 'expenses' } : {}, { replace: true })}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {mode === 'expenses' ? <ExpenseReconcile /> : <DepositReconcile />}
     </main>
   )
 }

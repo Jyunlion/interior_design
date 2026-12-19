@@ -4554,3 +4554,24 @@ html.share-large .share-page {
   margin: 0;
   font-weight: 600;
 }
+
+.expense-matches {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.expense-match {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
+
+.expense-match__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
