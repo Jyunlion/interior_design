@@ -3,22 +3,24 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CrewAssignment } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { doneOnDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
+import { doneOnDay, offCasesOnDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 
 function UpcomingCrews() {
-  const [assignments, setAssignments] = useState<CrewAssignment[]>([])
+  const [listed, setListed] = useState<CrewAssignment[]>([])
   const today = todayInTaipei()
+  const assignments = scheduledCrewsOnDay(listed, today)
+  const offCases = offCasesOnDay(listed, today)
 
   useEffect(() => {
     api
       .listSchedule(today, today)
-      .then((result) => setAssignments(scheduledCrewsOnDay(result, today)))
-      .catch(() => setAssignments([]))
+      .then(setListed)
+      .catch(() => setListed([]))
   }, [today])
 
   function paySaved(saved: CrewAssignment) {
-    setAssignments((current) => current.map((entry) => (entry.id === saved.id ? { ...entry, agreedPay: saved.agreedPay, dayRate: saved.dayRate } : entry)))
+    setListed((current) => current.map((entry) => (entry.id === saved.id ? { ...entry, agreedPay: saved.agreedPay, dayRate: saved.dayRate } : entry)))
   }
 
   const calendarLink = (
@@ -26,8 +28,16 @@ function UpcomingCrews() {
       看兩週工班行程 ›
     </Link>
   )
+  const offNotice = offCases && <p className="muted">今天不能施工：{offCases}</p>
   if (assignments.length === 0) {
-    return calendarLink
+    return offNotice ? (
+      <section className="stack" aria-label="今天不能施工的案件">
+        {offNotice}
+        {calendarLink}
+      </section>
+    ) : (
+      calendarLink
+    )
   }
   return (
     <section className="stack" aria-label="今天進場的工班">
@@ -71,6 +81,7 @@ function UpcomingCrews() {
           </li>
         ))}
       </ul>
+      {offNotice}
       {calendarLink}
     </section>
   )

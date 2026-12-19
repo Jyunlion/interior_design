@@ -76,7 +76,7 @@ var commonDeniedKeys = []string{
 	"lastRemindedAt", "remindCount", "lineSentAt",
 	"notes", "clientPhone", "crewPhone",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
-	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetQuote",
+	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetQuote", "pendingChangeCount",
 }
 
 var clientLinkKinds = []store.ShareKind{

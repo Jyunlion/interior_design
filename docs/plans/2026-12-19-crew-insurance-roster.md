@@ -63,3 +63,8 @@
 ## 風險
 - 師傅名稱在排程與通訊錄寫法不同又沒有電話時對不到，只會顯示「還沒記」的提示。
 - 師傅填錯日期設計師不會即時知道；師傅頁會標示「師傅自己填的」供核對。
+
+## 後續（需求 #329）
+- 師傅從「我的行程」連結自填意外險，補進首頁「最近的回覆」：`store/activity.go` 新增 `crew_insurance`（`insurance_updated_by = 'crew'`），連到師傅頁 `/crews/:id`；設計師自己改的不算。
+- 首頁「師傅意外險快到期 N 位」改依師傅去重：案件摘要多回 `crewInsuranceContactIds`（`CrewInsuranceDue` 為其長度，每案仍各自列出），`todayTasks.ts` 把各案的師傅 ID 聯集後計數。仍是原本那一個子查詢，查詢次數預算不變。
+- 測試：`crew_insurance_test.go`（活動項、同一師傅排在兩案的 ID）、`todayTasks.test.ts`、`RecentActivity.test.tsx`。

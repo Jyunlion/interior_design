@@ -44,14 +44,18 @@ describe('SchedulePage', () => {
     await vi.waitFor(() => expect(urls.at(-1)).toContain('from=2026-12-24&to=2027-01-06'))
   })
 
-  it('marks the completion day and drops later days and inner Sundays', async () => {
+  it('marks the completion day, drops later days and shows case off days as not workable', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-21T02:00:00Z'))
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const ming = { ...assignment(1, '水電', '2026-12-21', '2026-12-28'), crewName: '阿明', doneAt: '2026-12-23T02:00:00Z' }
-        const body = String(input).includes('/appointments?') ? [] : [ming, assignment(2, '木作', '2026-12-25', '2026-12-29', '林宅')]
+        const offDays = [
+          { date: '2026-12-25', reason: '行憲紀念日' },
+          { date: '2026-12-27', reason: '週日' },
+        ]
+        const body = String(input).includes('/appointments?') ? [] : [ming, { ...assignment(2, '木作', '2026-12-25', '2026-12-29', '林宅'), offDays }]
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -67,7 +71,13 @@ describe('SchedulePage', () => {
     expect(screen.getByRole('region', { name: '明天 12/22（二）' })).not.toHaveTextContent('已完工')
     expect(screen.queryByRole('region', { name: '12/24（四）' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: '12/26（六）' })).toHaveTextContent('木作')
-    expect(screen.queryByRole('region', { name: '12/27（日）' })).not.toBeInTheDocument()
+    const holiday = screen.getByRole('region', { name: '12/25（五）' })
+    expect(holiday).toHaveTextContent('不能施工：林宅（行憲紀念日）')
+    expect(holiday).not.toHaveTextContent('木作')
+    const sunday = screen.getByRole('region', { name: '12/27（日）' })
+    expect(sunday).toHaveTextContent('不能施工：林宅（週日）')
+    expect(sunday).not.toHaveTextContent('木作')
+    expect(sunday).not.toHaveTextContent('組')
     expect(screen.getByRole('region', { name: '12/28（一）' })).not.toHaveTextContent('水電')
   })
 })

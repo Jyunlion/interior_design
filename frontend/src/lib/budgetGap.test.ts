@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetGap, topTrades } from './budgetGap.ts'
+import { afterSignGap, afterSignText, budgetGap, pendingChangesText, topTrades } from './budgetGap.ts'
 import { quoteAmounts } from './tax.ts'
 
 describe('budgetGap', () => {
@@ -51,5 +51,26 @@ describe('topTrades', () => {
   it('skips trades that are only deductions and returns nothing for an empty quote', () => {
     expect(topTrades([{ trade: '拆除', amount: -5000 }, { trade: '木作', amount: 10000 }])).toEqual([{ trade: '木作', amount: 10000, percent: 100 }])
     expect(topTrades([])).toEqual([])
+  })
+})
+
+describe('change orders against the budget', () => {
+  it('describes pending change orders with their net sign', () => {
+    expect(pendingChangesText(0, 0)).toBe('')
+    expect(pendingChangesText(2, 31_500)).toBe('另有 2 張待簽變更單 +NT$ 31,500')
+    expect(pendingChangesText(1, -8_000)).toBe('另有 1 張待簽變更單 −NT$ 8,000')
+  })
+
+  it('adds the draft change order to the contract total', () => {
+    const over = afterSignGap(1_000_000, 980_000, 52_500)
+    expect(over).toMatchObject({ total: 1_032_500, gap: 32_500, state: 'slightlyOver' })
+    expect(afterSignText(over!)).toBe('簽了之後：超出預算 NT$ 32,500（3.3%）')
+    expect(afterSignText(afterSignGap(1_000_000, 980_000, -30_000)!)).toBe('簽了之後：仍在預算內，還剩 NT$ 50,000')
+    expect(afterSignText(afterSignGap(1_000_000, 980_000, 20_000)!)).toBe('簽了之後：剛好用完預算')
+  })
+
+  it('is hidden without a budget or a contract', () => {
+    expect(afterSignGap(0, 980_000, 10_000)).toBeNull()
+    expect(afterSignGap(1_000_000, 0, 10_000)).toBeNull()
   })
 })

@@ -123,3 +123,14 @@ func (s *Store) caseCalendar(ctx context.Context, q scopeQueryer, caseID int64) 
 	scan.apply(&c)
 	return c.Calendar(), nil
 }
+
+type crewCalendarScan struct {
+	offWeekdays    string
+	workOnHolidays bool
+	extraOff       string
+}
+
+func (w crewCalendarScan) offDays(start, end string, sundayWork bool) []domain.OffDay {
+	calendar := domain.NewWorkCalendar(decodeOffWeekdays(w.offWeekdays), w.workOnHolidays, decodeDates(w.extraOff))
+	return calendar.CrewOffDaysBetween(start, end, sundayWork)
+}

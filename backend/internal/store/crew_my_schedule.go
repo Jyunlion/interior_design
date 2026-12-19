@@ -23,6 +23,8 @@ type CrewScheduleVisit struct {
 	Done         bool               `json:"-"`
 	CrewToken    string             `json:"crewToken"`
 	PaidByDay    bool               `json:"-"`
+	WorkHours    string             `json:"workHours"`
+	OffDays      []domain.OffDay    `json:"offDays"`
 	Labor        *CrewScheduleLabor `json:"labor,omitempty"`
 }
 
@@ -111,7 +113,8 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 		        a.confirmed_at IS NOT NULL, a.reschedule_requested_at IS NOT NULL, a.done_at IS NOT NULL,
 		        COALESCE((SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL
 		                  ORDER BY l.created_at DESC LIMIT 1), ''),
-		        a.day_rate IS NOT NULL, COALESCE(d.workers, 0), COALESCE(d.reported_by = '' OR d.corrected_at IS NOT NULL, false)
+		        a.day_rate IS NOT NULL, COALESCE(d.workers, 0), COALESCE(d.reported_by = '' OR d.corrected_at IS NOT NULL, false),
+		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
 		 LEFT JOIN crew_labor_days d ON d.crew_assignment_id = a.id AND d.work_on = ?
 		 WHERE k.id = ? AND c.archived_at IS NULL AND a.ends_on >= ?
@@ -125,11 +128,15 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 	for rows.Next() {
 		var visit CrewScheduleVisit
 		var labor CrewScheduleLabor
+		var calendar crewCalendarScan
+		var sundayWork bool
 		if err := rows.Scan(&visit.ID, &visit.Trade, &visit.CaseName, &visit.Address, &visit.StartsOn, &visit.EndsOn,
 			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CrewToken,
-			&visit.PaidByDay, &labor.TodayWorkers, &labor.DesignerSet); err != nil {
+			&visit.PaidByDay, &labor.TodayWorkers, &labor.DesignerSet,
+			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork); err != nil {
 			return nil, fmt.Errorf("scan crew schedule: %w", err)
 		}
+		visit.OffDays = calendar.offDays(max(visit.StartsOn, today), visit.EndsOn, sundayWork)
 		if laborReportableToday(visit, today) {
 			visit.Labor = &labor
 		}

@@ -742,6 +742,13 @@ describe('SharePage', () => {
     const rules = await screen.findByRole('region', { name: '工地須知' })
     expect(rules).toHaveTextContent('可施工時間：平日 08:30–17:30')
     expect(rules).toHaveTextContent('這段期間不能施工：12/25（五）行憲紀念日、12/27（日）')
+    cleanup()
+
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew: { ...crew, sundayWork: true } }))))
+    renderShare()
+    const sundayRules = await screen.findByRole('region', { name: '工地須知' })
+    expect(sundayRules).toHaveTextContent('這段期間不能施工：12/25（五）行憲紀念日')
+    expect(sundayRules).not.toHaveTextContent('12/27')
     vi.useRealTimers()
   })
 
