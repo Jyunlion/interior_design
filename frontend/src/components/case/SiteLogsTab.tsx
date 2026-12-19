@@ -5,6 +5,7 @@ import type { Case, ClientTodo, CrewAssignment, SiteLog } from '../../api/types.
 import { progressMessage } from '../../lib/clientMessages.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
+import { stopReasonLabel } from '../../lib/stopDays.ts'
 import { weeklyReport } from '../../lib/weeklyReport.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -115,7 +116,8 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
               <div className="row">
                 <span>
                   <strong>{log.logDate}</strong>{' '}
-                  {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}
+                  {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}{' '}
+                  {log.stopReason && <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>}
                 </span>
                 <Link
                   className="button button--quiet button--small"

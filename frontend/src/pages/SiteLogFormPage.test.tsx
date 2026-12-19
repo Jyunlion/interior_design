@@ -28,7 +28,7 @@ describe('SiteLogFormPage editing', () => {
       const url = String(input)
       if (init?.method === 'PUT') {
         expect(url).toContain('/api/site-logs/5')
-        expect(JSON.parse(String(init.body))).toEqual({ logDate: '2026-12-08', summary: '浴室防水', concealedWork: false, photoIds: [] })
+        expect(JSON.parse(String(init.body))).toEqual({ logDate: '2026-12-08', summary: '浴室防水', concealedWork: false, photoIds: [], stopReason: '' })
         return Promise.resolve(jsonResponse(log))
       }
       return Promise.resolve(jsonResponse(url.endsWith('/site-logs') ? [log] : []))
@@ -202,5 +202,28 @@ describe('SiteLogFormPage phrases', () => {
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     expect(screen.getByRole('button', { name: '＋ 貼磚完成' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '儲存日誌' })).toBeTruthy()
+  })
+  it('needs a reason when the day is marked as stopped and saves it', async () => {
+    const bodies: unknown[] = []
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        bodies.push(JSON.parse(String(init.body)))
+        return Promise.resolve(jsonResponse(log))
+      }
+      return Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? [log] : []))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderEditPage()
+    await screen.findByDisplayValue('浴室放水')
+    expect(screen.queryByRole('group', { name: '停工原因' })).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: '今天停工' }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    expect(await screen.findByText('請選停工原因')).toBeTruthy()
+    expect(bodies).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: '天候（下雨／颱風）' }))
+    expect(screen.getByRole('button', { name: '天候（下雨／颱風）' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await screen.findByText('案件頁')
+    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather' }])
   })
 })
