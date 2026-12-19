@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareCrewClaim, ShareView } from '../../api/types.ts'
-import CrewClaims, { ReturnedClaimsNotice } from './CrewClaims.tsx'
+import CrewClaims, { ClaimOffer, ReturnedClaimsNotice } from './CrewClaims.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
 
 const crew: ShareCrew = {
@@ -203,5 +203,60 @@ describe('CrewClaims agreed pay', () => {
   it('shows no pay line when the designer set no agreed pay', () => {
     renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: null, claims: [] }} onUpdated={() => {}} />)
     expect(screen.queryByText(/議定/)).not.toBeInTheDocument()
+  })
+
+  describe('finish-and-claim offer', () => {
+    const done = { ...crew, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明' }
+
+    it('offers the remaining agreed amount, prefilled and editable, for 包工', async () => {
+      const bodies: unknown[] = []
+      const updated: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew: { ...done, claims: [claim] } }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+          bodies.push(JSON.parse(String(init?.body)))
+          return json(updated, 201)
+        }),
+      )
+      const onUpdated = vi.fn()
+      const onDismiss = vi.fn()
+      renderWithSigner(<ClaimOffer token="abc" crew={{ ...done, pay: { agreed: 65000, claimed: 20000 } }} onUpdated={onUpdated} onDismiss={onDismiss} />)
+
+      expect(screen.getByText('要一起請款嗎？還可請 NT$ 45,000')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '一起請款' }))
+      const amount = screen.getByLabelText('這次要請多少（NT$）')
+      expect(amount).toHaveValue('45000')
+      fireEvent.change(amount, { target: { value: '40000' } })
+      fireEvent.change(screen.getByLabelText('明細'), { target: { value: '完工尾款' } })
+      fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
+
+      await vi.waitFor(() => expect(onDismiss).toHaveBeenCalled())
+      expect(bodies).toEqual([{ name: '阿明', amount: 40000, description: '完工尾款', photoIds: [], resubmittedFrom: null }])
+    })
+
+    it('offers accrued minus claimed for 點工', () => {
+      const labor = { dayRate: 3000, claimed: 3000, days: [{ workOn: '2026-12-14', workers: 2, note: '' }, { workOn: '2026-12-15', workers: 1, note: '' }] }
+      renderWithSigner(<ClaimOffer token="abc" crew={{ ...done, labor }} onUpdated={() => {}} onDismiss={() => {}} />)
+      expect(screen.getByText('要一起請款嗎？還可請 NT$ 6,000')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '一起請款' }))
+      expect(screen.getByLabelText('這次要請多少（NT$）')).toHaveValue('6000')
+    })
+
+    it('skips in one tap', () => {
+      const onDismiss = vi.fn()
+      renderWithSigner(<ClaimOffer token="abc" crew={{ ...done, pay: { agreed: 65000, claimed: 0 } }} onUpdated={() => {}} onDismiss={onDismiss} />)
+      fireEvent.click(screen.getByRole('button', { name: '先不用' }))
+      expect(onDismiss).toHaveBeenCalled()
+    })
+
+    it('stays hidden when unfinished items remain or nothing is claimable', () => {
+      const unfinished = [{ key: 'quote:1:0', name: '插座', changeOrderNumber: 0 }] as ShareCrew['unfinished']
+      const { rerender } = renderWithSigner(<ClaimOffer token="abc" crew={{ ...done, unfinished, pay: { agreed: 65000, claimed: 0 } }} onUpdated={() => {}} onDismiss={() => {}} />)
+      expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
+      rerender(<ClaimOffer token="abc" crew={{ ...done, pay: { agreed: 65000, claimed: 65000 } }} onUpdated={() => {}} onDismiss={() => {}} />)
+      expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
+      rerender(<ClaimOffer token="abc" crew={done} onUpdated={() => {}} onDismiss={() => {}} />)
+      expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
+    })
   })
 })
