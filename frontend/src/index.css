@@ -4351,6 +4351,45 @@ button.before-after-pick__slot {
   font-weight: 700;
 }
 
+.stop-notice {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.stop-notice p {
+  margin: 0;
+}
+
+.stop-notice__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+}
+
+.stop-notice__dates {
+  font-weight: 700;
+}
+
+.stop-notice__message {
+  white-space: pre-line;
+}
+
+.stop-notice-cases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stop-notice-cases > li {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+
 .crew-schedule__calendar {
   display: flex;
   flex-direction: column;

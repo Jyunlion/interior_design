@@ -113,3 +113,5 @@ import type { HandoverItemInput } from './types.ts'
 export const handoverItemInput = only<HandoverItemInput>({ name: true, quantity: true, note: true, photoId: true })
 import type { CrewInsuranceInput } from './types.ts'
 export const crewInsuranceInput = only<CrewInsuranceInput>({ expiresOn: true, note: true })
+import type { StopNoticeInput } from './types.ts'
+export const stopNoticeInput = only<StopNoticeInput>({ title: true, startsOn: true, endsOn: true, message: true, caseIds: true })

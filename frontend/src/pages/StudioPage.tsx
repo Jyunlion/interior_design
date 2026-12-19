@@ -205,6 +205,13 @@ function StudioPage() {
           </Link>
         </section>
         <section className="stack">
+          <h2 className="section-title">停工公告</h2>
+          <p className="hint">春節等停工期間發一則公告，套到進行中的案件：算進不施工日，業主與師傅連結都會顯示，並逐案產生 LINE 文字。</p>
+          <Link className="button button--secondary button--block" to="/studio/stop-notices">
+            管理停工公告
+          </Link>
+        </section>
+        <section className="stack">
           <h2 className="section-title">備份</h2>
           <a className="button button--secondary button--block" href={fullExportUrl} download onClick={() => setLastBackup(new Date().toISOString())}>
             下載全部資料（JSON）

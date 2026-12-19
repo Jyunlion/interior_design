@@ -67,6 +67,7 @@ const (
 	canaryOtherInvoice  leakCanary = "other case invoice buyer"
 	canaryCrewBInsure   leakCanary = "crew B insurance note"
 	canaryCaseBudget    leakCanary = "case client budget"
+	canaryOtherNotice   leakCanary = "other case stop notice"
 )
 
 var commonDeniedKeys = []string{
@@ -173,6 +174,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryInvoiceBuyer: "INVOICEBUYERCANARY", canaryOtherInvoice: "OTHERINVOICECANARY",
 			canaryCrewBInsure: "CREWBINSURECANARY",
 			canaryCaseBudget:  "2468013",
+			canaryOtherNotice: "OTHERNOTICECANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -363,6 +365,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	var otherLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", other), nil, http.StatusOK, &otherLink)
 	seed.otherCaseLink = otherLink.Token
+	tc.do(http.MethodPost, "/api/stop-notices", store.StopNoticeInput{Title: value(canaryOtherNotice), StartsOn: "2026-12-05", EndsOn: "2026-12-08", Message: value(canaryOtherNotice), CaseIDs: []int64{other}}, http.StatusCreated, nil)
 	return seed
 }
 

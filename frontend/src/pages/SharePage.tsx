@@ -16,6 +16,7 @@ import CrewStatementReply from '../components/share/CrewStatementReply.tsx'
 import ChangeOrderView from '../components/share/ChangeOrderView.tsx'
 import PaymentView from '../components/share/PaymentView.tsx'
 import ProgressView from '../components/share/ProgressView.tsx'
+import StopNoticeBanners from '../components/share/StopNoticeBanners.tsx'
 import QuoteView from '../components/share/QuoteView.tsx'
 import SelectionsView from '../components/share/SelectionsView.tsx'
 import SettlementView from '../components/share/SettlementView.tsx'
@@ -98,6 +99,7 @@ function SharePage() {
           </p>
           <h1>{view.schedule.crewName}</h1>
         </header>
+        <StopNoticeBanners notices={view.stopNotices} />
         <CrewScheduleView token={token} schedule={view.schedule} onUpdated={setView} />
         {view.studio && <StudioFooter studio={view.studio} />}
       </main>
@@ -139,6 +141,7 @@ function SharePage() {
             <p className="muted">{planRange(view.case.startOn, view.case.finishOn)}</p>
           )}
         </header>
+        <StopNoticeBanners notices={view.stopNotices} caseName={view.case.name} />
         {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} onUpdated={setView} />}
         {view.kind === 'change_order' && view.changeOrder && (
           <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} calendar={view.case.workCalendar} onUpdated={setView} />

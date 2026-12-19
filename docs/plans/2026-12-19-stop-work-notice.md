@@ -1,0 +1,58 @@
+# 停工公告：一次套到進行中的案件
+
+- 日期：2026-12-19
+- 狀態：完成
+- 需求：#331
+- PR：<交付後補上>
+
+## 目標
+過年等長假前，設計師要一個個跟業主與師傅說明停工期間。改成發一則停工公告（例如「春節停工公告」），套到進行中的案件：日期自動算進各案的可施工日，業主進度連結、師傅進場連結與「我的行程」都出現公告橫幅並可一鍵 LINE 轉傳；設計師從清單逐案複製要貼到私訊的文字。
+
+## 範圍
+- 包含：工作室頁「停工公告」新頁（新增、編輯、刪除；標題預設「春節停工公告」、開始與結束日、公告內容、套用案件預設全部進行中案件可取消勾選）；公告期間算進套用案件的可施工日（排程、變更單、停工調整、師傅連結不能施工的日子都跟著算）；業主進度連結、師傅進場連結、「我的行程」在公告期間與開始前 14 天顯示橫幅（含「用 LINE 轉傳」）；每則公告下逐案列出「業主訊息」與各師傅的「師傅訊息」（產生連結後顯示傳到 LINE／複製文字）；完整備份與單案資料下載包含公告；外洩掃描確認 A 案公告不會出現在 B 案連結。
+- 不包含：一鍵群發（只產生文字由設計師貼到私訊）、首頁提醒、兩週工班行程與首頁「今天進場」（#328 處理）、行事曆檔。
+
+## 設計方向
+- 入口：工作室頁「保養與使用須知」下方新增「停工公告」區塊與按鈕，進 `/studio/stop-notices`。
+- 列表：每則公告一張 `.card`：標題、日期區間（`formatDayRange`）、狀態徽章（公告中／N 天後開始／已結束，已結束不再出現在連結）、套用 N 案；「編輯」「傳給業主與師傅」；刪除收在卡片最下方 `<details>`，展開後說明「刪除後連結不再顯示，案件可施工日恢復」再按「確定刪除」。
+- 傳送清單：逐案一列（案名），按「業主訊息」→ 產生進度連結 → `ShareActions`（傳到 LINE／複製文字）；該案還沒做完的師傅每人一顆「師傅訊息（工種・師傅）」同樣流程。不做全部一起送。
+- 表單：同頁展開；欄位 標題 → 開始日、結束日（兩欄）→ 公告內容（預帶一段可改的文字）→ 套用案件（預設全勾，列出進行中案件＝未封存且未驗收）；錯誤顯示在欄位下方（`useFieldError`）；底部操作列「儲存公告」。
+- 分享頁橫幅：頁首正下方 `.notice.notice--warning`（`role="status"`），粗體標題、日期與「停工中」或「N 天後開始」、公告內容、`button--line`「用 LINE 轉傳」（轉傳文字不含連結）。「我的行程」橫幅多一行「影響案件：A、B」。
+
+## 文件整理
+- 無（#323 計畫與程式一致）。
+
+## 假設（重大決策）
+- 公告日期另存在 `stop_notices`／`stop_notice_cases`，在讀取案件時合併進行事曆（`Case.Calendar()`），不寫進案件的 `extra_off_dates`：刪除或改日期就自動恢復，設計師在編輯案件看到的「其他不施工日」也不會被公告混入。行事曆裡的原因寫公告標題。
+- 已結束的公告仍算在可施工日（過去的排程與工期計算不會因公告過期而變），只是連結不再顯示；要讓它不算就刪除。
+- 可套用的案件＝未封存且未驗收；編輯時已套用但後來驗收的案件可以保留。公告期間最長 62 天、內容最多 500 字、標題最多 30 字，空白標題用「停工公告」。
+- 師傅訊息列出該案還沒回報完工、且結束日不早於今天的排程。
+- 業主與師傅的橫幅轉傳文字不含連結，避免把私密連結轉給別人。
+
+## 技術設計
+- 資料表（`schema.sql` 末尾冪等）：`stop_notices(id, title, starts_on, ends_on, message, created_at, updated_at)`、`stop_notice_cases(stop_notice_id → stop_notices ON DELETE CASCADE, case_id → cases, PRIMARY KEY 兩欄)` 與 `case_id` 索引。刪除案件時一併刪除對應列。
+- `domain.WorkCalendar.WithOffDates(days)`：加入不重複的日期並排序（加法，不改既有函式）。
+- `store`：`stop_notices.go`（CRUD、驗證、`ShareStopNotices(caseID, today)`、`CrewScheduleStopNotices(token, today)`、`listCaseStopNotices` 給單案下載）；`caseColumns`／`caseCalendar` 多讀一個子查詢欄位（該案所有公告的區間與標題），`Case.Calendar()` 合併。
+- API（設計師）：`GET /api/stop-notices` → `StopNotice[]`（含 `cases[{caseId, name, clientName, crews[{assignmentId, trade, crewName, startsOn, endsOn}]}]`）；`POST /api/stop-notices`、`PUT /api/stop-notices/{id}`（`StopNoticeInput{title, startsOn, endsOn, message, caseIds}`）；`DELETE /api/stop-notices/{id}` → 204。
+- 分享：`shareView.stopNotices`（進度連結與師傅進場連結）、`crewScheduleView.stopNotices`（含 `caseNames`）：`[{title, startsOn, endsOn, message}]`，只回今天 ≤ 結束日且開始日 ≤ 今天＋14 天的。
+- 單案下載：`CaseRecords.stopNotices`（只有標題、日期、內容）。
+- 前端：`lib/stopNotices.ts`（草稿、驗證、狀態、業主／師傅訊息、轉傳文字）、`pages/StopNoticesPage.tsx`、`components/share/StopNoticeBanners.tsx`；`inputs.ts` 加 `stopNoticeInputFields`。
+
+## 步驟
+1. [x] domain `WithOffDates`＋測試
+2. [x] schema、store CRUD、行事曆合併、分享查詢、單案下載、刪除案件＋測試
+3. [x] httpapi 路由、分享欄位；測試（CRUD 驗證、行事曆合併與刪除恢復、橫幅時間窗、外洩、備份種子）
+4. [x] 前端型別、`inputs.ts`、`lib/stopNotices.ts`＋測試
+5. [x] 停工公告頁、工作室入口、分享頁橫幅＋測試
+
+## 驗證方式
+- 測試：`domain/workdays_test.go`、`httpapi/stop_notices_test.go`、`share_leak_sweep_test.go`、`backup_restore_test.go`；`lib/stopNotices.test.ts`、`StopNoticesPage.test.tsx`、`StopNoticeBanners.test.tsx`。
+- 指令：相關 `go test -run`、golangci-lint、`npx vitest run` 相關檔案、lint、typecheck、build + size。
+
+## 實作差異
+- 業主進度連結查詢預算 39 → 40（多一次查公告）。
+- LINE 文字不寫「哪天恢復」：結束隔天可能剛好是不施工日，由公告內容自行說明。
+
+## 風險
+- `caseColumns` 多一個子查詢，案件列表每列多一次索引查詢；資料量小可接受。
+- 與 #328 同時改到案件行事曆：本次只在 `Case.Calendar()`／`caseCalendar` 合併公告日期，呼叫端不變。

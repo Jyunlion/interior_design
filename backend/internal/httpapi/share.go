@@ -112,6 +112,8 @@ type shareView struct {
 
 	InvoiceInfoEnabled bool                    `json:"invoiceInfoEnabled,omitempty"`
 	InvoiceInfo        *store.InvoiceInfoInput `json:"invoiceInfo,omitempty"`
+
+	StopNotices []store.ShareStopNotice `json:"stopNotices,omitempty"`
 }
 
 type shareCrew struct {
@@ -340,6 +342,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		progress, err := a.buildProgress(ctx, c)
 		view.Progress = &progress
 		view.Case.WorkCalendar = c.WorkCalendar
+		if err != nil {
+			return view, err
+		}
+		view.StopNotices, err = a.store.ShareStopNotices(ctx, c.ID)
 		return view, err
 	case store.ShareAcceptance:
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
@@ -373,6 +379,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 			view.Crew.WorkHours = c.WorkHours
 			view.Crew.WorkCalendar = c.WorkCalendar
 		}
+		if err != nil {
+			return view, err
+		}
+		view.StopNotices, err = a.store.ShareStopNotices(ctx, c.ID)
 		return view, err
 	case store.ShareSettlement:
 		record, err := a.store.GetSettlement(ctx, link.TargetID)

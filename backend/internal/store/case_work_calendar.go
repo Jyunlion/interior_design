@@ -91,34 +91,37 @@ func decodeDates(text string) []string {
 type workCalendarScan struct {
 	offWeekdays string
 	extraOff    string
+	noticeOff   string
 }
 
 func (w *workCalendarScan) targets(c *Case) []any {
-	return []any{&w.offWeekdays, &c.WorkOnHolidays, &w.extraOff, &c.WorkHours}
+	return []any{&w.offWeekdays, &c.WorkOnHolidays, &w.extraOff, &c.WorkHours, &w.noticeOff}
 }
 
 func (w workCalendarScan) apply(c *Case) {
 	c.OffWeekdays = decodeOffWeekdays(w.offWeekdays)
 	c.ExtraOffDates = decodeDates(w.extraOff)
+	c.noticeOffDays = decodeStopNoticeOffDays(w.noticeOff)
 }
 
-const workCalendarColumns = `off_weekdays, work_on_holidays, extra_off_dates, work_hours`
+const workCalendarColumns = `off_weekdays, work_on_holidays, extra_off_dates, work_hours, ` + stopNoticeOffColumn
 
 func (c Case) Calendar() domain.WorkCalendar {
-	return domain.NewWorkCalendar(c.OffWeekdays, c.WorkOnHolidays, c.ExtraOffDates)
+	return domain.NewWorkCalendar(c.OffWeekdays, c.WorkOnHolidays, c.ExtraOffDates).WithOffDates(c.noticeOffDays)
 }
 
 func (s *Store) caseCalendar(ctx context.Context, q scopeQueryer, caseID int64) (domain.WorkCalendar, error) {
 	if c, ok := loadedCase(ctx, caseID); ok {
 		return c.Calendar(), nil
 	}
-	var offWeekdays, extraOff string
-	var workOnHolidays bool
-	err := q.QueryRowContext(ctx, `SELECT `+workCalendarColumns+` FROM cases WHERE id = ?`, caseID).Scan(&offWeekdays, &workOnHolidays, &extraOff, new(string))
+	var c Case
+	var scan workCalendarScan
+	err := q.QueryRowContext(ctx, `SELECT `+workCalendarColumns+` FROM cases WHERE id = ?`, caseID).Scan(scan.targets(&c)...)
 	if err != nil {
 		return domain.WorkCalendar{}, notFoundIfNoRows(err)
 	}
-	return domain.NewWorkCalendar(decodeOffWeekdays(offWeekdays), workOnHolidays, decodeDates(extraOff)), nil
+	scan.apply(&c)
+	return c.Calendar(), nil
 }
 
 type crewCalendarScan struct {

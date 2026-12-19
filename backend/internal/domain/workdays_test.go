@@ -2,6 +2,7 @@ package domain
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -111,6 +112,30 @@ func TestWorkingDaysBetweenAndEnd(t *testing.T) {
 	end, _ = calendar.EndAfterWorkingDays("2026-12-26", 1)
 	if end != "2026-12-26" {
 		t.Errorf("single day keeps start, got %s", end)
+	}
+}
+
+func TestWithOffDatesAddsNoticeDaysWithoutOverridingExistingReasons(t *testing.T) {
+	base := NewWorkCalendar([]int{0}, true, []string{"2027-02-08"})
+	merged := base.WithOffDates(OffDaysInRange("2027-02-07", "2027-02-09", "春節停工公告"))
+	if got := merged.OffReason("2027-02-08"); got != ExtraOffDayReason {
+		t.Fatalf("existing reason replaced: %q", got)
+	}
+	if got := merged.OffReason("2027-02-09"); got != "春節停工公告" {
+		t.Fatalf("notice day reason = %q", got)
+	}
+	if got := merged.OffReason("2027-02-07"); got != "春節停工公告" {
+		t.Fatalf("notice day on a weekday off should carry the notice reason, got %q", got)
+	}
+	if len(base.OffDates) != 1 {
+		t.Fatalf("base calendar mutated: %v", base.OffDates)
+	}
+	end, err := merged.AddWorkingDays("2027-02-05", 2)
+	if err != nil || end != "2027-02-10" {
+		t.Fatalf("AddWorkingDays = %q, %v", end, err)
+	}
+	if !slices.IsSortedFunc(merged.OffDates, func(a, b OffDay) int { return strings.Compare(a.Date, b.Date) }) {
+		t.Fatalf("off dates not sorted: %v", merged.OffDates)
 	}
 }
 

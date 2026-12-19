@@ -21,6 +21,8 @@ type crewScheduleView struct {
 	Kind     store.ShareKind    `json:"kind"`
 	Studio   *store.Studio      `json:"studio,omitempty"`
 	Schedule store.CrewSchedule `json:"schedule"`
+
+	StopNotices []store.ShareStopNotice `json:"stopNotices,omitempty"`
 }
 
 func (a *api) rotateCrewScheduleLink(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +131,10 @@ func (a *api) buildCrewScheduleView(ctx context.Context, token string) (crewSche
 	}
 	schedule.Visits = upcomingVisits(schedule.Visits)
 	view := crewScheduleView{Kind: store.ShareCrewSchedule, Schedule: schedule}
+	view.StopNotices, err = a.store.CrewScheduleStopNotices(ctx, token)
+	if err != nil {
+		return crewScheduleView{}, err
+	}
 	view.Studio, err = a.crewStudio(ctx)
 	return view, err
 }

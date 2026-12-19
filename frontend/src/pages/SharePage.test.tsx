@@ -450,6 +450,18 @@ describe('SharePage', () => {
     expect(await screen.findByText('目前沒有排定的進場，有新的會出現在這裡。')).toBeInTheDocument()
   })
 
+  it('shows a stop notice banner at the top of the crew schedule', async () => {
+    const schedule: CrewScheduleShare = {
+      kind: 'crew_schedule',
+      schedule: { crewName: '老李', visits: [] },
+      stopNotices: [{ title: '春節停工公告', startsOn: '2099-02-05', endsOn: '2099-02-14', message: '期間不要進場', caseNames: ['林宅'] }],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(schedule))))
+    renderShare()
+    const banner = await screen.findByRole('status', { name: '春節停工公告' })
+    expect(banner).toHaveTextContent('影響案件：林宅')
+  })
+
   it('lets the crew reply to the statement with a question', async () => {
     const statement: CrewStatementShare = {
       kind: 'crew_statement',
