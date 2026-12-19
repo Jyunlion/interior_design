@@ -102,7 +102,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
-	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead"}, deniedKeys: clientCrewKeys},
+	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead", "handover"}, deniedKeys: clientCrewKeys},
 	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareHandover:        {visible: []leakCanary{canaryClientName, canaryHandover}, tokenKinds: clientLinkKinds, shownKeys: []string{"handover"}},
 	store.ShareSelections:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
@@ -347,10 +347,12 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/feedback-reminded", caseID), nil, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+seed.links[store.ShareProgress]+"/feedback", store.ClientFeedbackInput{Rating: 5, Comment: value(canaryFeedback), DisplayName: "陳小姐", ConsentPhotos: true}, http.StatusOK, nil)
 	handoverKey := tc.handoverItem(caseID, store.HandoverItemInput{Name: "大門鑰匙", Quantity: 3, Note: value(canaryHandover)})
-	tc.handoverItem(caseID, store.HandoverItemInput{Name: "冷氣遙控器", Quantity: 2})
+	handoverRemote := tc.handoverItem(caseID, store.HandoverItemInput{Name: "冷氣遙控器", Quantity: 2})
 	seed.link(store.ShareHandover, tc.handoverLink(caseID))
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/handover-reminded", caseID), nil, http.StatusOK, nil)
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/handover-items/%d/received", seed.links[store.ShareHandover], handoverKey.ID), map[string]bool{"received": true}, http.StatusOK, nil)
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/handover-items/%d/received", seed.links[store.ShareHandover], handoverRemote.ID), map[string]bool{"received": true}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+seed.links[store.ShareHandover]+"/confirm", map[string]string{"name": "陳小姐", "signature": sigDataURL}, http.StatusOK, nil)
 
 	var revised store.Quote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusCreated, &revised)
@@ -463,6 +465,7 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 		}
 		bodies[insurancePath] = string(insured)
 	case store.ShareProgress:
+		fetch(base+"/closing", http.StatusOK)
 		fetch(fmt.Sprintf("%s/appointments/%d/calendar.ics", base, seed.appointmentID), http.StatusOK)
 	}
 	return bodies

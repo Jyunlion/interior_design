@@ -51,6 +51,8 @@ type shareProgress struct {
 	Feedback      *shareFeedback           `json:"feedback"`
 
 	HandoverSignedAt *time.Time `json:"handoverSignedAt,omitempty"`
+	AcceptedAt       *time.Time `json:"acceptedAt,omitempty"`
+	AcceptedBy       string     `json:"acceptedBy,omitempty"`
 }
 
 type shareWarranty struct {
@@ -216,6 +218,7 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/confirm", a.limitShareWrite(a.confirmShare))
 	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
+	mux.HandleFunc("GET /api/share/{token}/closing", a.getShareClosing)
 	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
 	mux.HandleFunc("GET /api/share/{token}/signatures/{kind}/{id}", a.getShareProgressSignature)
 }
@@ -571,7 +574,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	todos = withFeedbackTodo(todos, feedback)
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter, Feedback: feedback, HandoverSignedAt: c.HandoverSignedAt}, nil
+		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter, Feedback: feedback, HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {

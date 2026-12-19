@@ -660,6 +660,8 @@ export type ShareView = {
     beforeAfter?: ShareBeforeAfterPair[]
     feedback?: ShareFeedback | null
     handoverSignedAt?: string | null
+    acceptedAt?: string | null
+    acceptedBy?: string
   }
   handover?: Handover
   acceptance?: {
@@ -2242,3 +2244,8 @@ export type CrewHandoff = CrewOwnHandoff & { hiddenAt: string | null }
 export type ShareCrewHandoff = CrewOwnHandoff & { trade: string; crewName: string; doneOn: string }
 
 export type CrewHandoffHiddenInput = { hidden: boolean }
+
+export type ShareClosing = {
+  handover: { signedAt: string; signedBy: string; items: { name: string; quantity: number; note: string; receivedAt: string | null }[] } | null
+  settlement: SettlementRecord | null
+}

@@ -106,6 +106,17 @@ describe('SharePage client polish', () => {
     expect(document.querySelector('.doc-header__address')).toBeNull()
   })
 
+  it('links to the closing pack only after acceptance', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress: { ...progress, acceptedAt: '2026-12-10T02:00:00Z' } })
+    expect(await screen.findByRole('link', { name: /結案資料/ })).toHaveAttribute('href', '/s/abc/closing')
+  })
+
+  it('has no closing pack link before acceptance', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress })
+    await screen.findByText('水電配管完成')
+    expect(screen.queryByRole('link', { name: /結案資料/ })).toBeNull()
+  })
+
   it('tags stopped days on the client progress log with the reason only', async () => {
     const stoppedLog = { id: 2, caseId: 1, logDate: '2026-12-06', summary: '颱風停工', concealedWork: false, photoIds: [], stopReason: 'weather' as const, createdAt: '' }
     show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress: { ...progress, siteLogs: [stoppedLog, ...progress.siteLogs] } })
