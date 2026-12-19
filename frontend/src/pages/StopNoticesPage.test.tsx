@@ -21,9 +21,22 @@ const saved: StopNotice = {
   endsOn: '2027-02-14',
   message: '有急事請 LINE 我',
   cases: [{ caseId: 1, name: '林宅', clientName: '林小姐', crews: [{ assignmentId: 11, trade: '木作', crewName: '阿木', startsOn: '2027-02-15', endsOn: '2027-02-20' }] }],
+  billing: [],
   createdAt: '2026-12-19T00:00:00Z',
   updatedAt: '2026-12-19T00:00:00Z',
 }
+
+const withBilling: StopNotice = {
+  ...saved,
+  startsOn: '2099-02-05',
+  endsOn: '2099-02-14',
+  billing: [
+    { milestoneId: 31, caseId: 1, name: '開工款', ordinal: 1, amount: 300000, readyNow: true, readyOn: '2099-01-02', triggerKind: 'quote_confirmed' },
+    { milestoneId: 32, caseId: 1, name: '木作進場', ordinal: 2, amount: 250000, readyNow: false, readyOn: '2099-01-10', triggerKind: 'trade_start', trade: '木作' },
+  ],
+}
+
+const requestedMilestone = { id: 31, name: '開工款', amount: 300000, paidAmount: 0, status: 'requested', dueOn: null, requestedAt: '2099-01-03T00:00:00Z', shareToken: 'paytoken' }
 
 function stubApi(requests: { method: string; url: string; body: unknown }[]) {
   vi.stubGlobal(
@@ -33,6 +46,15 @@ function stubApi(requests: { method: string; url: string; body: unknown }[]) {
       const method = init?.method ?? 'GET'
       const body = init?.body ? JSON.parse(String(init.body)) : undefined
       requests.push({ method, url, body })
+      if (url.endsWith('/api/payments/31/request')) {
+        return Promise.resolve(jsonResponse(requestedMilestone))
+      }
+      if (url.endsWith('/api/studio')) {
+        return Promise.resolve(jsonResponse({ error: 'unavailable' }, 500))
+      }
+      if (url.endsWith('/api/stop-notices') && method === 'GET' && requests.some((r) => r.method === 'BILLING')) {
+        return Promise.resolve(jsonResponse([withBilling]))
+      }
       if (url.endsWith('/api/cases')) {
         return Promise.resolve(jsonResponse(cases))
       }
@@ -96,5 +118,41 @@ describe('StopNoticesPage', () => {
     fireEvent.click(within(card).getByRole('button', { name: '林宅木作師傅訊息' }))
     expect(await within(card).findByText('傳給阿木')).toBeInTheDocument()
     expect(requests.some((r) => r.url.endsWith('/api/schedule/11/link') && r.method === 'POST')).toBe(true)
+  })
+
+  it('lists installments billable before the break, requests one and can add them to the client text', async () => {
+    const requests: { method: string; url: string; body: unknown }[] = [{ method: 'BILLING', url: '', body: null }]
+    stubApi(requests)
+    render(
+      <MemoryRouter>
+        <StopNoticesPage />
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('article', { name: '春節停工公告' })
+    const section = within(card).getByRole('region', { name: '停工前可以請的款' })
+    expect(within(section).getByText('林宅・第 1 期 開工款')).toBeInTheDocument()
+    expect(within(section).getByText('預計 1/10「木作」進場後可請')).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: '到帳務請款' })).toHaveAttribute('href', '/cases/1?tab=payments')
+    expect(within(section).getByText('停工前可請合計').parentElement).toHaveTextContent('NT$ 550,000')
+
+    fireEvent.click(within(section).getByRole('button', { name: '林宅第 1 期請款' }))
+    const payLine = await within(section).findByRole('link', { name: '傳到 LINE' })
+    const payText = decodeURIComponent(payLine.getAttribute('href')?.split('text=')[1] ?? '')
+    expect(payText).toContain('「林宅」開工款 NT$ 300,000 請款通知')
+    expect(payText).toContain('/s/paytoken')
+    expect(requests.some((r) => r.method === 'POST' && r.url.endsWith('/api/payments/31/request'))).toBe(true)
+
+    fireEvent.click(within(card).getByRole('button', { name: '傳給業主與師傅' }))
+    const tick = within(card).getByRole('checkbox', { name: /停工前請款/ })
+    expect(tick).not.toBeChecked()
+    fireEvent.click(within(card).getByRole('button', { name: '林宅業主訊息' }))
+    let line = await within(card).findAllByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line[line.length - 1].getAttribute('href') ?? '')).not.toContain('停工前請款')
+
+    fireEvent.click(tick)
+    fireEvent.click(within(card).getByRole('button', { name: '林宅業主訊息' }))
+    await within(card).findByText('傳給林小姐')
+    line = within(card).getAllByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line[line.length - 1].getAttribute('href') ?? '')).toContain('停工前請款：第 1 期 NT$ 300,000、第 2 期 NT$ 250,000')
   })
 })

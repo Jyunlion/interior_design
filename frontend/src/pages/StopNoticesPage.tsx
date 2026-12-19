@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case, StopNotice, StopNoticeCase, StopNoticeCrew } from '../api/types.ts'
+import type { Case, StopNotice, StopNoticeBilling, StopNoticeCase, StopNoticeCrew } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PreBreakBilling from '../components/PreBreakBilling.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { formatDayRange } from '../lib/schedule.ts'
@@ -50,12 +51,12 @@ function LinkMessageButton({ label, ariaLabel, open, onOpen }: { label: string; 
   )
 }
 
-function NoticeCaseRow({ notice, linked }: { notice: StopNotice; linked: StopNoticeCase }) {
+function NoticeCaseRow({ notice, linked, billing }: { notice: StopNotice; linked: StopNoticeCase; billing: StopNoticeBilling[] }) {
   const [target, setTarget] = useState<MessageTarget | null>(null)
 
   async function clientTarget(): Promise<MessageTarget> {
     const { token } = await api.progressLink(linked.caseId)
-    return { key: 'client', token, message: clientStopNoticeMessage(notice, linked), title: `傳給${linked.clientName.trim() || '業主'}` }
+    return { key: 'client', token, message: clientStopNoticeMessage(notice, linked, billing), title: `傳給${linked.clientName.trim() || '業主'}` }
   }
 
   async function crewTarget(crew: StopNoticeCrew): Promise<MessageTarget> {
@@ -86,8 +87,11 @@ function NoticeCaseRow({ notice, linked }: { notice: StopNotice; linked: StopNot
 
 function NoticeCard({ notice, today, onEdit, onDeleted }: { notice: StopNotice; today: string; onEdit: () => void; onDeleted: () => void }) {
   const [sending, setSending] = useState(false)
+  const [withBilling, setWithBilling] = useState(false)
   const [error, setError] = useState('')
   const status = noticeStatus(notice, today)
+  const upcoming = notice.startsOn > today
+  const billing = upcoming ? notice.billing : []
 
   async function handleDelete() {
     try {
@@ -108,6 +112,7 @@ function NoticeCard({ notice, today, onEdit, onDeleted }: { notice: StopNotice; 
         {formatDayRange(notice.startsOn, notice.endsOn)}・套用 {notice.cases.length} 案
       </p>
       <p className="hint">{status.onLinks ? '業主進度連結與師傅連結正在顯示這則公告。' : status.text === '已結束' ? '已結束，連結不再顯示；停工日仍算在案件的不施工日。' : '開始前 14 天起才會出現在連結上。'}</p>
+      {upcoming && <PreBreakBilling notice={{ cases: notice.cases, billing }} />}
       <div className="button-row">
         <button type="button" className="button button--secondary button--small" onClick={onEdit}>
           編輯
@@ -119,9 +124,20 @@ function NoticeCard({ notice, today, onEdit, onDeleted }: { notice: StopNotice; 
       {sending && (
         <>
           <p className="hint">一案一案產生文字，貼到業主或師傅的 LINE 私訊；連結會跟著附上。</p>
+          {billing.length > 0 && (
+            <label className="checkbox">
+              <input type="checkbox" checked={withBilling} onChange={(e) => setWithBilling(e.target.checked)} />
+              業主訊息附上「停工前請款：第幾期多少錢」
+            </label>
+          )}
           <ul className="stop-notice-cases">
             {notice.cases.map((linked) => (
-              <NoticeCaseRow key={linked.caseId} notice={notice} linked={linked} />
+              <NoticeCaseRow
+                key={`${linked.caseId}-${withBilling}`}
+                notice={notice}
+                linked={linked}
+                billing={withBilling ? billing.filter((b) => b.caseId === linked.caseId) : []}
+              />
             ))}
           </ul>
         </>
