@@ -161,3 +161,9 @@ describe('todoSection with the feedback request', () => {
     expect(todoSection([{ kind: 'feedback', title: '完工回饋', overdue: false }])).toEqual(['待您處理（1 項）：', '・完工回饋（有空時留下評分與幾句話）'])
   })
 })
+
+describe('todoSection with the handover list', () => {
+  it('asks the client to tick and sign the handover list', () => {
+    expect(todoSection([{ kind: 'handover', title: '交屋點交簽收', overdue: false, count: 2 }])).toEqual(['待您處理（1 項）：', '・交屋點交：逐項確認收到後簽名'])
+  })
+})

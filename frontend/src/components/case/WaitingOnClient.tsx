@@ -5,6 +5,7 @@ import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { quoteExpiryLabel, waitingClientAnchor } from '../../lib/attention.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
 import { clientItemsAnchor, quantityText } from '../../lib/clientItems.ts'
+import { handoverAnchor } from '../../lib/handover.ts'
 import { canExtendQuote, canRemindTodo, quoteExpiresIn, recordTodoReminder, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { extendedValidUntil, formatValidUntil } from '../../lib/quoteValidity.ts'
@@ -29,6 +30,7 @@ const actions: Record<ClientTodoKind, string> = {
   task: '設計師交辦',
   client_item: '自備品送到工地',
   feedback: '留下完工回饋',
+  handover: '交屋點交簽收',
 }
 
 function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
@@ -48,6 +50,8 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
     case 'acceptance':
     case 'feedback':
       return `/cases/${caseId}?tab=punch`
+    case 'handover':
+      return `/cases/${caseId}?tab=punch#${handoverAnchor}`
     case 'settlement':
       return `/cases/${caseId}/settlement`
     case 'drawing':
@@ -65,6 +69,9 @@ function detail(todo: CaseClientTodo): string {
   }
   if (todo.kind === 'acceptance') {
     return '缺失都已改善'
+  }
+  if (todo.kind === 'handover') {
+    return todo.count ? `業主還有 ${todo.count} 項沒勾收到` : '業主都勾了，等簽名'
   }
   if (todo.kind === 'client_item') {
     return `${todo.title}${quantityText(todo.count ?? 1)}`

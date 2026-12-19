@@ -303,6 +303,17 @@ var messages = map[string]string{
 	"tax id is not a valid business id":              "統一編號不正確，請確認 8 位數字",
 	"carrier must be a mobile barcode like /ABC1234": "手機條碼載具是「/」加 7 碼英數字，例：/ABC1234",
 	"unknown invoice buyer type":                     "請選擇個人或公司",
+
+	"handover item name is required":          "請填寫要交給業主的品項",
+	"handover item name is too long":          "品項名稱最多 50 字",
+	"handover item note is too long":          "備註最多 200 字",
+	"handover item quantity must be 1 to 999": "數量請填 1 到 999",
+	"photo does not belong to this case":      "找不到這張照片，請重新上傳",
+	"handover is already signed":              "業主已簽收點交清單，不能再修改",
+	"handover list is empty":                  "點交清單還沒有任何品項",
+	"handover items are not all received":     "還有品項沒勾「已收到」，全部確認後才能簽收",
+	"signature is required":                   "請在框內簽名",
+	"handover is not waiting for the client":  "傳出點交連結、業主還沒簽收時才能提醒",
 }
 
 func translate(err error, fallback string) string {

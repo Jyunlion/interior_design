@@ -15,6 +15,7 @@ import SelectionsTab from '../components/case/SelectionsTab.tsx'
 import CaseClientItems from '../components/case/CaseClientItems.tsx'
 import CaseBeforeAfter from '../components/case/CaseBeforeAfter.tsx'
 import CaseFeedback from '../components/case/CaseFeedback.tsx'
+import CaseHandover from '../components/case/CaseHandover.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
@@ -316,6 +317,7 @@ function CaseDetailPage() {
         {tab === 'punch' && (
           <>
             <PunchTab caseData={caseData} onChanged={reload} />
+            <CaseHandover caseData={caseData} />
             <CaseFeedback caseData={caseData} />
             <CaseBeforeAfter caseData={caseData} />
           </>

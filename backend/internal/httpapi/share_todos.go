@@ -59,11 +59,12 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 			return nil, err
 		}
 	}
-	selectionsShare, acceptanceShare, err := a.store.CaseClientShares(ctx, caseID)
+	shares, err := a.store.CaseClientShares(ctx, caseID)
 	if err != nil {
 		return nil, err
 	}
-	sources.SelectionsShare = selectionsShare
+	sources.SelectionsShare = shares.SelectionsShare
+	sources.Handover = shares.Handover
 	if sources.SelectionsShare.Token != "" && sources.Selections == nil {
 		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
 			return nil, err
@@ -73,7 +74,7 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 		return nil, err
 	}
 	if sources.Case.AcceptedAt == nil {
-		sources.AcceptanceShare = acceptanceShare
+		sources.AcceptanceShare = shares.AcceptanceShare
 	}
 	if sources.AcceptanceShare.Token != "" {
 		if sources.PunchItems, err = a.store.ListPunchItems(ctx, caseID); err != nil {
@@ -137,6 +138,7 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 		}
 	}
 	todos = append(todos, acceptanceTodo(sources)...)
+	todos = append(todos, handoverTodo(sources)...)
 	todos = append(todos, settlementTodo(sources)...)
 	todos = append(todos, drawingTodos(sources.Drawings)...)
 	todos = append(todos, clientTasks(today, sources.ClientTasks)...)
