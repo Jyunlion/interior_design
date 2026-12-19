@@ -23,6 +23,7 @@ type ExpenseInput struct {
 
 	Reimbursable  bool   `json:"reimbursable"`
 	ExpectedPayOn string `json:"expectedPayOn"`
+	InvoiceNo     string `json:"invoiceNo"`
 }
 
 type Expense struct {
@@ -47,6 +48,11 @@ func (input ExpenseInput) normalized() (ExpenseInput, error) {
 	if input.Amount <= 0 {
 		return input, fmt.Errorf("%w: expense amount must be positive", ErrInvalid)
 	}
+	invoiceNo, err := normalizeReceiptNo(input.InvoiceNo)
+	if err != nil {
+		return input, err
+	}
+	input.InvoiceNo = invoiceNo
 	input.PaidOn = strings.TrimSpace(input.PaidOn)
 	input.ExpectedPayOn = strings.TrimSpace(input.ExpectedPayOn)
 	if !input.Paid {
@@ -93,7 +99,7 @@ func nullableDate(value string) any {
 	return value
 }
 
-const expenseColumns = `id, case_id, spent_on, payee, trade, amount, note, paid, COALESCE(paid_on, ''), created_at, reimbursable, advance_milestone_id, COALESCE(expected_pay_on, '')`
+const expenseColumns = `id, case_id, spent_on, payee, trade, amount, note, paid, COALESCE(paid_on, ''), created_at, reimbursable, advance_milestone_id, COALESCE(expected_pay_on, ''), invoice_no`
 
 func scanExpense(row interface{ Scan(...any) error }) (Expense, error) {
 	var expense Expense
@@ -101,7 +107,7 @@ func scanExpense(row interface{ Scan(...any) error }) (Expense, error) {
 	var paid int
 	var advanceID sql.NullInt64
 	err := row.Scan(&expense.ID, &expense.CaseID, &expense.SpentOn, &expense.Payee, &expense.Trade, &expense.Amount, &expense.Note, &paid, &expense.PaidOn, &createdAt,
-		&expense.Reimbursable, &advanceID, &expense.ExpectedPayOn)
+		&expense.Reimbursable, &advanceID, &expense.ExpectedPayOn, &expense.InvoiceNo)
 	if err != nil {
 		return Expense{}, err
 	}
@@ -201,10 +207,10 @@ func (s *Store) newExpenseInput(input ExpenseInput) (ExpenseInput, error) {
 func insertExpense(ctx context.Context, tx *Tx, caseID int64, input ExpenseInput, now string) (int64, error) {
 	var id int64
 	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, paid, paid_on, created_at, reimbursable, expected_pay_on)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, paid, paid_on, created_at, reimbursable, expected_pay_on, invoice_no)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		caseID, input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid), nullableDate(input.PaidOn), now, input.Reimbursable,
-		nullableDate(input.ExpectedPayOn)).Scan(&id); err != nil {
+		nullableDate(input.ExpectedPayOn), input.InvoiceNo).Scan(&id); err != nil {
 		return 0, fmt.Errorf("insert expense: %w", err)
 	}
 	if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerExpense, id); err != nil {
@@ -233,10 +239,10 @@ func (s *Store) UpdateExpense(ctx context.Context, id int64, input ExpenseInput)
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE case_expenses SET spent_on = ?, payee = ?, trade = ?, amount = ?, note = ?, paid = ?,
 			 paid_on = CASE WHEN ? = 1 THEN COALESCE(CAST(? AS TEXT), paid_on, CAST(? AS TEXT)) END,
-			 reimbursable = ?, expected_pay_on = ?
+			 reimbursable = ?, expected_pay_on = ?, invoice_no = ?
 			 WHERE id = ?`,
 			input.SpentOn, input.Payee, input.Trade, input.Amount, input.Note, boolToInt(input.Paid),
-			boolToInt(input.Paid), nullableDate(input.PaidOn), today, input.Reimbursable, nullableDate(input.ExpectedPayOn), id); err != nil {
+			boolToInt(input.Paid), nullableDate(input.PaidOn), today, input.Reimbursable, nullableDate(input.ExpectedPayOn), input.InvoiceNo, id); err != nil {
 			return fmt.Errorf("update expense: %w", err)
 		}
 		if err := detachExpensePhotos(ctx, tx, id); err != nil {

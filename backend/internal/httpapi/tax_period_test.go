@@ -80,11 +80,17 @@ func TestTaxPeriodReportListsInvoicedPaymentsWithNetAndTax(t *testing.T) {
 		{"2026-11-15", "'=林宅", linMilestones[0].Name, "CD-87654321", "21000", "20000", "1000"},
 		{"2026-12-31", "陳宅", chenMilestones[1].Name, "AB-12345679", "100000", "95238", "4762"},
 		{"合計", "", "", "3 筆", "226000", "215238", "10762"},
+		{"", "", "", "", "", "", ""},
+		{"進項發票", "", "", "", "", "", ""},
+		{"支出日", "案件", "付款對象", "發票號碼", "含稅金額", "未稅金額", "稅額"},
+		{"合計", "", "", "0 筆", "0", "0", "0"},
+		{"", "", "", "", "", "", ""},
+		{"估計應納", "", "", "銷項稅額 − 進項稅額", "", "", "10762"},
 	}
 	if fmt.Sprint(rows) != fmt.Sprint(want) {
 		t.Fatalf("rows =\n%v\nwant\n%v", rows, want)
 	}
-	if empty := tc.downloadCSV("/api/reports/tax-period.csv?period=2025-01", `filename="tax-period-2025-01.csv"`); len(empty) != 2 || empty[1][4] != "0" {
+	if empty := tc.downloadCSV("/api/reports/tax-period.csv?period=2025-01", `filename="tax-period-2025-01.csv"`); len(empty) != 8 || empty[1][4] != "0" || empty[7][6] != "0" {
 		t.Fatalf("empty period rows = %v, want header and zero totals", empty)
 	}
 }
