@@ -15,6 +15,10 @@ function deadlineClass(item: ShareClientItem): string {
   return item.dueSoon ? 'text-warning' : 'muted'
 }
 
+function stableOrder(items: ShareClientItem[]): ShareClientItem[] {
+  return [...items].sort((a, b) => (a.neededBy || '9999-12-31').localeCompare(b.neededBy || '9999-12-31') || a.id - b.id)
+}
+
 function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareClientItem }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -33,14 +37,14 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
 
   const delivered = item.status === 'delivered'
   return (
-    <li className="group__item client-item stack">
+    <li className={`group__item client-item stack${delivered ? ' client-item--delivered' : ''}`}>
       <div className="row">
         <span className="group__title">
           {item.name}
           {quantityText(item.quantity)}
         </span>
         <span className={`badge ${delivered ? 'badge--confirmed' : item.status === 'bought' ? 'badge--requested' : 'badge--attention'}`}>
-          {clientItemStatusLabels[item.status]}
+          {delivered ? '✓ 已送到' : clientItemStatusLabels[item.status]}
         </span>
       </div>
       {item.specNote && <span>規格提醒：{item.specNote}</span>}
@@ -52,16 +56,16 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
       )}
       {!delivered && !item.neededBy && item.trade && <span className="muted">{item.trade}進場要用</span>}
       {!delivered && (
-        <div className="button-row">
+        <>
+          <button type="button" className="button button--primary button--block" disabled={busy} onClick={() => void mark(item.status === 'pending' ? 'bought' : 'delivered')}>
+            {item.status === 'pending' ? '我買好了' : '已送到工地'}
+          </button>
           {item.status === 'pending' && (
-            <button type="button" className="button button--secondary" disabled={busy} onClick={() => void mark('bought')}>
-              已買
+            <button type="button" className="button button--quiet client-item__skip" disabled={busy} onClick={() => void mark('delivered')}>
+              已直接送到工地
             </button>
           )}
-          <button type="button" className="button button--primary" disabled={busy} onClick={() => void mark('delivered')}>
-            已送到工地
-          </button>
-        </div>
+        </>
       )}
       <ErrorText message={error} />
     </li>
@@ -80,7 +84,7 @@ function ClientSuppliedItems({ token, items, onUpdated }: Props) {
       </h2>
       <p className="muted">燈具、家電、衛浴等由您購買的物品，請在期限前送到工地，以免師傅等料停工。</p>
       <ul className="group">
-        {items.map((item) => (
+        {stableOrder(items).map((item) => (
           <ClientItemRow key={item.id} token={token} item={item} onUpdated={onUpdated} />
         ))}
       </ul>
