@@ -615,6 +615,11 @@ describe('ReceivablesPage uninvoiced payments', () => {
     expect(await screen.findByRole('link', { name: '營業稅期別（報 401 參考）' })).toHaveAttribute('href', '/money/tax')
   })
 
+  it('links to the annual summary', async () => {
+    stubMoney(false)
+    expect(await screen.findByRole('link', { name: '年度收支總表（報稅、對帳）' })).toHaveAttribute('href', '/money/year')
+  })
+
   it('scrolls to the uninvoiced list when opened from the tax period report', async () => {
     const scrolled: Element[] = []
     const originalScroll = Element.prototype.scrollIntoView

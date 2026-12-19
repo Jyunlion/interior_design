@@ -1892,3 +1892,23 @@ export type TaxPeriodReport = {
   inputTotals: TaxPeriodTotals
   estimatedTax: number
 }
+
+export type AnnualMonth = { month: string; received: number; spent: number; net: number; advanceIn: number; advanceOut: number }
+
+export type AnnualCase = { caseId: number; caseName: string; contractTotal: number; received: number; spent: number; net: number }
+
+export type AnnualSummary = {
+  year: string
+  from: string
+  to: string
+  asOf: string
+  studio: Studio
+  months: AnnualMonth[]
+  received: number
+  spent: number
+  net: number
+  advanceIn: number
+  advanceOut: number
+  receivedByMethod: MethodTotal[]
+  cases: AnnualCase[]
+}

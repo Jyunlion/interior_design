@@ -1,4 +1,5 @@
 import type {
+  AnnualSummary,
   CrewDoneInput,
   CrewRescheduleInput,
   BackupStatus,
@@ -263,6 +264,7 @@ export const api = {
     request<UninvoicedPayment[]>('GET', month ? `/uninvoiced-payments?month=${encodeURIComponent(month)}` : '/uninvoiced-payments'),
   search: (query: string) => request<SearchResults>('GET', `/search?q=${encodeURIComponent(query)}`),
   monthlyReport: (month: string) => request<MonthlyReport>('GET', `/reports/monthly?month=${encodeURIComponent(month)}`),
+  annualSummary: (year: string) => request<AnnualSummary>('GET', `/reports/annual?year=${encodeURIComponent(year)}`),
   taxPeriodReport: (period: string) => request<TaxPeriodReport>('GET', `/reports/tax-period?period=${encodeURIComponent(period)}`),
   cashFlow: (days: number) => request<CashFlow>('GET', `/cash-flow?days=${days}`),
   backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
@@ -681,4 +683,8 @@ export function intakePhotoUrl(id: number): string {
 
 export function shareIntakePhotoUrl(token: string, id: number): string {
   return `/api/share/${encodeURIComponent(token)}/intake-photos/${id}`
+}
+
+export function annualSummaryExportUrl(year: string): string {
+  return `/api/reports/annual.csv?year=${encodeURIComponent(year)}`
 }

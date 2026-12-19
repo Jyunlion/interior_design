@@ -47,6 +47,9 @@ function LedgerExport({ currentMonth, issuesInvoices }: { currentMonth: string; 
       <Link className={`button button--secondary${valid ? '' : ' is-disabled'}`} to={valid ? `/money/report?month=${month}` : '/money/report'}>
         看月報（可列印／存 PDF）
       </Link>
+      <Link className="button button--secondary" to="/money/year">
+        年度收支總表（報稅、對帳）
+      </Link>
       {issuesInvoices && (
         <Link className="button button--secondary" to="/money/tax">
           營業稅期別（報 401 參考）
