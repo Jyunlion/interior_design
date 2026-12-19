@@ -12,9 +12,9 @@ import SignerNameField from './SignerNameField.tsx'
 
 const maxPhotos = 10
 
-type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; prominent?: boolean }
+type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; prominent?: boolean; onFinished?: () => void }
 
-function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
+function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Props) {
   const [open, setOpen] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>(crew.photoIds)
   const [note, setNote] = useState('')
@@ -87,6 +87,9 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
           unfinishedItemKeys: checklist.filter((item) => unfinished.has(item.key)).map((item) => item.key),
         }),)
       signer.remember(name)
+      if (unfinished.size === 0) {
+        onFinished?.()
+      }
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
