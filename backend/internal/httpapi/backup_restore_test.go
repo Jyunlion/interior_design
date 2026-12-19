@@ -157,7 +157,11 @@ func seedEveryBackupTable(tc *testClient) {
 
 	photo := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "水電配管完成", PhotoIDs: []int64{photo.ID}}, http.StatusCreated, nil)
-	tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
+	floorPlan := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
+	floorPlanToken := tc.requestDrawingApproval(floorPlan.ID, http.StatusOK)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/approval/reminded", floorPlan.ID), nil, http.StatusOK, nil)
+	drawingSignature, _ := signaturePNG(tc.t)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+floorPlanToken+"/confirm", map[string]string{"name": "王太太", "signature": drawingSignature}, http.StatusOK, nil)
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true})
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
 	var schedule []store.CrewAssignment
@@ -284,6 +288,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["settlements"], "last_reminded_at") || !anyRowHas(t, tables["cases"], "acceptance_reminded_at") {
 		t.Fatal("seed data must include a settlement reminder and an acceptance reminder")
+	}
+	if !anyRowHas(t, tables["document_approvals"], "confirmed_at") || !anyRowHas(t, tables["document_approvals"], "last_reminded_at") {
+		t.Fatal("seed data must include a client-confirmed drawing that was reminded first")
 	}
 	for _, excluded := range store.BackupExcludedTables() {
 		if _, ok := tables[excluded]; ok {

@@ -836,3 +836,13 @@ ALTER TABLE quotes ADD COLUMN IF NOT EXISTS tax_rate INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS tax BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS tax_rate INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS tax BIGINT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS document_approvals (
+    document_id BIGINT PRIMARY KEY REFERENCES case_documents(id),
+    requested_at TEXT NOT NULL,
+    confirmed_at TEXT,
+    confirmed_by TEXT NOT NULL DEFAULT '',
+    confirmed_ip TEXT NOT NULL DEFAULT '',
+    confirmed_user_agent TEXT NOT NULL DEFAULT '',
+    last_reminded_at TEXT,
+    remind_count INTEGER NOT NULL DEFAULT 0
+);

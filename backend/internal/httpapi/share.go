@@ -98,6 +98,8 @@ type shareView struct {
 	Punch       *sharePunch             `json:"punch,omitempty"`
 	Peer        json.RawMessage         `json:"peer,omitempty"`
 
+	DrawingApproval *shareDrawingApproval `json:"drawingApproval,omitempty"`
+
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
 	Installments *shareInstallments `json:"installments,omitempty"`
@@ -309,6 +311,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareDocument:
 		document, err := a.store.LatestDocument(ctx, link.TargetID)
+		document = document.ForClient()
 		view.Document = &document
 		return view, err
 	case store.ShareMeeting:
@@ -339,6 +342,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.SharePeer:
 		view.Peer, err = a.buildPeerView(ctx, link.CaseID)
+		return view, err
+	case store.ShareDrawingApproval:
+		view.DrawingApproval, err = a.buildDrawingApproval(ctx, link)
 		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
@@ -584,6 +590,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		_, err = a.store.ConfirmCrewAssignment(r.Context(), link.TargetID, by)
 	case store.ShareSettlement:
 		err = a.store.ConfirmSettlement(r.Context(), link.TargetID, by)
+	case store.ShareDrawingApproval:
+		err = a.store.ConfirmDocumentApproval(r.Context(), link.TargetID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return
