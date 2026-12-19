@@ -9,6 +9,9 @@ import {
   preBreakBillingLine,
   preBreakBillingTotal,
   preBreakReadyText,
+  resumeClientMessage,
+  resumeCrewMessage,
+  unconfirmedResumeCrews,
   stopNoticeForwardText,
   upcomingBillingNotices,
 } from './stopNotices.ts'
@@ -71,6 +74,29 @@ describe('stop notices', () => {
     expect(preBreakReadyText({ readyNow: true, readyOn: '2026-12-01', triggerKind: 'quote_confirmed' })).toBe('現在就可以請款')
     expect(preBreakReadyText({ readyNow: false, readyOn: '2027-01-10', triggerKind: 'trade_start', trade: '木作' })).toBe('預計 1/10「木作」進場後可請')
     expect(preBreakReadyText({ readyNow: false, readyOn: '2027-01-20', triggerKind: 'trade_done', trade: '油漆' })).toBe('預計 1/20「油漆」完工後可請')
+  })
+
+  it('writes the crew resume text with entry day, address and work hours', () => {
+    const entry = { name: '林宅', address: '台北市信義路一段 1 號', workHours: '9:00-17:00' }
+    expect(resumeCrewMessage(notice, entry, { crewName: '阿木', entersOn: '2027-02-15' })).toBe(
+      '阿木師傅您好，「林宅」年後復工：2/15（週一）起進場。\n地址：台北市信義路一段 1 號\n可施工時間：9:00-17:00\n請按連結確認進場：',
+    )
+    expect(resumeCrewMessage({ title: '颱風停工' }, { name: '林宅', address: '', workHours: '' }, { crewName: '', entersOn: '2027-02-15' })).toBe(
+      '師傅您好，「林宅」復工：2/15（週一）起進場。\n請按連結確認進場：',
+    )
+  })
+
+  it('writes the client resume text with the first week plan', () => {
+    const crews = [
+      { assignmentId: 11, trade: '木作', crewName: '阿木', entersOn: '2027-02-15', startsOn: '2027-02-15', endsOn: '2027-02-20', confirmedAt: null },
+      { assignmentId: 12, trade: '油漆', crewName: '阿漆', entersOn: '2027-02-18', startsOn: '2027-02-18', endsOn: '2027-02-19', confirmedAt: '2027-02-12T01:00:00Z' },
+    ]
+    const entry = { name: '林宅', clientName: '林小姐', resumesOn: '2027-02-15', crews }
+    expect(resumeClientMessage(entry)).toBe('林小姐您好，「林宅」2/15（週一）起復工，第一週安排：\n・2/15（一） 木作\n・2/18（四） 油漆\n施工進度隨時看這裡：')
+    expect(resumeClientMessage({ ...entry, crews: [] })).toBe('林小姐您好，「林宅」2/15（週一）起復工，第一週還沒安排師傅進場，排好再跟您說。\n施工進度隨時看這裡：')
+    const resumeCase = { caseId: 1, address: '', workHours: '', firstWeekEndsOn: '2027-02-23', ...entry }
+    expect(unconfirmedResumeCrews({ resume: { cases: [resumeCase] } }).map(({ crew }) => crew.assignmentId)).toEqual([11])
+    expect(unconfirmedResumeCrews({ resume: null })).toEqual([])
   })
 })
 

@@ -4,14 +4,14 @@ import { clientItemsAnchor } from './clientItems.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
 import { formatDayRange, scheduleAnchor } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
-import { noticeStatus, unsentCases } from './stopNotices.ts'
+import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 
 export type TodayFocus = 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance'
 
 export type TodayTask = {
-  key: 'billing' | 'payables' | 'invoiceReady' | `stopNotice-${number}` | TodayFocus
+  key: 'billing' | 'payables' | 'invoiceReady' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
   label: string
   detail: string
   to?: string
@@ -154,6 +154,18 @@ function stopNoticeTasks(notices: StopNotice[], today: string): TodayTask[] {
     }))
 }
 
+function resumeTasks(notices: StopNotice[]): TodayTask[] {
+  return notices
+    .map((notice) => ({ notice, waiting: unconfirmedResumeCrews(notice) }))
+    .filter((entry) => entry.waiting.length > 0)
+    .map(({ notice, waiting }) => ({
+      key: `resume-${notice.id}` as const,
+      label: `復工：${waiting.length} 位師傅還沒確認進場`,
+      detail: `${notice.title}・${caseNames([...new Set(waiting.map(({ entry }) => entry))])}`,
+      to: '/studio/stop-notices',
+    }))
+}
+
 export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(), notices: StopNotice[] = []): TodayTask[] {
   const tasks: TodayTask[] = []
   const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
@@ -170,6 +182,7 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
     tasks.push(payablesTask(due, today))
   }
   tasks.push(...stopNoticeTasks(notices, today))
+  tasks.push(...resumeTasks(notices))
   const warrantyCheckin = countsBy(cases, warrantyCheckinDueCount)
   if (warrantyCheckin.length === 1) {
     const [{ c }] = warrantyCheckin

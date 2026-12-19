@@ -36,6 +36,27 @@ const withBilling: StopNotice = {
   ],
 }
 
+const withResume: StopNotice = {
+  ...saved,
+  resume: {
+    cases: [
+      {
+        caseId: 1,
+        name: '林宅',
+        clientName: '林小姐',
+        address: '台北市信義路一段 1 號',
+        workHours: '9:00-17:00',
+        resumesOn: '2027-02-15',
+        firstWeekEndsOn: '2027-02-23',
+        crews: [
+          { assignmentId: 11, trade: '木作', crewName: '阿木', entersOn: '2027-02-15', startsOn: '2027-02-15', endsOn: '2027-02-20', confirmedAt: null },
+          { assignmentId: 12, trade: '油漆', crewName: '阿漆', entersOn: '2027-02-18', startsOn: '2027-02-18', endsOn: '2027-02-19', confirmedAt: '2027-02-12T01:00:00Z' },
+        ],
+      },
+    ],
+  },
+}
+
 const requestedMilestone = { id: 31, name: '開工款', amount: 300000, paidAmount: 0, status: 'requested', dueOn: null, requestedAt: '2099-01-03T00:00:00Z', shareToken: 'paytoken' }
 
 function stubApi(requests: { method: string; url: string; body: unknown }[]) {
@@ -51,6 +72,9 @@ function stubApi(requests: { method: string; url: string; body: unknown }[]) {
       }
       if (url.endsWith('/api/studio')) {
         return Promise.resolve(jsonResponse({ error: 'unavailable' }, 500))
+      }
+      if (url.endsWith('/api/stop-notices') && method === 'GET' && requests.some((r) => r.method === 'RESUME')) {
+        return Promise.resolve(jsonResponse([withResume]))
       }
       if (url.endsWith('/api/stop-notices') && method === 'GET' && requests.some((r) => r.method === 'BILLING')) {
         return Promise.resolve(jsonResponse([withBilling]))
@@ -191,5 +215,45 @@ describe('StopNoticesPage', () => {
     await within(card).findByText('傳給林小姐')
     line = within(card).getAllByRole('link', { name: '傳到 LINE' })
     expect(decodeURIComponent(line[line.length - 1].getAttribute('href') ?? '')).toContain('停工前請款：第 1 期 NT$ 300,000、第 2 期 NT$ 250,000')
+  })
+
+  it('shows the resume checklist with confirmation states and builds crew and client resume text', async () => {
+    const requests: { method: string; url: string; body: unknown }[] = [{ method: 'RESUME', url: '', body: null }]
+    stubApi(requests)
+    render(
+      <MemoryRouter>
+        <StopNoticesPage />
+      </MemoryRouter>,
+    )
+    const checklist = await screen.findByRole('region', { name: '復工清單' })
+    expect(within(checklist).getByText('還有 1 位師傅沒確認進場。', { exact: false })).toBeInTheDocument()
+    expect(within(checklist).getByText('2/15（一） 起復工')).toBeInTheDocument()
+    expect(within(checklist).getByText('未確認')).toBeInTheDocument()
+    expect(within(checklist).getByText('已確認')).toBeInTheDocument()
+
+    fireEvent.click(within(checklist).getByRole('button', { name: '林宅木作復工訊息' }))
+    let line = await within(checklist).findByRole('link', { name: '傳到 LINE' })
+    let text = decodeURIComponent(line.getAttribute('href')?.split('text=')[1] ?? '')
+    expect(text).toContain('阿木師傅您好，「林宅」年後復工：2/15（週一）起進場。\n地址：台北市信義路一段 1 號\n可施工時間：9:00-17:00\n請按連結確認進場：')
+    expect(text).toContain('/s/crewtoken')
+
+    fireEvent.click(within(checklist).getByRole('button', { name: '林宅業主復工訊息' }))
+    await within(checklist).findByText('傳給林小姐')
+    line = within(checklist).getByRole('link', { name: '傳到 LINE' })
+    text = decodeURIComponent(line.getAttribute('href')?.split('text=')[1] ?? '')
+    expect(text).toContain('林小姐您好，「林宅」2/15（週一）起復工，第一週安排：\n・2/15（一） 木作\n・2/18（四） 油漆')
+    expect(text).toContain('/s/progresstoken')
+  })
+
+  it('hides the resume checklist outside the resume window', async () => {
+    const requests: { method: string; url: string; body: unknown }[] = [{ method: 'POST', url: '', body: null }]
+    stubApi(requests)
+    render(
+      <MemoryRouter>
+        <StopNoticesPage />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('article', { name: '春節停工公告' })
+    expect(screen.queryByRole('region', { name: '復工清單' })).not.toBeInTheDocument()
   })
 })

@@ -120,6 +120,39 @@ describe('todayTasks', () => {
     ])
   })
 
+  describe('resume after a stop notice', () => {
+    const resumeNotice = (confirmedAt: string | null): StopNotice => ({
+      id: 8, title: '春節停工公告', startsOn: '2027-02-05', endsOn: '2027-02-14', message: '', billing: [], createdAt: '', updatedAt: '',
+      cases: [],
+      resume: {
+        cases: [
+          {
+            caseId: 1, name: '林宅', clientName: '', address: '', workHours: '', resumesOn: '2027-02-15', firstWeekEndsOn: '2027-02-23',
+            crews: [
+              { assignmentId: 11, trade: '木作', crewName: '阿木', entersOn: '2027-02-15', startsOn: '2027-02-15', endsOn: '2027-02-20', confirmedAt },
+              { assignmentId: 12, trade: '油漆', crewName: '阿漆', entersOn: '2027-02-18', startsOn: '2027-02-18', endsOn: '2027-02-19', confirmedAt: null },
+            ],
+          },
+          { caseId: 2, name: '陳宅', clientName: '', address: '', workHours: '', resumesOn: '2027-02-15', firstWeekEndsOn: '2027-02-23', crews: [] },
+        ],
+      },
+    })
+
+    it('counts crews in the first resume week who have not confirmed entry', () => {
+      expect(todayTasks([], [], '2027-02-12', [resumeNotice(null)])).toEqual([
+        { key: 'resume-8', label: '復工：2 位師傅還沒確認進場', detail: '春節停工公告・林宅', to: '/studio/stop-notices' },
+      ])
+      expect(todayTasks([], [], '2027-02-12', [resumeNotice('2027-02-12T01:00:00Z')])[0].label).toBe('復工：1 位師傅還沒確認進場')
+    })
+
+    it('stays quiet outside the resume window or when everyone confirmed', () => {
+      expect(todayTasks([], [], '2027-02-12', [{ ...resumeNotice(null), resume: null }])).toEqual([])
+      const confirmed = resumeNotice('2027-02-12T01:00:00Z')
+      confirmed.resume?.cases[0].crews.forEach((crew) => (crew.confirmedAt = '2027-02-12T01:00:00Z'))
+      expect(todayTasks([], [], '2027-02-12', [confirmed])).toEqual([])
+    })
+  })
+
   describe('stop notices', () => {
     const sentAt = '2026-12-19T01:00:00Z'
     const notice = (overrides: Partial<StopNotice>): StopNotice => ({
