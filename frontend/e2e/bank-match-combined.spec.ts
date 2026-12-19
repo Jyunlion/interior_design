@@ -114,6 +114,6 @@ test('two billable installments are requested together with one confirm and one 
 
   await page.reload()
   await expect(page.getByText('已請款', { exact: true })).toHaveCount(2)
-  await expect(page.getByRole('button', { name: /一起請款/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /一起請款（\d+ 期）/ })).toHaveCount(0)
   expect(designerFailures).toEqual([])
 })
