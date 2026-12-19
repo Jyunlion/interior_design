@@ -96,9 +96,34 @@ describe('DocumentsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '請業主確認這一版' }))
     expect(await screen.findByText('等業主確認')).toBeInTheDocument()
     expect(screen.getByText('業主還沒開啟連結')).toBeInTheDocument()
-    expect(screen.getByText('傳給業主簽名確認這一版')).toBeInTheDocument()
+    expect(screen.getByText('簽名確認連結：傳給業主簽名確認這一版')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'LINE 傳確認連結' })).toHaveAttribute('href', expect.stringContaining('tok'))
+    expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
     expect(calls).toHaveLength(1)
     expect(screen.queryByRole('region', { name: '圖面確認提醒' })).not.toBeInTheDocument()
+  })
+
+  it('labels the file link apart from the signature confirmation link', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/documents/2/link')) {
+          return Promise.resolve(jsonResponse({ token: 'filetok' }))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse([{ ...doc(2, 1), latest: true }]))
+      }),
+    )
+    render(<DocumentsTab caseData={caseData} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '傳檔案連結' }))
+    expect(await screen.findByText('檔案連結：只能看圖，傳給師傅或業主')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'LINE 傳檔案連結' })).toHaveAttribute('href', expect.stringContaining('filetok'))
+    expect(screen.getByRole('button', { name: '請業主確認這一版' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
   })
 
   it('shows the confirmed version with the signature and offers a reminder after three days', async () => {

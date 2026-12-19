@@ -17,7 +17,7 @@ import {
   rescheduleConflictNotice,
   unlistedCrews,
 } from '../../lib/crews.ts'
-import { agreedPayChanged, applyLastPay, designerPayAckLine, designerPayLine, hasAgreedPay, type LastPayHint, lastPayHint, type PayField, type SavedAgreedPay } from '../../lib/crewPay.ts'
+import { applyLastPay, designerPayAckLine, designerPayLine, hasAgreedPay, lastPayHint, type PayField, type PayTerms, payTermsChanged, payTermsOf, type SavedAgreedPay } from '../../lib/crewPay.ts'
 import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
@@ -41,8 +41,8 @@ async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ 
   return { ok, value: box.value }
 }
 
-function savedPay(before: number | null | undefined, input: CrewAssignmentInput, saved: CrewAgreedPaySaved | undefined): SavedAgreedPay | null {
-  return saved && agreedPayChanged(before, input.agreedPay) && hasAgreedPay(saved) ? saved : null
+function savedPay(before: PayTerms | null, input: CrewAssignmentInput, saved: CrewAgreedPaySaved | undefined): SavedAgreedPay | null {
+  return saved && payTermsChanged(before, payTermsOf(input)) && hasAgreedPay(saved) ? saved : null
 }
 
 function crewWho(assignment: Pick<CrewAssignment, 'crewName' | 'trade'>): string {
@@ -197,7 +197,7 @@ function useBookingConflicts(booking: Booking, excludeId?: number): CrewAssignme
   return bookingConflicts(nearby, { crewName, startsOn, endsOn }, excludeId)
 }
 
-function useLastPay(caseId: number | undefined, crewName: string, trade: string, onLoaded: (hint: LastPayHint | null) => void): LastPayHint | null {
+function useLastPay(caseId: number | undefined, crewName: string, trade: string, onLoaded: (last: CrewLastPay | null) => void): CrewLastPay | null {
   const [last, setLast] = useState<CrewLastPay | null>(null)
   const name = crewName.trim()
 
@@ -213,7 +213,7 @@ function useLastPay(caseId: number | undefined, crewName: string, trade: string,
         .then((found) => {
           if (current) {
             setLast(found)
-            onLoaded(lastPayHint(found, trade))
+            onLoaded(found)
           }
         })
     }, 300)
@@ -223,7 +223,7 @@ function useLastPay(caseId: number | undefined, crewName: string, trade: string,
     }
   }, [caseId, name, trade, onLoaded])
 
-  return caseId === undefined ? null : lastPayHint(last, trade)
+  return caseId === undefined ? null : last
 }
 
 type FormProps = {
@@ -247,8 +247,10 @@ function AssignmentForm({ caseId, crews, contacts, editingId, initial, submitLab
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<CrewAssignmentInput>) => setInput((current) => ({ ...current, ...patch }))
   const conflicts = useBookingConflicts(input, editingId)
-  const prefillPay = useCallback((hint: LastPayHint | null) => setPayField((field) => (byDayRef.current ? field : applyLastPay(field, hint))), [])
-  const lastPay = useLastPay(editingId === undefined ? caseId : undefined, input.crewName, input.trade, prefillPay)
+  const trade = input.trade
+  const prefillPay = useCallback((found: CrewLastPay | null) => setPayField((field) => applyLastPay(field, lastPayHint(found, trade, byDayRef.current))), [trade])
+  const last = useLastPay(editingId === undefined ? caseId : undefined, input.crewName, trade, prefillPay)
+  const lastPay = lastPayHint(last, trade, byDay)
   const pay = payField.text
   const setPay = (text: string) => setPayField({ text, auto: false })
   const amount = payAmountOf(pay, byDay ? maxDayRate : maxClaimAmount)
@@ -256,7 +258,7 @@ function AssignmentForm({ caseId, crews, contacts, editingId, initial, submitLab
   function chooseByDay(next: boolean) {
     byDayRef.current = next
     setByDay(next)
-    setPayField((field) => (field.auto ? { text: '', auto: false } : field))
+    setPayField((field) => applyLastPay(field.auto ? { text: '', auto: false } : field, lastPayHint(last, trade, next)))
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -365,7 +367,7 @@ function AssignmentForm({ caseId, crews, contacts, editingId, initial, submitLab
       <label className="field">
         <span>{byDay ? '每工單價（選填，NT$）' : '議定工錢（選填，NT$）'}</span>
         <input className="input" inputMode="numeric" placeholder={byDay ? '例：2800' : '例：65000'} value={pay} onChange={(e) => setPay(e.target.value)} />
-        {lastPay && !byDay && <span className="hint">{lastPay.text}</span>}
+        {lastPay && <span className="hint">{lastPay.text}</span>}
         <span className="hint">
           {byDay
             ? '一人做一天算一工。師傅每天在進場連結回報出工人數，應付工錢＝工數×單價；業主看不到。'
@@ -405,14 +407,15 @@ function payAmountOf(text: string, max: number): number | null | undefined {
 }
 
 function AgreedPay({ assignment, onLine }: { assignment: CrewAssignment; onLine?: () => void }) {
-  if (!assignment.agreedPay) {
+  const terms = payTermsOf(assignment)
+  if (!terms) {
     return null
   }
-  const line = designerPayLine(assignment.agreedPay, assignment.claimedPay)
-  const ack = designerPayAckLine(assignment.agreedPay, assignment.payAck)
+  const line = terms.perDay ? null : designerPayLine(terms.amount, assignment.claimedPay)
+  const ack = designerPayAckLine(terms, assignment.payAck)
   return (
     <div className="crew-row__pay-line">
-      <p className={line.over ? 'notice notice--warning' : 'muted'}>{line.text}</p>
+      {line && <p className={line.over ? 'notice notice--warning' : 'muted'}>{line.text}</p>}
       <div className="crew-row__pay-ack">
         {ack && <span className={ack.agreed ? 'crew-status crew-status--confirmed' : 'crew-status crew-status--overdue'}>{ack.text}</span>}
         {onLine && (
@@ -546,7 +549,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
             const result = await saveWith(run, () => api.updateCrewAssignment(assignment.id, input))
             if (result.ok) {
               setEditing(false)
-              setPaySaved(savedPay(assignment.agreedPay, input, result.value))
+              setPaySaved(savedPay(payTermsOf(assignment), input, result.value))
             }
             return result.ok
           }}
@@ -567,9 +570,9 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay
         assignment={assignment}
-        onLine={paySaved ? undefined : () => setPaySaved(assignment.agreedPay ? { ...assignment, agreedPay: assignment.agreedPay, shareToken: '' } : null)}
+        onLine={paySaved ? undefined : () => setPaySaved({ ...assignment, shareToken: '' })}
       />
-      {paySaved && <AgreedPayConfirm key={paySaved.agreedPay} saved={paySaved} who={crewWho(paySaved)} onDone={() => setPaySaved(null)} />}
+      {paySaved && <AgreedPayConfirm key={`${paySaved.agreedPay}-${paySaved.dayRate}`} saved={paySaved} who={crewWho(paySaved)} onDone={() => setPaySaved(null)} />}
       <CrewLaborDays assignment={assignment} run={run} />
       {assignment.agreedPay === null && !assignment.dayRate && (
         <CrewPayQuickEdit crew={assignment} who={crewWho(assignment)} onSaved={() => run(() => Promise.resolve())} />
@@ -634,7 +637,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
           title="連結已產生，傳給師傅"
           previewLabel="預覽師傅畫面"
           message={crewMessage(assignment, shareUrl(linkToken), linkWork, withPay)}
-          extra={assignment.agreedPay ? (
+          extra={payTermsOf(assignment) ? (
             <label className="checkbox">
               <input type="checkbox" checked={withPay} onChange={(e) => setWithPay(e.target.checked)} />
               訊息附上議定工錢

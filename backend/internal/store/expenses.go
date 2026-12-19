@@ -48,7 +48,7 @@ func (input ExpenseInput) normalized() (ExpenseInput, error) {
 	if input.Amount <= 0 {
 		return input, fmt.Errorf("%w: expense amount must be positive", ErrInvalid)
 	}
-	invoiceNo, err := normalizeReceiptNo(input.InvoiceNo)
+	invoiceNo, err := normalizeInputInvoiceNo(input.InvoiceNo)
 	if err != nil {
 		return input, err
 	}

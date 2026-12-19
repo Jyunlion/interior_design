@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clientItemDueSoon, clientItemLine, clientItemOverdue, clientItemsReminder, suggestedNeededBy } from './clientItems.ts'
+import { clientItemDeadlineText, clientItemDueSoon, clientItemLine, clientItemOverdue, clientItemOverdueDays, clientItemsDueSummary, clientItemsReminder, suggestedNeededBy } from './clientItems.ts'
 
 describe('client items', () => {
   it('is due soon within three days until delivered', () => {
@@ -9,6 +9,26 @@ describe('client items', () => {
     expect(clientItemDueSoon({ status: 'delivered', neededBy: '2026-12-13' }, '2026-12-13')).toBe(false)
     expect(clientItemDueSoon({ status: 'pending', neededBy: '' }, '2026-12-13')).toBe(false)
     expect(clientItemOverdue({ status: 'bought', neededBy: '2026-12-12' }, '2026-12-13')).toBe(true)
+  })
+
+  it('counts overdue days instead of saying it is due soon', () => {
+    expect(clientItemOverdueDays({ status: 'pending', neededBy: '2026-12-18' }, '2026-12-19')).toBe(1)
+    expect(clientItemOverdueDays({ status: 'delivered', neededBy: '2026-12-10' }, '2026-12-19')).toBe(0)
+    expect(clientItemOverdueDays({ status: 'pending', neededBy: '2026-12-19' }, '2026-12-19')).toBe(0)
+    expect(clientItemDeadlineText({ status: 'bought', neededBy: '2026-12-16' }, '2026-12-19')).toBe('12/16（三）前送到・已逾期 3 天')
+    expect(clientItemDeadlineText({ status: 'pending', neededBy: '2026-12-22' }, '2026-12-19')).toBe('12/22（二）前送到')
+    const items = [
+      { name: '冰箱', status: 'pending' as const, neededBy: '2026-12-18' },
+      { name: '客廳吊燈', status: 'pending' as const, neededBy: '2026-12-22' },
+    ]
+    expect(clientItemsDueSummary(items, '2026-12-19')).toEqual(['冰箱已逾期 1 天，還沒送到工地。', '1 項自備品 3 天內要送到工地，還沒送到。'])
+    expect(clientItemsDueSummary(items.slice(1), '2026-12-19')).toEqual(['1 項自備品 3 天內要送到工地，還沒送到。'])
+  })
+
+  it('marks overdue items in the LINE reminder', () => {
+    const message = clientItemsReminder({ name: '信義區 陳宅', clientName: '王太太' }, [{ name: '冰箱', quantity: 1, specNote: '', neededBy: '2026-12-18', status: 'pending' }], '2026-12-19')
+    expect(message).toContain('有 1 項您自備的物品已到或快到送工地的日期了')
+    expect(message).toContain('・冰箱，請於 12/18（五）前送到工地（已過期限）')
   })
 
   it('suggests two days before the trade starts', () => {

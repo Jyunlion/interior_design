@@ -890,3 +890,5 @@ CREATE TABLE IF NOT EXISTS before_after_pairs (
 CREATE INDEX IF NOT EXISTS before_after_pairs_case ON before_after_pairs (case_id, position);
 CREATE INDEX IF NOT EXISTS before_after_pairs_before_photo ON before_after_pairs (before_photo_id);
 CREATE INDEX IF NOT EXISTS before_after_pairs_after_photo ON before_after_pairs (after_photo_id);
+
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_acked_per_day BOOLEAN NOT NULL DEFAULT FALSE;

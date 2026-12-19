@@ -3,7 +3,9 @@ import { useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientItems as CaseClientItemsData, ClientItem, ClientItemInput, ClientItemStatus } from '../../api/types.ts'
 import {
+  clientItemDeadlineText,
   clientItemDueSoon,
+  clientItemsDueSummary,
   clientItemOverdue,
   clientItemsAnchor,
   clientItemsReminder,
@@ -148,7 +150,7 @@ function ItemRow({ item, today, onEdit }: { item: ClientItem; today: string; onE
       {item.specNote && <span>規格：{item.specNote}</span>}
       {(item.neededBy || item.trade) && (
         <span className={delivered ? 'muted' : deadlineClass}>
-          {[item.neededBy && `${formatDay(item.neededBy)}前送到`, item.trade && `${item.trade}進場用`].filter(Boolean).join('・')}
+          {[delivered ? item.neededBy && `${formatDay(item.neededBy)}前送到` : clientItemDeadlineText(item, today), item.trade && `${item.trade}進場用`].filter(Boolean).join('・')}
         </span>
       )}
       {note && <span className="muted">{note}</span>}
@@ -229,11 +231,13 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
       {data.items.length === 0 && !editing && <p className="hint">燈具、家電、衛浴、窗簾等業主自己買的東西列在這裡，業主會在進度連結看到期限並回報已送到。</p>}
       {due.length > 0 && (
         <div className="notice notice--warning stack" role="status">
-          <p>{due.length} 項自備品 3 天內要送到工地，還沒送到。</p>
+          {clientItemsDueSummary(due, today).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
           {data.progressToken ? (
             <a
               className="button button--line button--small"
-              href={lineShareUrl(messageWithLink(clientItemsReminder(caseData, due), data.progressToken))}
+              href={lineShareUrl(messageWithLink(clientItemsReminder(caseData, due, today), data.progressToken))}
               target="_blank"
               rel="noreferrer"
             >

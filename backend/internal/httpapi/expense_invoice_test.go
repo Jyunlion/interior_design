@@ -9,7 +9,7 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-func TestExpenseInvoiceNoIsNormalizedAndLimited(t *testing.T) {
+func TestExpenseInvoiceNoMustBeAUniformInvoice(t *testing.T) {
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")
@@ -23,6 +23,12 @@ func TestExpenseInvoiceNoIsNormalizedAndLimited(t *testing.T) {
 	tc.do(http.MethodPut, fmt.Sprintf("/api/expenses/%d", expense.ID), update, http.StatusOK, &updated)
 	if updated.InvoiceNo != "" {
 		t.Fatalf("invoice no = %q, want cleared", updated.InvoiceNo)
+	}
+	update.InvoiceNo = "AB-1234567"
+	var failure errorResponse
+	tc.do(http.MethodPut, fmt.Sprintf("/api/expenses/%d", expense.ID), update, http.StatusBadRequest, &failure)
+	if failure.Message != messages["input invoice number must be 2 letters and 8 digits"] || failure.Message == "" {
+		t.Fatalf("message = %q, want the zh-TW invoice format message", failure.Message)
 	}
 	update.InvoiceNo = strings.Repeat("號", 31)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/expenses/%d", expense.ID), update, http.StatusBadRequest, nil)
