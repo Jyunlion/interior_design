@@ -34,6 +34,7 @@ const (
 	CashFlowPayable    CashFlowKind = "payable"
 	CashFlowCrew       CashFlowKind = "crew"
 	CashFlowDeposit    CashFlowKind = "deposit"
+	CashFlowRefund     CashFlowKind = "client_refund"
 )
 
 type CashFlowItem struct {
@@ -101,7 +102,7 @@ func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	var items []CashFlowItem
 	collectors := []func(context.Context, time.Time, cashFlowWindow, *CashFlow) ([]CashFlowItem, error){
 		s.cashFlowReceivables, s.cashFlowRetention, s.cashFlowMilestoneEstimates, s.cashFlowPayables, s.cashFlowCrewEstimates,
-		s.cashFlowDeposits,
+		s.cashFlowDeposits, s.cashFlowRefunds,
 	}
 	for _, collect := range collectors {
 		collected, err := collect(ctx, now, window, &flow)
@@ -555,6 +556,22 @@ func (s *Store) cashFlowDeposits(ctx context.Context, _ time.Time, window cashFl
 		items = append(items, CashFlowItem{
 			On: dateString(on), OriginalOn: d.ExpectedRefundOn, Direction: CashIn, Kind: CashFlowDeposit, Overdue: d.Overdue,
 			CaseID: d.CaseID, CaseName: d.CaseName, Label: "押金退還・" + d.Payee, Amount: d.Amount,
+		})
+	}
+	return items, nil
+}
+
+func (s *Store) cashFlowRefunds(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
+	open, err := s.openOverpayments(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	today := dateString(window.today)
+	items := make([]CashFlowItem, 0, len(open))
+	for _, o := range open {
+		items = append(items, CashFlowItem{
+			On: today, OriginalOn: today, Direction: CashOut, Kind: CashFlowRefund,
+			CaseID: o.CaseID, CaseName: o.CaseName, Label: "待退業主溢收", Amount: o.Amount,
 		})
 	}
 	return items, nil

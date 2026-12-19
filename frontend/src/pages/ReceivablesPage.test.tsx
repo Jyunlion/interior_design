@@ -343,6 +343,26 @@ describe('ReceivablesPage', () => {
     expect(items.map((item) => item.textContent)).toEqual(['匯款 1 筆NT$ 100,000', '未記錄 1 筆NT$ 50,000'])
   })
 
+  it('lists client refunds in this month collections linking to the settlement', async () => {
+    const withRefund: ReceivablesOverview = {
+      ...overview,
+      collections: [{ milestoneId: 0, refundId: 7, caseId: 1, caseName: '王宅', name: '退還溢收', paidAmount: -6000, paidAt: '2026-12-05T16:00:00Z', method: 'cash' }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withRefund)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const link = await screen.findByRole('link', { name: /王宅・退還溢收/ })
+    expect(link).toHaveAttribute('href', '/cases/1/settlement')
+    expect(link).toHaveTextContent('退給業主')
+    expect(screen.getByText('已扣退給業主的款項')).toBeInTheDocument()
+  })
+
   it('hides the retention section when nothing is due', async () => {
     vi.stubGlobal(
       'fetch',

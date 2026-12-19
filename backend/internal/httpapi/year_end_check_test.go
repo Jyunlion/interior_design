@@ -183,7 +183,7 @@ func TestYearEndCheckCountsCrewClaimPhotosAsReceipts(t *testing.T) {
 
 func TestYearEndCheckQueryCountStaysFlat(t *testing.T) {
 	t.Parallel()
-	const budget = 7
+	const budget = 13
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	queries := func() int64 {

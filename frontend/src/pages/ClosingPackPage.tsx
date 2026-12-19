@@ -224,7 +224,7 @@ function ClosingPackPage() {
           <p className="muted">
             第 {closing.settlement.version} 版・{closing.settlement.confirmedBy} 於 {formatDate(closing.settlement.confirmedAt)} 確認
           </p>
-          <SettlementStatement settlement={closing.settlement.settlement} />
+          <SettlementStatement settlement={closing.settlement.settlement} refunds={closing.settlement.refunds} />
         </section>
       )}
       {view.studio && <StudioFooter studio={view.studio} />}

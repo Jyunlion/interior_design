@@ -120,6 +120,24 @@ describe('YearEndCheckPage', () => {
     expect(within(screen.getByRole('region', { name: '已請款未收' })).getByText('✓ 都齊了')).toBeInTheDocument()
   })
 
+  it('lists unrefunded overpayments as a gap and refunds made this year', async () => {
+    stub({
+      ...clear,
+      issuesInvoices: true,
+      uninvoiced: emptyList,
+      openOverpayments: { count: 1, amount: 6000, items: [{ caseId: 4, caseName: '陳宅', amount: 6000 }] },
+      refunds: { count: 1, amount: 4000, items: [{ refundId: 2, caseId: 4, caseName: '陳宅', refundedOn: '2026-12-10', method: 'transfer', amount: 4000 }] },
+    })
+    renderPage('/money/year-end?year=2026')
+    const open = within(await screen.findByRole('region', { name: '溢收還沒退給業主' }))
+    expect(open.getByText('1 筆・NT$ 6,000')).toBeInTheDocument()
+    expect(open.getByRole('link', { name: /陳宅/ })).toHaveAttribute('href', '/cases/4/settlement')
+    expect(screen.queryByText('今年的帳都齊了')).not.toBeInTheDocument()
+    const refunds = within(screen.getByRole('region', { name: '今年退給業主的款項' }))
+    expect(refunds.getByText('陳宅・退還溢收')).toBeInTheDocument()
+    expect(refunds.getByText(/折讓證明單/)).toBeInTheDocument()
+  })
+
   it('switches the year through the address', async () => {
     const fetchMock = stub(busy)
     renderPage('/money/year-end?year=2026')

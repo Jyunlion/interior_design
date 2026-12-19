@@ -98,6 +98,7 @@ func (s *Store) listSettlements(ctx context.Context, scope caseScope) (byCase[Se
 				return err
 			}
 			record.Settlement = settlement
+			record.Refunds = []ClientRefund{}
 			records = append(records, record)
 			snapshots = append(snapshots, snapshot)
 			return nil

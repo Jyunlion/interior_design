@@ -76,19 +76,30 @@ type YearEndPeriod struct {
 	UninvoicedAmount int64  `json:"uninvoicedAmount"`
 }
 
+type YearEndRefund struct {
+	RefundID   int64         `json:"refundId"`
+	CaseID     int64         `json:"caseId"`
+	CaseName   string        `json:"caseName"`
+	RefundedOn string        `json:"refundedOn"`
+	Method     PaymentMethod `json:"method"`
+	Amount     int64         `json:"amount"`
+}
+
 type YearEndCheck struct {
-	Year                 string                      `json:"year"`
-	From                 string                      `json:"from"`
-	To                   string                      `json:"to"`
-	AsOf                 string                      `json:"asOf"`
-	IssuesInvoices       bool                        `json:"issuesInvoices"`
-	HasTaxID             bool                        `json:"hasTaxId"`
-	Uninvoiced           YearEndList[YearEndPayment] `json:"uninvoiced"`
-	UnpaidRequests       YearEndList[YearEndRequest] `json:"unpaidRequests"`
-	MissingReceipts      YearEndList[YearEndExpense] `json:"missingReceipts"`
-	MissingInputInvoices YearEndList[YearEndExpense] `json:"missingInputInvoices"`
-	UnlistedPayees       YearEndList[YearEndPayee]   `json:"unlistedPayees"`
-	Periods              []YearEndPeriod             `json:"periods"`
+	Year                 string                       `json:"year"`
+	From                 string                       `json:"from"`
+	To                   string                       `json:"to"`
+	AsOf                 string                       `json:"asOf"`
+	IssuesInvoices       bool                         `json:"issuesInvoices"`
+	HasTaxID             bool                         `json:"hasTaxId"`
+	Uninvoiced           YearEndList[YearEndPayment]  `json:"uninvoiced"`
+	UnpaidRequests       YearEndList[YearEndRequest]  `json:"unpaidRequests"`
+	MissingReceipts      YearEndList[YearEndExpense]  `json:"missingReceipts"`
+	MissingInputInvoices YearEndList[YearEndExpense]  `json:"missingInputInvoices"`
+	UnlistedPayees       YearEndList[YearEndPayee]    `json:"unlistedPayees"`
+	Periods              []YearEndPeriod              `json:"periods"`
+	OpenOverpayments     YearEndList[OpenOverpayment] `json:"openOverpayments"`
+	Refunds              YearEndList[YearEndRefund]   `json:"refunds"`
 }
 
 type yearEndExpenseRow struct {
@@ -121,6 +132,8 @@ func (s *Store) YearEndCheck(ctx context.Context, year string) (YearEndCheck, er
 		MissingInputInvoices: newYearEndList[YearEndExpense](),
 		UnlistedPayees:       newYearEndList[YearEndPayee](),
 		Periods:              yearEndPeriods(start, now),
+		OpenOverpayments:     newYearEndList[OpenOverpayment](),
+		Refunds:              newYearEndList[YearEndRefund](),
 	}
 	studio, err := s.GetStudio(ctx)
 	if err != nil {
@@ -144,6 +157,9 @@ func (s *Store) YearEndCheck(ctx context.Context, year string) (YearEndCheck, er
 		return YearEndCheck{}, err
 	}
 	check.addReceivables(receivables, end)
+	if err := s.addYearEndRefunds(ctx, &check, start, end); err != nil {
+		return YearEndCheck{}, err
+	}
 	for i := range check.Periods {
 		check.Periods[i].EstimatedTax = check.Periods[i].SalesTax - check.Periods[i].InputTax
 	}
@@ -301,4 +317,22 @@ func (c *YearEndCheck) addReceivables(receivables []Receivable, end time.Time) {
 			Amount:      r.Amount,
 		}, r.Amount)
 	}
+}
+
+func (s *Store) addYearEndRefunds(ctx context.Context, check *YearEndCheck, start, end time.Time) error {
+	moves, err := s.refundMoves(ctx, start.Format(time.DateOnly), end.Format(time.DateOnly))
+	if err != nil {
+		return err
+	}
+	for _, m := range moves {
+		check.Refunds.add(YearEndRefund{RefundID: m.id, CaseID: m.caseID, CaseName: m.caseName, RefundedOn: m.refundedOn, Method: m.method, Amount: m.amount}, m.amount)
+	}
+	open, err := s.openOverpayments(ctx, false)
+	if err != nil {
+		return err
+	}
+	for _, o := range open {
+		check.OpenOverpayments.add(o, o.Amount)
+	}
+	return nil
 }

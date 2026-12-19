@@ -50,6 +50,7 @@ type Collection struct {
 	PaidAt      time.Time     `json:"paidAt"`
 	Kind        MilestoneKind `json:"kind"`
 	Method      PaymentMethod `json:"method"`
+	RefundID    int64         `json:"refundId,omitempty"`
 }
 
 type AdvanceDue struct {
@@ -319,7 +320,20 @@ func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Coll
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate collections: %w", err)
 	}
+	refunds, err := s.refundMoves(ctx, from.Format(time.DateOnly), to.Format(time.DateOnly))
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range refunds {
+		result = append(result, refundCollection(m))
+	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].PaidAt.After(result[j].PaidAt) })
 	return result, nil
+}
+
+func refundCollection(m refundMove) Collection {
+	refundedOn, _ := time.ParseInLocation(time.DateOnly, m.refundedOn, domain.Taipei)
+	return Collection{CaseID: m.caseID, CaseName: m.caseName, Name: ClientRefundItem, PaidAmount: -m.amount, PaidAt: refundedOn, Method: m.method, RefundID: m.id}
 }
 
 func (s *Store) collectedBetween(ctx context.Context, from, to time.Time) (int64, error) {
@@ -330,7 +344,8 @@ func (s *Store) collectedBetween(ctx context.Context, from, to time.Time) (int64
 	if err != nil {
 		return 0, fmt.Errorf("sum collections: %w", err)
 	}
-	return total, nil
+	refunded, err := s.refundedBetween(ctx, from.Format(time.DateOnly), to.Format(time.DateOnly))
+	return total - refunded, err
 }
 
 func (s *Store) spentBetween(ctx context.Context, from, to time.Time) (int64, error) {

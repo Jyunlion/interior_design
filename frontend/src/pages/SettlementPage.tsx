@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 import { api, errorMessage, signatureUrl } from '../api/client.ts'
 import type { Case, SettlementOverview } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import ClientRefunds from '../components/ClientRefunds.tsx'
 import ClientWaitReminder from '../components/ClientWaitReminder.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -70,6 +71,15 @@ function SettlementPage() {
 
   useEffect(load, [load])
 
+  const reloadSettlement = useCallback(
+    () =>
+      api
+        .getSettlement(caseId)
+        .then(setOverview)
+        .catch((failure) => setError(errorMessage(failure))),
+    [caseId],
+  )
+
   async function issue() {
     setBusy(true)
     try {
@@ -123,8 +133,9 @@ function SettlementPage() {
               onRemind={() => void recordReminder(latest.id)}
             />
           )}
-          <SettlementStatement settlement={overview.current} />
-          <p className="hint">只列報價、已簽認的變更單與收款紀錄，不含成本與毛利。確認後內容會鎖定，之後有變動要再產生新版。</p>
+          <SettlementStatement settlement={overview.current} refunds={overview.refunds} />
+          {caseData && <ClientRefunds caseData={caseData} overview={overview} shareToken={latest?.shareToken ?? ''} onChanged={reloadSettlement} />}
+          <p className="hint">只列報價、已簽認的變更單與收款紀錄，不含成本與毛利。確認後內容會鎖定，之後有變動要再產生新版；退款記在結算單之後，不用重新確認。</p>
         </>
       )}
       {overview?.ready && state !== 'waiting' && state !== 'confirmed' && (

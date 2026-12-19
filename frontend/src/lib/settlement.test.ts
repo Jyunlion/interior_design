@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Settlement, SettlementRecord } from '../api/types.ts'
-import { issueLabel, settlementMessage, settlementState } from './settlement.ts'
+import { issueLabel, refundedTotal, refundMessage, settlementMessage, settlementState } from './settlement.ts'
 
 const settlement: Settlement = {
   quote: { version: 1, subtotal: 520000, discount: 20000, total: 500000 },
@@ -57,5 +57,22 @@ describe('settlement state', () => {
     expect(message).toContain('保留款 NT$ 25,000')
     expect(message).not.toContain('代墊款')
     expect(settlementMessage({ name: '信義區住宅', clientName: '' }, { ...settlement, advanceBalance: 6000 })).toContain('另有代墊款 NT$ 6,000 待收')
+  })
+})
+
+describe('refund message', () => {
+  it('tells the client the amount, date, method and what is left', () => {
+    const partial = refundMessage({ name: '信義區住宅', clientName: '王先生' }, { refundedOn: '2026-12-19', amount: 4000, method: 'transfer' }, 6000, true)
+    expect(partial).toContain('「信義區住宅」多收的工程款 NT$ 4,000 已於 12/19 以轉帳退還給您')
+    expect(partial).toContain('其餘 NT$ 6,000 會再退還給您。')
+    expect(partial).toMatch(/退款紀錄可在結算單查看：$/)
+    const full = refundMessage({ name: '信義區住宅', clientName: '' }, { refundedOn: '2026-01-05', amount: 10000, method: 'other' }, 0, false)
+    expect(full).toContain('已於 1/5 退還給您')
+    expect(full).toMatch(/多收的款項已全部退還。$/)
+  })
+
+  it('adds refund amounts', () => {
+    expect(refundedTotal([{ amount: 4000 }, { amount: 6000 }])).toBe(10000)
+    expect(refundedTotal([])).toBe(0)
   })
 })
