@@ -228,17 +228,9 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	stamp := a.shareCache.stamp()
-	if a.serveCrewStatement(w, r, token, stamp) {
-		return
-	}
-	if a.serveCrewSchedule(w, r, token, stamp) {
-		return
-	}
-	if a.serveClientIntake(w, r, token) {
-		return
-	}
-	link, ok := a.resolve(w, r)
-	if !ok {
+	link, err := a.store.ResolveShareLink(r.Context(), token)
+	if err != nil {
+		a.serveOtherShare(w, r, token, stamp)
 		return
 	}
 	var openRecordedAt time.Time
@@ -258,6 +250,13 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 	body = append(body, '\n')
 	a.shareCache.store(link.Token, body, stamp, openRecordedAt)
 	writeShareBody(w, body)
+}
+
+func (a *api) serveOtherShare(w http.ResponseWriter, r *http.Request, token string, stamp shareViewStamp) {
+	if a.serveCrewStatement(w, r, token, stamp) || a.serveCrewSchedule(w, r, token, stamp) || a.serveClientIntake(w, r, token) {
+		return
+	}
+	a.resolve(w, r)
 }
 
 func (a *api) recordShareOpen(ctx context.Context, token string) bool {
@@ -281,7 +280,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	if err != nil {
 		return shareView{}, err
 	}
-	ctx = store.WithLoadedCase(ctx, c)
+	ctx = store.WithCaseReads(store.WithLoadedCase(ctx, c), c.ID)
 	view := shareView{Kind: link.Kind, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn}}
 	studio, err := a.store.GetStudio(ctx)
 	if err != nil {
@@ -464,35 +463,11 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	summary, err := a.store.CaseSummary(ctx, caseID)
+	summary, err := a.store.ClientCaseSummary(ctx, caseID)
 	if err != nil {
 		return shareProgress{}, err
 	}
-	summary.ExpenseTotal = 0
-	summary.OverdueTodos = 0
-	summary.OpenRepairs = 0
-	summary.QuoteOpened = false
-	summary.ChangeOpened = false
-	summary.ChangeReplyOverdue = 0
-	summary.DesignFeeTotal = 0
-	summary.DesignPaidTotal = 0
-	summary.ClientTodos = 0
-	summary.OverdueClientTodos = 0
-	summary.ClientRemindsDue = 0
-	summary.OpenClientRequests = 0
-	summary.OpenCrewRequests = 0
-	summary.PendingCrewClaims = 0
-	summary.OverdueCrewReports = 0
-	summary.AppointmentRequests = 0
-	summary.BillingReady = 0
-	summary.DepositsOutstanding = 0
-	summary.OverdueDeposits = 0
-	summary.DepositsMissingRefundDate = 0
-	summary.PaymentOverdueDays = 0
-	summary.PaymentOverdueCount = 0
-	summary.OverdueTransferReported = 0
-	summary.PendingTransferReports = 0
-	summary.ClientItemsDue = 0
+	summary = clientProgressSummary(summary)
 	schedule, upcoming, stage, err := a.caseSchedule(ctx, c)
 	if err != nil {
 		return shareProgress{}, err
@@ -549,6 +524,35 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter}, nil
+}
+
+func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
+	summary.ExpenseTotal = 0
+	summary.OverdueTodos = 0
+	summary.OpenRepairs = 0
+	summary.QuoteOpened = false
+	summary.ChangeOpened = false
+	summary.ChangeReplyOverdue = 0
+	summary.DesignFeeTotal = 0
+	summary.DesignPaidTotal = 0
+	summary.ClientTodos = 0
+	summary.OverdueClientTodos = 0
+	summary.ClientRemindsDue = 0
+	summary.OpenClientRequests = 0
+	summary.OpenCrewRequests = 0
+	summary.PendingCrewClaims = 0
+	summary.OverdueCrewReports = 0
+	summary.AppointmentRequests = 0
+	summary.BillingReady = 0
+	summary.DepositsOutstanding = 0
+	summary.OverdueDeposits = 0
+	summary.DepositsMissingRefundDate = 0
+	summary.PaymentOverdueDays = 0
+	summary.PaymentOverdueCount = 0
+	summary.OverdueTransferReported = 0
+	summary.PendingTransferReports = 0
+	summary.ClientItemsDue = 0
+	return summary
 }
 
 func (a *api) caseCareGuides(ctx context.Context, c store.Case, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) ([]store.CareGuide, error) {
