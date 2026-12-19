@@ -10,6 +10,7 @@ import (
 )
 
 func TestClientRequestBecomesChangeOrderDraft(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -136,6 +137,7 @@ func TestClientRequestBecomesChangeOrderDraft(t *testing.T) {
 }
 
 func TestDeclinedClientRequestCanBeReopened(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

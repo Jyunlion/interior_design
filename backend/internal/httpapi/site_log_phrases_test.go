@@ -9,6 +9,7 @@ import (
 )
 
 func TestSiteLogPhrasesDefaultsAddAndDelete(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/site-log-phrases", nil, http.StatusUnauthorized, nil)
 	tc.login()

@@ -10,6 +10,7 @@ import (
 )
 
 func TestExpensePaidOnFollowsPaidState(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 12, 31, 16, 30, 0, 0, time.UTC)
 	tc.login()
@@ -85,6 +86,7 @@ func TestExpensePaidOnFollowsPaidState(t *testing.T) {
 }
 
 func TestMonthlyReportCountsExpensesByPaidOn(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
 	tc.login()

@@ -44,6 +44,7 @@ func (tc *testClient) documentRequest(caseID int64, fields map[string]string, co
 }
 
 func TestCaseDocumentsKeepVersionsAndShareLatest(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

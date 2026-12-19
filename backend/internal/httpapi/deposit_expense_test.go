@@ -9,6 +9,7 @@ import (
 )
 
 func TestDepositDeductionBecomesOneLinkedExpense(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")

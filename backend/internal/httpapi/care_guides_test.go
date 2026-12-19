@@ -18,6 +18,7 @@ func careGuideTrades(guides []store.CareGuide) string {
 }
 
 func TestDesignerEditsAndResetsCareGuides(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.anonymous().do(http.MethodGet, "/api/care-guides", nil, http.StatusUnauthorized, nil)
@@ -67,6 +68,7 @@ func TestDesignerEditsAndResetsCareGuides(t *testing.T) {
 }
 
 func TestProgressLinkShowsCareGuidesForCaseTradesAfterAcceptance(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

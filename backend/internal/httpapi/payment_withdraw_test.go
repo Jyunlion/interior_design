@@ -11,6 +11,7 @@ import (
 )
 
 func TestRequestPaymentTwiceRequestsOnlyThatMilestone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home store.CaseWithSummary
@@ -32,6 +33,7 @@ func TestRequestPaymentTwiceRequestsOnlyThatMilestone(t *testing.T) {
 }
 
 func TestWithdrawPaymentRequest(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home store.CaseWithSummary
@@ -82,6 +84,7 @@ func TestWithdrawPaymentRequest(t *testing.T) {
 }
 
 func TestRevokedLinkIsNotShownAsWithdrawn(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home store.CaseWithSummary
@@ -99,6 +102,7 @@ func TestRevokedLinkIsNotShownAsWithdrawn(t *testing.T) {
 }
 
 func TestWithdrawAdvanceRequestKeepsItemsBilled(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.discountedCase()

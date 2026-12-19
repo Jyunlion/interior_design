@@ -10,6 +10,7 @@ import (
 )
 
 func TestCrewContactAliasesAreUniqueAcrossNamesAndAliases(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var ming store.CrewContact
@@ -56,6 +57,7 @@ func TestCrewContactAliasesAreUniqueAcrossNamesAndAliases(t *testing.T) {
 }
 
 func TestCrewContactAliasesCountPaymentsAndStatement(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	lin := tc.newCase("林宅")
@@ -109,6 +111,7 @@ func TestCrewContactAliasesCountPaymentsAndStatement(t *testing.T) {
 }
 
 func TestCrewImportOffersUnmatchedPayees(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	lin := tc.newCase("林宅")

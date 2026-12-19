@@ -11,6 +11,7 @@ import (
 )
 
 func TestReceiptLinkForMilestonePaidWithoutRequest(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home store.CaseWithSummary
@@ -50,6 +51,7 @@ func TestReceiptLinkForMilestonePaidWithoutRequest(t *testing.T) {
 }
 
 func TestMarkPaidRecordsWhenPaymentWasEntered(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home store.CaseWithSummary

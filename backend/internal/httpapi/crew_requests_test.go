@@ -12,6 +12,7 @@ import (
 )
 
 func TestCrewRequestsMaterialAndDesignerHandlesIt(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()
@@ -153,6 +154,7 @@ func TestCrewRequestsMaterialAndDesignerHandlesIt(t *testing.T) {
 }
 
 func TestCrewRequestPhotoUploadsAreLimited(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()

@@ -30,6 +30,7 @@ func fetchStatic(t *testing.T, handler http.Handler, path, acceptEncoding string
 }
 
 func TestSPAHandlerPreloadsSharePageChunksOnShareLinks(t *testing.T) {
+	t.Parallel()
 	dir := writeStaticFixture(t, map[string]string{
 		"index.html":          shareFixtureIndex,
 		".vite/manifest.json": shareFixtureManifest,
@@ -69,6 +70,7 @@ func TestSPAHandlerPreloadsSharePageChunksOnShareLinks(t *testing.T) {
 }
 
 func TestSPAHandlerShareIndexFollowsNewBuild(t *testing.T) {
+	t.Parallel()
 	dir := writeStaticFixture(t, map[string]string{
 		"index.html":          shareFixtureIndex,
 		".vite/manifest.json": shareFixtureManifest,
@@ -98,6 +100,7 @@ func TestSPAHandlerShareIndexFollowsNewBuild(t *testing.T) {
 }
 
 func TestSPAHandlerServesPlainShareIndexWithoutManifest(t *testing.T) {
+	t.Parallel()
 	for name, manifest := range map[string]string{"missing": "", "broken": "{not json", "no share page": `{"index.html": {"file": "assets/index-a1.js", "isEntry": true}}`} {
 		files := map[string]string{"index.html": shareFixtureIndex}
 		if manifest != "" {
@@ -120,6 +123,7 @@ func gunzipOrPlain(t *testing.T, recorder *httptest.ResponseRecorder) string {
 }
 
 func TestSharePageSourceExistsInFrontend(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat(filepath.Join("..", "..", "..", "frontend", filepath.FromSlash(sharePageSource))); err != nil {
 		t.Fatalf("share page source moved, update sharePageSource: %v", err)
 	}

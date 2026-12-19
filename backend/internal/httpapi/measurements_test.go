@@ -11,6 +11,7 @@ import (
 )
 
 func TestMeasurementsReplaceAndValidate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("丈量")
@@ -71,6 +72,7 @@ func TestMeasurementsReplaceAndValidate(t *testing.T) {
 }
 
 func TestMeasurementsInCaseExportButNotShareLinksOrQuoteCopies(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	source := tc.caseWithArea("舊案", 30)

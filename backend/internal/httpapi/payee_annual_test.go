@@ -30,6 +30,7 @@ func (tc *testClient) payeeAnnualFixture() (int64, int64) {
 }
 
 func TestPayeeAnnualGroupsPaidExpensesByCrewAndPayee(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
 	tc.anonymous().do(http.MethodGet, "/api/reports/payees?year=2026", nil, http.StatusUnauthorized, nil)
@@ -92,6 +93,7 @@ func TestPayeeAnnualGroupsPaidExpensesByCrewAndPayee(t *testing.T) {
 }
 
 func TestPayeeAnnualTotalEqualsAnnualSummarySpent(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
 	tc.login()
@@ -109,6 +111,7 @@ func TestPayeeAnnualTotalEqualsAnnualSummarySpent(t *testing.T) {
 }
 
 func TestPayeeAnnualWithNoPaidExpenses(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
 	tc.login()
@@ -124,6 +127,7 @@ func TestPayeeAnnualWithNoPaidExpenses(t *testing.T) {
 }
 
 func TestPayeeAnnualQueryCountStaysWithinBudget(t *testing.T) {
+	t.Parallel()
 	const budget = 5
 	tc, counter := newQueryCountingTestClient(t)
 	*tc.clock = time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)

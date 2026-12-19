@@ -25,6 +25,7 @@ func (tc *testClient) dispatchPunch(caseID int64, trade string) store.PunchDispa
 }
 
 func TestPunchDispatchReusesTheLatestCrewLinkOfThatTrade(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -51,6 +52,7 @@ func TestPunchDispatchReusesTheLatestCrewLinkOfThatTrade(t *testing.T) {
 }
 
 func TestCrewReportsPunchFixAndDesignerConfirms(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -130,6 +132,7 @@ func TestCrewReportsPunchFixAndDesignerConfirms(t *testing.T) {
 }
 
 func TestDesignerSendsPunchFixBack(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -158,6 +161,7 @@ func TestDesignerSendsPunchFixBack(t *testing.T) {
 }
 
 func TestPunchFixWritesAreRateLimitedPerLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")

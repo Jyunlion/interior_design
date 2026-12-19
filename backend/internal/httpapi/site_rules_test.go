@@ -10,6 +10,7 @@ import (
 )
 
 func TestSiteRulesReachCrewLinkButNotClientLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

@@ -10,6 +10,7 @@ import (
 )
 
 func TestNextTradeIsEarliestUnfinishedStartAfterTheDoneTradeEnds(t *testing.T) {
+	t.Parallel()
 	doneAt := time.Date(2026, 12, 9, 17, 30, 0, 0, time.UTC)
 	plumbing := neighborAssignment(1, "水電", "2026-12-08", "2026-12-10")
 	plumbing.DoneAt = &doneAt
@@ -32,6 +33,7 @@ func TestNextTradeIsEarliestUnfinishedStartAfterTheDoneTradeEnds(t *testing.T) {
 }
 
 func TestNextTradeNeedsADoneReportAndALaterTrade(t *testing.T) {
+	t.Parallel()
 	doneAt := time.Date(2026, 12, 10, 3, 0, 0, 0, time.UTC)
 	plumbing := neighborAssignment(1, "水電", "2026-12-08", "2026-12-10")
 	carpentry := neighborAssignment(2, "木作", "2026-12-12", "2026-12-14")
@@ -49,6 +51,7 @@ func TestNextTradeNeedsADoneReportAndALaterTrade(t *testing.T) {
 }
 
 func TestDoneCrewOffersNextTradeOnScheduleAndActivity(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

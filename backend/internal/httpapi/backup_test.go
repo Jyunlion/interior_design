@@ -10,6 +10,7 @@ import (
 )
 
 func TestBackupReminderFollowsExportsAndChanges(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/backup-status", nil, http.StatusUnauthorized, nil)
 	tc.login()

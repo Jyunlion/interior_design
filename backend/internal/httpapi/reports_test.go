@@ -18,6 +18,7 @@ func (tc *testClient) monthlyReport(month string) store.MonthlyReport {
 }
 
 func TestMonthlyReportUsesTaipeiMonthBoundaries(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 11, 20, 2, 0, 0, 0, time.UTC)
 	tc.login()
@@ -102,6 +103,7 @@ func TestMonthlyReportUsesTaipeiMonthBoundaries(t *testing.T) {
 }
 
 func TestMonthlyReportCurrentMonthFollowsTaipei(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 12, 31, 16, 30, 0, 0, time.UTC)
 	tc.login()
@@ -111,6 +113,7 @@ func TestMonthlyReportCurrentMonthFollowsTaipei(t *testing.T) {
 }
 
 func TestMonthlyReportRejectsBadMonths(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	for _, month := range []string{"2026-13", "12-2026", "2027-01"} {

@@ -8,6 +8,7 @@ import (
 )
 
 func TestSecurityHeadersOnEveryResponse(t *testing.T) {
+	t.Parallel()
 	handler := NewRouter(Config{StaticDir: t.TempDir()})
 	for _, path := range []string{"/api/health", "/cases/1", "/api/missing"} {
 		recorder := httptest.NewRecorder()
@@ -26,6 +27,7 @@ func TestSecurityHeadersOnEveryResponse(t *testing.T) {
 }
 
 func TestHSTSBehindHTTPSProxy(t *testing.T) {
+	t.Parallel()
 	handler := NewRouter(Config{})
 	request := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 	request.Header.Set("X-Forwarded-Proto", "https")

@@ -30,6 +30,7 @@ func claimByID(t *testing.T, claims []shareCrewClaim, id int64) shareCrewClaim {
 }
 
 func TestCrewResubmitsReturnedClaim(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()
@@ -96,6 +97,7 @@ func TestCrewResubmitsReturnedClaim(t *testing.T) {
 }
 
 func TestCrewResubmitRespectsPendingLimit(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()

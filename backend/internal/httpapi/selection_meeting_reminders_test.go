@@ -43,6 +43,7 @@ func assertNoReminderData(t *testing.T, label, body string) {
 }
 
 func TestMeetingReminderIsCountedForDesignerOnly(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.anonymous().do(http.MethodPost, "/api/meetings/1/reminded", nil, http.StatusUnauthorized, nil)
@@ -87,6 +88,7 @@ func TestMeetingReminderIsCountedForDesignerOnly(t *testing.T) {
 }
 
 func TestSelectionsReminderWaitsFromLinkAndClearsWhenDone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.anonymous().do(http.MethodPost, "/api/cases/1/selections-reminded", nil, http.StatusUnauthorized, nil)

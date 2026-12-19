@@ -15,6 +15,7 @@ func unfoldICS(body string) string {
 }
 
 func TestCrewVisitCalendarIsScopedToTheCrewLinkWithoutLeaks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	visitor := tc.anonymous()
@@ -68,6 +69,7 @@ func TestCrewVisitCalendarIsScopedToTheCrewLinkWithoutLeaks(t *testing.T) {
 }
 
 func TestAppointmentCalendarBelongsToTheProgressLinkCase(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	visitor := tc.anonymous()
@@ -122,6 +124,7 @@ func TestAppointmentCalendarBelongsToTheProgressLinkCase(t *testing.T) {
 }
 
 func TestShareCalendarDownloadsAreRateLimitedPerIP(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	token := tc.crewLink(tc.newCase("王宅"), "水電")

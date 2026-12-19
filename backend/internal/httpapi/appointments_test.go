@@ -12,6 +12,7 @@ import (
 )
 
 func TestCaseAppointmentsCRUDAndValidation(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/appointments?from=2026-12-01&to=2026-12-31", nil, http.StatusUnauthorized, nil)
 	tc.login()
@@ -74,6 +75,7 @@ func TestCaseAppointmentsCRUDAndValidation(t *testing.T) {
 }
 
 func TestProgressShowsUpcomingAppointmentsWithoutLeaks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 13, 17, 0, 0, 0, time.UTC)
@@ -118,6 +120,7 @@ func TestProgressShowsUpcomingAppointmentsWithoutLeaks(t *testing.T) {
 }
 
 func TestCalendarFeedListsClientAppointments(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 13, 2, 0, 0, 0, time.UTC)
@@ -145,6 +148,7 @@ func TestCalendarFeedListsClientAppointments(t *testing.T) {
 }
 
 func TestClientRepliesToAppointmentAndDesignerResolves(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 13, 17, 0, 0, 0, time.UTC)

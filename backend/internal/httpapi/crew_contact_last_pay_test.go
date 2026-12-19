@@ -9,6 +9,7 @@ import (
 )
 
 func TestCrewContactDetailListsLastAgreedPayPerTrade(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	home := tc.newCase("王宅")
@@ -50,6 +51,7 @@ func TestCrewContactDetailListsLastAgreedPayPerTrade(t *testing.T) {
 }
 
 func TestCrewContactDetailQueryCountDoesNotGrowWithTrades(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -74,6 +76,7 @@ func TestCrewContactDetailQueryCountDoesNotGrowWithTrades(t *testing.T) {
 }
 
 func TestDayRemindersCarryAgreedPayForUnsettledMark(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")

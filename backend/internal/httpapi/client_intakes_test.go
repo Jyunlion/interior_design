@@ -29,6 +29,7 @@ func intakeAnswers(photoIDs ...int64) store.ClientIntakeInput {
 }
 
 func TestClientIntakeFlowFromLinkToCase(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("王小姐", "朋友介紹")
@@ -87,6 +88,7 @@ func TestClientIntakeFlowFromLinkToCase(t *testing.T) {
 }
 
 func TestClientIntakeCannotBecomeACaseBeforeItIsFilled(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("", "")
@@ -95,6 +97,7 @@ func TestClientIntakeCannotBecomeACaseBeforeItIsFilled(t *testing.T) {
 }
 
 func TestDisabledClientIntakeLinkStopsWorking(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("陳先生", "")
@@ -112,6 +115,7 @@ func TestDisabledClientIntakeLinkStopsWorking(t *testing.T) {
 }
 
 func TestClientIntakeValidatesAnswers(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("", "")
@@ -143,6 +147,7 @@ func TestClientIntakeValidatesAnswers(t *testing.T) {
 }
 
 func TestClientIntakePhotoUploadsAreCapped(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("", "")
@@ -175,6 +180,7 @@ func (tc *testClient) intake(id int64) store.ClientIntake {
 }
 
 func TestClientIntakeRecordsProspectOpensOncePerVisit(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("林小姐", "")
@@ -200,6 +206,7 @@ func TestClientIntakeRecordsProspectOpensOncePerVisit(t *testing.T) {
 }
 
 func TestCaseFromIntakeKeepsProspectPhotosInFirstSiteLog(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("王小姐", "")
@@ -225,6 +232,7 @@ func TestCaseFromIntakeKeepsProspectPhotosInFirstSiteLog(t *testing.T) {
 }
 
 func TestCaseFromIntakeWithoutPhotosHasNoSiteLog(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("", "")
@@ -239,6 +247,7 @@ func TestCaseFromIntakeWithoutPhotosHasNoSiteLog(t *testing.T) {
 }
 
 func TestSubmittedIntakeShowsInRecentActivity(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	intake := tc.newIntake("", "")
