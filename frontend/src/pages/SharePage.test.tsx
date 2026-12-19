@@ -674,12 +674,36 @@ describe('SharePage', () => {
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
     expect(screen.getByRole('link', { name: '用地圖導航到工地' })).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('台中市西區民生路 1 號')))
     expect(within(screen.getByRole('region', { name: '進場資訊' })).getByRole('link', { name: '把進場日期加入行事曆' })).toHaveAttribute('href', '/api/share/abc/calendar.ics')
-    expect(screen.getByLabelText('您的姓名')).toHaveValue('阿明')
+    expect(screen.queryByLabelText('您的姓名')).not.toBeInTheDocument()
+    expect(screen.getByText('署名').parentElement).toHaveTextContent('署名 阿明')
     expect(screen.getByRole('button', { name: '已經做完了？回報完工' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '可以進場，確認' }))
     expect(await screen.findByText(/阿明 已於 .* 確認可以進場/)).toBeInTheDocument()
-    expect(localStorage.length).toBe(0)
+    expect({ ...localStorage }).toEqual({ 'crewSignerName:abc': '阿明' })
     expect(fetchMock).toHaveBeenLastCalledWith('/api/share/abc/confirm', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('keeps one crew name across the labor report and the arrival confirmation', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const crew = { trade: '泥作', crewName: '阿明師傅', startsOn: '2026-12-14', endsOn: '2026-12-20', note: '', siteRules: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] }, labor: { dayRate: 3200, claimed: 0, days: [], ack: null } }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+    const reported: ShareView = { ...view, crew: { ...crew, labor: { ...crew.labor, days: [{ workOn: '2026-12-15', workers: 1, note: '' }] } } }
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(init?.method === 'POST' ? reported : view))))
+    renderShare()
+
+    const labor = await screen.findByRole('region', { name: '出工回報' })
+    expect(within(labor).getByText('昨天').tagName).toBe('BUTTON')
+    expect(within(labor).queryByText('12/13')).not.toBeInTheDocument()
+    expect(screen.queryAllByLabelText('您的姓名')).toHaveLength(0)
+    fireEvent.click(within(labor).getByRole('button', { name: '不是我，改名' }))
+    fireEvent.change(within(labor).getByLabelText('您的姓名'), { target: { value: '阿明' } })
+    fireEvent.click(within(labor).getByRole('button', { name: '回報今天出工 1 人' }))
+    expect(await within(labor).findByRole('button', { name: '今天 ✓1' })).toBeInTheDocument()
+    expect(screen.queryAllByLabelText('您的姓名')).toHaveLength(0)
+    const next = screen.getByRole('region', { name: '現在要做的事' })
+    expect(within(next).getByText('署名').parentElement).toHaveTextContent('署名 阿明')
+    expect(localStorage.getItem('crewSignerName:abc')).toBe('阿明')
   })
 
   it('tells the crew the schedule includes Sundays', async () => {

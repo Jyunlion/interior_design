@@ -1,9 +1,10 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 
 export type SignerMemory = { initial: string; remember: (name: string) => void }
 
 const keyPrefix = 'shareSignerName:'
 const lastClientKey = 'shareSignerLastClient'
+const crewKeyPrefix = 'crewSignerName:'
 const maxNameLength = 50
 
 export const noSignerMemory: SignerMemory = { initial: '', remember: () => undefined }
@@ -66,4 +67,42 @@ export function useSignerName(prefill?: string): [string, (name: string) => void
   const memory = useContext(SignerNameContext)
   const [name, setName] = useState(prefill ?? memory.initial)
   return [name, setName, memory.remember]
+}
+
+function loadCrewSignerName(token: string): string {
+  return readItem(crewKeyPrefix + token)
+}
+
+export function useCrewSignerMemory(token: string, fallback: string): SignerMemory {
+  const [initial, setInitial] = useState(() => loadCrewSignerName(token) || fallback)
+  return useMemo(
+    () => ({
+      initial,
+      remember: (name: string) => {
+        const trimmed = cleanName(name)
+        if (trimmed) {
+          writeItem(crewKeyPrefix + token, trimmed)
+          setInitial(trimmed)
+        }
+      },
+    }),
+    [initial, token],
+  )
+}
+
+export type SignerField = { name: string; editing: boolean; edit: () => void; setName: (name: string) => void; remember: (name: string) => void }
+
+export function useSignerField(): SignerField {
+  const memory = useContext(SignerNameContext)
+  const [draft, setDraft] = useState<string | null>(memory.initial ? null : '')
+  return {
+    name: draft ?? memory.initial,
+    editing: draft !== null,
+    edit: () => setDraft(memory.initial),
+    setName: setDraft,
+    remember: (name) => {
+      memory.remember(name)
+      setDraft(null)
+    },
+  }
 }

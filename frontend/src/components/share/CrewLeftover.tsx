@@ -3,6 +3,7 @@ import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import { useSignerName } from '../../lib/signerName.ts'
 
 const maxPhotos = 10
 
@@ -13,7 +14,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
   const [finished, setFinished] = useState<ReadonlySet<string>>(new Set())
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [note, setNote] = useState('')
-  const [name, setName] = useState(crew.doneBy || crew.crewName)
+  const [name, setName, rememberName] = useSignerName()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
@@ -61,6 +62,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
       setPhotoIds([])
       setNote('')
       setError('')
+      rememberName(name)
       onUpdated(view)
     } catch (failure) {
       setError(errorMessage(failure))

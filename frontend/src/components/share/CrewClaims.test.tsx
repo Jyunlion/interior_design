@@ -1,7 +1,9 @@
+import type { ReactElement } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareCrewClaim, ShareView } from '../../api/types.ts'
 import CrewClaims, { ReturnedClaimsNotice } from './CrewClaims.tsx'
+import CrewSignerProvider from './CrewSignerProvider.tsx'
 
 const crew: ShareCrew = {
   trade: '水電',
@@ -41,6 +43,21 @@ function json(body: unknown, status = 200) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
 }
 
+type CrewElement = ReactElement<{ token: string; crew: ShareCrew }>
+
+function withSigner(ui: CrewElement) {
+  return (
+    <CrewSignerProvider token={ui.props.token} crew={ui.props.crew}>
+      {ui}
+    </CrewSignerProvider>
+  )
+}
+
+function renderWithSigner(ui: CrewElement) {
+  const result = render(withSigner(ui))
+  return { ...result, rerender: (next: CrewElement) => result.rerender(withSigner(next)) }
+}
+
 describe('CrewClaims', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -51,7 +68,7 @@ describe('CrewClaims', () => {
       { ...claim, id: 3, amount: 5000, status: 'paid' },
       { ...claim, id: 4, amount: 1200, status: 'recorded' },
     ]
-    render(<CrewClaims token="abc" crew={{ ...crew, claims }} onUpdated={() => {}} />)
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, claims }} onUpdated={() => {}} />)
     const meta = screen.getByText('1 筆被退回，請看原因・1 筆待核對・已記帳 1 筆・已付款 1 筆')
     expect(meta).toHaveClass('share-fold__meta--danger')
     expect(screen.getByRole('group')).toHaveAttribute('open')
@@ -75,7 +92,7 @@ describe('CrewClaims', () => {
       }),
     )
     const onUpdated = vi.fn()
-    render(<CrewClaims token="abc" crew={crew} onUpdated={onUpdated} />)
+    renderWithSigner(<CrewClaims token="abc" crew={crew} onUpdated={onUpdated} />)
 
     fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
     fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '12.5' } })
@@ -108,7 +125,7 @@ describe('CrewClaims', () => {
       }),
     )
     const onUpdated = vi.fn()
-    const { rerender } = render(<CrewClaims token="abc" crew={{ ...crew, claims: [returned] }} onUpdated={onUpdated} />)
+    const { rerender } = renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, claims: [returned] }} onUpdated={onUpdated} />)
 
     fireEvent.click(screen.getByRole('button', { name: '修改後重送' }))
     const form = screen.getByRole('form', { name: '修改後重送請款' })
@@ -130,7 +147,7 @@ describe('CrewClaims', () => {
 
   it('keeps the fold closed and the header calm when nothing was returned', () => {
     const claims: ShareCrewClaim[] = [{ ...claim, status: 'paid' }, { ...claim, id: 2, status: 'returned', returnReason: '舊的', resubmitted: true }]
-    render(<CrewClaims token="abc" crew={{ ...crew, claims }} onUpdated={() => {}} />)
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, claims }} onUpdated={() => {}} />)
     const meta = screen.getByText('已付款 1 筆')
     expect(meta).not.toHaveClass('share-fold__meta--danger')
     expect(screen.getByRole('group')).not.toHaveAttribute('open')
@@ -156,7 +173,7 @@ describe('CrewClaims', () => {
   })
 
   it('links to the crew statement when the designer has shared one', () => {
-    const { rerender } = render(<CrewClaims token="abc" crew={crew} onUpdated={() => {}} />)
+    const { rerender } = renderWithSigner(<CrewClaims token="abc" crew={crew} onUpdated={() => {}} />)
     expect(screen.queryByRole('link', { name: /對帳單/ })).toBeNull()
     rerender(<CrewClaims token="abc" crew={{ ...crew, statementLink: 'stmt' }} onUpdated={() => {}} />)
     expect(screen.getByRole('link', { name: '看我的對帳單（各案已付、未付合計）' })).toHaveAttribute('href', '/s/stmt')
@@ -165,7 +182,7 @@ describe('CrewClaims', () => {
 
 describe('CrewClaims agreed pay', () => {
   it('shows what is left of the agreed pay and warns without blocking a bigger claim', () => {
-    render(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 30000 }, claims: [] }} onUpdated={() => {}} />)
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 30000 }, claims: [] }} onUpdated={() => {}} />)
     expect(screen.getByText('議定 NT$ 65,000、已請 NT$ 30,000、還可請 NT$ 35,000')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
     fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '35000' } })
@@ -176,7 +193,7 @@ describe('CrewClaims agreed pay', () => {
   })
 
   it('shows no pay line when the designer set no agreed pay', () => {
-    render(<CrewClaims token="abc" crew={{ ...crew, pay: null, claims: [] }} onUpdated={() => {}} />)
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: null, claims: [] }} onUpdated={() => {}} />)
     expect(screen.queryByText(/議定/)).not.toBeInTheDocument()
   })
 })

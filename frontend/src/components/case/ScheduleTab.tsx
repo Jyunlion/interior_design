@@ -18,9 +18,9 @@ import {
   unlistedCrews,
 } from '../../lib/crews.ts'
 import { applyLastPay, designerPayAckLine, designerPayLine, hasAgreedPay, lastPayHint, type PayField, type PayTerms, payTermsChanged, payTermsOf, type SavedAgreedPay } from '../../lib/crewPay.ts'
-import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { formatMoney, formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
-import { maxDayRate } from '../../lib/crewLabor.ts'
+import { laborPayDue, maxDayRate } from '../../lib/crewLabor.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
@@ -497,6 +497,13 @@ type RowProps = {
 
 function expenseLink(assignment: CrewAssignment): string {
   const params = new URLSearchParams({ tab: 'expenses', payee: assignment.crewName || `${assignment.trade}師傅`, trade: assignment.trade })
+  if (assignment.dayRate) {
+    const labor = laborPayDue(assignment.dayRate, assignment.laborDays ?? [], assignment.claimedPay)
+    if (labor.due > 0) {
+      params.set('amount', String(labor.due))
+      params.set('note', `點工 ${labor.workerDays} 工 × 每工 ${formatMoney(assignment.dayRate)}${assignment.claimedPay > 0 ? `，已扣師傅請款 ${formatMoney(assignment.claimedPay)}` : ''}`)
+    }
+  }
   return `/cases/${assignment.caseId}?${params.toString()}`
 }
 

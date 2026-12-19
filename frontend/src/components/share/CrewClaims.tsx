@@ -11,6 +11,7 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { useSignerName } from '../../lib/signerName.ts'
 
 type ClaimRowProps = UpdateProps & { crew: ShareCrew; claim: ShareCrewClaim; resubmitting: boolean; onResubmit: (id: number | null) => void }
 
@@ -57,7 +58,7 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
   const [description, setDescription] = useState(from?.description ?? '')
   const [photoIds, setPhotoIds] = useState<number[]>(from?.photoIds.slice(0, maxClaimPhotos) ?? [])
   const [photosPending, setPhotosPending] = useState(0)
-  const [name, setName] = useState(crew.doneBy || crew.confirmedBy || crew.crewName)
+  const [name, setName, rememberName] = useSignerName()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
@@ -81,6 +82,7 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
     setBusy(true)
     try {
       onUpdated(await api.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: description.trim(), photoIds, resubmittedFrom: from?.id ?? null }))
+      rememberName(name)
       onClose()
     } catch (failure) {
       setError(errorMessage(failure))
