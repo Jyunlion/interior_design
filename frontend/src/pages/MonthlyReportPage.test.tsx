@@ -196,6 +196,20 @@ describe('MonthlyReportPage', () => {
     expect(screen.queryByRole('region', { name: '還沒開發票' })).toBeNull()
   })
 
+  it('shows client refunds as negative collections', async () => {
+    const withRefund: MonthlyReport = {
+      ...report,
+      refunded: 6000,
+      collections: [...report.collections, { milestoneId: 0, refundId: 3, caseId: 1, caseName: '王宅', clientName: '王先生', name: '退還溢收', paidOn: '2026-11-30', paidAmount: -6000, receiptNo: '', advance: false, invoiceNotNeeded: true }],
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withRefund), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    const collections = within(await screen.findByLabelText('收款明細'))
+    expect(collections.getByText('退給業主（收入減項）')).toBeInTheDocument()
+    expect(collections.getByText('-6,000')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('月報摘要')).getByText(/已扣業主退款/)).toBeInTheDocument()
+  })
+
   it('breaks out advances from the cash totals', async () => {
     const withAdvances: MonthlyReport = {
       ...report,

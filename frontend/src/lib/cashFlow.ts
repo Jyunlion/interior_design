@@ -54,6 +54,7 @@ const kindLabels: Record<CashFlowKind, string> = {
   payable: '還沒付',
   crew: '依報價成本推算',
   deposit: '押金預計退還',
+  client_refund: '溢收還沒退給業主',
 }
 
 const paymentDueDays = 7
@@ -96,6 +97,9 @@ export function itemNote(item: CashFlowItem): string {
 }
 
 export function itemLink(item: Pick<CashFlowItem, 'caseId' | 'kind'>): string {
+  if (item.kind === 'client_refund') {
+    return `/cases/${item.caseId}/settlement`
+  }
   const tabs: Partial<Record<CashFlowKind, string>> = { payable: 'expenses', crew: 'schedule', deposit: 'deposits' }
   const tab = tabs[item.kind] ?? 'payments'
   return `/cases/${item.caseId}?tab=${tab}`

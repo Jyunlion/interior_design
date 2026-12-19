@@ -27,12 +27,20 @@ type SettlementRecord struct {
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
+
+	Refunds       []ClientRefund `json:"refunds"`
+	RefundedTotal int64          `json:"refundedTotal"`
 }
 
 type SettlementOverview struct {
 	Ready   bool              `json:"ready"`
 	Current domain.Settlement `json:"current"`
 	Latest  *SettlementRecord `json:"latest"`
+
+	Refunds        []ClientRefund        `json:"refunds"`
+	DeletedRefunds []DeletedClientRefund `json:"deletedRefunds"`
+	RefundedTotal  int64                 `json:"refundedTotal"`
+	Refundable     int64                 `json:"refundable"`
 }
 
 var settlementColumns = `id, case_id, version, snapshot, issued_at, confirmed_at, confirmed_by, ` + signedExpr(SignSettlement, "settlements") +
@@ -218,6 +226,18 @@ func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOvervie
 		return SettlementOverview{}, err
 	}
 	overview := SettlementOverview{Ready: ready, Current: current}
+	refunds, err := s.listClientRefunds(ctx, oneCase(caseID))
+	if err != nil {
+		return SettlementOverview{}, err
+	}
+	overview.Refunds = refunds.of(caseID)
+	overview.RefundedTotal = sumRefunds(overview.Refunds)
+	if ready {
+		overview.Refundable = domain.RefundableAmount(current.Balance, overview.RefundedTotal)
+	}
+	if overview.DeletedRefunds, err = s.deletedClientRefunds(ctx, caseID); err != nil {
+		return SettlementOverview{}, err
+	}
 	var latestID int64
 	err = s.db.QueryRowContext(ctx, `SELECT id FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1`, caseID).Scan(&latestID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -259,6 +279,12 @@ func (s *Store) GetSettlement(ctx context.Context, id int64) (SettlementRecord, 
 	}
 	record.Changed = !same
 	record.ShareToken = activeShareToken(ctx, s.db, ShareSettlement, id)
+	refunds, err := s.listClientRefunds(ctx, oneCase(record.CaseID))
+	if err != nil {
+		return SettlementRecord{}, err
+	}
+	record.Refunds = refunds.of(record.CaseID)
+	record.RefundedTotal = sumRefunds(record.Refunds)
 	return record, nil
 }
 

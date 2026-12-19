@@ -31,6 +31,7 @@ type CaseRecords struct {
 	ClientFeedback []ClientFeedback   `json:"clientFeedback"`
 	HandoverItems  []HandoverItem     `json:"handoverItems"`
 	StopNotices    []CaseStopNotice   `json:"stopNotices"`
+	ClientRefunds  []ClientRefund     `json:"clientRefunds"`
 	MaterialOrders []MaterialOrder    `json:"materialOrders"`
 }
 
@@ -63,6 +64,7 @@ type caseRecordSets struct {
 	clientFeedback byCase[ClientFeedback]
 	handoverItems  byCase[HandoverItem]
 	stopNotices    byCase[CaseStopNotice]
+	clientRefunds  byCase[ClientRefund]
 	materialOrders byCase[MaterialOrder]
 }
 
@@ -133,6 +135,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.clientFeedback, err = s.listClientFeedback(ctx, scope); return err },
 		func() (err error) { sets.handoverItems, err = s.listHandoverItems(ctx, scope); return err },
 		func() (err error) { sets.stopNotices, err = s.listCaseStopNotices(ctx, scope); return err },
+		func() (err error) { sets.clientRefunds, err = s.listClientRefunds(ctx, scope); return err },
 		func() (err error) { sets.materialOrders, err = s.listMaterialOrders(ctx, scope); return err },
 	}
 	for _, load := range loaders {
@@ -173,6 +176,7 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		ClientFeedback: sets.clientFeedback.of(caseID),
 		HandoverItems:  sets.handoverItems.of(caseID),
 		StopNotices:    sets.stopNotices.of(caseID),
+		ClientRefunds:  sets.clientRefunds.of(caseID),
 		MaterialOrders: sets.materialOrders.of(caseID),
 	}
 }
