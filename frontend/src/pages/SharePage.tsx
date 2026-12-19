@@ -5,6 +5,7 @@ import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareVie
 import ErrorText from '../components/ErrorText.tsx'
 import AcceptanceView from '../components/share/AcceptanceView.tsx'
 import DocumentView from '../components/share/DocumentView.tsx'
+import DrawingApprovalView from '../components/share/DrawingApprovalView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
 import CrewView from '../components/share/CrewView.tsx'
 import CrewScheduleView from '../components/share/CrewScheduleView.tsx'
@@ -36,6 +37,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   settlement: '完工結算單',
   punch: '驗收缺失改善',
   peer: '案件資料（同業唯讀）',
+  drawing_approval: '圖面確認',
 }
 
 function printWithFoldsOpen() {
@@ -146,6 +148,7 @@ function SharePage() {
         )}
         {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}
         {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
+        {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}
         {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} onUpdated={setView} />}
         {view.kind === 'punch' && view.punch && <PunchView token={token} punch={view.punch} address={view.case.address} onUpdated={setView} />}
         {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}

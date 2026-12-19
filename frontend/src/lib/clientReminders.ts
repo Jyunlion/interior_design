@@ -88,3 +88,7 @@ export function settlementReminderMessage(caseData: MessageCase, dueNow: number,
   const due = dueNow > 0 ? `（本次尾款 ${formatMoney(dueNow)}）` : ''
   return `${clientGreeting(caseData)}，之前傳給您「${caseData.name}」的完工結算單${due}，不知道您看過了嗎？明細有任何疑問都歡迎跟我說；核對無誤的話麻煩在連結上簽名確認，謝謝！\n${link}`
 }
+
+export function drawingApprovalReminderMessage(caseData: MessageCase, label: string, link: string): string {
+  return `${clientGreeting(caseData)}，之前傳給您的「${label}」，不知道您看過了嗎？有想調整的地方都歡迎跟我說；確認沒問題的話麻煩在連結上簽名，之後施工就照這一版進行，謝謝！\n${link}`
+}

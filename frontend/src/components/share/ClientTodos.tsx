@@ -19,6 +19,7 @@ const actions: Record<ClientTodoKind, string> = {
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
   settlement: '確認結算單',
+  drawing: '簽名確認圖面',
   task: '設計師請您',
 }
 

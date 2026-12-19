@@ -423,6 +423,8 @@ export const api = {
   },
   deleteDocument: (id: number) => request<void>('DELETE', `/documents/${id}`),
   documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
+  requestDocumentApproval: (id: number) => request<{ token: string }>('POST', `/documents/${id}/approval`),
+  recordDocumentApprovalReminder: (id: number) => request<CaseDocument>('POST', `/documents/${id}/approval/reminded`),
   crewAssignmentLink: (id: number) => request<{ token: string; work: CrewWork }>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
@@ -593,7 +595,7 @@ export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
 }
 
-export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement'
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing'
 
 export function signatureUrl(kind: SignatureKind, id: number): string {
   return `/api/signatures/${kind}/${id}`
