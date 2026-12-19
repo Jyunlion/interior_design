@@ -30,12 +30,12 @@ var seedStatements = []string{
 	      LATERAL (SELECT CASE WHEN n % 4 = 0 THEN :day::date - (n % 60) ELSE :day::date - (n * 3 + 130) END AS start_on) d`,
 
 	`INSERT INTO quotes (case_id, version, status, created_at, sent_at, confirmed_at, confirmed_by, terms)
-	 SELECT c.id, v, CASE WHEN v = 3 THEN 'confirmed' ELSE 'sent' END,
+	 SELECT c.id, v, CASE WHEN v <= 3 THEN 'confirmed' ELSE 'sent' END,
 	        to_char(c.start_on::date - 40 + v * 3, 'YYYY-MM-DD') || 'T02:00:00Z',
 	        to_char(c.start_on::date - 40 + v * 3, 'YYYY-MM-DD') || 'T03:00:00Z',
-	        CASE WHEN v = 3 THEN to_char(c.start_on::date - 30, 'YYYY-MM-DD') || 'T04:00:00Z' END,
-	        CASE WHEN v = 3 THEN c.client_name ELSE '' END, '付款依工程進度'
-	 FROM cases c CROSS JOIN generate_series(1, 3) v`,
+	        CASE WHEN v <= 3 THEN to_char(c.start_on::date - 39 + v * 3, 'YYYY-MM-DD') || 'T04:00:00Z' END,
+	        CASE WHEN v <= 3 THEN c.client_name ELSE '' END, '付款依工程進度'
+	 FROM cases c CROSS JOIN generate_series(1, 4) v WHERE v <= 3 OR c.archived_at IS NULL`,
 
 	`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, unit_cost, brand_model, note)
 	 SELECT 'quote', q.id, i, (` + tradeList + `)[i % 8 + 1], '項目 ' || i || ' 施作', CASE WHEN i % 3 = 0 THEN '坪' ELSE '式' END,
@@ -67,7 +67,7 @@ var seedStatements = []string{
 	`INSERT INTO payment_milestones (case_id, position, name, amount, requested_at, paid_at, paid_amount, paid_recorded_at)
 	 SELECT c.id, p, (ARRAY['訂金','水電完工','泥作完工','木作完工','油漆完工','尾款'])[p], q.total / 6,
 	        CASE WHEN c.archived_at IS NOT NULL OR p <= 4 THEN to_char(c.start_on::date + p * 15, 'YYYY-MM-DD') || 'T02:00:00Z' END,
-	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN to_char(c.start_on::date + p * 15 + 3, 'YYYY-MM-DD') END,
+	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN to_char(c.start_on::date + p * 15 + 3, 'YYYY-MM-DD') || 'T00:00:00Z' END,
 	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN q.total / 6 ELSE 0 END,
 	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN to_char(c.start_on::date + p * 15 + 3, 'YYYY-MM-DD') || 'T05:00:00Z' END
 	 FROM cases c JOIN quotes q ON q.case_id = c.id AND q.version = 3 CROSS JOIN generate_series(1, 6) p`,
