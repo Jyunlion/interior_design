@@ -10,6 +10,7 @@ import (
 )
 
 func TestDayRateExcludesAgreedPay(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -26,6 +27,7 @@ func TestDayRateExcludesAgreedPay(t *testing.T) {
 }
 
 func TestCrewReportsLaborDaysOnDayRateSchedule(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -85,6 +87,7 @@ func TestCrewReportsLaborDaysOnDayRateSchedule(t *testing.T) {
 }
 
 func TestDesignerCorrectsAndDeletesLaborDays(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -128,6 +131,7 @@ func TestDesignerCorrectsAndDeletesLaborDays(t *testing.T) {
 }
 
 func TestCrewCannotReportLaborBeforeStartDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -144,6 +148,7 @@ func TestCrewCannotReportLaborBeforeStartDate(t *testing.T) {
 }
 
 func TestCrewLaborReportConfirmsEntry(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")

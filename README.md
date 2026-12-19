@@ -28,6 +28,7 @@
 
 - 項目庫：報價確認後自動學單價、常用項目範本、打品名時跳出建議、未定價與預設單位「式」送出前提醒；報價套組、從舊案複製報價或最終項目；依工種批次調價（項目庫預覽後一次套用，報價草稿可復原）
 - 依工種分段小計並依施工順序排列、優惠折讓、5% 營業稅（含稅計入合約、分期、變更單與結算，毛利扣掉稅額）、備註與條款、成本與預估毛利
+- 業主預算：案件記下業主預算（需求調查自動帶入），報價時即時顯示和預算的差額與超出比例（預算內／超出 10% 內／超出更多分色），超出時列出金額最大的三個工種；案件頁對照最新一版報價，只有設計師看得到
 - 業主用連結手寫簽名確認，確認後不可修改、改版產生新版本；改版報價顯示「和上一版比較」，LINE 文字附差額
 - 報價與變更單一鍵「下載 Excel」（傳統報價單格式：工作室抬頭、依工種分段小計、折讓、營業稅、條款與付款分期，不含成本）
 - 報價有效期限（預設 30 天，可延長）；變更單顯示對合約金額與完工日的影響、併入哪一期與回覆期限
@@ -66,7 +67,7 @@
 | 前端 | React + TypeScript + Vite | `frontend/` |
 | 部署 | Cloud Run + Neon + Cloud Storage（免費額度） | [docs/deploy.md](docs/deploy.md) |
 
-資料夾、模組、資料庫與 API 規範見 [docs/architecture.md](docs/architecture.md)；安裝、執行、測試指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上透過真的後端與 PostgreSQL 跑核心流程（建案、報價、簽名、請款）、變更單、匯款回報、師傅連結、新客需求調查與含營業稅的報價到結算、圖面簽名確認與舊版失效、師傅點工出工回報、業主自備品回報；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。所有文件的用途見 [docs/README.md](docs/README.md)。
+資料夾、模組、資料庫與 API 規範見 [docs/architecture.md](docs/architecture.md)；安裝、執行、測試指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上透過真的後端與 PostgreSQL 跑核心流程（建案、報價、簽名、請款）、變更單、匯款回報、師傅連結、新客需求調查與含營業稅的報價到結算、圖面簽名確認與舊版失效、師傅點工出工回報、師傅「我的行程」回報出工與記工資帶金額、業主自備品回報；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。所有文件的用途見 [docs/README.md](docs/README.md)。
 
 ## AI 協作
 

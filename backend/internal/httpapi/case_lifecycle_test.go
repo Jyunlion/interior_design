@@ -13,6 +13,7 @@ import (
 )
 
 func TestArchiveRestoreAndDeleteCase(t *testing.T) {
+	t.Parallel()
 	photoDir := t.TempDir()
 	photos, err := blob.NewDir(photoDir)
 	if err != nil {
@@ -77,6 +78,7 @@ func TestArchiveRestoreAndDeleteCase(t *testing.T) {
 }
 
 func TestArchiveUnknownCase(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.do(http.MethodPost, "/api/cases/999/archive", nil, http.StatusNotFound, nil)

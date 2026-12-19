@@ -15,6 +15,7 @@ func neighborAssignment(id int64, trade, startsOn, endsOn string) store.CrewAssi
 }
 
 func TestCrewNeighborsKeepsWindowOrderAndMarksPreviousTrade(t *testing.T) {
+	t.Parallel()
 	stamp := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	self := neighborAssignment(1, "木作", "2026-12-15", "2026-12-20")
 	demolition := neighborAssignment(2, "拆除", "2026-12-01", "2026-12-03")
@@ -41,6 +42,7 @@ func TestCrewNeighborsKeepsWindowOrderAndMarksPreviousTrade(t *testing.T) {
 }
 
 func TestCrewNeighborsWithoutEarlierTradeHasNoPrevious(t *testing.T) {
+	t.Parallel()
 	self := neighborAssignment(1, "拆除", "2026-12-01", "2026-12-03")
 	got := crewNeighbors(self, []store.CrewAssignment{self, neighborAssignment(2, "水電", "2026-12-03", "2026-12-05")})
 	if len(got) != 1 || got[0].Previous {
@@ -52,6 +54,7 @@ func TestCrewNeighborsWithoutEarlierTradeHasNoPrevious(t *testing.T) {
 }
 
 func TestCrewLinkShowsNeighborTradesWithoutOtherCrewContacts(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

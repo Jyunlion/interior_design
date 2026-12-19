@@ -17,7 +17,7 @@ func postClientError(handler http.Handler, ip, body string) *httptest.ResponseRe
 	return recorder
 }
 
-func TestClientErrorIsLoggedWithRedactedURL(t *testing.T) {
+func TestClientErrorIsLoggedWithRedactedURL(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	out := captureLogs(t)
 	handler := NewRouter(Config{})
 	stack := strings.Repeat("s", 6000)
@@ -45,7 +45,7 @@ func TestClientErrorIsLoggedWithRedactedURL(t *testing.T) {
 	}
 }
 
-func TestClientErrorRejectsBadInput(t *testing.T) {
+func TestClientErrorRejectsBadInput(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	out := captureLogs(t)
 	handler := NewRouter(Config{})
 	bodies := []string{
@@ -64,7 +64,7 @@ func TestClientErrorRejectsBadInput(t *testing.T) {
 	}
 }
 
-func TestClientErrorIsRateLimitedPerIP(t *testing.T) {
+func TestClientErrorIsRateLimitedPerIP(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	captureLogs(t)
 	handler := NewRouter(Config{})
 	body := `{"kind":"error","message":"x","stack":"","url":"/"}`
@@ -83,6 +83,7 @@ func TestClientErrorIsRateLimitedPerIP(t *testing.T) {
 }
 
 func TestTruncateKeepsWholeRunes(t *testing.T) {
+	t.Parallel()
 	if got := truncate("錯誤訊息", 4); got != "錯" {
 		t.Fatalf("truncate = %q", got)
 	}

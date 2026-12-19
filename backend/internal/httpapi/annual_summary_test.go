@@ -44,6 +44,7 @@ func (tc *testClient) annualFixture() annualFixture {
 }
 
 func TestAnnualSummaryTotalsMonthsAndCases(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
 	tc.anonymous().do(http.MethodGet, "/api/reports/annual?year=2026", nil, http.StatusUnauthorized, nil)
@@ -129,6 +130,7 @@ func TestAnnualSummaryTotalsMonthsAndCases(t *testing.T) {
 }
 
 func TestAnnualSummaryEqualsSumOfMonthlyReports(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
 	tc.login()
@@ -172,6 +174,7 @@ func TestAnnualSummaryEqualsSumOfMonthlyReports(t *testing.T) {
 }
 
 func TestAnnualSummaryQueryCountStaysWithinBudget(t *testing.T) {
+	t.Parallel()
 	const budget = 6
 	tc, counter := newQueryCountingTestClient(t)
 	*tc.clock = time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)

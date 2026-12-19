@@ -25,6 +25,7 @@ func scheduleVisit(t *testing.T, view crewScheduleView, id int64) store.CrewSche
 }
 
 func TestCrewScheduleConfirmsOnlyThisCrewsSentVisits(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	fixture := seedCrewSchedule(tc)
@@ -79,6 +80,7 @@ func TestCrewScheduleConfirmsOnlyThisCrewsSentVisits(t *testing.T) {
 }
 
 func TestCrewScheduleOpensAreDedupedAndSkipDesignerPreview(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var ming store.CrewContact

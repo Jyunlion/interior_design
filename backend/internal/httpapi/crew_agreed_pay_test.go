@@ -27,6 +27,7 @@ func (tc *testClient) caseScheduleEntry(caseID, assignmentID int64) caseCrewAssi
 }
 
 func TestCrewAgreedPayShowsClaimedSoFarOnOwnLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")
@@ -85,6 +86,7 @@ func TestCrewAgreedPayShowsClaimedSoFarOnOwnLink(t *testing.T) {
 }
 
 func TestUnpaidExpenseExpectedPayDateOnCrewStatement(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")

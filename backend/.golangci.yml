@@ -6,6 +6,7 @@ linters:
     - errorlint
     - gosec
     - misspell
+    - paralleltest
     - revive
   settings:
     depguard:
@@ -27,6 +28,13 @@ linters:
           disabled: true
         - name: exported
           disabled: true
+    paralleltest:
+      ignore-missing-subtests: true
+  exclusions:
+    rules:
+      - path-except: internal/httpapi/
+        linters:
+          - paralleltest
 formatters:
   enable:
     - gofmt

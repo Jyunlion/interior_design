@@ -89,6 +89,7 @@ func (env backupTestEnv) backupFiles() []string {
 }
 
 func TestDailyBackupStoresGzipAndKeepsThirtyDays(t *testing.T) {
+	t.Parallel()
 	env := newBackupTestEnv(t)
 	env.runBackupJob("", http.StatusUnauthorized)
 	env.runBackupJob("wrong", http.StatusUnauthorized)
@@ -159,6 +160,7 @@ func TestDailyBackupStoresGzipAndKeepsThirtyDays(t *testing.T) {
 }
 
 func TestDailyDigestJobAlsoBacksUp(t *testing.T) {
+	t.Parallel()
 	env := newBackupTestEnv(t)
 	request, err := http.NewRequest(http.MethodPost, env.server.URL+"/api/jobs/daily-digest", nil)
 	if err != nil {
@@ -173,6 +175,7 @@ func TestDailyDigestJobAlsoBacksUp(t *testing.T) {
 }
 
 func TestBackupsAreNeverServedAsPhotosOrDocuments(t *testing.T) {
+	t.Parallel()
 	env := newBackupTestEnv(t)
 	env.login()
 	client := env.anonymous()
@@ -231,7 +234,7 @@ func (env backupTestEnv) backupStatus() store.BackupStatus {
 	return status
 }
 
-func TestAutoBackupHealthRecordsFailuresAndStaleness(t *testing.T) {
+func TestAutoBackupHealthRecordsFailuresAndStaleness(t *testing.T) { //nolint:paralleltest // swaps the process-wide slog default
 	env := newBackupTestEnv(t)
 	logs := captureLogs(t)
 	if status := env.backupStatus(); status.AutoBackupHealth != store.AutoBackupHealthy || status.LastAutoBackupFailure != nil || status.AutoBackupDaysWithoutSuccess != nil {

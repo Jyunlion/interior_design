@@ -11,6 +11,7 @@ import (
 )
 
 func TestCrewAssignmentLinkReturnsTradeWorkWithoutMoney(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -44,6 +45,7 @@ func TestCrewAssignmentLinkReturnsTradeWorkWithoutMoney(t *testing.T) {
 }
 
 func TestCrewLinkShowsItsCrewStatementOnlyWhenUnambiguous(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

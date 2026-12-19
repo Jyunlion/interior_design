@@ -10,6 +10,7 @@ import (
 )
 
 func TestProgressLinkShowsWarrantyCardAfterAcceptance(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -37,6 +38,7 @@ func TestProgressLinkShowsWarrantyCardAfterAcceptance(t *testing.T) {
 }
 
 func TestProgressLinkWarrantyCardShowsExpiredWarranty(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

@@ -28,6 +28,7 @@ func (tc *testClient) claimOnNewLink(caseID int64, trade, crewName, claimant str
 }
 
 func TestCrewClaimsOnContactPageAndStatement(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var ming store.CrewContact

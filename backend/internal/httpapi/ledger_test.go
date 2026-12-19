@@ -12,6 +12,7 @@ import (
 )
 
 func TestLedgerCSVForAccountant(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/ledger.csv?month=2026-12", nil, http.StatusUnauthorized, nil)
 	tc.login()

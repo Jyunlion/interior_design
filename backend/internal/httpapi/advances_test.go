@@ -25,6 +25,7 @@ func (tc *testClient) payments(caseID int64) paymentsResponse {
 }
 
 func TestAdvancesAreBilledSeparatelyAndExcludedFromCosts(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.discountedCase()

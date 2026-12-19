@@ -9,6 +9,7 @@ import (
 )
 
 func TestDesignerEditsCatalog(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 
@@ -42,6 +43,7 @@ func TestDesignerEditsCatalog(t *testing.T) {
 }
 
 func TestStarterCatalogFillsOnlyMissingItems(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 
@@ -89,6 +91,7 @@ func TestStarterCatalogFillsOnlyMissingItems(t *testing.T) {
 }
 
 func TestDeleteUnpricedCatalogKeepsPricedAndUsedItems(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 

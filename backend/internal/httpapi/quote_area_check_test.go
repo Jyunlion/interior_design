@@ -24,6 +24,7 @@ func (tc *testClient) copiedQuote(caseID, fromQuoteID int64) store.Quote {
 }
 
 func TestCopiedQuoteKeepsSourceAreaUntilDismissed(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	past := tc.caseWithArea("林小姐 30 坪", 30)
@@ -64,6 +65,7 @@ func TestCopiedQuoteKeepsSourceAreaUntilDismissed(t *testing.T) {
 }
 
 func TestQuoteWithoutPastCaseAreaHasNoAreaCheck(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	noArea := tc.newCase("沒填坪數的舊案")
@@ -79,6 +81,7 @@ func TestQuoteWithoutPastCaseAreaHasNoAreaCheck(t *testing.T) {
 }
 
 func TestShareLinksHideQuoteAreaCheck(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	source := tc.confirmedQuoteVersion(tc.caseWithArea("舊案", 30), item("木作", "平釘天花板", "坪", 30000, 3800))

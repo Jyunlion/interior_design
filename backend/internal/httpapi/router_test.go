@@ -8,6 +8,7 @@ import (
 )
 
 func TestHealthReturnsOK(t *testing.T) {
+	t.Parallel()
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 
@@ -32,6 +33,7 @@ func TestHealthReturnsOK(t *testing.T) {
 }
 
 func TestHealthReportsSiteLabel(t *testing.T) {
+	t.Parallel()
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 
@@ -47,6 +49,7 @@ func TestHealthReportsSiteLabel(t *testing.T) {
 }
 
 func TestHealthRejectsOtherMethods(t *testing.T) {
+	t.Parallel()
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/health", nil)
 
@@ -58,6 +61,7 @@ func TestHealthRejectsOtherMethods(t *testing.T) {
 }
 
 func TestUnknownRouteReturnsNotFound(t *testing.T) {
+	t.Parallel()
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/unknown", nil)
 

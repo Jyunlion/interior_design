@@ -88,6 +88,7 @@ func createLineCase(tc *testClient) int64 {
 }
 
 func TestLineImportDigestAndSaveAsSiteLog(t *testing.T) {
+	t.Parallel()
 	summarizer := &fakeSummarizer{}
 	tc := newLineTestClient(t, summarizer)
 	tc.login()
@@ -152,6 +153,7 @@ func TestLineImportDigestAndSaveAsSiteLog(t *testing.T) {
 }
 
 func TestDailyDigestJob(t *testing.T) {
+	t.Parallel()
 	summarizer := &fakeSummarizer{}
 	tc := newLineTestClient(t, summarizer)
 	tc.login()
@@ -185,11 +187,13 @@ func TestDailyDigestJob(t *testing.T) {
 }
 
 func TestDailyDigestJobDisabledWithoutToken(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.runDailyJob("anything", http.StatusUnauthorized)
 }
 
 func TestArchivedCaseSkipsDailyDigestAndDeletesLineData(t *testing.T) {
+	t.Parallel()
 	summarizer := &fakeSummarizer{}
 	tc := newLineTestClient(t, summarizer)
 	tc.login()

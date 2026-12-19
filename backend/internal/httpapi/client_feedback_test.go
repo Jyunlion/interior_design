@@ -19,6 +19,7 @@ func (tc *testClient) progressToken(caseID int64) string {
 }
 
 func TestClientFeedbackOpensAfterAcceptanceAndLocksAfterSevenDays(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 13, 2, 0, 0, 0, time.UTC)

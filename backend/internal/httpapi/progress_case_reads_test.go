@@ -19,6 +19,7 @@ func marshalForCompare(t *testing.T, value any) string {
 }
 
 func TestCaseReadsKeepProgressAndClientTodosUnchanged(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	seed := tc.seedLeakSweepCase()

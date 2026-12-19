@@ -29,6 +29,7 @@ func todoSummary(todos []clientTodo) string {
 }
 
 func TestProgressListsClientTodos(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -135,6 +136,7 @@ func TestProgressListsClientTodos(t *testing.T) {
 }
 
 func TestDesignerSeesClientTodos(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

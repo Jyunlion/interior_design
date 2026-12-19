@@ -40,6 +40,7 @@ func (tc *testClient) paymentsResponse(caseID int64) paymentsResponse {
 }
 
 func TestMilestoneBecomesReadyWhenEveryAssignmentOfItsTradeIsDone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(1000000)
@@ -88,6 +89,7 @@ func TestMilestoneBecomesReadyWhenEveryAssignmentOfItsTradeIsDone(t *testing.T) 
 }
 
 func TestAcceptanceTriggerAndRetentionStayApart(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(1000000)
@@ -118,6 +120,7 @@ func TestAcceptanceTriggerAndRetentionStayApart(t *testing.T) {
 }
 
 func TestBillingTriggerNeverReachesShareLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -146,6 +149,7 @@ func TestBillingTriggerNeverReachesShareLinks(t *testing.T) {
 }
 
 func TestBillingTriggerValidation(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -182,6 +186,7 @@ func cashFlowItemsOf(flow store.CashFlow, kind store.CashFlowKind) []store.CashF
 }
 
 func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.costedCase("2026-12-07", "2027-01-31")
@@ -239,6 +244,7 @@ func TestReadyMilestonesReachMoneyPageCalendarAndCashFlow(t *testing.T) {
 }
 
 func TestTradeDoneReadyMilestoneAppearsInCalendarOnTheLastReport(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(600000)
@@ -269,6 +275,7 @@ func TestTradeDoneReadyMilestoneAppearsInCalendarOnTheLastReport(t *testing.T) {
 }
 
 func TestTradeStartMilestoneBecomesReadyOnTheFirstCrewStartDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(600000)
@@ -309,6 +316,7 @@ func TestTradeStartMilestoneBecomesReadyOnTheFirstCrewStartDate(t *testing.T) {
 }
 
 func TestFirstMilestoneBecomesReadyOnceTheQuoteIsConfirmed(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("簽約款")

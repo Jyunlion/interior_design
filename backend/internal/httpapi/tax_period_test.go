@@ -9,6 +9,7 @@ import (
 )
 
 func TestTaxPeriodReportListsInvoicedPaymentsWithNetAndTax(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/reports/tax-period?period=2026-11", nil, http.StatusUnauthorized, nil)
 	tc.anonymous().do(http.MethodGet, "/api/reports/tax-period.csv?period=2026-11", nil, http.StatusUnauthorized, nil)

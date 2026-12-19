@@ -13,6 +13,7 @@ import (
 )
 
 func TestSPAHandlerServesFilesAndFallsBackToIndex(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("index"), 0o600); err != nil {
 		t.Fatal(err)
@@ -75,6 +76,7 @@ func gunzipString(t *testing.T, body []byte) string {
 }
 
 func TestSPAHandlerGzipsCompressibleFilesForGzipClients(t *testing.T) {
+	t.Parallel()
 	script := strings.Repeat("console.log('share page');\n", 200)
 	dir := writeStaticFixture(t, map[string]string{
 		"index.html":       "<!doctype html>" + strings.Repeat("<div></div>", 100),
@@ -124,6 +126,7 @@ func TestSPAHandlerGzipsCompressibleFilesForGzipClients(t *testing.T) {
 }
 
 func TestSPAHandlerSetsCacheHeaders(t *testing.T) {
+	t.Parallel()
 	dir := writeStaticFixture(t, map[string]string{
 		"index.html":      "index",
 		"assets/app-1.js": "app",
@@ -147,6 +150,7 @@ func TestSPAHandlerSetsCacheHeaders(t *testing.T) {
 }
 
 func TestSPAHandlerRecompressesChangedFiles(t *testing.T) {
+	t.Parallel()
 	dir := writeStaticFixture(t, map[string]string{"index.html": strings.Repeat("old ", 100)})
 	handler := NewRouter(Config{StaticDir: dir})
 	fetch := func() string {
@@ -169,6 +173,7 @@ func TestSPAHandlerRecompressesChangedFiles(t *testing.T) {
 }
 
 func TestSPAHandlerRevalidatesWithLastModified(t *testing.T) {
+	t.Parallel()
 	dir := writeStaticFixture(t, map[string]string{"assets/app-1.js": strings.Repeat("app ", 100)})
 	handler := NewRouter(Config{StaticDir: dir})
 	first := httptest.NewRecorder()

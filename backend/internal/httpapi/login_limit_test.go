@@ -32,6 +32,7 @@ func (tc *testClient) loginFrom(ip, password string, wantStatus int) http.Header
 }
 
 func TestLoginLocksIPAfterRepeatedFailures(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	for i := 0; i < store.LoginFailureLimit; i++ {
 		tc.loginFrom("203.0.113.1", "wrong", http.StatusUnauthorized)
@@ -48,6 +49,7 @@ func TestLoginLocksIPAfterRepeatedFailures(t *testing.T) {
 }
 
 func TestSuccessfulLoginClearsFailures(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	for i := 0; i < store.LoginFailureLimit-1; i++ {
 		tc.loginFrom("203.0.113.5", "wrong", http.StatusUnauthorized)
@@ -58,6 +60,7 @@ func TestSuccessfulLoginClearsFailures(t *testing.T) {
 }
 
 func TestClientIPUsesLastForwardedEntry(t *testing.T) {
+	t.Parallel()
 	request, _ := http.NewRequest(http.MethodGet, "/", strings.NewReader(""))
 	request.RemoteAddr = "127.0.0.1:5555"
 	if got := clientIP(request); got != "127.0.0.1" {
@@ -70,6 +73,7 @@ func TestClientIPUsesLastForwardedEntry(t *testing.T) {
 }
 
 func TestLogoutAllEndsEverySession(t *testing.T) {
+	t.Parallel()
 	phone := newTestClient(t)
 	phone.login()
 	jar, err := cookiejar.New(nil)

@@ -17,6 +17,7 @@ func statementReply(status store.CrewStatementReplyStatus, note, name string) st
 }
 
 func TestCrewStatementOpensAreCountedOncePerVisitAndResetOnNewLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var ming store.CrewContact
@@ -59,6 +60,7 @@ func TestCrewStatementOpensAreCountedOncePerVisitAndResetOnNewLink(t *testing.T)
 }
 
 func TestCrewStatementReplyKeepsTotalsSnapshotAndHistory(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var ming store.CrewContact
@@ -136,6 +138,7 @@ func TestCrewStatementReplyKeepsTotalsSnapshotAndHistory(t *testing.T) {
 }
 
 func TestCrewStatementReplyIsRateLimitedPerLink(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var ming store.CrewContact

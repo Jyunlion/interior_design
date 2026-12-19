@@ -19,6 +19,7 @@ func (tc *testClient) setInvoiceNotNeeded(payment store.MilestonePayment, notNee
 }
 
 func TestInvoiceNotNeededLeavesUninvoicedListAndCanBeUndone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")

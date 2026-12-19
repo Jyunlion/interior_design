@@ -10,6 +10,7 @@ import (
 )
 
 func TestCrewClaimsFromLinkToExpense(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()
@@ -154,6 +155,7 @@ func TestCrewClaimsFromLinkToExpense(t *testing.T) {
 }
 
 func TestCrewClaimsArePerLinkLimited(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()

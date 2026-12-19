@@ -10,6 +10,7 @@ import (
 )
 
 func TestCrewRequestsRescheduleAndDesignerAcceptsIt(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()
@@ -59,6 +60,7 @@ func TestCrewRequestsRescheduleAndDesignerAcceptsIt(t *testing.T) {
 }
 
 func TestDesignerKeepsDatesAndDoneBlocksReschedule(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()

@@ -52,6 +52,7 @@ func newShareProbe(t *testing.T) shareProbe {
 }
 
 func TestShareViewCacheHitRunsNoQueries(t *testing.T) {
+	t.Parallel()
 	probe := newShareProbe(t)
 	_, token := probe.progressLink("林宅")
 	client := probe.tc.anonymous()
@@ -77,6 +78,7 @@ func TestShareViewCacheHitRunsNoQueries(t *testing.T) {
 }
 
 func TestShareViewCacheStillRecordsClientOpensAfterPreview(t *testing.T) {
+	t.Parallel()
 	probe := newShareProbe(t)
 	caseID, token := probe.progressLink("林宅")
 	client := probe.tc.anonymous()
@@ -104,6 +106,7 @@ func TestShareViewCacheStillRecordsClientOpensAfterPreview(t *testing.T) {
 }
 
 func TestShareViewCacheIsDroppedOnWritesButNotOnLoginOrErrorReports(t *testing.T) {
+	t.Parallel()
 	probe := newShareProbe(t)
 	caseID, token := probe.progressLink("林宅")
 	client := probe.tc.anonymous()
@@ -125,6 +128,7 @@ func TestShareViewCacheIsDroppedOnWritesButNotOnLoginOrErrorReports(t *testing.T
 }
 
 func TestShareViewCacheKeysOnTaipeiDate(t *testing.T) {
+	t.Parallel()
 	probe := newShareProbe(t)
 	_, token := probe.progressLink("林宅")
 	client := probe.tc.anonymous()
@@ -140,6 +144,7 @@ func TestShareViewCacheKeysOnTaipeiDate(t *testing.T) {
 }
 
 func TestShareViewCacheRevokeAndTokenIsolation(t *testing.T) {
+	t.Parallel()
 	probe := newShareProbe(t)
 	_, first := probe.progressLink("林宅")
 	_, second := probe.progressLink("陳宅")
@@ -165,6 +170,7 @@ func TestShareViewCacheRevokeAndTokenIsolation(t *testing.T) {
 }
 
 func TestShareViewCacheEvictsLeastRecentlyUsed(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	version := &dataVersion{}
 	cache := newShareViewCache(version, func() time.Time { return now }, 2)

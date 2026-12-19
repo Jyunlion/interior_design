@@ -10,6 +10,7 @@ import (
 )
 
 func TestDesignerRecordsMaterialSelections(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -52,6 +53,7 @@ func TestDesignerRecordsMaterialSelections(t *testing.T) {
 }
 
 func TestClientConfirmsMaterialSelections(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

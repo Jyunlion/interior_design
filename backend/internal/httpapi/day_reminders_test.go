@@ -10,6 +10,7 @@ import (
 )
 
 func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/day-reminders?day=2026-12-14", nil, http.StatusUnauthorized, nil)
 	tc.login()
@@ -70,6 +71,7 @@ func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
 }
 
 func TestDayRemindersListsOpenCrewRequestsNeededThatDay(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	crew := tc.anonymous()

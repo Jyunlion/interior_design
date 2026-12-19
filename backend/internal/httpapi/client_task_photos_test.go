@@ -19,6 +19,7 @@ func doneTaskTitles(view shareView) []string {
 }
 
 func TestClientTodoDoneCarriesPhotosAndStaysVisibleThreeTaipeiDays(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 14, 17, 0, 0, 0, time.UTC)

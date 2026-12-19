@@ -9,6 +9,7 @@ import (
 )
 
 func TestBusinessTaxCountsInQuoteChangeOrdersAndContract(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "工作室", "issuesInvoices": true}, http.StatusOK, nil)
@@ -76,6 +77,7 @@ func TestBusinessTaxCountsInQuoteChangeOrdersAndContract(t *testing.T) {
 }
 
 func TestQuotesStayUntaxedWithoutInvoices(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

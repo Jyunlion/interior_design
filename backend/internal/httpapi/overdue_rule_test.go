@@ -22,6 +22,7 @@ func cashFlowReceivable(t *testing.T, flow store.CashFlow, label string) store.C
 }
 
 func TestOverdueRuleIsTheSameTaipeiDateEverywhere(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
