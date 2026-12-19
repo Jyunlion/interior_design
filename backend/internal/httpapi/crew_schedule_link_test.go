@@ -133,7 +133,7 @@ func TestCrewScheduleLinkListsUpcomingVisitsAcrossCases(t *testing.T) {
 	if err := json.Unmarshal(raw, &visitKeys); err != nil {
 		t.Fatal(err)
 	}
-	if keys := fmt.Sprint(jsonKeys(t, visitKeys.Schedule.Visits[0])); keys != "[address caseName confirmed crewToken endsOn id rescheduling startsOn trade]" {
+	if keys := fmt.Sprint(jsonKeys(t, visitKeys.Schedule.Visits[0])); keys != "[address caseName confirmed crewToken endsOn id offDays rescheduling startsOn trade workHours]" {
 		t.Fatalf("visit keys = %s", keys)
 	}
 	for index := range view.Schedule.Visits {

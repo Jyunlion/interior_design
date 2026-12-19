@@ -92,7 +92,8 @@ function upcomingOffDays(crew: ShareCrew, today: string): string {
     return ''
   }
   const from = crew.startsOn > today ? crew.startsOn : today
-  return offDaysText(offDaysBetween(crew.workCalendar, from, crew.endsOn))
+  const days = offDaysBetween(crew.workCalendar, from, crew.endsOn).filter((day) => !(crew.sundayWork && day.reason === '週日'))
+  return offDaysText(days)
 }
 
 function SiteRules({ crew }: { crew: ShareCrew }) {

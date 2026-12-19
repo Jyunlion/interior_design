@@ -113,3 +113,15 @@ func TestWorkingDaysBetweenAndEnd(t *testing.T) {
 		t.Errorf("single day keeps start, got %s", end)
 	}
 }
+
+func TestCrewOffDaysBetweenLetsSundayWorkOverrideOnlyWeeklySunday(t *testing.T) {
+	calendar := NewWorkCalendar([]int{0}, false, []string{"2026-12-28"})
+	all := calendar.CrewOffDaysBetween("2026-12-24", "2026-12-28", false)
+	if want := []OffDay{{"2026-12-25", "行憲紀念日"}, {"2026-12-27", "週日"}, {"2026-12-28", ExtraOffDayReason}}; !slices.Equal(all, want) {
+		t.Fatalf("off days = %v, want %v", all, want)
+	}
+	sunday := calendar.CrewOffDaysBetween("2026-12-24", "2026-12-28", true)
+	if want := []OffDay{{"2026-12-25", "行憲紀念日"}, {"2026-12-28", ExtraOffDayReason}}; !slices.Equal(sunday, want) {
+		t.Fatalf("sunday-work off days = %v, want %v", sunday, want)
+	}
+}

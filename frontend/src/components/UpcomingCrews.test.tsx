@@ -118,5 +118,33 @@ describe('UpcomingCrews', () => {
     expect(screen.queryByText(/阿明/)).not.toBeInTheDocument()
     expect(screen.getByText('已完工')).toBeInTheDocument()
   })
-})
 
+  it('leaves out crews whose case cannot work today and names those cases', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-25T02:00:00Z'))
+    const holiday = [{ date: '2026-12-25', reason: '行憲紀念日' }]
+    const lin = { ...assignment(2, '木作', '2026-12-21', '2026-12-28'), caseId: 2, caseName: '林宅', crewName: '阿華', offDays: holiday }
+    const body = [{ ...assignment(1, '水電', '2026-12-21', '2026-12-28'), crewName: '阿明', offDays: [] }, lin]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))))
+    const { unmount } = render(
+      <MemoryRouter>
+        <UpcomingCrews />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: '今天進場 1 組' })).toBeInTheDocument()
+    expect(screen.queryByText(/阿華/)).not.toBeInTheDocument()
+    expect(screen.getByText('今天不能施工：林宅（行憲紀念日）')).toBeInTheDocument()
+    unmount()
+
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify([lin]), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <UpcomingCrews />
+      </MemoryRouter>,
+    )
+    const offOnly = await screen.findByRole('region', { name: '今天不能施工的案件' })
+    expect(offOnly).toHaveTextContent('今天不能施工：林宅（行憲紀念日）')
+    expect(screen.queryByRole('heading', { name: /今天進場/ })).not.toBeInTheDocument()
+  })
+})

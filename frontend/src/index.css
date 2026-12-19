@@ -4351,6 +4351,16 @@ button.before-after-pick__slot {
   font-weight: 700;
 }
 
+.crew-schedule__calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.crew-schedule__calendar p {
+  margin: 0;
+}
+
 .budget-gap__link--button {
   padding: 0;
   border: 0;

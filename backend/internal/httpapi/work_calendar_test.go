@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -81,5 +82,48 @@ func TestCrewLinkShowsWorkHoursAndCalendar(t *testing.T) {
 	calendar := view.Crew.WorkCalendar
 	if calendar == nil || !slices.Equal(calendar.OffWeekdays, []int{0}) || calendar.OffReason("2026-12-23") != domain.ExtraOffDayReason || calendar.OffReason("2026-12-25") != "行憲紀念日" {
 		t.Fatalf("crew calendar: %+v", calendar)
+	}
+}
+
+func offDayDates(days []domain.OffDay) []string {
+	dates := make([]string, len(days))
+	for i, day := range days {
+		dates[i] = day.Date
+	}
+	return dates
+}
+
+func TestScheduleListsCaseOffDaysAndWorkHours(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 26, 2, 0, 0, 0, time.UTC)
+	var c store.CaseWithSummary
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "大樓案", "workHours": "平日 08:30–17:30", "extraOffDates": []string{"2026-12-28"}}, http.StatusCreated, &c)
+	mud := tc.assign(c.ID, store.CrewAssignmentInput{Trade: "泥作", CrewName: "阿明", StartsOn: "2026-12-21", EndsOn: "2026-12-29"})
+	paint := tc.assign(c.ID, store.CrewAssignmentInput{Trade: "油漆", CrewName: "阿明", StartsOn: "2026-12-21", EndsOn: "2026-12-29", SundayWork: true})
+
+	var listed []store.CrewAssignment
+	tc.do(http.MethodGet, "/api/schedule?from=2026-12-21&to=2026-12-29", nil, http.StatusOK, &listed)
+	byID := map[int64]store.CrewAssignment{}
+	for _, assignment := range listed {
+		byID[assignment.ID] = assignment
+	}
+	if got := byID[mud]; got.WorkHours != "平日 08:30–17:30" || !slices.Equal(got.OffDays, []domain.OffDay{{Date: "2026-12-25", Reason: "行憲紀念日"}, {Date: "2026-12-27", Reason: "週日"}, {Date: "2026-12-28", Reason: domain.ExtraOffDayReason}}) {
+		t.Fatalf("mud schedule: hours %q off %+v", got.WorkHours, got.OffDays)
+	}
+	if got := offDayDates(byID[paint].OffDays); !slices.Equal(got, []string{"2026-12-25", "2026-12-28"}) {
+		t.Fatalf("sunday-work off days = %v", got)
+	}
+
+	contact := tc.newContact(store.CrewContactInput{Name: "阿明"})
+	var view crewScheduleView
+	tc.anonymous().do(http.MethodGet, "/api/share/"+tc.scheduleLinkFor(contact.ID), nil, http.StatusOK, &view)
+	mudVisit := scheduleVisit(t, view, mud)
+	if mudVisit.WorkHours != "平日 08:30–17:30" || !slices.Equal(offDayDates(mudVisit.OffDays), []string{"2026-12-27", "2026-12-28"}) {
+		t.Fatalf("my schedule mud visit: %+v", mudVisit)
+	}
+	if got := offDayDates(scheduleVisit(t, view, paint).OffDays); !slices.Equal(got, []string{"2026-12-28"}) {
+		t.Fatalf("my schedule sunday-work off days = %v", got)
 	}
 }

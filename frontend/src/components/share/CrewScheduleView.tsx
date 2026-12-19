@@ -6,6 +6,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import { copyText } from '../../lib/share.ts'
+import { offDaysText } from '../../lib/workCalendar.ts'
 import ErrorText from '../ErrorText.tsx'
 import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
 import CrewScheduleLabor from './CrewScheduleLabor.tsx'
@@ -63,6 +64,29 @@ function ConfirmVisit({ crewName, onConfirm }: Pick<VisitCardProps, 'crewName' |
   )
 }
 
+function VisitCalendar({ visit }: { visit: CrewScheduleVisit }) {
+  const offDays = visit.offDays ?? []
+  if (!visit.workHours && offDays.length === 0) {
+    return null
+  }
+  return (
+    <div className="crew-schedule__calendar">
+      {visit.workHours && (
+        <p>
+          <strong>可施工時間：</strong>
+          {visit.workHours}
+        </p>
+      )}
+      {offDays.length > 0 && (
+        <p>
+          <strong>不能施工：</strong>
+          {offDaysText(offDays)}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCardProps) {
   const status = visitStatus(visit)
   const confirmable = canConfirm(visit) && !visit.labor
@@ -75,6 +99,7 @@ function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCa
         <span className={`badge badge--${status.badge}`}>{status.text}</span>
       </p>
       <p className="crew-hero__dates">{formatDayRange(visit.startsOn, visit.endsOn)}</p>
+      <VisitCalendar visit={visit} />
       {visit.address && (
         <p className="crew-schedule__address">
           {visit.address}{' '}
