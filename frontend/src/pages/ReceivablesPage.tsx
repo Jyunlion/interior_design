@@ -23,7 +23,7 @@ function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
 }
 
-function LedgerExport({ currentMonth }: { currentMonth: string }) {
+function LedgerExport({ currentMonth, issuesInvoices }: { currentMonth: string; issuesInvoices: boolean }) {
   const [month, setMonth] = useState(currentMonth)
   const valid = /^\d{4}-\d{2}$/.test(month)
 
@@ -47,6 +47,11 @@ function LedgerExport({ currentMonth }: { currentMonth: string }) {
       <Link className={`button button--secondary${valid ? '' : ' is-disabled'}`} to={valid ? `/money/report?month=${month}` : '/money/report'}>
         看月報（可列印／存 PDF）
       </Link>
+      {issuesInvoices && (
+        <Link className="button button--secondary" to="/money/tax">
+          營業稅期別（報 401 參考）
+        </Link>
+      )}
       <p className="hint">CSV 列出每一筆收款與支出（含還沒付的），Excel 可直接開啟；月報整理收款、支出、各案毛利與期末應收，可直接列印給記帳士。</p>
     </section>
   )
@@ -433,6 +438,12 @@ function ReceivablesPage() {
       document.getElementById('payables')?.scrollIntoView?.({ block: 'start' })
     }
   }, [loaded, hash])
+  const invoicesShown = loaded && (studio?.issuesInvoices ?? false)
+  useEffect(() => {
+    if (invoicesShown && hash === '#uninvoiced') {
+      document.getElementById('uninvoiced')?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [invoicesShown, hash])
   const today = todayInTaipei()
   const due = duePayables(overview?.payables ?? [], today)
 
@@ -695,7 +706,7 @@ function ReceivablesPage() {
               </ul>
             )}
           </section>
-          <LedgerExport currentMonth={overview.month} />
+          <LedgerExport currentMonth={overview.month} issuesInvoices={studio?.issuesInvoices ?? false} />
         </>
       )}
       <AppNav />

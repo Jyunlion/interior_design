@@ -1824,3 +1824,26 @@ export type CrewPayAckInput = { name: string; amount: number }
 export type CrewLaborReportInput = { name: string; workOn: string; workers: number; note: string }
 
 export type CrewLaborDayInput = { workers: number; note: string }
+export type TaxPeriodPayment = {
+  paymentId: number
+  caseId: number
+  caseName: string
+  name: string
+  kind: MilestoneKind
+  paidOn: string
+  receiptNo: string
+  amount: number
+  net: number
+  tax: number
+}
+
+export type TaxPeriodReport = {
+  period: string
+  from: string
+  to: string
+  issuesInvoices: boolean
+  invoiced: TaxPeriodPayment[]
+  totals: { count: number; amount: number; net: number; tax: number }
+  uninvoicedCount: number
+  uninvoicedTotal: number
+}
