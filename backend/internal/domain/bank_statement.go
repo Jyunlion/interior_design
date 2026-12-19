@@ -22,6 +22,7 @@ type BankDeposit struct {
 	Amount int64  `json:"amount"`
 	Tail   string `json:"tail"`
 	Text   string `json:"text"`
+	Memo   string `json:"-"`
 }
 
 type BankStatement struct {
@@ -89,6 +90,7 @@ func ParseBankStatement(text string) BankStatement {
 		deposit.Line = i + 1
 		deposit.Date = date
 		deposit.Text = depositText(fields)
+		deposit.Memo = strings.Join(fields, " ")
 		statement.Deposits = append(statement.Deposits, deposit)
 	}
 	return statement

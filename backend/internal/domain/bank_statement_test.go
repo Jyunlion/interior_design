@@ -2,6 +2,7 @@ package domain
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -235,5 +236,177 @@ func TestMatchDepositsSuggestsPartialPayments(t *testing.T) {
 				t.Fatalf("matches = %+v\nwant %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestMatchDepositsDoesNotGuessBetweenEqualCandidatesOfDifferentCases(t *testing.T) {
+	deposits := []BankDeposit{{Date: "2026-12-15", Amount: 100000}}
+	candidates := []DepositCandidate{
+		{Amount: 100000, CaseID: 1},
+		{Amount: 100000, CaseID: 2},
+		{Amount: 100000, CaseID: 3},
+		{Amount: 100000, CaseID: 4},
+	}
+	got := MatchDeposits(deposits, candidates, nil)
+	want := []DepositMatch{{Confidence: DepositAmbiguous, Candidate: -1, Alternatives: []int{0, 1, 2, 3}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("matches = %+v\nwant %+v", got, want)
+	}
+}
+
+func TestMatchDepositsRanksEqualCandidates(t *testing.T) {
+	tests := []struct {
+		name       string
+		deposits   []BankDeposit
+		candidates []DepositCandidate
+		want       []DepositMatch
+	}{
+		{
+			name:       "installments of the same case take the earliest",
+			deposits:   []BankDeposit{{Amount: 50000}},
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1}, {Amount: 50000, CaseID: 1}},
+			want:       []DepositMatch{{Confidence: DepositAmountOnly, Candidate: 0, Alternatives: []int{1}}},
+		},
+		{
+			name:       "client transfer report beats an unreported installment",
+			deposits:   []BankDeposit{{Amount: 50000}},
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1}, {Amount: 50000, CaseID: 2, Reported: true}},
+			want:       []DepositMatch{{Confidence: DepositAmountOnly, Candidate: 1, Alternatives: []int{0}}},
+		},
+		{
+			name:       "two reports of different cases stay ambiguous",
+			deposits:   []BankDeposit{{Amount: 50000}},
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1, Reported: true}, {Amount: 50000, CaseID: 2, Reported: true}},
+			want:       []DepositMatch{{Confidence: DepositAmbiguous, Candidate: -1, Alternatives: []int{0, 1}}},
+		},
+		{
+			name:       "ambiguous deposits do not use up candidates",
+			deposits:   []BankDeposit{{Amount: 50000}, {Amount: 50000}},
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1}, {Amount: 50000, CaseID: 2}},
+			want: []DepositMatch{
+				{Confidence: DepositAmbiguous, Candidate: -1, Alternatives: []int{0, 1}},
+				{Confidence: DepositAmbiguous, Candidate: -1, Alternatives: []int{0, 1}},
+			},
+		},
+		{
+			name:       "a tail match settles the rest",
+			deposits:   []BankDeposit{{Amount: 50000}, {Amount: 50000, Tail: "22222"}},
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1}, {Amount: 50000, CaseID: 2, Tails: []string{"22222"}}},
+			want: []DepositMatch{
+				{Confidence: DepositAmountOnly, Candidate: 0, Alternatives: []int{1}},
+				{Confidence: DepositAmountTail, Candidate: 1, Alternatives: []int{0}},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := MatchDeposits(tt.deposits, tt.candidates, nil)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("matches = %+v\nwant %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMatchDepositsUsesNamesInTheStatementText(t *testing.T) {
+	equal := []DepositCandidate{
+		{Amount: 50000, CaseID: 1, ClientName: "李大華", CaseName: "內湖李宅"},
+		{Amount: 50000, CaseID: 2, ClientName: "王小明", CaseName: "敦化王宅"},
+	}
+	named := DepositMatch{Confidence: DepositAmountOnly, Candidate: 1, Alternatives: []int{0}, NameMatch: true}
+	ambiguous := DepositMatch{Confidence: DepositAmbiguous, Candidate: -1, Alternatives: []int{0, 1}}
+	tests := []struct {
+		name       string
+		memo       string
+		amount     int64
+		tail       string
+		candidates []DepositCandidate
+		want       DepositMatch
+	}{
+		{name: "full client name", memo: "跨行轉入 王小明", candidates: equal, want: named},
+		{name: "masked client name", memo: "跨行轉入 王*明", candidates: equal, want: named},
+		{name: "masked with a circle", memo: "王○明 轉帳", candidates: equal, want: named},
+		{name: "given name only", memo: "小明 二期款", candidates: equal, want: named},
+		{name: "case name", memo: "敦化王宅 二期", candidates: equal, want: named},
+		{name: "no name stays ambiguous", memo: "跨行轉入", candidates: equal, want: ambiguous},
+		{name: "masked name needs the surname", memo: "陳*明", candidates: equal, want: ambiguous},
+		{
+			name:       "one character name is ignored",
+			memo:       "王 轉入",
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1, ClientName: "李"}, {Amount: 50000, CaseID: 2, ClientName: "王"}},
+			want:       ambiguous,
+		},
+		{
+			name:       "generic title is not a name",
+			memo:       "李先生 轉入",
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1, ClientName: "陳先生"}, {Amount: 50000, CaseID: 2, ClientName: "王先生"}},
+			want:       ambiguous,
+		},
+		{
+			name:       "name matching two cases is ignored",
+			memo:       "美玲 轉入",
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1, ClientName: "陳美玲"}, {Amount: 50000, CaseID: 2, ClientName: "林美玲"}},
+			want:       ambiguous,
+		},
+		{
+			name:       "latin name on word boundaries",
+			memo:       "AMY CHEN TRANSFER",
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1, ClientName: "Ann Wu"}, {Amount: 50000, CaseID: 2, ClientName: "Amy Chen"}},
+			want:       named,
+		},
+		{
+			name:       "short latin name is ignored",
+			memo:       "LI TRANSFER",
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1, ClientName: "Wu"}, {Amount: 50000, CaseID: 2, ClientName: "Li"}},
+			want:       ambiguous,
+		},
+		{
+			name:       "latin name inside a word is ignored",
+			memo:       "ANNUAL INTEREST",
+			candidates: []DepositCandidate{{Amount: 50000, CaseID: 1, ClientName: "Amy"}, {Amount: 50000, CaseID: 2, ClientName: "Ann"}},
+			want:       ambiguous,
+		},
+		{
+			name:   "name qualifies a partial payment",
+			memo:   "王小明 轉入",
+			amount: 40000,
+			candidates: []DepositCandidate{
+				{Amount: 100000, CaseID: 1, ClientName: "李大華", AllowPartial: true},
+				{Amount: 80000, CaseID: 2, ClientName: "王小明", AllowPartial: true},
+			},
+			want: DepositMatch{Confidence: DepositPartial, Candidate: 1, Alternatives: []int{0}, NameMatch: true},
+		},
+		{
+			name:   "name ranks first among partial tail matches",
+			memo:   "王小明 12345",
+			amount: 40000,
+			tail:   "12345",
+			candidates: []DepositCandidate{
+				{Amount: 100000, CaseID: 1, ClientName: "李大華", Tails: []string{"12345"}, AllowPartial: true},
+				{Amount: 80000, CaseID: 2, ClientName: "王小明", Tails: []string{"12345"}, AllowPartial: true},
+			},
+			want: DepositMatch{Confidence: DepositPartial, Candidate: 1, Alternatives: []int{0}, NameMatch: true},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			amount := tt.amount
+			if amount == 0 {
+				amount = 50000
+			}
+			deposit := BankDeposit{Amount: amount, Tail: tt.tail, Memo: tt.memo}
+			got := MatchDeposits([]BankDeposit{deposit}, tt.candidates, nil)
+			if !reflect.DeepEqual(got[0], tt.want) {
+				t.Fatalf("match = %+v\nwant %+v", got[0], tt.want)
+			}
+		})
+	}
+}
+
+func TestParseBankStatementKeepsFullMemoForNames(t *testing.T) {
+	long := strings.Repeat("備註", 40)
+	statement := ParseBankStatement("2026/12/15\t跨行轉入\t120,000\t" + long + " 王小明\n")
+	if len(statement.Deposits) != 1 || !strings.Contains(statement.Deposits[0].Memo, "王小明") || strings.Contains(statement.Deposits[0].Text, "王小明") {
+		t.Fatalf("deposits = %+v", statement.Deposits)
 	}
 }

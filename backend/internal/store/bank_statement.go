@@ -41,6 +41,7 @@ type BankMatchLine struct {
 	domain.BankDeposit
 	Confidence   domain.DepositConfidence `json:"confidence"`
 	Suggestion   *BankMatchCandidate      `json:"suggestion"`
+	NameMatch    bool                     `json:"nameMatch"`
 	Alternatives []BankMatchCandidate     `json:"alternatives"`
 }
 
@@ -71,10 +72,13 @@ func (s *Store) MatchBankStatement(ctx context.Context, input BankStatementInput
 	}
 	pool := make([]domain.DepositCandidate, len(candidates))
 	for i, c := range candidates {
-		pool[i] = domain.DepositCandidate{Amount: c.Amount, Tails: c.tails, AllowPartial: c.Kind == BankMatchMilestone}
+		pool[i] = domain.DepositCandidate{
+			Amount: c.Amount, Tails: c.tails, AllowPartial: c.Kind == BankMatchMilestone,
+			CaseID: c.CaseID, ClientName: c.ClientName, CaseName: c.CaseName, Reported: c.Kind != BankMatchMilestone,
+		}
 	}
 	for i, match := range domain.MatchDeposits(statement.Deposits, pool, recorded) {
-		line := BankMatchLine{BankDeposit: statement.Deposits[i], Confidence: match.Confidence, Alternatives: []BankMatchCandidate{}}
+		line := BankMatchLine{BankDeposit: statement.Deposits[i], Confidence: match.Confidence, NameMatch: match.NameMatch, Alternatives: []BankMatchCandidate{}}
 		if match.Candidate >= 0 {
 			suggestion := candidates[match.Candidate]
 			line.Suggestion = &suggestion
