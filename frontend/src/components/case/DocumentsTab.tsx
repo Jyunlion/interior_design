@@ -141,12 +141,12 @@ function DocumentRow({ caseData, latest, older, findOpen, onChanged, onNewVersio
           上傳新版本
         </button>
         {!linkToken && (
-          <button type="button" className="button button--line button--small" onClick={handleLink}>
-            傳到 LINE
+          <button type="button" className="button button--secondary button--small" onClick={handleLink}>
+            傳檔案連結
           </button>
         )}
       </div>
-      {linkToken && <ShareActions token={linkToken} title="連結已產生，傳給師傅或業主" message={documentMessage(caseData, latest)} />}
+      {linkToken && <ShareActions token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} />}
       <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} onChanged={onChanged} />
       <details>
         <summary>{older.length > 0 ? `舊版本（${older.length}）與刪除` : '刪除'}</summary>
@@ -234,7 +234,7 @@ function ClientApproval({ caseData, latest, older, findOpen, onChanged }: Approv
         </p>
       )}
       {shareToken ? (
-        <ShareActions token={shareToken} title="傳給業主簽名確認這一版" message={drawingApprovalMessage(caseData, latest)} />
+        <ShareActions token={shareToken} title="簽名確認連結：傳給業主簽名確認這一版" lineLabel="LINE 傳確認連結" message={drawingApprovalMessage(caseData, latest)} />
       ) : (
         <button type="button" className="button button--secondary button--block" onClick={request}>
           請業主確認這一版

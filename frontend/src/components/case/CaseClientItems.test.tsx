@@ -92,6 +92,18 @@ describe('CaseClientItems', () => {
     expect(within(section).getByText(/業主 .* 回報已買/)).toBeInTheDocument()
   })
 
+  it('says how many days an undelivered item is overdue', async () => {
+    const today = todayInTaipei()
+    stubApi([item({ id: 1, name: '冰箱', quantity: 1, neededBy: addDays(today, -2), trade: '木作' }), item({ id: 2, name: '吊燈', quantity: 1, neededBy: addDays(today, 1) })], 'tok123')
+    const section = await renderSection()
+
+    expect(within(section).getByText('冰箱已逾期 2 天，還沒送到工地。')).toBeInTheDocument()
+    expect(within(section).getByText('1 項自備品 3 天內要送到工地，還沒送到。')).toBeInTheDocument()
+    expect(within(section).getByText(/前送到・已逾期 2 天・木作進場用/)).toHaveClass('text-danger')
+    const text = decodeURIComponent(within(section).getByRole('link', { name: 'LINE 提醒業主' }).getAttribute('href') ?? '')
+    expect(text).toContain('（已過期限）')
+  })
+
   it('creates the progress link first when there is none', async () => {
     stubApi([item({ neededBy: todayInTaipei() })], '')
     const section = await renderSection()

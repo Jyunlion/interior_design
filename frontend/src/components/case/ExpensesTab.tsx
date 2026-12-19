@@ -14,7 +14,8 @@ import PayeeMatchHint from '../PayeeMatchHint.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import { scrollBehavior } from '../../lib/reveal.ts'
-import { useIssuesInvoices, useReceiptNoInput } from '../../lib/receiptNo.ts'
+import { inputInvoiceError, parseInputInvoiceNo, useIssuesInvoices } from '../../lib/receiptNo.ts'
+import { useFieldError } from '../../lib/useFieldError.ts'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: Pick<ExpenseInput, 'payee' | 'trade'> }
 
@@ -337,7 +338,8 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
-  const invoiceNo = useReceiptNoInput(initial?.invoiceNo ?? '')
+  const [invoiceNo, setInvoiceNo] = useState(initial?.invoiceNo ?? '')
+  const fields = useFieldError<'invoiceNo'>()
   const showInvoiceNo = useIssuesInvoices() || Boolean(initial?.invoiceNo)
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
   const parsed = parseMoney(amount)
@@ -353,8 +355,13 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
     if (validAmount === null) {
       return
     }
+    const parsedInvoiceNo = parseInputInvoiceNo(invoiceNo)
+    if (parsedInvoiceNo === null) {
+      fields.fail('invoiceNo', inputInvoiceError)
+      return
+    }
     setBusy(true)
-    await onSubmit({ ...input, amount: validAmount, invoiceNo: invoiceNo.normalized })
+    await onSubmit({ ...input, amount: validAmount, invoiceNo: parsedInvoiceNo })
     setBusy(false)
   }
 
@@ -397,8 +404,21 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
       {showInvoiceNo && (
         <label className="field">
           <span>進項發票號碼（選填）</span>
-          <input className="input" placeholder="例：AB-12345678" {...invoiceNo.inputProps} />
-          <span className="hint">{invoiceNo.hint || '拿到開工作室統編的發票才填，營業稅期別依支出日期算成可扣抵進項'}</span>
+          <input
+            className="input"
+            placeholder="例：AB-12345678"
+            maxLength={30}
+            autoCapitalize="characters"
+            value={invoiceNo}
+            {...fields.control('invoiceNo')}
+            onChange={(e) => {
+              setInvoiceNo(e.target.value)
+              fields.clear('invoiceNo')
+            }}
+            onBlur={() => setInvoiceNo((current) => parseInputInvoiceNo(current) || current)}
+          />
+          <ErrorText id={fields.errorId('invoiceNo')} message={fields.message('invoiceNo')} />
+          <span className="hint">拿到開工作室統編的發票才填（2 個英文字母加 8 個數字），營業稅期別依支出日期算成可扣抵進項</span>
         </label>
       )}
       <label className="checkbox">
