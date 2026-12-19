@@ -7,8 +7,9 @@ import { formatMoney, todayInTaipei } from './format.ts'
 import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices.ts'
 import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
+import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 
-export type TodayFocus = 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance'
+export type TodayFocus = 'delayRisk' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'invoiceReady' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -82,6 +83,7 @@ function clientReplyTab(summary: CaseSummary): string {
 }
 
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
+  delayRisk: (c) => `/cases/${c.id}?tab=schedule#${delayRiskAnchor}`,
   warrantyCheckin: (c) => `/cases/${c.id}#${warrantyCheckinAnchor}`,
   remind: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   drawings: (c) => `/cases/${c.id}?tab=documents`,
@@ -94,6 +96,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
 }
 
 export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
+  delayRisk: delayRiskCount,
   warrantyCheckin: warrantyCheckinDueCount,
   remind: remindCount,
   drawings: drawingRemindCount,
@@ -106,6 +109,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
+  delayRisk: '可能延誤',
   warrantyCheckin: '保固快到期',
   remind: '該提醒業主',
   drawings: '圖面等業主確認',
@@ -183,6 +187,13 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   }
   tasks.push(...stopNoticeTasks(notices, today))
   tasks.push(...resumeTasks(notices))
+  const delayed = countsBy(cases, delayRiskCount)
+  if (delayed.length === 1) {
+    const [{ c }] = delayed
+    tasks.push({ key: 'delayRisk', label: `${c.name}可能延誤`, detail: delayRiskSummary(c.summary.delayRisks ?? []), to: singleCasePaths.delayRisk(c) })
+  } else if (delayed.length > 1) {
+    tasks.push(caseTask('delayRisk', delayed, `${focusLabels.delayRisk} ${delayed.length} 案`))
+  }
   const warrantyCheckin = countsBy(cases, warrantyCheckinDueCount)
   if (warrantyCheckin.length === 1) {
     const [{ c }] = warrantyCheckin

@@ -175,3 +175,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [share-large-text](2026-12-19-share-large-text.md) | 所有分享頁頁首「字放大」(aA) 鈕：根字級 ×1.25、記住設定、360／390 寬不溢位 | #349 |
 | [home-case-list-perf](2026-12-19-home-case-list-perf.md) | 首頁與案件列表在案件多時仍快：並行獨立查詢、連線池 10、關閉 JIT、seedbig -home -db-latency | #351 |
 | [site-log-crew-prefill](2026-12-19-site-log-crew-prefill.md) | 施工日誌一鍵帶入今天在場的工班與出工人數（不施工日提示） | #352 |
+| [home-delay-risk](2026-12-19-home-delay-risk.md) | 首頁「可能延誤」：完工日剩 7 個工作天仍有工班沒完工、排到完工日後、師傅沒回報完工；排程分頁列原因並可調整完工日或 LINE 提醒師傅 | #358 |

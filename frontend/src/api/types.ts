@@ -97,6 +97,18 @@ export type CaseSummary = {
   crewInsuranceDue?: number
   warrantyCheckinDue?: number
   crewInsuranceContactIds?: number[]
+  delayRisks?: DelayRisk[]
+}
+
+export type DelayRisk = {
+  kind: 'finishSoon' | 'afterFinish' | 'unreported'
+  assignmentId?: number
+  trade?: string
+  crewName?: string
+  endsOn?: string
+  finishOn?: string
+  workdaysLeft?: number
+  unfinished?: number
 }
 
 export type Case = CaseInput & {
