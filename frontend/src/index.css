@@ -4470,3 +4470,7 @@ button.before-after-pick__slot {
 .week-ahead__later {
   margin: 0;
 }
+
+.claim-offer .button {
+  min-height: 44px;
+}

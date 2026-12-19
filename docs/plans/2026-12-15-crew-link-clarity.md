@@ -23,3 +23,10 @@
 
 ## 驗證方式
 - `crew_link_clarity_test.go`（連結回傳施工項目不含金額、對帳單連結只在唯一比對時出現、撤銷後消失）、外洩總掃描；`CaseCrewClaims.test.tsx`（先寫失敗測試）、`CrewClaims.test.tsx`、`CrewWork.test.tsx`、`crewWork.test.ts`、`schedule.test.ts`；390×844 截圖檢查；wf-verify 全套。
+
+## 後續：完工回報順便請款（自主開發 #345）
+
+- 師傅在連結送出完工回報且沒有取消勾選任何施工項目（不是部分完工）時，完工卡片上方出現「要一起請款嗎？還可請 NT$X」，按「一起請款」展開既有請款表單，金額帶入還可請（包工：議定－已請；點工：應計－已請，沿用 `crewClaimable`），師傅可改金額、填明細後送出；「先不用」一鍵略過。
+- 還可請為 0 或沒有議定／點工單價時不出現。只在剛送出完工的那次顯示，重新開連結不再出現（請款區原本就一直有「還可請」）。
+- 沿用 `POST /share/{token}/crew-claims`，沒有新端點，設計師照原本的核對流程處理；狀態放在 `CrewView`（完工後元件會換位置重掛），元件為 `CrewClaims.tsx` 的 `ClaimOffer`。
+- 測試：`CrewClaims.test.tsx`（包工／點工帶入、略過、隱藏條件）、`CrewViewFinish.test.tsx`（送出後出現、未完成不出現）。

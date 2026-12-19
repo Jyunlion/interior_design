@@ -4,7 +4,7 @@ import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
 import { claimStatusBadge, claimStatusLabel, crewClaimable, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatDateTime, formatMoney } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -52,10 +52,10 @@ function ClaimRow({ token, crew, claim, resubmitting, onUpdated, onResubmit }: C
   )
 }
 
-type ClaimFormProps = UpdateProps & { crew: ShareCrew; from?: ShareCrewClaim; onClose: () => void }
+type ClaimFormProps = UpdateProps & { crew: ShareCrew; from?: ShareCrewClaim; initialAmount?: number; onClose: () => void }
 
-function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
-  const [amount, setAmount] = useState(from ? String(from.amount) : '')
+export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose }: ClaimFormProps) {
+  const [amount, setAmount] = useState(from ? String(from.amount) : initialAmount ? String(initialAmount) : '')
   const [description, setDescription] = useState(from?.description ?? '')
   const [photoIds, setPhotoIds] = useState<number[]>(from?.photoIds.slice(0, maxClaimPhotos) ?? [])
   const [photosPending, setPhotosPending] = useState(0)
@@ -139,6 +139,34 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
         </button>
       </div>
     </form>
+  )
+}
+
+export function ClaimOffer({ token, crew, onUpdated, onDismiss }: UpdateProps & { crew: ShareCrew; onDismiss: () => void }) {
+  const [filling, setFilling] = useState(false)
+  const claimable = crewClaimable(crew)
+  if (crew.unfinished.length > 0 || claimable <= 0) {
+    return null
+  }
+  if (filling) {
+    return (
+      <section className="notice stack claim-offer" aria-label="完工順便請款">
+        <ClaimForm token={token} crew={crew} initialAmount={claimable} onUpdated={onUpdated} onClose={onDismiss} />
+      </section>
+    )
+  }
+  return (
+    <section className="notice stack claim-offer no-print" aria-label="完工順便請款">
+      <strong>要一起請款嗎？還可請 {formatMoney(claimable)}</strong>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onDismiss}>
+          先不用
+        </button>
+        <button type="button" className="button button--primary button--large" onClick={() => setFilling(true)}>
+          一起請款
+        </button>
+      </div>
+    </section>
   )
 }
 

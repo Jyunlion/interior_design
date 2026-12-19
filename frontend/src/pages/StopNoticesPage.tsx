@@ -5,6 +5,7 @@ import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PreBreakBilling from '../components/PreBreakBilling.tsx'
+import ResumeChecklist from '../components/ResumeChecklist.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { formatDayRange } from '../lib/schedule.ts'
@@ -146,6 +147,7 @@ function NoticeCard({ notice, today, onEdit, onDeleted, onRecorded }: { notice: 
       </p>
       {unsent > 0 && <p className="hint">還有 {unsent} 案沒通知完。</p>}
       <p className="hint">{status.onLinks ? '業主進度連結與師傅連結正在顯示這則公告。' : status.text === '已結束' ? '已結束，連結不再顯示；停工日仍算在案件的不施工日。' : '開始前 14 天起才會出現在連結上。'}</p>
+      {notice.resume && <ResumeChecklist notice={{ title: notice.title, resume: notice.resume }} />}
       {upcoming && <PreBreakBilling notice={{ cases: notice.cases, billing }} />}
       <div className="button-row">
         <button type="button" className="button button--secondary button--small" onClick={onEdit}>

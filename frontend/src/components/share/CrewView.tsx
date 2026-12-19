@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
 import { api, crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew } from '../../api/types.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
@@ -16,7 +16,7 @@ import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
 import CrewSignerBar from './CrewSignerBar.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
 import CrewRequests from './CrewRequests.tsx'
-import CrewClaims, { ReturnedClaimsNotice } from './CrewClaims.tsx'
+import CrewClaims, { ClaimOffer, ReturnedClaimsNotice } from './CrewClaims.tsx'
 import DocumentList from './DocumentList.tsx'
 import PunchFixList from './PunchFixList.tsx'
 import ShareFold from './ShareFold.tsx'
@@ -55,10 +55,17 @@ function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew;
   )
 }
 
-function CrewNextStep({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+type NextStepProps = UpdateProps & { crew: ShareCrew; claimOffered: boolean; onFinished: () => void; onOfferDismiss: () => void }
+
+function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOfferDismiss }: NextStepProps) {
   const stage = crewStage(crew)
   if (stage === 'done') {
-    return <CrewDone token={token} crew={crew} onUpdated={onUpdated} />
+    return (
+      <>
+        {claimOffered && <ClaimOffer token={token} crew={crew} onUpdated={onUpdated} onDismiss={onOfferDismiss} />}
+        <CrewDone token={token} crew={crew} onUpdated={onUpdated} />
+      </>
+    )
   }
   return (
     <section className="stack crew-next" aria-label="現在要做的事">
@@ -78,11 +85,11 @@ function CrewNextStep({ token, crew, onUpdated }: UpdateProps & { crew: ShareCre
               {crew.confirmedBy} 已於 {formatDateTime(crew.confirmedAt)} 確認可以進場
             </p>
           )}
-          <CrewDone token={token} crew={crew} onUpdated={onUpdated} prominent />
+          <CrewDone token={token} crew={crew} onUpdated={onUpdated} prominent onFinished={onFinished} />
         </>
       )}
       <CrewReschedule token={token} crew={crew} onUpdated={onUpdated} />
-      {stage === 'pending' && <CrewDone token={token} crew={crew} onUpdated={onUpdated} />}
+      {stage === 'pending' && <CrewDone token={token} crew={crew} onUpdated={onUpdated} onFinished={onFinished} />}
     </section>
   )
 }
@@ -130,6 +137,7 @@ function CrewView(props: UpdateProps & { crew: ShareCrew; address: string }) {
 }
 
 function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
+  const [claimOffered, setClaimOffered] = useState(false)
   const punchItems = crew.punchItems ?? []
   const punchWaiting = punchItems.some((item) => !item.fixReport)
   const signer = useContext(SignerNameContext)
@@ -142,7 +150,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
       <CrewLabor token={token} crew={crew} onUpdated={onUpdated} />
       <ReturnedClaimsNotice claims={crew.claims ?? []} />
       {punchWaiting && punchList}
-      <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} />
+      <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} claimOffered={claimOffered} onFinished={() => setClaimOffered(true)} onOfferDismiss={() => setClaimOffered(false)} />
       <SiteRules crew={crew} />
       {crew.note && (
         <section className="notice crew-note" aria-label="注意事項">
