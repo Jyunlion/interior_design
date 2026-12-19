@@ -55,6 +55,7 @@ describe('schedule helpers', () => {
     expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000（已講好）\n施工圖和確認進場：https://example.test/s/abc')
     expect(crewMessage(paid, 'https://example.test/s/abc')).not.toContain('工錢')
     expect(crewMessage({ ...assignment, agreedPay: null }, undefined, [], true)).not.toContain('工錢')
+    expect(crewMessage({ ...assignment, agreedPay: null, dayRate: 2500 }, undefined, [], true)).toContain('工錢：點工每工 NT$ 2,500（已講好）')
   })
 
   it('lists the crew work items right after the address', () => {

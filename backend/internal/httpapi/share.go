@@ -138,6 +138,7 @@ type shareCrewLabor struct {
 	DayRate int64                 `json:"dayRate"`
 	Claimed int64                 `json:"claimed"`
 	Days    []shareCrewLaborEntry `json:"days"`
+	Ack     *store.CrewPayAck     `json:"ack"`
 }
 
 type shareCrewLaborEntry struct {
@@ -154,7 +155,7 @@ func crewLabor(assignment store.CrewAssignment) *shareCrewLabor {
 	for i, day := range assignment.LaborDays {
 		days[i] = shareCrewLaborEntry{WorkOn: day.WorkOn, Workers: day.Workers, Note: day.Note}
 	}
-	return &shareCrewLabor{DayRate: *assignment.DayRate, Claimed: assignment.ClaimedPay, Days: days}
+	return &shareCrewLabor{DayRate: *assignment.DayRate, Claimed: assignment.ClaimedPay, Days: days, Ack: assignment.PayAck}
 }
 
 type shareCrewPay struct {
