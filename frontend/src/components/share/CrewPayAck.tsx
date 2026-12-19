@@ -1,26 +1,19 @@
 import { api } from '../../api/client.ts'
-import type { CrewPayAck as Ack, ShareCrew } from '../../api/types.ts'
-import { ackedPayText, payAckDay, payAckState, payTermsText, type PayTerms } from '../../lib/crewPay.ts'
+import type { ShareCrew } from '../../api/types.ts'
+import { ackedPayText, crewPayTerms, payAckDay, payAckState, payTermsText } from '../../lib/crewPay.ts'
 import { formatMoney } from '../../lib/format.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
-function crewTerms(crew: ShareCrew): { terms: PayTerms; ack: Ack | null | undefined } | null {
-  if (crew.labor) {
-    return { terms: { amount: crew.labor.dayRate, perDay: true }, ack: crew.labor.ack }
-  }
-  return crew.pay ? { terms: { amount: crew.pay.agreed, perDay: false }, ack: crew.pay.ack } : null
-}
-
 function CrewPayAck({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
-  const current = crewTerms(crew)
+  const current = crewPayTerms(crew)
   if (!current) {
     return null
   }
   const { terms, ack } = current
   const state = payAckState(terms, ack)
   return (
-    <section className="stack crew-pay-ack" aria-label={terms.perDay ? '點工單價' : '議定工錢'}>
+    <section id="crew-pay-ack" className="stack crew-pay-ack" aria-label={terms.perDay ? '點工單價' : '議定工錢'}>
       <p className="crew-pay-ack__amount">
         {terms.perDay ? '點工 每工' : '議定工錢'} <strong>{formatMoney(terms.amount)}</strong>
       </p>

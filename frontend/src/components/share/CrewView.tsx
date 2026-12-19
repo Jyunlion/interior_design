@@ -1,12 +1,13 @@
 import { useContext, useState } from 'react'
 import { api, crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew } from '../../api/types.ts'
+import { crewPayAckPending } from '../../lib/crewPay.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import { SignerNameContext } from '../../lib/signerName.ts'
 import { offDaysBetween, offDaysText } from '../../lib/workCalendar.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import DayRangeText from './DayRangeText.tsx'
 import CrewDone from './CrewDone.tsx'
 import CrewNeighbors from './CrewNeighbors.tsx'
 import CrewLabor from './CrewLabor.tsx'
@@ -47,11 +48,42 @@ function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew;
         {crew.crewName && `・${crew.crewName}`}
         <span className={`badge badge--${stage.badge}`}>{stage.text}</span>
       </p>
-      <p className="crew-hero__dates">{formatDayRange(crew.startsOn, crew.endsOn)}</p>
+      <p className="crew-hero__dates">
+        <DayRangeText startsOn={crew.startsOn} endsOn={crew.endsOn} />
+      </p>
       {crew.sundayWork && <p className="crew-hero__sunday">週日也上工</p>}
       <SiteMapLink address={address} />
       {!crew.doneAt && <AddToCalendarLink href={crewVisitCalendarUrl(token)} label="把進場日期加入行事曆" />}
     </section>
+  )
+}
+
+function EntryConfirm({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+  if (crew.doneAt) {
+    return null
+  }
+  if (!crew.confirmedAt) {
+    return (
+      <ConfirmForm
+        label="可以進場，確認"
+        compactName
+        hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : '日期不行，請按下面「無法如期進場」。'}
+        onConfirm={(name) => api.confirmShare(token, name)}
+        onUpdated={onUpdated}
+      />
+    )
+  }
+  return (
+    <>
+      <p className="notice notice--done">
+        {crew.confirmedBy} 已於 {formatDateTime(crew.confirmedAt)} 確認可以進場
+      </p>
+      {crewPayAckPending(crew) && (
+        <p className="notice notice--warning" role="status">
+          還差一步：請按下面的 <a href="#crew-pay-ack">「工錢我同意」</a>
+        </p>
+      )}
+    </>
   )
 }
 
@@ -70,24 +102,7 @@ function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOffe
   return (
     <section className="stack crew-next" aria-label="現在要做的事">
       <RescheduleNotice crew={crew} />
-      {stage === 'pending' ? (
-        <ConfirmForm
-          label="可以進場，確認"
-          compactName
-          hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : '日期不行，請按下面「無法如期進場」。'}
-          onConfirm={(name) => api.confirmShare(token, name)}
-          onUpdated={onUpdated}
-        />
-      ) : (
-        <>
-          {crew.confirmedAt && (
-            <p className="notice notice--done">
-              {crew.confirmedBy} 已於 {formatDateTime(crew.confirmedAt)} 確認可以進場
-            </p>
-          )}
-          <CrewDone token={token} crew={crew} onUpdated={onUpdated} prominent onFinished={onFinished} />
-        </>
-      )}
+      {stage === 'confirmed' && <CrewDone token={token} crew={crew} onUpdated={onUpdated} prominent onFinished={onFinished} />}
       <CrewReschedule token={token} crew={crew} onUpdated={onUpdated} />
       {stage === 'pending' && <CrewDone token={token} crew={crew} onUpdated={onUpdated} onFinished={onFinished} />}
     </section>
@@ -146,6 +161,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
     <section className="stack crew-share">
       <CrewSummary token={token} crew={crew} address={address} />
       <CrewSignerBar />
+      <EntryConfirm token={token} crew={crew} onUpdated={onUpdated} />
       <CrewPayAck token={token} crew={crew} onUpdated={onUpdated} />
       <CrewLabor token={token} crew={crew} onUpdated={onUpdated} />
       <ReturnedClaimsNotice claims={crew.claims ?? []} />

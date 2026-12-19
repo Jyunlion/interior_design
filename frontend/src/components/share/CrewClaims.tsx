@@ -211,7 +211,7 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
       {crew.pay && <p className="notice">{crewPayLine(crew.pay)}</p>}
       {crew.labor && <p className="notice">{crewLaborLine(crew.labor)}</p>}
       {open ? (
-        <ClaimForm token={token} crew={crew} onUpdated={onUpdated} onClose={() => setOpen(false)} />
+        <ClaimForm token={token} crew={crew} initialAmount={crewClaimable(crew)} onUpdated={onUpdated} onClose={() => setOpen(false)} />
       ) : (
         <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setOpen(true)}>
           回報請款

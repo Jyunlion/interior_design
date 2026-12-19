@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { crewChecklist } from '../../lib/crewWork.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { doneWarning } from '../../lib/crewDoneWarning.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
@@ -22,6 +23,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
   const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [warning, setWarning] = useState('')
   const [photosPending, setPhotosPending] = useState(0)
   const [unfinished, setUnfinished] = useState<ReadonlySet<string>>(new Set())
   const checklist = crewChecklist(crew.work.items)
@@ -72,12 +74,22 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
     )
   }
 
-  async function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) {
       setError(missingNameError(signer))
       return
     }
+    const caution = doneWarning(crew, todayInTaipei())
+    if (caution && !warning) {
+      setError('')
+      setWarning(caution)
+      return
+    }
+    void submit()
+  }
+
+  async function submit() {
     setBusy(true)
     try {
       onUpdated(await api.reportCrewDone(token, {
@@ -87,6 +99,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
           unfinishedItemKeys: checklist.filter((item) => unfinished.has(item.key)).map((item) => item.key),
         }),)
       signer.remember(name)
+      setWarning('')
       if (unfinished.size === 0) {
         onFinished?.()
       }
@@ -136,14 +149,28 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
       </label>
       <SignerNameField field={signer} />
       <ErrorText message={error} />
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
-          送出完工回報
-        </button>
-      </div>
+      {warning ? (
+        <div className="notice notice--warning stack" role="alertdialog" aria-label="確認回報完工">
+          <strong>{warning}</strong>
+          <div className="button-row button-row--split">
+            <button type="button" className="button button--secondary" onClick={() => setWarning('')}>
+              先不要
+            </button>
+            <button type="button" className="button button--primary button--large" disabled={busy} onClick={() => void submit()}>
+              確定回報
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>
+            取消
+          </button>
+          <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
+            送出完工回報
+          </button>
+        </div>
+      )}
     </form>
   )
 }

@@ -56,4 +56,61 @@ describe('CrewView finish and claim', () => {
     await screen.findByText(/已於 .* 回報完工/)
     expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
   })
+
+  it('asks to confirm before reporting done ahead of the start date', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-13T02:00:00Z'))
+    try {
+      stubDone({ ...base, doneAt: '2026-12-13T08:00:00Z', doneBy: '阿明' })
+      render(<Harness />)
+      fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+      fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+      expect(screen.getByText('還沒到進場日，確定要回報完工嗎？')).toBeInTheDocument()
+      expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '先不要' }))
+      expect(screen.getByRole('button', { name: '送出完工回報' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+      fireEvent.click(screen.getByRole('button', { name: '確定回報' }))
+      expect(await screen.findByText(/已於 .* 回報完工/, {}, { timeout: 3000 })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('warns about open punch items assigned to the crew', () => {
+    stubDone({ ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明' })
+    const punch = { id: 1, location: '客廳', description: '油漆不均', photoIds: [], fixReport: null, createdAt: '' }
+    function WithPunch() {
+      return <CrewView token="abc" crew={{ ...base, punchItems: [punch, { ...punch, id: 2 }] } as ShareCrew} address="" onUpdated={() => undefined} />
+    }
+    render(<WithPunch />)
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+    expect(screen.getByText('還有 2 項缺失待改善，確定要回報完工嗎？')).toBeInTheDocument()
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+  })
+
+  it('splits the hero dates so a date never breaks inside', () => {
+    render(<Harness />)
+    const hero = document.querySelector('.crew-hero__dates')
+    expect([...hero!.querySelectorAll('.no-break')].map((node) => node.textContent)).toEqual(['12/14（一）', '12/16（三）'])
+    expect(hero!.textContent).toBe('12/14（一）～12/16（三）')
+  })
+
+  it('puts the entry confirmation under the hero and hints at pay agreement after confirming', async () => {
+    const pending: ShareCrew = { ...base, confirmedAt: null, confirmedBy: '' }
+    const confirmed = { ...base }
+    stubDone(confirmed)
+    function Pending() {
+      const [crew, setCrew] = useState(pending)
+      return <CrewView token="abc" crew={crew} address="" onUpdated={(view) => view.kind === 'crew' && view.crew && setCrew(view.crew)} />
+    }
+    render(<Pending />)
+    const confirm = screen.getByRole('button', { name: '可以進場，確認' })
+    const payAck = screen.getByRole('button', { name: '工錢我同意' })
+    expect(confirm.compareDocumentPosition(payAck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(confirm)
+    expect(await screen.findByText(/還差一步/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '「工錢我同意」' })).toHaveAttribute('href', '#crew-pay-ack')
+  })
 })
