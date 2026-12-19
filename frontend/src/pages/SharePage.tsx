@@ -22,6 +22,7 @@ import SelectionsView from '../components/share/SelectionsView.tsx'
 import SettlementView from '../components/share/SettlementView.tsx'
 import PunchView from '../components/share/PunchView.tsx'
 import PeerView from '../components/share/PeerView.tsx'
+import LargeTextToggle from '../components/share/LargeTextToggle.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
 import { planRange } from '../lib/plannedDates.ts'
 import { noSignerMemory, SignerNameContext, signerMemory, signerScope } from '../lib/signerName.ts'
@@ -77,6 +78,7 @@ function SharePage() {
     return (
       <main className="page share-page">
         <header className="doc-header">
+          <LargeTextToggle />
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
             裝修需求調查
@@ -93,6 +95,7 @@ function SharePage() {
     return (
       <main className="page share-page share-page--crew">
         <header className="doc-header">
+          <LargeTextToggle />
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
             我的行程
@@ -110,6 +113,7 @@ function SharePage() {
     return (
       <main className="page share-page share-page--crew">
         <header className="doc-header">
+          <LargeTextToggle />
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
             師傅對帳單
@@ -131,6 +135,7 @@ function SharePage() {
     <SignerNameContext.Provider value={memory}>
       <main className={`page share-page${view.kind === 'crew' || view.kind === 'punch' ? ' share-page--crew' : ''}`}>
         <header className="doc-header">
+          <LargeTextToggle />
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
             {view.kind === 'payment' && view.payment?.status === 'paid' ? '收款收據' : kindLabels[view.kind]}
