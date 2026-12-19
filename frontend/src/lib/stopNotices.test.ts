@@ -13,6 +13,7 @@ import {
   resumeCrewMessage,
   unconfirmedResumeCrews,
   stopNoticeForwardText,
+  upcomingBillingNotices,
 } from './stopNotices.ts'
 
 const notice = { title: '春節停工公告', startsOn: '2027-02-05', endsOn: '2027-02-14', message: '有急事請 LINE 我' }
@@ -96,5 +97,18 @@ describe('stop notices', () => {
     const resumeCase = { caseId: 1, address: '', workHours: '', firstWeekEndsOn: '2027-02-23', ...entry }
     expect(unconfirmedResumeCrews({ resume: { cases: [resumeCase] } }).map(({ crew }) => crew.assignmentId)).toEqual([11])
     expect(unconfirmedResumeCrews({ resume: null })).toEqual([])
+  })
+})
+
+describe('upcomingBillingNotices', () => {
+  it('keeps notices starting after today and within 30 days, soonest first', () => {
+    const notices = [
+      { id: 1, startsOn: '2027-01-20' },
+      { id: 2, startsOn: '2026-12-19' },
+      { id: 3, startsOn: '2027-01-18' },
+      { id: 4, startsOn: '2027-01-19' },
+      { id: 5, startsOn: '2026-12-20' },
+    ]
+    expect(upcomingBillingNotices(notices, '2026-12-19').map((n) => n.id)).toEqual([5, 3])
   })
 })

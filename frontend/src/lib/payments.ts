@@ -75,6 +75,34 @@ export function batchReceiptMessage(caseData: Pick<Case, 'name' | 'clientName'>,
   return [`${clientGreeting(caseData)}，「${caseData.name}」以下 ${receipts.length} 期共 ${formatMoney(total)} ${when}：`, ...lines, '謝謝您！'].join('\n')
 }
 
+export function combinedPaymentTotal(milestones: Pick<PaymentMilestone, 'amount'>[]): number {
+  return milestones.reduce((sum, milestone) => sum + milestone.amount, 0)
+}
+
+export function combinedPaymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: Pick<PaymentMilestone, 'name' | 'amount' | 'dueOn' | 'shareToken'>[]): string {
+  const lines = milestones.map((milestone) => {
+    const due = milestone.dueOn ? `，請於 ${formatDay(milestone.dueOn)}前付款` : ''
+    return `・${paymentLabel(milestone.name)} ${formatMoney(milestone.amount)}${due}，明細：\n${shareUrl(milestone.shareToken)}`
+  })
+  const head = `${clientGreeting(caseData)}，「${caseData.name}」以下 ${milestones.length} 期一起請款，共 ${formatMoney(combinedPaymentTotal(milestones))}：`
+  return [head, ...lines, '每期可分開付款，匯款後在該期連結按「我已匯款」就好，謝謝您！'].join('\n')
+}
+
+export type CaseBillingGroup<T> = { caseId: number; items: T[] }
+
+export function billingByCase<T extends { caseId: number }>(items: T[]): CaseBillingGroup<T>[] {
+  const groups: CaseBillingGroup<T>[] = []
+  for (const item of items) {
+    const group = groups.find((g) => g.caseId === item.caseId)
+    if (group) {
+      group.items.push(item)
+    } else {
+      groups.push({ caseId: item.caseId, items: [item] })
+    }
+  }
+  return groups
+}
+
 export function monthDayInTaipei(iso: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric' }).formatToParts(new Date(iso))
   const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? '')

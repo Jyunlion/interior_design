@@ -168,3 +168,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-insurance-roster](2026-12-19-crew-insurance-roster.md) | 師傅意外險到期日、排程過期提醒與施工人員名冊 | #326 |
 | [stop-work-notice](2026-12-19-stop-work-notice.md) | 停工公告：一次套到進行中案件，算進可施工日，業主／師傅連結顯示並逐案產生 LINE 文字 | #331 |
 | [progress-paid-consistency](2026-12-19-progress-paid-consistency.md) | 進度連結「已付」不一致與舊版報價「等待業主確認」查明為 seedbig 資料問題並修正 | #336 |
+| [warranty-expiry-checkin](2026-12-19-warranty-expiry-checkin.md) | 保固 30 天內到期：首頁待辦、一鍵 LINE 邀業主檢查並附報修連結、記錄已傳 | #341 |
+| [combined-payment-request](2026-12-19-combined-payment-request.md) | 同一案多期可請時一起請款、一則 LINE 列各期與連結；收支頁提醒停工前可以請的款 | #343 |

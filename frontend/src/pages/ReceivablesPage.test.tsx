@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../lib/format.ts'
+import { addDays } from '../lib/schedule.ts'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
-import type { Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
+import type { Case, CrewContact, ReceivablesOverview, StopNotice } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 import { settleEffects } from '../test/settle.ts'
 
@@ -119,9 +120,9 @@ describe('ReceivablesPage', () => {
     const withReady: ReceivablesOverview = {
       ...overview,
       billingReady: [
-        { milestoneId: 11, caseId: 3, caseName: '林宅', name: '第 2 期', amount: 300000, metOn: '2026-12-10', triggerKind: 'trade_done', trade: '木作' },
-        { milestoneId: 12, caseId: 4, caseName: '陳宅', name: '尾款', amount: 120000, metOn: '2026-12-11', triggerKind: 'accepted' },
-        { milestoneId: 13, caseId: 5, caseName: '王宅', name: '木作進場', amount: 80000, metOn: '2026-12-12', triggerKind: 'trade_start', trade: '木作' },
+        { milestoneId: 11, caseId: 3, caseName: '林宅', clientName: '', name: '第 2 期', amount: 300000, metOn: '2026-12-10', triggerKind: 'trade_done', trade: '木作' },
+        { milestoneId: 12, caseId: 4, caseName: '陳宅', clientName: '', name: '尾款', amount: 120000, metOn: '2026-12-11', triggerKind: 'accepted' },
+        { milestoneId: 13, caseId: 5, caseName: '王宅', clientName: '', name: '木作進場', amount: 80000, metOn: '2026-12-12', triggerKind: 'trade_start', trade: '木作' },
       ],
     }
     vi.stubGlobal(
@@ -138,6 +139,89 @@ describe('ReceivablesPage', () => {
     expect(within(section).getByRole('link', { name: /林宅・第 2 期.*2026\/12\/10 「木作」全部完工/ })).toHaveAttribute('href', '/cases/3?tab=payments')
     expect(within(section).getByRole('link', { name: /陳宅・尾款.*業主已驗收/ })).toHaveAttribute('href', '/cases/4?tab=payments')
     expect(within(section).getByRole('link', { name: /王宅・木作進場.*「木作」已進場/ })).toHaveAttribute('href', '/cases/5?tab=payments')
+  })
+
+  it('requests two ready installments of one case together and sends one LINE message', async () => {
+    const withReady: ReceivablesOverview = {
+      ...overview,
+      billingReady: [
+        { milestoneId: 11, caseId: 3, caseName: '林宅', clientName: '林小姐', name: '第 2 期', amount: 300000, metOn: '2026-12-10', triggerKind: 'trade_done', trade: '木作' },
+        { milestoneId: 12, caseId: 4, caseName: '陳宅', clientName: '', name: '尾款', amount: 120000, metOn: '2026-12-11', triggerKind: 'accepted' },
+        { milestoneId: 13, caseId: 3, caseName: '林宅', clientName: '林小姐', name: '第 3 期', amount: 200000, metOn: '2026-12-12', triggerKind: 'accepted' },
+      ],
+    }
+    const requests: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          requests.push(url)
+          const id = Number(url.split('/payments/')[1]?.split('/')[0])
+          const ready = withReady.billingReady!.find((r) => r.milestoneId === id)!
+          return respond({ id, name: ready.name, amount: ready.amount, paidAmount: 0, status: 'requested', dueOn: null, requestedAt: '2026-12-19T00:00:00Z', shareToken: `tok${id}` })
+        }
+        if (url.endsWith('/api/studio')) {
+          return Promise.resolve(new Response('{}', { status: 500 }))
+        }
+        return respond(url.includes('/api/cases') ? [] : withReady)
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '可以請款' })
+    expect(within(section).queryByRole('button', { name: /陳宅一起請款/ })).toBeNull()
+    fireEvent.click(within(section).getByRole('button', { name: '林宅一起請款（2 期）' }))
+    fireEvent.click(within(section).getByRole('button', { name: '確定請款 2 期' }))
+    expect(await within(section).findByText('已請款 2 期，共 NT$ 500,000，傳一則給業主')).toBeInTheDocument()
+    expect(requests).toEqual(['/api/payments/11/request', '/api/payments/13/request'])
+    expect(within(section).getAllByText('已請款')).toHaveLength(2)
+    const text = new URL(within(section).getByRole('link', { name: '傳到 LINE：2 期請款' }).getAttribute('href') ?? '').searchParams.get('text') ?? ''
+    expect(text).toContain('林小姐您好，「林宅」以下 2 期一起請款，共 NT$ 500,000：')
+  })
+
+  it('reminds what can be billed before a stop notice starting within 30 days', async () => {
+    const today = todayInTaipei()
+    const notice = (id: number, startsIn: number): StopNotice => ({
+      id,
+      title: id === 1 ? '春節停工公告' : '清明停工',
+      startsOn: addDays(today, startsIn),
+      endsOn: addDays(today, startsIn + 9),
+      message: '',
+      cases: [{ caseId: 3, name: '林宅', clientName: '', clientSentAt: null, crews: [] }],
+      billing: [
+        { milestoneId: 31, caseId: 3, name: '開工款', ordinal: 1, amount: 300000, readyNow: true, readyOn: today, triggerKind: 'quote_confirmed' },
+        { milestoneId: 32, caseId: 3, name: '木作進場', ordinal: 2, amount: 250000, readyNow: false, readyOn: addDays(today, 5), triggerKind: 'trade_start', trade: '木作' },
+      ],
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/stop-notices')) {
+          return respond([notice(1, 20), notice(2, 40)])
+        }
+        return respond(url.includes('/api/cases') ? [] : overview)
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const cards = await screen.findAllByRole('region', { name: '停工前可以請的款' })
+    expect(cards).toHaveLength(1)
+    expect(cards[0]).toHaveTextContent('春節停工公告')
+    expect(cards[0]).toHaveTextContent('20 天後開始')
+    expect(cards[0]).toHaveTextContent('林宅・第 1 期 開工款')
+    expect(within(cards[0]).getByText('停工前可請合計').parentElement).toHaveTextContent('NT$ 550,000')
+    expect(cards[0]).toHaveTextContent('其中現在就可以請 NT$ 300,000')
+    expect(within(cards[0]).getByRole('link', { name: '到停工公告請款與通知' })).toHaveAttribute('href', '/studio/stop-notices')
   })
 
   it('hides the billing-ready section when nothing is ready', async () => {

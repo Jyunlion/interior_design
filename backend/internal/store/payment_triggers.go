@@ -23,21 +23,23 @@ type MilestoneTriggerInput struct {
 }
 
 type triggeredMilestone struct {
-	ID       int64
-	CaseID   int64
-	CaseName string
-	Name     string
-	Amount   int64
-	Ordinal  int
-	Open     bool
-	Progress domain.TradeProgress
-	Trigger  MilestoneTrigger
+	ID         int64
+	CaseID     int64
+	CaseName   string
+	ClientName string
+	Name       string
+	Amount     int64
+	Ordinal    int
+	Open       bool
+	Progress   domain.TradeProgress
+	Trigger    MilestoneTrigger
 }
 
 type BillingReadyMilestone struct {
 	MilestoneID int64                     `json:"milestoneId"`
 	CaseID      int64                     `json:"caseId"`
 	CaseName    string                    `json:"caseName"`
+	ClientName  string                    `json:"clientName"`
 	Name        string                    `json:"name"`
 	Amount      int64                     `json:"amount"`
 	MetOn       string                    `json:"metOn"`
@@ -45,7 +47,7 @@ type BillingReadyMilestone struct {
 	Trade       string                    `json:"trade,omitempty"`
 }
 
-const milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, m.name, m.amount,
+const milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, m.name, m.amount,
 	CASE WHEN m.trigger_kind = '' THEN ? ELSE m.trigger_kind END, m.trigger_trade,
 	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at,
 	COALESCE(t.assignments, 0), COALESCE(t.done, 0), t.last_done, COALESCE(t.first_start, ''), COALESCE(t.last_end, ''),
@@ -65,7 +67,7 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 		var entry triggeredMilestone
 		var acceptedAt, confirmedAt, lastDone sql.NullString
 		var progress domain.TradeProgress
-		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Trade,
+		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.ClientName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Trade,
 			&entry.Open, &acceptedAt, &confirmedAt, &progress.Assignments, &progress.Done, &lastDone, &progress.FirstStart, &progress.LastEnd, &entry.Ordinal); err != nil {
 			return err
 		}
@@ -105,7 +107,7 @@ func (s *Store) listBillingReady(ctx context.Context) ([]BillingReadyMilestone, 
 			continue
 		}
 		ready = append(ready, BillingReadyMilestone{
-			MilestoneID: entry.ID, CaseID: entry.CaseID, CaseName: entry.CaseName, Name: entry.Name, Amount: entry.Amount,
+			MilestoneID: entry.ID, CaseID: entry.CaseID, CaseName: entry.CaseName, ClientName: entry.ClientName, Name: entry.Name, Amount: entry.Amount,
 			MetOn: entry.Trigger.MetOn, TriggerKind: entry.Trigger.Kind, Trade: entry.Trigger.Trade,
 		})
 	}

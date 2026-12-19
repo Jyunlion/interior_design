@@ -545,6 +545,37 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.queryByRole('button', { name: /^下一期/ })).toBeNull()
   })
 
+  it('requests every ready installment together and keeps the combined message after reloading', async () => {
+    const ready = { kind: 'accepted' as const, metOn: '2026-12-10', ready: true }
+    const second: PaymentMilestone = { ...base, id: 22, position: 1, name: '中期款', amount: 40000, trigger: ready }
+    const third: PaymentMilestone = { ...base, id: 23, position: 2, name: '尾款', amount: 30000 }
+    const calls = stubMilestones([{ ...base, trigger: ready }, second, third], (_method, url, milestones) =>
+      milestones.map((m) =>
+        url.endsWith(`/payments/${m.id}/request`) ? { ...m, status: 'requested', requestedAt: '2026-12-11T00:00:00Z', shareToken: `tok${m.id}`, trigger: { ...ready, ready: false } } : m,
+      ),
+    )
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '王宅一起請款（2 期）' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定請款 2 期' }))
+    expect(await screen.findByText('已請款 2 期，共 NT$ 70,000，傳一則給業主')).toBeInTheDocument()
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual(['POST /api/payments/21/request', 'POST /api/payments/22/request'])
+    await vi.waitFor(() => expect(screen.queryByText(/^可以請款：/)).toBeNull())
+    const text = new URL(screen.getByRole('link', { name: '傳到 LINE：2 期請款' }).getAttribute('href') ?? '').searchParams.get('text') ?? ''
+    expect(text).toContain('王小姐您好，「王宅」以下 2 期一起請款，共 NT$ 70,000：')
+    expect(text).toContain('/s/tok21')
+    expect(text).toContain('/s/tok22')
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(screen.queryByRole('link', { name: '傳到 LINE：2 期請款' })).toBeNull()
+  })
+
+  it('does not offer a combined request for a single ready installment', async () => {
+    stubMilestones([{ ...base, trigger: { kind: 'accepted', metOn: '2026-12-10', ready: true } }], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    expect(await screen.findByText('可以請款：開工款（驗收完成 12/10）')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /一起請款/ })).toBeNull()
+  })
+
   it('offers only 確認收款 on a milestone with a transfer report and keeps other amounts behind a quiet option', async () => {
     const report = { id: 7, amount: 20000, transferredOn: '2026-12-09', accountLast5: '', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z' }
     const requested: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok', transferReports: [report] }

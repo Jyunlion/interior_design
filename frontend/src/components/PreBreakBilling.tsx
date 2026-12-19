@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone, StopNotice, StopNoticeBilling } from '../api/types.ts'
-import { paymentMessage } from '../lib/payments.ts'
+import { billingByCase, paymentMessage } from '../lib/payments.ts'
 import { preBreakBillingTotal, preBreakReadyText } from '../lib/stopNotices.ts'
 import { formatMoney } from '../lib/format.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
+import CombinedPaymentRequest from './CombinedPaymentRequest.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
@@ -17,6 +18,8 @@ function PreBreakBilling({ notice }: Props) {
   const [requested, setRequested] = useState<Record<number, PaymentMilestone>>({})
   const [busyId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [combinedCases, setCombinedCases] = useState<number[]>([])
+  const [togetherIds, setTogetherIds] = useState<number[]>([])
   const studioGate = useStudioGate('payment')
   const caseOf = (caseId: number) => notice.cases.find((c) => c.caseId === caseId)
 
@@ -32,6 +35,18 @@ function PreBreakBilling({ notice }: Props) {
       setBusyId(null)
     }
   }
+
+  function requestedTogether(caseId: number, milestones: PaymentMilestone[]) {
+    setRequested((current) => ({ ...current, ...Object.fromEntries(milestones.map((m) => [m.id, m])) }))
+    setCombinedCases((current) => [...current, caseId])
+    setTogetherIds((current) => [...current, ...milestones.map((m) => m.id)])
+  }
+
+  const combinable = billingByCase(notice.billing.filter((item) => item.readyNow && !requested[item.milestoneId])).filter((group) => group.items.length >= 2)
+  const combinedGroups = [
+    ...combinable,
+    ...combinedCases.filter((caseId) => !combinable.some((group) => group.caseId === caseId)).map((caseId) => ({ caseId, items: [] })),
+  ]
 
   if (notice.billing.length === 0) {
     return <p className="hint">套用的案件停工前沒有可以請的款。</p>
@@ -52,11 +67,11 @@ function PreBreakBilling({ notice }: Props) {
                   <span className="group__title">
                     {caseName}・第 {item.ordinal} 期 {item.name}
                   </span>
-                  <span className="muted">{milestone ? '已請款' : preBreakReadyText(item)}</span>
+                  <span className="muted">{milestone ? (togetherIds.includes(item.milestoneId) ? '已一起請款' : '已請款') : preBreakReadyText(item)}</span>
                 </span>
                 <Money amount={item.amount} />
               </div>
-              {milestone ? (
+              {milestone && togetherIds.includes(item.milestoneId) ? null : milestone ? (
                 <ShareActions
                   token={milestone.shareToken}
                   message={paymentMessage({ name: caseName, clientName: linked?.clientName ?? '' }, milestone)}
@@ -82,6 +97,20 @@ function PreBreakBilling({ notice }: Props) {
           )
         })}
       </ul>
+      {combinedGroups.map((group) => {
+        const linked = caseOf(group.caseId)
+        return (
+          <CombinedPaymentRequest
+            key={group.caseId}
+            caseName={linked?.name ?? ''}
+            clientName={linked?.clientName ?? ''}
+            items={group.items.map((item) => ({ milestoneId: item.milestoneId, name: `第 ${item.ordinal} 期 ${item.name}`, amount: item.amount }))}
+            gate={studioGate}
+            onRequested={(milestones) => requestedTogether(group.caseId, milestones)}
+            onDone={() => setCombinedCases((current) => current.filter((caseId) => caseId !== group.caseId))}
+          />
+        )
+      })}
       <p className="row">
         <strong>停工前可請合計</strong>
         <Money amount={preBreakBillingTotal(notice.billing)} />
