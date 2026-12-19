@@ -1,5 +1,10 @@
 package domain
 
+import (
+	"strconv"
+	"time"
+)
+
 type Holiday struct {
 	Date string `json:"date"`
 	Name string `json:"name"`
@@ -56,4 +61,30 @@ var taiwanHolidays = []Holiday{
 
 func TaiwanHolidays() []Holiday {
 	return append([]Holiday(nil), taiwanHolidays...)
+}
+
+func HolidayDataThroughYear() int {
+	return holidayDataThroughYear(taiwanHolidays)
+}
+
+func holidayDataThroughYear(holidays []Holiday) int {
+	through := 0
+	for _, holiday := range holidays {
+		year, err := strconv.Atoi(holiday.Date[:4])
+		if err == nil && year > through {
+			through = year
+		}
+	}
+	return through
+}
+
+const nextYearHolidayDataDueMonth = time.July
+
+func HolidayDataIsCurrent(holidays []Holiday, now time.Time) bool {
+	local := now.In(Taipei)
+	required := local.Year()
+	if local.Month() >= nextYearHolidayDataDueMonth {
+		required++
+	}
+	return holidayDataThroughYear(holidays) >= required
 }

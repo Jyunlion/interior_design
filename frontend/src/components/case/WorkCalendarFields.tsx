@@ -7,10 +7,14 @@ type CalendarFields = Pick<CaseInput, 'offWeekdays' | 'workOnHolidays' | 'extraO
 
 type Props = {
   value: CalendarFields
+  startOn?: string
+  finishOn?: string
+  holidayThroughYear?: number
   onChange: (patch: Partial<CalendarFields>) => void
 }
 
-function WorkCalendarFields({ value, onChange }: Props) {
+function WorkCalendarFields({ value, startOn = '', finishOn = '', holidayThroughYear = 0, onChange }: Props) {
+  const beyondHolidayData = holidayThroughYear > 0 && !value.workOnHolidays && [startOn, finishOn].some((day) => day !== '' && Number(day.slice(0, 4)) > holidayThroughYear)
   const [extraDate, setExtraDate] = useState('')
 
   function toggleWeekday(day: number) {
@@ -54,6 +58,7 @@ function WorkCalendarFields({ value, onChange }: Props) {
         <input type="checkbox" checked={!value.workOnHolidays} onChange={(e) => onChange({ workOnHolidays: !e.target.checked })} />
         國定假日不施工（含補假，依人事行政總處行事曆）
       </label>
+      {beyondHolidayData && <p className="hint">國定假日資料只到 {holidayThroughYear} 年，之後的假日不會自動排除，請用下方「其他不施工日」補上。</p>}
       <div className="field">
         <label htmlFor="extra-off-date">其他不施工日（選填，例：社區大掃除）</label>
         <div className="row">

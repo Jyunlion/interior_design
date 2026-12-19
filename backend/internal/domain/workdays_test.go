@@ -150,3 +150,43 @@ func TestCrewOffDaysBetweenLetsSundayWorkOverrideOnlyWeeklySunday(t *testing.T) 
 		t.Fatalf("sunday-work off days = %v, want %v", sunday, want)
 	}
 }
+
+func TestHolidayDataIsCurrent(t *testing.T) {
+	t.Parallel()
+	holidays := []Holiday{{"2026-01-01", "元旦"}, {"2027-12-31", "元旦補假"}}
+	taipei := time.FixedZone("Asia/Taipei", 8*60*60)
+	cases := []struct {
+		name string
+		data []Holiday
+		now  time.Time
+		want bool
+	}{
+		{"late 2026 with 2027 data", holidays, time.Date(2026, 12, 19, 12, 0, 0, 0, taipei), true},
+		{"first half of 2027 needs only 2027", holidays, time.Date(2027, 6, 30, 23, 59, 0, 0, taipei), true},
+		{"from July 2027 next year is due", holidays, time.Date(2027, 7, 1, 0, 0, 0, 0, taipei), false},
+		{"UTC evening is already July in Taipei", holidays, time.Date(2027, 6, 30, 16, 0, 0, 0, time.UTC), false},
+		{"year past the data", holidays, time.Date(2028, 1, 2, 0, 0, 0, 0, taipei), false},
+		{"empty data", nil, time.Date(2026, 1, 1, 0, 0, 0, 0, taipei), false},
+	}
+	for _, tc := range cases {
+		if got := HolidayDataIsCurrent(tc.data, tc.now); got != tc.want {
+			t.Errorf("%s: current = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestHolidayDataThroughYear(t *testing.T) {
+	t.Parallel()
+	if got := HolidayDataThroughYear(); got < 2027 {
+		t.Fatalf("through year = %d, want at least 2027", got)
+	}
+}
+
+func TestHolidayDataIsCurrentToday(t *testing.T) {
+	t.Parallel()
+	now := time.Now().In(Taipei)
+	if !HolidayDataIsCurrent(TaiwanHolidays(), now) {
+		t.Fatalf("國定假日資料只到 %d 年，今天是 %s，需要補 %d 年的資料（每年 7 月起要有明年資料）。更新步驟見 docs/deploy.md「每年更新國定假日資料」。",
+			HolidayDataThroughYear(), now.Format(time.DateOnly), now.Year()+1)
+	}
+}
