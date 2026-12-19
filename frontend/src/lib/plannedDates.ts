@@ -1,4 +1,5 @@
 import type { Case } from '../api/types.ts'
+import { taipeiDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
 export type PlannedDates = Pick<Case, 'startOn' | 'finishOn'> & { acceptedAt?: string | null }
@@ -17,8 +18,15 @@ export function finishOverdueDays(c: PlannedDates, today: string): number {
   return daysBetween(c.finishOn, today)
 }
 
+function acceptedLine(acceptedAt: string): string {
+  return `已於 ${formatPlanDay(taipeiDay(acceptedAt))} 驗收`
+}
+
 export function planStatus(c: PlannedDates, today: string): PlanStatus | null {
   const { startOn, finishOn } = c
+  if (c.acceptedAt) {
+    return { text: acceptedLine(c.acceptedAt), late: false }
+  }
   if (!startOn && !finishOn) {
     return null
   }
@@ -26,7 +34,7 @@ export function planStatus(c: PlannedDates, today: string): PlanStatus | null {
   if (late > 0) {
     return { text: `預計 ${formatPlanDay(finishOn)} 完工，已超過 ${late} 天`, late: true }
   }
-  if (c.acceptedAt || !finishOn) {
+  if (!finishOn) {
     const parts = [startOn && `${formatPlanDay(startOn)} 開工`, finishOn && `${formatPlanDay(finishOn)} 完工`].filter(Boolean)
     return { text: `預計 ${parts.join('，')}`, late: false }
   }
@@ -37,7 +45,10 @@ export function planStatus(c: PlannedDates, today: string): PlanStatus | null {
   return { text: `預計 ${formatPlanDay(finishOn)} 完工，${left === 0 ? '就是今天' : `剩 ${left} 天`}`, late: false }
 }
 
-export function planRange(startOn = '', finishOn = ''): string {
+export function planRange(startOn = '', finishOn = '', acceptedAt?: string | null): string {
+  if (acceptedAt) {
+    return acceptedLine(acceptedAt)
+  }
   if (startOn && finishOn) {
     return `預計工期 ${formatPlanDay(startOn)}～${formatPlanDay(finishOn)}`
   }

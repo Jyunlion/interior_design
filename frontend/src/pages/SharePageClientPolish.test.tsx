@@ -111,6 +111,17 @@ describe('SharePage client polish', () => {
     expect(await screen.findByRole('link', { name: /結案資料/ })).toHaveAttribute('href', '/s/abc/closing')
   })
 
+  it('shows the planned period on the progress link before acceptance', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐', startOn: '2026-12-15', finishOn: '2027-03-15' }, progress })
+    expect(await screen.findByText('預計工期 2026/12/15～2027/3/15')).toBeInTheDocument()
+  })
+
+  it('shows the acceptance date instead of the planned period after acceptance', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐', startOn: '2026-12-15', finishOn: '2027-03-15' }, progress: { ...progress, acceptedAt: '2027-03-09T17:00:00Z' } })
+    expect(await screen.findByText('已於 2027/3/10 驗收')).toBeInTheDocument()
+    expect(screen.queryByText(/預計工期/)).toBeNull()
+  })
+
   it('has no closing pack link before acceptance', async () => {
     show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress })
     await screen.findByText('水電配管完成')

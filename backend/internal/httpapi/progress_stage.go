@@ -17,11 +17,12 @@ const (
 )
 
 type shareStage struct {
-	Phase    stagePhase          `json:"phase"`
-	StartsOn string              `json:"startsOn,omitempty"`
-	Current  []shareScheduleItem `json:"current"`
-	Next     []shareScheduleItem `json:"next"`
-	Percent  int                 `json:"percent"`
+	Phase        stagePhase          `json:"phase"`
+	StartsOn     string              `json:"startsOn,omitempty"`
+	FirstEntryOn string              `json:"firstEntryOn,omitempty"`
+	Current      []shareScheduleItem `json:"current"`
+	Next         []shareScheduleItem `json:"next"`
+	Percent      int                 `json:"percent"`
 }
 
 func progressStage(c store.Case, assignments []store.CrewAssignment, today string) *shareStage {
@@ -60,7 +61,10 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, today strin
 	}
 	stage.Phase = stageWorking
 	if stage.Percent == 0 && len(stage.Current) == 0 && earliestStart(assignments) > today {
-		stage.Phase, stage.StartsOn = stageNotStarted, earliestStart(assignments)
+		stage.Phase, stage.FirstEntryOn = stageNotStarted, earliestStart(assignments)
+		if c.StartOn > today {
+			stage.StartsOn = c.StartOn
+		}
 		stage.Next = []shareScheduleItem{}
 	}
 	return stage

@@ -4734,3 +4734,15 @@ html.share-large .share-page {
   align-items: center;
   min-height: 44px;
 }
+
+@media print {
+  .closing-pack__section,
+  .closing-pack .statement__rows {
+    break-inside: avoid;
+  }
+
+  .closing-pack h2,
+  .closing-pack h3 {
+    break-after: avoid;
+  }
+}

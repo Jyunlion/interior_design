@@ -72,13 +72,23 @@ describe('ClosingPackPage', () => {
     expect(screen.queryByRole('heading', { name: '完工結算單' })).toBeNull()
   })
 
-  it('prints through window.print and says so when handover is not signed', async () => {
+  it('prints through window.print', async () => {
     const print = vi.fn()
     vi.stubGlobal('print', print)
-    show(view, { handover: null, settlement: null })
+    show(view, closing)
     const button = await screen.findByRole('button', { name: '列印或存成 PDF' })
     button.click()
     expect(print).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('尚無交屋點交簽收紀錄。')).toBeInTheDocument()
+  })
+
+  it('leaves out empty handover, drawings and care sections instead of telling the client there is nothing', async () => {
+    const bare = { ...view, progress: { ...view.progress, careGuides: [], documents: [] } } as ShareView
+    show(bare, { handover: null, settlement: null })
+    expect(await screen.findByRole('heading', { name: '保固卡' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '付款紀錄' })).toBeInTheDocument()
+    for (const name of ['交屋點交', '最終圖面與合約', '保養須知']) {
+      expect(screen.queryByRole('heading', { name })).toBeNull()
+    }
+    expect(screen.queryByText(/尚無|沒有可下載|沒有對應/)).toBeNull()
   })
 })
