@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseSummary, Payable, StopNotice } from '../api/types.ts'
-import { todayTasks } from './todayTasks.ts'
+import { todayTaskOrder, todayTasks } from './todayTasks.ts'
 
 function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case {
   return {
@@ -49,8 +49,8 @@ describe('todayTasks', () => {
       makeCase(3, '張宅', { billingReady: 1 }),
     ]
     expect(todayTasks(cases, [payable(20000), payable(9000)])).toEqual([
-      { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money' },
       { key: 'payables', label: '該付款 2 筆', detail: '合計 NT$ 29,000', to: '/money#payables' },
+      { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money' },
       { key: 'remind', label: '該提醒業主 2 案', detail: '林宅、陳宅', focus: 'remind' },
       { key: 'crewClaims', label: '師傅請款待核對 3 筆', detail: '林宅、陳宅', focus: 'crewClaims' },
       { key: 'clientReplies', label: '業主回覆待看 3 件', detail: '林宅、陳宅', focus: 'clientReplies' },
@@ -190,7 +190,7 @@ describe('todayTasks delay risk', () => {
     expect(todayTasks([makeCase(7, '林宅', { delayRisks: [finishSoon, unreported] }), makeCase(8, '陳宅', {})], [])).toEqual([
       {
         key: 'delayRisk',
-        label: '林宅可能延誤',
+        label: '林宅・可能延誤',
         detail: '完工日 12/28（一） 剩 6 個工作天，還有 2 組工班沒完工（共 2 項）',
         to: '/cases/7?tab=schedule#delay-risk',
       },
@@ -201,5 +201,31 @@ describe('todayTasks delay risk', () => {
     expect(todayTasks([makeCase(7, '林宅', { delayRisks: [unreported] }), makeCase(8, '陳宅', { delayRisks: [finishSoon] })], [])).toEqual([
       { key: 'delayRisk', label: '可能延誤 2 案', detail: '林宅、陳宅', focus: 'delayRisk' },
     ])
+  })
+})
+
+describe('todayTasks order', () => {
+  const notice: StopNotice = {
+    id: 5, title: '春節停工', startsOn: '2026-12-24', endsOn: '2026-12-26', message: '', billing: [], createdAt: '', updatedAt: '',
+    cases: [{ caseId: 7, name: '林宅', clientName: '', clientSentAt: null, crews: [] }],
+  }
+
+  it('puts problems already happening before preparation items', () => {
+    const cases = [
+      makeCase(7, '林宅', { delayRisks: [{ kind: 'unreported', assignmentId: 3, trade: '水電', endsOn: '2026-12-18' }], warrantyCheckinDue: 1, billingReady: 1, pendingCrewClaims: 1 }),
+    ]
+    const keys = todayTasks(cases, [{ ...payable(15000), expectedPayOn: '2026-12-19', dueOn: '2026-12-19' }], '2026-12-19', [notice]).map((task) => task.key)
+    expect(keys).toEqual(['delayRisk', 'payables', 'billing', 'crewClaims', 'stopNotice-5', 'warrantyCheckin'])
+  })
+
+  it('lists a payable due today', () => {
+    expect(todayTasks([], [{ ...payable(15000), expectedPayOn: '2026-12-19', dueOn: '2026-12-19' }], '2026-12-19')).toEqual([
+      { key: 'payables', label: '該付 阿明 NT$ 15,000（今天到期）', detail: '林宅・水電', to: '/money#payables' },
+    ])
+  })
+
+  it('defines the order once with happening problems first and preparation last', () => {
+    expect(todayTaskOrder.slice(0, 3)).toEqual(['delayRisk', 'payables', 'billing'])
+    expect(todayTaskOrder.slice(-6)).toEqual(['stopNotice', 'resume', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady'])
   })
 })

@@ -19,6 +19,37 @@ export type TodayTask = {
   focus?: TodayFocus
 }
 
+type TaskGroup = 'billing' | 'payables' | 'invoiceReady' | 'stopNotice' | 'resume' | TodayFocus
+
+export const todayTaskOrder: readonly TaskGroup[] = [
+  'delayRisk',
+  'payables',
+  'billing',
+  'remind',
+  'drawings',
+  'clientItems',
+  'crewClaims',
+  'unpaidLabor',
+  'clientReplies',
+  'stopNotice',
+  'resume',
+  'warrantyCheckin',
+  'crewInsurance',
+  'feedback',
+  'invoiceReady',
+]
+
+function taskGroup(key: TodayTask['key']): TaskGroup {
+  if (key.startsWith('stopNotice-')) {
+    return 'stopNotice'
+  }
+  return key.startsWith('resume-') ? 'resume' : (key as TaskGroup)
+}
+
+function taskRank(task: TodayTask): number {
+  return todayTaskOrder.indexOf(taskGroup(task.key))
+}
+
 type CaseCount = { c: Case; count: number }
 
 function countsBy(cases: Case[], count: (summary: CaseSummary) => number): CaseCount[] {
@@ -190,7 +221,7 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   const delayed = countsBy(cases, delayRiskCount)
   if (delayed.length === 1) {
     const [{ c }] = delayed
-    tasks.push({ key: 'delayRisk', label: `${c.name}可能延誤`, detail: delayRiskSummary(c.summary.delayRisks ?? []), to: singleCasePaths.delayRisk(c) })
+    tasks.push({ key: 'delayRisk', label: `${c.name}・${focusLabels.delayRisk}`, detail: delayRiskSummary(c.summary.delayRisks ?? []), to: singleCasePaths.delayRisk(c) })
   } else if (delayed.length > 1) {
     tasks.push(caseTask('delayRisk', delayed, `${focusLabels.delayRisk} ${delayed.length} 案`))
   }
@@ -250,5 +281,5 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
       to: '/money#uninvoiced',
     })
   }
-  return tasks
+  return tasks.sort((a, b) => taskRank(a) - taskRank(b))
 }

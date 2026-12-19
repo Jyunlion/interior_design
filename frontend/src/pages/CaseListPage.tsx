@@ -98,7 +98,6 @@ function CaseListPage() {
     )
   }
 
-  const remindCount = archived ? 0 : (cases ?? []).filter((c) => matchesFocus(c, 'remind')).length
   const showTodayTasks = !archived && !query && stage === 'all'
   const showHomeWidgets = showTodayTasks && !focus
   const visible = (cases ?? []).filter(
@@ -134,23 +133,11 @@ function CaseListPage() {
           )}
         </>
       )}
-      {!archived && (remindCount > 0 || focus) && (
+      {!archived && focus && (
         <div className="chip-row" role="group" aria-label="快速篩選">
-          {(remindCount > 0 || focus === 'remind') && (
-            <button
-              type="button"
-              aria-pressed={focus === 'remind'}
-              className={`chip-link${focus === 'remind' ? ' chip-link--active' : ''}`}
-              onClick={() => setFocus(focus === 'remind' ? null : 'remind')}
-            >
-              該提醒業主（{remindCount}）
-            </button>
-          )}
-          {focus && focus !== 'remind' && (
-            <button type="button" aria-pressed="true" className="chip-link chip-link--active" onClick={() => setFocus(null)}>
-              {focusLabels[focus]} ✕
-            </button>
-          )}
+          <button type="button" aria-pressed="true" className="chip-link chip-link--active" onClick={() => setFocus(null)}>
+            {focusLabels[focus]} ✕
+          </button>
         </div>
       )}
       {showTodayTasks && cases && <TodayTasks cases={cases} focus={focus} onFocus={setFocus} />}

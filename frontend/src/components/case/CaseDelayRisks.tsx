@@ -1,23 +1,35 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
-import type { Case, DelayRisk } from '../../api/types.ts'
-import { crewDoneReminder, delayRiskAnchor, delayRiskText } from '../../lib/delayRisk.ts'
-import { scrollBehavior } from '../../lib/reveal.ts'
-import { scheduleAnchor } from '../../lib/schedule.ts'
+import type { Case, CaseCrewAssignment, DelayRisk, FinishChange } from '../../api/types.ts'
+import { crewDoneReminder, delayRiskAnchor, delayRiskText, suggestedFinishOn } from '../../lib/delayRisk.ts'
+import { latestFinishChange } from '../../lib/finishNotice.ts'
+import { formatPlanDay } from '../../lib/plannedDates.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
+import { formatDay, scheduleAnchor } from '../../lib/schedule.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
+import FinishChangeNotice from './FinishChangeNotice.tsx'
 
-function CaseDelayRisks({ caseData }: { caseData: Case }) {
+type Props = {
+  caseData: Case
+  assignments?: CaseCrewAssignment[] | null
+  onChanged?: () => void
+}
+
+function CaseDelayRisks({ caseData, assignments, onChanged }: Props) {
   const risks = caseData.summary?.delayRisks ?? []
   const { hash } = useLocation()
   const ref = useRef<HTMLElement>(null)
-  const shown = risks.length > 0
+  const [adjusting, setAdjusting] = useState(false)
+  const [saved, setSaved] = useState<FinishChange | null>(null)
+  const shown = risks.length > 0 || saved !== null
 
   useEffect(() => {
-    if (shown && hash === `#${delayRiskAnchor}`) {
-      ref.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    if (shown && hash === `#${delayRiskAnchor}` && ref.current) {
+      return revealWhenSettled(ref.current)
     }
   }, [shown, hash])
 
@@ -28,20 +40,130 @@ function CaseDelayRisks({ caseData }: { caseData: Case }) {
   return (
     <section ref={ref} id={delayRiskAnchor} className="notice notice--warning stack" aria-label="可能延誤">
       <strong>可能延誤</strong>
-      <ul className="group">
-        {risks.map((risk) => (
-          <DelayRiskRow key={`${risk.kind}-${risk.assignmentId ?? 0}`} caseData={caseData} risk={risk} />
-        ))}
-      </ul>
-      {finishAtRisk && (
-        <div className="stack">
-          <Link className="button button--secondary button--small" to={`/cases/${caseData.id}/edit`}>
-            調整完工日
-          </Link>
-          <p className="hint">改完工日要寫原因，會記進工期調整紀錄，業主的進度連結也看得到。業主連結會顯示排程晚於完工日。</p>
+      {risks.length > 0 && (
+        <ul className="group">
+          {risks.map((risk) => (
+            <DelayRiskRow key={`${risk.kind}-${risk.assignmentId ?? 0}`} caseData={caseData} risk={risk} />
+          ))}
+        </ul>
+      )}
+      {saved ? (
+        <div className="stack" role="status">
+          <p>預計完工已改到 {formatPlanDay(saved.toOn)}，記進工期調整紀錄了。要不要跟業主說明一下？</p>
+          <FinishChangeNotice caseData={caseData} change={saved} />
         </div>
+      ) : (
+        finishAtRisk &&
+        caseData.finishOn &&
+        (adjusting ? (
+          <FinishAdjustForm
+            caseData={caseData}
+            assignments={assignments ?? []}
+            onCancel={() => setAdjusting(false)}
+            onSaved={(change) => {
+              setSaved(change)
+              setAdjusting(false)
+              onChanged?.()
+            }}
+          />
+        ) : (
+          <>
+            <button type="button" className="button button--secondary button--small" onClick={() => setAdjusting(true)}>
+              調整完工日
+            </button>
+            <p className="hint">業主連結會顯示排程晚於完工日。</p>
+          </>
+        ))
       )}
     </section>
+  )
+}
+
+type AdjustField = 'finishOn' | 'reason'
+
+function FinishAdjustForm({ caseData, assignments, onCancel, onSaved }: { caseData: Case; assignments: CaseCrewAssignment[]; onCancel: () => void; onSaved: (change: FinishChange) => void }) {
+  const suggestion = suggestedFinishOn(assignments, caseData.finishOn)
+  const [finishOn, setFinishOn] = useState(suggestion || caseData.finishOn)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const fields = useFieldError<AdjustField>()
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!finishOn) {
+      fields.fail('finishOn', '請選新的完工日')
+      return
+    }
+    if (finishOn === caseData.finishOn) {
+      fields.fail('finishOn', '和原本的完工日一樣，請選新的日期')
+      return
+    }
+    if (!reason.trim()) {
+      fields.fail('reason', '請寫調整原因，會記進工期調整紀錄')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await api.updateCase(caseData.id, { ...caseData, finishOn }, reason.trim())
+      const changes = await api.listFinishChanges(caseData.id).catch(() => [])
+      onSaved(latestFinishChange(changes) ?? { id: 0, caseId: caseData.id, fromOn: caseData.finishOn, toOn: finishOn, reason: reason.trim(), changedAt: '' })
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack" aria-label="調整完工日" onSubmit={(event) => void save(event)} noValidate>
+      <label className="field">
+        <span>新的完工日</span>
+        <input
+          className="input"
+          type="date"
+          min={caseData.startOn || undefined}
+          value={finishOn}
+          {...fields.control('finishOn')}
+          onChange={(event) => {
+            setFinishOn(event.target.value)
+            fields.clear('finishOn')
+          }}
+        />
+        <ErrorText id={fields.errorId('finishOn')} message={fields.message('finishOn')} />
+        <span className="hint">
+          原本 {formatPlanDay(caseData.finishOn)}
+          {suggestion && finishOn === suggestion ? `，已帶入最後一組工班結束日 ${formatDay(suggestion)}，可以修改` : ''}。
+        </span>
+      </label>
+      <label className="field">
+        <span>調整原因（必填）</span>
+        <textarea
+          className="input"
+          rows={2}
+          maxLength={500}
+          value={reason}
+          placeholder="例：磁磚缺貨晚到，泥作多 5 個工作天"
+          {...fields.control('reason')}
+          onChange={(event) => {
+            setReason(event.target.value)
+            fields.clear('reason')
+          }}
+        />
+        <ErrorText id={fields.errorId('reason')} message={fields.message('reason')} />
+        <span className="hint">會記進工期調整紀錄，業主的進度連結也看得到。</span>
+      </label>
+      <ErrorText message={error} />
+      <div className="button-row">
+        <button type="submit" className="button button--primary" disabled={busy}>
+          儲存完工日
+        </button>
+        <button type="button" className="button button--quiet" disabled={busy} onClick={onCancel}>
+          取消
+        </button>
+      </div>
+    </form>
   )
 }
 
