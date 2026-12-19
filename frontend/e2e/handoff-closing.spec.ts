@@ -126,7 +126,7 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
     await expect(clientPage.getByText(/驗收日期 .+簡美玲 簽收驗收/)).toBeVisible()
     await expect(clientPage.getByRole('heading', { name: '保固卡' })).toBeVisible()
     await expect(clientPage.getByText(/保固到期日|保固期 \d+ 個月/).first()).toBeVisible()
-    await expect(clientPage.getByText('尚無交屋點交簽收紀錄。')).toBeVisible()
+    await expect(clientPage.getByRole('heading', { name: '交屋點交' })).toHaveCount(0)
     await expect(clientPage.getByText(handoverItem)).toHaveCount(0)
   })
 
