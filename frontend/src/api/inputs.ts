@@ -107,3 +107,5 @@ import type { ClientFeedbackInput } from './types.ts'
 export const clientFeedbackInput = only<ClientFeedbackInput>({ rating: true, comment: true, displayName: true, consentPhotos: true, consentQuote: true })
 import type { InvoiceInfoInput } from './types.ts'
 export const invoiceInfoInput = only<InvoiceInfoInput>({ buyerType: true, buyerName: true, taxId: true, carrier: true })
+import type { CrewScheduleLaborInput } from './types.ts'
+export const crewScheduleLaborInput = only<CrewScheduleLaborInput>({ name: true, workers: true })

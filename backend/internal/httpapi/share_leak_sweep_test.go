@@ -59,6 +59,7 @@ const (
 	canaryCrewBPayAck   leakCanary = "crew B pay acknowledgment name"
 	canaryCrewCDayRate  leakCanary = "crew C day rate"
 	canaryCrewCLabor    leakCanary = "crew C labor day note"
+	canaryCrewADayRate  leakCanary = "crew A day rate on my schedule"
 	canaryClientItem    leakCanary = "client supplied item spec note"
 	canaryFeedback      leakCanary = "client feedback comment"
 	canaryInvoiceBuyer  leakCanary = "case invoice buyer"
@@ -110,7 +111,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryCrewARequest, canaryCrewBRequest, canaryCrewAClaim, canaryCrewBClaim, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote, canaryCrewAPay, canaryCrewBPay, canaryClientTodo, canaryClientReply,
 			canaryTodoAck, canaryFeedback,
-			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor,
+			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor, canaryCrewADayRate,
 		},
 		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays"},
 		noTokenKeys: true,
@@ -131,6 +132,8 @@ type leakSweepSeed struct {
 	appointmentID int64
 	crewAVisit    int64
 	crewBVisit    int64
+	crewADayLabor int64
+	crewCVisit    int64
 }
 
 func (seed *leakSweepSeed) link(kind store.ShareKind, token string) {
@@ -160,7 +163,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryClientTodo: "ASSIGNEDTASKCANARY", canaryClientReply: "CLIENTREPLYCANARY",
 			canaryTodoAck:     "TODOACKCANARY",
 			canaryCrewAPayAck: "PAYACKACANARY", canaryCrewBPayAck: "PAYACKBCANARY",
-			canaryCrewCDayRate: "99731", canaryCrewCLabor: "LABORNOTECANARY",
+			canaryCrewCDayRate: "99731", canaryCrewCLabor: "LABORNOTECANARY", canaryCrewADayRate: "86743",
 			canaryFeedback:     "FEEDBACKCANARY",
 			canaryInvoiceBuyer: "INVOICEBUYERCANARY", canaryOtherInvoice: "OTHERINVOICECANARY",
 		},
@@ -257,6 +260,10 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewC.ID), nil, http.StatusOK, &linkC)
 	seed.tokens[linkC.Token] = store.ShareCrew
 	client.do(http.MethodPost, "/api/share/"+linkC.Token+"/labor-days", map[string]any{"name": "丙師傅", "workOn": "2026-12-01", "workers": 2, "note": value(canaryCrewCLabor)}, http.StatusOK, nil)
+
+	var crewADayLabor store.CrewAssignment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "泥作", CrewName: "甲師傅", StartsOn: "2026-11-30", EndsOn: "2026-12-03", DayRate: canaryAmount(value(canaryCrewADayRate))}, http.StatusCreated, &crewADayLabor)
+	seed.crewADayLabor, seed.crewCVisit = crewADayLabor.ID, crewC.ID
 
 	outlet := tc.punchItem(caseID, store.PunchItemInput{Location: "主臥", Description: "插座面板歪斜", Trade: "水電"})
 	paint := tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "牆面補漆", Trade: "油漆"})
@@ -403,6 +410,14 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 		var confirmed json.RawMessage
 		client.do(http.MethodPost, confirmPath, map[string]string{"name": "甲師傅"}, http.StatusOK, &confirmed)
 		bodies[confirmPath] = string(confirmed)
+		client.do(http.MethodPost, fmt.Sprintf("%s/visits/%d/labor", base, seed.crewCVisit), map[string]any{"name": "甲師傅", "workers": 2}, http.StatusNotFound, nil)
+		laborPath := fmt.Sprintf("%s/visits/%d/labor", base, seed.crewADayLabor)
+		var reported json.RawMessage
+		client.do(http.MethodPost, laborPath, map[string]any{"name": "甲師傅", "workers": 2}, http.StatusOK, &reported)
+		if !strings.Contains(string(reported), `"todayWorkers":2`) {
+			t.Fatalf("schedule labor report not shown: %s", reported)
+		}
+		bodies[laborPath] = string(reported)
 	case store.ShareProgress:
 		fetch(fmt.Sprintf("%s/appointments/%d/calendar.ics", base, seed.appointmentID), http.StatusOK)
 	}
