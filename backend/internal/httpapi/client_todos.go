@@ -31,6 +31,7 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 	todoMeeting:     store.ShareMeeting,
 	todoAcceptance:  store.ShareAcceptance,
 	todoSettlement:  store.ShareSettlement,
+	todoDrawing:     store.ShareDrawingApproval,
 }
 
 type linkOpenKey struct {
@@ -100,6 +101,7 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 		todos := buildClientTodos(today, *sources[cases[i].ID])
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
 		cases[i].Summary.ClientRemindsDue = countRemindsDue(todos, today)
+		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
 	}
 	return nil
 }

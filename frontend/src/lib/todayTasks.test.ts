@@ -42,6 +42,13 @@ describe('todayTasks', () => {
     expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments', '/cases/7#waiting-client', '/cases/7?tab=expenses', '/cases/7?tab=schedule'])
   })
 
+  it('flags client supplied items due soon, filtering by case or linking to the list', () => {
+    const one = [makeCase(7, '林宅', { clientItemsDue: 2 }), makeCase(8, '陳宅', {})]
+    expect(todayTasks(one, [])).toEqual([{ key: 'clientItems', label: '業主自備品快到期 2 項', detail: '林宅', to: '/cases/7?tab=selections#client-items' }])
+    const two = [makeCase(7, '林宅', { clientItemsDue: 2 }), makeCase(8, '陳宅', { clientItemsDue: 1 })]
+    expect(todayTasks(two, [])).toEqual([{ key: 'clientItems', label: '業主自備品快到期 3 項', detail: '林宅、陳宅', focus: 'clientItems' }])
+  })
+
   it('names the payee, amount and days past due when only one payment is due', () => {
     const claim: Payable = { ...payable(12000), payee: '王師傅', trade: '木作', expectedPayOn: '', claimRecordedOn: '2026-12-06', dueOn: '2026-12-13' }
     expect(todayTasks([], [claim], '2026-12-16')).toEqual([

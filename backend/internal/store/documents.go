@@ -41,18 +41,19 @@ type DocumentInput struct {
 }
 
 type CaseDocument struct {
-	ID            int64            `json:"id"`
-	CaseID        int64            `json:"caseId"`
-	GroupID       int64            `json:"groupId"`
-	Title         string           `json:"title"`
-	Category      DocumentCategory `json:"category"`
-	Version       int64            `json:"version"`
-	ContentType   string           `json:"contentType"`
-	Size          int64            `json:"size"`
-	Note          string           `json:"note"`
-	ClientVisible bool             `json:"clientVisible"`
-	CreatedAt     time.Time        `json:"createdAt"`
-	Latest        bool             `json:"latest"`
+	ID            int64             `json:"id"`
+	CaseID        int64             `json:"caseId"`
+	GroupID       int64             `json:"groupId"`
+	Title         string            `json:"title"`
+	Category      DocumentCategory  `json:"category"`
+	Version       int64             `json:"version"`
+	ContentType   string            `json:"contentType"`
+	Size          int64             `json:"size"`
+	Note          string            `json:"note"`
+	ClientVisible bool              `json:"clientVisible"`
+	CreatedAt     time.Time         `json:"createdAt"`
+	Latest        bool              `json:"latest"`
+	Approval      *DocumentApproval `json:"approval"`
 	fileName      string
 }
 
@@ -85,24 +86,38 @@ func (input DocumentInput) normalized() (DocumentInput, error) {
 	return input, nil
 }
 
-const documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at,
-	version = (SELECT MAX(version) FROM case_documents latest WHERE latest.group_id = case_documents.group_id)`
+var documentColumns = `id, case_id, group_id, title, category, version, file_name, content_type, size_bytes, note, client_visible, created_at,
+	version = (SELECT MAX(version) FROM case_documents latest WHERE latest.group_id = case_documents.group_id),
+	document_approvals.requested_at, document_approvals.confirmed_at, COALESCE(document_approvals.confirmed_by, ''),
+	document_approvals.last_reminded_at, COALESCE(document_approvals.remind_count, 0), ` + signedExpr(SignDrawing, "case_documents") + `,
+	COALESCE((SELECT l.token FROM share_links l WHERE l.kind = '` + string(ShareDrawingApproval) + `' AND l.target_id = case_documents.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), '')`
+
+const documentFrom = ` FROM case_documents LEFT JOIN document_approvals ON document_approvals.document_id = case_documents.id`
 
 func scanDocument(row interface{ Scan(...any) error }) (CaseDocument, error) {
 	var document CaseDocument
 	var createdAt string
+	var requestedAt, confirmedAt, remindedAt sql.NullString
+	var approval DocumentApproval
 	err := row.Scan(&document.ID, &document.CaseID, &document.GroupID, &document.Title, &document.Category, &document.Version,
-		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &document.Latest)
+		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &document.Latest,
+		&requestedAt, &confirmedAt, &approval.ConfirmedBy, &remindedAt, &approval.RemindCount, &approval.Signed, &approval.ShareToken)
 	if err != nil {
 		return CaseDocument{}, err
 	}
 	document.CreatedAt = mustParseTime(createdAt)
+	if requestedAt.Valid {
+		approval.RequestedAt = mustParseTime(requestedAt.String)
+		approval.ConfirmedAt = parseTime(confirmedAt)
+		approval.LastRemindedAt = parseTime(remindedAt)
+		document.Approval = &approval
+	}
 	return document, nil
 }
 
 func (s *Store) queryDocuments(ctx context.Context, where string, args ...any) ([]CaseDocument, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+documentColumns+` FROM case_documents WHERE `+where+` ORDER BY category, title, group_id, version DESC`, args...)
+		`SELECT `+documentColumns+documentFrom+` WHERE `+where+` ORDER BY category, title, group_id, version DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list documents: %w", err)
 	}
@@ -140,7 +155,7 @@ func (s *Store) ListClientDocuments(ctx context.Context, caseID int64) ([]CaseDo
 	visible := []CaseDocument{}
 	for _, document := range documents {
 		if document.Latest && document.ClientVisible {
-			visible = append(visible, document)
+			visible = append(visible, document.ForClient())
 		}
 	}
 	return visible, nil
@@ -154,6 +169,7 @@ func (s *Store) ListLatestDrawings(ctx context.Context, caseID int64) ([]CaseDoc
 	latest := []CaseDocument{}
 	for _, document := range documents {
 		if document.Latest {
+			document.Approval = nil
 			latest = append(latest, document)
 		}
 	}
@@ -161,7 +177,7 @@ func (s *Store) ListLatestDrawings(ctx context.Context, caseID int64) ([]CaseDoc
 }
 
 func (s *Store) GetDocument(ctx context.Context, id int64) (CaseDocument, error) {
-	document, err := scanDocument(s.db.QueryRowContext(ctx, `SELECT `+documentColumns+` FROM case_documents WHERE id = ?`, id))
+	document, err := scanDocument(s.db.QueryRowContext(ctx, `SELECT `+documentColumns+documentFrom+` WHERE id = ?`, id))
 	if err != nil {
 		return CaseDocument{}, notFoundIfNoRows(err)
 	}
@@ -170,7 +186,7 @@ func (s *Store) GetDocument(ctx context.Context, id int64) (CaseDocument, error)
 
 func (s *Store) LatestDocument(ctx context.Context, groupID int64) (CaseDocument, error) {
 	document, err := scanDocument(s.db.QueryRowContext(ctx,
-		`SELECT `+documentColumns+` FROM case_documents WHERE group_id = ? ORDER BY version DESC LIMIT 1`, groupID))
+		`SELECT `+documentColumns+documentFrom+` WHERE group_id = ? ORDER BY version DESC LIMIT 1`, groupID))
 	if err != nil {
 		return CaseDocument{}, notFoundIfNoRows(err)
 	}
@@ -252,9 +268,27 @@ func (s *Store) OpenDocument(ctx context.Context, document CaseDocument) (io.Rea
 
 func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
 	var fileName string
-	err := s.db.QueryRowContext(ctx, `DELETE FROM case_documents WHERE id = ? RETURNING file_name`, id).Scan(&fileName)
+	err := s.inTx(ctx, func(tx *Tx) error {
+		var confirmed bool
+		err := tx.QueryRowContext(ctx,
+			`SELECT EXISTS (SELECT 1 FROM document_approvals WHERE document_id = case_documents.id AND confirmed_at IS NOT NULL) FROM case_documents WHERE id = ? FOR UPDATE`, id).
+			Scan(&confirmed)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if confirmed {
+			return fmt.Errorf("%w: a client-confirmed document version cannot be deleted", ErrWrongState)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM document_approvals WHERE document_id = ?`, id); err != nil {
+			return fmt.Errorf("delete document approval: %w", err)
+		}
+		if err := revokeShareLinks(ctx, tx, ShareDrawingApproval, id, s.timestamp()); err != nil {
+			return err
+		}
+		return tx.QueryRowContext(ctx, `DELETE FROM case_documents WHERE id = ? RETURNING file_name`, id).Scan(&fileName)
+	})
 	if err != nil {
-		return notFoundIfNoRows(err)
+		return err
 	}
 	if err := s.photos.Delete(ctx, fileName); err != nil {
 		return fmt.Errorf("delete document file: %w", err)

@@ -22,7 +22,9 @@ const (
 	todoMeeting     clientTodoKind = "meeting"
 	todoAcceptance  clientTodoKind = "acceptance"
 	todoSettlement  clientTodoKind = "settlement"
+	todoDrawing     clientTodoKind = "drawing"
 	todoTask        clientTodoKind = "task"
+	todoClientItem  clientTodoKind = "client_item"
 )
 
 type clientTodo struct {
@@ -83,6 +85,11 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 			return nil, err
 		}
 	}
+	if sources.ClientItems == nil {
+		if sources.ClientItems, err = a.store.OpenDatedClientItems(ctx, []int64{caseID}); err != nil {
+			return nil, err
+		}
+	}
 	pending, err := a.store.PendingSettlements(ctx, []int64{caseID})
 	if err != nil {
 		return nil, err
@@ -90,6 +97,11 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 	if settlement, ok := pending[caseID]; ok {
 		sources.Settlement = &settlement
 	}
+	drawings, err := a.store.PendingDocumentApprovals(ctx, []int64{caseID})
+	if err != nil {
+		return nil, err
+	}
+	sources.Drawings = drawings[caseID]
 	return buildClientTodos(a.todayInTaipei(), sources), nil
 }
 
@@ -126,7 +138,9 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	}
 	todos = append(todos, acceptanceTodo(sources)...)
 	todos = append(todos, settlementTodo(sources)...)
-	return append(todos, clientTasks(today, sources.ClientTasks)...)
+	todos = append(todos, drawingTodos(sources.Drawings)...)
+	todos = append(todos, clientTasks(today, sources.ClientTasks)...)
+	return append(todos, clientItemTodos(today, sources.ClientItems)...)
 }
 
 func clientTasks(today string, tasks []store.Todo) []clientTodo {
@@ -167,6 +181,16 @@ func settlementTodo(sources clientTodoSources) []clientTodo {
 	}
 	return []clientTodo{{Kind: todoSettlement, Title: fmt.Sprintf("結算單 第 %d 版", settlement.Version), Amount: max(settlement.DueNow, 0),
 		Token: settlement.ShareToken, targetID: settlement.ID, since: &settlement.IssuedAt, remindedAt: settlement.LastRemindedAt, remindCount: settlement.RemindCount}}
+}
+
+func drawingTodos(drawings []store.PendingDocumentApproval) []clientTodo {
+	todos := make([]clientTodo, 0, len(drawings))
+	for _, drawing := range drawings {
+		requestedAt := drawing.RequestedAt
+		todos = append(todos, clientTodo{Kind: todoDrawing, Title: fmt.Sprintf("%s 第 %d 版", drawing.Title, drawing.Version), Token: drawing.ShareToken,
+			targetID: drawing.DocumentID, since: &requestedAt, remindedAt: drawing.LastRemindedAt, remindCount: drawing.RemindCount})
+	}
+	return todos
 }
 
 func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []clientTodo {

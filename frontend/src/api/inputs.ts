@@ -92,3 +92,6 @@ import type { TodoAckInput } from './types.ts'
 export const todoAckInput = only<TodoAckInput>({ note: true })
 import type { CrewPayAckInput } from './types.ts'
 export const crewPayAckInput = only<CrewPayAckInput>({ name: true, amount: true })
+import type { ClientItemInput, ClientItemStatusInput } from './types.ts'
+export const clientItemInput = only<ClientItemInput>({ name: true, quantity: true, specNote: true, neededBy: true, trade: true, status: true })
+export const clientItemStatusInput = only<ClientItemStatusInput>({ status: true })

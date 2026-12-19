@@ -3961,3 +3961,29 @@ html {
   margin: 0;
   font-weight: 700;
 }
+
+.document-approval {
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+}
+
+.document-approval > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.document-approval p {
+  margin: 0;
+}
+
+.client-item > .button--quiet {
+  align-self: flex-start;
+}
+
+.client-item .button-row > .button {
+  flex: 1;
+}
