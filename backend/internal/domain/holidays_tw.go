@@ -78,6 +78,13 @@ func holidayDataThroughYear(holidays []Holiday) int {
 	return through
 }
 
-func HolidayDataCoversNextYear(holidays []Holiday, now time.Time) bool {
-	return holidayDataThroughYear(holidays) > now.In(Taipei).Year()
+const nextYearHolidayDataDueMonth = time.July
+
+func HolidayDataIsCurrent(holidays []Holiday, now time.Time) bool {
+	local := now.In(Taipei)
+	required := local.Year()
+	if local.Month() >= nextYearHolidayDataDueMonth {
+		required++
+	}
+	return holidayDataThroughYear(holidays) >= required
 }
