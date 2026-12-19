@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
 import CaseFormPage from './CaseFormPage.tsx'
@@ -540,5 +540,31 @@ describe('CaseFormPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('案件頁')).toBeInTheDocument()
     expect(saved.at(-1)).toEqual({ method: 'PUT', url: '/api/cases/5/invoice-info', body: { buyerType: 'company', buyerName: '陳氏股份有限公司', taxId: '22099131', carrier: '' } })
+  })
+
+  it('hands a finish-date change to the case page so the delay notice can be offered', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/warranty-items') ? [] : { id: 3, name: '王宅', warrantyStart: '', warrantyMonths: 12, finishOn: '2026-12-25', summary: {} }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    function Landing() {
+      return <p>{JSON.stringify(useLocation().state)}</p>
+    }
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<Landing />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByDisplayValue('王宅')
+    fireEvent.change(screen.getByLabelText(/^預計完工/), { target: { value: '2027-01-04' } })
+    fireEvent.change(screen.getByLabelText(/為什麼調整完工日/), { target: { value: '連日下雨' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('{"finishChangeSaved":true}')).toBeInTheDocument()
   })
 })
