@@ -126,7 +126,7 @@ function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
 
   return (
     <section className="stack">
-      <CaseDelayRisks caseData={caseData} />
+      <CaseDelayRisks caseData={caseData} assignments={assignments} onChanged={onChanged} />
       <ClientAppointments caseData={caseData} />
       <h2 className="section-title">工班排程</h2>
       <ErrorText message={error} />

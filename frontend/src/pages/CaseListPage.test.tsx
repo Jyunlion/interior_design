@@ -73,25 +73,27 @@ describe('CaseListPage reminders', () => {
     vi.useRealTimers()
   })
 
-  it('filters the list to cases with documents due for a client reminder', async () => {
+  it('filters the list from the today row without a separate reminder chip', async () => {
     stubApi([makeCase(1, '林宅', 1), makeCase(2, '陳宅', 0), makeCase(3, '張宅', 2)], {})
     renderPage()
-    const chip = await screen.findByRole('button', { name: '該提醒業主（2）' })
-    expect(screen.getByText('陳宅')).toBeTruthy()
-    fireEvent.click(chip)
-    expect(chip.getAttribute('aria-pressed')).toBe('true')
-    expect(screen.queryByText('陳宅')).toBeNull()
-    expect(screen.getByText('林宅')).toBeTruthy()
-    expect(screen.getByText('張宅')).toBeTruthy()
-    fireEvent.click(chip)
-    expect(screen.getByText('陳宅')).toBeTruthy()
+    const today = await screen.findByRole('region', { name: '今天要做的事' })
+    const row = within(today).getByRole('button', { name: /該提醒業主 2 案/ })
+    expect(screen.queryByRole('group', { name: '快速篩選' })).toBeNull()
+    expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
+    fireEvent.click(row)
+    expect(row.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByRole('link', { name: /^陳宅/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /^林宅/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /^張宅/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '該提醒業主 ✕' }))
+    expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
   })
 
-  it('hides the chip when no case needs a reminder', async () => {
+  it('shows no reminder row when no case needs a reminder', async () => {
     stubApi([makeCase(2, '陳宅', 0)], {})
     renderPage()
     await screen.findByText('陳宅')
-    expect(screen.queryByRole('button', { name: /該提醒業主/ })).toBeNull()
+    expect(screen.queryByText(/該提醒業主/)).toBeNull()
     expect(screen.queryByRole('button', { name: /LINE 提醒業主/ })).toBeNull()
   })
 
@@ -107,7 +109,7 @@ describe('CaseListPage reminders', () => {
     expect(href).toContain('「廚房討論」的會議紀錄')
     expect(href).toContain('/s/m1')
     fireEvent.click(send)
-    await vi.waitFor(() => expect(screen.queryByRole('button', { name: /該提醒業主（/ })).toBeNull())
+    await vi.waitFor(() => expect(screen.queryByRole('link', { name: /該提醒業主 1 案/ })).toBeNull())
     expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes('/api/meetings/41/reminded') && init?.method === 'POST')).toBe(true)
     expect(screen.queryByRole('link', { name: '準備好了，傳 LINE 提醒業主' })).toBeNull()
     expect(screen.queryByText('該提醒業主（1 份）')).toBeNull()
