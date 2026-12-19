@@ -1,30 +1,46 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, errorMessage, sharePhotoUrl, shareSignatureUrl, thumbUrl } from '../../api/client.ts'
-import type { Handover } from '../../api/types.ts'
+import type { Handover, HandoverItem } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
-import { handoverItemLabel, receivedCount } from '../../lib/handover.ts'
+import { handoverItemLabel } from '../../lib/handover.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 function HandoverView({ token, handover, onUpdated }: UpdateProps & { handover: Handover }) {
-  const [busy, setBusy] = useState<number | null>(null)
+  const [ticks, setTicks] = useState<Record<number, boolean>>({})
   const [error, setError] = useState('')
+  const queue = useRef<Promise<void>>(Promise.resolve())
   const locked = Boolean(handover.signedAt)
-  const received = receivedCount(handover.items)
+  const checked = (item: HandoverItem) => ticks[item.id] ?? Boolean(item.receivedAt)
+  const received = handover.items.filter(checked).length
   const pending = handover.items.length - received
+  const syncing = Object.keys(ticks).length > 0
 
-  async function toggle(id: number, value: boolean) {
-    setBusy(id)
-    try {
-      onUpdated(await api.markHandoverReceived(token, id, value))
-      setError('')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    } finally {
-      setBusy(null)
-    }
+  function settle(id: number, value: boolean) {
+    setTicks((current) => {
+      if (current[id] !== value) {
+        return current
+      }
+      const rest = { ...current }
+      delete rest[id]
+      return rest
+    })
+  }
+
+  function toggle(id: number, value: boolean) {
+    setTicks((current) => ({ ...current, [id]: value }))
+    queue.current = queue.current.then(async () => {
+      try {
+        onUpdated(await api.markHandoverReceived(token, id, value))
+        setError('')
+      } catch (failure) {
+        setError(errorMessage(failure))
+      } finally {
+        settle(id, value)
+      }
+    })
   }
 
   return (
@@ -42,9 +58,9 @@ function HandoverView({ token, handover, onUpdated }: UpdateProps & { handover: 
             <label className="checkbox handover-item__check">
               <input
                 type="checkbox"
-                checked={Boolean(item.receivedAt)}
-                disabled={locked || busy !== null}
-                onChange={(event) => void toggle(item.id, event.target.checked)}
+                checked={checked(item)}
+                disabled={locked}
+                onChange={(event) => toggle(item.id, event.target.checked)}
               />
               <span className="group__title">{handoverItemLabel(item)}</span>
             </label>
@@ -67,7 +83,7 @@ function HandoverView({ token, handover, onUpdated }: UpdateProps & { handover: 
           </p>
           {handover.signed && <SignatureImage src={shareSignatureUrl(token)} name={handover.signedBy} />}
         </>
-      ) : pending > 0 ? (
+      ) : pending > 0 || syncing ? (
         <p className="hint">收到一項就勾一項；全部勾完後可以在這裡簽名，作為交屋紀錄。有東西沒收到或數量不對，請直接跟設計師說。</p>
       ) : (
         handover.items.length > 0 && (

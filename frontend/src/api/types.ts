@@ -106,6 +106,7 @@ export type Case = CaseInput & {
   acceptedAt: string | null
   acceptedBy: string
   acceptanceSigned: boolean
+  handoverSignedAt?: string | null
   warranty: Warranty | null
   summary: CaseSummary
   stage?: ProgressStage | null
@@ -642,6 +643,7 @@ export type ShareView = {
     clientItems?: ShareClientItem[]
     beforeAfter?: ShareBeforeAfterPair[]
     feedback?: ShareFeedback | null
+    handoverSignedAt?: string | null
   }
   handover?: Handover
   acceptance?: {

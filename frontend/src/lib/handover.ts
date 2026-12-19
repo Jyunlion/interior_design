@@ -1,4 +1,5 @@
 import type { HandoverItem, HandoverItemInput } from '../api/types.ts'
+import { formatDate } from './format.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 
 export const handoverAnchor = 'case-handover'
@@ -17,6 +18,10 @@ export function quickAddChoices(items: Pick<HandoverItem, 'name'>[]): string[] {
 
 export function receivedCount(items: Pick<HandoverItem, 'receivedAt'>[]): number {
   return items.filter((item) => item.receivedAt).length
+}
+
+export function handoverSignedLine(signedAt: string): string {
+  return `已簽收交屋（${formatDate(signedAt)}）`
 }
 
 export function handoverItemLabel(item: Pick<HandoverItem, 'name' | 'quantity'>): string {

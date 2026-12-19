@@ -30,6 +30,40 @@ describe('HandoverView', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ received: true })
   })
 
+  it('shows a tick right away and accepts another tap while the first request is still pending', async () => {
+    const resolvers: Array<() => void> = []
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          resolvers.push(() => resolve(jsonResponse({ kind: 'handover' })))
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const handover: Handover = { items: [item(1, '大門鑰匙', null), item(2, '遙控器', null)], signedAt: null, signedBy: '', signed: false }
+    render(<HandoverView token="tok" handover={handover} onUpdated={() => undefined} />)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: '大門鑰匙 ×2' }))
+    expect(screen.getByRole('checkbox', { name: '大門鑰匙 ×2' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '遙控器 ×2' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: '遙控器 ×2' }))
+    expect(screen.getByRole('checkbox', { name: '遙控器 ×2' })).toBeChecked()
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    resolvers[0]()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(String(fetchMock.mock.calls[1][0])).toBe('/api/share/tok/handover-items/2/received')
+    resolvers[1]()
+  })
+
+  it('puts the tick back and shows the error when the request fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: 'x', message: '無法儲存' }), { status: 409, headers: { 'Content-Type': 'application/json' } }))))
+    const handover: Handover = { items: [item(1, '大門鑰匙', null)], signedAt: null, signedBy: '', signed: false }
+    render(<HandoverView token="tok" handover={handover} onUpdated={() => undefined} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: '大門鑰匙 ×2' }))
+    expect(await screen.findByText('無法儲存')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: '大門鑰匙 ×2' })).not.toBeChecked()
+  })
+
   it('asks for name and signature once everything is received', () => {
     const handover: Handover = { items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')], signedAt: null, signedBy: '', signed: false }
     render(<HandoverView token="tok" handover={handover} onUpdated={() => undefined} />)

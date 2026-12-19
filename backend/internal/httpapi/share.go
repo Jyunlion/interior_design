@@ -48,6 +48,8 @@ type shareProgress struct {
 	ClientItems   []shareClientItem        `json:"clientItems"`
 	BeforeAfter   []shareBeforeAfterPair   `json:"beforeAfter"`
 	Feedback      *shareFeedback           `json:"feedback"`
+
+	HandoverSignedAt *time.Time `json:"handoverSignedAt,omitempty"`
 }
 
 type shareWarranty struct {
@@ -562,7 +564,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	todos = withFeedbackTodo(todos, feedback)
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter, Feedback: feedback}, nil
+		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter, Feedback: feedback, HandoverSignedAt: c.HandoverSignedAt}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {

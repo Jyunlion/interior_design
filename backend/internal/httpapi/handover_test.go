@@ -182,6 +182,16 @@ func TestHandoverListIsTickedAndSignedByTheClientThenLocked(t *testing.T) {
 	if len(activities) == 0 || activities[0].Kind != store.ActivityHandoverSigned || activities[0].CaseID != caseID || activities[0].By != "王小姐" {
 		t.Fatalf("signed handover missing from recent activity: %+v", activities)
 	}
+	var signedCase store.Case
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusOK, &signedCase)
+	if signedCase.HandoverSignedAt == nil || !signedCase.HandoverSignedAt.Equal(*tc.clock) {
+		t.Fatalf("case handoverSignedAt = %v", signedCase.HandoverSignedAt)
+	}
+	var signedProgress shareView
+	client.do(http.MethodGet, "/api/share/"+progress, nil, http.StatusOK, &signedProgress)
+	if signedProgress.Progress.HandoverSignedAt == nil || !signedProgress.Progress.HandoverSignedAt.Equal(*tc.clock) {
+		t.Fatalf("progress handoverSignedAt = %v", signedProgress.Progress.HandoverSignedAt)
+	}
 	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/cases/%d/handover", caseID), nil, http.StatusUnauthorized, nil)
 
 	var exported struct {

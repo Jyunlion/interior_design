@@ -22,6 +22,7 @@ import WarrantyCard from './WarrantyCard.tsx'
 import CareGuideSection from './CareGuideSection.tsx'
 import { ClientDocumentDetail, ClientDocumentList } from './ProgressDocuments.tsx'
 import { useOpenedDocument } from '../../lib/clientDocuments.ts'
+import { handoverSignedLine } from '../../lib/handover.ts'
 import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
 
 type ProgressViewProps = UpdateProps & {
@@ -45,6 +46,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
   return (
     <section className="stack">
       {progress.stage && <StageCard stage={progress.stage} />}
+      {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
       <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
       <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />
       <ClientSuppliedItems token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
