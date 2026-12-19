@@ -4474,3 +4474,35 @@ button.before-after-pick__slot {
 .claim-offer .button {
   min-height: 44px;
 }
+
+.large-text-toggle {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.large-text-toggle[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+html.share-large {
+  font-size: 20px;
+}
+
+html.share-large .input {
+  font-size: 1.25rem;
+}
+
+html.share-large .share-page {
+  overflow-wrap: anywhere;
+}
