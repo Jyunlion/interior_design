@@ -4747,6 +4747,10 @@ html.share-large .share-page {
   }
 }
 
+.material-order__actions > .button {
+  flex: 1;
+}
+
 .crew-review {
   margin-top: 8px;
   padding-top: 8px;

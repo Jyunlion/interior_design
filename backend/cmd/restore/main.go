@@ -61,6 +61,7 @@ var tableLabels = map[string]string{
 	"crew_requests":              "師傅叫料與準備事項",
 	"crew_claims":                "師傅請款",
 	"client_supplied_items":      "業主自備品",
+	"material_orders":            "材料下訂",
 	"before_after_pairs":         "完工前後對照",
 	"client_feedback":            "業主回饋",
 	"handover_items":             "交屋點交",

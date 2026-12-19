@@ -143,6 +143,8 @@ import type { CrewLaborDayInput, CrewLaborReportInput } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
 import { clientItemInput, clientItemStatusInput } from './inputs.ts'
 import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
+import { materialOrderInput } from './inputs.ts'
+import type { CaseMaterialOrders, MaterialOrder, MaterialOrderInput } from './types.ts'
 import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
 import { clientFeedbackInput } from './inputs.ts'
 import { handoverItemInput } from './inputs.ts'
@@ -573,6 +575,12 @@ export const api = {
   createClientItem: (caseId: number, input: ClientItemInput) => request<ClientItem>('POST', `/cases/${caseId}/client-items`, clientItemInput(input)),
   updateClientItem: (id: number, input: ClientItemInput) => request<ClientItem>('PUT', `/client-items/${id}`, clientItemInput(input)),
   deleteClientItem: (id: number) => request<void>('DELETE', `/client-items/${id}`),
+  listMaterialOrders: (caseId: number) => request<CaseMaterialOrders>('GET', `/cases/${caseId}/material-orders`),
+  createMaterialOrder: (caseId: number, input: MaterialOrderInput) => request<MaterialOrder>('POST', `/cases/${caseId}/material-orders`, materialOrderInput(input)),
+  updateMaterialOrder: (id: number, input: MaterialOrderInput) => request<MaterialOrder>('PUT', `/material-orders/${id}`, materialOrderInput(input)),
+  markMaterialOrderArrived: (id: number) => request<MaterialOrder>('POST', `/material-orders/${id}/arrived`),
+  reopenMaterialOrder: (id: number) => request<MaterialOrder>('POST', `/material-orders/${id}/reopen`),
+  deleteMaterialOrder: (id: number) => request<void>('DELETE', `/material-orders/${id}`),
   markClientItem: (token: string, id: number, status: ClientItemStatus) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/client-items/${id}/status`, clientItemStatusInput({ status })),
   listBeforeAfter: (caseId: number) => request<CaseBeforeAfter>('GET', `/cases/${caseId}/before-after`),

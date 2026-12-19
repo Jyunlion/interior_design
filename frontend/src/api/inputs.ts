@@ -134,3 +134,5 @@ import type { CrewDoneConfirmInput, CrewReworkInput, CrewReworkDoneInput } from 
 export const crewDoneConfirmInput = only<CrewDoneConfirmInput>({ confirmed: true })
 export const crewReworkInput = only<CrewReworkInput>({ note: true, photoIds: true })
 export const crewReworkDoneInput = only<CrewReworkDoneInput>({ name: true, note: true, photoIds: true })
+import type { MaterialOrderInput } from './types.ts'
+export const materialOrderInput = only<MaterialOrderInput>({ item: true, vendor: true, note: true, trade: true, orderedOn: true, expectedOn: true })

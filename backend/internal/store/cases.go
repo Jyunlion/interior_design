@@ -100,6 +100,8 @@ type CaseSummary struct {
 	CrewInsuranceDue          int `json:"crewInsuranceDue,omitempty"`
 	WarrantyCheckinDue        int `json:"warrantyCheckinDue,omitempty"`
 	CrewDoneToConfirm         int `json:"crewDoneToConfirm,omitempty"`
+	MaterialOrdersOverdue     int `json:"materialOrdersOverdue,omitempty"`
+	MaterialOrdersLate        int `json:"materialOrdersLate,omitempty"`
 
 	DelayRisks []DelayRisk `json:"delayRisks,omitempty"`
 
@@ -395,6 +397,9 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, wher
 		func(ctx context.Context) error {
 			_, err := s.withBillingReady(ctx, result)
 			return err
+		},
+		func(ctx context.Context) error {
+			return s.withMaterialOrderWarnings(ctx, scope, result)
 		})
 	if err != nil {
 		return nil, err

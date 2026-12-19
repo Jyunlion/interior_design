@@ -224,6 +224,9 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/todos/%d/ack", clientTodo.ID), store.TodoAckInput{Note: "B 款下週叫貨"}, http.StatusOK, nil)
 	var lights store.ClientItem
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), store.ClientItemInput{Name: "嵌燈", Quantity: 12, SpecNote: "開孔 9.5 cm", NeededBy: "2026-12-20", Trade: "水電"}, http.StatusCreated, &lights)
+	var tileOrder store.MaterialOrder
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/material-orders", caseID), store.MaterialOrderInput{Item: "霧面灰地磚", Vendor: "大同建材", Note: "40 箱", Trade: "泥作", OrderedOn: "2026-12-01", ExpectedOn: "2026-12-10"}, http.StatusCreated, &tileOrder)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/material-orders/%d/arrived", tileOrder.ID), nil, http.StatusOK, nil)
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/client-items/%d/status", progress.Token, lights.ID), store.ClientItemStatusInput{Status: store.ClientItemBought}, http.StatusOK, nil)
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", progress.Token, appointment.ID),
 		store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-21", StartsAt: "10:00", Message: "週日比較方便"}, http.StatusOK, nil)
@@ -326,6 +329,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["client_supplied_items"], "status_at") || !anyRowContains(t, tables["client_supplied_items"], "status_by", store.ClientItemByClient) {
 		t.Fatal("seed data must include a client supplied item the client marked bought")
+	}
+	if !anyRowContains(t, tables["material_orders"], "vendor", "大同建材") || !anyRowMatches(t, tables["material_orders"], "arrived_on", func(v any) bool { return v != "" }) {
+		t.Fatal("seed data must include an arrived material order")
 	}
 	if !anyRowHas(t, tables["handover_items"], "photo_id") || !anyRowHas(t, tables["handover_items"], "received_at") || !anyRowHas(t, tables["cases"], "handover_signed_at") {
 		t.Fatal("seed data must include a signed handover list with a photo")
@@ -430,6 +436,20 @@ func anyRowIsTrue(t *testing.T, rows json.RawMessage, column string) bool {
 	}
 	for _, row := range decoded {
 		if row[column] == true {
+			return true
+		}
+	}
+	return false
+}
+
+func anyRowMatches(t *testing.T, rows json.RawMessage, column string, match func(any) bool) bool {
+	t.Helper()
+	var decoded []map[string]any
+	if err := json.Unmarshal(rows, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range decoded {
+		if match(row[column]) {
 			return true
 		}
 	}
