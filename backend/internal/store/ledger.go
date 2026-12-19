@@ -16,9 +16,11 @@ const (
 
 	LedgerDepositPaid   = "deposit_paid"
 	LedgerDepositRefund = "deposit_refund"
+
+	LedgerClientRefund = "client_refund"
 )
 
-var ledgerKindOrder = map[string]int{LedgerIncome: 0, LedgerExpense: 1, LedgerDepositPaid: 2, LedgerDepositRefund: 3}
+var ledgerKindOrder = map[string]int{LedgerIncome: 0, LedgerClientRefund: 1, LedgerExpense: 2, LedgerDepositPaid: 3, LedgerDepositRefund: 4}
 
 type LedgerEntry struct {
 	Date         string `json:"date"`
@@ -65,6 +67,11 @@ func (s *Store) Ledger(ctx context.Context, monthStart time.Time) ([]LedgerEntry
 		return nil, err
 	}
 	entries = append(entries, deposits...)
+	refunds, err := s.ledgerRefunds(ctx, monthStart, monthEnd)
+	if err != nil {
+		return nil, err
+	}
+	entries = append(entries, refunds...)
 	sort.SliceStable(entries, func(i, j int) bool {
 		if entries[i].Date != entries[j].Date {
 			return entries[i].Date < entries[j].Date
@@ -142,6 +149,21 @@ func (s *Store) ledgerDeposits(ctx context.Context, from, to time.Time) ([]Ledge
 			entry.Withheld = m.Withheld
 		}
 		entries = append(entries, entry)
+	}
+	return entries, nil
+}
+
+func (s *Store) ledgerRefunds(ctx context.Context, from, to time.Time) ([]LedgerEntry, error) {
+	moves, err := s.refundMoves(ctx, from.Format(time.DateOnly), to.Format(time.DateOnly))
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]LedgerEntry, 0, len(moves))
+	for _, m := range moves {
+		entries = append(entries, LedgerEntry{
+			Date: m.refundedOn, Kind: LedgerClientRefund, CaseName: m.caseName, Counterparty: m.clientName, Item: ClientRefundItem,
+			Amount: -m.amount, Paid: true, PaidOn: m.refundedOn, Note: m.note, Method: m.method,
+		})
 	}
 	return entries, nil
 }

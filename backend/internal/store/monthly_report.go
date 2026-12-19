@@ -26,6 +26,8 @@ type ReportCollection struct {
 	AccountLast5 string        `json:"accountLast5"`
 
 	InvoiceNotNeeded bool `json:"invoiceNotNeeded"`
+
+	RefundID int64 `json:"refundId,omitempty"`
 }
 
 func (c ReportCollection) Uninvoiced() bool {
@@ -93,6 +95,8 @@ type MonthlyReport struct {
 	UninvoicedTotal int64 `json:"uninvoicedTotal"`
 
 	AcceptedCases []ReportAcceptedCase `json:"acceptedCases"`
+
+	Refunded int64 `json:"refunded"`
 }
 
 func CurrentReportMonth(now time.Time) string {
@@ -165,6 +169,9 @@ func (r *MonthlyReport) summarize() {
 	for i, c := range r.Collections {
 		methods[i], amounts[i] = c.Method, c.PaidAmount
 		r.Received += c.PaidAmount
+		if c.RefundID != 0 {
+			r.Refunded -= c.PaidAmount
+		}
 		if c.Advance {
 			r.AdvanceIn += c.PaidAmount
 		}
@@ -252,6 +259,17 @@ func (s *Store) reportCollections(ctx context.Context, from, to time.Time) ([]Re
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate report collections: %w", err)
 	}
+	refunds, err := s.refundMoves(ctx, from.Format(time.DateOnly), to.Format(time.DateOnly))
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range refunds {
+		result = append(result, ReportCollection{
+			CaseID: m.caseID, CaseName: m.caseName, ClientName: m.clientName, Name: ClientRefundItem, PaidOn: m.refundedOn,
+			PaidAmount: -m.amount, Method: m.method, InvoiceNotNeeded: true, RefundID: m.id,
+		})
+	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].PaidOn < result[j].PaidOn })
 	return result, nil
 }
 

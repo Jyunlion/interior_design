@@ -1,0 +1,72 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ClientRefund, Settlement, SettlementOverview } from '../api/types.ts'
+import ClientRefunds from './ClientRefunds.tsx'
+
+const current = { balance: -10000, dueNow: -10000 } as Settlement
+const caseData = { id: 3, name: '信義區住宅', clientName: '王先生' }
+const recorded: ClientRefund = { id: 9, caseId: 3, refundedOn: '2026-12-19', amount: 4000, method: 'cash', note: '現金交給業主', createdAt: '2026-12-19T02:00:00Z' }
+
+function overview(patch: Partial<SettlementOverview>): SettlementOverview {
+  return { ready: true, current, latest: null, refunds: [], deletedRefunds: [], refundedTotal: 0, refundable: 10000, ...patch }
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function Harness({ initial, next }: { initial: SettlementOverview; next: SettlementOverview }) {
+  const [shown, setShown] = useState(initial)
+  return <ClientRefunds caseData={caseData} overview={shown} shareToken="tok" onChanged={() => setShown(next)} />
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('ClientRefunds', () => {
+  it('stays hidden without overpayment or refunds', () => {
+    const { container } = render(<ClientRefunds caseData={caseData} overview={overview({ refundable: 0 })} shareToken="" onChanged={() => {}} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('records a refund and offers the LINE message', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(recorded, 201)))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Harness initial={overview({})} next={overview({ refunds: [recorded], refundedTotal: 4000, refundable: 6000 })} />)
+    expect(screen.getByText('NT$ 10,000')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '＋ 記錄退款' }))
+    expect(screen.getByLabelText(/^退款金額/)).toHaveValue('10000')
+    fireEvent.change(screen.getByLabelText(/^退款金額/), { target: { value: '10001' } })
+    expect(screen.getByRole('button', { name: '記錄退款' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/^退款金額/), { target: { value: '4000' } })
+    fireEvent.change(screen.getByLabelText('退款日期'), { target: { value: '2026-12-19' } })
+    fireEvent.change(screen.getByLabelText('退款方式'), { target: { value: 'cash' } })
+    fireEvent.change(screen.getByLabelText('備註（業主看不到）'), { target: { value: ' 現金交給業主 ' } })
+    fireEvent.click(screen.getByRole('button', { name: '記錄退款' }))
+
+    expect(await screen.findByText('傳 LINE 告訴業主已退款')).toBeInTheDocument()
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/cases/3/refunds')
+    expect(JSON.parse(String(init.body))).toEqual({ refundedOn: '2026-12-19', amount: 4000, method: 'cash', note: '現金交給業主' })
+    expect(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')).toContain(encodeURIComponent('以現金退還給您'))
+    expect(screen.getByText('現金交給業主')).toBeInTheDocument()
+    expect(screen.getByText('NT$ 6,000')).toBeInTheDocument()
+  })
+
+  it('deletes a refund with a reason and shows the deleted record', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(null, 204)))
+    vi.stubGlobal('fetch', fetchMock)
+    const deleted = { id: 1, refundId: 9, refundedOn: '2026-12-19', amount: 4000, method: 'cash' as const, note: '', reason: '金額打錯', deletedAt: '2026-12-19T03:00:00Z' }
+    render(<Harness initial={overview({ refunds: [recorded], refundedTotal: 10000, refundable: 0 })} next={overview({ deletedRefunds: [deleted] })} />)
+    expect(screen.getByText('溢收已全數退還')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '刪除' }))
+    fireEvent.change(screen.getByLabelText('刪除原因'), { target: { value: '金額打錯' } })
+    fireEvent.click(screen.getByRole('button', { name: '確認刪除' }))
+    await waitFor(() => expect(screen.getByText('已刪除的退款 1 筆')).toBeInTheDocument())
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/refunds/9/delete')
+    expect(JSON.parse(String(init.body))).toEqual({ reason: '金額打錯' })
+  })
+})

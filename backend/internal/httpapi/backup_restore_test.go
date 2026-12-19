@@ -91,6 +91,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "油漆", Name: "乳膠漆", Unit: "坪", UnitPrice: 1200, UnitCost: 800}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, "/api/quote-bundles", store.QuoteBundleInput{Name: "浴室翻新", Items: bathroomItems()}, http.StatusCreated, nil)
 	tc.do(http.MethodPut, "/api/care-guides", map[string]any{"guides": []map[string]any{{"trade": "冷氣", "tips": []string{"濾網每月清洗"}}}}, http.StatusOK, nil)
+	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": "驗收前", "forClient": true, "items": []string{"確認驗收時間"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, "/api/site-log-phrases", map[string]any{"trade": "木作", "phrase": "門片安裝完成"}, http.StatusCreated, nil)
 	var contact store.CrewContact
 	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "阿明", Phone: "0911000111", Trades: []string{"水電"}, Aliases: []string{"水電阿明"}}, http.StatusCreated, &contact)
@@ -251,6 +252,11 @@ func seedEveryBackupTable(tc *testClient) {
 	if copied := tc.copiedQuote(tc.caseWithArea("新案 20 坪", 20), areaSource.ID); copied.AreaCheck == nil {
 		tc.t.Fatal("seed needs a quote with an area check")
 	}
+
+	overpaid := tc.overpaidCase()
+	tc.recordRefund(overpaid, store.ClientRefundInput{RefundedOn: tc.clock.In(domain.Taipei).Format(time.DateOnly), Amount: 3000, Method: store.PaymentMethodTransfer, Note: "退溢收"}, http.StatusCreated)
+	wrongRefund := tc.recordRefund(overpaid, store.ClientRefundInput{RefundedOn: tc.clock.In(domain.Taipei).Format(time.DateOnly), Amount: 1000, Method: store.PaymentMethodCash}, http.StatusCreated)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/refunds/%d/delete", wrongRefund.ID), store.ClientRefundDeleteInput{Reason: "記重複"}, http.StatusNoContent, nil)
 
 	archived := tc.caseWithConfirmedQuote(50000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", archived), nil, http.StatusOK, nil)

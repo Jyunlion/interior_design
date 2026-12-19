@@ -33,6 +33,11 @@ function Summary({ report }: { report: MonthlyReport }) {
         <dt>本月收款</dt>
         <dd>
           <Money amount={report.received} />
+          {(report.refunded ?? 0) > 0 && (
+            <span className="muted report-summary__note">
+              已扣業主退款 <Money amount={report.refunded ?? 0} />
+            </span>
+          )}
           {(report.advanceIn ?? 0) > 0 && (
             <span className="muted report-summary__note">
               其中代墊款收回 <Money amount={report.advanceIn ?? 0} />
@@ -231,15 +236,16 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           </thead>
           <tbody>
             {report.collections.map((c) => (
-              <tr key={c.milestoneId}>
+              <tr key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
                 <td className="date">{shortDate(c.paidOn)}</td>
                 <td>
                   {c.caseName}・{c.name}
                   {c.advance && <span className="report-table__sub">代墊款收回</span>}
+                  {c.refundId && <span className="report-table__sub">退給業主（收入減項）</span>}
                   {c.clientName && <span className="report-table__sub">{c.clientName}</span>}
                 </td>
                 <td className="report-table__receipt">
-                  {c.receiptNo || <span className="muted">{c.invoiceNotNeeded ? '不用開' : '未填'}</span>}
+                  {c.receiptNo || <span className="muted">{c.refundId ? '—' : c.invoiceNotNeeded ? '不用開' : '未填'}</span>}
                   {paymentMethodText(c) && <span className="report-table__sub">{paymentMethodText(c)}</span>}
                 </td>
                 <td className="num">

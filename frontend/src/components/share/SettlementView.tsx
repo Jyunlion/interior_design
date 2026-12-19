@@ -28,7 +28,7 @@ function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
         第 {record.version} 版・結算日期 {formatDate(record.issuedAt)}
       </p>
       {record.superseded && <p className="notice notice--warning">設計師已傳送新版結算單，這是舊版，請以新版為準。</p>}
-      <SettlementStatement settlement={settlement} />
+      <SettlementStatement settlement={settlement} refunds={record.refunds} />
       {record.confirmedAt ? (
         <>
           <p className="notice">

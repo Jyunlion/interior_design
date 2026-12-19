@@ -1046,6 +1046,7 @@ export type RetentionReceivable = {
 
 export type Collection = {
   milestoneId: number
+  refundId?: number
   caseId: number
   caseName: string
   name: string
@@ -1139,6 +1140,25 @@ export type TodoInput = {
   forClient: boolean
 }
 
+export type TodoBulkInput = {
+  titles: string[]
+  dueOn: string
+  forClient: boolean
+}
+
+export type TodoBulkResult = {
+  added: Todo[]
+  skipped: number
+}
+
+export type TodoTemplateInput = {
+  name: string
+  forClient: boolean
+  items: string[]
+}
+
+export type TodoTemplate = TodoTemplateInput
+
 export type Todo = TodoInput & {
   id: number
   caseId: number
@@ -1178,6 +1198,7 @@ export type SiteLogPhrase = SiteLogPhraseInput & {
 
 export type ReportCollection = {
   milestoneId: number
+  refundId?: number
   caseId: number
   caseName: string
   clientName: string
@@ -1237,6 +1258,7 @@ export type MonthlyReport = {
   uninvoicedCount?: number
   uninvoicedTotal?: number
   acceptedCases?: ReportAcceptedCase[]
+  refunded?: number
 }
 
 export type WarrantyItemInput = {
@@ -1337,13 +1359,53 @@ export type SettlementRecord = {
   shareToken: string
   lastRemindedAt?: string
   remindCount?: number
+  refunds?: ClientRefund[]
+  refundedTotal?: number
 }
 
 export type SettlementOverview = {
   ready: boolean
   current: Settlement
   latest: SettlementRecord | null
+  refunds?: ClientRefund[]
+  deletedRefunds?: DeletedClientRefund[]
+  refundedTotal?: number
+  refundable?: number
 }
+
+export type ClientRefundMethod = 'transfer' | 'cash' | 'other'
+
+export type ClientRefundInput = {
+  refundedOn: string
+  amount: number
+  method: ClientRefundMethod
+  note: string
+}
+
+export type ClientRefundDeleteInput = {
+  reason: string
+}
+
+export type ClientRefund = ClientRefundInput & {
+  id: number
+  caseId: number
+  createdAt: string
+}
+
+export type DeletedClientRefund = {
+  id: number
+  refundId: number
+  refundedOn: string
+  amount: number
+  method: ClientRefundMethod
+  note: string
+  reason: string
+  deletedAt: string
+}
+
+export type OpenOverpayment = { caseId: number; caseName: string; amount: number }
+
+export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
 export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'appointment' | 'measurement'
 
@@ -1373,7 +1435,7 @@ export type SearchResults = {
   groups: SearchGroup[]
 }
 
-export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'billing_ready' | 'payable' | 'crew' | 'deposit'
+export type CashFlowKind = 'receivable' | 'retention' | 'milestone' | 'billing_ready' | 'payable' | 'crew' | 'deposit' | 'client_refund'
 
 export type CashFlowItem = {
   on: string
@@ -2118,6 +2180,8 @@ export type YearEndCheck = {
   missingInputInvoices: YearEndList<YearEndExpense>
   unlistedPayees: YearEndList<YearEndPayee>
   periods: YearEndPeriod[]
+  openOverpayments?: YearEndList<OpenOverpayment>
+  refunds?: YearEndList<YearEndRefund>
 }
 
 export type CatalogPriceAdjustInput = {
