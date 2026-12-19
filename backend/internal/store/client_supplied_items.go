@@ -1,0 +1,273 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type ClientItemStatus string
+
+const (
+	ClientItemPending   ClientItemStatus = "pending"
+	ClientItemBought    ClientItemStatus = "bought"
+	ClientItemDelivered ClientItemStatus = "delivered"
+
+	ClientItemByClient   = "client"
+	ClientItemByDesigner = "designer"
+
+	ClientItemDueSoonDays = 3
+
+	maxClientItemNameRunes  = 100
+	maxClientItemSpecRunes  = 200
+	maxClientItemTradeRunes = 30
+	maxClientItemQuantity   = 9999
+)
+
+type ClientItemInput struct {
+	Name     string           `json:"name"`
+	Quantity int              `json:"quantity"`
+	SpecNote string           `json:"specNote"`
+	NeededBy string           `json:"neededBy"`
+	Trade    string           `json:"trade"`
+	Status   ClientItemStatus `json:"status"`
+}
+
+type ClientItemStatusInput struct {
+	Status ClientItemStatus `json:"status"`
+}
+
+type ClientItem struct {
+	ID        int64            `json:"id"`
+	CaseID    int64            `json:"caseId"`
+	Name      string           `json:"name"`
+	Quantity  int              `json:"quantity"`
+	SpecNote  string           `json:"specNote"`
+	NeededBy  string           `json:"neededBy"`
+	Trade     string           `json:"trade"`
+	Status    ClientItemStatus `json:"status"`
+	StatusBy  string           `json:"statusBy"`
+	StatusAt  *time.Time       `json:"statusAt"`
+	CreatedAt time.Time        `json:"createdAt"`
+}
+
+func (status ClientItemStatus) valid() bool {
+	return status == ClientItemPending || status == ClientItemBought || status == ClientItemDelivered
+}
+
+func (item ClientItem) DueSoon(today string) bool {
+	if item.Status == ClientItemDelivered || item.NeededBy == "" {
+		return false
+	}
+	day, err := time.Parse(time.DateOnly, today)
+	if err != nil {
+		return false
+	}
+	return item.NeededBy <= day.AddDate(0, 0, ClientItemDueSoonDays).Format(time.DateOnly)
+}
+
+func (input ClientItemInput) normalized() (ClientItemInput, error) {
+	input.Name = strings.TrimSpace(input.Name)
+	input.SpecNote = strings.TrimSpace(input.SpecNote)
+	input.NeededBy = strings.TrimSpace(input.NeededBy)
+	input.Trade = strings.TrimSpace(input.Trade)
+	if input.Status == "" {
+		input.Status = ClientItemPending
+	}
+	if input.Name == "" {
+		return input, fmt.Errorf("%w: client item name is required", ErrInvalid)
+	}
+	if input.Quantity < 1 || input.Quantity > maxClientItemQuantity {
+		return input, fmt.Errorf("%w: client item quantity must be 1 to %d", ErrInvalid, maxClientItemQuantity)
+	}
+	if !input.Status.valid() {
+		return input, fmt.Errorf("%w: unknown client item status", ErrInvalid)
+	}
+	if input.NeededBy != "" {
+		if _, err := time.Parse(time.DateOnly, input.NeededBy); err != nil {
+			return input, fmt.Errorf("%w: needed-by date must be YYYY-MM-DD", ErrInvalid)
+		}
+	}
+	limits := []struct {
+		value, field string
+		max          int
+	}{
+		{input.Name, "name", maxClientItemNameRunes},
+		{input.SpecNote, "spec note", maxClientItemSpecRunes},
+		{input.Trade, "trade", maxClientItemTradeRunes},
+	}
+	for _, limit := range limits {
+		if utf8.RuneCountInString(limit.value) > limit.max {
+			return input, fmt.Errorf("%w: client item %s is too long", ErrInvalid, limit.field)
+		}
+	}
+	return input, nil
+}
+
+const clientItemColumns = `id, case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at`
+
+const clientItemOrder = ` ORDER BY CASE WHEN status = 'delivered' THEN 1 ELSE 0 END, CASE WHEN needed_by = '' THEN 1 ELSE 0 END, needed_by, id`
+
+func scanClientItem(row rowScanner) (ClientItem, error) {
+	var item ClientItem
+	var statusAt sql.NullString
+	var createdAt string
+	if err := row.Scan(&item.ID, &item.CaseID, &item.Name, &item.Quantity, &item.SpecNote, &item.NeededBy, &item.Trade,
+		&item.Status, &item.StatusBy, &statusAt, &createdAt); err != nil {
+		return ClientItem{}, err
+	}
+	item.StatusAt = parseTime(statusAt)
+	item.CreatedAt = mustParseTime(createdAt)
+	return item, nil
+}
+
+func (s *Store) queryClientItems(ctx context.Context, where string, args ...any) ([]ClientItem, error) {
+	items := []ClientItem{}
+	err := eachRow(ctx, s.db, "client items", `SELECT `+clientItemColumns+` FROM client_supplied_items WHERE `+where+clientItemOrder, args,
+		func(row rowScanner) error {
+			item, err := scanClientItem(row)
+			if err == nil {
+				items = append(items, item)
+			}
+			return err
+		})
+	return items, err
+}
+
+func (s *Store) ListClientItems(ctx context.Context, caseID int64) ([]ClientItem, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	return s.CaseClientItems(ctx, caseID)
+}
+
+func (s *Store) CaseClientItems(ctx context.Context, caseID int64) ([]ClientItem, error) {
+	return s.queryClientItems(ctx, `case_id = ?`, caseID)
+}
+
+func (s *Store) listClientItems(ctx context.Context, scope caseScope) (byCase[ClientItem], error) {
+	where, args := scope.filter("case_id")
+	items, err := s.queryClientItems(ctx, where, args...)
+	return groupByCase(items, func(item ClientItem) int64 { return item.CaseID }), err
+}
+
+func (s *Store) OpenDatedClientItems(ctx context.Context, caseIDs []int64) ([]ClientItem, error) {
+	return s.queryClientItems(ctx, `case_id = ANY(?) AND status <> 'delivered' AND needed_by <> ''`, caseIDs)
+}
+
+func (s *Store) getClientItem(ctx context.Context, id int64) (ClientItem, error) {
+	item, err := scanClientItem(s.db.QueryRowContext(ctx, `SELECT `+clientItemColumns+` FROM client_supplied_items WHERE id = ?`, id))
+	if err != nil {
+		return ClientItem{}, notFoundIfNoRows(err)
+	}
+	return item, nil
+}
+
+func (s *Store) CreateClientItem(ctx context.Context, caseID int64, input ClientItemInput) (ClientItem, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return ClientItem{}, err
+	}
+	var id int64
+	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+			return err
+		}
+		now := s.timestamp()
+		statusBy, statusAt := statusStamp(input.Status, now)
+		if err := tx.QueryRowContext(ctx,
+			`INSERT INTO client_supplied_items (case_id, name, quantity, spec_note, needed_by, trade, status, status_by, status_at, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, input.Status, statusBy, statusAt, now, now).Scan(&id); err != nil {
+			return fmt.Errorf("insert client item: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return ClientItem{}, err
+	}
+	return s.getClientItem(ctx, id)
+}
+
+func statusStamp(status ClientItemStatus, now string) (string, any) {
+	if status == ClientItemPending {
+		return "", nil
+	}
+	return ClientItemByDesigner, now
+}
+
+func (s *Store) UpdateClientItem(ctx context.Context, id int64, input ClientItemInput) (ClientItem, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return ClientItem{}, err
+	}
+	current, err := s.getClientItem(ctx, id)
+	if err != nil {
+		return ClientItem{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE client_supplied_items SET name = ?, quantity = ?, spec_note = ?, needed_by = ?, trade = ?, updated_at = ? WHERE id = ?`,
+			input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, now, id); err != nil {
+			return fmt.Errorf("update client item: %w", err)
+		}
+		if input.Status != current.Status {
+			statusBy, statusAt := statusStamp(input.Status, now)
+			if _, err := tx.ExecContext(ctx, `UPDATE client_supplied_items SET status = ?, status_by = ?, status_at = ? WHERE id = ?`,
+				input.Status, statusBy, statusAt, id); err != nil {
+				return fmt.Errorf("update client item status: %w", err)
+			}
+		}
+		return touchCase(ctx, tx, current.CaseID, now)
+	})
+	if err != nil {
+		return ClientItem{}, err
+	}
+	return s.getClientItem(ctx, id)
+}
+
+func (s *Store) DeleteClientItem(ctx context.Context, id int64) error {
+	current, err := s.getClientItem(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.inTx(ctx, func(tx *Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM client_supplied_items WHERE id = ?`, id); err != nil {
+			return fmt.Errorf("delete client item: %w", err)
+		}
+		return touchCase(ctx, tx, current.CaseID, s.timestamp())
+	})
+}
+
+func (s *Store) MarkClientItemByClient(ctx context.Context, caseID, id int64, input ClientItemStatusInput) (ClientItem, error) {
+	if input.Status != ClientItemBought && input.Status != ClientItemDelivered {
+		return ClientItem{}, fmt.Errorf("%w: clients can only mark an item bought or delivered", ErrInvalid)
+	}
+	current, err := s.getClientItem(ctx, id)
+	if err != nil {
+		return ClientItem{}, err
+	}
+	if current.CaseID != caseID {
+		return ClientItem{}, ErrNotFound
+	}
+	if current.Status == ClientItemDelivered {
+		return ClientItem{}, fmt.Errorf("%w: client item is already delivered", ErrWrongState)
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE client_supplied_items SET status = ?, status_by = ?, status_at = ?, updated_at = ? WHERE id = ?`,
+			input.Status, ClientItemByClient, now, now, id); err != nil {
+			return fmt.Errorf("mark client item: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return ClientItem{}, err
+	}
+	return s.getClientItem(ctx, id)
+}

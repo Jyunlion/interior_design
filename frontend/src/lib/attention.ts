@@ -61,6 +61,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.openCrewRequests) {
     flags.push({ label: `師傅要的東西 ${summary.openCrewRequests} 項`, tone: 'attention' })
   }
+  if (summary.clientItemsDue) {
+    flags.push({ label: `業主自備品 ${summary.clientItemsDue} 項快到期`, tone: 'attention' })
+  }
   if (summary.pendingCrewClaims) {
     flags.push({ label: `師傅請款待核對 ${summary.pendingCrewClaims} 筆`, tone: 'attention' })
   }
@@ -134,6 +137,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
   { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests) },
   { tab: 'logs', when: (s) => Boolean(s.openCrewRequests) },
+  { tab: 'selections', when: (s) => Boolean(s.clientItemsDue) },
   { tab: 'expenses', when: (s) => Boolean(s.pendingCrewClaims) },
   { tab: 'changes', when: (s) => Boolean(s.openClientRequests) },
   { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
