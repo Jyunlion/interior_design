@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewAssignment } from '../api/types.ts'
+import type { CrewAssignment, StopReason } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -12,6 +12,7 @@ import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { appendPhrase } from '../lib/phrases.ts'
+import { stopReasonChoices } from '../lib/stopDays.ts'
 import { addCrewReport, addTradeLine, crewLabel, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
 
 function SiteLogFormPage() {
@@ -27,6 +28,8 @@ function SiteLogFormPage() {
   const [summary, setSummary] = useState(draft?.summary ?? restored?.summary ?? '')
   const [concealedWork, setConcealedWork] = useState(restored?.concealedWork ?? false)
   const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
+  const [stopReason, setStopReason] = useState<StopReason | ''>(restored?.stopReason ?? '')
+  const [stopped, setStopped] = useState(Boolean(restored?.stopReason))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
@@ -60,6 +63,8 @@ function SiteLogFormPage() {
         setSummary(log.summary)
         setConcealedWork(log.concealedWork)
         setPhotoIds(log.photoIds)
+        setStopReason(log.stopReason ?? '')
+        setStopped(Boolean(log.stopReason))
         setLoading(false)
       })
       .catch((failure) => setError(errorMessage(failure)))
@@ -67,9 +72,9 @@ function SiteLogFormPage() {
 
   useEffect(() => {
     if (keepsLocalDraft) {
-      saveLocalSiteLog(caseId, { logDate, summary, concealedWork, photoIds })
+      saveLocalSiteLog(caseId, { logDate, summary, concealedWork, photoIds, stopReason: stopped ? stopReason : '' })
     }
-  }, [keepsLocalDraft, caseId, logDate, summary, concealedWork, photoIds])
+  }, [keepsLocalDraft, caseId, logDate, summary, concealedWork, photoIds, stopped, stopReason])
 
   function discardRestored() {
     clearLocalSiteLog(caseId)
@@ -78,6 +83,8 @@ function SiteLogFormPage() {
     setSummary('')
     setConcealedWork(false)
     setPhotoIds([])
+    setStopped(false)
+    setStopReason('')
     void clearPendingPhotos(`siteLog:${caseId}`).then(() => setUploaderRound((round) => round + 1))
   }
 
@@ -90,9 +97,13 @@ function SiteLogFormPage() {
       setError('隱蔽工程請至少上傳一張照片')
       return
     }
+    if (stopped && !stopReason) {
+      setError('請選停工原因')
+      return
+    }
     setBusy(true)
     try {
-      const input = { logDate, summary, concealedWork, photoIds }
+      const input = { logDate, summary, concealedWork, photoIds, stopReason: stopped ? stopReason : '' }
       if (logId !== null) {
         await api.updateSiteLog(logId, input)
       } else if (draft) {
@@ -143,6 +154,38 @@ function SiteLogFormPage() {
             <span>日期</span>
             <input className="input" type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)} />
           </label>
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={stopped}
+              onChange={(e) => {
+                setStopped(e.target.checked)
+                setError('')
+              }}
+            />
+            今天停工
+          </label>
+          {stopped && (
+            <div className="stack">
+              <span className="hint">停工原因（會統計天數，調整完工日時當依據；業主進度連結會看到原因）：</span>
+              <div className="chip-row" role="group" aria-label="停工原因">
+                {stopReasonChoices.map((choice) => (
+                  <button
+                    key={choice.reason}
+                    type="button"
+                    className={`chip-link${stopReason === choice.reason ? ' chip-link--active' : ''}`}
+                    aria-pressed={stopReason === choice.reason}
+                    onClick={() => {
+                      setStopReason(choice.reason)
+                      setError('')
+                    }}
+                  >
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {crews.length > 0 && (
             <div className="stack">
               <span className="hint">排程上這天進場的工班，點一下加到內容：</span>
@@ -181,7 +224,7 @@ function SiteLogFormPage() {
               className="input"
               rows={4}
               value={summary}
-              placeholder="例：水電師傅完成廚房配管，明天封板"
+              placeholder={stopped ? '可不填，會存成「今日停工（原因）」' : '例：水電師傅完成廚房配管，明天封板'}
               onChange={(e) => setSummary(e.target.value)}
             />
           </label>

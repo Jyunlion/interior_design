@@ -851,3 +851,5 @@ CREATE TABLE IF NOT EXISTS client_supplied_items (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS client_supplied_items_case ON client_supplied_items (case_id, needed_by);
+
+ALTER TABLE site_logs ADD COLUMN IF NOT EXISTS stop_reason TEXT NOT NULL DEFAULT '';

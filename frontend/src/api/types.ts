@@ -377,6 +377,7 @@ export type SiteLog = {
   summary: string
   concealedWork: boolean
   photoIds: number[]
+  stopReason?: StopReason | ''
   createdAt: string
 }
 
@@ -385,7 +386,14 @@ export type SiteLogInput = {
   summary: string
   concealedWork: boolean
   photoIds: number[]
+  stopReason?: StopReason | ''
 }
+
+export type StopReason = 'weather' | 'client_change' | 'material' | 'other'
+
+export type StopDay = { date: string; reason: StopReason }
+
+export type StopDays = { days: StopDay[]; lastChangeOn: string }
 
 export type Photo = { id: number; caseId: number; contentType: string }
 

@@ -14,6 +14,7 @@ type SiteLogInput struct {
 	Summary       string  `json:"summary"`
 	ConcealedWork bool    `json:"concealedWork"`
 	PhotoIDs      []int64 `json:"photoIds"`
+	StopReason    string  `json:"stopReason"`
 }
 
 type SiteLog struct {
@@ -23,6 +24,7 @@ type SiteLog struct {
 	Summary       string    `json:"summary"`
 	ConcealedWork bool      `json:"concealedWork"`
 	PhotoIDs      []int64   `json:"photoIds"`
+	StopReason    string    `json:"stopReason"`
 	CreatedAt     time.Time `json:"createdAt"`
 }
 
@@ -30,6 +32,13 @@ func (input SiteLogInput) normalized() (SiteLogInput, error) {
 	input.Summary = strings.TrimSpace(input.Summary)
 	if _, err := time.Parse(logDateLayout, input.LogDate); err != nil {
 		return input, fmt.Errorf("%w: log date must be YYYY-MM-DD", ErrInvalid)
+	}
+	label, ok := stopReasonLabels[input.StopReason]
+	if !ok {
+		return input, fmt.Errorf("%w: unknown stop reason", ErrInvalid)
+	}
+	if input.Summary == "" && input.StopReason != "" {
+		input.Summary = "今日停工（" + label + "）"
 	}
 	if input.Summary == "" {
 		return input, fmt.Errorf("%w: summary is required", ErrInvalid)
@@ -64,8 +73,8 @@ func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input S
 	now := s.timestamp()
 	var id int64
 	err := tx.QueryRowContext(ctx,
-		`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-		caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), now).Scan(&id)
+		`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, stop_reason, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, now).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert site log: %w", err)
 	}
@@ -75,13 +84,13 @@ func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input S
 	return id, touchCase(ctx, tx, caseID, now)
 }
 
-const siteLogColumns = `id, case_id, log_date, summary, concealed_work, created_at`
+const siteLogColumns = `id, case_id, log_date, summary, concealed_work, stop_reason, created_at`
 
 func scanSiteLog(row interface{ Scan(...any) error }) (SiteLog, error) {
 	var log SiteLog
 	var concealed int
 	var createdAt string
-	if err := row.Scan(&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &createdAt); err != nil {
+	if err := row.Scan(&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &log.StopReason, &createdAt); err != nil {
 		return SiteLog{}, err
 	}
 	log.ConcealedWork = concealed == 1
@@ -147,8 +156,8 @@ func (s *Store) UpdateSiteLog(ctx context.Context, id int64, input SiteLogInput)
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE site_logs SET log_date = ?, summary = ?, concealed_work = ? WHERE id = ?`,
-			input.LogDate, input.Summary, boolToInt(input.ConcealedWork), id); err != nil {
+			`UPDATE site_logs SET log_date = ?, summary = ?, concealed_work = ?, stop_reason = ? WHERE id = ?`,
+			input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, id); err != nil {
 			return fmt.Errorf("update site log: %w", err)
 		}
 		if err := detachSiteLogPhotos(ctx, tx, id); err != nil {
