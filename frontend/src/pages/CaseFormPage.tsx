@@ -12,6 +12,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake } from '../lib/clientIntakes.ts'
 import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
 import { permitStages } from '../lib/permit.ts'
+import { finishChangeSuggestion } from '../lib/stopDays.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
 
@@ -41,6 +42,7 @@ function CaseFormPage() {
   const [months, setMonths] = useState('12')
   const [warrantyItems, setWarrantyItems] = useState<WarrantyItemDraft[]>([])
   const [finishChangeReason, setFinishChangeReason] = useState('')
+  const [stopSuggestion, setStopSuggestion] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const fields = useFieldError<'area' | 'finishReason' | 'months'>()
@@ -78,6 +80,10 @@ function CaseFormPage() {
       })
       .catch((failure) => setError(errorMessage(failure)))
     api
+      .listStopDays(id)
+      .then((stops) => setStopSuggestion(finishChangeSuggestion(stops)))
+      .catch(() => setStopSuggestion(''))
+    api
       .listMeasurements(id)
       .then((items) => setMeasuredTenths(totalPingTenths(items)))
       .catch(() => setMeasuredTenths(0))
@@ -87,6 +93,14 @@ function CaseFormPage() {
 
   function set<K extends keyof CaseInput>(key: K, value: CaseInput[K]) {
     setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function changeFinishOn(finishOn: string) {
+    set('finishOn', finishOn)
+    if (stopSuggestion && !finishChangeReason.trim() && existing?.finishOn && finishOn !== existing.finishOn) {
+      setFinishChangeReason(stopSuggestion)
+      fields.clear('finishReason')
+    }
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -214,7 +228,7 @@ function CaseFormPage() {
           </label>
           <label className="field">
             <span>預計完工</span>
-            <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => set('finishOn', e.target.value)} />
+            <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => changeFinishOn(e.target.value)} />
           </label>
         </div>
         {finishChanged && (
@@ -233,7 +247,9 @@ function CaseFormPage() {
               }}
             />
             <ErrorText id={fields.errorId('finishReason')} message={fields.message('finishReason')} />
-            <span className="hint">會記在工期調整紀錄，業主的進度連結也看得到。</span>
+            <span className="hint">
+              {stopSuggestion && finishChangeReason === stopSuggestion ? '已依上次調整後的停工紀錄帶入，可以修改。' : ''}會記在工期調整紀錄，業主的進度連結也看得到。
+            </span>
           </label>
         )}
         <p className="hint">照合約寫的工期填，業主的進度連結會看到預計完工日；超過還沒驗收會在案件列表提醒。</p>
