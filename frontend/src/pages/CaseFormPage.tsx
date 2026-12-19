@@ -76,6 +76,14 @@ function CaseFormPage() {
   const adjustStops = searchParams.get('adjust') === 'stops'
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
   const [intakePhotoCount, setIntakePhotoCount] = useState(0)
+  const [holidayThroughYear, setHolidayThroughYear] = useState(0)
+
+  useEffect(() => {
+    api
+      .holidayCoverage()
+      .then((coverage) => setHolidayThroughYear(coverage.throughYear))
+      .catch(() => setHolidayThroughYear(0))
+  }, [])
 
   useEffect(() => {
     if (intakeId === null) {
@@ -245,7 +253,7 @@ function CaseFormPage() {
           />
           <span className="hint">只給師傅看：會顯示在師傅的進場連結，也會帶進「傳給師傅」的 LINE 訊息；業主的連結不會出現。</span>
         </label>
-        <WorkCalendarFields value={form} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
+        <WorkCalendarFields value={form} startOn={form.startOn} finishOn={form.finishOn} holidayThroughYear={holidayThroughYear} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
         <label className="field">
           <span>坪數</span>
           <input
