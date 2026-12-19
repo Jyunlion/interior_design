@@ -181,6 +181,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerCrewContacts(mux)
 	a.registerCrewInsurance(mux)
 	a.registerCrewNameDismissals(mux)
+	a.registerTaskSnoozes(mux)
 	a.registerSettlements(mux)
 	a.registerSearch(mux)
 	a.registerClientIntakes(mux)

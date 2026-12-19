@@ -138,6 +138,9 @@ func TestThisWeeksDesignerEndpointsRequireLogin(t *testing.T) {
 		{http.MethodPost, "/api/crew-claims/1/return"},
 		{http.MethodGet, "/api/crew-name-dismissals"},
 		{http.MethodPost, "/api/crew-name-dismissals"},
+		{http.MethodGet, "/api/task-snoozes"},
+		{http.MethodPut, "/api/task-snoozes"},
+		{http.MethodPost, "/api/task-snoozes/clear"},
 		{http.MethodPost, "/api/catalog/starter"},
 	}
 	for _, route := range routes {

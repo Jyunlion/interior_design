@@ -4662,3 +4662,49 @@ html.share-large .share-page {
     break-inside: avoid;
   }
 }
+
+.today-tasks__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.today-tasks__row > .group__link,
+.today-tasks__row > .list__button {
+  flex: 1;
+  min-width: 0;
+}
+
+.today-tasks__snooze {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.today-tasks__snooze-options {
+  display: flex;
+  flex: none;
+}
+
+.today-tasks__snoozed-toggle {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.today-tasks__snoozed-main {
+  flex: 1;
+  padding: 8px 8px 8px 16px;
+}

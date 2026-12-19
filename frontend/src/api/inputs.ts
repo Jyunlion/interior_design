@@ -121,3 +121,6 @@ import type { BankStatementInput } from './types.ts'
 export const bankStatementInput = only<BankStatementInput>({ text: true })
 import type { CrewHandoffHiddenInput } from './types.ts'
 export const crewHandoffHiddenInput = only<CrewHandoffHiddenInput>({ hidden: true })
+import type { TaskSnoozeInput, TaskSnoozeClearInput } from './types.ts'
+export const taskSnoozeInput = only<TaskSnoozeInput>({ taskKey: true, fingerprint: true, until: true })
+export const taskSnoozeClearInput = only<TaskSnoozeClearInput>({ taskKey: true, fingerprint: true })
