@@ -178,6 +178,66 @@ describe('TomorrowReminders', () => {
     expect(screen.queryByRole('link', { name: 'LINE 給阿明確認工錢' })).toBeNull()
   })
 
+  it('defaults the inline pay to day rate when this crew was last paid by the day and saves it as dayRate', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const calls: { method: string; url: string; body?: string }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        calls.push({ method: init?.method ?? 'GET', url, body: init?.body as string | undefined })
+        if (url.includes('/day-reminders')) {
+          return json({ crews: [crew(1, '泥作', '阿土', 'crew-a')], appointments: [], crewRequests: [] })
+        }
+        if (url.includes('/crew-last-pay')) {
+          return json({ last: { amount: 2500, trade: '泥作', caseId: 4, caseName: '林宅', startsOn: '2026-11-01', perDay: true } })
+        }
+        return json({ ...crew(1, '泥作', '阿土', 'crew-a'), dayRate: 2800 })
+      }),
+    )
+    renderBlock()
+    fireEvent.click(await screen.findByRole('button', { name: '填阿土的議定工錢' }))
+    const field = await screen.findByDisplayValue('2500')
+    expect(screen.getByRole('button', { name: '點工（每工）' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('每工單價（泥作）')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '包工' }))
+    expect(field).toHaveValue('')
+    expect(screen.getByText(/算法不同沒帶入/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '點工（每工）' }))
+    expect(field).toHaveValue('2500')
+
+    fireEvent.change(field, { target: { value: '2,800' } })
+    fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
+    await waitFor(() => expect(screen.queryByText('還沒講好工錢')).toBeNull())
+    const save = calls.find((call) => call.method === 'PUT')
+    expect(JSON.parse(save?.body ?? '{}')).toEqual({ agreedPay: null, dayRate: 2800 })
+    const line = screen.getByRole('link', { name: 'LINE 給阿土確認工錢' })
+    expect(new URL(line.getAttribute('href') ?? '').searchParams.get('text')).toContain('工錢講好 點工每工 NT$ 2,800')
+    fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    expect(screen.queryByRole('button', { name: '填阿土的議定工錢' })).toBeNull()
+  })
+
+  it('rejects a day rate above the limit while a lump sum of that size is fine', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).includes('/day-reminders') ? json({ crews: [crew(2, '泥作', '', '')], appointments: [], crewRequests: [] }) : json({ last: null }),
+      ),
+    )
+    renderBlock()
+    fireEvent.click(await screen.findByRole('button', { name: '填泥作師傅的議定工錢' }))
+    expect(screen.getByRole('button', { name: '包工' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '150000' } })
+    expect(screen.getByRole('button', { name: '存工錢' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: '點工（每工）' }))
+    expect(screen.getByRole('textbox')).toHaveValue('150000')
+    expect(screen.getByRole('button', { name: '存工錢' })).toBeDisabled()
+  })
+
   it('leaves the pay field empty without history and keeps save disabled until an amount is typed', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))

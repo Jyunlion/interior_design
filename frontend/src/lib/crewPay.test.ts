@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agreedPayMessage, applyLastPay, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, payAckState, payTermsChanged, payTermsOf } from './crewPay.ts'
+import { agreedPayMessage, applyLastPay, claimOverAgreed, contactLastPayLine, crewPayLine, crewPayRemaining, designerPayAckLine, designerPayLine, lastPayHint, lastPayPerDay, payAckState, payTermsChanged, payTermsOf } from './crewPay.ts'
 
 const lump = (amount: number) => ({ amount, perDay: false })
 const perDay = (amount: number) => ({ amount, perDay: true })
@@ -37,6 +37,10 @@ describe('crewPay', () => {
     const last = { amount: 2500, trade: '泥作', caseId: 3, caseName: '王宅', startsOn: '2026-11-03', perDay: true }
     expect(lastPayHint(last, '泥作', true)).toEqual({ text: '上次 點工每工 NT$ 2,500（王宅 11/3），已帶入，可以改', prefill: 2500 })
     expect(lastPayHint(last, '泥作')).toEqual({ text: '上次點工每工 NT$ 2,500（王宅 11/3），算法不同沒帶入', prefill: null })
+    expect(lastPayPerDay(last, ' 泥作 ')).toBe(true)
+    expect(lastPayPerDay(last, '水電')).toBe(false)
+    expect(lastPayPerDay({ ...last, perDay: false }, '泥作')).toBe(false)
+    expect(lastPayPerDay(null, '泥作')).toBe(false)
     expect(lastPayHint(last, '水電', true)).toEqual({ text: '上次做泥作 點工每工 NT$ 2,500（王宅 11/3），工種不同沒帶入', prefill: null })
     expect(contactLastPayLine(last)).toBe('上次點工每工 NT$ 2,500（王宅 11/3）')
   })

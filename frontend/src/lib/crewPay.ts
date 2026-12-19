@@ -76,6 +76,10 @@ export function lastPayHint(last: CrewLastPay | null, trade: string, byDay = fal
   return { text: `上次 ${what}（${where}），已帶入，可以改`, prefill: last.amount }
 }
 
+export function lastPayPerDay(last: CrewLastPay | null, trade: string): boolean {
+  return Boolean(last?.perDay) && last?.trade.trim() === trade.trim()
+}
+
 export type PayField = { text: string; auto: boolean }
 
 export function applyLastPay(field: PayField, hint: LastPayHint | null): PayField {

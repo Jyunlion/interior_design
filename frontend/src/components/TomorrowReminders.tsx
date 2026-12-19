@@ -116,7 +116,7 @@ function TomorrowReminders() {
   }
 
   function paySaved(id: number, saved: CrewAssignment) {
-    setData((current) => current && { ...current, crews: current.crews.map((entry) => (entry.id === id ? { ...entry, agreedPay: saved.agreedPay } : entry)) })
+    setData((current) => current && { ...current, crews: current.crews.map((entry) => (entry.id === id ? { ...entry, agreedPay: saved.agreedPay, dayRate: saved.dayRate } : entry)) })
   }
 
   function crewRow(crew: CrewReminder) {

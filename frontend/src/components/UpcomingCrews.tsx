@@ -18,7 +18,7 @@ function UpcomingCrews() {
   }, [today])
 
   function paySaved(saved: CrewAssignment) {
-    setAssignments((current) => current.map((entry) => (entry.id === saved.id ? { ...entry, agreedPay: saved.agreedPay } : entry)))
+    setAssignments((current) => current.map((entry) => (entry.id === saved.id ? { ...entry, agreedPay: saved.agreedPay, dayRate: saved.dayRate } : entry)))
   }
 
   const calendarLink = (

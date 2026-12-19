@@ -429,6 +429,24 @@ describe('ScheduleTab', () => {
     expect(calls[2].body).toMatchObject({ trade: '拆除', agreedPay: null, dayRate: 2800 })
   })
 
+  it('prefills 記工資 with the lump sum left after the crew claims', async () => {
+    const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '木作', crewName: '阿華', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-20', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, dayRate: null }
+    const schedule = [
+      { ...base, agreedPay: 65000, claimedPay: 20000 },
+      { ...base, id: 5, crewName: '阿明', agreedPay: 30000, claimedPay: 30000 },
+    ]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? schedule : []))))
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await screen.findAllByRole('link', { name: '記工資' })
+    const [first, second] = screen.getAllByRole('link', { name: '記工資' }).map((link) => Object.fromEntries(new URL(link.getAttribute('href') ?? '', 'http://localhost').searchParams))
+    expect(first).toEqual({ tab: 'expenses', payee: '阿華', trade: '木作', amount: '45000', note: '包工 議定 NT$ 65,000，已扣師傅請款 NT$ 20,000' })
+    expect(second).toEqual({ tab: 'expenses', payee: '阿明', trade: '木作' })
+  })
+
   it('prefills the agreed pay from the same crew and trade last time, keeping manual edits', async () => {
     const posted: unknown[] = []
     const asked: string[] = []

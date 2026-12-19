@@ -248,9 +248,13 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 
 type CrewAgreedPayInput struct {
 	AgreedPay *int64 `json:"agreedPay"`
+	DayRate   *int64 `json:"dayRate"`
 }
 
 func (s *Store) SetCrewAgreedPay(ctx context.Context, id int64, input CrewAgreedPayInput) (CrewAssignment, error) {
+	if input.DayRate != nil && *input.DayRate != 0 {
+		return s.setCrewDayRate(ctx, id, input)
+	}
 	pay := input.AgreedPay
 	if pay != nil && *pay == 0 {
 		pay = nil
@@ -267,6 +271,24 @@ func (s *Store) SetCrewAgreedPay(ctx context.Context, id int64, input CrewAgreed
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = ? WHERE id = ?`, pay, id); err != nil {
 		return CrewAssignment{}, fmt.Errorf("set crew agreed pay: %w", err)
+	}
+	return s.GetCrewAssignment(ctx, id)
+}
+
+func (s *Store) setCrewDayRate(ctx context.Context, id int64, input CrewAgreedPayInput) (CrewAssignment, error) {
+	rate := *input.DayRate
+	if input.AgreedPay != nil && *input.AgreedPay != 0 {
+		return CrewAssignment{}, fmt.Errorf("%w: choose either agreed pay or day rate", ErrInvalid)
+	}
+	if rate < 1 || rate > MaxCrewDayRate {
+		return CrewAssignment{}, fmt.Errorf("%w: day rate must be between 1 and %d", ErrInvalid, MaxCrewDayRate)
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = NULL, day_rate = ? WHERE id = ?`, rate, id)
+	if err != nil {
+		return CrewAssignment{}, fmt.Errorf("set crew day rate: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return CrewAssignment{}, ErrNotFound
 	}
 	return s.GetCrewAssignment(ctx, id)
 }

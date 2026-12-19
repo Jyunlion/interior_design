@@ -98,3 +98,27 @@ func TestUpdateCrewAssignmentReturnsActiveCrewLink(t *testing.T) {
 	}
 	tc.do(http.MethodPut, "/api/schedule/999999", input, http.StatusNotFound, nil)
 }
+
+func TestSetCrewAgreedPaySwitchesToDayRate(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	id := tc.assign(caseID, store.CrewAssignmentInput{Trade: "泥作", CrewName: "阿明", StartsOn: "2026-12-16", EndsOn: "2026-12-18", Note: "先打底"})
+	path := fmt.Sprintf("/api/schedule/%d/agreed-pay", id)
+
+	tc.do(http.MethodPut, path, map[string]any{"dayRate": store.MaxCrewDayRate + 1}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPut, path, map[string]any{"dayRate": -1}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPut, path, map[string]any{"agreedPay": 65000, "dayRate": 2800}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPut, "/api/schedule/999999/agreed-pay", map[string]any{"dayRate": 2800}, http.StatusNotFound, nil)
+
+	tc.do(http.MethodPut, path, map[string]any{"agreedPay": 65000}, http.StatusOK, nil)
+	var saved store.CrewAssignment
+	tc.do(http.MethodPut, path, map[string]any{"agreedPay": nil, "dayRate": 2800}, http.StatusOK, &saved)
+	if saved.DayRate == nil || *saved.DayRate != 2800 || saved.AgreedPay != nil {
+		t.Fatalf("day rate = %v, agreed pay = %v", saved.DayRate, saved.AgreedPay)
+	}
+	if saved.Trade != "泥作" || saved.CrewName != "阿明" || saved.Note != "先打底" || saved.EndsOn != "2026-12-18" {
+		t.Fatalf("other fields changed: %+v", saved)
+	}
+	tc.do(http.MethodPut, path, map[string]any{"agreedPay": 65000}, http.StatusConflict, nil)
+}
