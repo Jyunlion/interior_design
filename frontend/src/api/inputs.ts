@@ -20,7 +20,7 @@ export const catalogInput = only<CatalogInput>({ trade: true, name: true, unit: 
 export const punchItemInput = only<PunchItemInput>({ location: true, description: true, trade: true, photoIds: true })
 export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, photoIds: true })
 export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true, reimbursable: true, expectedPayOn: true })
-export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, sundayWork: true })
+export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true })
 export const todoInput = only<TodoInput>({ title: true, dueOn: true, forClient: true })
 export const repairInput = only<RepairInput>({ location: true, description: true, name: true, photoIds: true })
 export const crewDoneInput = only<CrewDoneInput>({ name: true, note: true, photoIds: true, unfinishedItemKeys: true })
@@ -92,6 +92,9 @@ import type { TodoAckInput } from './types.ts'
 export const todoAckInput = only<TodoAckInput>({ note: true })
 import type { CrewPayAckInput } from './types.ts'
 export const crewPayAckInput = only<CrewPayAckInput>({ name: true, amount: true })
+import type { CrewLaborReportInput, CrewLaborDayInput } from './types.ts'
+export const crewLaborReportInput = only<CrewLaborReportInput>({ name: true, workOn: true, workers: true, note: true })
+export const crewLaborDayInput = only<CrewLaborDayInput>({ workers: true, note: true })
 import type { ClientItemInput, ClientItemStatusInput } from './types.ts'
 export const clientItemInput = only<ClientItemInput>({ name: true, quantity: true, specNote: true, neededBy: true, trade: true, status: true })
 export const clientItemStatusInput = only<ClientItemStatusInput>({ status: true })

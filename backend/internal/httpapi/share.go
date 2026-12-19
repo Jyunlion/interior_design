@@ -131,6 +131,30 @@ type shareCrew struct {
 	Claims      []shareCrewClaim             `json:"claims"`
 	Statement   string                       `json:"statementLink,omitempty"`
 	Pay         *shareCrewPay                `json:"pay"`
+	Labor       *shareCrewLabor              `json:"labor"`
+}
+
+type shareCrewLabor struct {
+	DayRate int64                 `json:"dayRate"`
+	Claimed int64                 `json:"claimed"`
+	Days    []shareCrewLaborEntry `json:"days"`
+}
+
+type shareCrewLaborEntry struct {
+	WorkOn  string `json:"workOn"`
+	Workers int    `json:"workers"`
+	Note    string `json:"note"`
+}
+
+func crewLabor(assignment store.CrewAssignment) *shareCrewLabor {
+	if assignment.DayRate == nil {
+		return nil
+	}
+	days := make([]shareCrewLaborEntry, len(assignment.LaborDays))
+	for i, day := range assignment.LaborDays {
+		days[i] = shareCrewLaborEntry{WorkOn: day.WorkOn, Workers: day.Workers, Note: day.Note}
+	}
+	return &shareCrewLabor{DayRate: *assignment.DayRate, Claimed: assignment.ClaimedPay, Days: days}
 }
 
 type shareCrewPay struct {
@@ -391,7 +415,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
-		Requests: requests, Claims: claims, Statement: statement, Pay: crewPay(assignment),
+		Requests: requests, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
 	}, nil
 }
 

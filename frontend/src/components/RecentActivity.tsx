@@ -29,6 +29,7 @@ const verbs: Record<ActivityKind, string> = {
   intake_submitted: '',
   client_todo_done: '完成了',
   crew_pay_ack: '同意',
+  crew_labor_day: '回報',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -53,6 +54,7 @@ const tabs: Record<ActivityKind, string> = {
   intake_submitted: '',
   client_todo_done: '',
   crew_pay_ack: 'schedule',
+  crew_labor_day: 'schedule',
 }
 
 function activityPath(activity: Activity): string {
@@ -85,6 +87,7 @@ function detailLabel(kind: ActivityKind): string {
     case 'client_request':
       return '說明'
     case 'transfer_reported':
+    case 'crew_labor_day':
       return '備註'
     case 'appointment_ok':
     case 'appointment_reschedule':

@@ -40,6 +40,20 @@ describe('RecentActivity', () => {
     expect((await screen.findByText('阿明 同意 水電工錢 NT$ 65,000')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
   })
 
+  it('shows a crew reporting labor days and links to the schedule', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_labor_day', caseId: 3, caseName: '王宅', title: '泥作出工 12/10 3 人', by: '阿土', at: '2026-12-10T09:00:00Z', detail: '加一個小工', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('阿土 回報 泥作出工 12/10 3 人')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
+    expect(screen.getByText('備註：加一個小工')).toBeInTheDocument()
+  })
+
   it('lets the designer accept a client appointment change from home and reply on LINE', async () => {
     const appointment = {
       id: 8, caseId: 3, caseName: '王宅', createdAt: '', startsOn: '2026-12-19', startsAt: '09:30', title: '選材', place: '', note: '',

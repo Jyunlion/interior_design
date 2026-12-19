@@ -171,6 +171,9 @@ func seedEveryBackupTable(tc *testClient) {
 	agreed.SundayWork = true
 	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d", schedule[0].ID), agreed, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/pay-ack", store.CrewPayAckInput{Name: "阿明", Amount: 65000}, http.StatusOK, nil)
+	dayLabor := tc.assign(caseID, store.CrewAssignmentInput{Trade: "拆除", CrewName: "阿土", StartsOn: "2026-11-28", DayRate: canaryAmount("2500")})
+	client.do(http.MethodPost, "/api/share/"+tc.assignmentLink(dayLabor)+"/labor-days", store.CrewLaborReportInput{Name: "阿土", WorkOn: "2026-12-01", Workers: 2, Note: "貼磚"}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/labor-days/2026-12-01", dayLabor), store.CrewLaborDayInput{Workers: 3}, http.StatusOK, nil)
 	tc.addDeposit(caseID, map[string]any{"payee": "管委會", "amount": 30000, "paidOn": "2026-11-20", "expectedRefundOn": "2027-03-31", "note": "裝修保證金"})
 	withheld := tc.addDeposit(caseID, map[string]any{"payee": "房東", "amount": 20000, "paidOn": "2026-11-20", "note": "房東押金"})
 	tc.do(http.MethodPost, fmt.Sprintf("/api/deposits/%d/refund", withheld.ID), map[string]any{"refundedOn": "2026-11-30", "refundedAmount": 18000}, http.StatusOK, nil)
@@ -265,6 +268,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "agreed_pay") || !anyRowHas(t, tables["case_expenses"], "expected_pay_on") {
 		t.Fatal("seed data must include a crew agreed pay and an unpaid expense with an expected pay date")
+	}
+	if !anyRowHas(t, tables["crew_assignments"], "day_rate") || !anyRowHas(t, tables["crew_labor_days"], "corrected_at") {
+		t.Fatal("seed data must include a day-rate crew schedule with a corrected labor day")
 	}
 	if !anyRowIsTrue(t, tables["crew_assignments"], "sunday_work") {
 		t.Fatal("seed data must include a crew schedule that works on Sundays")
