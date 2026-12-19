@@ -5,9 +5,10 @@ import { caseFeedbackAnchor } from './clientFeedback.ts'
 import { formatDayRange, scheduleAnchor } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { noticeStatus, unsentCases } from './stopNotices.ts'
+import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 
-export type TodayFocus = 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance'
+export type TodayFocus = 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'invoiceReady' | `stopNotice-${number}` | TodayFocus
@@ -60,6 +61,10 @@ export function feedbackDueCount(summary: CaseSummary): number {
   return summary.feedbackDue ?? 0
 }
 
+export function warrantyCheckinDueCount(summary: CaseSummary): number {
+  return summary.warrantyCheckinDue ?? 0
+}
+
 export function crewInsuranceDueCount(summary: CaseSummary): number {
   return summary.crewInsuranceDue ?? 0
 }
@@ -77,6 +82,7 @@ function clientReplyTab(summary: CaseSummary): string {
 }
 
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
+  warrantyCheckin: (c) => `/cases/${c.id}#${warrantyCheckinAnchor}`,
   remind: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
   drawings: (c) => `/cases/${c.id}?tab=documents`,
   crewClaims: (c) => `/cases/${c.id}?tab=expenses`,
@@ -88,6 +94,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
 }
 
 export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
+  warrantyCheckin: warrantyCheckinDueCount,
   remind: remindCount,
   drawings: drawingRemindCount,
   crewClaims: crewClaimCount,
@@ -99,6 +106,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
+  warrantyCheckin: '保固快到期',
   remind: '該提醒業主',
   drawings: '圖面等業主確認',
   crewClaims: '師傅請款待核對',
@@ -162,6 +170,19 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
     tasks.push(payablesTask(due, today))
   }
   tasks.push(...stopNoticeTasks(notices, today))
+  const warrantyCheckin = countsBy(cases, warrantyCheckinDueCount)
+  if (warrantyCheckin.length === 1) {
+    const [{ c }] = warrantyCheckin
+    const daysLeft = c.warranty?.daysLeft ?? 0
+    tasks.push({
+      key: 'warrantyCheckin',
+      label: `${daysLeft === 0 ? '保固今天到期' : `保固 ${daysLeft} 天後到期`}：${c.name}`,
+      detail: '傳 LINE 邀業主檢查並報修',
+      to: singleCasePaths.warrantyCheckin(c),
+    })
+  } else if (warrantyCheckin.length > 1) {
+    tasks.push(caseTask('warrantyCheckin', warrantyCheckin, `${focusLabels.warrantyCheckin} ${warrantyCheckin.length} 案`))
+  }
   const remind = countsBy(cases, remindCount)
   if (remind.length > 0) {
     tasks.push(caseTask('remind', remind, `${focusLabels.remind} ${remind.length} 案`))

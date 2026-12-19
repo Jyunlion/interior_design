@@ -964,3 +964,4 @@ CREATE TABLE IF NOT EXISTS stop_notice_sends (
     sent_at TEXT NOT NULL,
     PRIMARY KEY (stop_notice_id, case_id, assignment_id)
 );
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS warranty_checkin_sent_at TEXT;

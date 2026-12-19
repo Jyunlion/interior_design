@@ -1,5 +1,6 @@
-import type { Case, ShareStopNotice, StopNotice, StopNoticeCrew, StopNoticeInput } from '../api/types.ts'
+import type { Case, ShareStopNotice, StopNotice, StopNoticeBilling, StopNoticeCrew, StopNoticeInput } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
+import { formatMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDayRange } from './schedule.ts'
 import { daysBetween } from './todos.ts'
@@ -70,8 +71,31 @@ function withMessage(head: string, message: string): string {
   return message.trim() ? `${head}\n${message.trim()}` : head
 }
 
-export function clientStopNoticeMessage(notice: Pick<StopNotice, 'title' | 'startsOn' | 'endsOn' | 'message'>, caseData: Pick<Case, 'name' | 'clientName'>): string {
-  return `${withMessage(`${clientGreeting(caseData)}，「${caseData.name}」${noticeLead(notice)}。`, notice.message)}\n施工進度隨時看這裡：`
+export function preBreakBillingLine(billing: Pick<StopNoticeBilling, 'ordinal' | 'amount'>[]): string {
+  return billing.length === 0 ? '' : `停工前請款：${billing.map((b) => `第 ${b.ordinal} 期 ${formatMoney(b.amount)}`).join('、')}`
+}
+
+export function preBreakBillingTotal(billing: Pick<StopNoticeBilling, 'amount'>[]): number {
+  return billing.reduce((sum, b) => sum + b.amount, 0)
+}
+
+export function preBreakReadyText(billing: Pick<StopNoticeBilling, 'readyNow' | 'readyOn' | 'triggerKind' | 'trade'>): string {
+  if (billing.readyNow) {
+    return '現在就可以請款'
+  }
+  const [, month, day] = billing.readyOn.split('-').map(Number)
+  const event = billing.triggerKind === 'trade_start' ? '進場' : '完工'
+  return `預計 ${month}/${day}「${billing.trade ?? ''}」${event}後可請`
+}
+
+export function clientStopNoticeMessage(
+  notice: Pick<StopNotice, 'title' | 'startsOn' | 'endsOn' | 'message'>,
+  caseData: Pick<Case, 'name' | 'clientName'>,
+  billing: Pick<StopNoticeBilling, 'ordinal' | 'amount'>[] = [],
+): string {
+  const billingLine = preBreakBillingLine(billing)
+  const body = withMessage(`${clientGreeting(caseData)}，「${caseData.name}」${noticeLead(notice)}。`, notice.message)
+  return `${billingLine ? `${body}\n${billingLine}` : body}\n施工進度隨時看這裡：`
 }
 
 export function crewStopNoticeMessage(notice: Pick<StopNotice, 'title' | 'startsOn' | 'endsOn' | 'message'>, caseName: string, crew: Pick<StopNoticeCrew, 'crewName'>): string {

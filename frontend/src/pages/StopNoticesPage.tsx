@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { Case, StopNotice, StopNoticeCase, StopNoticeCrew } from '../api/types.ts'
+import type { Case, StopNotice, StopNoticeBilling, StopNoticeCase, StopNoticeCrew } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PreBreakBilling from '../components/PreBreakBilling.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { formatDayRange } from '../lib/schedule.ts'
@@ -55,7 +56,17 @@ function SentBadge({ label, sentAt }: { label: string; sentAt: string | null }) 
   return <span className={`badge badge--${sentAt ? 'confirmed' : 'warning'}`}>{`${label}${sentAt ? '已傳' : '未傳'}`}</span>
 }
 
-function NoticeCaseRow({ notice, linked, onRecorded }: { notice: StopNotice; linked: StopNoticeCase; onRecorded: (notice: StopNotice) => void }) {
+function NoticeCaseRow({
+  notice,
+  linked,
+  billing,
+  onRecorded,
+}: {
+  notice: StopNotice
+  linked: StopNoticeCase
+  billing: StopNoticeBilling[]
+  onRecorded: (notice: StopNotice) => void
+}) {
   const [target, setTarget] = useState<MessageTarget | null>(null)
   const [error, setError] = useState('')
 
@@ -70,7 +81,7 @@ function NoticeCaseRow({ notice, linked, onRecorded }: { notice: StopNotice; lin
 
   async function clientTarget(): Promise<MessageTarget> {
     const { token } = await api.progressLink(linked.caseId)
-    return { key: 'client', token, message: clientStopNoticeMessage(notice, linked), title: `傳給${linked.clientName.trim() || '業主'}`, assignmentId: 0 }
+    return { key: 'client', token, message: clientStopNoticeMessage(notice, linked, billing), title: `傳給${linked.clientName.trim() || '業主'}`, assignmentId: 0 }
   }
 
   async function crewTarget(crew: StopNoticeCrew): Promise<MessageTarget> {
@@ -108,9 +119,12 @@ function NoticeCaseRow({ notice, linked, onRecorded }: { notice: StopNotice; lin
 
 function NoticeCard({ notice, today, onEdit, onDeleted, onRecorded }: { notice: StopNotice; today: string; onEdit: () => void; onDeleted: () => void; onRecorded: (notice: StopNotice) => void }) {
   const [sending, setSending] = useState(false)
+  const [withBilling, setWithBilling] = useState(false)
   const [error, setError] = useState('')
   const status = noticeStatus(notice, today)
   const unsent = unsentCases(notice).length
+  const upcoming = notice.startsOn > today
+  const billing = upcoming ? notice.billing : []
 
   async function handleDelete() {
     try {
@@ -132,6 +146,7 @@ function NoticeCard({ notice, today, onEdit, onDeleted, onRecorded }: { notice: 
       </p>
       {unsent > 0 && <p className="hint">還有 {unsent} 案沒通知完。</p>}
       <p className="hint">{status.onLinks ? '業主進度連結與師傅連結正在顯示這則公告。' : status.text === '已結束' ? '已結束，連結不再顯示；停工日仍算在案件的不施工日。' : '開始前 14 天起才會出現在連結上。'}</p>
+      {upcoming && <PreBreakBilling notice={{ cases: notice.cases, billing }} />}
       <div className="button-row">
         <button type="button" className="button button--secondary button--small" onClick={onEdit}>
           編輯
@@ -143,9 +158,21 @@ function NoticeCard({ notice, today, onEdit, onDeleted, onRecorded }: { notice: 
       {sending && (
         <>
           <p className="hint">一案一案產生文字，貼到業主或師傅的 LINE 私訊；連結會跟著附上。</p>
+          {billing.length > 0 && (
+            <label className="checkbox">
+              <input type="checkbox" checked={withBilling} onChange={(e) => setWithBilling(e.target.checked)} />
+              業主訊息附上「停工前請款：第幾期多少錢」
+            </label>
+          )}
           <ul className="stop-notice-cases">
             {notice.cases.map((linked) => (
-              <NoticeCaseRow key={linked.caseId} notice={notice} linked={linked} onRecorded={onRecorded} />
+              <NoticeCaseRow
+                key={`${linked.caseId}-${withBilling}`}
+                notice={notice}
+                linked={linked}
+                billing={withBilling ? billing.filter((b) => b.caseId === linked.caseId) : []}
+                onRecorded={onRecorded}
+              />
             ))}
           </ul>
         </>

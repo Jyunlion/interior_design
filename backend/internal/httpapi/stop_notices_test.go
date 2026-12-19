@@ -288,7 +288,7 @@ func TestStopNoticeEditClearsSendsOnlyWhenWordingOrDatesChange(t *testing.T) {
 
 func TestStopNoticeListQueryCountIsFlat(t *testing.T) {
 	t.Parallel()
-	const budget = 5
+	const budget = 6
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	listQueries := func() int64 {

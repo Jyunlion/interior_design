@@ -57,6 +57,16 @@
 - `caseColumns` 多一個子查詢，案件列表每列多一次索引查詢；資料量小可接受。
 - 與 #328 同時改到案件行事曆：本次只在 `Case.Calendar()`／`caseCalendar` 合併公告日期，呼叫端不變。
 
+## 後續
+
+### 停工前可以請的款（需求 #340）
+- 目標：停工前把錢收進來。即將開始的公告（開始日晚於今天）在卡片上列出套用案件「停工前可以請的款」，有合計，已可請的一鍵請款並傳 LINE；業主訊息可勾選附上「停工前請款：第 N 期 NT$X」（預設不勾）。
+- 沿用既有規則：候選分期來自「可以請款」同一個查詢（`triggeredMilestones`，未封存、未請款、未付款、非保留款），「現在可請」就是既有的 `Trigger.Ready`；請款按鈕呼叫既有 `POST /api/payments/{id}/request`，LINE 文字用既有 `paymentMessage`，並經工作室資料提醒（`useStudioGate('payment')`）。
+- 預估（`domain.BillingTriggerForecastOn`）：只有工種觸發的分期能依排程預估——「工種進場」在公告開始日前已排進場、「工種完工」在公告開始日前排程全部結束（`MAX(ends_on)`）。驗收、業主確認報價與沒設請款時機的分期沒有預估，只列現在可請的。預估的分期只給「到帳務請款」連結，不在這裡直接請款，避免條件還沒到就誤請。
+- 技術：`StopNotice.billing[{milestoneId, caseId, name, ordinal, amount, readyNow, readyOn, triggerKind, trade}]`，依公告的案件順序與期數排序；「第 N 期」是工程款依排序的序號（與業主分期表相同）。`milestoneTriggerQuery` 多讀 `last_end` 與期數兩欄。列表只多一次查詢（有即將開始的公告才查），筆數不影響查詢數（`TestStopNoticeListQueryCountStaysFlat`，上限 6）。
+- 前端：`components/PreBreakBilling.tsx`；`lib/stopNotices.ts` 加 `preBreakBillingLine`、`preBreakBillingTotal`、`preBreakReadyText`，`clientStopNoticeMessage` 多一個選填的分期參數。
+- 驗證：`domain/billing_trigger_test.go`、`httpapi/stop_notice_billing_test.go`、`lib/stopNotices.test.ts`、`StopNoticesPage.test.tsx`。
+- 不包含：首頁或收支頁的停工前提醒、一次請多期。
 ## 後續：首頁提醒與已傳／未傳（#338）
 
 - 日期：2026-12-19

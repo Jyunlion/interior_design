@@ -263,6 +263,7 @@ func crewEvent(crew store.CrewAssignment) ical.Event {
 	if crew.Note != "" {
 		lines = append(lines, "備註："+crew.Note)
 	}
+	lines = append(lines, workCalendarDescriptionLines(crew.WorkHours, crew.OffDays)...)
 	return ical.Event{
 		UID:         fmt.Sprintf("crew-%d", crew.ID),
 		Summary:     summary,
@@ -270,6 +271,7 @@ func crewEvent(crew store.CrewAssignment) ical.Event {
 		Location:    crew.CaseAddress,
 		StartsOn:    parseDay(crew.StartsOn),
 		EndsOn:      parseDay(crew.EndsOn),
+		SkipDays:    offDayTimes(crew.OffDays),
 	}
 }
 

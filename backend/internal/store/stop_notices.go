@@ -52,14 +52,15 @@ type StopNoticeSentInput struct {
 }
 
 type StopNotice struct {
-	ID        int64            `json:"id"`
-	Title     string           `json:"title"`
-	StartsOn  string           `json:"startsOn"`
-	EndsOn    string           `json:"endsOn"`
-	Message   string           `json:"message"`
-	Cases     []StopNoticeCase `json:"cases"`
-	CreatedAt time.Time        `json:"createdAt"`
-	UpdatedAt time.Time        `json:"updatedAt"`
+	ID        int64               `json:"id"`
+	Title     string              `json:"title"`
+	StartsOn  string              `json:"startsOn"`
+	EndsOn    string              `json:"endsOn"`
+	Message   string              `json:"message"`
+	Cases     []StopNoticeCase    `json:"cases"`
+	Billing   []StopNoticeBilling `json:"billing"`
+	CreatedAt time.Time           `json:"createdAt"`
+	UpdatedAt time.Time           `json:"updatedAt"`
 }
 
 type CaseStopNotice struct {
@@ -81,6 +82,9 @@ type ShareStopNotice struct {
 
 const stopNoticeOffColumn = `COALESCE((SELECT string_agg(n.starts_on || ' ' || n.ends_on || ' ' || n.title, chr(10) ORDER BY n.starts_on, n.id)
 	FROM stop_notice_cases nc JOIN stop_notices n ON n.id = nc.stop_notice_id WHERE nc.case_id = cases.id), '')`
+
+const crewStopNoticeOffColumn = `COALESCE((SELECT string_agg(n.starts_on || ' ' || n.ends_on || ' ' || n.title, chr(10) ORDER BY n.starts_on, n.id)
+	FROM stop_notice_cases nc JOIN stop_notices n ON n.id = nc.stop_notice_id WHERE nc.case_id = c.id), '')`
 
 func decodeStopNoticeOffDays(text string) []domain.OffDay {
 	days := []domain.OffDay{}
@@ -327,6 +331,9 @@ func (s *Store) queryStopNotices(ctx context.Context, tail string, args ...any) 
 			linked.Crews = crews
 			notice.Cases = append(notice.Cases, linked)
 		}
+	}
+	if err := s.withStopNoticeBilling(ctx, notices); err != nil {
+		return nil, err
 	}
 	return notices, nil
 }

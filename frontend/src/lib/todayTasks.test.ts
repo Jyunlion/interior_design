@@ -17,6 +17,26 @@ function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case
 
 const payable = (amount: number): Payable => ({ expenseId: amount, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10', dueOn: '2026-12-10' })
 
+describe('todayTasks warranty check-in', () => {
+  const expiring = (id: number, name: string, daysLeft: number) => ({
+    ...makeCase(id, name, { warrantyCheckinDue: 1 }),
+    warranty: { startsOn: '2025-12-01', endsOn: '2026-12-31', daysLeft, status: 'expiring' as const },
+  })
+
+  it('names the days left and the case, linking to the check-in', () => {
+    expect(todayTasks([expiring(7, '林宅', 12), makeCase(8, '陳宅', {})], [])).toEqual([
+      { key: 'warrantyCheckin', label: '保固 12 天後到期：林宅', detail: '傳 LINE 邀業主檢查並報修', to: '/cases/7#warranty-checkin' },
+    ])
+    expect(todayTasks([expiring(7, '林宅', 0)], [])[0].label).toBe('保固今天到期：林宅')
+  })
+
+  it('groups several cases into one focus task', () => {
+    expect(todayTasks([expiring(7, '林宅', 12), expiring(8, '陳宅', 3)], [])).toEqual([
+      { key: 'warrantyCheckin', label: '保固快到期 2 案', detail: '林宅、陳宅', focus: 'warrantyCheckin' },
+    ])
+  })
+})
+
 describe('todayTasks', () => {
   it('is empty when nothing needs doing', () => {
     expect(todayTasks([makeCase(1, '林宅', {})], [])).toEqual([])
@@ -103,7 +123,7 @@ describe('todayTasks', () => {
   describe('stop notices', () => {
     const sentAt = '2026-12-19T01:00:00Z'
     const notice = (overrides: Partial<StopNotice>): StopNotice => ({
-      id: 7, title: '春節停工公告', startsOn: '2027-01-05', endsOn: '2027-01-14', message: '', createdAt: '', updatedAt: '',
+      id: 7, title: '春節停工公告', startsOn: '2027-01-05', endsOn: '2027-01-14', message: '', billing: [], createdAt: '', updatedAt: '',
       cases: [
         { caseId: 1, name: '林宅', clientName: '', clientSentAt: sentAt, crews: [{ assignmentId: 11, trade: '木作', crewName: '阿木', startsOn: '', endsOn: '', sentAt: null }] },
         { caseId: 2, name: '陳宅', clientName: '', clientSentAt: null, crews: [] },

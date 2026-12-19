@@ -28,6 +28,9 @@ type triggeredMilestone struct {
 	CaseName string
 	Name     string
 	Amount   int64
+	Ordinal  int
+	Open     bool
+	Progress domain.TradeProgress
 	Trigger  MilestoneTrigger
 }
 
@@ -45,9 +48,10 @@ type BillingReadyMilestone struct {
 const milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, m.name, m.amount,
 	CASE WHEN m.trigger_kind = '' THEN ? ELSE m.trigger_kind END, m.trigger_trade,
 	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at,
-	COALESCE(t.assignments, 0), COALESCE(t.done, 0), t.last_done, COALESCE(t.first_start, '')
+	COALESCE(t.assignments, 0), COALESCE(t.done, 0), t.last_done, COALESCE(t.first_start, ''), COALESCE(t.last_end, ''),
+	(SELECT COUNT(*) FROM payment_milestones o WHERE o.case_id = m.case_id AND o.kind = m.kind AND (o.position < m.position OR (o.position = m.position AND o.id <= m.id)))
  FROM payment_milestones m JOIN cases c ON c.id = m.case_id
- LEFT JOIN LATERAL (SELECT COUNT(*) AS assignments, COUNT(a.done_at) AS done, MAX(a.done_at) AS last_done, MIN(a.starts_on) AS first_start
+ LEFT JOIN LATERAL (SELECT COUNT(*) AS assignments, COUNT(a.done_at) AS done, MAX(a.done_at) AS last_done, MIN(a.starts_on) AS first_start, MAX(a.ends_on) AS last_end
    FROM crew_assignments a WHERE a.case_id = m.case_id AND a.trade = m.trigger_trade) t ON m.trigger_kind IN ('trade_done', 'trade_start')
  LEFT JOIN LATERAL (SELECT MIN(cq.confirmed_at) AS confirmed_at FROM quotes cq WHERE cq.case_id = m.case_id AND cq.status = ?) q ON m.trigger_kind = ''
  WHERE m.kind = ? AND (m.trigger_kind <> '' OR (m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0
@@ -59,18 +63,18 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 	queryArgs := append([]any{domain.BillingTriggerQuoteConfirmed, QuoteConfirmed, MilestoneConstruction}, args...)
 	err := eachRow(ctx, q, "milestone triggers", milestoneTriggerQuery+filter, queryArgs, func(row rowScanner) error {
 		var entry triggeredMilestone
-		var open bool
 		var acceptedAt, confirmedAt, lastDone sql.NullString
 		var progress domain.TradeProgress
 		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Trade,
-			&open, &acceptedAt, &confirmedAt, &progress.Assignments, &progress.Done, &lastDone, &progress.FirstStart); err != nil {
+			&entry.Open, &acceptedAt, &confirmedAt, &progress.Assignments, &progress.Done, &lastDone, &progress.FirstStart, &progress.LastEnd, &entry.Ordinal); err != nil {
 			return err
 		}
 		progress.LastDoneAt = parseTime(lastDone)
 		moments := domain.CaseMoments{AcceptedAt: parseTime(acceptedAt), QuoteConfirmedAt: parseTime(confirmedAt)}
 		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, moments, progress, today)
 		entry.Trigger.MetOn = metOn
-		entry.Trigger.Ready = met && open
+		entry.Trigger.Ready = met && entry.Open
+		entry.Progress = progress
 		result = append(result, entry)
 		return nil
 	})

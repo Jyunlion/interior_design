@@ -41,7 +41,7 @@ backend/
   internal/httpapi  路由、輸入解析、權限、分享頁組裝、快取與限流
   internal/linechat LINE 匯出檔解析與每日整理（Gemini／Claude／純文字）
   internal/blob     照片儲存介面（本機目錄、GCS、加前綴）
-  internal/ical     行事曆 .ics 輸出
+  internal/ical     行事曆 .ics 輸出（日期事件可跳過不施工日，拆成連續可施工日事件）
   internal/quotexlsx 報價單／變更單 Excel（.xlsx）版面輸出（excelize）
   internal/applog   slog JSON 日誌格式
   internal/storetest 測試用資料庫建立

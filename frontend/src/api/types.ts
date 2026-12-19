@@ -95,6 +95,7 @@ export type CaseSummary = {
   unpaidLaborAmount?: number
   unpaidLaborScheduleId?: number
   crewInsuranceDue?: number
+  warrantyCheckinDue?: number
   crewInsuranceContactIds?: number[]
 }
 
@@ -107,6 +108,7 @@ export type Case = CaseInput & {
   acceptedBy: string
   acceptanceSigned: boolean
   handoverSignedAt?: string | null
+  warrantyCheckinSentAt?: string | null
   warranty: Warranty | null
   summary: CaseSummary
   stage?: ProgressStage | null
@@ -2111,6 +2113,20 @@ export type StopNoticeCase = { caseId: number; name: string; clientName: string;
 
 export type StopNoticeSentInput = { caseId: number; assignmentId: number }
 
-export type StopNotice = Omit<StopNoticeInput, 'caseIds'> & { id: number; cases: StopNoticeCase[]; createdAt: string; updatedAt: string }
+export type StopNoticeBilling = {
+  milestoneId: number
+  caseId: number
+  name: string
+  ordinal: number
+  amount: number
+  readyNow: boolean
+  readyOn: string
+  triggerKind: BillingTriggerKind
+  trade?: string
+}
+
+export type StopNotice = Omit<StopNoticeInput, 'caseIds'> & { id: number; cases: StopNoticeCase[]; billing: StopNoticeBilling[]; createdAt: string; updatedAt: string }
 
 export type ShareStopNotice = { title: string; startsOn: string; endsOn: string; message: string; caseNames?: string[] }
+
+export type WarrantyCheckin = { sentAt: string | null; progressToken: string }

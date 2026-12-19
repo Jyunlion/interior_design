@@ -129,7 +129,7 @@ import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
 import { clientFeedbackInput } from './inputs.ts'
 import { handoverItemInput } from './inputs.ts'
 import type { CaseHandover, HandoverItem, HandoverItemInput } from './types.ts'
-import type { CaseFeedback, ClientFeedbackInput, StudioFeedback } from './types.ts'
+import type { CaseFeedback, ClientFeedbackInput, StudioFeedback, WarrantyCheckin } from './types.ts'
 import type { BeforeAfterPair, BeforeAfterPairInput, CaseBeforeAfter } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
@@ -550,6 +550,8 @@ export const api = {
     request<BeforeAfterPair[]>('PUT', `/cases/${caseId}/before-after/order`, beforeAfterOrderInput({ pairIds })),
   caseFeedback: (caseId: number) => request<CaseFeedback>('GET', `/cases/${caseId}/feedback`),
   recordFeedbackReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/feedback-reminded`),
+  warrantyCheckin: (caseId: number) => request<WarrantyCheckin>('GET', `/cases/${caseId}/warranty-checkin`),
+  recordWarrantyCheckin: (caseId: number) => request<WarrantyCheckin>('POST', `/cases/${caseId}/warranty-checkin-sent`),
   listFeedback: () => request<StudioFeedback[]>('GET', '/feedback'),
   submitFeedback: (token: string, input: ClientFeedbackInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/feedback`, clientFeedbackInput(input)),
