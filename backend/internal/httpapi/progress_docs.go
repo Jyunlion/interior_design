@@ -58,8 +58,11 @@ func (a *api) sharePhotoVisible(ctx context.Context, link store.ShareLink, photo
 	if link.Kind == store.ShareCrew || link.Kind == store.SharePunch {
 		return a.punchPhotoVisible(ctx, link, photo)
 	}
-	if link.Kind != store.ShareProgress || photo.CaseID != link.CaseID || photo.ExpenseID != nil || photo.ChangeOrderID == nil {
+	if link.Kind != store.ShareProgress || photo.CaseID != link.CaseID {
 		return false
 	}
-	return a.changeOrderVisibleToClient(ctx, link.CaseID, *photo.ChangeOrderID)
+	if photo.ExpenseID == nil && photo.ChangeOrderID != nil && a.changeOrderVisibleToClient(ctx, link.CaseID, *photo.ChangeOrderID) {
+		return true
+	}
+	return a.beforeAfterPhotoVisible(ctx, link, photo)
 }

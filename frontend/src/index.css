@@ -4016,3 +4016,101 @@ html {
 .client-item .button-row > .button {
   flex: 1;
 }
+
+.photo-pick {
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.photo-pick--selected {
+  border-color: var(--primary);
+}
+
+.before-after-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.before-after-pick__slot {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 1px dashed var(--rule);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  overflow: hidden;
+}
+
+button.before-after-pick__slot {
+  cursor: pointer;
+  min-height: 120px;
+  padding-bottom: 6px;
+}
+
+.before-after-pick__slot img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+}
+
+.before-after-pick__empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  font-size: 1.75rem;
+  color: var(--muted);
+}
+
+.before-after-card__photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.before-after-card__photos--single {
+  grid-template-columns: 1fr;
+}
+
+.before-after-card__photo {
+  position: relative;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.before-after-card__photo img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  display: block;
+}
+
+.before-after-card__photos--single .before-after-card__photo img {
+  aspect-ratio: 4 / 3;
+}
+
+.before-after-card__tag {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(28 43 45 / 70%);
+  color: #fff;
+  font-size: 0.75rem;
+}

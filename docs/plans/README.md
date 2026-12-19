@@ -143,4 +143,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [tax-period-report](2026-12-19-tax-period-report.md) | 營業稅期別報表（已開發票收款的未稅與稅額） | #294 |
 | [expense-input-tax](2026-12-19-expense-input-tax.md) | 支出進項發票與期別估計應納稅額 | #299 |
 | [site-stop-days](2026-12-19-site-stop-days.md) | 施工日誌標停工與原因、案件停工統計、改完工日帶入停工依據 | #300 |
+| [before-after-album](2026-12-19-before-after-album.md) | 完工前後對照：設計師挑照片配對，業主在進度連結看相簿 | #301 |
 | [public-write-hardening-r8](2026-12-19-public-write-hardening-r8.md) | 第八輪新增免登入寫入端點安全檢查（簽圖、自備品、出工回報） | #302 |
