@@ -35,6 +35,14 @@ describe('ClientTodos', () => {
     expect(within(section).getByText('確認會議紀錄').closest('a')).toBeNull()
     expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
   })
+  it('points the feedback request to the feedback card without asking for a link', () => {
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'feedback', title: '完工回饋', overdue: false }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveAttribute('href', '#client-feedback')
+    expect(link).toHaveTextContent('留下完工回饋')
+    expect(link).toHaveTextContent('有空時給我們評分與幾句話')
+    expect(screen.queryByText('請向設計師索取連結')).not.toBeInTheDocument()
+  })
   it('points a due client supplied item to the list below', () => {
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'client_item', id: 4, title: '嵌燈', count: 12, dueOn: '2026-12-16', overdue: false }]} />)
     const link = screen.getByRole('link')

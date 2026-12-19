@@ -62,6 +62,7 @@ var tableLabels = map[string]string{
 	"crew_claims":                "師傅請款",
 	"client_supplied_items":      "業主自備品",
 	"before_after_pairs":         "完工前後對照",
+	"client_feedback":            "業主回饋",
 	"quote_bundles":              "報價組合",
 	"studio_care_guides":         "保養須知",
 	"site_log_phrases":           "日誌常用片語",
