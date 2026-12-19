@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+const maxApprovalSignerRunes = 40
+
 type DocumentApproval struct {
 	RequestedAt time.Time  `json:"requestedAt"`
 	ConfirmedAt *time.Time `json:"confirmedAt"`
@@ -105,7 +107,7 @@ func (s *Store) ConfirmDocumentApproval(ctx context.Context, id int64, by Reques
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE document_approvals SET confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE document_id = ?`,
-			now, name, by.IP, by.UserAgent, id)
+			now, truncateRunes(name, maxApprovalSignerRunes), by.IP, by.UserAgent, id)
 		if err != nil {
 			return fmt.Errorf("confirm document approval: %w", err)
 		}

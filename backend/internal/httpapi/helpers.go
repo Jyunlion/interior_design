@@ -282,8 +282,18 @@ var messages = map[string]string{
 	"only an unfilled intake can be reminded": "對方已經填好或連結已停用，不用再提醒",
 	"agreed pay changed":                      "工錢剛改過，請重新整理後再確認",
 	"no agreed pay to acknowledge":            "設計師還沒填工錢，有問題請直接 LINE 設計師",
-	"price adjustment is out of range":        "調幅請填 -50% 到 +100%，或正負 100 萬元以內的整數金額",
-	"no catalog prices to adjust":             "選到的工種沒有要調整的單價",
+
+	"clients can only mark an item bought or delivered": "只能回報「已買」或「已送到工地」",
+	"client item is already delivered":                  "這項已經送到工地，要改請直接 LINE 設計師",
+	"the designer has set this labor day":               "設計師已經改過這天的出工人數，有問題請直接 LINE 設計師",
+	"work date cannot be in the future":                 "出工日期不能是未來的日子",
+	"work date must be within the last 7 days":          "只能回報今天與前 7 天的出工",
+	"workers must be between 1 and 20":                  "出工人數請填 1 到 20 人",
+	"schedule is not paid by the day":                   "這個排程不是點工，不用回報出工",
+	"document version is already confirmed":             "這一版圖面已經確認過了",
+	"a newer document version has been uploaded":        "設計師已上傳新版圖面，這一版不能再確認",
+	"price adjustment is out of range":                  "調幅請填 -50% 到 +100%，或正負 100 萬元以內的整數金額",
+	"no catalog prices to adjust":                       "選到的工種沒有要調整的單價",
 }
 
 func translate(err error, fallback string) string {

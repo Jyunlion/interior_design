@@ -129,14 +129,18 @@ func (s *Store) ReportCrewLaborDay(ctx context.Context, id int64, input CrewLabo
 	if _, err := s.dayRateAssignment(ctx, id); err != nil {
 		return CrewAssignment{}, err
 	}
-	_, err = s.db.ExecContext(ctx,
+	result, err := s.db.ExecContext(ctx,
 		`INSERT INTO crew_labor_days (crew_assignment_id, work_on, workers, note, reported_by, reported_at)
 		 VALUES (?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (crew_assignment_id, work_on) DO UPDATE SET workers = EXCLUDED.workers, note = EXCLUDED.note,
-		   reported_by = EXCLUDED.reported_by, reported_at = EXCLUDED.reported_at, corrected_at = NULL`,
+		   reported_by = EXCLUDED.reported_by, reported_at = EXCLUDED.reported_at
+		 WHERE crew_labor_days.reported_by <> '' AND crew_labor_days.corrected_at IS NULL`,
 		id, input.WorkOn, input.Workers, note, truncateRunes(name, 40), s.timestamp())
 	if err != nil {
 		return CrewAssignment{}, fmt.Errorf("report crew labor day: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return CrewAssignment{}, fmt.Errorf("%w: the designer has set this labor day", ErrWrongState)
 	}
 	return s.GetCrewAssignment(ctx, id)
 }
@@ -148,6 +152,9 @@ func (s *Store) SetCrewLaborDay(ctx context.Context, id int64, workOn string, in
 	}
 	if err := validWorkDate(workOn); err != nil {
 		return CrewAssignment{}, err
+	}
+	if workOn > s.Now().In(domain.Taipei).Format(time.DateOnly) {
+		return CrewAssignment{}, fmt.Errorf("%w: work date cannot be in the future", ErrInvalid)
 	}
 	if _, err := s.dayRateAssignment(ctx, id); err != nil {
 		return CrewAssignment{}, err

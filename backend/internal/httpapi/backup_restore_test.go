@@ -188,6 +188,7 @@ func seedEveryBackupTable(tc *testClient) {
 	client.uploadPhotoTo(fmt.Sprintf("/api/share/%s/punch-items/%d/photos", punchDispatch.Token, tile.ID), http.StatusCreated, &fixPhoto)
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/punch-items/%d/fix", punchDispatch.Token, tile.ID), store.PunchFixInput{Name: "阿泥", Note: "重新貼好", PhotoIDs: []int64{fixPhoto["id"]}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", tile.ID), nil, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/before-after", caseID), store.BeforeAfterPairInput{Space: "客浴", BeforePhotoID: photo.ID, AfterPhotoID: fixPhoto["id"]}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "確認磁磚色號", DueOn: "2026-12-20"}, http.StatusCreated, nil)
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "14:00", Title: "選材", Place: "建材行"}, http.StatusCreated, &appointment)
@@ -285,6 +286,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["case_todos"], "designer_ack_at") || !anyRowContains(t, tables["case_todos"], "designer_ack_note", "B 款下週叫貨") {
 		t.Fatal("seed data must include a client-finished todo the designer acknowledged with a note")
+	}
+	if !anyRowContains(t, tables["before_after_pairs"], "space", "客浴") {
+		t.Fatal("seed data must include a before-after pair")
 	}
 	if !anyRowHas(t, tables["client_supplied_items"], "status_at") || !anyRowContains(t, tables["client_supplied_items"], "status_by", store.ClientItemByClient) {
 		t.Fatal("seed data must include a client supplied item the client marked bought")

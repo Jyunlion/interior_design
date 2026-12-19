@@ -98,5 +98,8 @@ export const crewLaborDayInput = only<CrewLaborDayInput>({ workers: true, note: 
 import type { ClientItemInput, ClientItemStatusInput } from './types.ts'
 export const clientItemInput = only<ClientItemInput>({ name: true, quantity: true, specNote: true, neededBy: true, trade: true, status: true })
 export const clientItemStatusInput = only<ClientItemStatusInput>({ status: true })
+import type { BeforeAfterOrderInput, BeforeAfterPairInput } from './types.ts'
+export const beforeAfterPairInput = only<BeforeAfterPairInput>({ space: true, beforePhotoId: true, afterPhotoId: true })
+export const beforeAfterOrderInput = only<BeforeAfterOrderInput>({ pairIds: true })
 import type { CatalogPriceAdjustInput } from './types.ts'
 export const catalogPriceAdjustInput = only<CatalogPriceAdjustInput>({ trades: true, mode: true, value: true, includeCost: true })

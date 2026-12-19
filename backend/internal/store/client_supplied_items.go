@@ -254,15 +254,20 @@ func (s *Store) MarkClientItemByClient(ctx context.Context, caseID, id int64, in
 	if current.CaseID != caseID {
 		return ClientItem{}, ErrNotFound
 	}
+	delivered := fmt.Errorf("%w: client item is already delivered", ErrWrongState)
 	if current.Status == ClientItemDelivered {
-		return ClientItem{}, fmt.Errorf("%w: client item is already delivered", ErrWrongState)
+		return ClientItem{}, delivered
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE client_supplied_items SET status = ?, status_by = ?, status_at = ?, updated_at = ? WHERE id = ?`,
-			input.Status, ClientItemByClient, now, now, id); err != nil {
+		result, err := tx.ExecContext(ctx,
+			`UPDATE client_supplied_items SET status = ?, status_by = ?, status_at = ?, updated_at = ? WHERE id = ? AND status <> ?`,
+			input.Status, ClientItemByClient, now, now, id, ClientItemDelivered)
+		if err != nil {
 			return fmt.Errorf("mark client item: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return delivered
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
