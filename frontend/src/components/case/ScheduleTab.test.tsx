@@ -376,6 +376,28 @@ describe('ScheduleTab', () => {
     expect(posted[0]).toMatchObject({ trade: '泥作', agreedPay: 65000 })
   })
 
+  it('scrolls to the schedule row named in the link from the home list', async () => {
+    const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '泥作', crewName: '阿土', crewPhone: '', startsOn: '2026-11-20', endsOn: '2026-11-22', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay: null, dayRate: 2500, claimedPay: 0, laborDays: [] }
+    const schedule = [base, { ...base, id: 5, trade: '油漆', crewName: '小陳' }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? schedule : []))))
+    const scrolled: Element[] = []
+    const originalScroll = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    try {
+      render(
+        <MemoryRouter initialEntries={['/cases/7?tab=schedule#schedule-5']}>
+          <ScheduleTab caseData={caseData} />
+        </MemoryRouter>,
+      )
+      await screen.findByText('・小陳')
+      await vi.waitFor(() => expect(scrolled.map((element) => element.id)).toEqual(['schedule-5']))
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll
+    }
+  })
+
   it('saves a day-rate schedule and lets the designer fix or delete reported labor days', async () => {
     const calls: { method: string; url: string; body: unknown }[] = []
     const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '泥作', crewName: '阿土', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-20', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }

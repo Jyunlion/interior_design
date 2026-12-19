@@ -79,6 +79,12 @@ export type CaseSummary = {
   overdueCrewReports?: number
   clientItemsDue?: number
   quoteExpiresInDays?: number | null
+  drawingRemindsDue?: number
+  feedbackDue?: number
+  invoiceReady?: number
+  unpaidLabor?: number
+  unpaidLaborAmount?: number
+  unpaidLaborScheduleId?: number
 }
 
 export type Case = CaseInput & {
@@ -1466,7 +1472,10 @@ export type CrewScheduleVisit = {
   confirmed: boolean
   rescheduling: boolean
   crewToken: string
+  labor?: CrewScheduleLabor
 }
+
+export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }
 
 export type CrewScheduleShare = {
   kind: 'crew_schedule'
@@ -2019,3 +2028,4 @@ export type InvoiceBuyerType = '' | 'personal' | 'company'
 export type InvoiceInfoInput = { buyerType: InvoiceBuyerType; buyerName: string; taxId: string; carrier: string }
 
 export type InvoiceInfo = InvoiceInfoInput & { source: 'designer' | 'client'; updatedAt: string | null }
+export type CrewScheduleLaborInput = { name: string; workers: number }

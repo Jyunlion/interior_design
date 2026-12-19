@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewWorkItem } from '../../api/types.ts'
 import {
@@ -23,7 +23,8 @@ import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
 import { crewPayExpense } from '../../lib/expensePrefill.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
-import { addDays, crewMessage, formatDayRange, rescheduleReply } from '../../lib/schedule.ts'
+import { addDays, crewMessage, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
+import { scrollBehavior } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
 import AgreedPayConfirm from '../AgreedPayConfirm.tsx'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
@@ -84,6 +85,14 @@ function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
   }, [caseData.id])
 
   useEffect(load, [load])
+
+  const { hash } = useLocation()
+  const loaded = assignments !== null
+  useEffect(() => {
+    if (loaded && hash.startsWith('#schedule-')) {
+      document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    }
+  }, [loaded, hash])
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     try {
@@ -565,7 +574,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
   }
 
   return (
-    <li className={`group__item${past ? ' schedule-item--past' : ''}`}>
+    <li id={scheduleAnchor(assignment.id)} className={`group__item${past ? ' schedule-item--past' : ''}`}>
       <div className="row">
         <span className="group__title">
           {assignment.trade}
