@@ -4750,3 +4750,10 @@ html.share-large .share-page {
 .material-order__actions > .button {
   flex: 1;
 }
+
+.todos__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
