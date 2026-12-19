@@ -67,6 +67,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/reports/monthly":                         a.monthlyReport,
 		"GET /api/reports/tax-period":                      a.taxPeriodReport,
 		"GET /api/reports/tax-period.csv":                  a.exportTaxPeriod,
+		"GET /api/reports/annual":                          a.annualSummary,
+		"GET /api/reports/annual.csv":                      a.exportAnnualSummary,
 		"GET /api/reports/accepted-margins.csv":            a.exportAcceptedMargins,
 		"GET /api/cash-flow":                               a.cashFlow,
 		"POST /api/auth/logout-all":                        a.logoutAll,

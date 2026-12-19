@@ -1909,6 +1909,26 @@ export type PairablePhoto = { id: number; source: PairablePhotoSource; label: st
 export type CaseBeforeAfter = { pairs: BeforeAfterPair[]; photos: PairablePhoto[] }
 export type ShareBeforeAfterPair = { id: number; space: string; beforePhotoId: number; afterPhotoId: number }
 
+export type AnnualMonth = { month: string; received: number; spent: number; net: number; advanceIn: number; advanceOut: number }
+
+export type AnnualCase = { caseId: number; caseName: string; contractTotal: number; received: number; spent: number; net: number }
+
+export type AnnualSummary = {
+  year: string
+  from: string
+  to: string
+  asOf: string
+  studio: Studio
+  months: AnnualMonth[]
+  received: number
+  spent: number
+  net: number
+  advanceIn: number
+  advanceOut: number
+  receivedByMethod: MethodTotal[]
+  cases: AnnualCase[]
+}
+
 export type CatalogPriceAdjustInput = {
   trades: string[]
   mode: 'percent' | 'amount'
