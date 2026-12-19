@@ -144,13 +144,14 @@ func TestCrewCanUploadAFullSetOfPhotosInARow(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", assignment.ID), nil, http.StatusOK, &link)
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "阿明"}, http.StatusOK, nil)
 	ids := []int64{}
-	for range store.MaxCrewPhotos {
+	for range store.MaxCrewUploads {
 		var photo map[string]int64
 		client.uploadPhotoTo("/api/share/"+link.Token+"/crew-photos", http.StatusCreated, &photo)
 		ids = append(ids, photo["id"])
 	}
 	client.uploadPhotoTo("/api/share/"+link.Token+"/crew-photos", http.StatusConflict, nil)
-	client.do(http.MethodPost, "/api/share/"+link.Token+"/done", map[string]any{"name": "阿明", "photoIds": ids}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+link.Token+"/done", map[string]any{"name": "阿明", "photoIds": ids}, http.StatusBadRequest, nil)
+	client.do(http.MethodPost, "/api/share/"+link.Token+"/done", map[string]any{"name": "阿明", "photoIds": ids[:store.MaxCrewPhotos], "handoffPhotoIds": ids[store.MaxCrewPhotos:]}, http.StatusOK, nil)
 }
 
 func TestClientPhotoUploadsAreCapped(t *testing.T) {

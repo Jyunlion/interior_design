@@ -55,6 +55,9 @@ func (a *api) sharePhotoVisible(ctx context.Context, link store.ShareLink, photo
 	if photoVisible(link, photo) {
 		return true
 	}
+	if link.Kind == store.ShareCrew && photo.CrewHandoffID != nil {
+		return a.crewHandoffPhotoVisible(ctx, link, photo)
+	}
 	if link.Kind == store.ShareCrew || link.Kind == store.SharePunch {
 		return a.punchPhotoVisible(ctx, link, photo)
 	}

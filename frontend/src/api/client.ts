@@ -55,6 +55,7 @@ import type {
   CashFlow,
   MonthlyReport,
   ShareView,
+  ShareClosing,
   Selection,
   SelectionInput,
   Todo,
@@ -92,6 +93,8 @@ import type { BankStatementMatch } from './types.ts'
 import type { ExpenseStatementMatch } from './types.ts'
 import { crewNameDismissalInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
+import { crewHandoffHiddenInput } from './inputs.ts'
+import type { CrewHandoffHiddenInput } from './types.ts'
 import { crewAgreedPayInput } from './inputs.ts'
 import { punchDispatchInput, punchFixInput } from './inputs.ts'
 import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
@@ -521,6 +524,8 @@ export const api = {
     request<CrewAssignment>('POST', `/schedule/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
   resolveCrewUnfinished: (id: number, input: CrewUnfinishedResolveInput) =>
     request<CrewAssignment>('POST', `/schedule/${id}/unfinished/resolve`, crewUnfinishedResolveInput(input)),
+  setCrewHandoffHidden: (id: number, input: CrewHandoffHiddenInput) =>
+    request<CrewAssignment>('PUT', `/schedule/${id}/handoff-hidden`, crewHandoffHiddenInput(input)),
   listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
   listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),
   createTodo: (caseId: number, input: TodoInput) => request<Todo>('POST', `/cases/${caseId}/todos`, todoInput(input)),
@@ -583,6 +588,7 @@ export const api = {
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare>('GET', `/share/${encodeURIComponent(token)}`),
+  getShareClosing: (token: string) => request<ShareClosing>('GET', `/share/${encodeURIComponent(token)}/closing`),
   confirmShare: (token: string, name: string, extra: { choices?: number[]; signature?: string } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
   uploadSharePhoto: (token: string, file: File) => {

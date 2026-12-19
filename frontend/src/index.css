@@ -4595,3 +4595,70 @@ html.share-large .share-page {
   color: var(--muted);
   font-size: 14px;
 }
+
+.crew-handoff-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.crew-handoff-field legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.crew-handoff {
+  display: grid;
+  gap: 8px;
+}
+
+.crew-handoff h2,
+.crew-handoff h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.crew-handoff p {
+  margin: 0;
+}
+
+.crew-handoff--hidden > p,
+.crew-handoff--hidden .photo-grid {
+  opacity: 0.55;
+}
+
+.closing-pack__section {
+  padding-bottom: 8px;
+}
+
+.closing-pack__tips {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  .print-only {
+    display: inline;
+  }
+
+  .closing-pack {
+    max-width: none;
+    padding: 0;
+  }
+
+  .closing-pack .group__item {
+    break-inside: avoid;
+  }
+}

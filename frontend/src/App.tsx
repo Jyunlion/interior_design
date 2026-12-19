@@ -8,7 +8,7 @@ import CaseListPage from './pages/CaseListPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import { lazyPage } from './lib/lazyPage.ts'
-import { SharePage } from './sharePage.ts'
+import { ClosingPackPage, SharePage } from './sharePage.ts'
 
 const CaseFormPage = lazyPage(() => import('./pages/CaseFormPage.tsx'))
 const CatalogPage = lazyPage(() => import('./pages/CatalogPage.tsx'))
@@ -54,6 +54,7 @@ function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/s/:token" element={<SharePage />} />
+          <Route path="/s/:token/closing" element={<ClosingPackPage />} />
           <Route path="/s/*" element={<NotFoundPage shared />} />
           <Route element={<RequireLogin onSignedIn={preloadDesignerPages} />}>
             <Route path="/" element={<CaseListPage />} />

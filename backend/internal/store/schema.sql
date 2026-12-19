@@ -965,6 +965,10 @@ CREATE TABLE IF NOT EXISTS stop_notice_sends (
     PRIMARY KEY (stop_notice_id, case_id, assignment_id)
 );
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS warranty_checkin_sent_at TEXT;
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS handoff_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS handoff_hidden_at TEXT;
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS crew_handoff_assignment_id BIGINT;
+CREATE INDEX IF NOT EXISTS photos_crew_handoff ON photos (crew_handoff_assignment_id) WHERE crew_handoff_assignment_id IS NOT NULL;
 
 DO $$
 BEGIN

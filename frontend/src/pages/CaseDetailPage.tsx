@@ -14,6 +14,7 @@ import ScheduleTab from '../components/case/ScheduleTab.tsx'
 import SelectionsTab from '../components/case/SelectionsTab.tsx'
 import CaseClientItems from '../components/case/CaseClientItems.tsx'
 import CaseBeforeAfter from '../components/case/CaseBeforeAfter.tsx'
+import CaseClosingPack from '../components/case/CaseClosingPack.tsx'
 import CaseFeedback from '../components/case/CaseFeedback.tsx'
 import CaseHandover from '../components/case/CaseHandover.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
@@ -319,6 +320,7 @@ function CaseDetailPage() {
           <>
             <PunchTab caseData={caseData} onChanged={reload} />
             <CaseHandover caseData={caseData} />
+            <CaseClosingPack caseData={caseData} />
             <CaseFeedback caseData={caseData} />
             <CaseBeforeAfter caseData={caseData} />
           </>
