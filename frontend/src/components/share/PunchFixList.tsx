@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useContext, useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { SharePunchItem, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
+import { missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 
@@ -100,7 +101,9 @@ type FormProps = {
 function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps) {
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [note, setNote] = useState('')
-  const [name, setName] = useState(crewName)
+  const shared = useContext(SharedSignerFieldContext)
+  const [ownName, setName] = useState(crewName)
+  const name = shared ? shared.name : ownName
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
@@ -108,12 +111,13 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(shared ? missingNameError(shared) : '請輸入您的姓名')
       return
     }
     setBusy(true)
     try {
       const view = await api.reportPunchFix(token, item.id, { name: name.trim(), note: note.trim(), photoIds })
+      shared?.remember(name)
       setError('')
       setBusy(false)
       onUpdated(view)
@@ -139,10 +143,12 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
         <span>說明（選填）</span>
         <textarea className="input" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：已重新補土上漆" />
       </label>
-      <label className="field">
-        <span>回報人姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </label>
+      {!shared && (
+        <label className="field">
+          <span>回報人姓名</span>
+          <input className="input" value={ownName} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+        </label>
+      )}
       <ErrorText message={error} />
       <div className="button-row">
         <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>

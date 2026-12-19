@@ -1,6 +1,9 @@
 import type { SignerField } from '../../lib/signerName.ts'
 
 function SignerNameField({ field }: { field: SignerField }) {
+  if (field.shared) {
+    return null
+  }
   if (!field.editing) {
     return (
       <p className="signer-name">

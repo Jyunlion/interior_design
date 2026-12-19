@@ -133,20 +133,39 @@ func (s *Store) ReportCrewLaborDay(ctx context.Context, id int64, input CrewLabo
 	if input.WorkOn < assignment.StartsOn {
 		return CrewAssignment{}, fmt.Errorf("%w: work date is before the start date", ErrInvalid)
 	}
-	result, err := s.db.ExecContext(ctx,
-		`INSERT INTO crew_labor_days (crew_assignment_id, work_on, workers, note, reported_by, reported_at)
-		 VALUES (?, ?, ?, ?, ?, ?)
-		 ON CONFLICT (crew_assignment_id, work_on) DO UPDATE SET workers = EXCLUDED.workers, note = EXCLUDED.note,
-		   reported_by = EXCLUDED.reported_by, reported_at = EXCLUDED.reported_at
-		 WHERE crew_labor_days.reported_by <> '' AND crew_labor_days.corrected_at IS NULL`,
-		id, input.WorkOn, input.Workers, note, truncateRunes(name, 40), s.timestamp())
+	reporter := truncateRunes(name, 40)
+	now := s.timestamp()
+	err = s.inTx(ctx, func(tx *Tx) error {
+		result, err := tx.ExecContext(ctx,
+			`INSERT INTO crew_labor_days (crew_assignment_id, work_on, workers, note, reported_by, reported_at)
+			 VALUES (?, ?, ?, ?, ?, ?)
+			 ON CONFLICT (crew_assignment_id, work_on) DO UPDATE SET workers = EXCLUDED.workers, note = EXCLUDED.note,
+			   reported_by = EXCLUDED.reported_by, reported_at = EXCLUDED.reported_at
+			 WHERE crew_labor_days.reported_by <> '' AND crew_labor_days.corrected_at IS NULL`,
+			id, input.WorkOn, input.Workers, note, reporter, now)
+		if err != nil {
+			return fmt.Errorf("report crew labor day: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return fmt.Errorf("%w: the designer has set this labor day", ErrWrongState)
+		}
+		return confirmEntryByLabor(ctx, tx, id, reporter, now)
+	})
 	if err != nil {
-		return CrewAssignment{}, fmt.Errorf("report crew labor day: %w", err)
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return CrewAssignment{}, fmt.Errorf("%w: the designer has set this labor day", ErrWrongState)
+		return CrewAssignment{}, err
 	}
 	return s.GetCrewAssignment(ctx, id)
+}
+
+func confirmEntryByLabor(ctx context.Context, tx *Tx, id int64, reporter, now string) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE crew_assignments SET confirmed_at = ?, confirmed_by = ?
+		 WHERE id = ? AND confirmed_at IS NULL AND reschedule_requested_at IS NULL AND done_at IS NULL`,
+		now, reporter, id)
+	if err != nil {
+		return fmt.Errorf("confirm entry by labor report: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) SetCrewLaborDay(ctx context.Context, id int64, workOn string, input CrewLaborDayInput) (CrewAssignment, error) {

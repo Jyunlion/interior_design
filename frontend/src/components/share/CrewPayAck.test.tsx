@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import CrewPayAck from './CrewPayAck.tsx'
+import CrewSignerBar from './CrewSignerBar.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
 
 const crew: ShareCrew = {
@@ -34,6 +35,7 @@ type CrewElement = ReactElement<{ token: string; crew: ShareCrew }>
 function withSigner(ui: CrewElement) {
   return (
     <CrewSignerProvider token={ui.props.token} crew={ui.props.crew}>
+      <CrewSignerBar />
       {ui}
     </CrewSignerProvider>
   )
@@ -51,8 +53,8 @@ describe('CrewPayAck', () => {
   })
 
   it('shows nothing without an agreed pay', () => {
-    const { container } = renderWithSigner(<CrewPayAck token="abc" crew={{ ...crew, pay: null }} onUpdated={() => {}} />)
-    expect(container).toBeEmptyDOMElement()
+    renderWithSigner(<CrewPayAck token="abc" crew={{ ...crew, pay: null }} onUpdated={() => {}} />)
+    expect(screen.queryByRole('region')).toBeNull()
   })
 
   it('lets the crew agree to the pay with their name prefilled', async () => {
@@ -68,7 +70,7 @@ describe('CrewPayAck', () => {
     const onUpdated = vi.fn()
     renderWithSigner(<CrewPayAck token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 0, ack: null } }} onUpdated={onUpdated} />)
     expect(screen.getByText('NT$ 65,000')).toBeInTheDocument()
-    expect(screen.getByText('署名').parentElement).toHaveTextContent('署名 阿明')
+    expect(screen.getByRole('group', { name: '署名' })).toHaveTextContent('署名：阿明不是我，改名')
     fireEvent.click(screen.getByRole('button', { name: '工錢我同意' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(agreed))
     expect(sent).toEqual([{ url: '/api/share/abc/pay-ack', body: { name: '阿明', amount: 65000, perDay: false } }])
@@ -83,7 +85,7 @@ describe('CrewPayAck', () => {
   it('asks again when the designer changed the amount after the agreement', () => {
     renderWithSigner(<CrewPayAck token="abc" crew={{ ...crew, pay: { agreed: 70000, claimed: 0, ack: { at: '2026-12-15T02:00:00Z', by: '明哥', amount: 65000 } } }} onUpdated={() => {}} />)
     expect(screen.getByRole('status')).toHaveTextContent('工錢已改為 NT$ 70,000，請再確認（之前同意的是 NT$ 65,000）')
-    expect(screen.getByText('署名').parentElement).toHaveTextContent('署名 明哥')
+    expect(screen.getByRole('group', { name: '署名' })).toHaveTextContent('署名：明哥不是我，改名')
     expect(screen.getByRole('button', { name: '工錢我同意' })).toBeEnabled()
   })
   it('lets another person on the same phone change the name and remembers it for this link', async () => {
@@ -97,7 +99,7 @@ describe('CrewPayAck', () => {
     )
     renderWithSigner(<CrewPayAck token="abc" crew={{ ...crew, pay: { agreed: 65000, claimed: 0, ack: null } }} onUpdated={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: '不是我，改名' }))
-    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: ' 小明 ' } })
+    fireEvent.change(screen.getByLabelText(/您的姓名/), { target: { value: ' 小明 ' } })
     fireEvent.click(screen.getByRole('button', { name: '工錢我同意' }))
     await vi.waitFor(() => expect(localStorage.getItem('crewSignerName:abc')).toBe('小明'))
     expect(sent).toEqual([{ name: '小明', amount: 65000, perDay: false }])

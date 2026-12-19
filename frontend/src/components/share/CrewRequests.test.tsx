@@ -91,7 +91,7 @@ describe('CrewRequests', () => {
     fireEvent.change(screen.getByLabelText('要什麼（品名、規格）'), { target: { value: ' 4 分  PVC 管 ' } })
     fireEvent.change(screen.getByLabelText('數量（選填）'), { target: { value: '20 支' } })
     fireEvent.click(screen.getByRole('button', { name: '明天' }))
-    expect(screen.getByLabelText('您的姓名')).toHaveValue('阿明')
+    expect(screen.queryByLabelText('您的姓名')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
 
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))

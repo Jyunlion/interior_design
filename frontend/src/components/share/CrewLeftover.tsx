@@ -3,7 +3,8 @@ import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
-import { useSignerName } from '../../lib/signerName.ts'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
+import SignerNameField from './SignerNameField.tsx'
 
 const maxPhotos = 10
 
@@ -14,7 +15,8 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
   const [finished, setFinished] = useState<ReadonlySet<string>>(new Set())
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [note, setNote] = useState('')
-  const [name, setName, rememberName] = useSignerName()
+  const signer = useSignerField()
+  const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
@@ -51,7 +53,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
       return
     }
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
     setBusy(true)
@@ -62,7 +64,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
       setPhotoIds([])
       setNote('')
       setError('')
-      rememberName(name)
+      signer.remember(name)
       onUpdated(view)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -106,10 +108,7 @@ function CrewLeftover({ token, crew, onUpdated }: Props) {
         <span>說明（選填）</span>
         <textarea className="input" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：層板已補裝完成" />
       </label>
-      <label className="field">
-        <span>回報人姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </label>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
       <div className="button-row">
         <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>

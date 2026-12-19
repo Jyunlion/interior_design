@@ -7,7 +7,8 @@ import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CrewLeftover from './CrewLeftover.tsx'
-import { useSignerName } from '../../lib/signerName.ts'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
+import SignerNameField from './SignerNameField.tsx'
 
 const maxPhotos = 10
 
@@ -17,7 +18,8 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
   const [open, setOpen] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>(crew.photoIds)
   const [note, setNote] = useState('')
-  const [name, setName, rememberName] = useSignerName()
+  const signer = useSignerField()
+  const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
@@ -73,7 +75,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
     setBusy(true)
@@ -84,7 +86,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
           photoIds,
           unfinishedItemKeys: checklist.filter((item) => unfinished.has(item.key)).map((item) => item.key),
         }),)
-      rememberName(name)
+      signer.remember(name)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -129,10 +131,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
         <span>說明（選填）</span>
         <textarea className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：管線已試壓，明天可以封板" />
       </label>
-      <label className="field">
-        <span>回報人姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </label>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>

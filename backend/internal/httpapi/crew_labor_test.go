@@ -142,3 +142,45 @@ func TestCrewCannotReportLaborBeforeStartDate(t *testing.T) {
 	client.do(http.MethodPost, "/api/share/"+token+"/labor-days", map[string]any{"name": "阿土", "workOn": "2026-11-28", "workers": 2}, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/labor-days/%s", id, "2026-11-20"), map[string]any{"workers": 1}, http.StatusOK, nil)
 }
+
+func TestCrewLaborReportConfirmsEntry(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	client := tc.anonymous()
+	crewView := func(token string) shareView {
+		var view shareView
+		client.do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &view)
+		return view
+	}
+
+	pending := tc.assign(caseID, store.CrewAssignmentInput{Trade: "泥作", CrewName: "阿財", StartsOn: "2026-11-28", EndsOn: "2026-12-05", DayRate: agreedPay(2800)})
+	token := tc.assignmentLink(pending)
+	client.do(http.MethodPost, "/api/share/"+token+"/pay-ack", map[string]any{"name": "阿財", "amount": 2800, "perDay": true}, http.StatusOK, nil)
+	if view := crewView(token); view.Crew.ConfirmedAt != nil {
+		t.Fatalf("pay ack alone does not confirm entry: %+v", view.Crew)
+	}
+	client.do(http.MethodPost, "/api/share/"+token+"/labor-days", map[string]any{"name": "阿財", "workOn": "2026-12-01", "workers": 2}, http.StatusOK, nil)
+	view := crewView(token)
+	if view.Crew.ConfirmedAt == nil || view.Crew.ConfirmedBy != "阿財" {
+		t.Fatalf("labor report confirms entry: %+v", view.Crew)
+	}
+	confirmedAt := *view.Crew.ConfirmedAt
+	*tc.clock = tc.clock.Add(time.Minute)
+	client.do(http.MethodPost, "/api/share/"+token+"/labor-days", map[string]any{"name": "小明", "workOn": "2026-11-30", "workers": 1}, http.StatusOK, nil)
+	if view := crewView(token); !view.Crew.ConfirmedAt.Equal(confirmedAt) || view.Crew.ConfirmedBy != "阿財" {
+		t.Fatalf("later reports keep the first confirmation: %+v", view.Crew)
+	}
+	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d", pending), store.CrewAssignmentInput{Trade: "泥作", CrewName: "阿財", StartsOn: "2026-11-29", EndsOn: "2026-12-05", DayRate: agreedPay(2800)}, http.StatusOK, nil)
+	if view := crewView(token); view.Crew.ConfirmedAt != nil {
+		t.Fatalf("date change still clears the confirmation: %+v", view.Crew)
+	}
+
+	asked := tc.assign(caseID, store.CrewAssignmentInput{Trade: "油漆", CrewName: "阿德", StartsOn: "2026-11-28", EndsOn: "2026-12-10", DayRate: agreedPay(2500)})
+	askedToken := tc.assignmentLink(asked)
+	client.do(http.MethodPost, "/api/share/"+askedToken+"/reschedule", map[string]any{"name": "阿德", "startsOn": "2026-12-08", "reason": "前一場延誤"}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+askedToken+"/labor-days", map[string]any{"name": "阿德", "workOn": "2026-12-01", "workers": 1}, http.StatusOK, nil)
+	if view := crewView(askedToken); view.Crew.ConfirmedAt != nil || view.Crew.Reschedule == nil {
+		t.Fatalf("labor report leaves a pending reschedule for the designer: %+v", view.Crew)
+	}
+}
