@@ -319,7 +319,9 @@ describe('CaseDetailPage', () => {
               ? { appointments: [], progressToken: '' }
               : url.endsWith('/client-items')
                 ? { items: [], progressToken: '', trades: [] }
-                : url.endsWith('/before-after')
+                : url.endsWith('/material-orders')
+                  ? { orders: [], trades: [] }
+                  : url.endsWith('/before-after')
                   ? { pairs: [], photos: [] }
                   : url.endsWith('/handover')
                     ? { items: [], signedAt: null, signedBy: '', signed: false, token: '', sharedAt: null, openedAt: null, lastRemindedAt: null, remindCount: 0 }
@@ -399,6 +401,8 @@ describe('CaseDetailPage', () => {
           body = { ...caseData, summary: { ...caseData.summary, pendingSelections: added ? 1 : 0 } }
         } else if (url.endsWith('/client-items')) {
           body = { items: [], progressToken: '', trades: [] }
+        } else if (url.endsWith('/material-orders')) {
+          body = { orders: [], trades: [] }
         }
         return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       }),

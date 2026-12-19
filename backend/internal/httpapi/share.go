@@ -603,6 +603,8 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OverdueTransferReported = 0
 	summary.PendingTransferReports = 0
 	summary.ClientItemsDue = 0
+	summary.MaterialOrdersOverdue = 0
+	summary.MaterialOrdersLate = 0
 	summary.DrawingRemindsDue = 0
 	summary.FeedbackDue = 0
 	summary.InvoiceReady = 0

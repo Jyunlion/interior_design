@@ -43,6 +43,7 @@ const (
 	canaryDepositNote   leakCanary = "deposit note"
 	canaryTodo          leakCanary = "designer todo"
 	canaryMeasurement   leakCanary = "measurement note"
+	canaryMaterialOrder leakCanary = "material order vendor"
 	canaryInternalDoc   leakCanary = "internal document"
 	canaryInternalNote  leakCanary = "internal document note"
 	canarySignature     leakCanary = "signature image"
@@ -120,7 +121,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryUnitCost, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
 			canaryCrewARequest, canaryCrewBRequest, canaryCrewAClaim, canaryCrewBClaim, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote, canaryCrewAPay, canaryCrewBPay, canaryClientTodo, canaryClientReply,
-			canaryTodoAck, canaryFeedback, canaryHandover,
+			canaryTodoAck, canaryFeedback, canaryHandover, canaryMaterialOrder,
 			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor, canaryCrewADayRate, canaryCrewCHandoff,
 		},
 		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays"},
@@ -165,7 +166,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryCrewAExpense: "CREWAEXPCANARY", canaryCrewBExpense: "CREWBEXPCANARY",
 			canarySupplier: "SUPPLIERCANARY建材", canarySupplierNote: "SUPPLIERNOTECANARY",
 			canaryDepositPayee: "DEPOSITPAYEECANARY", canaryDepositNote: "DEPOSITNOTECANARY",
-			canaryTodo: "TODOCANARY", canaryMeasurement: "MEASURECANARY",
+			canaryTodo: "TODOCANARY", canaryMeasurement: "MEASURECANARY", canaryMaterialOrder: "MATERIALORDERCANARY",
 			canaryInternalDoc: "INTERNALDOCCANARY", canaryInternalNote: "INTERNALDOCNOTECANARY",
 			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY",
 			canaryOtherCase: "OTHERCASECANARY", canaryOtherCaseNote: "OTHERCASEEXPCANARY",
@@ -234,6 +235,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-11-29", Payee: value(canarySupplier), Trade: "木作", Amount: 20000, Note: value(canarySupplierNote), Paid: true, PaidOn: "2026-11-29"})
 	tc.addDeposit(caseID, map[string]any{"payee": value(canaryDepositPayee), "amount": 30000, "paidOn": "2026-11-20", "expectedRefundOn": "2027-03-31", "note": value(canaryDepositNote)})
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: value(canaryTodo), DueOn: "2026-12-05"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/material-orders", caseID), store.MaterialOrderInput{Item: "霧面灰地磚", Vendor: value(canaryMaterialOrder), Note: value(canaryMaterialOrder), Trade: "水電", ExpectedOn: "2027-01-05"}, http.StatusCreated, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), measurementsRequest{Items: []store.MeasurementInput{{Name: "客廳", LengthCm: 500, WidthCm: 400, Note: value(canaryMeasurement)}}}, http.StatusOK, nil)
 
 	sitePhoto := tc.uploadPhoto(caseID)

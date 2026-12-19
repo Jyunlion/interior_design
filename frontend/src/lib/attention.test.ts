@@ -72,6 +72,8 @@ describe('caseCardPath', () => {
     ['change orders past 20%', { changeOrderWarning: true }, 'changes'],
     ['open punch items', { openPunchItems: 3 }, 'punch'],
     ['pending selections', { pendingSelections: 2 }, 'selections'],
+    ['an overdue material order', { materialOrdersOverdue: 1 }, 'selections'],
+    ['a material order arriving after the crew', { materialOrdersLate: 1 }, 'selections'],
   ] as [string, Partial<Case['summary']>, string][])('opens the matching tab for %s', (_, summary, tab) => {
     expect(card(summary)).toBe(`/cases/1?tab=${tab}`)
   })
@@ -129,6 +131,14 @@ describe('caseFlags', () => {
     expect(needsAttention(late)).toBe(true)
     expect(needsAttention({ ...base, summary: { ...base.summary, clientTodos: 1 } })).toBe(false)
     expect(caseFlags(base)).toEqual([])
+  })
+
+  it('flags overdue and late material orders separately', () => {
+    const c: Case = { ...base, summary: { ...base.summary, materialOrdersOverdue: 2, materialOrdersLate: 1 } }
+    expect(caseFlags(c)).toEqual([
+      { label: '材料逾期未到 2 項', tone: 'attention' },
+      { label: '材料到貨晚於進場 1 項', tone: 'attention' },
+    ])
   })
 
   it('lists overdue payments and pending change orders before informational flags', () => {

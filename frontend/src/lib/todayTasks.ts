@@ -8,8 +8,9 @@ import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices
 import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
+import { materialOrderAlertCount, materialOrdersAnchor } from './materialOrders.ts'
 
-export type TodayFocus = 'delayRisk' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance'
+export type TodayFocus = 'delayRisk' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'invoiceReady' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -28,6 +29,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'remind',
   'drawings',
   'clientItems',
+  'materialOrders',
   'crewClaims',
   'unpaidLabor',
   'clientReplies',
@@ -123,6 +125,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   feedback: (c) => `/cases/${c.id}?tab=punch#${caseFeedbackAnchor}`,
   clientReplies: (c) => `/cases/${c.id}?tab=${clientReplyTab(c.summary)}`,
   clientItems: (c) => `/cases/${c.id}?tab=selections#${clientItemsAnchor}`,
+  materialOrders: (c) => `/cases/${c.id}?tab=selections#${materialOrdersAnchor}`,
   crewInsurance: (c) => `/cases/${c.id}?tab=schedule`,
 }
 
@@ -136,6 +139,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
   feedback: feedbackDueCount,
   clientReplies: clientReplyCount,
   clientItems: clientItemsDueCount,
+  materialOrders: materialOrderAlertCount,
   crewInsurance: crewInsuranceDueCount,
 }
 
@@ -149,6 +153,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   feedback: '驗收滿 7 天還沒留回饋',
   clientReplies: '業主回覆待看',
   clientItems: '業主自備品快到期',
+  materialOrders: '材料到貨要追',
   crewInsurance: '師傅意外險快到期',
 }
 
@@ -249,6 +254,10 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   const clientItems = countsBy(cases, clientItemsDueCount)
   if (clientItems.length > 0) {
     tasks.push(caseTask('clientItems', clientItems, `${focusLabels.clientItems} ${total(clientItems)} 項`))
+  }
+  const materials = countsBy(cases, materialOrderAlertCount)
+  if (materials.length > 0) {
+    tasks.push(caseTask('materialOrders', materials, `${focusLabels.materialOrders} ${total(materials)} 項`))
   }
   const claims = countsBy(cases, crewClaimCount)
   if (claims.length > 0) {

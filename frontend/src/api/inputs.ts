@@ -124,3 +124,5 @@ export const crewHandoffHiddenInput = only<CrewHandoffHiddenInput>({ hidden: tru
 import type { TaskSnoozeInput, TaskSnoozeClearInput } from './types.ts'
 export const taskSnoozeInput = only<TaskSnoozeInput>({ taskKey: true, fingerprint: true, until: true })
 export const taskSnoozeClearInput = only<TaskSnoozeClearInput>({ taskKey: true, fingerprint: true })
+import type { MaterialOrderInput } from './types.ts'
+export const materialOrderInput = only<MaterialOrderInput>({ item: true, vendor: true, note: true, trade: true, orderedOn: true, expectedOn: true })
