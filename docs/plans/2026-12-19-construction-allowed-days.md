@@ -87,3 +87,22 @@
 
 ### 需要你執行或核准
 無。
+
+## 後續：#342 國定假日資料到期提醒
+
+身為維護者，國定假日資料快用完時測試會提醒，並寫清楚每年更新步驟。
+
+### 範圍
+- `domain.HolidayDataCoversNextYear(holidays, now)`：資料最後一年大於台北時間今天的年份才算涵蓋。單元測試用注入的時間（含 UTC 晚間已跨年）；另一個 `TestHolidayDataCoversNextCalendarYear` 用真實時鐘，失敗訊息指向 `docs/deploy.md`「每年更新國定假日資料」。
+- 案件表單：新增 `GET /api/holiday-coverage`（設計師登入後可用）回 `{throughYear}`；開始或完工日超過該年且「國定假日不施工」開著時，在勾選下方顯示「國定假日資料只到 YYYY 年」與補救方式（用其他不施工日補）。
+- 更新步驟寫在 `docs/deploy.md`。
+
+### 假設（重大決策）
+- 前端沒有國定假日副本（可施工日一律由後端算好回傳），所以不需要前後端比對測試；年份用小 API 取得，不在前端寫死，避免多一份要同步的資料。
+- 超過資料年時不改變計算（國定假日視為未知、不排除），只加提示。真實時鐘測試在每年 1 月 1 日起會失敗，這是刻意的提醒。
+
+### 驗證方式
+- `domain/workdays_test.go`、`httpapi/designer_holiday_coverage_test.go`、`CaseFormPage.test.tsx`。
+
+### 需要你執行或核准
+無。每年 6 月後要照 `docs/deploy.md` 補下一年資料（2028 年資料須在 2027-01-01 前補上，否則測試會失敗）。

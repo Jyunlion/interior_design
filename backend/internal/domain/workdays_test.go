@@ -150,3 +150,46 @@ func TestCrewOffDaysBetweenLetsSundayWorkOverrideOnlyWeeklySunday(t *testing.T) 
 		t.Fatalf("sunday-work off days = %v, want %v", sunday, want)
 	}
 }
+
+func TestHolidayDataCoversNextYear(t *testing.T) {
+	t.Parallel()
+	holidays := []Holiday{{"2026-01-01", "元旦"}, {"2027-12-31", "元旦補假"}}
+	taipei := time.FixedZone("Asia/Taipei", 8*60*60)
+	cases := []struct {
+		name string
+		now  time.Time
+		want bool
+	}{
+		{"mid 2026", time.Date(2026, 12, 19, 12, 0, 0, 0, taipei), true},
+		{"last moment of 2026 Taipei", time.Date(2026, 12, 31, 23, 59, 0, 0, taipei), true},
+		{"new year 2027 Taipei", time.Date(2027, 1, 1, 0, 0, 0, 0, taipei), false},
+		{"UTC evening is already 2027 in Taipei", time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC), false},
+		{"empty data", time.Date(2026, 1, 1, 0, 0, 0, 0, taipei), true},
+	}
+	for _, tc := range cases {
+		data := holidays
+		if tc.name == "empty data" {
+			data = nil
+			tc.want = false
+		}
+		if got := HolidayDataCoversNextYear(data, tc.now); got != tc.want {
+			t.Errorf("%s: covers next year = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestHolidayDataThroughYear(t *testing.T) {
+	t.Parallel()
+	if got := HolidayDataThroughYear(); got < 2027 {
+		t.Fatalf("through year = %d, want at least 2027", got)
+	}
+}
+
+func TestHolidayDataCoversNextCalendarYear(t *testing.T) {
+	t.Parallel()
+	now := time.Now().In(Taipei)
+	if !HolidayDataCoversNextYear(TaiwanHolidays(), now) {
+		t.Fatalf("國定假日資料只到 %d 年，今天是 %s，需要補 %d 年的資料。更新步驟見 docs/deploy.md「每年更新國定假日資料」：把行政院人事行政總處 %d 年辦公日曆表的放假日加進 backend/internal/domain/holidays_tw.go，並更新 workdays_test.go 的補假對照。",
+			HolidayDataThroughYear(), now.Format(time.DateOnly), now.Year()+1, now.Year()+1)
+	}
+}

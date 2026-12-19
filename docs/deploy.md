@@ -173,6 +173,20 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
    最後一行會立刻試跑一次；到 Cloud Scheduler 頁面看到「成功」就完成了。之後改了 `JOB_TOKEN`，要用 `gcloud scheduler jobs update http line-daily-digest --location=us-central1 --update-headers="X-Job-Token=新的值"` 同步更新。
 
+## 每年更新國定假日資料
+
+國定假日是寫死在 `backend/internal/domain/holidays_tw.go` 的靜態資料（目前到 2027 年）；前端沒有自己的副本，可施工日一律由後端算好隨 API 回傳。資料沒涵蓋到明年時，`domain` 的 `TestHolidayDataCoversNextCalendarYear` 會失敗（以台北時間的今天為準，每年 1 月 1 日起要求下一年已補齊），訊息會指到這一節。資料用完的年份，案件日期若超過資料年，國定假日視為未知（不排除），案件表單的「國定假日不施工」下方會提示「國定假日資料只到 YYYY 年」。
+
+每年 6 月前後行政院人事行政總處公布下一年度的辦公日曆表（含補假、調整放假），照下列步驟更新：
+
+1. 到人事行政總處「政府行政機關辦公日曆表」取得下一年度全部放假日（國定假日、補假、春節連假；週六週日本身不用列，案件的「不施工星期」另外處理）。
+2. 在 `holidays_tw.go` 的 `taiwanHolidays` 末尾照日期排序補上 `{"YYYY-MM-DD", "名稱"}`，補假名稱用「○○補假」。
+3. 在 `domain/workdays_test.go` 的 `TestTaiwanHolidaysIncludeMakeUpDaysOff` 補幾筆下一年的補假對照，跟官方日曆核對。
+4. 本機執行 `cd backend && go test ./internal/domain/`，通過後照一般流程開 PR 進 `develop`。
+5. 把本節的「目前到 YYYY 年」改成新年份。
+
+已存案件的可施工日是即時依這份資料計算，更新後不用搬資料；已排好的完工日不會自動改，需要的話請設計師在案件頁重新調整。
+
 ## 查錯誤日誌
 
 後端日誌是 Cloud Logging 能直接解析的 JSON（`severity`、`message`、`httpRequest`）。只記錄 5xx 錯誤（含錯誤原因與 panic 堆疊）、超過 2 秒的慢請求，以及單一請求跑超過 100 次 SQL 查詢的請求（`message="many queries"`，附查詢次數與路由樣式如 `GET /api/cases/{id}/export`，用來及早發現 N+1；完整備份 `GET /api/export` 與每日自動備份每張資料表固定讀一次，門檻是 300 次），正常請求不記錄；網址中的分享連結 token、行事曆私密網址會換成 `***`，查詢字串與請求內容一律不記錄。手機或瀏覽器上的畫面錯誤會送到 `POST /api/client-errors`，記成 `message="client error"`（每個 IP 每分鐘最多 5 筆、每頁最多 5 筆）。
