@@ -18,6 +18,42 @@ function jsonResponse(body: unknown, status = 200) {
 describe('ScheduleTab', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('warns about expired accident insurance and copies the crew roster for the building office', async () => {
+    const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
+    const expired = { ...base, id: 4, trade: '水電', crewName: '阿明', crewPhone: '0912-345-678', startsOn: '2099-12-14', endsOn: '2099-12-16', insurance: { contactId: 3, expiresOn: '2099-12-15', note: '富邦產險', phone: '' } }
+    const unknown = { ...base, id: 5, trade: '木作', crewName: '阿華', startsOn: '2099-12-18', endsOn: '2099-12-18' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/schedule') ? [expired, unknown] : []))),
+    )
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={{ ...caseData, address: '台北市信義路 99 號' }} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: '意外險 12/15（二）到期，排程到 12/16（三） ›' })).toHaveAttribute('href', '/crews/3')
+    expect(screen.getByText('還沒記意外險到期日')).toBeInTheDocument()
+    expect(screen.getByText('1 位師傅的意外險在排程期間過期，請師傅續保後更新到期日。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '複製施工人員名冊' }))
+    await screen.findByRole('button', { name: '已複製名冊' })
+    expect(writeText).toHaveBeenCalledWith(
+      [
+        '施工人員名冊',
+        '案場：台北市信義路 99 號',
+        '1. 阿明（水電）',
+        '   電話：0912-345-678',
+        '   施工日期：12/14（一）～12/16（三）',
+        '   意外險到期：2099/12/15（富邦產險）',
+        '2. 阿華（木作）',
+        '   電話：未提供',
+        '   施工日期：12/18（五）',
+        '   意外險到期：未提供',
+      ].join('\n'),
+    )
+  })
+
   it('fills trade and phone when a known crew is picked', async () => {
     const posted: unknown[] = []
     vi.stubGlobal(

@@ -101,6 +101,7 @@ func seedEveryBackupTable(tc *testClient) {
 	var scheduleLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/schedule-link", contact.ID), nil, http.StatusOK, &scheduleLink)
 	tc.anonymous().do(http.MethodGet, "/api/share/"+scheduleLink.Token, nil, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+scheduleLink.Token+"/insurance", store.CrewInsuranceInput{ExpiresOn: "2027-06-30", Note: "國泰產險"}, http.StatusOK, nil)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+statementLink.Token+"/statement-reply", store.CrewStatementReplyInput{Status: store.CrewStatementQuestion, Note: "尾款金額不對", Name: "阿明"}, http.StatusCreated, nil)
 	tc.calendarFeedToken(http.MethodPost)
 	intake := tc.newIntake("王小姐", "朋友介紹")
@@ -317,6 +318,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["document_approvals"], "confirmed_at") || !anyRowHas(t, tables["document_approvals"], "last_reminded_at") {
 		t.Fatal("seed data must include a client-confirmed drawing that was reminded first")
+	}
+	if !anyRowContains(t, tables["crew_contacts"], "insurance_note", "國泰產險") || !anyRowContains(t, tables["crew_contacts"], "insurance_updated_by", store.CrewInsuranceByCrew) {
+		t.Fatal("seed data must include crew insurance the crew filled in")
 	}
 	for _, excluded := range store.BackupExcludedTables() {
 		if _, ok := tables[excluded]; ok {

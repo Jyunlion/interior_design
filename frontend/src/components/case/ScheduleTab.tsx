@@ -35,6 +35,8 @@ import ShareActions from '../ShareActions.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
+import CrewRosterCopy from './CrewRosterCopy.tsx'
+import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
 
 async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
   const box: { value?: T } = {}
@@ -162,6 +164,7 @@ function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
           ))}
         </ul>
       )}
+      {assignments && <CrewRosterCopy caseData={caseData} assignments={assignments} today={today} />}
       {assignments?.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
       {assignments && assignments.length > 0 && (
         <ul className="group">
@@ -596,6 +599,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
         </span>
         <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
       </div>
+      <InsuranceWarningLine assignment={assignment} />
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
       <AgreedPay
         assignment={assignment}
@@ -675,6 +679,19 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
         />
       )}
     </li>
+  )
+}
+
+function InsuranceWarningLine({ assignment }: { assignment: CaseCrewAssignment }) {
+  const warning = assignmentInsuranceWarning(assignment, todayInTaipei())
+  if (!warning) {
+    return null
+  }
+  const className = warning.level === 'danger' ? 'text-danger' : 'muted'
+  return (
+    <p className={`crew-insurance-warning ${className}`}>
+      {warning.contactId ? <Link to={`/crews/${warning.contactId}`}>{warning.text} ›</Link> : warning.text}
+    </p>
   )
 }
 

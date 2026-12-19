@@ -4270,6 +4270,14 @@ button.before-after-pick__slot {
   justify-content: center;
 }
 
+.crew-roster__text {
+  white-space: pre-wrap;
+}
+
+.crew-insurance-warning a {
+  color: inherit;
+}
+
 .budget-gap {
   display: flex;
   flex-direction: column;

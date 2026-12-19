@@ -8,6 +8,7 @@ import CrewClaimsBatchRecord from '../components/CrewClaimsBatchRecord.tsx'
 import CopyLineId from '../components/CopyLineId.tsx'
 import CrewAliasSuggestions from '../components/CrewAliasSuggestions.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
+import CrewInsuranceCard from '../components/CrewInsuranceCard.tsx'
 import CrewScheduleLink from '../components/CrewScheduleLink.tsx'
 import CrewStatementLink from '../components/CrewStatementLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -136,6 +137,7 @@ function CrewContactPage() {
           )}
         </section>
       )}
+      {contact && !editing && <CrewInsuranceCard contact={contact} onSaved={load} />}
       {detail && (
         <section className="stack" aria-label="合作過的案件">
           <h2 className="section-title">

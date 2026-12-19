@@ -65,6 +65,7 @@ const focusEmpty: Record<TodayFocus, string> = {
   crewClaims: '目前沒有待核對的師傅請款。',
   clientReplies: '目前沒有待看的業主回覆。',
   clientItems: '目前沒有快到期的業主自備品。',
+  crewInsurance: '目前沒有意外險快到期的排程師傅。',
 }
 
 function CaseListPage() {

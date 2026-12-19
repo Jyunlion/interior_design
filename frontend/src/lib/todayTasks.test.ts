@@ -79,6 +79,14 @@ describe('todayTasks', () => {
     expect(todayTasks(twoCases, [])[0]).toEqual({ key: 'unpaidLabor', label: '點工還沒記工資 2 位', detail: '林宅、陳宅・共 NT$ 9,500', focus: 'unpaidLabor' })
   })
 
+  it('lists crews whose accident insurance runs out within 14 days, after crew claims', () => {
+    const one = [makeCase(7, '林宅', { crewInsuranceDue: 1, pendingCrewClaims: 1 })]
+    expect(todayTasks(one, []).map((task) => task.key)).toEqual(['crewClaims', 'crewInsurance'])
+    expect(todayTasks(one, [])[1]).toEqual({ key: 'crewInsurance', label: '師傅意外險快到期 1 位', detail: '林宅', to: '/cases/7?tab=schedule' })
+    const two = [makeCase(7, '林宅', { crewInsuranceDue: 1 }), makeCase(8, '陳宅', { crewInsuranceDue: 2 })]
+    expect(todayTasks(two, [])).toEqual([{ key: 'crewInsurance', label: '師傅意外險快到期 3 位', detail: '林宅、陳宅', focus: 'crewInsurance' }])
+  })
+
   it('asks for feedback a week after acceptance and points to invoices ready to issue', () => {
     const cases = [makeCase(7, '林宅', { feedbackDue: 1, invoiceReady: 2 }), makeCase(8, '陳宅', { invoiceReady: 1 })]
     expect(todayTasks(cases, [])).toEqual([
