@@ -44,7 +44,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'main', testIgnore: /studio-global.*\.spec\.ts$/ },
-    { name: 'studio-global', testMatch: /studio-global.*\.spec\.ts$/, fullyParallel: false, dependencies: ['main'] },
+    { name: 'studio-global', testMatch: /studio-global.*\.spec\.ts$/, fullyParallel: false, workers: 1, dependencies: ['main'] },
   ],
   webServer: {
     command: `npm run build && go -C ${backendDir} build -o ${serverBinary} ./cmd/server && ${serverBinary}`,
