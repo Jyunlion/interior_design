@@ -103,6 +103,8 @@ import { taskSnoozeClearInput, taskSnoozeInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
 import { crewHandoffHiddenInput } from './inputs.ts'
 import type { CrewHandoffHiddenInput } from './types.ts'
+import { crewDoneConfirmInput, crewReworkDoneInput, crewReworkInput } from './inputs.ts'
+import type { CrewDoneConfirmInput, CrewReworkDoneInput, CrewReworkInput } from './types.ts'
 import { crewAgreedPayInput } from './inputs.ts'
 import { punchDispatchInput, punchFixInput } from './inputs.ts'
 import { crewRequestHandleInput, crewRequestInput } from './inputs.ts'
@@ -545,6 +547,9 @@ export const api = {
     request<CrewAssignment>('POST', `/schedule/${id}/unfinished/resolve`, crewUnfinishedResolveInput(input)),
   setCrewHandoffHidden: (id: number, input: CrewHandoffHiddenInput) =>
     request<CrewAssignment>('PUT', `/schedule/${id}/handoff-hidden`, crewHandoffHiddenInput(input)),
+  setCrewDoneConfirmed: (id: number, input: CrewDoneConfirmInput) =>
+    request<CrewAssignment>('PUT', `/schedule/${id}/done-confirmed`, crewDoneConfirmInput(input)),
+  requestCrewRework: (id: number, input: CrewReworkInput) => request<CrewAssignment>('POST', `/schedule/${id}/rework`, crewReworkInput(input)),
   listDueTodos: () => request<Todo[]>('GET', '/todos/due'),
   listTodos: (caseId: number) => request<Todo[]>('GET', `/cases/${caseId}/todos`),
   createTodo: (caseId: number, input: TodoInput) => request<Todo>('POST', `/cases/${caseId}/todos`, todoInput(input)),
@@ -659,6 +664,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/done`, crewDoneInput(input)),
   reportCrewLeftoverDone: (token: string, input: CrewLeftoverInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/leftover-done`, crewLeftoverInput(input)),
+  reportCrewReworkDone: (token: string, input: CrewReworkDoneInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/rework-done`, crewReworkDoneInput(input)),
   acknowledgeCrewPay: (token: string, input: CrewPayAckInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/pay-ack`, crewPayAckInput(input)),
   reportCrewLaborDay: (token: string, input: CrewLaborReportInput) =>

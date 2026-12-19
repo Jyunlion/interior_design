@@ -23,6 +23,8 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"POST /api/schedule/{id}/reschedule/dismiss":  a.resolveCrewReschedule(false),
 		"POST /api/schedule/{id}/unfinished/resolve":  a.resolveCrewUnfinished,
 		"PUT /api/schedule/{id}/handoff-hidden":       a.setCrewHandoffHidden,
+		"PUT /api/schedule/{id}/done-confirmed":       a.setCrewDoneConfirmed,
+		"POST /api/schedule/{id}/rework":              a.requestCrewRework,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

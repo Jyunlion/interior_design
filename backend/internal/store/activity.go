@@ -34,6 +34,7 @@ const (
 	ActivityCrewLaborDay        ActivityKind = "crew_labor_day"
 	ActivityHandoverSigned      ActivityKind = "handover_signed"
 	ActivityCrewInsurance       ActivityKind = "crew_insurance"
+	ActivityCrewReworkDone      ActivityKind = "crew_rework_done"
 )
 
 type Activity struct {
@@ -106,6 +107,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          r.reported_by, r.reported_at, r.note, a.id
 		   FROM crew_leftover_reports r JOIN crew_assignments a ON a.id = r.crew_assignment_id JOIN cases c ON c.id = a.case_id
 		   WHERE r.reported_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '補做完成', a.rework_done_by, a.rework_done_at, a.rework_done_note, a.id
+		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
+		   WHERE a.rework_done_at > ? AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ' || to_char(CAST(a.reschedule_starts_on AS DATE), 'FMMM/FMDD') ||
 		          CASE WHEN a.reschedule_ends_on = a.reschedule_starts_on THEN '' ELSE '～' || to_char(CAST(a.reschedule_ends_on AS DATE), 'FMMM/FMDD') END,
@@ -196,6 +201,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,
 		ActivityCrewLeftoverDone, since,
+		ActivityCrewReworkDone, since,
 		ActivityCrewReschedule, since,
 		ActivityClientRequest, since,
 		ActivityTransferReported, since,

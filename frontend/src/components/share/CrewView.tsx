@@ -9,6 +9,8 @@ import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DayRangeText from './DayRangeText.tsx'
 import CrewDone from './CrewDone.tsx'
+import CrewRework, { DoneReviewNotice } from './CrewRework.tsx'
+import { crewReviewState } from '../../lib/crewDoneReview.ts'
 import CrewNeighbors from './CrewNeighbors.tsx'
 import CrewHandoffs from './CrewHandoffs.tsx'
 import CrewLabor from './CrewLabor.tsx'
@@ -27,6 +29,8 @@ import type { UpdateProps } from './updateProps.ts'
 
 type CrewStage = 'pending' | 'confirmed' | 'done'
 
+type CrewBadge = CrewStage | 'rework' | 'accepted'
+
 function crewStage(crew: ShareCrew): CrewStage {
   if (crew.doneAt) {
     return 'done'
@@ -34,14 +38,24 @@ function crewStage(crew: ShareCrew): CrewStage {
   return crew.confirmedAt ? 'confirmed' : 'pending'
 }
 
-const stageLabels: Record<CrewStage, { text: string; badge: string }> = {
+const stageLabels: Record<CrewBadge, { text: string; badge: string }> = {
   pending: { text: '請確認能否進場', badge: 'warning' },
   confirmed: { text: '已確認進場', badge: 'confirmed' },
   done: { text: '已回報完工', badge: 'confirmed' },
+  rework: { text: '請補做', badge: 'warning' },
+  accepted: { text: '已確認完工', badge: 'confirmed' },
+}
+
+function crewBadge(crew: ShareCrew): CrewBadge {
+  const review = crewReviewState(crew)
+  if (review === 'rework') {
+    return 'rework'
+  }
+  return review === 'confirmed' ? 'accepted' : crewStage(crew)
 }
 
 function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew; address: string }) {
-  const stage = stageLabels[crewStage(crew)]
+  const stage = stageLabels[crewBadge(crew)]
   return (
     <section className="crew-hero" aria-label="進場資訊">
       <p className="crew-hero__trade">
@@ -96,6 +110,7 @@ function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOffe
     return (
       <>
         {claimOffered && <ClaimOffer token={token} crew={crew} onUpdated={onUpdated} onDismiss={onOfferDismiss} />}
+        <DoneReviewNotice crew={crew} />
         <CrewDone token={token} crew={crew} onUpdated={onUpdated} />
       </>
     )
@@ -161,6 +176,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   return (
     <section className="stack crew-share">
       <CrewSummary token={token} crew={crew} address={address} />
+      <CrewRework token={token} crew={crew} onUpdated={onUpdated} />
       <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />
       <CrewSignerBar />
       <EntryConfirm token={token} crew={crew} onUpdated={onUpdated} />

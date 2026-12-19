@@ -908,6 +908,48 @@ describe('SharePage', () => {
     expect(posted).toEqual([{ url: '/api/share/abc/leftover-done', body: { name: '阿明', note: '都補好了', photoIds: [], itemKeys: ['quote:3:1', 'change_order:9:0'] } }])
   })
 
+  it('shows the designer rework request and reports the rework done', async () => {
+    const rework = { requestedAt: '2026-12-17T02:00:00Z', note: '浴室門檻矽利康沒收邊', photoIds: [21], doneAt: null, doneBy: '', doneNote: '' }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明', doneAt: '2026-12-16T09:00:00Z', doneBy: '阿明', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [] }, doneConfirmedAt: null, rework }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+    const reported: ShareView = { ...view, crew: { ...crew, rework: { ...rework, doneAt: '2026-12-18T02:00:00Z', doneBy: '阿明', doneNote: '已重新收邊' } } }
+    const posted: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push({ url: String(input), body: JSON.parse(String(init.body)) })
+          return Promise.resolve(jsonResponse(reported))
+        }
+        return Promise.resolve(jsonResponse(view))
+      }),
+    )
+    renderShare()
+
+    const box = await screen.findByRole('region', { name: '設計師請您補做' })
+    expect(within(box).getByText('浴室門檻矽利康沒收邊')).toBeInTheDocument()
+    expect(within(box).getByRole('img', { name: '要補做的地方' })).toBeInTheDocument()
+    expect(screen.getByText('請補做', { selector: '.badge' })).toBeInTheDocument()
+    fireEvent.click(within(box).getByRole('button', { name: '補好了，回報補做完成' }))
+    const form = screen.getByRole('form', { name: '補做完成回報' })
+    fireEvent.change(within(form).getByLabelText('說明（選填）'), { target: { value: ' 已重新收邊 ' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送出補做完成' }))
+
+    expect(await screen.findByText(/^阿明 已於 .* 回報補做完成，等設計師確認$/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '設計師請您補做' })).toBeNull()
+    expect(posted).toEqual([{ url: '/api/share/abc/rework-done', body: { name: '阿明', note: '已重新收邊', photoIds: [] } }])
+  })
+
+  it('tells the crew the designer confirmed the work', async () => {
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明', doneAt: '2026-12-16T09:00:00Z', doneBy: '阿明', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [] }, doneConfirmedAt: '2026-12-17T02:00:00Z', rework: null }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText(/^設計師已確認完工（.*），辛苦了！$/)).toBeInTheDocument()
+    expect(screen.getByText('已確認完工', { selector: '.badge' })).toBeInTheDocument()
+  })
+
   it('opens the latest version of a shared drawing', async () => {
     const view: ShareView = { kind: 'document', case: sentView.case, document: { id: 7, caseId: 1, groupId: 5, title: '水電配置圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 204800, note: '廚房插座移到右側', clientVisible: true, createdAt: '2026-12-09T02:00:00Z', latest: true } }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
