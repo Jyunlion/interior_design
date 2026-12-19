@@ -219,6 +219,7 @@ func seedEveryBackupTable(tc *testClient) {
 	signature, _ := signaturePNG(tc.t)
 	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "業主", "signature": signature}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/feedback-reminded", caseID), nil, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/warranty-checkin-sent", tc.caseWarrantyEndingOn("保固將到期", "2025-12-15", 12)), nil, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/feedback", store.ClientFeedbackInput{Rating: 5, Comment: "很滿意", DisplayName: "王小姐", ConsentPhotos: true}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/repairs", map[string]any{"location": "主臥浴室", "description": "天花板漏水", "name": "王先生"}, http.StatusCreated, nil)
 	keyPhoto := tc.uploadPhoto(caseID)
@@ -313,6 +314,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowIsTrue(t, tables["client_feedback"], "consent_photos") || !anyRowHas(t, tables["cases"], "feedback_reminded_at") {
 		t.Fatal("seed data must include client feedback with photo consent and a feedback reminder")
+	}
+	if !anyRowHas(t, tables["cases"], "warranty_checkin_sent_at") {
+		t.Fatal("seed data must include a warranty check-in marked sent")
 	}
 	if !anyRowHas(t, tables["photos"], "client_todo_id") {
 		t.Fatal("seed data must include a photo the client attached to a finished todo")

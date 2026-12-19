@@ -86,6 +86,11 @@ function WarrantyCard({ warranty, trades, studio, canRepair, onReport }: Warrant
             <span className="muted">，各工種保固期如下</span>
           </p>
           <WarrantyLines lines={lines} />
+          <p>
+            <span className="muted">保固到期日：</span>
+            {slashDate(overall.endsOn)}
+            <span className="muted">（最長的一項）</span>
+          </p>
         </>
       ) : (
         <>
@@ -96,7 +101,7 @@ function WarrantyCard({ warranty, trades, studio, canRepair, onReport }: Warrant
               <dd>{slashDate(warranty.startsOn)}</dd>
             </div>
             <div>
-              <dt>到期日</dt>
+              <dt>保固到期日</dt>
               <dd>{slashDate(warranty.endsOn)}</dd>
             </div>
             <div>
@@ -111,6 +116,9 @@ function WarrantyCard({ warranty, trades, studio, canRepair, onReport }: Warrant
           <span className="muted">本案施作工種：</span>
           {covered.join('、')}
         </p>
+      )}
+      {overall.status === 'expiring' && canRepair && (
+        <p className="notice notice--warning">保固剩 {overall.daysLeft} 天到期，請趁這段時間檢查家裡，有任何狀況在到期前拍照報修。</p>
       )}
       <p className="hint">保固範圍與條件以合約為準。</p>
       {canRepair && (

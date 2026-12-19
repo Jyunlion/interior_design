@@ -58,6 +58,7 @@ function matchesFocus(c: Case, focus: TodayFocus | null): boolean {
 }
 
 const focusEmpty: Record<TodayFocus, string> = {
+  warrantyCheckin: '目前沒有保固快到期、還沒邀業主檢查的案件。',
   remind: '目前沒有該提醒業主的案件。',
   drawings: '目前沒有等業主確認超過 3 天的圖面。',
   unpaidLabor: '目前沒有還沒記工資的點工。',
