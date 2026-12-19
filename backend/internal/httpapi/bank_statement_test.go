@@ -142,3 +142,37 @@ func TestBankStatementQueryCountDoesNotGrowWithLinesOrReceivables(t *testing.T) 
 		t.Fatalf("POST /api/bank-statements/match ran %d queries with one receivable and %d with many (budget 5)", few, many)
 	}
 }
+
+func TestBankStatementSuggestsPartialPaymentWithoutRecordingIt(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
+	_, ms := tc.requestedMilestoneFor("陳先生", 100000, 20000)
+
+	line := tc.matchBankStatement("2026/12/10 跨行轉入 40,000 1,000,000").Lines[0]
+	if line.Confidence != domain.DepositPartial || line.Suggestion == nil || line.Suggestion.Kind != store.BankMatchMilestone ||
+		line.Suggestion.ID != ms[0].ID || line.Suggestion.Amount != 100000 {
+		t.Fatalf("partial line = %+v suggestion %+v", line, line.Suggestion)
+	}
+	if got := tc.milestones(ms[0].CaseID); got[0].PaidAmount != 0 {
+		t.Fatalf("suggesting recorded a payment: %+v", got[0])
+	}
+
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", ms[0].ID),
+		store.PaymentInput{PaidAmount: line.Amount, PaidOn: line.Date, Method: store.PaymentMethodTransfer}, http.StatusOK, nil)
+	if got := tc.milestones(ms[0].CaseID); got[0].PaidAmount != 40000 || got[0].Status == domain.PaymentPaid {
+		t.Fatalf("partial payment = %+v", got[0])
+	}
+
+	again := tc.matchBankStatement("2026/12/10 跨行轉入 40,000 1,000,000\n2026/12/11 轉入 70,000 1,070,000\n2026/12/12 轉入 30,000 1,100,000")
+	if again.Lines[0].Confidence != domain.DepositRecorded {
+		t.Fatalf("recorded partial = %+v", again.Lines[0])
+	}
+	if above := again.Lines[1]; above.Confidence != domain.DepositNoMatch || above.Suggestion != nil {
+		t.Fatalf("deposit above remaining = %+v", above)
+	}
+	if next := again.Lines[2]; next.Confidence != domain.DepositPartial || next.Suggestion == nil || next.Suggestion.Amount != 60000 {
+		t.Fatalf("second partial = %+v suggestion %+v", next, next.Suggestion)
+	}
+}

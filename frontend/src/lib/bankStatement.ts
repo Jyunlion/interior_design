@@ -1,8 +1,10 @@
+import { formatMoney } from './format.ts'
 import type { BankMatchCandidate, BankMatchLine, DepositConfidence, PaymentInput } from '../api/types.ts'
 
 export const confidenceLabels: Record<DepositConfidence, string> = {
   amount_tail: '金額＋末五碼',
   amount: '只有金額',
+  partial: '部分收款',
   none: '找不到',
   recorded: '已記錄',
 }
@@ -45,4 +47,8 @@ export function depositPayment(line: BankMatchLine, candidate: BankMatchCandidat
 
 export function lineChoices(line: BankMatchLine): BankMatchCandidate[] {
   return line.suggestion ? [line.suggestion, ...line.alternatives] : line.alternatives
+}
+
+export function partialNote(line: BankMatchLine, candidate: BankMatchCandidate): string {
+  return `記 ${formatMoney(line.amount)}，尚欠 ${formatMoney(candidate.amount - line.amount)}`
 }

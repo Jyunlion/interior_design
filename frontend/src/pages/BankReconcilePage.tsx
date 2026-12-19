@@ -4,7 +4,7 @@ import type { BankMatchCandidate, BankMatchLine, BankStatementMatch } from '../a
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositPayment, lineChoices } from '../lib/bankStatement.ts'
+import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositPayment, lineChoices, partialNote } from '../lib/bankStatement.ts'
 import { formatDate, formatMoney } from '../lib/format.ts'
 
 async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate): Promise<void> {
@@ -23,6 +23,7 @@ async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate)
 const badgeClass: Record<BankMatchLine['confidence'], string> = {
   amount_tail: 'badge badge--paid',
   amount: 'badge badge--warning',
+  partial: 'badge badge--warning',
   none: 'badge',
   recorded: 'badge badge--handled',
 }
@@ -83,7 +84,7 @@ function DepositLine({ line, confirmed, onConfirm }: LineProps) {
           </p>
           {choices.length > 1 && (
             <label className="field">
-              <span>金額相同的其他待收款</span>
+              <span>{line.confidence === 'partial' ? '其他可能的待收款' : '金額相同的其他待收款'}</span>
               <select className="input" value={candidateKey(chosen)} onChange={(e) => setChosenKey(e.target.value)}>
                 {choices.map((c) => (
                   <option key={candidateKey(c)} value={candidateKey(c)}>
@@ -93,8 +94,9 @@ function DepositLine({ line, confirmed, onConfirm }: LineProps) {
               </select>
             </label>
           )}
+          {line.confidence === 'partial' && <p className="bank-line__partial">{partialNote(line, chosen)}</p>}
           <button type="button" className="button" disabled={busy} onClick={confirm}>
-            {busy ? '記錄中…' : `確認收款 ${formatMoney(line.amount)}`}
+            {busy ? '記錄中…' : `${line.confidence === 'partial' ? '確認部分收款' : '確認收款'} ${formatMoney(line.amount)}`}
           </button>
           <ErrorText message={error} />
         </>
@@ -109,7 +111,7 @@ function Summary({ match }: { match: BankStatementMatch }) {
   const count = (confidence: BankMatchLine['confidence']) => match.lines.filter((l) => l.confidence === confidence).length
   return (
     <p className="muted" role="status">
-      找到 {match.lines.length} 筆存入：金額＋末五碼 {count('amount_tail')}、只有金額 {count('amount')}、找不到 {count('none')}、已記錄 {count('recorded')}
+      找到 {match.lines.length} 筆存入：金額＋末五碼 {count('amount_tail')}、只有金額 {count('amount')}、部分收款 {count('partial')}、找不到 {count('none')}、已記錄 {count('recorded')}
       {match.ignoredLines > 0 && `；略過 ${match.ignoredLines} 行支出或看不懂的列`}
     </p>
   )

@@ -632,7 +632,7 @@ describe('SharePage', () => {
     expect(screen.getByRole('img', { name: '拆除 12/1（二）～12/2（三）' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '已確認的選材' })).toBeInTheDocument()
     expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '工期調整' })).toBeInTheDocument()
+    expect(screen.getByText('預計完工 2027/2/15（改過 1 次）')).toBeInTheDocument()
     expect(screen.getByText('2027/1/31 → 2027/2/15')).toBeInTheDocument()
     expect(screen.getByText('業主追加衛浴變更')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '設計費' })).toBeInTheDocument()

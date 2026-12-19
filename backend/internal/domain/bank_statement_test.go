@@ -170,3 +170,70 @@ func TestMatchDepositsTreatsRecordedPaymentAsUsedOnce(t *testing.T) {
 		t.Fatalf("matches = %+v", got)
 	}
 }
+
+func TestMatchDepositsSuggestsPartialPayments(t *testing.T) {
+	none := DepositMatch{Confidence: DepositNoMatch, Candidate: -1, Alternatives: []int{}}
+	tests := []struct {
+		name       string
+		deposits   []BankDeposit
+		candidates []DepositCandidate
+		want       []DepositMatch
+	}{
+		{
+			name:       "tail known to the case",
+			deposits:   []BankDeposit{{Amount: 40000, Tail: "12345"}},
+			candidates: []DepositCandidate{{Amount: 100000, Tails: []string{"11111"}, AllowPartial: true}, {Amount: 80000, Tails: []string{"12345"}, AllowPartial: true}},
+			want:       []DepositMatch{{Confidence: DepositPartial, Candidate: 1, Alternatives: []int{0}}},
+		},
+		{
+			name:       "single plausible candidate without tail",
+			deposits:   []BankDeposit{{Amount: 40000}},
+			candidates: []DepositCandidate{{Amount: 100000, AllowPartial: true}, {Amount: 30000, AllowPartial: true}},
+			want:       []DepositMatch{{Confidence: DepositPartial, Candidate: 0, Alternatives: []int{}}},
+		},
+		{
+			name:       "ambiguous candidates stay unmatched",
+			deposits:   []BankDeposit{{Amount: 40000}},
+			candidates: []DepositCandidate{{Amount: 100000, AllowPartial: true}, {Amount: 90000, AllowPartial: true}},
+			want:       []DepositMatch{none},
+		},
+		{
+			name:       "tail contradicting the case is not plausible",
+			deposits:   []BankDeposit{{Amount: 40000, Tail: "99999"}},
+			candidates: []DepositCandidate{{Amount: 100000, Tails: []string{"11111"}, AllowPartial: true}},
+			want:       []DepositMatch{none},
+		},
+		{
+			name:       "candidate without a known tail accepts a new tail",
+			deposits:   []BankDeposit{{Amount: 40000, Tail: "99999"}},
+			candidates: []DepositCandidate{{Amount: 100000, AllowPartial: true}},
+			want:       []DepositMatch{{Confidence: DepositPartial, Candidate: 0, Alternatives: []int{}}},
+		},
+		{
+			name:       "deposit above the outstanding amount stays unmatched",
+			deposits:   []BankDeposit{{Amount: 120000, Tail: "12345"}},
+			candidates: []DepositCandidate{{Amount: 100000, Tails: []string{"12345"}, AllowPartial: true}},
+			want:       []DepositMatch{none},
+		},
+		{
+			name:       "candidates that do not allow partial are skipped",
+			deposits:   []BankDeposit{{Amount: 40000, Tail: "12345"}},
+			candidates: []DepositCandidate{{Amount: 100000, Tails: []string{"12345"}}},
+			want:       []DepositMatch{none},
+		},
+		{
+			name:       "full match wins and a candidate is used once",
+			deposits:   []BankDeposit{{Amount: 40000}, {Amount: 40000}, {Amount: 100000}},
+			candidates: []DepositCandidate{{Amount: 100000, AllowPartial: true}},
+			want:       []DepositMatch{none, none, {Confidence: DepositAmountOnly, Candidate: 0, Alternatives: []int{}}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := MatchDeposits(tt.deposits, tt.candidates, nil)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("matches = %+v\nwant %+v", got, tt.want)
+			}
+		})
+	}
+}
