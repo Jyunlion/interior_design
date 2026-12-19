@@ -1902,6 +1902,7 @@ export type ProgressStageItem = { trade: string; startsOn: string; endsOn: strin
 export type ProgressStage = {
   phase: 'not_started' | 'working' | 'finished' | 'accepted'
   startsOn?: string
+  firstEntryOn?: string
   current: ProgressStageItem[]
   next: ProgressStageItem[]
   percent: number

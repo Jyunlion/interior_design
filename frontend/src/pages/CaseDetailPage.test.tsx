@@ -211,6 +211,28 @@ describe('CaseDetailPage', () => {
     expect(await screen.findByLabelText('工程階段')).toHaveTextContent('目前：水電進行中・下一步：泥作 12/19・約 35%')
   })
 
+  it('replaces the planned start with the acceptance date once the client accepted', async () => {
+    const accepted = { ...caseData, startOn: '2026-12-15', finishOn: '2027-03-15', acceptedAt: '2027-03-09T17:00:00Z', stage: { phase: 'accepted', current: [], next: [], percent: 100 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? accepted : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('已於 2027/3/10 驗收')).toBeInTheDocument()
+    expect(screen.queryByText(/預計.*開工/)).toBeNull()
+    expect(screen.queryByLabelText('工程階段')).toBeNull()
+  })
+
   it('shows the signed handover with its date near the top of the case', async () => {
     vi.stubGlobal(
       'fetch',

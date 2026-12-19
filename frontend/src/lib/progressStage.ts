@@ -19,6 +19,11 @@ function currentLine(current: ProgressStageItem[]): string {
   return `目前：${current.map((item) => `${item.trade}（${dayRange(item)}）`).join('、')}進行中`
 }
 
+function notStartedLine({ startsOn, firstEntryOn }: ProgressStage): string {
+  const parts = [startsOn && `預計 ${monthDay(startsOn)} 開工`, firstEntryOn && firstEntryOn !== startsOn && `第一個工班 ${monthDay(firstEntryOn)} 進場`].filter(Boolean)
+  return parts.length > 0 ? `尚未開工，${parts.join('・')}` : '尚未開工'
+}
+
 export function stageHeadline(stage: ProgressStage): string {
   switch (stage.phase) {
     case 'accepted':
@@ -26,7 +31,7 @@ export function stageHeadline(stage: ProgressStage): string {
     case 'finished':
       return '已完工，等待驗收'
     case 'not_started':
-      return stage.startsOn ? `尚未開工，預計 ${monthDay(stage.startsOn)} 開工` : '尚未開工'
+      return notStartedLine(stage)
     default:
       return currentLine(stage.current)
   }

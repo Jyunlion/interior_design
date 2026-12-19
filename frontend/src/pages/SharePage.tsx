@@ -131,6 +131,7 @@ function SharePage() {
     )
   }
 
+  const period = planRange(view.case.startOn, view.case.finishOn, view.progress?.acceptedAt)
   return (
     <SignerNameContext.Provider value={memory}>
       <main className={`page share-page${view.kind === 'crew' || view.kind === 'punch' ? ' share-page--crew' : ''}`}>
@@ -142,9 +143,7 @@ function SharePage() {
           </p>
           <h1>{view.case.name}</h1>
           {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
-          {(view.kind === 'quote' || view.kind === 'progress') && planRange(view.case.startOn, view.case.finishOn) && (
-            <p className="muted">{planRange(view.case.startOn, view.case.finishOn)}</p>
-          )}
+          {(view.kind === 'quote' || view.kind === 'progress') && period && <p className="muted">{period}</p>}
         </header>
         <StopNoticeBanners notices={view.stopNotices} caseName={view.case.name} />
         {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} onUpdated={setView} />}
