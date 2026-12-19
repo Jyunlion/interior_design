@@ -59,9 +59,11 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 			return nil, err
 		}
 	}
-	if sources.SelectionsShare, err = a.store.SelectionsShare(ctx, caseID); err != nil {
+	selectionsShare, acceptanceShare, err := a.store.CaseClientShares(ctx, caseID)
+	if err != nil {
 		return nil, err
 	}
+	sources.SelectionsShare = selectionsShare
 	if sources.SelectionsShare.Token != "" && sources.Selections == nil {
 		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
 			return nil, err
@@ -71,9 +73,7 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources clientTodoS
 		return nil, err
 	}
 	if sources.Case.AcceptedAt == nil {
-		if sources.AcceptanceShare, err = a.store.AcceptanceShare(ctx, caseID); err != nil {
-			return nil, err
-		}
+		sources.AcceptanceShare = acceptanceShare
 	}
 	if sources.AcceptanceShare.Token != "" {
 		if sources.PunchItems, err = a.store.ListPunchItems(ctx, caseID); err != nil {

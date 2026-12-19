@@ -53,7 +53,7 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 	if err != nil {
 		return nil, err
 	}
-	ctx = store.WithLoadedCase(ctx, c)
+	ctx = store.WithCaseReads(store.WithLoadedCase(ctx, c), caseID)
 	todos, err := a.caseClientTodos(ctx, caseID)
 	if err != nil {
 		return nil, err
