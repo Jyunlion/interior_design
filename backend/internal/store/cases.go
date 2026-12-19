@@ -314,6 +314,40 @@ var caseSummaryColumns = `
 
 func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
+	result, err := s.scanCasesWithSummary(ctx, now, where, args...)
+	if err != nil {
+		return nil, err
+	}
+	if !anyActive(result) {
+		return s.withBillingReady(ctx, result)
+	}
+	if result, err = s.withRetentionDue(ctx, scope, result, now); err != nil {
+		return nil, err
+	}
+	if result, err = s.withOverduePayments(ctx, scope, result, now); err != nil {
+		return nil, err
+	}
+	return s.withBillingReady(ctx, result)
+}
+
+func (s *Store) ClientCaseSummary(ctx context.Context, caseID int64) (CaseSummary, error) {
+	now := s.Now()
+	cases, err := s.scanCasesWithSummary(ctx, now, `id = ?`, caseID)
+	if err != nil {
+		return CaseSummary{}, err
+	}
+	if len(cases) == 0 {
+		return CaseSummary{}, ErrNotFound
+	}
+	if anyActive(cases) {
+		if cases, err = s.withRetentionDue(ctx, oneCase(caseID), cases, now); err != nil {
+			return CaseSummary{}, err
+		}
+	}
+	return cases[0].Summary, nil
+}
+
+func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, where string, args ...any) ([]CaseWithSummary, error) {
 	today := now.In(domain.Taipei).Format(time.DateOnly)
 	overdueBefore := formatTime(domain.PaymentOverdueRequestedBefore(now))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
@@ -349,17 +383,7 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, wher
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate cases: %w", err)
 	}
-	_ = rows.Close()
-	if !anyActive(result) {
-		return s.withBillingReady(ctx, result)
-	}
-	if result, err = s.withRetentionDue(ctx, scope, result, now); err != nil {
-		return nil, err
-	}
-	if result, err = s.withOverduePayments(ctx, scope, result, now); err != nil {
-		return nil, err
-	}
-	return s.withBillingReady(ctx, result)
+	return result, nil
 }
 
 const overdueCrewReportDays = 14

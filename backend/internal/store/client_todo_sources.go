@@ -176,6 +176,14 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 		})
 }
 
+func (s *Store) CaseClientShares(ctx context.Context, caseID int64) (SelectionsShare, AcceptanceShare, error) {
+	sources := map[int64]*ClientTodoSources{caseID: {}}
+	if err := s.batchCaseShareTokens(ctx, []int64{caseID}, sources); err != nil {
+		return SelectionsShare{}, AcceptanceShare{}, err
+	}
+	return sources[caseID].SelectionsShare, sources[caseID].AcceptanceShare, nil
+}
+
 func (s *Store) batchSettlements(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	pending, err := s.PendingSettlements(ctx, ids)
 	if err != nil {

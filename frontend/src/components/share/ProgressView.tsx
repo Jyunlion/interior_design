@@ -21,7 +21,7 @@ import WarrantyCard from './WarrantyCard.tsx'
 import CareGuideSection from './CareGuideSection.tsx'
 import { ClientDocumentDetail, ClientDocumentList } from './ProgressDocuments.tsx'
 import { useOpenedDocument } from '../../lib/clientDocuments.ts'
-import { stopReasonLabel } from '../../lib/stopDays.ts'
+import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
 
 type ProgressViewProps = UpdateProps & {
   progress: NonNullable<ShareView['progress']>
@@ -136,12 +136,12 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
                   <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>
                 </>
               )}
-              <p className="pre-wrap">{log.summary}</p>
+              {!isAutoStopSummary(log) && <p className="pre-wrap">{log.summary}</p>}
               {log.photoIds.length > 0 && (
                 <div className="photo-grid">
                   {log.photoIds.map((id) => (
                     <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${formatPlanDay(log.logDate)} 施工照片`} loading="lazy" />
+                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
                     </a>
                   ))}
                 </div>

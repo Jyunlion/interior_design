@@ -226,4 +226,36 @@ describe('SiteLogFormPage phrases', () => {
     await screen.findByText('案件頁')
     expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather' }])
   })
+
+  it('warns without blocking when a crew reported workers on the stopped day', async () => {
+    const bodies: unknown[] = []
+    const schedule = [
+      { id: 3, caseId: 7, trade: '泥作', crewName: '', startsOn: '2026-12-01', endsOn: '2026-12-20', doneAt: null, photoIds: [], laborDays: [{ workOn: '2026-12-08', workers: 2, note: '', reportedBy: '阿明', reportedAt: '', correctedAt: null }] },
+    ]
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'PUT') {
+        bodies.push(JSON.parse(String(init.body)))
+        return Promise.resolve(jsonResponse(log))
+      }
+      if (url.endsWith('/schedule')) {
+        return Promise.resolve(jsonResponse(schedule))
+      }
+      return Promise.resolve(jsonResponse(url.endsWith('/site-logs') ? [log] : []))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderEditPage()
+    const date = await screen.findByDisplayValue('2026-12-08')
+    await screen.findByRole('button', { name: /泥作/ })
+    expect(screen.queryByText(/回報出工/)).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: '今天停工' }))
+    expect(screen.getByText('這天師傅回報出工：泥作 2 人，確定要記停工？（仍可儲存）')).toBeTruthy()
+    fireEvent.change(date, { target: { value: '2026-12-09' } })
+    expect(screen.queryByText(/回報出工/)).toBeNull()
+    fireEvent.change(date, { target: { value: '2026-12-08' } })
+    fireEvent.click(screen.getByRole('button', { name: '天候（下雨／颱風）' }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await screen.findByText('案件頁')
+    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather' }])
+  })
 })
