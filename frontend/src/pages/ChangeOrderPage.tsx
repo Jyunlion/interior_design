@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
+import { api, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -322,6 +322,9 @@ function ChangeOrderPage() {
             />
             <ItemsTable items={order.items} total={order.total} tax={order.tax} change />
             {billingText && <p className="notice">{billingText}</p>}
+            <a className="button button--secondary button--block" href={changeOrderXlsxUrl(order.id)} download>
+              下載 Excel
+            </a>
             <div className="photo-grid">
               {order.photoIds.map((id) => (
                 <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">

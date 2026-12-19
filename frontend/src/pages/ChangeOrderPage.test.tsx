@@ -312,6 +312,29 @@ describe('ChangeOrderPage new order draft', () => {
     await waitFor(() => expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('王太太您好，您提的「主臥」已整理成變更單 #1'))
   })
 
+  it('offers a sent change order as an Excel download', async () => {
+    const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/client-requests') || url.endsWith('/link-opens')) {
+          return respond([])
+        }
+        return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const link = await screen.findByRole('link', { name: '下載 Excel' })
+    expect(link.getAttribute('href')).toBe('/api/change-orders/9/change-order.xlsx')
+  })
+
   it('keeps the LINE share in the bottom bar and asks before withdrawing a sent change order', async () => {
     const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token', billing: { merged: false, periods: [{ number: 2, name: '木作進場' }] } }
     const posts: string[] = []

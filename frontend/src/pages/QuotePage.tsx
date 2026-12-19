@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { api, errorMessage, signatureUrl } from '../api/client.ts'
+import { api, errorMessage, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, CatalogItem, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -442,6 +442,10 @@ function QuotePage() {
           onPreset={(preset) => void applyPreset(quote.caseId, preset)}
         />
       )}
+      <a className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download>
+        下載 Excel
+      </a>
+      {quote.status === 'draft' && dirty && <p className="hint">Excel 只會有已儲存的內容，先按儲存再下載。</p>}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
       {quote.status === 'draft' && unitGuard.catalog && (
         <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />

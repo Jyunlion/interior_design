@@ -630,6 +630,14 @@ export function caseExportUrl(caseId: number): string {
   return `/api/cases/${caseId}/export`
 }
 
+export function quoteXlsxUrl(quoteId: number): string {
+  return `/api/quotes/${quoteId}/quote.xlsx`
+}
+
+export function changeOrderXlsxUrl(orderId: number): string {
+  return `/api/change-orders/${orderId}/change-order.xlsx`
+}
+
 export function casePhotosUrl(caseId: number): string {
   return `/api/cases/${caseId}/photos.zip`
 }

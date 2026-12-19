@@ -17,6 +17,7 @@ linters:
             - "**/internal/ical/*.go"
             - "**/internal/applog/*.go"
             - "**/internal/linechat/*.go"
+            - "**/internal/quotexlsx/*.go"
           deny:
             - pkg: github.com/Jyunlion/interior_design/backend/internal
               desc: leaf packages depend only on the standard library and external APIs (docs/architecture.md)
