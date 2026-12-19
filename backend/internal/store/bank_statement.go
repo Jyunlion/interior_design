@@ -71,7 +71,7 @@ func (s *Store) MatchBankStatement(ctx context.Context, input BankStatementInput
 	}
 	pool := make([]domain.DepositCandidate, len(candidates))
 	for i, c := range candidates {
-		pool[i] = domain.DepositCandidate{Amount: c.Amount, Tails: c.tails}
+		pool[i] = domain.DepositCandidate{Amount: c.Amount, Tails: c.tails, AllowPartial: c.Kind == BankMatchMilestone}
 	}
 	for i, match := range domain.MatchDeposits(statement.Deposits, pool, recorded) {
 		line := BankMatchLine{BankDeposit: statement.Deposits[i], Confidence: match.Confidence, Alternatives: []BankMatchCandidate{}}

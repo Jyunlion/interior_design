@@ -2173,7 +2173,7 @@ export type BankMatchCandidate = {
   reportedBy: string
 }
 
-export type DepositConfidence = 'recorded' | 'amount_tail' | 'amount' | 'none'
+export type DepositConfidence = 'recorded' | 'amount_tail' | 'amount' | 'partial' | 'none'
 
 export type BankMatchLine = {
   line: number

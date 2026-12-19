@@ -51,7 +51,7 @@ describe('BankReconcilePage', () => {
     fireEvent.change(screen.getByLabelText('貼上網銀入帳明細'), { target: { value: 'pasted text' } })
     fireEvent.click(start)
 
-    expect(await screen.findByText(/找到 3 筆存入：金額＋末五碼 1、只有金額 1、找不到 1、已記錄 0；略過 1 行/)).toBeInTheDocument()
+    expect(await screen.findByText(/找到 3 筆存入：金額＋末五碼 1、只有金額 1、部分收款 0、找不到 1、已記錄 0；略過 1 行/)).toBeInTheDocument()
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ text: 'pasted text' })
     const tailLine = screen.getByLabelText('2026/12/10 NT$ 30,000')
     expect(within(tailLine).getByText('金額＋末五碼')).toBeInTheDocument()
@@ -93,5 +93,34 @@ describe('BankReconcilePage', () => {
     fireEvent.click(screen.getByRole('button', { name: '開始對帳' }))
     expect(await screen.findByText(/沒有找到存入的金額/)).toBeInTheDocument()
     expect(screen.getByText(/貼上的明細只用來比對，不會存起來/)).toBeInTheDocument()
+  })
+
+  it('suggests a partial payment with the remaining balance and records it through the payment path', async () => {
+    const big: BankMatchCandidate = { ...older, amount: 100000 }
+    const other: BankMatchCandidate = { ...newer, amount: 80000 }
+    const partialMatch: BankStatementMatch = {
+      ignoredLines: 0,
+      lines: [{ line: 1, date: '2026-12-10', amount: 40000, tail: '12345', text: '2026/12/10 跨行轉入 40,000', confidence: 'partial', suggestion: big, alternatives: [other] }],
+    }
+    const fetchMock = vi.fn((url: string) => json(url === '/api/bank-statements/match' ? partialMatch : {}))
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText('貼上網銀入帳明細'), { target: { value: 'pasted text' } })
+    fireEvent.click(screen.getByRole('button', { name: '開始對帳' }))
+
+    const line = await screen.findByLabelText('2026/12/10 NT$ 40,000')
+    expect(within(line).getByText('部分收款')).toBeInTheDocument()
+    expect(within(line).getByText('記 NT$ 40,000，尚欠 NT$ 60,000')).toBeInTheDocument()
+    expect(screen.getByText(/部分收款 1、找不到 0/)).toBeInTheDocument()
+    fireEvent.change(within(line).getByLabelText('其他可能的待收款'), { target: { value: 'milestone-12' } })
+    expect(within(line).getByText('記 NT$ 40,000，尚欠 NT$ 40,000')).toBeInTheDocument()
+    fireEvent.change(within(line).getByLabelText('其他可能的待收款'), { target: { value: 'milestone-11' } })
+    expect(fetchMock.mock.calls.every(([url]) => url === '/api/bank-statements/match')).toBe(true)
+
+    fireEvent.click(within(line).getByRole('button', { name: '確認部分收款 NT$ 40,000' }))
+    expect(await within(line).findByText('✓ 已記收款：林宅・林小姐 第 1 期')).toBeInTheDocument()
+    const paid = fetchMock.mock.calls.find(([url]) => url === '/api/payments/11/paid')
+    expect(JSON.parse(String((paid as unknown as [string, RequestInit])[1].body))).toEqual({ paidAmount: 40000, paidOn: '2026-12-10', receiptNo: '', method: 'transfer', accountLast5: '12345' })
   })
 })
