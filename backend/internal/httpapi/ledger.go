@@ -52,6 +52,8 @@ func ledgerRow(entry store.LedgerEntry) []string {
 	switch entry.Kind {
 	case store.LedgerDepositPaid:
 		kind, status = "押金支付", "已付"
+	case store.LedgerClientRefund:
+		kind, status = "業主退款", "已退"
 	case store.LedgerDepositRefund:
 		kind, status = "押金退還", "已退"
 		if entry.Withheld > 0 {

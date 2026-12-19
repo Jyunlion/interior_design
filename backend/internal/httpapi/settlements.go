@@ -11,6 +11,8 @@ func (a *api) registerSettlements(mux *http.ServeMux) {
 		"GET /api/cases/{id}/settlement":      a.getSettlement,
 		"POST /api/cases/{id}/settlement":     a.issueSettlement,
 		"POST /api/settlements/{id}/reminded": a.recordSettlementReminder,
+		"POST /api/cases/{id}/refunds":        a.createClientRefund,
+		"POST /api/refunds/{id}/delete":       a.deleteClientRefund,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -42,6 +44,35 @@ func (a *api) recordSettlementReminder(w http.ResponseWriter, r *http.Request) {
 	}
 	record, err := a.store.RecordSettlementReminder(r.Context(), id)
 	respond(w, http.StatusOK, record, err)
+}
+
+func (a *api) createClientRefund(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ClientRefundInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	refund, err := a.store.CreateClientRefund(r.Context(), id, input)
+	respond(w, http.StatusCreated, refund, err)
+}
+
+func (a *api) deleteClientRefund(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ClientRefundDeleteInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.DeleteClientRefund(r.Context(), id, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func shareSettlement(record store.SettlementRecord) *store.SettlementRecord {

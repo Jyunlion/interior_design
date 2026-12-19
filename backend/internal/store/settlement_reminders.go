@@ -102,5 +102,10 @@ func (s *Store) RecordSettlementReminder(ctx context.Context, id int64) (Settlem
 func (record SettlementRecord) ForClient() SettlementRecord {
 	record.LastRemindedAt = nil
 	record.RemindCount = 0
+	refunds := make([]ClientRefund, len(record.Refunds))
+	for i, refund := range record.Refunds {
+		refunds[i] = refund.ForClient()
+	}
+	record.Refunds = refunds
 	return record
 }
