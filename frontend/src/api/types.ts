@@ -1909,3 +1909,23 @@ export type PairablePhotoSource = 'site_log' | 'change_order' | 'punch_item' | '
 export type PairablePhoto = { id: number; source: PairablePhotoSource; label: string; takenOn: string }
 export type CaseBeforeAfter = { pairs: BeforeAfterPair[]; photos: PairablePhoto[] }
 export type ShareBeforeAfterPair = { id: number; space: string; beforePhotoId: number; afterPhotoId: number }
+
+export type AnnualMonth = { month: string; received: number; spent: number; net: number; advanceIn: number; advanceOut: number }
+
+export type AnnualCase = { caseId: number; caseName: string; contractTotal: number; received: number; spent: number; net: number }
+
+export type AnnualSummary = {
+  year: string
+  from: string
+  to: string
+  asOf: string
+  studio: Studio
+  months: AnnualMonth[]
+  received: number
+  spent: number
+  net: number
+  advanceIn: number
+  advanceOut: number
+  receivedByMethod: MethodTotal[]
+  cases: AnnualCase[]
+}

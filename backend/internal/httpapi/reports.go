@@ -24,3 +24,8 @@ func (a *api) cashFlow(w http.ResponseWriter, r *http.Request) {
 	flow, err := a.store.CashFlow(r.Context(), days)
 	respond(w, http.StatusOK, flow, err)
 }
+
+func (a *api) annualSummary(w http.ResponseWriter, r *http.Request) {
+	summary, err := a.store.AnnualSummary(r.Context(), r.URL.Query().Get("year"))
+	respond(w, http.StatusOK, summary, err)
+}

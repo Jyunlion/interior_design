@@ -145,4 +145,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [site-stop-days](2026-12-19-site-stop-days.md) | 施工日誌標停工與原因、案件停工統計、改完工日帶入停工依據 | #300 |
 | [before-after-album](2026-12-19-before-after-album.md) | 完工前後對照：設計師挑照片配對，業主在進度連結看相簿 | #301 |
 | [public-write-hardening-r8](2026-12-19-public-write-hardening-r8.md) | 第八輪新增免登入寫入端點安全檢查（簽圖、自備品、出工回報） | #302 |
+| [annual-summary](2026-12-19-annual-summary.md) | 年度收支總表（每月與各案金流，可列印與下載 CSV） | #304 |
 | [crew-day-rate-ack](2026-12-19-crew-day-rate-ack.md) | 點工單價也能「工錢我同意」，LINE 確認工錢與派工訊息寫每工單價 | #303 |
