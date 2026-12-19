@@ -36,6 +36,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView }: C
     api.listClientItems(caseId)
   } else if (tab === 'site' && siteView === 'documents') {
     api.listDocuments(caseId)
+    api.listLinkOpens(caseId)
   } else if (tab === 'site') {
     api.listSiteLogs(caseId)
     api.listCaseSchedule(caseId)

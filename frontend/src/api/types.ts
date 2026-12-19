@@ -497,6 +497,23 @@ export type CaseDocument = {
   clientVisible: boolean
   createdAt: string
   latest: boolean
+  approval?: DocumentApproval | null
+}
+
+export type DocumentApproval = {
+  requestedAt: string
+  confirmedAt: string | null
+  confirmedBy: string
+  signed: boolean
+  shareToken?: string
+  lastRemindedAt?: string | null
+  remindCount?: number
+}
+
+export type DrawingApprovalView = {
+  document: CaseDocument
+  latestVersion: number
+  superseded: boolean
 }
 
 export type DocumentUpload = {
@@ -507,7 +524,7 @@ export type DocumentUpload = {
   clientVisible: boolean
 }
 
-export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer'
+export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval'
 
 export type PeerCase = {
   case: Case
@@ -524,7 +541,7 @@ export type PeerCase = {
   meetings: MeetingNote[]
 }
 
-export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'task' | 'client_item'
+export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item'
 
 export type ClientTodo = {
   kind: ClientTodoKind
@@ -599,6 +616,7 @@ export type ShareView = {
   settlement?: SettlementRecord
   settlementTransfer?: SettlementTransfer
   punch?: SharePunch
+  drawingApproval?: DrawingApprovalView
 }
 
 export type ShareCrew = {
