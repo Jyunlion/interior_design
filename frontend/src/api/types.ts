@@ -2111,7 +2111,19 @@ export type StopNoticeCrew = { assignmentId: number; trade: string; crewName: st
 
 export type StopNoticeCase = { caseId: number; name: string; clientName: string; crews: StopNoticeCrew[] }
 
-export type StopNotice = Omit<StopNoticeInput, 'caseIds'> & { id: number; cases: StopNoticeCase[]; createdAt: string; updatedAt: string }
+export type StopNoticeBilling = {
+  milestoneId: number
+  caseId: number
+  name: string
+  ordinal: number
+  amount: number
+  readyNow: boolean
+  readyOn: string
+  triggerKind: BillingTriggerKind
+  trade?: string
+}
+
+export type StopNotice = Omit<StopNoticeInput, 'caseIds'> & { id: number; cases: StopNoticeCase[]; billing: StopNoticeBilling[]; createdAt: string; updatedAt: string }
 
 export type ShareStopNotice = { title: string; startsOn: string; endsOn: string; message: string; caseNames?: string[] }
 

@@ -38,3 +38,29 @@ func TestBillingTriggerMetOn(t *testing.T) {
 		})
 	}
 }
+
+func TestBillingTriggerForecastOn(t *testing.T) {
+	tests := []struct {
+		name  string
+		kind  BillingTriggerKind
+		trade TradeProgress
+		want  string
+		met   bool
+	}{
+		{"trade starts before the break", BillingTriggerTradeStart, TradeProgress{Assignments: 1, FirstStart: "2027-01-20"}, "2027-01-20", true},
+		{"trade starts on the first break day", BillingTriggerTradeStart, TradeProgress{Assignments: 1, FirstStart: "2027-02-05"}, "", false},
+		{"trade scheduled to finish before the break", BillingTriggerTradeDone, TradeProgress{Assignments: 2, Done: 1, LastEnd: "2027-02-04"}, "2027-02-04", true},
+		{"trade still working into the break", BillingTriggerTradeDone, TradeProgress{Assignments: 2, LastEnd: "2027-02-10"}, "", false},
+		{"trade not scheduled", BillingTriggerTradeDone, TradeProgress{}, "", false},
+		{"acceptance has no forecast", BillingTriggerAccepted, TradeProgress{Assignments: 1, LastEnd: "2027-01-01"}, "", false},
+		{"quote confirmation has no forecast", BillingTriggerQuoteConfirmed, TradeProgress{}, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, met := BillingTriggerForecastOn(tt.kind, tt.trade, "2027-02-05")
+			if got != tt.want || met != tt.met {
+				t.Fatalf("BillingTriggerForecastOn = %q/%v, want %q/%v", got, met, tt.want, tt.met)
+			}
+		})
+	}
+}
