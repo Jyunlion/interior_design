@@ -172,3 +172,6 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [combined-payment-request](2026-12-19-combined-payment-request.md) | 同一案多期可請時一起請款、一則 LINE 列各期與連結；收支頁提醒停工前可以請的款 | #343 |
 | [bank-statement-match](2026-12-19-bank-statement-match.md) | 貼上網銀入帳明細或 CSV，依金額與末五碼建議對應待收款，一筆一按確認收款；明細不保存 | #348 |
 | [progress-week-ahead](2026-12-19-progress-week-ahead.md) | 進度連結「接下來 7 天」逐日施工表：每天要來的工種或不施工原因，只列工種 | #346 |
+| [share-large-text](2026-12-19-share-large-text.md) | 所有分享頁頁首「字放大」(aA) 鈕：根字級 ×1.25、記住設定、360／390 寬不溢位 | #349 |
+| [home-case-list-perf](2026-12-19-home-case-list-perf.md) | 首頁與案件列表在案件多時仍快：並行獨立查詢、連線池 10、關閉 JIT、seedbig -home -db-latency | #351 |
+| [site-log-crew-prefill](2026-12-19-site-log-crew-prefill.md) | 施工日誌一鍵帶入今天在場的工班與出工人數（不施工日提示） | #352 |
