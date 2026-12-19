@@ -6,6 +6,7 @@ import { remainingAfterReports, transferPendingText } from './payments.ts'
 import { formatPlanDay } from './plannedDates.ts'
 import { stageSummaryLine } from './progressStage.ts'
 import { addDays, formatDay, formatDayRange } from './schedule.ts'
+import { stopCountsText, stopDaysFromLogs } from './stopDays.ts'
 
 type ReportCase = { name: string; clientName: string; finishOn?: string; acceptedAt?: string | null; stage?: ProgressStage | null }
 
@@ -116,6 +117,10 @@ export function weeklyReport(caseData: ReportCase, logs: SiteLog[], assignments:
   const lines = [`${greeting}，「${caseData.name}」本週（${range}）施工進度：`]
   const recent = logsThisWeek(logs, today)
   lines.push(...(recent.length > 0 ? recent.map(logLine) : ['・本週沒有施工']))
+  const stops = stopDaysFromLogs(recent)
+  if (stops.length > 0) {
+    lines.push(`本週停工 ${stops.length} 天（${stopCountsText(stops)}）`)
+  }
   if (caseData.stage) {
     lines.push('', stageSummaryLine(caseData.stage))
   }

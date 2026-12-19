@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, caseExportUrl, casePhotosUrl, errorMessage, intakeApi } from '../api/client.ts'
 import { caseInput } from '../api/inputs.ts'
@@ -12,7 +12,8 @@ import PageHeader from '../components/PageHeader.tsx'
 import { caseDraftFromIntake } from '../lib/clientIntakes.ts'
 import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
 import { permitStages } from '../lib/permit.ts'
-import { finishChangeSuggestion } from '../lib/stopDays.ts'
+import { formatPlanDay } from '../lib/plannedDates.ts'
+import { finishChangeSuggestion, stopAdjustment } from '../lib/stopDays.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
 
@@ -43,11 +44,15 @@ function CaseFormPage() {
   const [warrantyItems, setWarrantyItems] = useState<WarrantyItemDraft[]>([])
   const [finishChangeReason, setFinishChangeReason] = useState('')
   const [stopSuggestion, setStopSuggestion] = useState('')
+  const [adjustNotice, setAdjustNotice] = useState('')
+  const adjustNoticeRef = useRef<HTMLParagraphElement>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const fields = useFieldError<'area' | 'finishReason' | 'months'>()
   const navigate = useNavigate()
-  const intakeParam = useSearchParams()[0].get('intake')
+  const [searchParams] = useSearchParams()
+  const intakeParam = searchParams.get('intake')
+  const adjustStops = searchParams.get('adjust') === 'stops'
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
   const [intakePhotoCount, setIntakePhotoCount] = useState(0)
 
@@ -70,24 +75,36 @@ function CaseFormPage() {
     if (id === null) {
       return
     }
-    Promise.all([api.getCase(id), api.listWarrantyItems(id)])
-      .then(([c, items]) => {
+    const stopDays = api
+      .listStopDays(id)
+      .then((stops) => ({ days: stops.days ?? [], lastChangeOn: stops.lastChangeOn ?? '' }))
+      .catch(() => null)
+    void stopDays.then((stops) => setStopSuggestion(stops ? finishChangeSuggestion(stops) : ''))
+    Promise.all([api.getCase(id), api.listWarrantyItems(id), adjustStops ? stopDays : null])
+      .then(([c, items, stops]) => {
         setExisting(c)
-        setForm(caseInput(c))
+        const adjustment = stops ? stopAdjustment(stops, c.finishOn) : null
+        setForm({ ...caseInput(c), ...(adjustment ? { finishOn: adjustment.finishOn } : {}) })
+        if (adjustment) {
+          setFinishChangeReason(adjustment.reason)
+          setAdjustNotice(`已依上次調整後停工 ${adjustment.days} 天，把預計完工從 ${formatPlanDay(c.finishOn)} 延到 ${formatPlanDay(adjustment.finishOn)}，日期和原因都可以修改，按儲存才會生效。`)
+        }
         setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
         setWarrantyItems(warrantyItemDrafts(items))
       })
       .catch((failure) => setError(errorMessage(failure)))
     api
-      .listStopDays(id)
-      .then((stops) => setStopSuggestion(finishChangeSuggestion(stops)))
-      .catch(() => setStopSuggestion(''))
-    api
       .listMeasurements(id)
       .then((items) => setMeasuredTenths(totalPingTenths(items)))
       .catch(() => setMeasuredTenths(0))
-  }, [id])
+  }, [id, adjustStops])
+
+  useEffect(() => {
+    if (adjustNotice) {
+      adjustNoticeRef.current?.scrollIntoView?.({ block: 'center' })
+    }
+  }, [adjustNotice])
 
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
 
@@ -231,6 +248,11 @@ function CaseFormPage() {
             <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => changeFinishOn(e.target.value)} />
           </label>
         </div>
+        {finishChanged && adjustNotice && (
+          <p ref={adjustNoticeRef} className="notice" role="status">
+            {adjustNotice}
+          </p>
+        )}
         {finishChanged && (
           <label className="field">
             <span>為什麼調整完工日</span>

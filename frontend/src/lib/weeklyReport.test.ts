@@ -50,6 +50,18 @@ describe('weeklyReport', () => {
     )
   })
 
+  it('counts this week\'s stop days by reason', () => {
+    const logs = [
+      { ...log(1, '2026-12-08', '今日停工（天候）'), stopReason: 'weather' as const },
+      { ...log(2, '2026-12-09', '今日停工（缺料）'), stopReason: 'material' as const },
+      { ...log(3, '2026-12-09', '補記'), stopReason: 'weather' as const },
+      { ...log(4, '2026-12-01', '上週'), stopReason: 'weather' as const },
+    ]
+    const text = weeklyReport({ name: '王宅', clientName: '' }, logs, [], today)
+    expect(text).toContain('・12/9（三） 補記\n本週停工 2 天（天候 2）\n')
+    expect(weeklyReport({ name: '王宅', clientName: '' }, [log(5, '2026-12-08', '泥作')], [], today)).not.toContain('停工')
+  })
+
   it('says when nothing happened this week', () => {
     expect(weeklyReport({ name: '王宅', clientName: '' }, [], [], today)).toBe(
       ['您好，「王宅」本週（12/4（五）～12/10（四））施工進度：', '・本週沒有施工', '', '有問題隨時跟我說，謝謝！'].join('\n'),

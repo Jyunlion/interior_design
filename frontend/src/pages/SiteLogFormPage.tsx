@@ -12,7 +12,7 @@ import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { appendPhrase } from '../lib/phrases.ts'
-import { stopReasonChoices } from '../lib/stopDays.ts'
+import { laborReportsOn, laborReportsText, stopReasonChoices } from '../lib/stopDays.ts'
 import { addCrewReport, addTradeLine, crewLabel, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
 
 function SiteLogFormPage() {
@@ -90,6 +90,7 @@ function SiteLogFormPage() {
 
   const crews = crewsOnDay(schedule, logDate)
   const reports = crewReportsOn(schedule, logDate)
+  const laborReports = stopped ? laborReportsOn(schedule, logDate) : []
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -184,6 +185,11 @@ function SiteLogFormPage() {
                   </button>
                 ))}
               </div>
+              {laborReports.length > 0 && (
+                <p className="notice notice--warning" role="status">
+                  這天師傅回報出工：{laborReportsText(laborReports)}，確定要記停工？（仍可儲存）
+                </p>
+              )}
             </div>
           )}
           {crews.length > 0 && (

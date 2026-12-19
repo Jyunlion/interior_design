@@ -353,4 +353,52 @@ describe('CaseFormPage', () => {
     const update = saved.find((call) => call.url === '/api/cases/3')
     expect(update?.body).toMatchObject({ finishOn: '2027-02-02', finishChangeReason: '停工 2 天（天候 1、業主變更 1），延 2 天' })
   })
+
+  it('opens with the finish date pushed by new stop days when asked from the case page', async () => {
+    const saved: { url: string; body: unknown }[] = []
+    const existing = { id: 3, name: '王宅', clientName: '', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', notes: '', warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '2027-01-31', siteRules: '', summary: {} }
+    const stops = {
+      days: [
+        { date: '2026-11-01', reason: 'material' },
+        { date: '2026-11-20', reason: 'weather' },
+        { date: '2026-11-21', reason: 'weather' },
+      ],
+      lastChangeOn: '2026-11-10',
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if ((init?.method ?? 'GET') !== 'GET') {
+          saved.push({ url, body: JSON.parse(String(init?.body)) })
+        }
+        const json = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.endsWith('/warranty-items') || url.endsWith('/measurements')) {
+          return json([])
+        }
+        if (url.endsWith('/stop-days')) {
+          return json(stops)
+        }
+        return json(existing)
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit?adjust=stops']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByDisplayValue('2027-02-02')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('已依上次調整後停工 2 天，把預計完工從 2027/1/31 延到 2027/2/2')
+    expect(screen.getByRole('textbox', { name: /^為什麼調整完工日/ })).toHaveValue('停工 2 天（天候 2）')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    const update = saved.find((call) => call.url === '/api/cases/3')
+    expect(update?.body).toMatchObject({ finishOn: '2027-02-02', finishChangeReason: '停工 2 天（天候 2）' })
+  })
 })
+
