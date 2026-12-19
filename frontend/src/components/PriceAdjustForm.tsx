@@ -1,0 +1,107 @@
+import { formatMoney } from '../lib/format.ts'
+import { MAX_PERCENT, MIN_PERCENT, tradeLabel, type PriceAdjustMode, type PriceAdjustSettings, type PriceChange } from '../lib/priceAdjust.ts'
+
+const PREVIEW_LIMIT = 30
+
+const modes: { value: PriceAdjustMode; label: string }[] = [
+  { value: 'percent', label: '百分比' },
+  { value: 'amount', label: '固定金額' },
+]
+
+type FormProps = {
+  trades: string[]
+  settings: PriceAdjustSettings
+  problem: string
+  onChange: (settings: PriceAdjustSettings) => void
+}
+
+export function PriceAdjustForm({ trades, settings, problem, onChange }: FormProps) {
+  const all = settings.trades.length === 0
+
+  function toggleTrade(trade: string) {
+    const chosen = settings.trades.includes(trade) ? settings.trades.filter((t) => t !== trade) : [...settings.trades, trade]
+    onChange({ ...settings, trades: chosen.length === trades.length ? [] : chosen })
+  }
+
+  return (
+    <div className="stack">
+      <div className="chip-row" role="group" aria-label="調價工種">
+        <button type="button" className={`chip-link${all ? ' chip-link--active' : ''}`} aria-pressed={all} onClick={() => onChange({ ...settings, trades: [] })}>
+          全部
+        </button>
+        {trades.map((trade) => {
+          const active = settings.trades.includes(trade)
+          return (
+            <button key={trade} type="button" className={`chip-link${active ? ' chip-link--active' : ''}`} aria-pressed={active} onClick={() => toggleTrade(trade)}>
+              {tradeLabel(trade)}
+            </button>
+          )
+        })}
+      </div>
+      <div className="segmented" role="group" aria-label="調價方式">
+        {modes.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={option.value === settings.mode ? 'segmented__option segmented__option--active' : 'segmented__option'}
+            aria-pressed={option.value === settings.mode}
+            onClick={() => onChange({ ...settings, mode: option.value })}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>{settings.mode === 'percent' ? '調整幅度（%）' : '每項加減（元）'}</span>
+        <input
+          className="input"
+          inputMode="numeric"
+          placeholder={settings.mode === 'percent' ? '例：5 漲 5%，-10 降 10%' : '例：200 每項加 200 元，-100 每項減 100 元'}
+          value={settings.value}
+          aria-invalid={problem !== ''}
+          onChange={(event) => onChange({ ...settings, value: event.target.value })}
+        />
+        <span className={problem ? 'error-text' : 'hint'}>
+          {problem ||
+            (settings.mode === 'percent'
+              ? `${MIN_PERCENT}% 到 +${MAX_PERCENT}%；調整後滿 1,000 元四捨五入到十元，未滿到元。`
+              : '整數金額，直接加減，不再進位；低於 0 的會變成 0。')}
+        </span>
+      </label>
+      <label className="checkbox">
+        <input type="checkbox" checked={settings.includeCost} onChange={(event) => onChange({ ...settings, includeCost: event.target.checked })} />
+        <span>成本單價也一起調</span>
+      </label>
+    </div>
+  )
+}
+
+function priceStep(oldValue: number, newValue: number): string {
+  return `${formatMoney(oldValue)} → ${formatMoney(newValue)}`
+}
+
+export function PriceAdjustPreview({ changes }: { changes: PriceChange[] }) {
+  const clamped = changes.filter((change) => change.clamped).length
+  return (
+    <div className="stack">
+      <p className="price-adjust__count" role="status">
+        {changes.length > 0 ? `${changes.length} 項會調整` : '沒有要調整的項目（未定價的項目不會調）'}
+      </p>
+      {clamped > 0 && <p className="notice notice--warning">有 {clamped} 項調降後低於 0 元，會變成 0 元，確認前請再檢查。</p>}
+      {changes.length > 0 && (
+        <ul className="price-adjust__list" aria-label="調價預覽">
+          {changes.slice(0, PREVIEW_LIMIT).map((change) => (
+            <li key={change.key} className={change.clamped ? 'price-adjust__row price-adjust__row--clamped' : 'price-adjust__row'}>
+              <span>{change.label}</span>
+              <span className="muted">
+                {change.oldPrice !== change.newPrice && priceStep(change.oldPrice, change.newPrice)}
+                {change.oldCost !== change.newCost && `${change.oldPrice !== change.newPrice ? '，' : ''}成本 ${priceStep(change.oldCost, change.newCost)}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {changes.length > PREVIEW_LIMIT && <p className="hint">另 {changes.length - PREVIEW_LIMIT} 項</p>}
+    </div>
+  )
+}

@@ -1928,3 +1928,29 @@ export type AnnualSummary = {
   receivedByMethod: MethodTotal[]
   cases: AnnualCase[]
 }
+
+export type CatalogPriceAdjustInput = {
+  trades: string[]
+  mode: 'percent' | 'amount'
+  value: number
+  includeCost: boolean
+}
+
+export type CatalogPriceChange = {
+  id: number
+  trade: string
+  name: string
+  unit: string
+  brandModel: string
+  oldPrice: number
+  newPrice: number
+  oldCost: number
+  newCost: number
+  clamped: boolean
+}
+
+export type CatalogPriceAdjustResult = {
+  trades: string[]
+  changes: CatalogPriceChange[]
+  clamped: number
+}

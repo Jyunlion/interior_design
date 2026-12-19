@@ -10,6 +10,7 @@ import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineI
 import Money from '../components/Money.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
+import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
 import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -347,6 +348,15 @@ function QuotePage() {
         </div>
       )}
       {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
+      {quote.status === 'draft' && (
+        <QuotePriceAdjust
+          drafts={drafts}
+          onChange={(next) => {
+            setDrafts(next)
+            markEdited()
+          }}
+        />
+      )}
       {quote.status === 'draft' ? (
         <LineItemsEditor
           editorRef={editor}

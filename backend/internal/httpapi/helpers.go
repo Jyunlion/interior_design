@@ -292,6 +292,8 @@ var messages = map[string]string{
 	"schedule is not paid by the day":                   "這個排程不是點工，不用回報出工",
 	"document version is already confirmed":             "這一版圖面已經確認過了",
 	"a newer document version has been uploaded":        "設計師已上傳新版圖面，這一版不能再確認",
+	"price adjustment is out of range":                  "調幅請填 -50% 到 +100%，或正負 100 萬元以內的整數金額",
+	"no catalog prices to adjust":                       "選到的工種沒有要調整的單價",
 }
 
 func translate(err error, fallback string) string {
