@@ -43,6 +43,26 @@ function renderCard() {
 describe('CaseFeedback', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('scrolls to the card when opened from the home list', async () => {
+    stubApi(waiting)
+    const scrolled: Element[] = []
+    const originalScroll = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    try {
+      render(
+        <MemoryRouter initialEntries={['/cases/3?tab=punch#case-feedback']}>
+          <CaseFeedback caseData={caseData} />
+        </MemoryRouter>,
+      )
+      const card = await screen.findByRole('region', { name: '業主回饋' })
+      await vi.waitFor(() => expect(scrolled).toEqual([card]))
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll
+    }
+  })
+
   it('stays hidden before acceptance', async () => {
     const requests = stubApi({ ...waiting, accepted: false })
     renderCard()

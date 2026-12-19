@@ -3,6 +3,7 @@ import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { formatDay, taipeiDay } from './schedule.ts'
 
 export const clientFeedbackAnchor = 'client-feedback'
+export const caseFeedbackAnchor = 'case-feedback'
 export const maxFeedbackComment = 500
 export const maxFeedbackName = 30
 export const feedbackRatings = [1, 2, 3, 4, 5] as const

@@ -59,6 +59,9 @@ function matchesFocus(c: Case, focus: TodayFocus | null): boolean {
 
 const focusEmpty: Record<TodayFocus, string> = {
   remind: '目前沒有該提醒業主的案件。',
+  drawings: '目前沒有等業主確認超過 3 天的圖面。',
+  unpaidLabor: '目前沒有還沒記工資的點工。',
+  feedback: '目前沒有等回饋的驗收案件。',
   crewClaims: '目前沒有待核對的師傅請款。',
   clientReplies: '目前沒有待看的業主回覆。',
   clientItems: '目前沒有快到期的業主自備品。',

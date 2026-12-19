@@ -79,6 +79,12 @@ export type CaseSummary = {
   overdueCrewReports?: number
   clientItemsDue?: number
   quoteExpiresInDays?: number | null
+  drawingRemindsDue?: number
+  feedbackDue?: number
+  invoiceReady?: number
+  unpaidLabor?: number
+  unpaidLaborAmount?: number
+  unpaidLaborScheduleId?: number
 }
 
 export type Case = CaseInput & {

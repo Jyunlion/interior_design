@@ -12,7 +12,7 @@ import PaidOnField from '../components/PaidOnField.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import UninvoicedPayments from '../components/UninvoicedPayments.tsx'
+import UninvoicedPayments, { type UninvoicedCount } from '../components/UninvoicedPayments.tsx'
 import { caseMarginPath, caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
@@ -389,10 +389,12 @@ function jumpToUninvoiced() {
   document.getElementById('uninvoiced')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-function UninvoicedJump({ count }: { count: number }) {
+function UninvoicedJump({ count }: { count: UninvoicedCount }) {
   return (
     <div className="notice notice--warning notice--action" role="status">
-      <span>{count} 筆收款還沒開發票</span>
+      <span>
+        {count.total} 筆收款還沒開發票{count.ready > 0 && `，其中 ${count.ready} 筆已有業主發票資訊`}
+      </span>
       <button type="button" className="button button--quiet button--small" onClick={jumpToUninvoiced}>
         去填號碼
       </button>
@@ -407,8 +409,12 @@ function ReceivablesPage() {
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
   const [studio, setStudio] = useState<Studio | null>(null)
-  const [uninvoicedCount, setUninvoicedCount] = useState(0)
-  const uninvoicedFilled = useCallback(() => setUninvoicedCount((count) => Math.max(0, count - 1)), [])
+  const [uninvoicedCount, setUninvoicedCount] = useState<UninvoicedCount>({ total: 0, ready: 0 })
+  const uninvoicedFilled = useCallback(
+    (hadInvoiceInfo: boolean) =>
+      setUninvoicedCount((count) => ({ total: Math.max(0, count.total - 1), ready: Math.max(0, count.ready - (hadInvoiceInfo ? 1 : 0)) })),
+    [],
+  )
 
   useEffect(() => {
     api
@@ -480,7 +486,7 @@ function ReceivablesPage() {
       <ErrorText message={error} />
       {overview && (
         <>
-          {studio?.issuesInvoices && uninvoicedCount > 0 && <UninvoicedJump count={uninvoicedCount} />}
+          {studio?.issuesInvoices && uninvoicedCount.total > 0 && <UninvoicedJump count={uninvoicedCount} />}
           <Figures overview={overview} />
           {overduePayments(overview.receivables).length > 0 && (
             <OverdueSection overdue={overduePayments(overview.receivables)} studio={studio} onReminded={recordReminder} />

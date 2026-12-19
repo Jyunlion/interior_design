@@ -56,4 +56,34 @@ describe('todayTasks', () => {
     ])
     expect(todayTasks([], [{ ...claim, trade: '', note: '尾款' }], '2026-12-13')[0]).toMatchObject({ label: '該付 王師傅 NT$ 12,000（今天到期）', detail: '林宅・尾款' })
   })
+
+  it('lists drawings waiting on the client apart from other reminders, linking to the documents tab', () => {
+    const one = [makeCase(7, '林宅', { clientRemindsDue: 2, drawingRemindsDue: 1 }), makeCase(8, '陳宅', { clientRemindsDue: 1, drawingRemindsDue: 1 })]
+    expect(todayTasks(one, [])).toEqual([
+      { key: 'remind', label: '該提醒業主 1 案', detail: '林宅', to: '/cases/7#waiting-client' },
+      { key: 'drawings', label: '圖面等業主確認 2 份', detail: '林宅、陳宅', focus: 'drawings' },
+    ])
+    expect(todayTasks([makeCase(8, '陳宅', { clientRemindsDue: 1, drawingRemindsDue: 1 })], [])).toEqual([
+      { key: 'drawings', label: '圖面等業主確認 1 份', detail: '陳宅', to: '/cases/8?tab=documents' },
+    ])
+  })
+
+  it('flags day-rate wages not yet recorded, linking to the schedule row when only one crew is involved', () => {
+    const one = [makeCase(7, '林宅', { unpaidLabor: 1, unpaidLaborAmount: 7500, unpaidLaborScheduleId: 41 })]
+    expect(todayTasks(one, [])).toEqual([
+      { key: 'unpaidLabor', label: '點工還沒記工資 1 位', detail: '林宅・共 NT$ 7,500', to: '/cases/7?tab=schedule#schedule-41' },
+    ])
+    const twoCrews = [makeCase(7, '林宅', { unpaidLabor: 2, unpaidLaborAmount: 9000, unpaidLaborScheduleId: 41 })]
+    expect(todayTasks(twoCrews, [])[0]).toMatchObject({ label: '點工還沒記工資 2 位', to: '/cases/7?tab=schedule' })
+    const twoCases = [...one, makeCase(8, '陳宅', { unpaidLabor: 1, unpaidLaborAmount: 2000, unpaidLaborScheduleId: 52 })]
+    expect(todayTasks(twoCases, [])[0]).toEqual({ key: 'unpaidLabor', label: '點工還沒記工資 2 位', detail: '林宅、陳宅・共 NT$ 9,500', focus: 'unpaidLabor' })
+  })
+
+  it('asks for feedback a week after acceptance and points to invoices ready to issue', () => {
+    const cases = [makeCase(7, '林宅', { feedbackDue: 1, invoiceReady: 2 }), makeCase(8, '陳宅', { invoiceReady: 1 })]
+    expect(todayTasks(cases, [])).toEqual([
+      { key: 'feedback', label: '驗收滿 7 天還沒留回饋 1 案', detail: '林宅', to: '/cases/7?tab=punch#case-feedback' },
+      { key: 'invoiceReady', label: '可以開發票了：3 筆收款已有業主發票資訊', detail: '林宅、陳宅', to: '/money#uninvoiced' },
+    ])
+  })
 })

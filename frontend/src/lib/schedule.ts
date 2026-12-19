@@ -122,3 +122,7 @@ export function nextTradeMessage(caseName: string, notice: NextTradeNotice, link
   const greeting = crewGreeting(notice.crewName, '師傅您好')
   return `${greeting}，${caseName}的${notice.doneTrade}已完工（${monthDay(notice.doneOn)}），您的${notice.trade}可以照 ${monthDay(notice.startsOn)} 進場，詳情與施工圖請看連結：${link}`
 }
+
+export function scheduleAnchor(scheduleId: number): string {
+  return `schedule-${scheduleId}`
+}
