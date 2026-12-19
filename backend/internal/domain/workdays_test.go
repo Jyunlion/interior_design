@@ -190,3 +190,27 @@ func TestHolidayDataIsCurrentToday(t *testing.T) {
 			HolidayDataThroughYear(), now.Format(time.DateOnly), now.Year()+1)
 	}
 }
+
+func TestFirstCrewWorkingDayHonoursSundayWorkAndRange(t *testing.T) {
+	t.Parallel()
+	calendar := NewWorkCalendar([]int{0}, false, []string{"2026-12-28"})
+	cases := []struct {
+		name       string
+		from       string
+		until      string
+		sundayWork bool
+		want       string
+		found      bool
+	}{
+		{"sunday skipped", "2026-12-27", "2027-01-03", false, "2026-12-29", true},
+		{"sunday worked", "2026-12-27", "2027-01-03", true, "2026-12-27", true},
+		{"extra off still off", "2026-12-28", "2026-12-28", true, "", false},
+		{"none in range", "2026-12-27", "2026-12-27", false, "", false},
+	}
+	for _, c := range cases {
+		got, found := calendar.FirstCrewWorkingDay(c.from, c.until, c.sundayWork)
+		if got != c.want || found != c.found {
+			t.Errorf("%s: got %q %v, want %q %v", c.name, got, found, c.want, c.found)
+		}
+	}
+}

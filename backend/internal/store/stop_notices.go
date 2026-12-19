@@ -37,6 +37,7 @@ type StopNoticeCrew struct {
 	EndsOn       string     `json:"endsOn"`
 	SentAt       *time.Time `json:"sentAt"`
 	ConfirmedAt  *time.Time `json:"confirmedAt"`
+	sundayWork   bool
 }
 
 type StopNoticeCase struct {
@@ -81,6 +82,7 @@ type ShareStopNotice struct {
 	EndsOn    string   `json:"endsOn"`
 	Message   string   `json:"message"`
 	CaseNames []string `json:"caseNames,omitempty"`
+	ResumesOn string   `json:"resumesOn,omitempty"`
 }
 
 const stopNoticeOffColumn = `COALESCE((SELECT string_agg(n.starts_on || ' ' || n.ends_on || ' ' || n.title, chr(10) ORDER BY n.starts_on, n.id)
@@ -371,14 +373,14 @@ func (s *Store) stopNoticeCases(ctx context.Context) (map[int64][]StopNoticeCase
 func (s *Store) stopNoticeCrews(ctx context.Context) (byCase[StopNoticeCrew], error) {
 	crews := byCase[StopNoticeCrew]{}
 	err := eachRow(ctx, s.db, "stop notice crews",
-		`SELECT a.case_id, a.id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.confirmed_at FROM crew_assignments a
+		`SELECT a.case_id, a.id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.confirmed_at, a.sunday_work FROM crew_assignments a
 		 WHERE a.done_at IS NULL AND a.ends_on >= ? AND a.case_id IN (SELECT case_id FROM stop_notice_cases)
 		 ORDER BY a.case_id, a.starts_on, a.id`, []any{s.taipeiToday()},
 		func(row rowScanner) error {
 			var caseID int64
 			var crew StopNoticeCrew
 			var confirmedAt sql.NullString
-			if err := row.Scan(&caseID, &crew.AssignmentID, &crew.Trade, &crew.CrewName, &crew.StartsOn, &crew.EndsOn, &confirmedAt); err != nil {
+			if err := row.Scan(&caseID, &crew.AssignmentID, &crew.Trade, &crew.CrewName, &crew.StartsOn, &crew.EndsOn, &confirmedAt, &crew.sundayWork); err != nil {
 				return err
 			}
 			crew.ConfirmedAt = parseTime(confirmedAt)
@@ -394,11 +396,31 @@ func (s *Store) shareStopNoticeWindow() (string, string) {
 }
 
 func (s *Store) ShareStopNotices(ctx context.Context, caseID int64) ([]ShareStopNotice, error) {
-	today, horizon := s.shareStopNoticeWindow()
+	return s.shareStopNotices(ctx, caseID, 0)
+}
+
+func (s *Store) CrewShareStopNotices(ctx context.Context, caseID int64, calendar domain.WorkCalendar, sundayWork bool) ([]ShareStopNotice, error) {
+	notices, err := s.shareStopNotices(ctx, caseID, StopNoticeResumeBannerDays)
+	if err != nil {
+		return nil, err
+	}
+	today, _ := s.shareStopNoticeWindow()
+	banners := []ShareStopNotice{}
+	for _, notice := range notices {
+		if banner, ok := crewResumeBanner(notice, calendar, sundayWork, today); ok {
+			banners = append(banners, banner)
+		}
+	}
+	return banners, nil
+}
+
+func (s *Store) shareStopNotices(ctx context.Context, caseID int64, lookbackDays int) ([]ShareStopNotice, error) {
+	_, horizon := s.shareStopNoticeWindow()
+	since := s.Now().In(domain.Taipei).AddDate(0, 0, -lookbackDays).Format(time.DateOnly)
 	notices := []ShareStopNotice{}
 	err := eachRow(ctx, s.db, "share stop notices",
 		`SELECT n.title, n.starts_on, n.ends_on, n.message FROM stop_notices n JOIN stop_notice_cases nc ON nc.stop_notice_id = n.id
-		 WHERE nc.case_id = ? AND n.ends_on >= ? AND n.starts_on <= ? ORDER BY n.starts_on, n.id`, []any{caseID, today, horizon},
+		 WHERE nc.case_id = ? AND n.ends_on >= ? AND n.starts_on <= ? ORDER BY n.starts_on, n.id`, []any{caseID, since, horizon},
 		func(row rowScanner) error {
 			var notice ShareStopNotice
 			if err := row.Scan(&notice.Title, &notice.StartsOn, &notice.EndsOn, &notice.Message); err != nil {
@@ -415,27 +437,52 @@ func (s *Store) CrewScheduleStopNotices(ctx context.Context, token string) ([]Sh
 		return nil, ErrNotFound
 	}
 	today, horizon := s.shareStopNoticeWindow()
-	notices := []ShareStopNotice{}
+	since := s.Now().In(domain.Taipei).AddDate(0, 0, -StopNoticeResumeBannerDays).Format(time.DateOnly)
+	byID := map[int64]*crewScheduleNotice{}
+	order := []int64{}
 	err := eachRow(ctx, s.db, "crew schedule stop notices",
-		`SELECT n.title, n.starts_on, n.ends_on, n.message, string_agg(DISTINCT c.name, chr(10))
+		`SELECT DISTINCT n.id, n.title, n.starts_on, n.ends_on, n.message, c.name,
+		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, `+crewStopNoticeOffColumn+`, a.sunday_work
 		 FROM stop_notices n JOIN stop_notice_cases nc ON nc.stop_notice_id = n.id JOIN cases c ON c.id = nc.case_id
-		 WHERE n.ends_on >= ? AND n.starts_on <= ? AND c.archived_at IS NULL
-		   AND EXISTS (SELECT 1 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+`
-		               WHERE k.schedule_token = ? AND a.case_id = c.id AND a.ends_on >= ? AND a.done_at IS NULL)
-		 GROUP BY n.id, n.title, n.starts_on, n.ends_on, n.message
-		 ORDER BY n.starts_on, n.id`, []any{today, horizon, token, today},
+		 JOIN crew_contacts k ON k.schedule_token = ? JOIN crew_assignments a ON `+crewContactMatch+` AND a.case_id = c.id
+		 WHERE n.ends_on >= ? AND n.starts_on <= ? AND c.archived_at IS NULL AND a.ends_on >= ? AND a.done_at IS NULL
+		 ORDER BY n.starts_on, n.id`, []any{token, since, horizon, today},
 		func(row rowScanner) error {
+			var id int64
 			var notice ShareStopNotice
-			var names string
-			if err := row.Scan(&notice.Title, &notice.StartsOn, &notice.EndsOn, &notice.Message, &names); err != nil {
+			var caseName string
+			var calendar crewCalendarScan
+			var sundayWork bool
+			if err := row.Scan(&id, &notice.Title, &notice.StartsOn, &notice.EndsOn, &notice.Message, &caseName,
+				&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &calendar.noticeOff, &sundayWork); err != nil {
 				return err
 			}
-			notice.CaseNames = strings.Split(names, "\n")
-			slices.Sort(notice.CaseNames)
-			notices = append(notices, notice)
+			entry, seen := byID[id]
+			if !seen {
+				entry = &crewScheduleNotice{notice: notice}
+				byID[id] = entry
+				order = append(order, id)
+			}
+			if !slices.Contains(entry.notice.CaseNames, caseName) {
+				entry.notice.CaseNames = append(entry.notice.CaseNames, caseName)
+			}
+			if resumesOn, ok := calendar.workCalendar().FirstCrewWorkingDay(nextDay(notice.EndsOn), resumeSearchEnd(notice.EndsOn), sundayWork); ok && (entry.resumesOn == "" || resumesOn < entry.resumesOn) {
+				entry.resumesOn = resumesOn
+			}
 			return nil
 		})
-	return notices, err
+	if err != nil {
+		return nil, err
+	}
+	notices := []ShareStopNotice{}
+	for _, id := range order {
+		entry := byID[id]
+		slices.Sort(entry.notice.CaseNames)
+		if banner, ok := resumeBannerFor(entry.notice, entry.resumesOn, today); ok {
+			notices = append(notices, banner)
+		}
+	}
+	return notices, nil
 }
 
 func (s *Store) listCaseStopNotices(ctx context.Context, scope caseScope) (byCase[CaseStopNotice], error) {

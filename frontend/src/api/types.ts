@@ -2151,6 +2151,6 @@ export type StopNotice = Omit<StopNoticeInput, 'caseIds'> & {
   updatedAt: string
 }
 
-export type ShareStopNotice = { title: string; startsOn: string; endsOn: string; message: string; caseNames?: string[] }
+export type ShareStopNotice = { title: string; startsOn: string; endsOn: string; message: string; caseNames?: string[]; resumesOn?: string }
 
 export type WarrantyCheckin = { sentAt: string | null; progressToken: string }

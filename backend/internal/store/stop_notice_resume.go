@@ -92,13 +92,18 @@ func resumeCase(noticeEndsOn string, linked StopNoticeCase) (StopNoticeResumeCas
 		Address: linked.site.address, WorkHours: linked.site.workHours,
 		ResumesOn: resumesOn, FirstWeekEndsOn: weekEnd, Crews: []StopNoticeResumeCrew{},
 	}
+	dayAfterNotice := nextDay(noticeEndsOn)
 	for _, crew := range linked.Crews {
-		if crew.StartsOn > weekEnd || crew.EndsOn < resumesOn {
+		earliest := resumesOn
+		if crew.sundayWork {
+			earliest = dayAfterNotice
+		}
+		if crew.StartsOn > weekEnd || crew.EndsOn < earliest {
 			continue
 		}
 		entry.Crews = append(entry.Crews, StopNoticeResumeCrew{
 			AssignmentID: crew.AssignmentID, Trade: crew.Trade, CrewName: crew.CrewName,
-			EntersOn: crewEntersOn(calendar, max(crew.StartsOn, resumesOn), crew.EndsOn),
+			EntersOn: crewEntersOn(calendar, max(crew.StartsOn, earliest), crew.EndsOn, crew.sundayWork),
 			StartsOn: crew.StartsOn, EndsOn: crew.EndsOn, ConfirmedAt: crew.ConfirmedAt,
 		})
 	}
@@ -106,13 +111,17 @@ func resumeCase(noticeEndsOn string, linked StopNoticeCase) (StopNoticeResumeCas
 	return entry, true
 }
 
-func crewEntersOn(calendar domain.WorkCalendar, from, until string) string {
-	if calendar.OffReason(from) == "" {
-		return from
+func crewEntersOn(calendar domain.WorkCalendar, from, until string, sundayWork bool) string {
+	if day, ok := calendar.FirstCrewWorkingDay(from, until, sundayWork); ok {
+		return day
 	}
-	next, err := calendar.AddWorkingDays(from, 1)
-	if err != nil || next > until {
-		return from
+	return from
+}
+
+func nextDay(isoDate string) string {
+	day, err := time.Parse(time.DateOnly, isoDate)
+	if err != nil {
+		return isoDate
 	}
-	return next
+	return day.AddDate(0, 0, 1).Format(time.DateOnly)
 }
