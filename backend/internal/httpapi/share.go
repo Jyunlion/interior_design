@@ -89,23 +89,24 @@ type shareScheduleItem struct {
 const progressScheduleDays = 14
 
 type shareView struct {
-	Kind        store.ShareKind         `json:"kind"`
-	Case        shareCase               `json:"case"`
-	Quote       *store.Quote            `json:"quote,omitempty"`
-	ChangeOrder *store.ChangeOrder      `json:"changeOrder,omitempty"`
-	Payment     *store.PaymentMilestone `json:"payment,omitempty"`
-	Progress    *shareProgress          `json:"progress,omitempty"`
-	Acceptance  *shareAcceptance        `json:"acceptance,omitempty"`
-	Handover    *store.Handover         `json:"handover,omitempty"`
-	Selections  []store.Selection       `json:"selections,omitempty"`
-	Studio      *store.Studio           `json:"studio,omitempty"`
-	Contract    *shareContract          `json:"contract,omitempty"`
-	Document    *store.CaseDocument     `json:"document,omitempty"`
-	Meeting     *store.MeetingNote      `json:"meeting,omitempty"`
-	Crew        *shareCrew              `json:"crew,omitempty"`
-	Settlement  *store.SettlementRecord `json:"settlement,omitempty"`
-	Punch       *sharePunch             `json:"punch,omitempty"`
-	Peer        json.RawMessage         `json:"peer,omitempty"`
+	Kind          store.ShareKind         `json:"kind"`
+	Case          shareCase               `json:"case"`
+	Quote         *store.Quote            `json:"quote,omitempty"`
+	ChangeOrder   *store.ChangeOrder      `json:"changeOrder,omitempty"`
+	Payment       *store.PaymentMilestone `json:"payment,omitempty"`
+	Progress      *shareProgress          `json:"progress,omitempty"`
+	Acceptance    *shareAcceptance        `json:"acceptance,omitempty"`
+	Handover      *store.Handover         `json:"handover,omitempty"`
+	ProgressToken string                  `json:"progressToken,omitempty"`
+	Selections    []store.Selection       `json:"selections,omitempty"`
+	Studio        *store.Studio           `json:"studio,omitempty"`
+	Contract      *shareContract          `json:"contract,omitempty"`
+	Document      *store.CaseDocument     `json:"document,omitempty"`
+	Meeting       *store.MeetingNote      `json:"meeting,omitempty"`
+	Crew          *shareCrew              `json:"crew,omitempty"`
+	Settlement    *store.SettlementRecord `json:"settlement,omitempty"`
+	Punch         *sharePunch             `json:"punch,omitempty"`
+	Peer          json.RawMessage         `json:"peer,omitempty"`
 
 	DrawingApproval *shareDrawingApproval `json:"drawingApproval,omitempty"`
 
@@ -360,6 +361,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareHandover:
 		handover, err := a.store.CaseHandover(ctx, link.CaseID)
 		view.Handover = &handover
+		view.ProgressToken = a.store.ActiveShareToken(ctx, store.ShareProgress, link.CaseID)
 		return view, err
 	case store.ShareSelections:
 		view.Selections, err = a.store.ListSelections(ctx, link.CaseID)

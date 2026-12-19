@@ -45,10 +45,37 @@ describe('PaymentOverview', () => {
     expect(card.querySelector('.money-due')).toBe(due)
     expect(card.firstElementChild?.nextElementSibling).toBe(due)
     expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(340000))
-    expect(within(due).getByText('請在 2026/12/8 前付款')).toBeInTheDocument()
+    expect(within(due).getByText('共 3 筆，合計')).toBeInTheDocument()
+    expect(within(due).queryByText(/請在 .* 前付款/)).not.toBeInTheDocument()
     expect(within(due).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/s/pay-overdue', '/s/pay-requested'])
     expect(within(due).getByText('付款期限 12/8', { selector: '.text-danger' })).toBeInTheDocument()
-    expect(within(due).getByText('設計費')).toBeInTheDocument()
+    expect(within(due).getAllByRole('listitem').map((item) => item.querySelector('.group__title')?.textContent)).toEqual(['完成 1/3', '設計費', '完工'])
+  })
+
+  it('lists each requested installment with its own deadline instead of the earliest one for the sum', () => {
+    const two: ShareMoney = {
+      ...money,
+      designFees: empty,
+      construction: {
+        ...money.construction,
+        lines: [
+          { name: '油漆完工', amount: 400000, status: 'requested', dueOn: '2026-12-27', token: 'pay-paint' },
+          { name: '木作完工', amount: 521666, status: 'requested', dueOn: '2026-02-12', token: 'pay-wood' },
+        ],
+      },
+    }
+    render(<PaymentOverview money={two} today="2026-01-10" />)
+    const due = screen.getByRole('region', { name: '這次要付' })
+    expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(921666))
+    expect(within(due).queryByText(/請在 .* 前付款/)).not.toBeInTheDocument()
+    const rows = within(due).getAllByRole('link')
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual(['/s/pay-wood', '/s/pay-paint'])
+    expect(rows[0]).toHaveTextContent('木作完工')
+    expect(rows[0]).toHaveTextContent(formatMoney(521666))
+    expect(rows[0]).toHaveTextContent('付款期限 2/12')
+    expect(rows[1]).toHaveTextContent('油漆完工')
+    expect(rows[1]).toHaveTextContent(formatMoney(400000))
+    expect(rows[1]).toHaveTextContent('付款期限 12/27')
   })
 
   it('groups milestones with totals, statuses and payment links', () => {
@@ -171,13 +198,11 @@ describe('PaymentOverview', () => {
     expect(within(construction).getByText(`尚未付含${pending}`)).toHaveClass('hint')
   })
 
-  it('shows only the amount and deadline when 待您處理 already lists the milestone', () => {
+  it('still lists every installment with its own deadline when 待您處理 lists the milestones', () => {
     render(<PaymentOverview money={money} today="2026-12-10" listedTokens={new Set(['pay-overdue', 'pay-requested'])} />)
     const due = screen.getByRole('region', { name: '這次要付' })
     expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(340000))
-    expect(within(due).getByText('請在 2026/12/8 前付款')).toBeInTheDocument()
-    expect(within(due).queryByRole('link')).not.toBeInTheDocument()
-    expect(within(due).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(due).getAllByRole('listitem')).toHaveLength(3)
     expect(within(due).getByText('設計費')).toBeInTheDocument()
     const construction = screen.getByRole('region', { name: '工程款' })
     expect(within(construction).getByRole('link', { name: /完成 1\/3/ })).toHaveAttribute('href', '/s/pay-overdue')

@@ -119,10 +119,15 @@ function DueLine({ line }: { line: ShareMoneyLine }) {
   return <li>{line.token ? <a className="group__link" href={`/s/${line.token}`}>{body}</a> : <div className="group__link">{body}</div>}</li>
 }
 
+function byDeadline(a: ShareMoneyLine, b: ShareMoneyLine): number {
+  return (a.dueOn || '9999-12-31').localeCompare(b.dueOn || '9999-12-31')
+}
+
 function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: ReadonlySet<string> }) {
   const billed = [...money.construction.lines, ...money.designFees.lines, ...money.advances.lines].filter((line) => billedStatuses.has(line.status))
   const due = billed.filter((line) => stillDue(line) > 0)
-  const unlisted = billed.filter((line) => !line.token || !listedTokens.has(line.token))
+  const split = due.length > 1
+  const listed = split ? [...billed].sort(byDeadline) : billed.filter((line) => !line.token || !listedTokens.has(line.token))
   const total = due.reduce((sum, line) => sum + stillDue(line), 0)
   const firstDue = due.map((line) => line.dueOn ?? '').filter(Boolean).sort()[0]
   const reported = reportedPending(billed)
@@ -131,17 +136,19 @@ function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: Read
       <h3 id="money-due-title">這次要付</h3>
       {due.length > 0 ? (
         <>
+          {split && <p className="money-due__count muted">共 {due.length} 筆，合計</p>}
           <p className="money-due__amount">
             <Money amount={total} />
           </p>
-          {firstDue && <p className="money-due__deadline">請在 {fullDate(firstDue)} 前付款</p>}
+          {!split && firstDue && <p className="money-due__deadline">請在 {fullDate(firstDue)} 前付款</p>}
+          {split && <p className="hint">各筆金額與期限如下，請依各自的期限付款。</p>}
         </>
       ) : (
         <p className="money-due__none">{reported > 0 ? transferPendingText(reported) : '目前沒有待付款'}</p>
       )}
-      {unlisted.length > 0 && (
+      {listed.length > 0 && (
         <ul className="group">
-          {unlisted.map((line, index) => (
+          {listed.map((line, index) => (
             <DueLine key={`${line.name}-${index}`} line={line} />
           ))}
         </ul>

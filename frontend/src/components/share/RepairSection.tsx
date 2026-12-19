@@ -128,7 +128,7 @@ function RepairSection({ token, repairs, canRepair, reporting, promptElsewhere =
             <li key={repair.id} className="group__item">
               <div className="row">
                 <span className="group__title">{repair.location || '報修'}</span>
-                <StatusBadge status={repair.status} />
+                <StatusBadge status={repair.status === 'open' ? 'received' : repair.status} />
               </div>
               <p className="pre-wrap">{repair.description}</p>
               <span className="muted">
