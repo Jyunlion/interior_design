@@ -87,3 +87,30 @@
 
 ### 需要你執行或核准
 無。
+
+## 後續：#339 加入行事曆的檔案照可施工日
+
+身為師傅，我想要加入行事曆的檔案也跳過案件不能施工的日子並寫上可施工時間，讓手機行事曆和連結一致。
+
+### 範圍
+- 單筆進場連結的「加入行事曆」（`/api/share/{token}/calendar.ics`）、「我的行程」訂閱（`schedule.ics`）、設計師的案場行事曆訂閱裡的工班排程：跨到不能施工日的排程，都改成只涵蓋可施工日的事件。
+- 說明欄多「可施工時間：…」與「不能施工：12/25（五）行憲紀念日、12/27（日）…」（最多列 10 天，超過寫「等 N 天」）。
+- 順手修正：師傅端 `offDays` 原本沒併入停工公告日（只有 `Case.Calendar()` 有），現在一併計入，連結、兩週行程、我的行程也因此跟著正確。
+
+### 假設（重大決策）
+- 採「拆成連續可施工日的多個事件」，不用 `RRULE` 加 `EXDATE`：不依賴各家行事曆對重複事件例外日的實作差異（Google 訂閱檔、iOS 對 `VALUE=DATE` 的 `EXDATE` 支援不一），單次匯入也不會變成師傅不容易改的重複事件。代價是跨很多不施工日時事件變多。
+- 第一段沿用原本 UID，後續段 UID 加 `-part2`、`-part3`…（放在 `@` 之前），訂閱檔更新時才會被視為同一排程的各段。
+- 整段排程都落在不能施工日時保留整段單一事件，避免檔案裡什麼都沒有。
+- 「週日也上工」沿用 `CrewOffDaysBetween`，只抵銷每週日；國定假日、社區不施工日與停工公告仍跳過。
+- 「我的行程」檔案用排程整段的不能施工日（不只今天起），避免已過日期又被補回事件。
+
+### 技術設計
+- `ical.Event.SkipDays`：只作用於整天事件，輸出時 `splitAroundSkipDays` 拆段；有時間的事件不拆。
+- `httpapi/calendar_work.go`：`offDayTimes`、`workCalendarDescriptionLines`；三個事件建構（`crewVisitEvent`、`crewScheduleEvent`、`crewEvent`）套用。
+- `store`：`crewCalendarScan` 多讀停工公告日（`crewStopNoticeOffColumn`）；`CrewScheduleVisit.ScheduleOffDays`（不輸出 JSON）。無新欄位或資料表。
+
+### 驗證方式
+- `ical/ical_test.go`（拆段、邊界、全部跳過、有時間事件、折行與無網域 UID）、`httpapi/calendar_work_days_test.go`（三種檔案、停工公告、週日也上工）。
+
+### 需要你執行或核准
+無。

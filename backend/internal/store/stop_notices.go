@@ -75,6 +75,9 @@ type ShareStopNotice struct {
 const stopNoticeOffColumn = `COALESCE((SELECT string_agg(n.starts_on || ' ' || n.ends_on || ' ' || n.title, chr(10) ORDER BY n.starts_on, n.id)
 	FROM stop_notice_cases nc JOIN stop_notices n ON n.id = nc.stop_notice_id WHERE nc.case_id = cases.id), '')`
 
+const crewStopNoticeOffColumn = `COALESCE((SELECT string_agg(n.starts_on || ' ' || n.ends_on || ' ' || n.title, chr(10) ORDER BY n.starts_on, n.id)
+	FROM stop_notice_cases nc JOIN stop_notices n ON n.id = nc.stop_notice_id WHERE nc.case_id = c.id), '')`
+
 func decodeStopNoticeOffDays(text string) []domain.OffDay {
 	days := []domain.OffDay{}
 	for line := range strings.SplitSeq(text, "\n") {

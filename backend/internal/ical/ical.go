@@ -1,6 +1,7 @@
 package ical
 
 import (
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,6 +22,7 @@ type Event struct {
 	StartsAt    time.Time
 	Duration    time.Duration
 	Busy        bool
+	SkipDays    []time.Time
 }
 
 type Calendar struct {
@@ -53,10 +55,57 @@ func (c Calendar) Encode() string {
 }
 
 func writeEvent(b *strings.Builder, event Event, stamp string) {
-	endsOn := event.EndsOn
-	if endsOn.Before(event.StartsOn) {
-		endsOn = event.StartsOn
+	if event.EndsOn.Before(event.StartsOn) {
+		event.EndsOn = event.StartsOn
 	}
+	for index, part := range splitAroundSkipDays(event) {
+		part.UID = partUID(event.UID, index)
+		writeEventPart(b, part, stamp)
+	}
+}
+
+func splitAroundSkipDays(event Event) []Event {
+	if !event.StartsAt.IsZero() || len(event.SkipDays) == 0 {
+		return []Event{event}
+	}
+	skipped := map[string]bool{}
+	for _, day := range event.SkipDays {
+		skipped[day.Format("20060102")] = true
+	}
+	parts := []Event{}
+	var current *Event
+	for day := event.StartsOn; !day.After(event.EndsOn); day = day.AddDate(0, 0, 1) {
+		if skipped[day.Format("20060102")] {
+			current = nil
+			continue
+		}
+		if current == nil {
+			parts = append(parts, event)
+			current = &parts[len(parts)-1]
+			current.StartsOn = day
+		}
+		current.EndsOn = day
+	}
+	if len(parts) == 0 {
+		return []Event{event}
+	}
+	return parts
+}
+
+func partUID(uid string, index int) string {
+	if index == 0 {
+		return uid
+	}
+	suffix := "-part" + strconv.Itoa(index+1)
+	local, domain, found := strings.Cut(uid, "@")
+	if !found {
+		return uid + suffix
+	}
+	return local + suffix + "@" + domain
+}
+
+func writeEventPart(b *strings.Builder, event Event, stamp string) {
+	endsOn := event.EndsOn
 	writeLine(b, "BEGIN:VEVENT")
 	writeLine(b, "UID:"+event.UID)
 	writeLine(b, "DTSTAMP:"+stamp)
