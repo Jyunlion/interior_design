@@ -1,0 +1,100 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type caseMaterialOrders struct {
+	Orders []store.MaterialOrder `json:"orders"`
+	Trades []tradeStart          `json:"trades"`
+}
+
+func (a *api) registerMaterialOrders(mux *http.ServeMux) {
+	routes := map[string]http.HandlerFunc{
+		"GET /api/cases/{id}/material-orders":    a.listMaterialOrders,
+		"POST /api/cases/{id}/material-orders":   a.createMaterialOrder,
+		"PUT /api/material-orders/{id}":          a.updateMaterialOrder,
+		"POST /api/material-orders/{id}/arrived": a.markMaterialOrderArrived,
+		"POST /api/material-orders/{id}/reopen":  a.reopenMaterialOrder,
+		"DELETE /api/material-orders/{id}":       a.deleteMaterialOrder,
+	}
+	for pattern, handler := range routes {
+		mux.HandleFunc(pattern, a.requireDesigner(handler))
+	}
+}
+
+func (a *api) listMaterialOrders(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	orders, err := a.store.ListMaterialOrders(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	schedule, err := a.store.ListCaseSchedule(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, caseMaterialOrders{Orders: orders, Trades: firstTradeStarts(schedule)})
+}
+
+func (a *api) createMaterialOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.MaterialOrderInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	order, err := a.store.CreateMaterialOrder(r.Context(), id, input)
+	respond(w, http.StatusCreated, order, err)
+}
+
+func (a *api) updateMaterialOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.MaterialOrderInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	order, err := a.store.UpdateMaterialOrder(r.Context(), id, input)
+	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) markMaterialOrderArrived(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.MarkMaterialOrderArrived(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) reopenMaterialOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.ReopenMaterialOrder(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
+}
+
+func (a *api) deleteMaterialOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := a.store.DeleteMaterialOrder(r.Context(), id); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

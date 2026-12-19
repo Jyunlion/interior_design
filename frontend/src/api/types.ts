@@ -87,6 +87,8 @@ export type CaseSummary = {
   pendingCrewClaims?: number
   overdueCrewReports?: number
   clientItemsDue?: number
+  materialOrdersOverdue?: number
+  materialOrdersLate?: number
   quoteExpiresInDays?: number | null
   drawingRemindsDue?: number
   feedbackDue?: number
@@ -2418,3 +2420,24 @@ export type CrewDoneConfirmInput = { confirmed: boolean }
 export type CrewReworkInput = { note: string; photoIds: number[] }
 
 export type CrewReworkDoneInput = { name: string; note: string; photoIds: number[] }
+export type MaterialOrderInput = {
+  item: string
+  vendor: string
+  note: string
+  trade: string
+  orderedOn: string
+  expectedOn: string
+}
+
+export type MaterialOrderWarning = 'late_for_crew' | 'overdue'
+
+export type MaterialOrder = MaterialOrderInput & {
+  id: number
+  caseId: number
+  arrivedOn: string
+  crewStartsOn: string
+  warnings: MaterialOrderWarning[]
+  createdAt: string
+}
+
+export type CaseMaterialOrders = { orders: MaterialOrder[]; trades: { trade: string; startsOn: string }[] }

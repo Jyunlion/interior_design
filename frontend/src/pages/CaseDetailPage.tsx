@@ -13,6 +13,7 @@ import QuotesTab from '../components/case/QuotesTab.tsx'
 import ScheduleTab from '../components/case/ScheduleTab.tsx'
 import SelectionsTab from '../components/case/SelectionsTab.tsx'
 import CaseClientItems from '../components/case/CaseClientItems.tsx'
+import CaseMaterialOrders from '../components/case/CaseMaterialOrders.tsx'
 import CaseBeforeAfter from '../components/case/CaseBeforeAfter.tsx'
 import CaseClosingPack from '../components/case/CaseClosingPack.tsx'
 import CaseFeedback from '../components/case/CaseFeedback.tsx'
@@ -41,6 +42,7 @@ import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
+import { materialOrderAlertCount } from '../lib/materialOrders.ts'
 
 
 function mapUrl(address: string): string {
@@ -74,6 +76,9 @@ function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   }
   if (key === 'site' && (summary.clientItemsDue ?? 0) > 0) {
     return { className: 'tabs__dot', label: `業主自備品 ${summary.clientItemsDue} 項快到期` }
+  }
+  if (key === 'site' && materialOrderAlertCount(summary) > 0) {
+    return { className: 'tabs__dot', label: `材料到貨要追 ${materialOrderAlertCount(summary)} 項` }
   }
   if (key === 'site' && summary.pendingSelections > 0) {
     return { className: 'tabs__dot', label: '需要處理' }
@@ -302,6 +307,9 @@ function CaseDetailPage() {
                   {v.key === 'selections' && caseData.summary.pendingSelections === 0 && (caseData.summary.clientItemsDue ?? 0) > 0 && (
                     <span className="tabs__dot" aria-label="業主自備品快到期" />
                   )}
+                  {v.key === 'selections' && caseData.summary.pendingSelections === 0 && !caseData.summary.clientItemsDue && materialOrderAlertCount(caseData.summary) > 0 && (
+                    <span className="tabs__dot" aria-label="材料到貨要追" />
+                  )}
                 </button>
               ))}
             </div>
@@ -311,6 +319,7 @@ function CaseDetailPage() {
               <>
                 <SelectionsTab caseData={caseData} onChanged={reload} />
                 {!caseData.archivedAt && <CaseClientItems caseData={caseData} onChanged={reload} />}
+                {!caseData.archivedAt && <CaseMaterialOrders caseData={caseData} onChanged={reload} />}
               </>
             )}
             {siteView === 'documents' && <DocumentsTab caseData={caseData} />}

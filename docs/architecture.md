@@ -72,7 +72,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ## 資料模型
 
-60 張表，全部以案件為中心：`cases` 底下有 `quotes`（版本）→ `line_items`、`change_orders`、`payment_milestones`／`milestone_payments`、`case_expenses`、`site_logs` → `photos`、`crew_assignments`、`material_selections`、`client_supplied_items`、`punch_items`、`before_after_pairs`（完工前後對照）、`client_feedback`（業主完工回饋與作品授權）、`handover_items`（交屋點交清單，業主逐項勾收到後簽收）、`settlements`、`case_documents` → `document_approvals`（業主簽名確認某一版圖面）等。跨案資料：`catalog_items`、`quote_bundles`、`crew_contacts`、`studio_profile`、`client_intakes`、`task_snoozes`（首頁待辦延後）、`studio_todo_templates`（待辦範本，單列 JSON；沒有資料列就用內建預設）、`stop_notices`（停工公告，經 `stop_notice_cases` 套到多個案件，日期在讀取案件時併入可施工日；`stop_notice_sends` 記業主與各師傅的 LINE 文字傳送時間）。對外連結統一在 `share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。完整定義看 `backend/internal/store/schema.sql`。
+63 張表，全部以案件為中心：`cases` 底下有 `quotes`（版本）→ `line_items`、`change_orders`、`payment_milestones`／`milestone_payments`、`case_expenses`、`site_logs` → `photos`、`crew_assignments`、`material_selections`、`client_supplied_items`、`material_orders`（設計師向廠商下訂與到貨）、`punch_items`、`before_after_pairs`（完工前後對照）、`client_feedback`（業主完工回饋與作品授權）、`handover_items`（交屋點交清單，業主逐項勾收到後簽收）、`settlements`、`client_refunds`／`deleted_client_refunds`（業主溢收退款與刪除稽核）、`case_documents` → `document_approvals`（業主簽名確認某一版圖面）等。跨案資料：`catalog_items`、`quote_bundles`、`crew_contacts`、`studio_profile`、`client_intakes`、`task_snoozes`（首頁待辦延後）、`studio_todo_templates`（待辦範本，單列 JSON；沒有資料列就用內建預設）、`stop_notices`（停工公告，經 `stop_notice_cases` 套到多個案件，日期在讀取案件時併入可施工日；`stop_notice_sends` 記業主與各師傅的 LINE 文字傳送時間）。對外連結統一在 `share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。完整定義看 `backend/internal/store/schema.sql`。
 
 ## 資料庫規範
 
