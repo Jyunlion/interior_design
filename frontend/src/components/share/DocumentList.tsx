@@ -14,7 +14,7 @@ function DocumentList({ token, documents, heading = '圖面與合約' }: { token
         {documents.map((document) => (
           <li key={document.id} className="group__item">
             <div className="row">
-              <a className="group__title" href={shareProgressDocumentUrl(token, document.id)} target="_blank" rel="noreferrer">
+              <a className="group__title document-link" href={shareProgressDocumentUrl(token, document.id)} target="_blank" rel="noreferrer">
                 {document.title}
               </a>
               <span className="muted">

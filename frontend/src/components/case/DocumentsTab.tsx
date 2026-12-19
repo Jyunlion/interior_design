@@ -122,7 +122,7 @@ function DocumentRow({ caseData, latest, older, findOpen, onChanged, onNewVersio
   return (
     <li className="group__item">
       <div className="row">
-        <a className="group__title" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
+        <a className="group__title document-link" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
           {latest.title}
         </a>
         <span className="badge">第 {latest.version} 版</span>
@@ -154,7 +154,7 @@ function DocumentRow({ caseData, latest, older, findOpen, onChanged, onNewVersio
           {[latest, ...older].map((version) => (
             <li key={version.id} className="group__item">
               <div className="row">
-                <a href={documentFileUrl(version.id)} target="_blank" rel="noreferrer">
+                <a className="document-link" href={documentFileUrl(version.id)} target="_blank" rel="noreferrer">
                   第 {version.version} 版・{formatDate(version.createdAt)}
                 </a>
                 {version.approval?.confirmedAt ? (
