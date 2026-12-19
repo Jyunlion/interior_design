@@ -42,6 +42,7 @@ backend/
   internal/linechat LINE 匯出檔解析與每日整理（Gemini／Claude／純文字）
   internal/blob     照片儲存介面（本機目錄、GCS、加前綴）
   internal/ical     行事曆 .ics 輸出
+  internal/quotexlsx 報價單／變更單 Excel（.xlsx）版面輸出（excelize）
   internal/applog   slog JSON 日誌格式
   internal/storetest 測試用資料庫建立
   internal/repocheck Go／golangci-lint 版本一致檢查
@@ -59,12 +60,13 @@ frontend/
 |------|------|---------|---------|
 | `domain` | 商業規則與計算 | 標準函式庫 | 其他 internal 套件 |
 | `blob`、`ical`、`applog` | 基礎設施（GCS 走 REST，不用 SDK） | 標準函式庫 | `store`、`httpapi` |
+| `quotexlsx` | 報價單 Excel 版面（只收業主看得到的欄位，沒有成本） | 標準函式庫、excelize | `store`、`httpapi` |
 | `linechat` | 對話解析與摘要 | 標準函式庫、外部 AI API（REST／anthropic-sdk-go） | `store`、`httpapi` |
 | `store` | 資料表與用例、交易 | `domain`、`blob`、`linechat` | `httpapi` |
-| `httpapi` | HTTP 邊界 | `store`、`domain`、`linechat`、`ical` | — |
+| `httpapi` | HTTP 邊界 | `store`、`domain`、`linechat`、`ical`、`quotexlsx` | — |
 | `cmd/*` | 組裝 | 全部 | — |
 
-Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢查：`domain`、`blob`、`ical`、`applog`、`linechat` 不可 import 其他 internal 套件；`store` 不可 import `httpapi` 則由編譯器的循環 import 檢查擋住。
+Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢查：`domain`、`blob`、`ical`、`applog`、`linechat`、`quotexlsx` 不可 import 其他 internal 套件；`store` 不可 import `httpapi` 則由編譯器的循環 import 檢查擋住。
 
 前端：`pages` → `components` → `lib`、`api`；`lib` 不 import React 元件（測試檔除外）。
 
@@ -126,3 +128,4 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 | 2026-12-10 | LINE 對話用匯出檔匯入 + 每日 AI 整理 | LINE 官方帳號 webhook | 私人聊天讀不到、不用加好友 | 官方帳號留在提案 |
 | 2026-12-10 | AI 摘要優先用 Gemini 免費額度 | 只用 Claude API | 擁有者要免費 | 內容可能被 Google 使用（擁有者已接受） |
 | 2026-12-18 | 記錄現況架構，不做結構重構 | 依功能重排套件、導入 goose | 沒有實際痛點，重構風險高 | 偏離處列在上方 |
+| 2026-12-19 | 報價單 Excel 在後端用 excelize（BSD-3）產生，獨立 `quotexlsx` 套件 | 前端 SheetJS、CSV | 不加前端 bundle、可設格式與列印設定；輸入結構沒有成本欄位 | 新增 Go 依賴 excelize v2 |

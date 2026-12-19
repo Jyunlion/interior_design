@@ -66,6 +66,16 @@ describe('QuotePage unsaved edits', () => {
     expect(localStorage.getItem('quoteDraft:4')).toBeNull()
   })
 
+  it('offers the saved quote as an Excel download and warns while edits are unsaved', async () => {
+    stubServer(quote)
+    renderPage()
+    const link = await screen.findByRole('link', { name: '下載 Excel' })
+    expect(link.getAttribute('href')).toBe('/api/quotes/4/quote.xlsx')
+    expect(screen.queryByText(/Excel 只會有已儲存的內容/)).toBeNull()
+    fireEvent.change(screen.getByLabelText(/備註與條款/), { target: { value: '未含稅，付款三期' } })
+    expect(screen.getByText(/Excel 只會有已儲存的內容/)).toBeTruthy()
+  })
+
   it('ignores a local draft once the quote changed on the server', async () => {
     stubServer(quote)
     const first = renderPage()
