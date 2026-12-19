@@ -60,11 +60,7 @@ function Warranty({ progress, token, studioPhone }: { progress: Progress; token:
   )
 }
 
-function CareNotes({ progress }: { progress: Progress }) {
-  const guides = progress.careGuides ?? []
-  if (guides.length === 0) {
-    return <p className="muted">沒有對應的保養須知。</p>
-  }
+function CareNotes({ guides }: { guides: NonNullable<Progress['careGuides']> }) {
   return (
     <div className="stack">
       {guides.map((guide) => (
@@ -81,11 +77,7 @@ function CareNotes({ progress }: { progress: Progress }) {
   )
 }
 
-function Handover({ closing }: { closing: ShareClosing }) {
-  const handover = closing.handover
-  if (!handover) {
-    return <p className="muted">尚無交屋點交簽收紀錄。</p>
-  }
+function Handover({ handover }: { handover: NonNullable<ShareClosing['handover']> }) {
   return (
     <>
       <p>
@@ -183,6 +175,7 @@ function ClosingPackPage() {
     return <main className="page page--narrow">{error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}</main>
   }
   const progress = view.progress
+  const careGuides = progress.careGuides ?? []
   return (
     <main className="page share-page closing-pack">
       <header className="doc-header">
@@ -203,18 +196,24 @@ function ClosingPackPage() {
         <h2 id="closing-warranty">保固卡</h2>
         <Warranty progress={progress} token={token} studioPhone={view.studio?.phone} />
       </section>
-      <section className="stack closing-pack__section" aria-labelledby="closing-care">
-        <h2 id="closing-care">保養須知</h2>
-        <CareNotes progress={progress} />
-      </section>
-      <section className="stack closing-pack__section" aria-labelledby="closing-handover">
-        <h2 id="closing-handover">交屋點交</h2>
-        <Handover closing={closing} />
-      </section>
-      <section className="stack closing-pack__section" aria-labelledby="closing-documents">
-        <h2 id="closing-documents">最終圖面與合約</h2>
-        {progress.documents.length > 0 ? <DocumentList token={token} documents={progress.documents} heading="" /> : <p className="muted">沒有可下載的圖面或合約。</p>}
-      </section>
+      {careGuides.length > 0 && (
+        <section className="stack closing-pack__section" aria-labelledby="closing-care">
+          <h2 id="closing-care">保養須知</h2>
+          <CareNotes guides={careGuides} />
+        </section>
+      )}
+      {closing.handover && (
+        <section className="stack closing-pack__section" aria-labelledby="closing-handover">
+          <h2 id="closing-handover">交屋點交</h2>
+          <Handover handover={closing.handover} />
+        </section>
+      )}
+      {progress.documents.length > 0 && (
+        <section className="stack closing-pack__section" aria-labelledby="closing-documents">
+          <h2 id="closing-documents">最終圖面與合約</h2>
+          <DocumentList token={token} documents={progress.documents} heading="" />
+        </section>
+      )}
       <section className="stack closing-pack__section" aria-labelledby="closing-payments">
         <h2 id="closing-payments">付款紀錄</h2>
         <Payments progress={progress} />
