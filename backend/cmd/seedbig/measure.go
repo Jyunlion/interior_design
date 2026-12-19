@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/httpapi"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 	"github.com/jackc/pgx/v5"
@@ -26,12 +28,14 @@ const benchPassword = "seedbig-pass"
 
 type queryCounter struct {
 	count      atomic.Int64
+	latency    time.Duration
 	mu         sync.Mutex
 	statements map[string]int
 }
 
 func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	c.count.Add(1)
+	time.Sleep(c.latency)
 	c.mu.Lock()
 	if c.statements != nil {
 		c.statements[strings.Join(strings.Fields(data.SQL), " ")]++
@@ -72,7 +76,13 @@ type benchClient struct {
 	counter *queryCounter
 }
 
-func measure(ctx context.Context, db *sql.DB, dataStore *store.Store, counter *queryCounter, runs int, tracePath string, out io.Writer) error {
+type measureMode struct {
+	runs      int
+	tracePath string
+	home      bool
+}
+
+func measure(ctx context.Context, db *sql.DB, dataStore *store.Store, counter *queryCounter, mode measureMode, out io.Writer) error {
 	server := httptest.NewServer(httpapi.NewRouter(httpapi.Config{Store: dataStore, Password: benchPassword}))
 	defer server.Close()
 	jar, err := cookiejar.New(nil)
@@ -82,6 +92,9 @@ func measure(ctx context.Context, db *sql.DB, dataStore *store.Store, counter *q
 	bench := benchClient{base: server.URL, client: &http.Client{Jar: jar}, counter: counter}
 	if err := bench.login(); err != nil {
 		return err
+	}
+	if mode.home {
+		return bench.homeLoad(homePaths(time.Now()), mode.runs, out)
 	}
 	caseID, quoteID, err := bench.busiestActiveCase()
 	if err != nil {
@@ -100,13 +113,13 @@ func measure(ctx context.Context, db *sql.DB, dataStore *store.Store, counter *q
 		return err
 	}
 	targets.caseID, targets.quoteID, targets.progressToken, targets.calendarToken = caseID, quoteID, progressToken, calendarToken
-	if tracePath != "" {
-		return bench.trace(targets.expand(tracePath), out)
+	if mode.tracePath != "" {
+		return bench.trace(targets.expand(mode.tracePath), out)
 	}
 	paths := benchPaths(targets)
 	results := make([]endpointResult, 0, len(paths))
 	for _, path := range paths {
-		result, err := bench.time(path, runs)
+		result, err := bench.time(path, mode.runs)
 		if err != nil {
 			return err
 		}
@@ -211,6 +224,8 @@ func benchPaths(t benchTargets) []string {
 		"/api/crew-contacts",
 		fmt.Sprintf("/api/crew-contacts/%d", t.crewContactID),
 		"/api/crew-name-dismissals",
+		"/api/stop-notices",
+		"/api/payables/due",
 		"/api/calendar/" + t.calendarToken + ".ics",
 		"/api/export",
 		casePath,
@@ -296,8 +311,7 @@ func (b benchClient) time(path string, runs int) (endpointResult, error) {
 		result.warmQuery = queries
 		durations = append(durations, elapsed)
 	}
-	slices.Sort(durations)
-	result.medianMs = durations[len(durations)/2]
+	result.medianMs = median(durations)
 	return result, nil
 }
 
@@ -346,4 +360,58 @@ func truncate(text string, limit int) string {
 		return text
 	}
 	return string(runes[:limit]) + "…"
+}
+
+func homePaths(now time.Time) []string {
+	today := now.In(domain.Taipei).Format(time.DateOnly)
+	tomorrow := now.In(domain.Taipei).AddDate(0, 0, 1).Format(time.DateOnly)
+	return []string{
+		"/api/auth/me", "/api/studio", "/api/todos/due", "/api/client-intakes",
+		"/api/appointments?from=" + today + "&to=" + today, "/api/schedule?from=" + today + "&to=" + today,
+		"/api/day-reminders?day=" + tomorrow, "/api/backup-status", "/api/activity", "/api/cases",
+		"/api/payables/due", "/api/stop-notices",
+	}
+}
+
+func (b benchClient) homeLoad(paths []string, runs int, out io.Writer) error {
+	totals := make([]float64, 0, runs)
+	perPath := make([][]float64, len(paths))
+	statuses := make([]int, len(paths))
+	errs := make([]error, len(paths))
+	for range max(runs, 1) {
+		var wg sync.WaitGroup
+		started := time.Now()
+		for i, path := range paths {
+			wg.Go(func() {
+				requestStarted := time.Now()
+				response, err := b.client.Get(b.base + path)
+				if err != nil {
+					errs[i] = err
+					return
+				}
+				_, _ = io.Copy(io.Discard, response.Body)
+				_ = response.Body.Close()
+				statuses[i] = response.StatusCode
+				perPath[i] = append(perPath[i], float64(time.Since(requestStarted).Microseconds())/1000)
+			})
+		}
+		wg.Wait()
+		if err := errors.Join(errs...); err != nil {
+			return err
+		}
+		totals = append(totals, float64(time.Since(started).Microseconds())/1000)
+	}
+	table := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(table, "| home request (all fired together)\t| status\t| median ms\t|")
+	for i, path := range paths {
+		_, _ = fmt.Fprintf(table, "| %s\t| %d\t| %.1f\t|\n", path, statuses[i], median(perPath[i]))
+	}
+	_, _ = fmt.Fprintf(table, "| all %d requests done\t| \t| %.1f\t|\n", len(paths), median(totals))
+	return table.Flush()
+}
+
+func median(values []float64) float64 {
+	sorted := slices.Clone(values)
+	slices.Sort(sorted)
+	return sorted[len(sorted)/2]
 }

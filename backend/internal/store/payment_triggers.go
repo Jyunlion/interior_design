@@ -136,8 +136,8 @@ func (s *Store) WithMilestoneTriggers(ctx context.Context, caseID int64, milesto
 
 func (s *Store) withBillingReady(ctx context.Context, cases []CaseWithSummary) ([]CaseWithSummary, error) {
 	ids := make([]int64, len(cases))
-	for i, c := range cases {
-		ids[i] = c.ID
+	for i := range cases {
+		ids[i] = cases[i].ID
 	}
 	triggers, err := milestoneTriggers(ctx, s.db, s.today(), ids)
 	if err != nil {

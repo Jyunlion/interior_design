@@ -965,3 +965,14 @@ CREATE TABLE IF NOT EXISTS stop_notice_sends (
     PRIMARY KEY (stop_notice_id, case_id, assignment_id)
 );
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS warranty_checkin_sent_at TEXT;
+
+DO $$
+BEGIN
+    IF current_setting('jit') <> 'off' THEN
+        PERFORM set_config('jit', 'off', false);
+        EXECUTE format('ALTER DATABASE %I SET jit = off', current_database());
+    END IF;
+EXCEPTION WHEN insufficient_privilege OR internal_error OR unique_violation THEN
+    NULL;
+END
+$$;
