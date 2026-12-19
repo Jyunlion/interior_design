@@ -46,9 +46,13 @@ func TestBankStatementSuggestsReportsAndInstallmentsUntilConfirmed(t *testing.T)
 		first.Suggestion.ClientName != "陳先生" || first.Suggestion.AccountLast5 != "12345" {
 		t.Fatalf("first line = %+v suggestion %+v", first, first.Suggestion)
 	}
-	if second.Confidence != domain.DepositAmountOnly || second.Suggestion == nil || second.Suggestion.Kind != store.BankMatchMilestone ||
-		second.Suggestion.ID != older[0].ID || len(second.Alternatives) != 1 || second.Alternatives[0].ID != newer[0].ID {
+	if second.Confidence != domain.DepositAmbiguous || second.Suggestion != nil || len(second.Alternatives) != 2 ||
+		second.Alternatives[0].ID != older[0].ID || second.Alternatives[1].ID != newer[0].ID {
 		t.Fatalf("second line = %+v suggestion %+v", second, second.Suggestion)
+	}
+	named := tc.matchBankStatement("2026/12/11 轉帳 50,000 1,080,000 張太太").Lines[0]
+	if named.Confidence != domain.DepositAmountOnly || !named.NameMatch || named.Suggestion == nil || named.Suggestion.ID != newer[0].ID {
+		t.Fatalf("named line = %+v suggestion %+v", named, named.Suggestion)
 	}
 	if third.Confidence != domain.DepositNoMatch || third.Suggestion != nil || len(third.Alternatives) != 0 {
 		t.Fatalf("third line = %+v", third)

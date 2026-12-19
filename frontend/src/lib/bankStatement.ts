@@ -7,6 +7,7 @@ export const confidenceLabels: Record<DepositConfidence, string> = {
   partial: '部分收款',
   none: '找不到',
   recorded: '已記錄',
+  ambiguous: '同金額多筆',
 }
 
 export function decodeStatementFile(bytes: ArrayBuffer): string {

@@ -15,7 +15,7 @@ const report: BankMatchCandidate = {
   reportedBy: '王小姐',
 }
 const milestone: BankMatchCandidate = { ...report, kind: 'milestone', id: 4, clientName: '', accountLast5: '', reportedBy: '' }
-const line: BankMatchLine = { line: 2, date: '2026-12-10', amount: 30000, tail: '', text: '', confidence: 'amount', suggestion: report, alternatives: [milestone] }
+const line: BankMatchLine = { line: 2, date: '2026-12-10', amount: 30000, tail: '', text: '', confidence: 'amount', suggestion: report, nameMatch: false, alternatives: [milestone] }
 
 describe('bank statement helpers', () => {
   it('decodes UTF-8 and falls back to Big5 bank exports', () => {

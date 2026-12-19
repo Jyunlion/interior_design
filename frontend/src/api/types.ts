@@ -2185,7 +2185,7 @@ export type BankMatchCandidate = {
   reportedBy: string
 }
 
-export type DepositConfidence = 'recorded' | 'amount_tail' | 'amount' | 'partial' | 'none'
+export type DepositConfidence = 'recorded' | 'amount_tail' | 'amount' | 'partial' | 'none' | 'ambiguous'
 
 export type BankMatchLine = {
   line: number
@@ -2195,6 +2195,7 @@ export type BankMatchLine = {
   text: string
   confidence: DepositConfidence
   suggestion: BankMatchCandidate | null
+  nameMatch: boolean
   alternatives: BankMatchCandidate[]
 }
 
