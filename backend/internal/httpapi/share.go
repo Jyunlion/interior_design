@@ -44,6 +44,7 @@ type shareProgress struct {
 	Appointments  []shareAppointment       `json:"appointments"`
 	Stage         *shareStage              `json:"stage"`
 	ClientItems   []shareClientItem        `json:"clientItems"`
+	BeforeAfter   []shareBeforeAfterPair   `json:"beforeAfter"`
 }
 
 type shareWarranty struct {
@@ -516,9 +517,13 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
+	beforeAfter, err := a.shareBeforeAfter(ctx, caseID)
+	if err != nil {
+		return shareProgress{}, err
+	}
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: upcoming, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei())}, nil
+		Appointments: shareAppointments(appointments), Stage: stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter}, nil
 }
 
 func (a *api) caseCareGuides(ctx context.Context, c store.Case, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) ([]store.CareGuide, error) {

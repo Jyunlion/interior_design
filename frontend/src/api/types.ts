@@ -600,6 +600,7 @@ export type ShareView = {
     appointments?: ShareAppointment[]
     stage?: ProgressStage | null
     clientItems?: ShareClientItem[]
+    beforeAfter?: ShareBeforeAfterPair[]
   }
   acceptance?: {
     items: PunchItem[]
@@ -1857,3 +1858,10 @@ export type TaxPeriodReport = {
   uninvoicedCount: number
   uninvoicedTotal: number
 }
+export type BeforeAfterPairInput = { space: string; beforePhotoId: number; afterPhotoId: number }
+export type BeforeAfterOrderInput = { pairIds: number[] }
+export type BeforeAfterPair = BeforeAfterPairInput & { id: number; caseId: number; position: number }
+export type PairablePhotoSource = 'site_log' | 'change_order' | 'punch_item' | 'punch_fix' | 'selection' | 'crew'
+export type PairablePhoto = { id: number; source: PairablePhotoSource; label: string; takenOn: string }
+export type CaseBeforeAfter = { pairs: BeforeAfterPair[]; photos: PairablePhoto[] }
+export type ShareBeforeAfterPair = { id: number; space: string; beforePhotoId: number; afterPhotoId: number }

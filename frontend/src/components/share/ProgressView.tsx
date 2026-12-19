@@ -9,6 +9,7 @@ import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
 import ClientSuppliedItems from './ClientSuppliedItems.tsx'
+import BeforeAfterAlbum from './BeforeAfterAlbum.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
@@ -51,6 +52,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
         canRequest={progress.canRequest}
         onUpdated={onUpdated}
       />
+      <BeforeAfterAlbum token={token} pairs={progress.beforeAfter ?? []} />
       {progress.warranty && (
         <WarrantyCard
           warranty={progress.warranty}

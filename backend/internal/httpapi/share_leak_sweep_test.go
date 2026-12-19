@@ -119,6 +119,8 @@ type leakSweepSeed struct {
 	otherCaseLink string
 	receiptPhoto  int64
 	crewBPhoto    int64
+	pairedPhoto   int64
+	crewDonePhoto int64
 	todoPhoto     int64
 	internalDoc   int64
 	appointmentID int64
@@ -232,6 +234,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	client.uploadPhotoTo("/api/share/"+linkB.Token+"/crew-request-photos", http.StatusCreated, &crewBPhoto)
 	seed.crewBPhoto = crewBPhoto.ID
 	client.do(http.MethodPost, "/api/share/"+linkB.Token+"/crew-requests", map[string]any{"name": "乙師傅", "item": value(canaryCrewBRequest), "photoIds": []int64{crewBPhoto.ID}}, http.StatusCreated, nil)
+	seed.pairedPhoto = uploadedPhotoID(client, "/api/share/"+linkB.Token+"/crew-photos")
+	seed.crewDonePhoto = uploadedPhotoID(client, "/api/share/"+linkB.Token+"/crew-photos")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/before-after", caseID), store.BeforeAfterPairInput{Space: "客廳", BeforePhotoID: sitePhoto.ID, AfterPhotoID: seed.pairedPhoto}, http.StatusCreated, nil)
 	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/crew-claims", map[string]any{"name": "甲師傅", "amount": 12000, "description": value(canaryCrewAClaim)}, http.StatusCreated, nil)
 	client.do(http.MethodPost, "/api/share/"+linkB.Token+"/crew-claims", map[string]any{"name": "乙師傅", "amount": 9000, "description": value(canaryCrewBClaim)}, http.StatusCreated, nil)
 	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/pay-ack", map[string]any{"name": value(canaryCrewAPayAck), "amount": *canaryAmount(value(canaryCrewAPay))}, http.StatusOK, nil)
@@ -351,7 +356,13 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 	fetch(fmt.Sprintf("%s/documents/%d", base, seed.internalDoc), receiptStatus)
 	if kind != store.SharePeer {
 		fetch(fmt.Sprintf("%s/photos/%d", base, seed.crewBPhoto), http.StatusNotFound)
+		fetch(fmt.Sprintf("%s/photos/%d", base, seed.crewDonePhoto), http.StatusNotFound)
 	}
+	pairedStatus := http.StatusNotFound
+	if kind == store.SharePeer || kind == store.ShareProgress {
+		pairedStatus = http.StatusOK
+	}
+	fetch(fmt.Sprintf("%s/photos/%d", base, seed.pairedPhoto), pairedStatus)
 	todoPhotoStatus := http.StatusNotFound
 	if kind == store.SharePeer || kind == store.ShareProgress {
 		todoPhotoStatus = http.StatusOK

@@ -113,6 +113,8 @@ import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointm
 import type { Measurement, MeasurementInput } from './types.ts'
 import { clientItemInput, clientItemStatusInput } from './inputs.ts'
 import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
+import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
+import type { BeforeAfterPair, BeforeAfterPairInput, CaseBeforeAfter } from './types.ts'
 import { measurementInput } from './inputs.ts'
 import { quoteValidUntilInput } from './inputs.ts'
 import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
@@ -504,6 +506,13 @@ export const api = {
   deleteClientItem: (id: number) => request<void>('DELETE', `/client-items/${id}`),
   markClientItem: (token: string, id: number, status: ClientItemStatus) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/client-items/${id}/status`, clientItemStatusInput({ status })),
+  listBeforeAfter: (caseId: number) => request<CaseBeforeAfter>('GET', `/cases/${caseId}/before-after`),
+  createBeforeAfter: (caseId: number, input: BeforeAfterPairInput) =>
+    request<BeforeAfterPair>('POST', `/cases/${caseId}/before-after`, beforeAfterPairInput(input)),
+  updateBeforeAfter: (id: number, input: BeforeAfterPairInput) => request<BeforeAfterPair>('PUT', `/before-after/${id}`, beforeAfterPairInput(input)),
+  deleteBeforeAfter: (id: number) => request<void>('DELETE', `/before-after/${id}`),
+  reorderBeforeAfter: (caseId: number, pairIds: number[]) =>
+    request<BeforeAfterPair[]>('PUT', `/cases/${caseId}/before-after/order`, beforeAfterOrderInput({ pairIds })),
   dayReminders: (day: string) => request<DayReminders>('GET', `/day-reminders?day=${encodeURIComponent(day)}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getPeerLink: (caseId: number) => request<{ token: string }>('GET', `/cases/${caseId}/peer-link`),

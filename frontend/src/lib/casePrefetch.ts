@@ -44,6 +44,7 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView }: C
   } else if (tab === 'punch') {
     api.listPunchItems(caseId)
     api.listRepairs(caseId)
+    api.listBeforeAfter(caseId)
   }
 }
 
