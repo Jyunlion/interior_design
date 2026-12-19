@@ -87,6 +87,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.t.Helper()
 	tc.rawExport()
 	tc.do(http.MethodPut, "/api/studio", store.Studio{Name: "木與光設計", Phone: "02-1234-5678", BankName: "台灣銀行", BankAccount: "123456789"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "大樓案", "offWeekdays": []int{0, 6}, "workOnHolidays": true, "extraOffDates": []string{"2027-01-05"}, "workHours": "平日 08:30–17:30"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "油漆", Name: "乳膠漆", Unit: "坪", UnitPrice: 1200, UnitCost: 800}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, "/api/quote-bundles", store.QuoteBundleInput{Name: "浴室翻新", Items: bathroomItems()}, http.StatusCreated, nil)
 	tc.do(http.MethodPut, "/api/care-guides", map[string]any{"guides": []map[string]any{{"trade": "冷氣", "tips": []string{"濾網每月清洗"}}}}, http.StatusOK, nil)
@@ -273,6 +274,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "day_rate") || !anyRowHas(t, tables["crew_labor_days"], "corrected_at") {
 		t.Fatal("seed data must include a day-rate crew schedule with a corrected labor day")
+	}
+	if !anyRowIsTrue(t, tables["cases"], "work_on_holidays") || !anyRowContains(t, tables["cases"], "extra_off_dates", "2027-01-05") || !anyRowContains(t, tables["cases"], "work_hours", "平日 08:30–17:30") {
+		t.Fatal("seed data must include a case work calendar")
 	}
 	if !anyRowIsTrue(t, tables["crew_assignments"], "sunday_work") {
 		t.Fatal("seed data must include a crew schedule that works on Sundays")

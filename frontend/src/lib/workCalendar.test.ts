@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import type { WorkCalendar } from '../api/types.ts'
+import { addWorkingDays, endAfterWorkingDays, offDaysBetween, offDaysText, offReason, workingDaysBetween } from './workCalendar.ts'
+
+const calendar: WorkCalendar = {
+  offWeekdays: [0],
+  offDates: [
+    { date: '2026-12-23', reason: '不施工日' },
+    { date: '2026-12-25', reason: '行憲紀念日' },
+  ],
+}
+
+describe('workCalendar', () => {
+  it('names the reason a day is off', () => {
+    expect(offReason(calendar, '2026-12-20')).toBe('週日')
+    expect(offReason(calendar, '2026-12-25')).toBe('行憲紀念日')
+    expect(offReason(calendar, '2026-12-21')).toBe('')
+    expect(offReason(undefined, '2026-12-20')).toBe('')
+  })
+
+  it('adds working days skipping off days', () => {
+    expect(addWorkingDays(calendar, '2026-12-22', 3)).toBe('2026-12-28')
+    expect(addWorkingDays(calendar, '2026-12-22', 0)).toBe('2026-12-22')
+    expect(addWorkingDays(undefined, '2026-12-22', 3)).toBe('2026-12-25')
+    expect(addWorkingDays({ offWeekdays: [0, 1, 2, 3, 4, 5, 6], offDates: [] }, '2026-12-22', 2)).toBe('2026-12-24')
+  })
+
+  it('counts and lists off days in a range', () => {
+    expect(workingDaysBetween(calendar, '2026-12-21', '2026-12-27')).toBe(4)
+    expect(offDaysBetween(calendar, '2026-12-24', '2026-12-27')).toEqual([
+      { date: '2026-12-25', reason: '行憲紀念日' },
+      { date: '2026-12-27', reason: '週日' },
+    ])
+    expect(offDaysBetween(calendar, '2026-12-24', '')).toEqual([])
+  })
+
+  it('finds the end date that keeps a number of working days', () => {
+    expect(endAfterWorkingDays(calendar, '2026-12-24', 3)).toBe('2026-12-28')
+    expect(endAfterWorkingDays(calendar, '2026-12-27', 1)).toBe('2026-12-27')
+    expect(endAfterWorkingDays(undefined, '2026-12-24', 3)).toBe('2026-12-26')
+  })
+
+  it('writes off days briefly', () => {
+    expect(offDaysText(offDaysBetween(calendar, '2026-12-23', '2026-12-27'))).toBe('12/23（三）不施工日、12/25（五）行憲紀念日、12/27（日）')
+    expect(offDaysText(offDaysBetween(calendar, '2026-12-01', '2027-01-31'), 2)).toMatch(/等 \d+ 天$/)
+  })
+})

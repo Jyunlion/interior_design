@@ -7,6 +7,7 @@ import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
 import PeerShareCard from '../components/case/PeerShareCard.tsx'
 import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
+import WorkCalendarFields from '../components/case/WorkCalendarFields.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import InvoiceInfoFields from '../components/InvoiceInfoFields.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -34,6 +35,19 @@ const emptyCase: CaseInput = {
   startOn: '',
   finishOn: '',
   siteRules: '',
+  offWeekdays: [0],
+  workOnHolidays: false,
+  extraOffDates: [],
+  workHours: '',
+}
+
+function calendarOf(c: Partial<CaseInput>): Pick<CaseInput, 'offWeekdays' | 'workOnHolidays' | 'extraOffDates' | 'workHours'> {
+  return {
+    offWeekdays: c.offWeekdays ?? emptyCase.offWeekdays,
+    workOnHolidays: c.workOnHolidays ?? false,
+    extraOffDates: c.extraOffDates ?? [],
+    workHours: c.workHours ?? '',
+  }
 }
 
 function CaseFormPage() {
@@ -88,8 +102,8 @@ function CaseFormPage() {
     Promise.all([api.getCase(id), api.listWarrantyItems(id), adjustStops ? stopDays : null])
       .then(([c, items, stops]) => {
         setExisting(c)
-        const adjustment = stops ? stopAdjustment(stops, c.finishOn) : null
-        setForm({ ...caseInput(c), ...(adjustment ? { finishOn: adjustment.finishOn } : {}) })
+        const adjustment = stops ? stopAdjustment(stops, c.finishOn, c.workCalendar) : null
+        setForm({ ...caseInput(c), ...calendarOf(c), ...(adjustment ? { finishOn: adjustment.finishOn } : {}) })
         if (adjustment) {
           setFinishChangeReason(adjustment.reason)
           setAdjustNotice(`已依上次調整後停工 ${adjustment.days} 天，把預計完工從 ${formatPlanDay(c.finishOn)} 延到 ${formatPlanDay(adjustment.finishOn)}，日期和原因都可以修改，按儲存才會生效。`)
@@ -222,6 +236,7 @@ function CaseFormPage() {
           />
           <span className="hint">只給師傅看：會顯示在師傅的進場連結，也會帶進「傳給師傅」的 LINE 訊息；業主的連結不會出現。</span>
         </label>
+        <WorkCalendarFields value={form} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
         <label className="field">
           <span>坪數</span>
           <input

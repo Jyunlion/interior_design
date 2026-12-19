@@ -1,7 +1,7 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { ShareView, Studio } from '../../api/types.ts'
+import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
@@ -28,9 +28,10 @@ type ProgressViewProps = UpdateProps & {
   progress: NonNullable<ShareView['progress']>
   studio?: Studio
   finishOn?: string
+  calendar?: WorkCalendar
 }
 
-function ProgressView({ token, progress, studio, finishOn, onUpdated }: ProgressViewProps) {
+function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }: ProgressViewProps) {
   const [reporting, setReporting] = useState(false)
   const [opened, openDocument, closeDocument] = useOpenedDocument()
   const startReport = () => {
@@ -39,7 +40,7 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
   }
   const todoTokens = new Set(progress.todos.flatMap((todo) => (todo.token ? [todo.token] : [])))
   if (opened) {
-    return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} onClose={closeDocument} />
+    return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} calendar={calendar} onClose={closeDocument} />
   }
   return (
     <section className="stack">

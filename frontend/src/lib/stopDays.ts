@@ -1,5 +1,5 @@
-import type { CrewAssignment, SiteLog, StopDay, StopDays, StopReason } from '../api/types.ts'
-import { addDays } from './schedule.ts'
+import type { CrewAssignment, SiteLog, StopDay, StopDays, StopReason, WorkCalendar } from '../api/types.ts'
+import { addWorkingDays } from './workCalendar.ts'
 
 export const stopReasonChoices: { reason: StopReason; label: string }[] = [
   { reason: 'weather', label: '天候（下雨／颱風）' },
@@ -65,12 +65,12 @@ export function stopSplitText(stops: StopDays): string {
 
 export type StopAdjustment = { days: number; finishOn: string; reason: string }
 
-export function stopAdjustment(stops: StopDays, finishOn: string): StopAdjustment | null {
+export function stopAdjustment(stops: StopDays, finishOn: string, calendar?: WorkCalendar): StopAdjustment | null {
   const days = stopDaysSinceLastChange(stops).length
   if (!finishOn || days === 0) {
     return null
   }
-  return { days, finishOn: addDays(finishOn, days), reason: finishChangeSuggestion(stops) }
+  return { days, finishOn: addWorkingDays(calendar, finishOn, days), reason: finishChangeSuggestion(stops) }
 }
 
 export function isAutoStopSummary(log: Pick<SiteLog, 'summary' | 'stopReason'>): boolean {

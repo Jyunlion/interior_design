@@ -49,6 +49,8 @@ describe('stop days', () => {
   it('suggests pushing the finish date by the new stop days', () => {
     expect(stopAdjustment({ ...stops, lastChangeOn: '2026-11-22' }, '2027-01-30')).toEqual({ days: 2, finishOn: '2027-02-01', reason: '停工 2 天（天候 1、業主變更 1）' })
     expect(stopAdjustment({ ...stops, lastChangeOn: '2026-11-26' }, '2027-01-30')).toBeNull()
+    const calendar = { offWeekdays: [0], offDates: [{ date: '2027-02-01', reason: '不施工日' }] }
+    expect(stopAdjustment({ ...stops, lastChangeOn: '2026-11-22' }, '2027-01-30', calendar)?.finishOn).toBe('2027-02-03')
     expect(stopAdjustment(stops, '')).toBeNull()
   })
 

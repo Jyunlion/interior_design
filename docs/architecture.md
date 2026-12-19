@@ -36,7 +36,7 @@ backend/
   cmd/restore     從備份 JSON 還原（說明見 deploy.md）
   cmd/seedbig     本機大量資料量測與 SQL 追蹤（CI 不跑）
   cmd/snapshot    抓取各 API 回應前後比對，用在重構前後確認行為不變
-  internal/domain   純商業規則：金額、稅、付款節點、請款時機、結算、保固、報價差異（不碰資料庫與 HTTP）
+  internal/domain   純商業規則：金額、稅、付款節點、請款時機、結算、保固、報價差異、可施工日與國定假日（不碰資料庫與 HTTP）
   internal/store    資料存取與用例：每個功能一個檔案，schema.sql 內嵌
   internal/httpapi  路由、輸入解析、權限、分享頁組裝、快取與限流
   internal/linechat LINE 匯出檔解析與每日整理（Gemini／Claude／純文字）

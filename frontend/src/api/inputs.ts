@@ -68,7 +68,7 @@ export const crewRequestHandleInput = only<CrewRequestHandleInput>({ reply: true
 import type { MeasurementInput } from './types.ts'
 export const measurementInput = only<MeasurementInput>({ name: true, lengthCm: true, widthCm: true, heightCm: true, note: true })
 import type { CaseInput } from './types.ts'
-export const caseInput = only<CaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true })
+export const caseInput = only<CaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true, offWeekdays: true, workOnHolidays: true, extraOffDates: true, workHours: true })
 import type { AppointmentReplyInput } from './types.ts'
 export const appointmentReplyInput = only<AppointmentReplyInput>({ name: true, status: true, startsOn: true, startsAt: true, message: true })
 import type { CrewClaimInput, CrewClaimRecordInput, CrewClaimReturnInput } from './types.ts'

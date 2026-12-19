@@ -32,7 +32,7 @@ func TestCrewRequestsRescheduleAndDesignerAcceptsIt(t *testing.T) {
 
 	var view shareView
 	crew.do(http.MethodPost, reschedule, map[string]any{"name": "阿明", "startsOn": "2026-12-18", "reason": "前一場延誤"}, http.StatusOK, &view)
-	if view.Crew.ConfirmedAt != nil || view.Crew.Reschedule == nil || view.Crew.Reschedule.StartsOn != "2026-12-18" || view.Crew.Reschedule.EndsOn != "2026-12-20" || view.Crew.Reschedule.Reason != "前一場延誤" {
+	if view.Crew.ConfirmedAt != nil || view.Crew.Reschedule == nil || view.Crew.Reschedule.StartsOn != "2026-12-18" || view.Crew.Reschedule.EndsOn != "2026-12-21" || view.Crew.Reschedule.Reason != "前一場延誤" {
 		t.Fatalf("crew view after request: %+v", view.Crew)
 	}
 	_, body := crew.fetch("/api/share/" + link.Token)
@@ -42,13 +42,13 @@ func TestCrewRequestsRescheduleAndDesignerAcceptsIt(t *testing.T) {
 
 	var activity []store.Activity
 	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activity)
-	if len(activity) != 1 || activity[0].Kind != store.ActivityCrewReschedule || activity[0].Title != "水電改到 12/18～12/20" || activity[0].By != "阿明" || activity[0].Detail != "前一場延誤" {
+	if len(activity) != 1 || activity[0].Kind != store.ActivityCrewReschedule || activity[0].Title != "水電改到 12/18～12/21" || activity[0].By != "阿明" || activity[0].Detail != "前一場延誤" {
 		t.Fatalf("activity: %+v", activity)
 	}
 
 	var accepted store.CrewAssignment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/reschedule/accept", assignment.ID), nil, http.StatusOK, &accepted)
-	if accepted.StartsOn != "2026-12-18" || accepted.EndsOn != "2026-12-20" || accepted.Reschedule != nil || accepted.ConfirmedAt != nil {
+	if accepted.StartsOn != "2026-12-18" || accepted.EndsOn != "2026-12-21" || accepted.Reschedule != nil || accepted.ConfirmedAt != nil {
 		t.Fatalf("accepted: %+v", accepted)
 	}
 	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activity)

@@ -27,7 +27,7 @@ type CrewRescheduleRequest struct {
 
 const maxRescheduleReasonRunes = 300
 
-func (s *Store) normalizedReschedule(current CrewAssignment, input CrewRescheduleInput) (CrewRescheduleInput, error) {
+func (s *Store) normalizedReschedule(ctx context.Context, current CrewAssignment, input CrewRescheduleInput) (CrewRescheduleInput, error) {
 	input.Name = truncateRunes(strings.TrimSpace(input.Name), 40)
 	input.Reason = strings.TrimSpace(input.Reason)
 	input.EndsOn = strings.TrimSpace(input.EndsOn)
@@ -48,7 +48,9 @@ func (s *Store) normalizedReschedule(current CrewAssignment, input CrewReschedul
 		return input, fmt.Errorf("%w: proposed start date is in the past", ErrInvalid)
 	}
 	if input.EndsOn == "" {
-		input.EndsOn = starts.AddDate(0, 0, assignmentDays(current)).Format(time.DateOnly)
+		if input.EndsOn, err = s.keptDurationEnd(ctx, current, input.StartsOn); err != nil {
+			return input, err
+		}
 	}
 	ends, err := time.Parse(time.DateOnly, input.EndsOn)
 	if err != nil || ends.Before(starts) {
@@ -58,6 +60,21 @@ func (s *Store) normalizedReschedule(current CrewAssignment, input CrewReschedul
 		return input, fmt.Errorf("%w: proposed dates are unchanged", ErrInvalid)
 	}
 	return input, nil
+}
+
+func (s *Store) keptDurationEnd(ctx context.Context, current CrewAssignment, startsOn string) (string, error) {
+	calendar, err := s.caseCalendar(ctx, s.db, current.CaseID)
+	if err != nil {
+		return "", err
+	}
+	if days := calendar.WorkingDaysBetween(current.StartsOn, current.EndsOn); days > 0 {
+		return calendar.EndAfterWorkingDays(startsOn, days)
+	}
+	starts, err := time.Parse(time.DateOnly, startsOn)
+	if err != nil {
+		return "", err
+	}
+	return starts.AddDate(0, 0, assignmentDays(current)).Format(time.DateOnly), nil
 }
 
 func assignmentDays(a CrewAssignment) int {
@@ -77,7 +94,7 @@ func (s *Store) RequestCrewReschedule(ctx context.Context, id int64, input CrewR
 	if current.DoneAt != nil {
 		return CrewAssignment{}, fmt.Errorf("%w: crew already reported done", ErrWrongState)
 	}
-	input, err = s.normalizedReschedule(current, input)
+	input, err = s.normalizedReschedule(ctx, current, input)
 	if err != nil {
 		return CrewAssignment{}, err
 	}

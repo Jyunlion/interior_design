@@ -4264,3 +4264,8 @@ button.before-after-pick__slot {
   flex-wrap: wrap;
   padding: 0 16px 12px;
 }
+
+.weekday-chips .chip-link {
+  min-width: 44px;
+  justify-content: center;
+}

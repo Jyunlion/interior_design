@@ -48,6 +48,37 @@ describe('ScheduleTab', () => {
     expect(posted[0]).toMatchObject({ trade: '水電', crewName: '阿明', crewPhone: '0912-345-678' })
   })
 
+  it('warns, without blocking, when the dates cover non-working days and counts working days', async () => {
+    const posted: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(JSON.parse(String(init.body)))
+          return Promise.resolve(jsonResponse({}, 201))
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+    const withCalendar = { ...caseData, workCalendar: { offWeekdays: [0], offDates: [{ date: '2026-12-25', reason: '行憲紀念日' }] } } as Case
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={withCalendar} />
+      </MemoryRouter>,
+    )
+    await screen.findByText(/還沒有排程/)
+    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '泥作' } })
+    fireEvent.change(screen.getByLabelText('進場日'), { target: { value: '2026-12-22' } })
+    expect(screen.queryByText(/不能施工的日子/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('完成日（選填）'), { target: { value: '2026-12-28' } })
+
+    expect(screen.getByText('共 5 個可施工日')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('這段期間有不能施工的日子：12/25（五）行憲紀念日、12/27（日）。仍可儲存')
+    fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
+    await vi.waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ trade: '泥作', startsOn: '2026-12-22', endsOn: '2026-12-28' })
+  })
+
   it('fills name, trade and phone from the crew directory', async () => {
     const posted: unknown[] = []
     const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '0933-111-222', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]

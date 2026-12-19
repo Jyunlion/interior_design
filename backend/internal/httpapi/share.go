@@ -18,6 +18,8 @@ type shareCase struct {
 	ClientName string `json:"clientName"`
 	StartOn    string `json:"startOn,omitempty"`
 	FinishOn   string `json:"finishOn,omitempty"`
+
+	WorkCalendar *domain.WorkCalendar `json:"workCalendar,omitempty"`
 }
 
 type shareProgress struct {
@@ -112,30 +114,32 @@ type shareView struct {
 }
 
 type shareCrew struct {
-	Trade       string                       `json:"trade"`
-	CrewName    string                       `json:"crewName"`
-	StartsOn    string                       `json:"startsOn"`
-	EndsOn      string                       `json:"endsOn"`
-	SundayWork  bool                         `json:"sundayWork"`
-	Note        string                       `json:"note"`
-	SiteRules   string                       `json:"siteRules"`
-	ConfirmedAt *time.Time                   `json:"confirmedAt"`
-	ConfirmedBy string                       `json:"confirmedBy"`
-	DoneAt      *time.Time                   `json:"doneAt"`
-	DoneBy      string                       `json:"doneBy"`
-	DoneNote    string                       `json:"doneNote"`
-	Unfinished  []store.CrewUnfinishedItem   `json:"unfinished"`
-	PhotoIDs    []int64                      `json:"photoIds"`
-	Drawings    []store.CaseDocument         `json:"drawings"`
-	Reschedule  *store.CrewRescheduleRequest `json:"reschedule"`
-	Neighbors   []shareCrewNeighbor          `json:"neighbors"`
-	Work        store.CrewWork               `json:"work"`
-	PunchItems  []sharePunchItem             `json:"punchItems"`
-	Requests    []shareCrewRequest           `json:"requests"`
-	Claims      []shareCrewClaim             `json:"claims"`
-	Statement   string                       `json:"statementLink,omitempty"`
-	Pay         *shareCrewPay                `json:"pay"`
-	Labor       *shareCrewLabor              `json:"labor"`
+	Trade        string                       `json:"trade"`
+	CrewName     string                       `json:"crewName"`
+	StartsOn     string                       `json:"startsOn"`
+	EndsOn       string                       `json:"endsOn"`
+	SundayWork   bool                         `json:"sundayWork"`
+	Note         string                       `json:"note"`
+	SiteRules    string                       `json:"siteRules"`
+	WorkHours    string                       `json:"workHours"`
+	WorkCalendar *domain.WorkCalendar         `json:"workCalendar,omitempty"`
+	ConfirmedAt  *time.Time                   `json:"confirmedAt"`
+	ConfirmedBy  string                       `json:"confirmedBy"`
+	DoneAt       *time.Time                   `json:"doneAt"`
+	DoneBy       string                       `json:"doneBy"`
+	DoneNote     string                       `json:"doneNote"`
+	Unfinished   []store.CrewUnfinishedItem   `json:"unfinished"`
+	PhotoIDs     []int64                      `json:"photoIds"`
+	Drawings     []store.CaseDocument         `json:"drawings"`
+	Reschedule   *store.CrewRescheduleRequest `json:"reschedule"`
+	Neighbors    []shareCrewNeighbor          `json:"neighbors"`
+	Work         store.CrewWork               `json:"work"`
+	PunchItems   []sharePunchItem             `json:"punchItems"`
+	Requests     []shareCrewRequest           `json:"requests"`
+	Claims       []shareCrewClaim             `json:"claims"`
+	Statement    string                       `json:"statementLink,omitempty"`
+	Pay          *shareCrewPay                `json:"pay"`
+	Labor        *shareCrewLabor              `json:"labor"`
 }
 
 type shareCrewLabor struct {
@@ -315,6 +319,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		}
 		order = order.ForClient()
 		view.ChangeOrder = &order
+		view.Case.WorkCalendar = c.WorkCalendar
 		view.Contract, err = a.contractBeside(ctx, order)
 		return view, err
 	case store.SharePayment:
@@ -333,6 +338,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareProgress:
 		progress, err := a.buildProgress(ctx, c)
 		view.Progress = &progress
+		view.Case.WorkCalendar = c.WorkCalendar
 		return view, err
 	case store.ShareAcceptance:
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
@@ -358,6 +364,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareCrew:
 		view.Case.ClientName = ""
 		view.Crew, err = a.buildCrew(ctx, link)
+		if view.Crew != nil {
+			view.Crew.WorkHours = c.WorkHours
+			view.Crew.WorkCalendar = c.WorkCalendar
+		}
 		return view, err
 	case store.ShareSettlement:
 		record, err := a.store.GetSettlement(ctx, link.TargetID)

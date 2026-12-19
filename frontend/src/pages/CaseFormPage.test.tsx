@@ -39,6 +39,40 @@ describe('CaseFormPage', () => {
     expect(bodies[0]).toMatchObject({ name: '林宅', siteRules: '管理室 02-2700-1234\n大門密碼 1234#' })
   })
 
+  it('saves non-working days and allowed hours with a new case, Sunday and holidays off by default', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(new Response(JSON.stringify({ id: 7 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/new']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText('案件名稱'), { target: { value: '信義大樓' } })
+    expect(screen.getByRole('button', { name: '週日不施工' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText(/國定假日不施工/)).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: '週六不施工' }))
+    fireEvent.change(screen.getByLabelText(/其他不施工日/), { target: { value: '2027-01-09' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入' }))
+    fireEvent.change(screen.getByLabelText(/其他不施工日/), { target: { value: '2027-01-05' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入' }))
+    fireEvent.click(screen.getByRole('button', { name: '移除 1/9（六）' }))
+    fireEvent.change(screen.getByLabelText(/可施工時間/), { target: { value: '平日 08:30–17:30' } })
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    expect(bodies[0]).toMatchObject({ offWeekdays: [0, 6], workOnHolidays: false, extraOffDates: ['2027-01-05'], workHours: '平日 08:30–17:30' })
+  })
+
   it('pre-fills a new case from a client intake and creates it through the intake', async () => {
     const calls: { method: string; url: string; body: unknown }[] = []
     const intake = {
@@ -280,7 +314,7 @@ describe('CaseFormPage', () => {
     const update = saved.find((call) => call.url === '/api/cases/3')
     expect(update?.body).toEqual({
       name: '王宅', clientName: '', clientPhone: '', address: '', areaPing: 12.7, needsPermit: false, permitStage: '', notes: '',
-      warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', finishChangeReason: '',
+      warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', offWeekdays: [0], workOnHolidays: false, extraOffDates: [], workHours: '', finishChangeReason: '',
     })
   })
 

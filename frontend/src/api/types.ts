@@ -27,7 +27,15 @@ export type CaseInput = {
   startOn: string
   finishOn: string
   siteRules: string
+  offWeekdays: number[]
+  workOnHolidays: boolean
+  extraOffDates: string[]
+  workHours: string
 }
+
+export type OffDay = { date: string; reason: string }
+
+export type WorkCalendar = { offWeekdays: number[]; offDates: OffDay[] }
 
 export type Warranty = {
   startsOn: string
@@ -99,6 +107,7 @@ export type Case = CaseInput & {
   summary: CaseSummary
   stage?: ProgressStage | null
   invoiceInfo?: InvoiceInfo | null
+  workCalendar?: WorkCalendar
 }
 
 export type CatalogInput = {
@@ -588,7 +597,7 @@ export type ShareView = {
   invoiceInfoEnabled?: boolean
   invoiceInfo?: InvoiceInfoInput | null
   peer?: PeerCase
-  case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string }
+  case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string; workCalendar?: WorkCalendar }
   quote?: Quote
   changeOrder?: ChangeOrder
   payment?: PaymentMilestone
@@ -646,6 +655,8 @@ export type ShareCrew = {
   sundayWork?: boolean
   note: string
   siteRules: string
+  workHours?: string
+  workCalendar?: WorkCalendar
   confirmedAt: string | null
   confirmedBy: string
   doneAt: string | null
