@@ -151,6 +151,7 @@ type shareCrew struct {
 	Labor        *shareCrewLabor              `json:"labor"`
 	Handoff      *shareOwnHandoff             `json:"handoff"`
 	Handoffs     []shareCrewHandoff           `json:"previousHandoffs"`
+	store.CrewDoneReview
 }
 
 type shareCrewLabor struct {
@@ -460,7 +461,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
-		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule),
+		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), CrewDoneReview: assignment.CrewDoneReview,
 	}, nil
 }
 
@@ -612,6 +613,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.CrewInsuranceDue = 0
 	summary.CrewInsuranceContactIDs = nil
 	summary.DelayRisks = nil
+	summary.CrewDoneToConfirm = 0
 	return summary
 }
 
@@ -777,7 +779,8 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	case store.ShareCrew:
 		return (photo.CrewID != nil && *photo.CrewID == link.TargetID) ||
 			(photo.CrewRequestAssignmentID != nil && *photo.CrewRequestAssignmentID == link.TargetID) ||
-			(photo.CrewHandoffID != nil && *photo.CrewHandoffID == link.TargetID)
+			(photo.CrewHandoffID != nil && *photo.CrewHandoffID == link.TargetID) ||
+			(photo.CrewReworkID != nil && *photo.CrewReworkID == link.TargetID)
 	default:
 		return false
 	}

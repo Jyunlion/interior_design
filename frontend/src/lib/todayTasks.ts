@@ -9,7 +9,7 @@ import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 
-export type TodayFocus = 'delayRisk' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance'
+export type TodayFocus = 'delayRisk' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance' | 'crewDone'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'invoiceReady' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -29,6 +29,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'drawings',
   'clientItems',
   'crewClaims',
+  'crewDone',
   'unpaidLabor',
   'clientReplies',
   'stopNotice',
@@ -101,6 +102,10 @@ export function crewInsuranceDueCount(summary: CaseSummary): number {
   return summary.crewInsuranceDue ?? 0
 }
 
+export function crewDoneToConfirmCount(summary: CaseSummary): number {
+  return summary.crewDoneToConfirm ?? 0
+}
+
 function unpaidLaborPath(c: Case): string {
   const path = `/cases/${c.id}?tab=schedule`
   return c.summary.unpaidLabor === 1 && c.summary.unpaidLaborScheduleId ? `${path}#${scheduleAnchor(c.summary.unpaidLaborScheduleId)}` : path
@@ -124,6 +129,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   clientReplies: (c) => `/cases/${c.id}?tab=${clientReplyTab(c.summary)}`,
   clientItems: (c) => `/cases/${c.id}?tab=selections#${clientItemsAnchor}`,
   crewInsurance: (c) => `/cases/${c.id}?tab=schedule`,
+  crewDone: (c) => `/cases/${c.id}?tab=schedule`,
 }
 
 export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
@@ -137,6 +143,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
   clientReplies: clientReplyCount,
   clientItems: clientItemsDueCount,
   crewInsurance: crewInsuranceDueCount,
+  crewDone: crewDoneToConfirmCount,
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
@@ -150,6 +157,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   clientReplies: '業主回覆待看',
   clientItems: '業主自備品快到期',
   crewInsurance: '師傅意外險快到期',
+  crewDone: '師傅完工待確認',
 }
 
 function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix = ''): TodayTask {
@@ -253,6 +261,10 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   const claims = countsBy(cases, crewClaimCount)
   if (claims.length > 0) {
     tasks.push(caseTask('crewClaims', claims, `${focusLabels.crewClaims} ${total(claims)} 筆`))
+  }
+  const crewDone = countsBy(cases, crewDoneToConfirmCount)
+  if (crewDone.length > 0) {
+    tasks.push(caseTask('crewDone', crewDone, `${focusLabels.crewDone} ${total(crewDone)} 項`))
   }
   const insurance = countsBy(cases, crewInsuranceDueCount)
   if (insurance.length > 0) {
