@@ -167,6 +167,7 @@ describe('DepositsTab', () => {
       photoIds: [],
       reimbursable: false,
       expectedPayOn: '',
+      invoiceNo: '',
     })
     expect(onChanged).toHaveBeenCalled()
   })

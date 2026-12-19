@@ -3,7 +3,7 @@ import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/
 import { acceptedCaseMargins, acceptedCaseTotals, budgetByTrade, costVariance, duePayableText, duePayables, caseMargins, estimatedCost, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
-  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }
+  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
 }
 
 describe('totalsByPayee', () => {
@@ -183,6 +183,7 @@ describe('grossMargin', () => {
       photoIds: [],
       reimbursable: false,
       expectedPayOn: '',
+      invoiceNo: '',
       advanceId: null,
       createdAt: '2026-12-01T00:00:00Z',
     })

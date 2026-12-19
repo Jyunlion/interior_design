@@ -445,7 +445,7 @@ describe('PaymentsTab milestone editor', () => {
   })
 
   it('bills chosen advances as a separate request and lists their items', async () => {
-    const fridge: Expense = { id: 11, caseId: 4, spentOn: '2026-11-20', payee: '全國電子', trade: '', amount: 32000, note: '冰箱', paid: true, paidOn: '2026-11-20', photoIds: [3], reimbursable: true, expectedPayOn: '', advanceId: null, createdAt: '' }
+    const fridge: Expense = { id: 11, caseId: 4, spentOn: '2026-11-20', payee: '全國電子', trade: '', amount: 32000, note: '冰箱', paid: true, paidOn: '2026-11-20', photoIds: [3], reimbursable: true, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
     const lamp: Expense = { ...fridge, id: 12, payee: '燈飾店', note: '', amount: 6000 }
     let unbilled = [fridge, lamp]
     let advances: PaymentMilestone[] = []

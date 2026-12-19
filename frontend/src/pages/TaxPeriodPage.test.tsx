@@ -16,6 +16,12 @@ const report: TaxPeriodReport = {
   totals: { count: 2, amount: 205000, net: 195238, tax: 9762 },
   uninvoicedCount: 1,
   uninvoicedTotal: 30000,
+  inputs: [
+    { expenseId: 9, caseId: 1, caseName: '王宅', spentOn: '2026-09-10', payee: '冠軍建材', invoiceNo: 'CD-11111111', advance: false, amount: 105000, net: 100000, tax: 5000 },
+    { expenseId: 10, caseId: 2, caseName: '林宅', spentOn: '2026-10-02', payee: '燈具行', invoiceNo: 'CD-22222222', advance: true, amount: 21000, net: 20000, tax: 1000 },
+  ],
+  inputTotals: { count: 2, amount: 126000, net: 120000, tax: 6000 },
+  estimatedTax: 3762,
 }
 
 function CurrentLocation() {
@@ -77,7 +83,17 @@ describe('TaxPeriodPage', () => {
     expect(invoiced.getByText('代墊燈具（代墊款）')).toBeInTheDocument()
     expect(invoiced.getByText('95,238')).toBeInTheDocument()
     expect(invoiced.getByText('合計 2 筆')).toBeInTheDocument()
-    expect(invoiced.getByRole('link', { name: '下載本期 CSV' })).toHaveAttribute('href', '/api/reports/tax-period.csv?period=2026-09')
+    expect(screen.getByRole('link', { name: '下載本期 CSV' })).toHaveAttribute('href', '/api/reports/tax-period.csv?period=2026-09')
+
+    const inputs = within(screen.getByRole('region', { name: '進項發票' }))
+    expect(inputs.getByText('CD-11111111')).toBeInTheDocument()
+    expect(inputs.getByText('燈具行（代墊）')).toBeInTheDocument()
+    expect(inputs.getByText('合計 2 筆')).toBeInTheDocument()
+    expect(inputs.getByText('6,000')).toBeInTheDocument()
+
+    const estimate = within(screen.getByLabelText('估計應納稅額'))
+    expect(estimate.getByText('估計應納')).toBeInTheDocument()
+    expect(estimate.getByText('NT$ 3,762')).toBeInTheDocument()
 
     const uninvoiced = within(screen.getByRole('region', { name: '這一期還沒開發票' }))
     expect(uninvoiced.getByText(/1 筆，共/)).toBeInTheDocument()
@@ -85,7 +101,7 @@ describe('TaxPeriodPage', () => {
   })
 
   it('switches period through the address', async () => {
-    const fetchMock = stub((url) => (url.endsWith('2026-07') ? { ...report, period: '2026-07', from: '2026-07-01', to: '2026-08-31', invoiced: [], totals: { count: 0, amount: 0, net: 0, tax: 0 }, uninvoicedCount: 0, uninvoicedTotal: 0 } : report))
+    const fetchMock = stub((url) => (url.endsWith('2026-07') ? { ...report, period: '2026-07', from: '2026-07-01', to: '2026-08-31', invoiced: [], totals: { count: 0, amount: 0, net: 0, tax: 0 }, uninvoicedCount: 0, uninvoicedTotal: 0, inputs: [], inputTotals: { count: 0, amount: 0, net: 0, tax: 0 }, estimatedTax: -500 } : report))
     renderPage('/money/tax?period=2026-09')
     await screen.findByRole('heading', { name: '2026 年 9–10 月 營業稅期別' })
     fireEvent.change(screen.getByLabelText('申報期別'), { target: { value: '2026-07' } })
@@ -95,6 +111,10 @@ describe('TaxPeriodPage', () => {
     expect(String(fetchMock.mock.calls.at(-1)?.[0 as never])).toBe('/api/reports/tax-period?period=2026-07')
     expect(screen.getByText('這一期沒有填了發票號碼的收款。')).toBeInTheDocument()
     expect(screen.getByText('這一期的收款都開好發票了。')).toBeInTheDocument()
+    expect(screen.getByText('這一期沒有填了進項發票號碼的支出。')).toBeInTheDocument()
+    const estimate = within(screen.getByLabelText('估計應納稅額'))
+    expect(estimate.getByText('估計留抵')).toBeInTheDocument()
+    expect(estimate.getByText('NT$ 500')).toBeInTheDocument()
   })
 
   it('hides the report when the studio does not issue invoices', async () => {

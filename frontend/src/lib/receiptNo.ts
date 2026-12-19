@@ -44,7 +44,7 @@ function loadIssuesInvoices(): Promise<void> {
   return loadingStudio
 }
 
-function useIssuesInvoices(): boolean {
+export function useIssuesInvoices(): boolean {
   const [issuesInvoices, setIssuesInvoices] = useState(rememberedIssuesInvoices ?? false)
   useEffect(() => {
     if (rememberedIssuesInvoices !== null) {

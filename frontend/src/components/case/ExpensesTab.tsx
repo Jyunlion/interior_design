@@ -14,6 +14,7 @@ import PayeeMatchHint from '../PayeeMatchHint.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import { scrollBehavior } from '../../lib/reveal.ts'
+import { useIssuesInvoices, useReceiptNoInput } from '../../lib/receiptNo.ts'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: Pick<ExpenseInput, 'payee' | 'trade'> }
 
@@ -312,7 +313,7 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
   )
 }
 
-const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, paidOn: todayInTaipei(), photoIds: [], reimbursable: false, expectedPayOn: '' })
+const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, paidOn: todayInTaipei(), photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '' })
 
 export type PayeeChoices = {
   options: PayeeOption[]
@@ -336,6 +337,8 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
+  const invoiceNo = useReceiptNoInput(initial?.invoiceNo ?? '')
+  const showInvoiceNo = useIssuesInvoices() || Boolean(initial?.invoiceNo)
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
   const parsed = parseMoney(amount)
   const validAmount = parsed !== null && parsed > 0 ? parsed : null
@@ -351,7 +354,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
       return
     }
     setBusy(true)
-    await onSubmit({ ...input, amount: validAmount })
+    await onSubmit({ ...input, amount: validAmount, invoiceNo: invoiceNo.normalized })
     setBusy(false)
   }
 
@@ -391,6 +394,13 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         <span>收據／發票（選填）</span>
         <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} />
       </div>
+      {showInvoiceNo && (
+        <label className="field">
+          <span>進項發票號碼（選填）</span>
+          <input className="input" placeholder="例：AB-12345678" {...invoiceNo.inputProps} />
+          <span className="hint">{invoiceNo.hint || '拿到開工作室統編的發票才填，營業稅期別依支出日期算成可扣抵進項'}</span>
+        </label>
+      )}
       <label className="checkbox">
         <input type="checkbox" checked={input.reimbursable} disabled={billed} onChange={(e) => set({ reimbursable: e.target.checked })} />
         代墊（幫業主買的家電、自選材料，向業主請款）
@@ -486,6 +496,7 @@ function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expens
         {expense.paid && expense.paidOn && expense.paidOn !== expense.spentOn && `，${formatDate(expense.paidOn)} 付款`}
         {!expense.paid && expense.expectedPayOn && `，預計 ${formatDate(expense.expectedPayOn)} 付款`}
         {expense.note && `，${expense.note}`}
+        {expense.invoiceNo && `，發票 ${expense.invoiceNo}`}
       </span>
       {expense.photoIds.length > 0 && (
         <div className="photo-grid">
