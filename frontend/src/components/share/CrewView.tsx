@@ -12,6 +12,7 @@ import CrewLabor from './CrewLabor.tsx'
 import CrewPayAck from './CrewPayAck.tsx'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
+import CrewSignerBar from './CrewSignerBar.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
 import CrewRequests from './CrewRequests.tsx'
 import CrewClaims, { ReturnedClaimsNotice } from './CrewClaims.tsx'
@@ -101,6 +102,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   return (
     <section className="stack crew-share">
       <CrewSummary token={token} crew={crew} address={address} />
+      <CrewSignerBar />
       <CrewPayAck token={token} crew={crew} onUpdated={onUpdated} />
       <CrewLabor token={token} crew={crew} onUpdated={onUpdated} />
       <ReturnedClaimsNotice claims={crew.claims ?? []} />

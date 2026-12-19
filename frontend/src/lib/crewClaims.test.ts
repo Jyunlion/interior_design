@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   claimMonthDay,
   claimPayee,
+  crewClaimable,
   crewClaimReply,
+  crewClaimsSummary,
   crewClaimsBatchReply,
   claimStatusLabel,
   designerClaimStatus,
@@ -70,5 +72,16 @@ describe('crew claims', () => {
     expect(crewClaimsBatchReply('阿明', claims, { paidOn: '2026-12-15' }, false)).toBe(
       '阿明師傅您好，您請款的 2 筆我核對好也付款了（12/15 匯出）：\n・林宅 水電 NT$ 36,000 配管第一期\n・王宅 NT$ 5,000 追加插座\n合計 NT$ 41,000，對帳單會顯示「已付」。謝謝！',
     )
+  })
+
+  it('shows what is still claimable in the collapsed header next to the claim states', () => {
+    const days = [{ workOn: '2026-12-19', workers: 2, note: '' }]
+    expect(crewClaimable({ labor: { dayRate: 2800, claimed: 0, days } })).toBe(5600)
+    expect(crewClaimable({ labor: { dayRate: 2800, claimed: 9000, days } })).toBe(0)
+    expect(crewClaimable({ pay: { agreed: 65000, claimed: 30000 } })).toBe(35000)
+    expect(crewClaimable({})).toBe(0)
+    expect(crewClaimsSummary([], 14000).text).toBe('還可請 NT$ 14,000')
+    expect(crewClaimsSummary([{ status: 'pending', resubmitted: false }], 5600).text).toBe('還可請 NT$ 5,600・1 筆待核對')
+    expect(crewClaimsSummary([{ status: 'paid', resubmitted: false }], 0).text).toBe('已付款 1 筆')
   })
 })

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
-import { claimStatusBadge, claimStatusLabel, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
+import { claimStatusBadge, claimStatusLabel, crewClaimable, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -11,7 +11,8 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
-import { useSignerName } from '../../lib/signerName.ts'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
+import SignerNameField from './SignerNameField.tsx'
 
 type ClaimRowProps = UpdateProps & { crew: ShareCrew; claim: ShareCrewClaim; resubmitting: boolean; onResubmit: (id: number | null) => void }
 
@@ -58,7 +59,8 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
   const [description, setDescription] = useState(from?.description ?? '')
   const [photoIds, setPhotoIds] = useState<number[]>(from?.photoIds.slice(0, maxClaimPhotos) ?? [])
   const [photosPending, setPhotosPending] = useState(0)
-  const [name, setName, rememberName] = useSignerName()
+  const signer = useSignerField()
+  const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
@@ -76,13 +78,13 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
       return
     }
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
     setBusy(true)
     try {
       onUpdated(await api.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: description.trim(), photoIds, resubmittedFrom: from?.id ?? null }))
-      rememberName(name)
+      signer.remember(name)
       onClose()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -126,10 +128,7 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
         addLabel="拍請款單或收據（選填）"
         alt="請款單據"
       />
-      <label className="field">
-        <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </label>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onClose}>
@@ -170,7 +169,7 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
   const [open, setOpen] = useState(false)
   const [resubmitting, setResubmitting] = useState<number | null>(null)
   const claims = crew.claims ?? []
-  const summary = crewClaimsSummary(claims)
+  const summary = crewClaimsSummary(claims, crewClaimable(crew))
   return (
     <ShareFold
       id="crew-claims-title"

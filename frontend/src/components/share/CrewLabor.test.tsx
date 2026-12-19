@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import CrewLabor from './CrewLabor.tsx'
+import CrewSignerBar from './CrewSignerBar.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
 
 const crew: ShareCrew = {
@@ -32,6 +33,7 @@ type CrewElement = ReactElement<{ token: string; crew: ShareCrew }>
 function withSigner(ui: CrewElement) {
   return (
     <CrewSignerProvider token={ui.props.token} crew={ui.props.crew}>
+      <CrewSignerBar />
       {ui}
     </CrewSignerProvider>
   )
@@ -55,8 +57,8 @@ describe('CrewLabor', () => {
   })
 
   it('shows nothing for a lump-sum schedule', () => {
-    const { container } = renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, labor: null }} onUpdated={() => {}} />)
-    expect(container).toBeEmptyDOMElement()
+    renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, labor: null }} onUpdated={() => {}} />)
+    expect(screen.queryByRole('region')).toBeNull()
   })
 
   it('reports today with the stepper and shows the totals', async () => {
@@ -101,18 +103,20 @@ describe('CrewLabor', () => {
     )
     localStorage.setItem('crewSignerName:abc', '阿土的兒子')
     renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, labor }} onUpdated={() => {}} />)
-    expect(screen.queryByLabelText('您的姓名')).not.toBeInTheDocument()
-    expect(screen.getByText('署名').parentElement).toHaveTextContent('署名 阿土的兒子')
+    expect(screen.queryByLabelText(/您的姓名/)).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '署名' })).toHaveTextContent('署名：阿土的兒子不是我，改名')
     fireEvent.click(screen.getByRole('button', { name: '回報今天出工 1 人' }))
     await vi.waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toMatchObject({ name: '阿土的兒子' })
   })
 
-  it('asks for a name when none is known', () => {
+  it('asks for a name at the top of the page when none is known', () => {
     renderWithSigner(<CrewLabor token="abc" crew={{ ...crew, crewName: '', labor }} onUpdated={() => {}} />)
+    expect(screen.getAllByLabelText(/您的姓名/)).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: '回報今天出工 1 人' }))
-    expect(screen.getByText('請輸入您的姓名')).toBeInTheDocument()
-    expect(screen.getByLabelText('您的姓名')).toHaveValue('')
+    expect(screen.getByText('請先在最上面填您的姓名')).toBeInTheDocument()
+    expect(screen.getByLabelText(/您的姓名/)).toHaveValue('')
+    expect(screen.getByLabelText(/您的姓名/)).toHaveFocus()
   })
 
   it('loads a reported day to fix it', () => {

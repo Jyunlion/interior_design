@@ -8,7 +8,8 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
-import { useSignerName } from '../../lib/signerName.ts'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
+import SignerNameField from './SignerNameField.tsx'
 
 const statusLabels = { open: '等設計師處理', handled: '設計師已處理' }
 
@@ -45,7 +46,8 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
   const [neededOn, setNeededOn] = useState('')
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [photosPending, setPhotosPending] = useState(0)
-  const [name, setName, rememberName] = useSignerName()
+  const signer = useSignerField()
+  const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -57,13 +59,13 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
       return
     }
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
     setBusy(true)
     try {
       onUpdated(await api.submitCrewRequest(token, { name: name.trim(), item: composed, quantity: quantity.trim(), neededOn, photoIds }))
-      rememberName(name)
+      signer.remember(name)
       onClose()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -124,10 +126,7 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
         addLabel="拍一張照片（選填）"
         alt="叫料照片"
       />
-      <label className="field">
-        <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </label>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onClose}>

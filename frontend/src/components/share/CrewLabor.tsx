@@ -4,7 +4,7 @@ import type { ShareCrew, ShareCrewLabor } from '../../api/types.ts'
 import { laborDayLabel, laborReportDates, laborTotals, maxLaborNote, maxLaborWorkers } from '../../lib/crewLabor.ts'
 import { formatMoney, todayInTaipei } from '../../lib/format.ts'
 import { monthDay } from '../../lib/moneyLineState.ts'
-import { useSignerField } from '../../lib/signerName.ts'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -42,7 +42,7 @@ function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }
     event.preventDefault()
     const name = signer.name.trim()
     if (!name) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
     setBusy(true)

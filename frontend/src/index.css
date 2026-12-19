@@ -4212,3 +4212,21 @@ button.before-after-pick__slot {
 .money-card__section h3 {
   font-size: 1.125rem;
 }
+
+.crew-signer {
+  padding: 4px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.crew-signer--editing {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px;
+}
+
+.crew-signer--editing .field {
+  flex: 1;
+  min-width: 0;
+}

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
-import { useSignerField, useSignerName } from '../../lib/signerName.ts'
+import { missingNameError, useSignerField, useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignaturePad from './SignaturePad.tsx'
 import SignerNameField from './SignerNameField.tsx'
@@ -32,7 +32,7 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(compactName ? missingNameError(field) : '請輸入您的姓名')
       return
     }
     if (requireSignature && !signature) {
