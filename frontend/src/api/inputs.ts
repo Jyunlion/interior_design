@@ -85,7 +85,7 @@ export const crewNameDismissalInput = only<CrewNameDismissalInput>({ name: true 
 import type { CrewClaimBatchRecordInput } from './types.ts'
 export const crewClaimBatchRecordInput = only<CrewClaimBatchRecordInput>({ claimIds: true, paid: true, paidOn: true, expectedPayOn: true })
 import type { CrewAgreedPayInput } from './types.ts'
-export const crewAgreedPayInput = only<CrewAgreedPayInput>({ agreedPay: true })
+export const crewAgreedPayInput = only<CrewAgreedPayInput>({ agreedPay: true, dayRate: true })
 import type { ClientTodoDoneInput } from './types.ts'
 export const clientTodoDoneInput = only<ClientTodoDoneInput>({ name: true, reply: true, photoIds: true })
 import type { TodoAckInput } from './types.ts'

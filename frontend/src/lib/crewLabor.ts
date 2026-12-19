@@ -1,5 +1,5 @@
 import type { ShareCrewLabor, ShareCrewLaborDay } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import { formatMoney, parseMoney } from './format.ts'
 import { monthDay } from './moneyLineState.ts'
 import { addDays } from './schedule.ts'
 
@@ -61,4 +61,9 @@ export function laborDayLabel(workOn: string, today: string): string {
 export function parseWorkers(text: string): number | null {
   const value = Number(text.trim())
   return Number.isInteger(value) && value >= 1 && value <= maxLaborWorkers ? value : null
+}
+
+export function parseDayRate(text: string): number | null {
+  const amount = parseMoney(text)
+  return amount !== null && amount > 0 && amount <= maxDayRate ? amount : null
 }

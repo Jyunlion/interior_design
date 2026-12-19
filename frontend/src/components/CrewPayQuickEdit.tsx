@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewAgreedPaySaved, CrewAssignment } from '../api/types.ts'
+import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay } from '../api/types.ts'
 import { parseClaimAmount } from '../lib/crewClaims.ts'
-import { hasAgreedPay, lastPayHint, type AgreedPayCrew, type LastPayHint } from '../lib/crewPay.ts'
+import { parseDayRate } from '../lib/crewLabor.ts'
+import { applyLastPay, hasAgreedPay, lastPayHint, lastPayPerDay, type AgreedPayCrew, type PayField } from '../lib/crewPay.ts'
 import AgreedPayConfirm from './AgreedPayConfirm.tsx'
 import ErrorText from './ErrorText.tsx'
 
@@ -14,12 +15,14 @@ type Props = {
 
 function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
   const [open, setOpen] = useState(false)
-  const [text, setText] = useState('')
-  const [hint, setHint] = useState<LastPayHint | null>(null)
+  const [field, setField] = useState<PayField>({ text: '', auto: false })
+  const [last, setLast] = useState<CrewLastPay | null>(null)
+  const [byDay, setByDay] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState<CrewAgreedPaySaved | null>(null)
-  const amount = parseClaimAmount(text)
+  const amount = byDay ? parseDayRate(field.text) : parseClaimAmount(field.text)
+  const hint = lastPayHint(last, crew.trade, byDay)
 
   async function start() {
     setOpen(true)
@@ -30,11 +33,15 @@ function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
       .crewLastPay(crew.caseId, crew.crewName, crew.trade)
       .then((response) => response.last ?? null)
       .catch(() => null)
-    const next = lastPayHint(found, crew.trade)
-    setHint(next)
-    if (next?.prefill) {
-      setText((current) => current || String(next.prefill))
-    }
+    const perDay = lastPayPerDay(found, crew.trade)
+    setLast(found)
+    setByDay(perDay)
+    setField((current) => applyLastPay(current, lastPayHint(found, crew.trade, perDay)))
+  }
+
+  function chooseByDay(next: boolean) {
+    setByDay(next)
+    setField((current) => applyLastPay(current.auto ? { text: '', auto: false } : current, lastPayHint(last, crew.trade, next)))
   }
 
   async function save(event: FormEvent) {
@@ -44,7 +51,7 @@ function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
     }
     setBusy(true)
     try {
-      setSaved(await api.setCrewAgreedPay(crew.id, amount))
+      setSaved(await (byDay ? api.setCrewAgreedPay(crew.id, null, amount) : api.setCrewAgreedPay(crew.id, amount)))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -69,9 +76,26 @@ function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
 
   return (
     <form className="crew-row__pay stack" onSubmit={save} aria-label={`${who}的議定工錢`}>
+      <div className="chip-row" role="group" aria-label="工錢算法">
+        <button type="button" className={`chip-link${byDay ? '' : ' chip-link--active'}`} aria-pressed={!byDay} onClick={() => chooseByDay(false)}>
+          包工
+        </button>
+        <button type="button" className={`chip-link${byDay ? ' chip-link--active' : ''}`} aria-pressed={byDay} onClick={() => chooseByDay(true)}>
+          點工（每工）
+        </button>
+      </div>
       <label className="field">
-        <span>議定工錢（{crew.trade}）</span>
-        <input className="input" inputMode="numeric" placeholder="例：65000" value={text} autoFocus onChange={(event) => setText(event.target.value)} />
+        <span>
+          {byDay ? '每工單價' : '議定工錢'}（{crew.trade}）
+        </span>
+        <input
+          className="input"
+          inputMode="numeric"
+          placeholder={byDay ? '例：2800' : '例：65000'}
+          value={field.text}
+          autoFocus
+          onChange={(event) => setField({ text: event.target.value, auto: false })}
+        />
       </label>
       {hint && <p className="muted">{hint.text}</p>}
       <ErrorText message={error} />

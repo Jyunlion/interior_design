@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimOverLabor, crewLaborLine, designerLaborLine, laborDayLabel, laborPayDue, laborReportDates, laborTotals, parseWorkers } from './crewLabor.ts'
+import { claimOverLabor, crewLaborLine, designerLaborLine, laborDayLabel, laborPayDue, laborReportDates, laborTotals, parseDayRate, parseWorkers } from './crewLabor.ts'
 
 const days = [
   { workOn: '2026-12-18', workers: 3, note: '' },
@@ -54,5 +54,13 @@ describe('crewLabor', () => {
     expect(parseWorkers('21')).toBeNull()
     expect(parseWorkers('1.5')).toBeNull()
     expect(parseWorkers('')).toBeNull()
+  })
+
+  it('parses a day rate up to the limit', () => {
+    expect(parseDayRate('2,800')).toBe(2800)
+    expect(parseDayRate('100000')).toBe(100000)
+    expect(parseDayRate('100001')).toBeNull()
+    expect(parseDayRate('0')).toBeNull()
+    expect(parseDayRate('12.5')).toBeNull()
   })
 })

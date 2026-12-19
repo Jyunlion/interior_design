@@ -485,8 +485,8 @@ export const api = {
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
   updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAgreedPaySaved>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
-  setCrewAgreedPay: (id: number, agreedPay: number | null) =>
-    request<CrewAgreedPaySaved>('PUT', `/schedule/${id}/agreed-pay`, crewAgreedPayInput({ agreedPay })),
+  setCrewAgreedPay: (id: number, agreedPay: number | null, dayRate?: number) =>
+    request<CrewAgreedPaySaved>('PUT', `/schedule/${id}/agreed-pay`, crewAgreedPayInput(dayRate ? { agreedPay: null, dayRate } : { agreedPay })),
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
   setCrewLaborDay: (id: number, workOn: string, input: CrewLaborDayInput) =>
     request<CrewAssignment>('PUT', `/schedule/${id}/labor-days/${workOn}`, crewLaborDayInput(input)),
