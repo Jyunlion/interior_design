@@ -36,6 +36,7 @@ type StopNoticeCrew struct {
 	StartsOn     string     `json:"startsOn"`
 	EndsOn       string     `json:"endsOn"`
 	SentAt       *time.Time `json:"sentAt"`
+	ConfirmedAt  *time.Time `json:"confirmedAt"`
 }
 
 type StopNoticeCase struct {
@@ -44,6 +45,7 @@ type StopNoticeCase struct {
 	ClientName   string           `json:"clientName"`
 	ClientSentAt *time.Time       `json:"clientSentAt"`
 	Crews        []StopNoticeCrew `json:"crews"`
+	site         resumeSite
 }
 
 type StopNoticeSentInput struct {
@@ -59,6 +61,7 @@ type StopNotice struct {
 	Message   string              `json:"message"`
 	Cases     []StopNoticeCase    `json:"cases"`
 	Billing   []StopNoticeBilling `json:"billing"`
+	Resume    *StopNoticeResume   `json:"resume"`
 	CreatedAt time.Time           `json:"createdAt"`
 	UpdatedAt time.Time           `json:"updatedAt"`
 }
@@ -335,6 +338,7 @@ func (s *Store) queryStopNotices(ctx context.Context, tail string, args ...any) 
 	if err := s.withStopNoticeBilling(ctx, notices); err != nil {
 		return nil, err
 	}
+	withStopNoticeResume(notices, s.taipeiToday())
 	return notices, nil
 }
 
@@ -345,13 +349,18 @@ func (s *Store) stopNoticeCases(ctx context.Context) (map[int64][]StopNoticeCase
 	}
 	byNotice := map[int64][]StopNoticeCase{}
 	err = eachRow(ctx, s.db, "stop notice cases",
-		`SELECT nc.stop_notice_id, c.id, c.name, c.client_name FROM stop_notice_cases nc JOIN cases c ON c.id = nc.case_id ORDER BY nc.stop_notice_id, c.name, c.id`, nil,
+		`SELECT nc.stop_notice_id, c.id, c.name, c.client_name, c.address, (c.archived_at IS NULL AND c.accepted_at IS NULL),
+		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, `+crewStopNoticeOffColumn+`
+		 FROM stop_notice_cases nc JOIN cases c ON c.id = nc.case_id ORDER BY nc.stop_notice_id, c.name, c.id`, nil,
 		func(row rowScanner) error {
 			var noticeID int64
 			var linked StopNoticeCase
-			if err := row.Scan(&noticeID, &linked.CaseID, &linked.Name, &linked.ClientName); err != nil {
+			var calendar crewCalendarScan
+			if err := row.Scan(&noticeID, &linked.CaseID, &linked.Name, &linked.ClientName, &linked.site.address, &linked.site.active,
+				&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &linked.site.workHours, &calendar.noticeOff); err != nil {
 				return err
 			}
+			linked.site.calendar = calendar.workCalendar()
 			linked.Crews = crews.of(linked.CaseID)
 			byNotice[noticeID] = append(byNotice[noticeID], linked)
 			return nil
@@ -362,15 +371,17 @@ func (s *Store) stopNoticeCases(ctx context.Context) (map[int64][]StopNoticeCase
 func (s *Store) stopNoticeCrews(ctx context.Context) (byCase[StopNoticeCrew], error) {
 	crews := byCase[StopNoticeCrew]{}
 	err := eachRow(ctx, s.db, "stop notice crews",
-		`SELECT a.case_id, a.id, a.trade, a.crew_name, a.starts_on, a.ends_on FROM crew_assignments a
+		`SELECT a.case_id, a.id, a.trade, a.crew_name, a.starts_on, a.ends_on, a.confirmed_at FROM crew_assignments a
 		 WHERE a.done_at IS NULL AND a.ends_on >= ? AND a.case_id IN (SELECT case_id FROM stop_notice_cases)
 		 ORDER BY a.case_id, a.starts_on, a.id`, []any{s.taipeiToday()},
 		func(row rowScanner) error {
 			var caseID int64
 			var crew StopNoticeCrew
-			if err := row.Scan(&caseID, &crew.AssignmentID, &crew.Trade, &crew.CrewName, &crew.StartsOn, &crew.EndsOn); err != nil {
+			var confirmedAt sql.NullString
+			if err := row.Scan(&caseID, &crew.AssignmentID, &crew.Trade, &crew.CrewName, &crew.StartsOn, &crew.EndsOn, &confirmedAt); err != nil {
 				return err
 			}
+			crew.ConfirmedAt = parseTime(confirmedAt)
 			crews.add(caseID, crew)
 			return nil
 		})
