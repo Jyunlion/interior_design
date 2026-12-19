@@ -36,10 +36,10 @@ function SnoozeControl({ task, today, onSnooze }: { task: TodayTask; today: stri
     )
   }
   return (
-    <span className="today-tasks__snooze-options">
+    <span className="today-tasks__snooze-options" role="group" aria-label="延後到">
       {snoozeOptions(task, today).map((option) => (
         <button key={option.label} type="button" className="today-tasks__snooze" aria-label={`${option.label}再提醒：${task.label}`} onClick={() => onSnooze(option.until)}>
-          {option.label}
+          {option.label} {option.date}
         </button>
       ))}
       <button type="button" className="today-tasks__snooze" aria-label="取消" onClick={() => setOpen(false)}>
@@ -134,8 +134,11 @@ function TodayTasks({ cases, focus, onFocus }: Props) {
       )}
       {snoozed.length > 0 && (
         <>
-          <button type="button" className="today-tasks__snoozed-toggle muted" aria-expanded={showSnoozed} onClick={() => setShowSnoozed(!showSnoozed)}>
+          <button type="button" className="today-tasks__snoozed-toggle" aria-expanded={showSnoozed} onClick={() => setShowSnoozed(!showSnoozed)}>
             已延後 {snoozed.length} 項
+            <span className="today-tasks__snoozed-chevron" aria-hidden="true">
+              {showSnoozed ? '▴' : '▾'}
+            </span>
           </button>
           {showSnoozed && (
             <ul className="group today-tasks today-tasks--snoozed">
@@ -143,6 +146,7 @@ function TodayTasks({ cases, focus, onFocus }: Props) {
                 <li key={task.key} className="today-tasks__row">
                   <span className="group__main today-tasks__snoozed-main">
                     <span className="group__title">{task.label}</span>
+                    {task.detail && <span className="muted">{task.detail}</span>}
                     <span className="muted">{formatSnoozeDate(until)} 再提醒</span>
                   </span>
                   <button type="button" className="today-tasks__snooze" aria-label={`取消延後：${task.label}`} onClick={() => void unsnooze(task)}>
