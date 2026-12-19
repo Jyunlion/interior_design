@@ -598,6 +598,13 @@ describe('PaymentsTab payment requests', () => {
     expect(screen.queryByRole('button', { name: /一起提醒/ })).toBeNull()
   })
 
+  it('explains why 一起請款 is missing while two installments wait for a trade to finish', async () => {
+    const waiting = { kind: 'trade_done' as const, trade: '木作', ready: false }
+    stubMilestones([{ ...base, trigger: waiting }, { ...base, id: 22, position: 1, name: '中期款', trigger: waiting }], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    expect(await screen.findByText('一起請款：要等 2 期都到請款時機（木作完工）才會出現')).toBeInTheDocument()
+  })
+
   it('does not offer a combined request for a single ready installment', async () => {
     stubMilestones([{ ...base, trigger: { kind: 'accepted', metOn: '2026-12-10', ready: true } }], () => null)
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)

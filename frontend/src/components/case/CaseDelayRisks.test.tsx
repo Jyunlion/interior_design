@@ -40,6 +40,7 @@ describe('CaseDelayRisks', () => {
     expect(screen.getByRole('region', { name: '可能延誤' })).toHaveAttribute('id', 'delay-risk')
     expect(screen.getByText('完工日 12/28（一） 剩 6 個工作天，還有 2 組工班沒完工')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '調整完工日' })).toBeInTheDocument()
+    expect(screen.getByText(/業主連結會顯示排程晚於完工日/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '看這筆排程' })).toHaveAttribute('href', '/cases/7?tab=schedule#schedule-3')
     fireEvent.click(screen.getByRole('button', { name: 'LINE 提醒師傅' }))
     expect(await screen.findByText('提醒師傅回報完工')).toBeInTheDocument()

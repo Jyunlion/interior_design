@@ -17,7 +17,7 @@ import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import UninvoicedPayments, { type UninvoicedCount } from '../components/UninvoicedPayments.tsx'
 import { caseMarginPath, caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
-import { billingByCase, overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
+import { billingByCase, overdueDaysText, outstandingDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
 import { formatDayRange } from '../lib/schedule.ts'
 import { noticeStatus, preBreakBillingTotal, preBreakReadyText, upcomingBillingNotices } from '../lib/stopNotices.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
@@ -686,7 +686,7 @@ function ReceivablesPage() {
                           <StatusBadge status={r.status} />
                           {r.kind === 'advance' && <span className="badge">代墊</span>}
                           <span className="muted">
-                            {formatDate(r.requestedAt)} 請款，已 {r.daysOutstanding} 天
+                            {formatDate(r.requestedAt)} 請款{outstandingDaysText(r.daysOutstanding)}
                           </span>
                         </span>
                         {(r.paidAmount ?? 0) > 0 && (

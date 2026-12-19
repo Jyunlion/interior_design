@@ -67,9 +67,12 @@ function CaseDelayRisks({ caseData, assignments, onChanged }: Props) {
             }}
           />
         ) : (
-          <button type="button" className="button button--secondary button--small" onClick={() => setAdjusting(true)}>
-            調整完工日
-          </button>
+          <>
+            <button type="button" className="button button--secondary button--small" onClick={() => setAdjusting(true)}>
+              調整完工日
+            </button>
+            <p className="hint">業主連結會顯示排程晚於完工日。</p>
+          </>
         ))
       )}
     </section>
