@@ -4708,3 +4708,19 @@ html.share-large .share-page {
   flex: 1;
   padding: 8px 8px 8px 16px;
 }
+
+.close-check__ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.close-check__count {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.close-check__period {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

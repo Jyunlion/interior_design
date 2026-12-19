@@ -20,6 +20,7 @@ const MonthlyReportPage = lazyPage(() => import('./pages/MonthlyReportPage.tsx')
 const TaxPeriodPage = lazyPage(() => import('./pages/TaxPeriodPage.tsx'))
 const AnnualSummaryPage = lazyPage(() => import('./pages/AnnualSummaryPage.tsx'))
 const PayeeAnnualPage = lazyPage(() => import('./pages/PayeeAnnualPage.tsx'))
+const YearEndCheckPage = lazyPage(() => import('./pages/YearEndCheckPage.tsx'))
 const CashFlowPage = lazyPage(() => import('./pages/CashFlowPage.tsx'))
 const StudioPage = lazyPage(() => import('./pages/StudioPage.tsx'))
 const CareGuidesPage = lazyPage(() => import('./pages/CareGuidesPage.tsx'))
@@ -35,7 +36,7 @@ const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage.tsx'))
 const StopNoticesPage = lazyPage(() => import('./pages/StopNoticesPage.tsx'))
 const BankReconcilePage = lazyPage(() => import('./pages/BankReconcilePage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, CashFlowPage, StudioPage, CareGuidesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage]
+const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage]
 
 function preloadDesignerPages() {
   for (const page of designerPages) {
@@ -75,6 +76,7 @@ function App() {
             <Route path="/money/tax" element={<TaxPeriodPage />} />
             <Route path="/money/year" element={<AnnualSummaryPage />} />
             <Route path="/money/payees" element={<PayeeAnnualPage />} />
+            <Route path="/money/year-end" element={<YearEndCheckPage />} />
             <Route path="/money/cash-flow" element={<CashFlowPage />} />
             <Route path="/money/reconcile" element={<BankReconcilePage />} />
             <Route path="/schedule" element={<SchedulePage />} />
