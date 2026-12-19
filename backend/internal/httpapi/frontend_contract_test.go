@@ -87,6 +87,8 @@ var frontendInputTypes = map[string]any{
 	"StopNoticeSentInput":        store.StopNoticeSentInput{},
 	"BankStatementInput":         store.BankStatementInput{},
 	"CrewHandoffHiddenInput":     store.CrewHandoffHiddenInput{},
+	"TodoBulkInput":              store.TodoBulkInput{},
+	"TodoTemplateInput":          store.TodoTemplateInput{},
 	"ClientRefundInput":          store.ClientRefundInput{},
 	"ClientRefundDeleteInput":    store.ClientRefundDeleteInput{},
 }
