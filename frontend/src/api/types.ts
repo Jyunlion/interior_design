@@ -660,6 +660,8 @@ export type ShareView = {
     beforeAfter?: ShareBeforeAfterPair[]
     feedback?: ShareFeedback | null
     handoverSignedAt?: string | null
+    acceptedAt?: string | null
+    acceptedBy?: string
   }
   handover?: Handover
   acceptance?: {
@@ -2229,3 +2231,8 @@ export type ExpenseMatchLine = {
 }
 
 export type ExpenseStatementMatch = { lines: ExpenseMatchLine[]; ignoredLines: number }
+
+export type ShareClosing = {
+  handover: { signedAt: string; signedBy: string; items: { name: string; quantity: number; note: string; receivedAt: string | null }[] } | null
+  settlement: SettlementRecord | null
+}

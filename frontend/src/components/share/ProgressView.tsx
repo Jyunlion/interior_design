@@ -1,5 +1,6 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { flushSync } from 'react-dom'
 import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
 import FinishChangeSummary from './FinishChangeSummary.tsx'
@@ -47,6 +48,11 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
     <section className="stack">
       {progress.stage && <StageCard stage={progress.stage} />}
       {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
+      {progress.acceptedAt && (
+        <Link className="button button--secondary" to={`/s/${token}/closing`}>
+          結案資料（保固卡、點交、圖面、付款紀錄）
+        </Link>
+      )}
       <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
       <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
       <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />

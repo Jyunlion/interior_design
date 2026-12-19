@@ -1,0 +1,244 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { api, errorMessage } from '../api/client.ts'
+import type { ShareClosing, ShareView } from '../api/types.ts'
+import ErrorText from '../components/ErrorText.tsx'
+import Money from '../components/Money.tsx'
+import SettlementStatement from '../components/SettlementStatement.tsx'
+import StudioFooter from '../components/StudioFooter.tsx'
+import DocumentList from '../components/share/DocumentList.tsx'
+import LargeTextToggle from '../components/share/LargeTextToggle.tsx'
+import { formatDate } from '../lib/format.ts'
+import { longestWarranty } from '../lib/warranty.ts'
+
+type Progress = NonNullable<ShareView['progress']>
+
+function slashDate(isoDate: string): string {
+  return isoDate.replaceAll('-', '/')
+}
+
+function Warranty({ progress, token, studioPhone }: { progress: Progress; token: string; studioPhone?: string }) {
+  const warranty = progress.warranty
+  if (!warranty) {
+    return <p className="muted">本案沒有保固資料。</p>
+  }
+  const lines = [...warranty.items, { ...warranty, trade: '其他工程', note: '' }]
+  const overall = warranty.items.length > 0 ? longestWarranty(lines) : warranty
+  return (
+    <>
+      <p>
+        起算日 {slashDate(warranty.startsOn)}・保固到期日 {slashDate(overall.endsOn)}
+        {warranty.items.length > 0 && '（最長的一項）'}
+      </p>
+      {warranty.items.length > 0 ? (
+        <ul className="group">
+          {lines.map((line) => (
+            <li key={line.trade} className="group__item">
+              <span className="group__title">
+                {line.trade} {line.months} 個月
+              </span>
+              <span className="muted">
+                到期日 {slashDate(line.endsOn)}
+                {line.note && `・${line.note}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">保固期 {warranty.months} 個月。</p>
+      )}
+      <p className="hint">保固範圍與條件以合約為準。</p>
+      <p>
+        保固期間有狀況，請開啟{' '}
+        <Link className="no-print" to={`/s/${token}`}>
+          進度連結
+        </Link>
+        <span className="print-only">進度連結</span>
+        拍照報修{studioPhone && `，或電話聯絡 ${studioPhone}`}。
+      </p>
+    </>
+  )
+}
+
+function CareNotes({ progress }: { progress: Progress }) {
+  const guides = progress.careGuides ?? []
+  if (guides.length === 0) {
+    return <p className="muted">沒有對應的保養須知。</p>
+  }
+  return (
+    <div className="stack">
+      {guides.map((guide) => (
+        <div key={guide.trade}>
+          <strong>{guide.trade}</strong>
+          <ul className="closing-pack__tips">
+            {guide.tips.map((tip, index) => (
+              <li key={`${index}:${tip}`}>{tip}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Handover({ closing }: { closing: ShareClosing }) {
+  const handover = closing.handover
+  if (!handover) {
+    return <p className="muted">尚無交屋點交簽收紀錄。</p>
+  }
+  return (
+    <>
+      <p>
+        {handover.signedBy} 於 {formatDate(handover.signedAt)} 簽收交屋
+      </p>
+      <ul className="group">
+        {handover.items.map((item, index) => (
+          <li key={`${item.name}-${index}`} className="group__item">
+            <span className="group__title">
+              {item.name} ×{item.quantity}
+            </span>
+            <span className="muted">
+              {item.receivedAt ? `${formatDate(item.receivedAt)} 已收到` : '未勾收到'}
+              {item.note && `・${item.note}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+
+function Payments({ progress }: { progress: Progress }) {
+  const money = progress.money
+  const sections = [
+    { title: '工程款', section: money.construction },
+    { title: '設計費', section: money.designFees },
+    { title: '代墊款', section: money.advances },
+  ].filter(({ section }) => section.lines.length > 0)
+  return (
+    <>
+      <dl className="statement__rows">
+        <div className="statement__row">
+          <dt>合約總額（含變更單）</dt>
+          <dd>
+            <Money amount={money.construction.total} />
+          </dd>
+        </div>
+        <div className="statement__row">
+          <dt>已付合計</dt>
+          <dd>
+            <Money amount={money.paidTotal} />
+          </dd>
+        </div>
+        <div className="statement__row statement__row--due">
+          <dt>尚未付合計</dt>
+          <dd>
+            <Money amount={money.remainingTotal} />
+          </dd>
+        </div>
+      </dl>
+      {sections.map(({ title, section }) => (
+        <div key={title}>
+          <h3>{title}</h3>
+          <ul className="group">
+            {section.lines.map((line, index) => (
+              <li key={`${line.name}-${index}`} className="group__item">
+                <span className="group__title">{line.name}</span>
+                <span>
+                  <Money amount={line.amount} />
+                  <span className="muted">
+                    {' '}
+                    ・{line.status === 'paid' && line.paidOn ? `${slashDate(line.paidOn)} 已收款${line.receiptNo ? `・收據 ${line.receiptNo}` : ''}` : '尚未收款'}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  )
+}
+
+function ClosingPackPage() {
+  const token = useParams().token ?? ''
+  const [view, setView] = useState<ShareView | null>(null)
+  const [closing, setClosing] = useState<ShareClosing | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    Promise.all([api.getShare(token), api.getShareClosing(token)])
+      .then(([shared, extra]) => {
+        if (shared.kind !== 'progress') {
+          throw new Error('這個連結沒有結案資料')
+        }
+        setView(shared)
+        setClosing(extra)
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [token])
+
+  if (!view?.progress || !closing) {
+    return <main className="page page--narrow">{error ? <ErrorText message={error} /> : <p className="muted">載入中…</p>}</main>
+  }
+  const progress = view.progress
+  return (
+    <main className="page share-page closing-pack">
+      <header className="doc-header">
+        <LargeTextToggle />
+        <p className="doc-header__kind">
+          {view.studio?.name && `${view.studio.name}・`}結案資料
+        </p>
+        <h1>{view.case.name}</h1>
+        {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
+        {progress.acceptedAt && (
+          <p>
+            驗收日期 {formatDate(progress.acceptedAt)}
+            {progress.acceptedBy && `・${progress.acceptedBy} 簽收驗收`}
+          </p>
+        )}
+      </header>
+      <section className="stack closing-pack__section" aria-labelledby="closing-warranty">
+        <h2 id="closing-warranty">保固卡</h2>
+        <Warranty progress={progress} token={token} studioPhone={view.studio?.phone} />
+      </section>
+      <section className="stack closing-pack__section" aria-labelledby="closing-care">
+        <h2 id="closing-care">保養須知</h2>
+        <CareNotes progress={progress} />
+      </section>
+      <section className="stack closing-pack__section" aria-labelledby="closing-handover">
+        <h2 id="closing-handover">交屋點交</h2>
+        <Handover closing={closing} />
+      </section>
+      <section className="stack closing-pack__section" aria-labelledby="closing-documents">
+        <h2 id="closing-documents">最終圖面與合約</h2>
+        {progress.documents.length > 0 ? <DocumentList token={token} documents={progress.documents} heading="" /> : <p className="muted">沒有可下載的圖面或合約。</p>}
+      </section>
+      <section className="stack closing-pack__section" aria-labelledby="closing-payments">
+        <h2 id="closing-payments">付款紀錄</h2>
+        <Payments progress={progress} />
+      </section>
+      {closing.settlement && (
+        <section className="stack closing-pack__section" aria-labelledby="closing-settlement">
+          <h2 id="closing-settlement">完工結算單</h2>
+          <p className="muted">
+            第 {closing.settlement.version} 版・{closing.settlement.confirmedBy} 於 {formatDate(closing.settlement.confirmedAt)} 確認
+          </p>
+          <SettlementStatement settlement={closing.settlement.settlement} />
+        </section>
+      )}
+      {view.studio && <StudioFooter studio={view.studio} />}
+      <div className="button-row no-print">
+        <button type="button" className="button button--primary" onClick={() => window.print()}>
+          列印或存成 PDF
+        </button>
+        <Link className="button button--quiet" to={`/s/${token}`}>
+          回進度連結
+        </Link>
+      </div>
+    </main>
+  )
+}
+
+export default ClosingPackPage
