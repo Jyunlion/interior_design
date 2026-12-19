@@ -53,7 +53,7 @@ func TestCasePaymentPagesLoadTheCaseOnceAndStayUnderQueryBudgets(t *testing.T) {
 	}{
 		{tc, fmt.Sprintf("/api/cases/%d/payments", caseID), 15},
 		{tc, fmt.Sprintf("/api/cases/%d/client-todos", caseID), 24},
-		{anonymous, "/api/share/" + progressToken, 51},
+		{anonymous, "/api/share/" + progressToken, 52},
 	}
 	for _, budget := range budgets {
 		tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "觸發快取更新"}, http.StatusCreated, nil)

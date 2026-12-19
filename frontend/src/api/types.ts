@@ -643,7 +643,16 @@ export type ShareCrew = {
   claims?: ShareCrewClaim[]
   statementLink?: string
   pay?: ShareCrewPay | null
+  labor?: ShareCrewLabor | null
 }
+
+export type ShareCrewLabor = {
+  dayRate: number
+  claimed: number
+  days: ShareCrewLaborDay[]
+}
+
+export type ShareCrewLaborDay = { workOn: string; workers: number; note: string }
 
 export type ShareCrewPay = {
   agreed: number
@@ -799,6 +808,7 @@ export type CrewAssignmentInput = {
   endsOn: string
   note: string
   agreedPay: number | null
+  dayRate?: number | null
   sundayWork: boolean
 }
 
@@ -889,7 +899,10 @@ export type CrewAssignment = CrewAssignmentInput & {
   reschedule: CrewRescheduleRequest | null
   claimedPay: number
   payAck?: CrewPayAck | null
+  laborDays?: CrewLaborDay[]
 }
+
+export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }
 
 export type NextTradeNotice = {
   assignmentId: number
@@ -904,7 +917,7 @@ export type CaseCrewAssignment = CrewAssignment & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day'
 
 export type Activity = {
   kind: ActivityKind
@@ -1828,6 +1841,9 @@ export type CrewPayAck = { at: string; by: string; amount: number }
 
 export type CrewPayAckInput = { name: string; amount: number }
 
+export type CrewLaborReportInput = { name: string; workOn: string; workers: number; note: string }
+
+export type CrewLaborDayInput = { workers: number; note: string }
 export type ClientItemStatus = 'pending' | 'bought' | 'delivered'
 export type ClientItemInput = { name: string; quantity: number; specNote: string; neededBy: string; trade: string; status: ClientItemStatus }
 export type ClientItemStatusInput = { status: ClientItemStatus }
