@@ -3986,7 +3986,7 @@ html {
 
 .crew-labor__count {
   text-align: center;
-  font-size: 2rem;
+  font-size: 1.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -4138,7 +4138,7 @@ button.before-after-pick__slot {
   border-radius: 999px;
   background: rgb(28 43 45 / 70%);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .document-preview-link {
@@ -4164,4 +4164,14 @@ button.before-after-pick__slot {
 
 .signer-name .button {
   margin-left: auto;
+}
+
+.document-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.money-card__section h3 {
+  font-size: 1.125rem;
 }
