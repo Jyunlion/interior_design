@@ -44,6 +44,8 @@ type Case struct {
 	Warranty         *domain.Warranty     `json:"warranty"`
 	InvoiceInfo      *InvoiceInfo         `json:"invoiceInfo"`
 	WorkCalendar     *domain.WorkCalendar `json:"workCalendar,omitempty"`
+
+	noticeOffDays []domain.OffDay
 }
 
 type CaseSummary struct {

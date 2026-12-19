@@ -76,6 +76,7 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
+import type { StopNotice, StopNoticeInput } from './types.ts'
 import type { CrewInsuranceInput, ScheduledCrew } from './types.ts'
 import type { AdvanceBillInput, ClientRequest, ClientRequestInput } from './types.ts'
 import { advanceBillInput, clientRequestInput, clientRequestReplyInput, crewScheduleLaborInput } from './inputs.ts'
@@ -85,6 +86,7 @@ import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
 import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
+import { stopNoticeInput } from './inputs.ts'
 import { crewNameDismissalInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
 import { crewAgreedPayInput } from './inputs.ts'
@@ -355,6 +357,10 @@ export const api = {
   listCareGuides: () => request<CareGuide[]>('GET', '/care-guides'),
   replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuide[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
   resetCareGuides: () => request<CareGuide[]>('DELETE', '/care-guides'),
+  listStopNotices: () => request<StopNotice[]>('GET', '/stop-notices'),
+  createStopNotice: (input: StopNoticeInput) => request<StopNotice>('POST', '/stop-notices', stopNoticeInput(input)),
+  updateStopNotice: (id: number, input: StopNoticeInput) => request<StopNotice>('PUT', `/stop-notices/${id}`, stopNoticeInput(input)),
+  deleteStopNotice: (id: number) => request<void>('DELETE', `/stop-notices/${id}`),
   listWarrantyItems: (caseId: number) => request<WarrantyItem[]>('GET', `/cases/${caseId}/warranty-items`),
   replaceWarrantyItems: (caseId: number, items: WarrantyItemInput[]) =>
     request<WarrantyItem[]>('PUT', `/cases/${caseId}/warranty-items`, { items: items.map(warrantyItemInput) }),

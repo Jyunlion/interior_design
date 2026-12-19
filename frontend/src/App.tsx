@@ -31,8 +31,9 @@ const SiteLogFormPage = lazyPage(() => import('./pages/SiteLogFormPage.tsx'))
 const SearchPage = lazyPage(() => import('./pages/SearchPage.tsx'))
 const ClientIntakesPage = lazyPage(() => import('./pages/ClientIntakesPage.tsx'))
 const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage.tsx'))
+const StopNoticesPage = lazyPage(() => import('./pages/StopNoticesPage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, CashFlowPage, StudioPage, CareGuidesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage]
+const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, CashFlowPage, StudioPage, CareGuidesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage]
 
 function preloadDesignerPages() {
   for (const page of designerPages) {
@@ -76,6 +77,7 @@ function App() {
             <Route path="/crews/:crewId" element={<CrewContactPage />} />
             <Route path="/studio" element={<StudioPage />} />
             <Route path="/studio/care-guides" element={<CareGuidesPage />} />
+            <Route path="/studio/stop-notices" element={<StopNoticesPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/intakes" element={<ClientIntakesPage />} />
             <Route path="/feedback" element={<FeedbackPage />} />

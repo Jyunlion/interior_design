@@ -609,6 +609,7 @@ export type ShareView = {
   invoiceInfo?: InvoiceInfoInput | null
   peer?: PeerCase
   case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string; workCalendar?: WorkCalendar }
+  stopNotices?: ShareStopNotice[]
   quote?: Quote
   changeOrder?: ChangeOrder
   payment?: PaymentMilestone
@@ -1504,6 +1505,7 @@ export type CrewScheduleLabor = { todayWorkers: number; designerSet: boolean }
 export type CrewScheduleShare = {
   kind: 'crew_schedule'
   studio?: Studio
+  stopNotices?: ShareStopNotice[]
   schedule: {
     crewName: string
     visits: CrewScheduleVisit[]
@@ -2086,3 +2088,19 @@ export type CrewAssignmentInsurance = {
 export type ScheduledCrew = CrewAssignment & {
   insurance?: CrewAssignmentInsurance
 }
+
+export type StopNoticeInput = {
+  title: string
+  startsOn: string
+  endsOn: string
+  message: string
+  caseIds: number[]
+}
+
+export type StopNoticeCrew = { assignmentId: number; trade: string; crewName: string; startsOn: string; endsOn: string }
+
+export type StopNoticeCase = { caseId: number; name: string; clientName: string; crews: StopNoticeCrew[] }
+
+export type StopNotice = Omit<StopNoticeInput, 'caseIds'> & { id: number; cases: StopNoticeCase[]; createdAt: string; updatedAt: string }
+
+export type ShareStopNotice = { title: string; startsOn: string; endsOn: string; message: string; caseNames?: string[] }

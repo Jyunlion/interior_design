@@ -134,3 +134,22 @@ func datesBetween(start, end string) []string {
 	}
 	return dates
 }
+
+func (c WorkCalendar) WithOffDates(days []OffDay) WorkCalendar {
+	merged := WorkCalendar{OffWeekdays: c.OffWeekdays, OffDates: append([]OffDay{}, c.OffDates...)}
+	for _, day := range days {
+		if !slices.ContainsFunc(merged.OffDates, func(existing OffDay) bool { return existing.Date == day.Date }) {
+			merged.OffDates = append(merged.OffDates, day)
+		}
+	}
+	slices.SortFunc(merged.OffDates, func(a, b OffDay) int { return cmp.Compare(a.Date, b.Date) })
+	return merged
+}
+
+func OffDaysInRange(start, end, reason string) []OffDay {
+	days := []OffDay{}
+	for _, date := range datesBetween(start, end) {
+		days = append(days, OffDay{Date: date, Reason: reason})
+	}
+	return days
+}
