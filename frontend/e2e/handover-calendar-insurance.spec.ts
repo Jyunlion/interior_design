@@ -196,6 +196,8 @@ test('crew fills insurance from my-schedule, the designer sees it, an expired da
     await expect(page.getByRole('button', { name: '已複製名冊' })).toBeVisible()
     const text = await page.evaluate(() => navigator.clipboard.readText())
     expect(text).toContain('施工人員名冊')
+    expect(text).toContain('施工期間：')
+    expect(text).toContain('製表日期：')
     expect(text).toContain('案場：台北市信義區松仁路 100 號 5 樓')
     expect(text).toContain(`${crewName}（拆除）`)
     expect(text).toContain(`電話：${crewPhone}`)

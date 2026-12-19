@@ -111,25 +111,54 @@ function rosterEntries(assignments: ScheduledCrew[], today: string): RosterEntry
   return [...entries.values()]
 }
 
-function expiryText(entry: RosterEntry): string {
+function insuranceLine(entry: RosterEntry): string {
   if (!entry.expiresOn) {
-    return '未提供'
+    return '意外險：未提供'
   }
-  return entry.note ? `${formatExpiry(entry.expiresOn)}（${entry.note}）` : formatExpiry(entry.expiresOn)
+  const expiry = entry.note ? `${formatExpiry(entry.expiresOn)}（${entry.note}）` : formatExpiry(entry.expiresOn)
+  return `意外險到期：${expiry}`
+}
+
+export function uninsuredCrewNames(assignments: ScheduledCrew[], today: string): string[] {
+  return rosterEntries(assignments, today)
+    .filter((entry) => !entry.expiresOn)
+    .map((entry) => entry.name)
+}
+
+type RosterCase = Pick<Case, 'name' | 'address'> & { startOn?: string; finishOn?: string }
+
+function rosterPeriod(caseData: RosterCase, assignments: ScheduledCrew[], today: string): string {
+  const upcomingList = assignments.filter((assignment) => upcoming(assignment, today))
+  if (upcomingList.length === 0 && !caseData.startOn && !caseData.finishOn) {
+    return ''
+  }
+  const starts = upcomingList.map((assignment) => assignment.startsOn).sort()
+  const ends = upcomingList.map((assignment) => assignment.endsOn).sort()
+  const startsOn = caseData.startOn || starts[0] || ''
+  const endsOn = caseData.finishOn || ends[ends.length - 1] || ''
+  if (!startsOn || !endsOn) {
+    return formatDay(startsOn || endsOn)
+  }
+  return formatDayRange(startsOn, endsOn)
 }
 
 export function hasRoster(assignments: ScheduledCrew[], today: string): boolean {
   return assignments.some((assignment) => upcoming(assignment, today))
 }
 
-export function crewRosterText(caseData: Pick<Case, 'name' | 'address'>, assignments: ScheduledCrew[], today: string): string {
-  const lines = ['施工人員名冊', `案場：${caseData.address || caseData.name}`]
+export function crewRosterText(caseData: RosterCase, assignments: ScheduledCrew[], today: string): string {
+  const lines = ['施工人員名冊', `案名：${caseData.name}`, `案場：${caseData.address || caseData.name}`]
+  const period = rosterPeriod(caseData, assignments, today)
+  if (period) {
+    lines.push(`施工期間：${period}`)
+  }
+  lines.push(`製表日期：${formatExpiry(today)}`)
   rosterEntries(assignments, today).forEach((entry, index) => {
     lines.push(
       `${index + 1}. ${entry.name}（${entry.trades.join('、')}）`,
       `   電話：${entry.phone || '未提供'}`,
       `   施工日期：${entry.dates.join('、')}`,
-      `   意外險到期：${expiryText(entry)}`,
+      `   ${insuranceLine(entry)}`,
     )
   })
   return lines.join('\n')

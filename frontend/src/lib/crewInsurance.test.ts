@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ScheduledCrew } from '../api/types.ts'
-import { assignmentInsuranceWarning, crewRosterText, expiredCrewCount, hasRoster, insuranceSourceLine, insuranceStatus, insuranceStatusLabel, uninsuredOnDay } from './crewInsurance.ts'
+import { assignmentInsuranceWarning, crewRosterText, expiredCrewCount, hasRoster, insuranceSourceLine, insuranceStatus, insuranceStatusLabel, uninsuredCrewNames, uninsuredOnDay } from './crewInsurance.ts'
 
 const today = '2026-12-19'
 
@@ -95,7 +95,10 @@ describe('crewRosterText', () => {
     expect(crewRosterText({ name: '林宅', address: '台北市信義路 99 號' }, list, today)).toBe(
       [
         '施工人員名冊',
+        '案名：林宅',
         '案場：台北市信義路 99 號',
+        '施工期間：12/21（一）～12/28（一）',
+        '製表日期：2026/12/19',
         '1. 阿明（水電、泥作）',
         '   電話：0912-345-678',
         '   施工日期：12/21（一）～12/23（三）、12/28（一）',
@@ -103,14 +106,24 @@ describe('crewRosterText', () => {
         '2. 木作師傅（木作）',
         '   電話：未提供',
         '   施工日期：12/24（四）',
-        '   意外險到期：未提供',
+        '   意外險：未提供',
         '3. 阿華（水電）',
         '   電話：0922-000-111',
         '   施工日期：12/21（一）～12/23（三）',
         '   意外險到期：2027/1/31',
       ].join('\n'),
     )
-    expect(crewRosterText({ name: '林宅', address: '' }, [], today)).toBe('施工人員名冊\n案場：林宅')
+    expect(crewRosterText({ name: '林宅', address: '' }, [], today)).toBe('施工人員名冊\n案名：林宅\n案場：林宅\n製表日期：2026/12/19')
     expect(hasRoster(list.slice(4), today)).toBe(false)
+  })
+
+  it('prefers the case start and finish dates for the construction period', () => {
+    const text = crewRosterText({ name: '林宅', address: '', startOn: '2026-12-20', finishOn: '2027-02-10' }, [crew({ id: 1 })], today)
+    expect(text).toContain('施工期間：12/20（日）～2/10（三）')
+  })
+
+  it('lists crews without insurance once each', () => {
+    const list = [crew({ id: 1 }), crew({ id: 2, trade: '泥作' }), crew({ id: 3, crewName: '阿華', insurance: insured('2027-01-31') })]
+    expect(uninsuredCrewNames(list, today)).toEqual(['阿明'])
   })
 })
