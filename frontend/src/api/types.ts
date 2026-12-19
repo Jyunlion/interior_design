@@ -85,6 +85,7 @@ export type CaseSummary = {
   unpaidLabor?: number
   unpaidLaborAmount?: number
   unpaidLaborScheduleId?: number
+  crewInsuranceDue?: number
 }
 
 export type Case = CaseInput & {
@@ -867,6 +868,7 @@ export type CrewContact = CrewContactInput & {
   id: number
   lastWorkedOn: string
   caseCount: number
+  insurance?: CrewInsurance
 }
 
 export type CrewContactAssignment = {
@@ -933,7 +935,7 @@ export type NextTradeNotice = {
   doneOn: string
 }
 
-export type CaseCrewAssignment = CrewAssignment & {
+export type CaseCrewAssignment = ScheduledCrew & {
   nextTrade: NextTradeNotice | null
 }
 
@@ -1483,6 +1485,7 @@ export type CrewScheduleShare = {
   schedule: {
     crewName: string
     visits: CrewScheduleVisit[]
+    insurance?: CrewInsuranceInput
   }
 }
 
@@ -2029,3 +2032,24 @@ export type InvoiceInfoInput = { buyerType: InvoiceBuyerType; buyerName: string;
 
 export type InvoiceInfo = InvoiceInfoInput & { source: 'designer' | 'client'; updatedAt: string | null }
 export type CrewScheduleLaborInput = { name: string; workers: number }
+
+export type CrewInsuranceInput = {
+  expiresOn: string
+  note: string
+}
+
+export type CrewInsurance = CrewInsuranceInput & {
+  updatedAt: string | null
+  updatedBy: '' | 'designer' | 'crew'
+}
+
+export type CrewAssignmentInsurance = {
+  contactId: number
+  expiresOn: string
+  note: string
+  phone: string
+}
+
+export type ScheduledCrew = CrewAssignment & {
+  insurance?: CrewAssignmentInsurance
+}

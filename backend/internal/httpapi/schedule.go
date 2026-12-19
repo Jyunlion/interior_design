@@ -31,7 +31,12 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 func (a *api) listSchedule(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	assignments, err := a.store.ListScheduleBetween(r.Context(), query.Get("from"), query.Get("to"))
-	respond(w, http.StatusOK, assignments, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	entries, err := a.withCrewInsurance(r.Context(), assignments)
+	respond(w, http.StatusOK, entries, err)
 }
 
 func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
@@ -40,18 +45,24 @@ func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assignments, err := a.store.ListCaseSchedule(r.Context(), id)
-	respond(w, http.StatusOK, withNextTrades(assignments), err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	insurance, err := a.crewInsuranceOf(r.Context(), assignments)
+	respond(w, http.StatusOK, withNextTrades(assignments, insurance), err)
 }
 
 type caseCrewAssignment struct {
 	store.CrewAssignment
-	NextTrade *nextTradeNotice `json:"nextTrade"`
+	NextTrade *nextTradeNotice               `json:"nextTrade"`
+	Insurance *store.CrewAssignmentInsurance `json:"insurance,omitempty"`
 }
 
-func withNextTrades(assignments []store.CrewAssignment) []caseCrewAssignment {
+func withNextTrades(assignments []store.CrewAssignment, insurance map[int64]store.CrewAssignmentInsurance) []caseCrewAssignment {
 	entries := make([]caseCrewAssignment, len(assignments))
 	for i, assignment := range assignments {
-		entries[i] = caseCrewAssignment{CrewAssignment: assignment, NextTrade: nextTrade(assignment, assignments)}
+		entries[i] = caseCrewAssignment{CrewAssignment: assignment, NextTrade: nextTrade(assignment, assignments), Insurance: insuranceFor(insurance, assignment.ID)}
 	}
 	return entries
 }

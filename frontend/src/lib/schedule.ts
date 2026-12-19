@@ -49,7 +49,7 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   return lines.join('\n')
 }
 
-export function crewsOnDay(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
+export function crewsOnDay<T extends CrewAssignment>(assignments: T[], isoDate: string): T[] {
   return assignments.filter((a) => a.startsOn <= isoDate && isoDate <= a.endsOn)
 }
 
@@ -72,7 +72,7 @@ function listedOnDay(assignment: CrewAssignment, isoDate: string): boolean {
   return true
 }
 
-export function scheduledCrewsOnDay(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
+export function scheduledCrewsOnDay<T extends CrewAssignment>(assignments: T[], isoDate: string): T[] {
   return crewsOnDay(assignments, isoDate).filter((a) => listedOnDay(a, isoDate))
 }
 

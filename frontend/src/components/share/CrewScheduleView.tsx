@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { api, crewScheduleCalendarUrl, errorMessage } from '../../api/client.ts'
-import type { CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
+import type { CrewInsuranceInput, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import { webcalUrl } from '../../lib/calendarFeed.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import { copyText } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
 import CrewScheduleLabor from './CrewScheduleLabor.tsx'
 import LineBrowserHint from './LineBrowserHint.tsx'
 
@@ -138,6 +139,10 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
     onUpdated(await api.reportCrewScheduleLabor(token, visit.id, { name: schedule.crewName, workers }))
   }
 
+  async function saveInsurance(input: CrewInsuranceInput) {
+    onUpdated(await api.setCrewScheduleInsurance(token, input))
+  }
+
   return (
     <section className="stack">
       <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，以下是您接下來在各案的進場，排程有變會自動更新。能到的話直接按「確認會到」，點工今天的出工人數也可以直接回報；要改期或回報完工，請點每一筆的「打開進場連結」。</p>
@@ -151,6 +156,7 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
           ))}
         </ul>
       )}
+      <CrewScheduleInsurance insurance={schedule.insurance ?? { expiresOn: '', note: '' }} onSave={saveInsurance} />
     </section>
   )
 }

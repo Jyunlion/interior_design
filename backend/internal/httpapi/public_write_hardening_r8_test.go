@@ -77,7 +77,7 @@ func TestRoundEightShareWritesRefuseRevokedLinks(t *testing.T) {
 
 func TestRoundEightShareWritesAreRateLimited(t *testing.T) {
 	tc := newTestClient(t)
-	for _, path := range []string{"/labor-days", "/client-items/1/status", "/confirm"} {
+	for _, path := range []string{"/labor-days", "/client-items/1/status", "/confirm", "/insurance"} {
 		token := "guess" + strings.ReplaceAll(path, "/", "-")
 		for i := range shareWritesPerLink.burst {
 			tc.postFrom(fmt.Sprintf("198.51.100.%d", i+1), "/api/share/"+token+path, http.StatusNotFound)
@@ -87,7 +87,7 @@ func TestRoundEightShareWritesAreRateLimited(t *testing.T) {
 }
 
 func TestRoundEightShareRoutesAreRedactedInLogs(t *testing.T) {
-	for _, path := range []string{"/labor-days", "/client-items/7/status", "/confirm"} {
+	for _, path := range []string{"/labor-days", "/client-items/7/status", "/confirm", "/insurance"} {
 		if got := redactPath("/api/share/" + sampleToken + path); got != "/api/share/***"+path {
 			t.Errorf("redactPath = %q", got)
 		}
