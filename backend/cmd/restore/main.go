@@ -49,6 +49,7 @@ var tableLabels = map[string]string{
 	"case_appointments":          "業主到場行程",
 	"meeting_notes":              "會議紀錄",
 	"signatures":                 "簽名",
+	"document_approvals":         "圖面確認",
 	"repair_requests":            "報修",
 	"client_requests":            "業主需求",
 	"settlements":                "結算",

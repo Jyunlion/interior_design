@@ -1,0 +1,177 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
+)
+
+const (
+	MaxCrewDayRate       = 100_000
+	MaxCrewLaborWorkers  = 20
+	CrewLaborReportDays  = 7
+	maxCrewLaborNoteRune = 100
+)
+
+type CrewLaborDay struct {
+	WorkOn      string     `json:"workOn"`
+	Workers     int        `json:"workers"`
+	Note        string     `json:"note"`
+	ReportedBy  string     `json:"reportedBy"`
+	ReportedAt  time.Time  `json:"reportedAt"`
+	CorrectedAt *time.Time `json:"correctedAt"`
+}
+
+type CrewLaborReportInput struct {
+	Name    string `json:"name"`
+	WorkOn  string `json:"workOn"`
+	Workers int    `json:"workers"`
+	Note    string `json:"note"`
+}
+
+type CrewLaborDayInput struct {
+	Workers int    `json:"workers"`
+	Note    string `json:"note"`
+}
+
+const crewLaborDayColumns = `d.crew_assignment_id, d.work_on, d.workers, d.note, d.reported_by, d.reported_at, d.corrected_at`
+
+func scanCrewLaborDay(row rowScanner) (int64, CrewLaborDay, error) {
+	var assignmentID int64
+	var day CrewLaborDay
+	var reportedAt string
+	var correctedAt sql.NullString
+	err := row.Scan(&assignmentID, &day.WorkOn, &day.Workers, &day.Note, &day.ReportedBy, &reportedAt, &correctedAt)
+	if err != nil {
+		return 0, day, err
+	}
+	day.ReportedAt = mustParseTime(reportedAt)
+	day.CorrectedAt = parseTime(correctedAt)
+	return assignmentID, day, nil
+}
+
+func (s *Store) laborDaysByAssignment(ctx context.Context, scope caseScope) (map[int64][]CrewLaborDay, error) {
+	where, args := scope.filter("a.case_id")
+	byAssignment := map[int64][]CrewLaborDay{}
+	err := eachRow(ctx, s.db, "crew labor days",
+		`SELECT `+crewLaborDayColumns+` FROM crew_labor_days d JOIN crew_assignments a ON a.id = d.crew_assignment_id WHERE `+where+` ORDER BY d.work_on DESC`, args,
+		func(row rowScanner) error {
+			assignmentID, day, err := scanCrewLaborDay(row)
+			byAssignment[assignmentID] = append(byAssignment[assignmentID], day)
+			return err
+		})
+	return byAssignment, err
+}
+
+func (s *Store) laborDaysFor(ctx context.Context, assignmentID int64) ([]CrewLaborDay, error) {
+	days := []CrewLaborDay{}
+	err := eachRow(ctx, s.db, "crew labor days",
+		`SELECT `+crewLaborDayColumns+` FROM crew_labor_days d WHERE d.crew_assignment_id = ? ORDER BY d.work_on DESC`, []any{assignmentID},
+		func(row rowScanner) error {
+			_, day, err := scanCrewLaborDay(row)
+			days = append(days, day)
+			return err
+		})
+	return days, err
+}
+
+func normalizedLaborDay(workers int, note string) (string, error) {
+	if workers < 1 || workers > MaxCrewLaborWorkers {
+		return "", fmt.Errorf("%w: workers must be between 1 and %d", ErrInvalid, MaxCrewLaborWorkers)
+	}
+	note = strings.TrimSpace(note)
+	if utf8.RuneCountInString(note) > maxCrewLaborNoteRune {
+		return "", fmt.Errorf("%w: note is too long", ErrInvalid)
+	}
+	return note, nil
+}
+
+func validWorkDate(workOn string) error {
+	if _, err := time.Parse(time.DateOnly, workOn); err != nil {
+		return fmt.Errorf("%w: work date must be YYYY-MM-DD", ErrInvalid)
+	}
+	return nil
+}
+
+func (s *Store) dayRateAssignment(ctx context.Context, id int64) (CrewAssignment, error) {
+	assignment, err := s.GetCrewAssignment(ctx, id)
+	if err != nil {
+		return CrewAssignment{}, err
+	}
+	if assignment.DayRate == nil {
+		return CrewAssignment{}, fmt.Errorf("%w: schedule is not paid by the day", ErrWrongState)
+	}
+	return assignment, nil
+}
+
+func (s *Store) ReportCrewLaborDay(ctx context.Context, id int64, input CrewLaborReportInput) (CrewAssignment, error) {
+	name := strings.TrimSpace(input.Name)
+	if name == "" {
+		return CrewAssignment{}, fmt.Errorf("%w: name is required", ErrInvalid)
+	}
+	note, err := normalizedLaborDay(input.Workers, input.Note)
+	if err != nil {
+		return CrewAssignment{}, err
+	}
+	if err := validWorkDate(input.WorkOn); err != nil {
+		return CrewAssignment{}, err
+	}
+	today := s.Now().In(domain.Taipei)
+	earliest := today.AddDate(0, 0, -CrewLaborReportDays).Format(time.DateOnly)
+	if input.WorkOn > today.Format(time.DateOnly) || input.WorkOn < earliest {
+		return CrewAssignment{}, fmt.Errorf("%w: work date must be within the last %d days", ErrInvalid, CrewLaborReportDays)
+	}
+	if _, err := s.dayRateAssignment(ctx, id); err != nil {
+		return CrewAssignment{}, err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO crew_labor_days (crew_assignment_id, work_on, workers, note, reported_by, reported_at)
+		 VALUES (?, ?, ?, ?, ?, ?)
+		 ON CONFLICT (crew_assignment_id, work_on) DO UPDATE SET workers = EXCLUDED.workers, note = EXCLUDED.note,
+		   reported_by = EXCLUDED.reported_by, reported_at = EXCLUDED.reported_at, corrected_at = NULL`,
+		id, input.WorkOn, input.Workers, note, truncateRunes(name, 40), s.timestamp())
+	if err != nil {
+		return CrewAssignment{}, fmt.Errorf("report crew labor day: %w", err)
+	}
+	return s.GetCrewAssignment(ctx, id)
+}
+
+func (s *Store) SetCrewLaborDay(ctx context.Context, id int64, workOn string, input CrewLaborDayInput) (CrewAssignment, error) {
+	note, err := normalizedLaborDay(input.Workers, input.Note)
+	if err != nil {
+		return CrewAssignment{}, err
+	}
+	if err := validWorkDate(workOn); err != nil {
+		return CrewAssignment{}, err
+	}
+	if _, err := s.dayRateAssignment(ctx, id); err != nil {
+		return CrewAssignment{}, err
+	}
+	now := s.timestamp()
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO crew_labor_days (crew_assignment_id, work_on, workers, note, reported_at)
+		 VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT (crew_assignment_id, work_on) DO UPDATE SET workers = EXCLUDED.workers, note = EXCLUDED.note,
+		   corrected_at = CASE WHEN crew_labor_days.reported_by = '' THEN NULL ELSE ? END`,
+		id, workOn, input.Workers, note, now, now)
+	if err != nil {
+		return CrewAssignment{}, fmt.Errorf("set crew labor day: %w", err)
+	}
+	return s.GetCrewAssignment(ctx, id)
+}
+
+func (s *Store) DeleteCrewLaborDay(ctx context.Context, id int64, workOn string) (CrewAssignment, error) {
+	result, err := s.db.ExecContext(ctx, `DELETE FROM crew_labor_days WHERE crew_assignment_id = ? AND work_on = ?`, id, workOn)
+	if err != nil {
+		return CrewAssignment{}, fmt.Errorf("delete crew labor day: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return CrewAssignment{}, ErrNotFound
+	}
+	return s.GetCrewAssignment(ctx, id)
+}

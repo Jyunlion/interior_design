@@ -31,6 +31,7 @@ const (
 	ActivityIntakeSubmitted     ActivityKind = "intake_submitted"
 	ActivityClientTodoDone      ActivityKind = "client_todo_done"
 	ActivityCrewPayAck          ActivityKind = "crew_pay_ack"
+	ActivityCrewLaborDay        ActivityKind = "crew_labor_day"
 )
 
 type Activity struct {
@@ -166,6 +167,11 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          a.pay_acked_by, a.pay_acked_at, '', a.id
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.pay_acked_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || '出工 ' || to_char(CAST(d.work_on AS DATE), 'FMMM/FMDD') || ' ' || d.workers || ' 人',
+		          d.reported_by, d.reported_at, d.note, a.id
+		   FROM crew_labor_days d JOIN crew_assignments a ON a.id = d.crew_assignment_id JOIN cases c ON c.id = a.case_id
+		   WHERE d.reported_at > ? AND d.reported_by <> '' AND a.day_rate IS NOT NULL AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -188,6 +194,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityIntakeSubmitted, since,
 		ActivityClientTodoDone, since,
 		ActivityCrewPayAck, since,
+		ActivityCrewLaborDay, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

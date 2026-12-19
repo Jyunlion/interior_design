@@ -110,7 +110,9 @@ import type { Deposit, DepositInput, DepositRefundInput } from './types.ts'
 import type { MarkExpensesPaidInput } from './types.ts'
 import type { PaymentRecordUpdateInput } from './types.ts'
 import { appointmentInput, appointmentReplyInput, clientTodoDoneInput, crewPayAckInput, todoAckInput } from './inputs.ts'
+import { crewLaborDayInput, crewLaborReportInput } from './inputs.ts'
 import type { Appointment, AppointmentInput, AppointmentReplyInput, CaseAppointments, ClientTodoDoneInput, CrewPayAckInput, DayReminders, TodoAckInput } from './types.ts'
+import type { CrewLaborDayInput, CrewLaborReportInput } from './types.ts'
 import type { Measurement, MeasurementInput } from './types.ts'
 import { clientItemInput, clientItemStatusInput } from './inputs.ts'
 import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
@@ -429,6 +431,8 @@ export const api = {
   },
   deleteDocument: (id: number) => request<void>('DELETE', `/documents/${id}`),
   documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
+  requestDocumentApproval: (id: number) => request<{ token: string }>('POST', `/documents/${id}/approval`),
+  recordDocumentApprovalReminder: (id: number) => request<CaseDocument>('POST', `/documents/${id}/approval/reminded`),
   crewAssignmentLink: (id: number) => request<{ token: string; work: CrewWork }>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
@@ -474,6 +478,9 @@ export const api = {
   setCrewAgreedPay: (id: number, agreedPay: number | null) =>
     request<CrewAgreedPaySaved>('PUT', `/schedule/${id}/agreed-pay`, crewAgreedPayInput({ agreedPay })),
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
+  setCrewLaborDay: (id: number, workOn: string, input: CrewLaborDayInput) =>
+    request<CrewAssignment>('PUT', `/schedule/${id}/labor-days/${workOn}`, crewLaborDayInput(input)),
+  deleteCrewLaborDay: (id: number, workOn: string) => request<CrewAssignment>('DELETE', `/schedule/${id}/labor-days/${workOn}`),
   resolveCrewReschedule: (id: number, accept: boolean) =>
     request<CrewAssignment>('POST', `/schedule/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
   resolveCrewUnfinished: (id: number, input: CrewUnfinishedResolveInput) =>
@@ -556,6 +563,8 @@ export const api = {
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/leftover-done`, crewLeftoverInput(input)),
   acknowledgeCrewPay: (token: string, input: CrewPayAckInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/pay-ack`, crewPayAckInput(input)),
+  reportCrewLaborDay: (token: string, input: CrewLaborReportInput) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/labor-days`, crewLaborReportInput(input)),
   requestCrewReschedule: (token: string, input: CrewRescheduleInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reschedule`, crewRescheduleInput(input)),
   reportRepair: (token: string, input: RepairInput) =>
@@ -609,7 +618,7 @@ export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
 }
 
-export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement'
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing'
 
 export function signatureUrl(kind: SignatureKind, id: number): string {
   return `/api/signatures/${kind}/${id}`

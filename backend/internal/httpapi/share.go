@@ -99,6 +99,8 @@ type shareView struct {
 	Punch       *sharePunch             `json:"punch,omitempty"`
 	Peer        json.RawMessage         `json:"peer,omitempty"`
 
+	DrawingApproval *shareDrawingApproval `json:"drawingApproval,omitempty"`
+
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
 	Installments *shareInstallments `json:"installments,omitempty"`
@@ -128,6 +130,30 @@ type shareCrew struct {
 	Claims      []shareCrewClaim             `json:"claims"`
 	Statement   string                       `json:"statementLink,omitempty"`
 	Pay         *shareCrewPay                `json:"pay"`
+	Labor       *shareCrewLabor              `json:"labor"`
+}
+
+type shareCrewLabor struct {
+	DayRate int64                 `json:"dayRate"`
+	Claimed int64                 `json:"claimed"`
+	Days    []shareCrewLaborEntry `json:"days"`
+}
+
+type shareCrewLaborEntry struct {
+	WorkOn  string `json:"workOn"`
+	Workers int    `json:"workers"`
+	Note    string `json:"note"`
+}
+
+func crewLabor(assignment store.CrewAssignment) *shareCrewLabor {
+	if assignment.DayRate == nil {
+		return nil
+	}
+	days := make([]shareCrewLaborEntry, len(assignment.LaborDays))
+	for i, day := range assignment.LaborDays {
+		days[i] = shareCrewLaborEntry{WorkOn: day.WorkOn, Workers: day.Workers, Note: day.Note}
+	}
+	return &shareCrewLabor{DayRate: *assignment.DayRate, Claimed: assignment.ClaimedPay, Days: days}
 }
 
 type shareCrewPay struct {
@@ -310,6 +336,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.ShareDocument:
 		document, err := a.store.LatestDocument(ctx, link.TargetID)
+		document = document.ForClient()
 		view.Document = &document
 		return view, err
 	case store.ShareMeeting:
@@ -340,6 +367,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		return view, err
 	case store.SharePeer:
 		view.Peer, err = a.buildPeerView(ctx, link.CaseID)
+		return view, err
+	case store.ShareDrawingApproval:
+		view.DrawingApproval, err = a.buildDrawingApproval(ctx, link)
 		return view, err
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
@@ -384,7 +414,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
-		Requests: requests, Claims: claims, Statement: statement, Pay: crewPay(assignment),
+		Requests: requests, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
 	}, nil
 }
 
@@ -590,6 +620,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		_, err = a.store.ConfirmCrewAssignment(r.Context(), link.TargetID, by)
 	case store.ShareSettlement:
 		err = a.store.ConfirmSettlement(r.Context(), link.TargetID, by)
+	case store.ShareDrawingApproval:
+		err = a.store.ConfirmDocumentApproval(r.Context(), link.TargetID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return

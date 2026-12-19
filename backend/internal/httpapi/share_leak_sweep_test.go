@@ -57,6 +57,8 @@ const (
 	canaryTodoAck       leakCanary = "designer todo ack note"
 	canaryCrewAPayAck   leakCanary = "crew A pay acknowledgment name"
 	canaryCrewBPayAck   leakCanary = "crew B pay acknowledgment name"
+	canaryCrewCDayRate  leakCanary = "crew C day rate"
+	canaryCrewCLabor    leakCanary = "crew C labor day note"
 	canaryClientItem    leakCanary = "client supplied item spec note"
 )
 
@@ -66,12 +68,12 @@ var commonDeniedKeys = []string{
 	"lastRemindedAt", "remindCount", "lineSentAt",
 	"notes", "clientPhone", "crewPhone",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
-	"bankName", "bankAccount", "accountName", "payAck",
+	"bankName", "bankAccount", "accountName", "payAck", "laborDays",
 }
 
 var clientLinkKinds = []store.ShareKind{
 	store.ShareQuote, store.ShareChangeOrder, store.SharePayment, store.ShareProgress, store.ShareAcceptance,
-	store.ShareSelections, store.ShareDocument, store.ShareMeeting, store.ShareSettlement,
+	store.ShareSelections, store.ShareDocument, store.ShareMeeting, store.ShareSettlement, store.ShareDrawingApproval,
 }
 
 type shareLeakRule struct {
@@ -84,29 +86,30 @@ type shareLeakRule struct {
 }
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
-	store.ShareQuote:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff"}},
-	store.ShareChangeOrder:   {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
-	store.SharePayment:       {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments"}},
-	store.ShareProgress:      {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem}, tokenKinds: clientLinkKinds},
-	store.ShareAcceptance:    {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
-	store.ShareSelections:    {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
-	store.ShareDocument:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
-	store.ShareMeeting:       {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
-	store.ShareSettlement:    {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
-	store.ShareCrew:          {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink"}},
-	store.SharePunch:         {},
-	store.ShareCrewStatement: {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
-	store.ShareCrewSchedule:  {tokenKinds: []store.ShareKind{store.ShareCrew}},
-	store.ShareClientIntake:  {},
+	store.ShareQuote:           {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff"}},
+	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
+	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments"}},
+	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem}, tokenKinds: clientLinkKinds},
+	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
+	store.ShareSelections:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
+	store.ShareDocument:        {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
+	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval"}},
+	store.ShareMeeting:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
+	store.ShareSettlement:      {visible: []leakCanary{canaryClientName, canaryBankAccount}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
+	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink"}},
+	store.SharePunch:           {},
+	store.ShareCrewStatement:   {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
+	store.ShareCrewSchedule:    {tokenKinds: []store.ShareKind{store.ShareCrew}},
+	store.ShareClientIntake:    {},
 	store.SharePeer: {
 		visible: []leakCanary{
 			canaryUnitCost, canaryCaseNotes, canaryClientName, canaryClientPhone, canaryCrewAPhone, canaryCrewBPhone, canaryCrewANote, canaryCrewBNote,
 			canaryCrewARequest, canaryCrewBRequest, canaryCrewAClaim, canaryCrewBClaim, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote, canaryCrewAPay, canaryCrewBPay, canaryClientTodo, canaryClientReply,
 			canaryTodoAck,
-			canaryCrewAPayAck, canaryCrewBPayAck,
+			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor,
 		},
-		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck"},
+		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays"},
 		noTokenKeys: true,
 	},
 }
@@ -152,6 +155,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryClientTodo: "ASSIGNEDTASKCANARY", canaryClientReply: "CLIENTREPLYCANARY",
 			canaryTodoAck:     "TODOACKCANARY",
 			canaryCrewAPayAck: "PAYACKACANARY", canaryCrewBPayAck: "PAYACKBCANARY",
+			canaryCrewCDayRate: "99731", canaryCrewCLabor: "LABORNOTECANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -236,6 +240,13 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/pay-ack", map[string]any{"name": value(canaryCrewAPayAck), "amount": *canaryAmount(value(canaryCrewAPay))}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+linkB.Token+"/pay-ack", map[string]any{"name": value(canaryCrewBPayAck), "amount": *canaryAmount(value(canaryCrewBPay))}, http.StatusOK, nil)
 
+	var crewC store.CrewAssignment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "泥作", CrewName: "丙師傅", StartsOn: "2026-11-25", EndsOn: "2026-12-05", DayRate: canaryAmount(value(canaryCrewCDayRate))}, http.StatusCreated, &crewC)
+	var linkC shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewC.ID), nil, http.StatusOK, &linkC)
+	seed.tokens[linkC.Token] = store.ShareCrew
+	client.do(http.MethodPost, "/api/share/"+linkC.Token+"/labor-days", map[string]any{"name": "丙師傅", "workOn": "2026-12-01", "workers": 2, "note": value(canaryCrewCLabor)}, http.StatusOK, nil)
+
 	tc.punchItem(caseID, store.PunchItemInput{Location: "主臥", Description: "插座面板歪斜", Trade: "水電"})
 	tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "牆面補漆", Trade: "油漆"})
 	dispatch := tc.dispatchPunch(caseID, "油漆")
@@ -283,6 +294,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.link(store.ShareAcceptance, link.Token)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/link", drawing.ID), nil, http.StatusOK, &link)
 	seed.link(store.ShareDocument, link.Token)
+	seed.link(store.ShareDrawingApproval, tc.requestDrawingApproval(drawing.ID, http.StatusOK))
+	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/approval/reminded", drawing.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/peer-link", caseID), nil, http.StatusOK, &link)
 	seed.link(store.SharePeer, link.Token)
 	var settlement store.SettlementRecord
@@ -355,7 +368,7 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 	}
 	fetch(fmt.Sprintf("%s/photos/%d", base, seed.todoPhoto), todoPhotoStatus)
 	switch kind {
-	case store.ShareDocument:
+	case store.ShareDocument, store.ShareDrawingApproval:
 		fetch(base+"/document", http.StatusOK)
 	case store.ShareCrew:
 		fetch(base+"/calendar.ics", http.StatusOK)

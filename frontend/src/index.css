@@ -3962,6 +3962,53 @@ html {
   font-weight: 700;
 }
 
+.crew-labor h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.crew-labor__total {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.crew-labor__stepper {
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  align-items: center;
+  gap: 12px;
+}
+
+.crew-labor__stepper .button {
+  min-height: 56px;
+  font-size: 1.5rem;
+}
+
+.crew-labor__count {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.document-approval {
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+}
+
+.document-approval > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.document-approval p {
+  margin: 0;
+}
+
 .client-item > .button--quiet {
   align-self: flex-start;
 }
