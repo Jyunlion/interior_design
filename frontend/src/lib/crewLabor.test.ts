@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimOverLabor, crewLaborLine, designerLaborLine, laborDayLabel, laborReportDates, laborTotals, parseWorkers } from './crewLabor.ts'
+import { claimOverLabor, crewLaborLine, designerLaborLine, laborDayLabel, laborPayDue, laborReportDates, laborTotals, parseWorkers } from './crewLabor.ts'
 
 const days = [
   { workOn: '2026-12-18', workers: 3, note: '' },
@@ -26,13 +26,26 @@ describe('crewLabor', () => {
   })
 
   it('offers today and the past seven days', () => {
-    const dates = laborReportDates('2026-12-01')
+    const dates = laborReportDates('2026-12-01', '2026-11-01')
     expect(dates).toHaveLength(8)
     expect(dates[0]).toBe('2026-12-01')
     expect(dates[7]).toBe('2026-11-24')
     expect(laborDayLabel('2026-12-01', '2026-12-01')).toBe('今天')
     expect(laborDayLabel('2026-11-30', '2026-12-01')).toBe('昨天')
     expect(laborDayLabel('2026-11-28', '2026-12-01')).toBe('11/28')
+  })
+
+  it('starts the report window at the start date', () => {
+    expect(laborReportDates('2026-12-01', '2026-11-29')).toEqual(['2026-12-01', '2026-11-30', '2026-11-29'])
+    expect(laborReportDates('2026-12-01', '2026-12-01')).toEqual(['2026-12-01'])
+    expect(laborReportDates('2026-12-01', '2026-12-03')).toEqual([])
+  })
+
+  it('pre-fills the unpaid day-labor pay for an expense', () => {
+    const days = [{ workOn: '2026-12-01', workers: 3, note: '' }, { workOn: '2026-11-30', workers: 2, note: '' }]
+    expect(laborPayDue(2500, days, 5000)).toEqual({ workerDays: 5, payable: 12500, due: 7500 })
+    expect(laborPayDue(2500, days, 13000).due).toBe(0)
+    expect(laborPayDue(2500, [], 0).due).toBe(0)
   })
 
   it('accepts whole workers from 1 to 20', () => {

@@ -126,3 +126,19 @@ func TestDesignerCorrectsAndDeletesLaborDays(t *testing.T) {
 		t.Fatalf("crew re-report keeps the correction: %+v", entry.LaborDays)
 	}
 }
+
+func TestCrewCannotReportLaborBeforeStartDate(t *testing.T) {
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	id := tc.assign(caseID, store.CrewAssignmentInput{Trade: "泥作", CrewName: "阿土", StartsOn: "2026-11-28", DayRate: agreedPay(2500)})
+	token := tc.assignmentLink(id)
+	client := tc.anonymous()
+	var failure errorResponse
+	client.do(http.MethodPost, "/api/share/"+token+"/labor-days", map[string]any{"name": "阿土", "workOn": "2026-11-27", "workers": 2}, http.StatusBadRequest, &failure)
+	if failure.Message != "進場日之前不能回報出工，日期不對請 LINE 設計師" {
+		t.Fatalf("before start date message: %+v", failure)
+	}
+	client.do(http.MethodPost, "/api/share/"+token+"/labor-days", map[string]any{"name": "阿土", "workOn": "2026-11-28", "workers": 2}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/labor-days/%s", id, "2026-11-20"), map[string]any{"workers": 1}, http.StatusOK, nil)
+}

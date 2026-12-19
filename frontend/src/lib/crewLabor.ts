@@ -15,6 +15,11 @@ export function laborTotals(dayRate: number, days: ShareCrewLaborDay[]): LaborTo
   return { days: days.length, workerDays, payable: workerDays * dayRate }
 }
 
+export function laborPayDue(dayRate: number, days: ShareCrewLaborDay[], claimed: number): { workerDays: number; payable: number; due: number } {
+  const { workerDays, payable } = laborTotals(dayRate, days)
+  return { workerDays, payable, due: Math.max(0, payable - claimed) }
+}
+
 export function crewLaborLine(labor: ShareCrewLabor): string {
   const totals = laborTotals(labor.dayRate, labor.days)
   const rest = Math.max(0, totals.payable - labor.claimed)
@@ -39,8 +44,8 @@ export function designerLaborLine(dayRate: number, days: ShareCrewLaborDay[], cl
   return { text: parts.join('・'), over }
 }
 
-export function laborReportDates(today: string): string[] {
-  return Array.from({ length: laborReportDays + 1 }, (_, index) => addDays(today, -index))
+export function laborReportDates(today: string, startsOn: string): string[] {
+  return Array.from({ length: laborReportDays + 1 }, (_, index) => addDays(today, -index)).filter((day) => day >= startsOn)
 }
 
 export function laborDayLabel(workOn: string, today: string): string {

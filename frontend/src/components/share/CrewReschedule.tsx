@@ -5,6 +5,7 @@ import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, overlapWarning, pickedReason, rescheduleReasons } from '../../lib/crewReschedule.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
+import { useSignerName } from '../../lib/signerName.ts'
 
 const maxReasonLength = 300
 
@@ -16,7 +17,7 @@ type Props = {
 
 function CrewReschedule({ token, crew, onUpdated }: Props) {
   const [open, setOpen] = useState(false)
-  const [name, setName] = useState(crew.reschedule?.by || crew.confirmedBy || crew.crewName)
+  const [name, setName, rememberName] = useSignerName()
   const [startsOn, setStartsOn] = useState(() => initialRescheduleStart(crew, todayInTaipei()))
   const [endsOn, setEndsOn] = useState('')
   const [reason, setReason] = useState('')
@@ -55,6 +56,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
           reason: reason.trim(),
         }),
       )
+      rememberName(name)
       setOpen(false)
       setError('')
     } catch (failure) {

@@ -37,7 +37,7 @@ function CrewPayAck({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
           )}
           <ConfirmForm
             label="工錢我同意"
-            initialName={ack?.by || crew.confirmedBy || crew.crewName}
+            compactName
             hint="工錢沒問題就按同意，設計師會收到通知；有問題請直接 LINE 設計師。"
             onConfirm={(name) => api.acknowledgeCrewPay(token, { name, amount: terms.amount, perDay: terms.perDay })}
             onUpdated={onUpdated}

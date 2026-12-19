@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/client.ts'
 import type { ShareView } from '../../api/types.ts'
-import { useSignerName } from '../../lib/signerName.ts'
+import { useSignerField, useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignaturePad from './SignaturePad.tsx'
+import SignerNameField from './SignerNameField.tsx'
 
 
 type ConfirmProps = {
@@ -15,11 +16,15 @@ type ConfirmProps = {
   requireSignature?: boolean
   initialName?: string
   onNameChange?: (name: string) => void
+  compactName?: boolean
 }
 
 
-function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange }: ConfirmProps) {
-  const [name, setName, rememberName] = useSignerName(initialName)
+function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false }: ConfirmProps) {
+  const [ownName, setOwnName, rememberOwnName] = useSignerName(initialName)
+  const field = useSignerField()
+  const name = compactName ? field.name : ownName
+  const rememberName = compactName ? field.remember : rememberOwnName
   const [signature, setSignature] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -49,18 +54,22 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
   return (
     <form className="stack card no-print" onSubmit={handleSubmit}>
       <p className="hint">{hint}</p>
-      <label className="field">
-        <span>您的姓名</span>
-        <input
-          className="input"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value)
-            onNameChange?.(e.target.value)
-          }}
-          autoComplete="name"
-        />
-      </label>
+      {compactName ? (
+        <SignerNameField field={field} />
+      ) : (
+        <label className="field">
+          <span>您的姓名</span>
+          <input
+            className="input"
+            value={ownName}
+            onChange={(e) => {
+              setOwnName(e.target.value)
+              onNameChange?.(e.target.value)
+            }}
+            autoComplete="name"
+          />
+        </label>
+      )}
       {requireSignature && <SignaturePad onChange={setSignature} />}
       <ErrorText message={error} />
       {blocker && <p className="text-warning">{blocker}</p>}

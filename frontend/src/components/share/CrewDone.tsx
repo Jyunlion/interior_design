@@ -7,6 +7,7 @@ import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CrewLeftover from './CrewLeftover.tsx'
+import { useSignerName } from '../../lib/signerName.ts'
 
 const maxPhotos = 10
 
@@ -16,7 +17,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
   const [open, setOpen] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>(crew.photoIds)
   const [note, setNote] = useState('')
-  const [name, setName] = useState(crew.confirmedBy || crew.crewName)
+  const [name, setName, rememberName] = useSignerName()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
@@ -83,6 +84,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
           photoIds,
           unfinishedItemKeys: checklist.filter((item) => unfinished.has(item.key)).map((item) => item.key),
         }),)
+      rememberName(name)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {

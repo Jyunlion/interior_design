@@ -1,0 +1,22 @@
+import type { SignerField } from '../../lib/signerName.ts'
+
+function SignerNameField({ field }: { field: SignerField }) {
+  if (!field.editing) {
+    return (
+      <p className="signer-name">
+        <span className="muted">署名</span> <strong>{field.name}</strong>
+        <button type="button" className="button button--quiet button--small" onClick={field.edit}>
+          不是我，改名
+        </button>
+      </p>
+    )
+  }
+  return (
+    <label className="field">
+      <span>您的姓名</span>
+      <input className="input" value={field.name} onChange={(e) => field.setName(e.target.value)} autoComplete="name" />
+    </label>
+  )
+}
+
+export default SignerNameField

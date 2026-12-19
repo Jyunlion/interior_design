@@ -8,6 +8,7 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { useSignerName } from '../../lib/signerName.ts'
 
 const statusLabels = { open: '等設計師處理', handled: '設計師已處理' }
 
@@ -36,7 +37,7 @@ function RequestRow({ token, request }: { token: string; request: ShareCrewReque
   )
 }
 
-function RequestForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: ShareCrew; onClose: () => void }) {
+function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () => void }) {
   const today = todayInTaipei()
   const [pick, setPick] = useState<CrewRequestPick>('')
   const [item, setItem] = useState('')
@@ -44,7 +45,7 @@ function RequestForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: 
   const [neededOn, setNeededOn] = useState('')
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [photosPending, setPhotosPending] = useState(0)
-  const [name, setName] = useState(crew.doneBy || crew.confirmedBy || crew.crewName)
+  const [name, setName, rememberName] = useSignerName()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -62,6 +63,7 @@ function RequestForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: 
     setBusy(true)
     try {
       onUpdated(await api.submitCrewRequest(token, { name: name.trim(), item: composed, quantity: quantity.trim(), neededOn, photoIds }))
+      rememberName(name)
       onClose()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -148,7 +150,7 @@ function CrewRequests({ token, crew, onUpdated }: UpdateProps & { crew: ShareCre
     <ShareFold id="crew-requests-title" title="叫料／要準備的東西" meta={meta} className="crew-requests">
       <p className="hint">缺料或要業主、設計師先準備的，在這裡說，設計師會收到，不用另外打電話。</p>
       {open ? (
-        <RequestForm token={token} crew={crew} onUpdated={onUpdated} onClose={() => setOpen(false)} />
+        <RequestForm token={token} onUpdated={onUpdated} onClose={() => setOpen(false)} />
       ) : (
         <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setOpen(true)}>
           回報缺料或要準備的東西
