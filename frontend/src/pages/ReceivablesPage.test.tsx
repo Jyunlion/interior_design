@@ -41,6 +41,22 @@ describe('ReceivablesPage', () => {
     vi.unstubAllGlobals()
   })
 
+  it('shows no elapsed days for a request dated in the future', async () => {
+    const future = { ...overview, receivables: [{ ...overview.receivables[0], requestedAt: '2027-02-04T02:00:00Z', daysOutstanding: -47, status: 'requested' as const }] }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : future)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('2027/2/4 請款')).toBeInTheDocument()
+    expect(screen.queryByText(/-47/)).toBeNull()
+  })
+
   it('shows totals, overdue receivables and an empty month', async () => {
     vi.stubGlobal(
       'fetch',

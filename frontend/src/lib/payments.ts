@@ -1,8 +1,9 @@
 import type { Case, DismissedTransferReport, TransferBatchReceipt, MilestonePayment, PaymentAdjustment, PaymentMethod, PaymentMilestone, Receivable, ShareMoneyChange, Studio, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
-import { formatDate, formatMoney, formatShortDateTime } from './format.ts'
+import { formatDate, formatMoney, formatShortDateTime, todayInTaipei } from './format.ts'
 import { formatDay } from './schedule.ts'
 import { shareUrl } from './share.ts'
+import { daysBetween } from './todos.ts'
 
 export function paymentLabel(name: string): string {
   return name.endsWith('款') ? name : `${name}款`
@@ -99,10 +100,46 @@ export function unpaidRequested<T extends UnpaidRequested>(milestones: T[]): T[]
   return milestones.filter((m) => (m.status === 'requested' || m.status === 'partial' || m.status === 'overdue') && m.shareToken !== '')
 }
 
-export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: (CombinedLine & Pick<PaymentMilestone, 'paidAmount' | 'status'>)[]): string {
-  const owed = milestones.map((m) => ({ ...m, amount: paymentShortfall(m) }))
-  const head = `${clientGreeting(caseData)}，「${caseData.name}」以下 ${owed.length} 期款項還沒收到，共 ${formatMoney(combinedPaymentTotal(owed))}，想跟您確認一下：`
-  return [head, ...combinedPaymentLines(owed), '方便的話再麻煩安排，匯款後在該期連結按「我已匯款」就好，謝謝您！'].join('\n')
+const FRESH_REQUEST_DAYS = 3
+
+type ReminderLine = CombinedLine & Pick<PaymentMilestone, 'paidAmount' | 'status' | 'requestedAt'>
+
+function reminderOverdue(milestone: Pick<PaymentMilestone, 'status' | 'dueOn' | 'requestedAt'>, today: string): boolean {
+  if (milestone.status === 'overdue') {
+    return true
+  }
+  if (milestone.dueOn) {
+    return milestone.dueOn < today
+  }
+  return milestone.requestedAt !== null && daysBetween(new Date(milestone.requestedAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }), today) > FRESH_REQUEST_DAYS
+}
+
+function sortedByDeadline<T extends Pick<PaymentMilestone, 'dueOn'>>(milestones: T[]): T[] {
+  return [...milestones].sort((a, b) => (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31'))
+}
+
+export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: ReminderLine[], today: string = todayInTaipei()): string {
+  const owed = sortedByDeadline(milestones).map((m) => ({ ...m, amount: paymentShortfall(m), late: reminderOverdue(m, today) }))
+  const lateCount = owed.filter((m) => m.late).length
+  const total = formatMoney(combinedPaymentTotal(owed))
+  const greeting = clientGreeting(caseData)
+  const head =
+    lateCount === 0
+      ? `${greeting}，「${caseData.name}」提醒您以下 ${owed.length} 期款項，共 ${total}，期限如下：`
+      : lateCount === owed.length
+        ? `${greeting}，「${caseData.name}」以下 ${owed.length} 期款項還沒收到，共 ${total}，想跟您確認一下：`
+        : `${greeting}，「${caseData.name}」提醒您以下 ${owed.length} 期款項，共 ${total}：`
+  const lines = owed.map((m) => {
+    const due = m.dueOn ? `，請於 ${formatDay(m.dueOn)}前付款` : ''
+    const late = lateCount > 0 && lateCount < owed.length && m.late ? '，還沒收到，想跟您確認' : ''
+    return `・${paymentLabel(m.name)} ${formatMoney(m.amount)}${due}${late}，明細：\n${shareUrl(m.shareToken)}`
+  })
+  const tail = lateCount === 0 ? '匯款後在該期連結按「我已匯款」就好，謝謝您！' : '方便的話再麻煩安排，匯款後在該期連結按「我已匯款」就好，謝謝您！'
+  return [head, ...lines, tail].join('\n')
+}
+
+export function outstandingDaysText(days: number): string {
+  return days < 0 ? '' : `，已 ${days} 天`
 }
 
 export type CaseBillingGroup<T> = { caseId: number; items: T[] }

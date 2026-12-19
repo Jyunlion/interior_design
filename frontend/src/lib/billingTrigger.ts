@@ -31,3 +31,12 @@ export function billingReadyLabel(milestone: PaymentMilestone): string {
 export function billingReadyMilestones(milestones: PaymentMilestone[]): PaymentMilestone[] {
   return milestones.filter((milestone) => milestone.trigger?.ready && milestone.status === 'pending')
 }
+
+export function combinedBillingWaitText(milestones: PaymentMilestone[]): string {
+  const waiting = milestones.filter((milestone) => milestone.status === 'pending' && milestone.trigger)
+  if (waiting.length < 2 || billingReadyMilestones(waiting).length >= 2) {
+    return ''
+  }
+  const unmet = [...new Set(waiting.filter((milestone) => !milestone.trigger?.ready).map((milestone) => triggerName(milestone.trigger as MilestoneTrigger)))]
+  return `一起請款：要等 ${waiting.length} 期都到請款時機${unmet.length > 0 ? `（${unmet.join('、')}）` : ''}才會出現`
+}
