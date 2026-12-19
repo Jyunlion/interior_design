@@ -155,3 +155,14 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [client-feedback](2026-12-19-client-feedback.md) | 完工回饋與作品授權：業主驗收後評分、分開同意使用前後對照與引用文字，「業主回饋」列表 | #311 |
 | [payee-annual-payments](2026-12-19-payee-annual-payments.md) | 師傅與廠商年度付款彙總（扣繳憑單參考、CSV） | #312 |
 | [round8-layout-audit](2026-12-19-round8-layout-audit.md) | 第八輪新畫面版面稽核（觸控目標、字級、橫向溢出）與修正 | #313 |
+| [crew-pay-prefill](2026-12-19-crew-pay-prefill.md) | 包工記工資帶金額、就地填工錢可選點工 | #314 |
+| [usertest12-crew-polish](2026-12-19-usertest12-crew-polish.md) | 第 12 輪測試小修：回報出工即確認進場、署名一次、請款標題顯示還可請 | #315 |
+| [client-invoice-info](2026-12-19-client-invoice-info.md) | 業主發票資訊（業主可自填）與一鍵複製開票資料 | #317 |
+| [quote-xlsx-export](2026-12-19-quote-xlsx-export.md) | 報價單與變更單下載 Excel | #318 |
+| [home-round8-reminders](2026-12-19-home-round8-reminders.md) | 首頁「今天要做的事」納入圖面待確認、點工未記工資、該請回饋等 | #320 |
+| [crew-my-schedule-labor](2026-12-19-crew-my-schedule-labor.md) | 師傅「我的行程」直接回報今天出工 | #321 |
+| [backend-test-speed](2026-12-19-backend-test-speed.md) | 後端測試平行執行（httpapi 90→37 秒） | #322 |
+| [quote-budget-gap](2026-12-19-quote-budget-gap.md) | 業主預算欄、報價與案件頁顯示和預算的差距與超出最多的工種 | #324 |
+| [construction-allowed-days](2026-12-19-construction-allowed-days.md) | 案件可施工日：不施工的星期、國定假日（含補假）、社區不施工日、可施工時間 | #323 |
+| [handover-checklist](2026-12-19-handover-checklist.md) | 交屋點交清單與業主逐項勾選、簽收 | #325 |
+| [crew-insurance-roster](2026-12-19-crew-insurance-roster.md) | 師傅意外險到期日、排程過期提醒與施工人員名冊 | #326 |
