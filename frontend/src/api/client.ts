@@ -87,6 +87,8 @@ import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
 import { stopNoticeInput, stopNoticeSentInput } from './inputs.ts'
+import { bankStatementInput } from './inputs.ts'
+import type { BankStatementMatch } from './types.ts'
 import { crewNameDismissalInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
 import { crewAgreedPayInput } from './inputs.ts'
@@ -379,6 +381,7 @@ export const api = {
   dismissTransferReport: (id: number, reason: string) =>
     request<PaymentMilestone>('POST', `/transfer-reports/${id}/dismiss`, transferReportDismissInput({ reason })),
   recordTransferBatch: (batchId: number) => request<TransferBatchResult>('POST', `/transfer-batches/${batchId}/record`),
+  matchBankStatement: (text: string) => request<BankStatementMatch>('POST', '/bank-statements/match', bankStatementInput({ text })),
   setReceiptNo: (id: number, receiptNo: string) => request<PaymentMilestone>('PUT', `/payments/${id}/receipt-no`, { receiptNo }),
   updatePaymentRecord: (id: number, input: PaymentRecordUpdateInput) =>
     request<PaymentMilestone>('PUT', `/payment-records/${id}`, paymentRecordUpdateInput(input)),

@@ -4475,6 +4475,43 @@ button.before-after-pick__slot {
   min-height: 44px;
 }
 
+.bank-lines {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bank-line {
+  display: grid;
+  gap: 8px;
+}
+
+.bank-line__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+}
+
+.bank-line__raw {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.bank-line__suggest {
+  overflow-wrap: anywhere;
+}
+
+.bank-line__done {
+  color: var(--ok);
+  font-weight: 700;
+}
+
 .large-text-toggle {
   align-self: flex-end;
   min-width: 44px;

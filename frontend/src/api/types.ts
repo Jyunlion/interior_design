@@ -2154,3 +2154,35 @@ export type StopNotice = Omit<StopNoticeInput, 'caseIds'> & {
 export type ShareStopNotice = { title: string; startsOn: string; endsOn: string; message: string; caseNames?: string[]; resumesOn?: string }
 
 export type WarrantyCheckin = { sentAt: string | null; progressToken: string }
+
+export type BankStatementInput = { text: string }
+
+export type BankMatchKind = 'milestone' | 'report' | 'batch'
+
+export type BankMatchCandidate = {
+  kind: BankMatchKind
+  id: number
+  milestoneId: number
+  caseId: number
+  caseName: string
+  clientName: string
+  name: string
+  amount: number
+  accountLast5: string
+  reportedBy: string
+}
+
+export type DepositConfidence = 'recorded' | 'amount_tail' | 'amount' | 'none'
+
+export type BankMatchLine = {
+  line: number
+  date: string
+  amount: number
+  tail: string
+  text: string
+  confidence: DepositConfidence
+  suggestion: BankMatchCandidate | null
+  alternatives: BankMatchCandidate[]
+}
+
+export type BankStatementMatch = { lines: BankMatchLine[]; ignoredLines: number }

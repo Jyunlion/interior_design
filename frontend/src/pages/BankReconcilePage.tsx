@@ -1,0 +1,210 @@
+import { useState, type ChangeEvent } from 'react'
+import { api, errorMessage } from '../api/client.ts'
+import type { BankMatchCandidate, BankMatchLine, BankStatementMatch } from '../api/types.ts'
+import ErrorText from '../components/ErrorText.tsx'
+import Money from '../components/Money.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositPayment, lineChoices } from '../lib/bankStatement.ts'
+import { formatDate, formatMoney } from '../lib/format.ts'
+
+async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate): Promise<void> {
+  switch (candidate.kind) {
+    case 'milestone':
+      await api.markPaid(candidate.id, depositPayment(line, candidate))
+      return
+    case 'report':
+      await api.recordTransferReport(candidate.id, depositPayment(line, candidate))
+      return
+    case 'batch':
+      await api.recordTransferBatch(candidate.id)
+  }
+}
+
+const badgeClass: Record<BankMatchLine['confidence'], string> = {
+  amount_tail: 'badge badge--paid',
+  amount: 'badge badge--warning',
+  none: 'badge',
+  recorded: 'badge badge--handled',
+}
+
+type LineProps = {
+  line: BankMatchLine
+  confirmed: string | undefined
+  onConfirm: (line: BankMatchLine, candidate: BankMatchCandidate) => Promise<void>
+}
+
+function DepositLine({ line, confirmed, onConfirm }: LineProps) {
+  const choices = lineChoices(line)
+  const [chosenKey, setChosenKey] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const chosen = choices.find((c) => candidateKey(c) === chosenKey) ?? choices[0]
+  const confidence = confirmed ? 'recorded' : line.confidence
+
+  async function confirm() {
+    if (!chosen || busy) {
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await onConfirm(line, chosen)
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="card bank-line" aria-label={`${formatDate(line.date)} ${formatMoney(line.amount)}`}>
+      <div className="bank-line__head">
+        <span>
+          {formatDate(line.date)} <Money amount={line.amount} />
+        </span>
+        <span className={badgeClass[confidence]}>{confidenceLabels[confidence]}</span>
+      </div>
+      <p className="bank-line__raw">
+        {line.tail && <span>末五碼 {line.tail}・</span>}
+        第 {line.line} 行：{line.text}
+      </p>
+      {confirmed ? (
+        <p className="bank-line__done">✓ 已記收款：{confirmed}</p>
+      ) : line.confidence === 'recorded' ? (
+        <p className="muted">同一天已記過一筆相同金額的收款。</p>
+      ) : chosen ? (
+        <>
+          <p className="bank-line__suggest">
+            {chosen === line.suggestion ? '建議對應' : '改對應'}：<strong>{candidateTitle(chosen)}</strong>
+            <span className="muted">
+              {' '}
+              {candidateSource(chosen)}・<Money amount={chosen.amount} />
+            </span>
+          </p>
+          {choices.length > 1 && (
+            <label className="field">
+              <span>金額相同的其他待收款</span>
+              <select className="input" value={candidateKey(chosen)} onChange={(e) => setChosenKey(e.target.value)}>
+                {choices.map((c) => (
+                  <option key={candidateKey(c)} value={candidateKey(c)}>
+                    {candidateTitle(c)}（{candidateSource(c)}）
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="button" className="button" disabled={busy} onClick={confirm}>
+            {busy ? '記錄中…' : `確認收款 ${formatMoney(line.amount)}`}
+          </button>
+          <ErrorText message={error} />
+        </>
+      ) : (
+        <p className="muted">沒有金額相同的待收款；部分收款或金額不同的請到案件「帳務」記錄。</p>
+      )}
+    </li>
+  )
+}
+
+function Summary({ match }: { match: BankStatementMatch }) {
+  const count = (confidence: BankMatchLine['confidence']) => match.lines.filter((l) => l.confidence === confidence).length
+  return (
+    <p className="muted" role="status">
+      找到 {match.lines.length} 筆存入：金額＋末五碼 {count('amount_tail')}、只有金額 {count('amount')}、找不到 {count('none')}、已記錄 {count('recorded')}
+      {match.ignoredLines > 0 && `；略過 ${match.ignoredLines} 行支出或看不懂的列`}
+    </p>
+  )
+}
+
+function BankReconcilePage() {
+  const [text, setText] = useState('')
+  const [match, setMatch] = useState<BankStatementMatch | null>(null)
+  const [matching, setMatching] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmed, setConfirmed] = useState<Record<number, string>>({})
+
+  async function runMatch(source: string) {
+    setMatching(true)
+    setError('')
+    try {
+      setMatch(await api.matchBankStatement(source))
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setMatching(false)
+    }
+  }
+
+  async function pickFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) {
+      return
+    }
+    const decoded = decodeStatementFile(await file.arrayBuffer())
+    setText(decoded)
+    setConfirmed({})
+    await runMatch(decoded)
+  }
+
+  async function confirm(line: BankMatchLine, candidate: BankMatchCandidate) {
+    await recordDeposit(line, candidate)
+    setConfirmed((current) => ({ ...current, [line.line]: candidateTitle(candidate) }))
+    try {
+      setMatch(await api.matchBankStatement(text))
+    } catch {
+      return
+    }
+  }
+
+  return (
+    <main className="page">
+      <PageHeader title="對帳" backTo="/money" />
+      <section className="stack" aria-label="貼上網銀明細">
+        <label className="field">
+          <span>貼上網銀入帳明細</span>
+          <textarea
+            className="input"
+            rows={6}
+            value={text}
+            placeholder={'例如：\n2026/12/15　跨行轉入　120,000　1,350,000　822*****12345'}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        <div className="grid-2">
+          <label className="button button--secondary">
+            選 CSV 檔
+            <input className="visually-hidden" type="file" accept=".csv,.txt,text/csv,text/plain" onChange={pickFile} />
+          </label>
+          <button
+            type="button"
+            className="button"
+            disabled={matching || text.trim() === ''}
+            onClick={() => {
+              setConfirmed({})
+              void runMatch(text)
+            }}
+          >
+            {matching ? '比對中…' : '開始對帳'}
+          </button>
+        </div>
+        <p className="hint">支援西元或民國日期、含千分位的金額與備註裡的末五碼。貼上的明細只用來比對，不會存起來；每一筆要你按「確認收款」才會記錄。</p>
+        <ErrorText message={error} reveal />
+      </section>
+      {match &&
+        (match.lines.length === 0 ? (
+          <p className="empty">沒有找到存入的金額。請確認貼上的明細包含日期與存入金額，或改用網銀下載的 CSV 檔。</p>
+        ) : (
+          <section className="stack" aria-label="比對結果">
+            <Summary match={match} />
+            <ul className="bank-lines">
+              {match.lines.map((line) => (
+                <DepositLine key={line.line} line={line} confirmed={confirmed[line.line]} onConfirm={confirm} />
+              ))}
+            </ul>
+          </section>
+        ))}
+    </main>
+  )
+}
+
+export default BankReconcilePage

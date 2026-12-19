@@ -170,3 +170,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [progress-paid-consistency](2026-12-19-progress-paid-consistency.md) | 進度連結「已付」不一致與舊版報價「等待業主確認」查明為 seedbig 資料問題並修正 | #336 |
 | [warranty-expiry-checkin](2026-12-19-warranty-expiry-checkin.md) | 保固 30 天內到期：首頁待辦、一鍵 LINE 邀業主檢查並附報修連結、記錄已傳 | #341 |
 | [combined-payment-request](2026-12-19-combined-payment-request.md) | 同一案多期可請時一起請款、一則 LINE 列各期與連結；收支頁提醒停工前可以請的款 | #343 |
+| [bank-statement-match](2026-12-19-bank-statement-match.md) | 貼上網銀入帳明細或 CSV，依金額與末五碼建議對應待收款，一筆一按確認收款；明細不保存 | #348 |
+| [progress-week-ahead](2026-12-19-progress-week-ahead.md) | 進度連結「接下來 7 天」逐日施工表：每天要來的工種或不施工原因，只列工種 | #346 |
