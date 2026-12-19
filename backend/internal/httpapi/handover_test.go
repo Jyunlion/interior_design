@@ -92,7 +92,14 @@ func TestHandoverListIsTickedAndSignedByTheClientThenLocked(t *testing.T) {
 	if todo == nil || todo.Count != 2 || todo.Token != token || todo.OpenedAt == nil {
 		t.Fatalf("handover todo = %+v", todo)
 	}
+	if view.ProgressToken != "" {
+		t.Fatalf("progress token before the progress link exists = %q", view.ProgressToken)
+	}
 	progress := tc.progressToken(caseID)
+	client.do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &view)
+	if view.ProgressToken != progress {
+		t.Fatalf("handover view progress token = %q, want %q", view.ProgressToken, progress)
+	}
 	var progressView shareView
 	client.do(http.MethodGet, "/api/share/"+progress, nil, http.StatusOK, &progressView)
 	found := false

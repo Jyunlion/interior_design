@@ -156,7 +156,7 @@ function SharePage() {
         {view.kind === 'acceptance' && view.acceptance && (
           <AcceptanceView token={token} acceptance={view.acceptance} onUpdated={setView} />
         )}
-        {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} onUpdated={setView} />}
+        {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} progressToken={view.progressToken} onUpdated={setView} />}
         {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}
         {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
         {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}

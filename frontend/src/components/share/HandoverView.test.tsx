@@ -78,4 +78,18 @@ describe('HandoverView', () => {
     expect(screen.getByText(/王小姐 已於 .* 簽收以上 1 項/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我確認都收到了' })).not.toBeInTheDocument()
   })
+
+  it('points the signed client to the progress link for the warranty card and care notes', () => {
+    const handover: Handover = { items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')], signedAt: '2026-12-19T02:00:00Z', signedBy: '王小姐', signed: true }
+    render(<HandoverView token="tok" handover={handover} progressToken="prog" onUpdated={() => undefined} />)
+    expect(screen.getByRole('link', { name: '查看保固卡與保養須知' })).toHaveAttribute('href', '/s/prog')
+  })
+
+  it('shows no next step before signing or without a progress link', () => {
+    const open: Handover = { items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')], signedAt: null, signedBy: '', signed: false }
+    const { rerender } = render(<HandoverView token="tok" handover={open} progressToken="prog" onUpdated={() => undefined} />)
+    expect(screen.queryByRole('link', { name: '查看保固卡與保養須知' })).not.toBeInTheDocument()
+    rerender(<HandoverView token="tok" handover={{ ...open, signedAt: '2026-12-19T02:00:00Z', signedBy: '王小姐' }} onUpdated={() => undefined} />)
+    expect(screen.queryByRole('link', { name: '查看保固卡與保養須知' })).not.toBeInTheDocument()
+  })
 })

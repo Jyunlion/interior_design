@@ -60,3 +60,8 @@
 - 業主點交連結一打開就能勾：原本勾選框要等伺服器回應才打勾，雲端冷啟動時一秒內看起來「沒反應」，且請求進行中其他項被停用。`HandoverView` 改為先在畫面打勾（樂觀更新），請求依序排隊送出，失敗時還原並顯示錯誤；請求未完成前不顯示簽名表單，避免簽收早於勾選存檔。
 - 簽收後在進度連結（`progress.handoverSignedAt`，進度連結頁首階段卡下方）與案件頁（`Case.handoverSignedAt`，案件頁首階段行下方）顯示「已簽收交屋（日期）」；資料來自既有 `cases` 欄位，併入 `caseColumns`，不增加查詢，進度連結查詢預算不變。
 - 測試：`HandoverView.test.tsx`（立即打勾、請求中可再勾、失敗還原）、`handover_test.go`（案件與進度連結的簽收時間）、`SharePageClientPolish.test.tsx`、`CaseDetailPage.test.tsx`。
+
+## 後續（需求 #353，使用者測試第 14 輪）
+- 點交連結勾選框原為 24px：可見方框改 32px，整列 label 寬度 100%、高度至少 48px 都可點。
+- 簽收後原本是死路：點交連結的 `shareView` 新增 `progressToken`（僅點交連結、該案件有啟用中的進度連結才有，沒有就省略），簽收後顯示「查看保固卡與保養須知」按鈕連到進度連結；未簽收或沒有進度連結時不顯示。
+- 測試：`HandoverView.test.tsx`（簽收後下一步連結、未簽收／無進度連結不顯示）、`handover_test.go`（`progressToken` 空值與對應進度連結）。

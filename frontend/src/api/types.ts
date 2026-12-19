@@ -610,6 +610,7 @@ export type CaseClientTodo = ClientTodo & {
 
 export type ShareView = {
   kind: ShareKind
+  progressToken?: string
   invoiceInfoEnabled?: boolean
   invoiceInfo?: InvoiceInfoInput | null
   peer?: PeerCase
