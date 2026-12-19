@@ -8,14 +8,15 @@ import (
 
 func (a *api) registerTodos(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/todos/due":          a.listDueTodos,
-		"GET /api/cases/{id}/todos":   a.listTodos,
-		"POST /api/cases/{id}/todos":  a.createTodo,
-		"PUT /api/todos/{id}":         a.updateTodo,
-		"POST /api/todos/{id}/done":   a.markTodoDone,
-		"POST /api/todos/{id}/reopen": a.reopenTodo,
-		"POST /api/todos/{id}/ack":    a.acknowledgeClientTodo,
-		"DELETE /api/todos/{id}":      a.deleteTodo,
+		"GET /api/todos/due":              a.listDueTodos,
+		"GET /api/cases/{id}/todos":       a.listTodos,
+		"POST /api/cases/{id}/todos":      a.createTodo,
+		"POST /api/cases/{id}/todos/bulk": a.createTodos,
+		"PUT /api/todos/{id}":             a.updateTodo,
+		"POST /api/todos/{id}/done":       a.markTodoDone,
+		"POST /api/todos/{id}/reopen":     a.reopenTodo,
+		"POST /api/todos/{id}/ack":        a.acknowledgeClientTodo,
+		"DELETE /api/todos/{id}":          a.deleteTodo,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -69,6 +70,19 @@ func (a *api) createTodo(w http.ResponseWriter, r *http.Request) {
 	}
 	todo, err := a.store.CreateTodo(r.Context(), id, input)
 	respond(w, http.StatusCreated, todo, err)
+}
+
+func (a *api) createTodos(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.TodoBulkInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	result, err := a.store.CreateTodos(r.Context(), id, input)
+	respond(w, http.StatusCreated, result, err)
 }
 
 func (a *api) updateTodo(w http.ResponseWriter, r *http.Request) {

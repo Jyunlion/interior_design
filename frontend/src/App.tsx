@@ -24,6 +24,7 @@ const YearEndCheckPage = lazyPage(() => import('./pages/YearEndCheckPage.tsx'))
 const CashFlowPage = lazyPage(() => import('./pages/CashFlowPage.tsx'))
 const StudioPage = lazyPage(() => import('./pages/StudioPage.tsx'))
 const CareGuidesPage = lazyPage(() => import('./pages/CareGuidesPage.tsx'))
+const TodoTemplatesPage = lazyPage(() => import('./pages/TodoTemplatesPage.tsx'))
 const ChangeOrderPage = lazyPage(() => import('./pages/ChangeOrderPage.tsx'))
 const LineChatPage = lazyPage(() => import('./pages/LineChatPage.tsx'))
 const SettlementPage = lazyPage(() => import('./pages/SettlementPage.tsx'))
@@ -36,7 +37,7 @@ const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage.tsx'))
 const StopNoticesPage = lazyPage(() => import('./pages/StopNoticesPage.tsx'))
 const BankReconcilePage = lazyPage(() => import('./pages/BankReconcilePage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage]
+const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage]
 
 function preloadDesignerPages() {
   for (const page of designerPages) {
@@ -84,6 +85,7 @@ function App() {
             <Route path="/crews/:crewId" element={<CrewContactPage />} />
             <Route path="/studio" element={<StudioPage />} />
             <Route path="/studio/care-guides" element={<CareGuidesPage />} />
+            <Route path="/studio/todo-templates" element={<TodoTemplatesPage />} />
             <Route path="/studio/stop-notices" element={<StopNoticesPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/intakes" element={<ClientIntakesPage />} />

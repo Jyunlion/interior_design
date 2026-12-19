@@ -1134,6 +1134,25 @@ export type TodoInput = {
   forClient: boolean
 }
 
+export type TodoBulkInput = {
+  titles: string[]
+  dueOn: string
+  forClient: boolean
+}
+
+export type TodoBulkResult = {
+  added: Todo[]
+  skipped: number
+}
+
+export type TodoTemplateInput = {
+  name: string
+  forClient: boolean
+  items: string[]
+}
+
+export type TodoTemplate = TodoTemplateInput
+
 export type Todo = TodoInput & {
   id: number
   caseId: number

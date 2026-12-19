@@ -205,6 +205,13 @@ function StudioPage() {
           </Link>
         </section>
         <section className="stack">
+          <h2 className="section-title">待辦範本</h2>
+          <p className="hint">開工前準備、交屋前等一組待辦，在案件待辦按「套用範本」一次交辦給業主或自己。已附預設內容，可自行修改。</p>
+          <Link className="button button--secondary button--block" to="/studio/todo-templates">
+            編輯待辦範本
+          </Link>
+        </section>
+        <section className="stack">
           <h2 className="section-title">停工公告</h2>
           <p className="hint">春節等停工期間發一則公告，套到進行中的案件：算進不施工日，業主與師傅連結都會顯示，並逐案產生 LINE 文字。</p>
           <Link className="button button--secondary button--block" to="/studio/stop-notices">
