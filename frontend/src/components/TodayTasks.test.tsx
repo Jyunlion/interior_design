@@ -51,6 +51,26 @@ describe('TodayTasks snooze', () => {
     expect(screen.getByText('12/21 再提醒')).toBeInTheDocument()
   })
 
+  it('shows dates on the options and distinct dates on Sunday', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T04:00:00Z'))
+    stubApi([])
+    renderTasks([billingCase('林宅')])
+    fireEvent.click(await screen.findByRole('button', { name: '稍後再提醒：可以請款 1 期' }))
+    expect(screen.getByRole('button', { name: '明天再提醒：可以請款 1 期' })).toHaveTextContent('明天 12/21')
+    expect(screen.getByRole('button', { name: '下週一再提醒：可以請款 1 期' })).toHaveTextContent('下週一 12/28')
+  })
+
+  it('lists snoozed items with detail and date', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T04:00:00Z'))
+    stubApi([{ taskKey: 'billing', fingerprint: '可以請款 1 期|林宅', until: '2026-12-21' }])
+    renderTasks([billingCase('林宅')])
+    fireEvent.click(await screen.findByRole('button', { name: '已延後 1 項' }))
+    expect(screen.getByText('林宅')).toBeInTheDocument()
+    expect(screen.getByText('12/21 再提醒')).toBeInTheDocument()
+  })
+
   it('un-snoozes from the 已延後 list', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-19T04:00:00Z'))

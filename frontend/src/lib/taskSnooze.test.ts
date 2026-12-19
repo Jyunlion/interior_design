@@ -9,7 +9,7 @@ const payables: TodayTask = { key: 'payables', label: '該付款 2 筆', detail:
 describe('nextMonday', () => {
   it.each([
     ['2026-12-19', '2026-12-21'],
-    ['2026-12-20', '2026-12-21'],
+    ['2026-12-20', '2026-12-28'],
     ['2026-12-21', '2026-12-28'],
     ['2026-12-23', '2026-12-28'],
     ['2026-12-31', '2027-01-04'],
@@ -21,14 +21,21 @@ describe('nextMonday', () => {
 describe('snoozeOptions', () => {
   it('offers tomorrow and next Monday for ordinary tasks', () => {
     expect(snoozeOptions(billing, '2026-12-19')).toEqual([
-      { label: '明天', until: '2026-12-20' },
-      { label: '下週一', until: '2026-12-21' },
+      { label: '明天', until: '2026-12-20', date: '12/20' },
+      { label: '下週一', until: '2026-12-21', date: '12/21' },
+    ])
+  })
+
+  it('on Sunday offers tomorrow and the Monday a week later, never the same date', () => {
+    expect(snoozeOptions(billing, '2026-12-20')).toEqual([
+      { label: '明天', until: '2026-12-21', date: '12/21' },
+      { label: '下週一', until: '2026-12-28', date: '12/28' },
     ])
   })
 
   it('offers only tomorrow for delay risk and payables', () => {
-    expect(snoozeOptions(delay, '2026-12-19')).toEqual([{ label: '明天', until: '2026-12-20' }])
-    expect(snoozeOptions(payables, '2026-12-19')).toEqual([{ label: '明天', until: '2026-12-20' }])
+    expect(snoozeOptions(delay, '2026-12-19')).toEqual([{ label: '明天', until: '2026-12-20', date: '12/20' }])
+    expect(snoozeOptions(payables, '2026-12-19')).toEqual([{ label: '明天', until: '2026-12-20', date: '12/20' }])
   })
 })
 

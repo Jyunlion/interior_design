@@ -2,7 +2,7 @@ import type { TaskSnooze } from '../api/types.ts'
 import { addDays } from './schedule.ts'
 import type { TodayTask } from './todayTasks.ts'
 
-export type SnoozeOption = { label: string; until: string }
+export type SnoozeOption = { label: string; until: string; date: string }
 
 export type SnoozedTask = { task: TodayTask; until: string }
 
@@ -15,12 +15,14 @@ export function snoozeFingerprint(task: TodayTask): string {
 export function nextMonday(today: string): string {
   const [year, month, day] = today.split('-').map(Number)
   const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay()
-  return addDays(today, weekday === 0 ? 1 : 8 - weekday)
+  return addDays(today, weekday === 0 ? 8 : 8 - weekday)
 }
 
 export function snoozeOptions(task: TodayTask, today: string): SnoozeOption[] {
-  const tomorrow = { label: '明天', until: addDays(today, 1) }
-  return tomorrowOnlyKeys.includes(task.key) ? [tomorrow] : [tomorrow, { label: '下週一', until: nextMonday(today) }]
+  const tomorrowUntil = addDays(today, 1)
+  const tomorrow = { label: '明天', until: tomorrowUntil, date: formatSnoozeDate(tomorrowUntil) }
+  const mondayUntil = nextMonday(today)
+  return tomorrowOnlyKeys.includes(task.key) ? [tomorrow] : [tomorrow, { label: '下週一', until: mondayUntil, date: formatSnoozeDate(mondayUntil) }]
 }
 
 export function splitSnoozed(tasks: TodayTask[], snoozes: TaskSnooze[], today: string): { visible: TodayTask[]; snoozed: SnoozedTask[] } {

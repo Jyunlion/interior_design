@@ -4665,6 +4665,7 @@ html.share-large .share-page {
 
 .today-tasks__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding-right: 8px;
@@ -4691,16 +4692,25 @@ html.share-large .share-page {
 
 .today-tasks__snooze-options {
   display: flex;
-  flex: none;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .today-tasks__snoozed-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   align-self: flex-start;
   min-height: 44px;
   padding: 0 4px;
   background: transparent;
   border: none;
+  color: var(--primary);
   font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
