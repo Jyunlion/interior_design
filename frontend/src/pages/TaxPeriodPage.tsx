@@ -1,0 +1,210 @@
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { api, errorMessage, taxPeriodExportUrl } from '../api/client.ts'
+import type { TaxPeriodReport } from '../api/types.ts'
+import ErrorText from '../components/ErrorText.tsx'
+import Money from '../components/Money.tsx'
+import PageHeader from '../components/PageHeader.tsx'
+import { formatDate, todayInTaipei } from '../lib/format.ts'
+import { defaultTaxPeriod, isTaxPeriod, taxPeriodLabel, taxPeriodOptions } from '../lib/taxPeriod.ts'
+
+const numberFormat = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
+
+function Amount({ value }: { value: number }) {
+  return <span className="money">{numberFormat.format(value)}</span>
+}
+
+function shortDate(date: string): string {
+  return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`
+}
+
+function Totals({ report }: { report: TaxPeriodReport }) {
+  return (
+    <dl className="report-summary" aria-label="本期合計">
+      <div>
+        <dt>銷售額（未稅）</dt>
+        <dd>
+          <Money amount={report.totals.net} />
+        </dd>
+      </div>
+      <div>
+        <dt>稅額 5%</dt>
+        <dd>
+          <Money amount={report.totals.tax} />
+        </dd>
+      </div>
+      <div className="report-summary__total">
+        <dt>含稅合計</dt>
+        <dd>
+          <Money amount={report.totals.amount} />
+        </dd>
+      </div>
+      <div>
+        <dt>已開發票收款</dt>
+        <dd>{report.totals.count} 筆</dd>
+      </div>
+    </dl>
+  )
+}
+
+function InvoicedTable({ report }: { report: TaxPeriodReport }) {
+  if (report.invoiced.length === 0) {
+    return <p className="empty">這一期沒有填了發票號碼的收款。</p>
+  }
+  return (
+    <table className="report-table">
+      <thead>
+        <tr>
+          <th>收款日・案件・發票</th>
+          <th className="num">含稅</th>
+          <th className="num">未稅</th>
+          <th className="num">稅額</th>
+        </tr>
+      </thead>
+      <tbody>
+        {report.invoiced.map((payment) => (
+          <tr key={payment.paymentId}>
+            <td>
+              {shortDate(payment.paidOn)} {payment.caseName}
+              <span className="report-table__sub">
+                {payment.name}
+                {payment.kind === 'advance' && '（代墊款）'}
+              </span>
+              <span className="report-table__sub report-table__receipt">{payment.receiptNo}</span>
+            </td>
+            <td className="num">
+              <Amount value={payment.amount} />
+            </td>
+            <td className="num">
+              <Amount value={payment.net} />
+            </td>
+            <td className="num">
+              <Amount value={payment.tax} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th>合計 {report.totals.count} 筆</th>
+          <td className="num">
+            <Amount value={report.totals.amount} />
+          </td>
+          <td className="num">
+            <Amount value={report.totals.net} />
+          </td>
+          <td className="num">
+            <Amount value={report.totals.tax} />
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
+function Uninvoiced({ report }: { report: TaxPeriodReport }) {
+  return (
+    <section className="report-section" aria-label="這一期還沒開發票">
+      <h2 className="section-title">
+        還沒開發票 <span className="muted">號碼空白、也沒標不用開</span>
+      </h2>
+      {report.uninvoicedCount === 0 ? (
+        <p className="empty">這一期的收款都開好發票了。</p>
+      ) : (
+        <>
+          <p>
+            {report.uninvoicedCount} 筆，共 <Money amount={report.uninvoicedTotal} />，還沒算進上面的合計。
+          </p>
+          <Link className="button button--secondary" to="/money#uninvoiced">
+            去填發票號碼
+          </Link>
+        </>
+      )}
+    </section>
+  )
+}
+
+function ReportBody({ report }: { report: TaxPeriodReport }) {
+  return (
+    <article className="report">
+      <header className="report__head">
+        <h1 className="report__title">{taxPeriodLabel(report.period)} 營業稅期別</h1>
+        <p className="muted">
+          收款日 {formatDate(report.from)}–{formatDate(report.to)}；未稅 = 含稅 ÷ 1.05 四捨五入到元，稅額 = 含稅 − 未稅
+        </p>
+      </header>
+      <p className="notice notice--warning">僅供申報參考，以實際開立發票為準。</p>
+      <Totals report={report} />
+      <section className="report-section" aria-label="已開發票收款">
+        <h2 className="section-title">已開發票收款</h2>
+        <InvoicedTable report={report} />
+        <a className="button button--secondary" href={taxPeriodExportUrl(report.period)} download>
+          下載本期 CSV
+        </a>
+      </section>
+      <Uninvoiced report={report} />
+    </article>
+  )
+}
+
+function TaxPeriodPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const today = todayInTaipei()
+  const requested = searchParams.get('period') ?? ''
+  const period = isTaxPeriod(requested) ? requested : defaultTaxPeriod(today)
+  const options = taxPeriodOptions(today)
+  const [report, setReport] = useState<TaxPeriodReport | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    api
+      .taxPeriodReport(period)
+      .then((loaded) => {
+        if (active) {
+          setReport(loaded)
+          setError('')
+        }
+      })
+      .catch((failure) => {
+        if (active) {
+          setReport(null)
+          setError(errorMessage(failure))
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [period])
+
+  const shown = report && report.period === period ? report : null
+
+  return (
+    <main className="page report-page">
+      <PageHeader title="營業稅期別" backTo="/money" />
+      <ErrorText message={error} />
+      {shown && !shown.issuesInvoices ? (
+        <p className="empty">
+          到<Link to="/studio">工作室資料</Link>勾選「我會開立發票」後，才會整理營業稅期別。
+        </p>
+      ) : (
+        <>
+          <label className="field no-print">
+            <span>申報期別</span>
+            <select className="input" value={period} onChange={(e) => setSearchParams({ period: e.target.value }, { replace: true })}>
+              {!options.some((option) => option.period === period) && <option value={period}>{taxPeriodLabel(period)}</option>}
+              {options.map((option) => (
+                <option key={option.period} value={option.period}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {shown && <ReportBody report={shown} />}
+        </>
+      )}
+    </main>
+  )
+}
+
+export default TaxPeriodPage

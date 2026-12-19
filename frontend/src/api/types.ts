@@ -1816,3 +1816,26 @@ export type ClientItemStatusInput = { status: ClientItemStatus }
 export type ClientItem = ClientItemInput & { id: number; caseId: number; statusBy: '' | 'client' | 'designer'; statusAt: string | null; createdAt: string }
 export type CaseClientItems = { items: ClientItem[]; progressToken: string; trades: { trade: string; startsOn: string }[] }
 export type ShareClientItem = Omit<ClientItemInput, 'status'> & { id: number; status: ClientItemStatus; dueSoon: boolean; overdue: boolean }
+export type TaxPeriodPayment = {
+  paymentId: number
+  caseId: number
+  caseName: string
+  name: string
+  kind: MilestoneKind
+  paidOn: string
+  receiptNo: string
+  amount: number
+  net: number
+  tax: number
+}
+
+export type TaxPeriodReport = {
+  period: string
+  from: string
+  to: string
+  issuesInvoices: boolean
+  invoiced: TaxPeriodPayment[]
+  totals: { count: number; amount: number; net: number; tax: number }
+  uninvoicedCount: number
+  uninvoicedTotal: number
+}

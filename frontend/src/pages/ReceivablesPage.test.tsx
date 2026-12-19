@@ -591,7 +591,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     { paymentId: 32, milestoneId: 7, caseId: 3, caseName: '林宅', name: '設計費', kind: 'design', amount: 60000, paidOn: '2026-12-03', method: '', accountLast5: '' },
   ]
 
-  function stubMoney(issuesInvoices: boolean) {
+  function stubMoney(issuesInvoices: boolean, path = '/money') {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.includes('/api/studio')) return respond({ ...studio, issuesInvoices })
@@ -603,12 +603,32 @@ describe('ReceivablesPage uninvoiced payments', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <ReceivablesPage />
       </MemoryRouter>,
     )
     return fetchMock
   }
+
+  it('links to the tax period report only when the studio issues invoices', async () => {
+    stubMoney(true)
+    expect(await screen.findByRole('link', { name: '營業稅期別（報 401 參考）' })).toHaveAttribute('href', '/money/tax')
+  })
+
+  it('scrolls to the uninvoiced list when opened from the tax period report', async () => {
+    const scrolled: Element[] = []
+    const originalScroll = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    try {
+      stubMoney(true, '/money#uninvoiced')
+      const section = await screen.findByRole('region', { name: '還沒開發票' })
+      await waitFor(() => expect(scrolled).toEqual([section]))
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll
+    }
+  })
 
   it('shows nothing about invoices when the studio does not issue them', async () => {
     const fetchMock = stubMoney(false)
@@ -616,6 +636,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/studio'))).toBe(true))
     expect(screen.queryByRole('region', { name: '還沒開發票' })).not.toBeInTheDocument()
     expect(screen.queryByText(/筆收款還沒開發票/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /營業稅期別/ })).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/uninvoiced-payments'))).toBe(false)
   })
 

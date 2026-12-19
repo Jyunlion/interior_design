@@ -49,6 +49,7 @@ import type {
   Payable,
   ReceivablesOverview,
   UninvoicedPayment,
+  TaxPeriodReport,
   CashFlow,
   MonthlyReport,
   ShareView,
@@ -260,6 +261,7 @@ export const api = {
     request<UninvoicedPayment[]>('GET', month ? `/uninvoiced-payments?month=${encodeURIComponent(month)}` : '/uninvoiced-payments'),
   search: (query: string) => request<SearchResults>('GET', `/search?q=${encodeURIComponent(query)}`),
   monthlyReport: (month: string) => request<MonthlyReport>('GET', `/reports/monthly?month=${encodeURIComponent(month)}`),
+  taxPeriodReport: (period: string) => request<TaxPeriodReport>('GET', `/reports/tax-period?period=${encodeURIComponent(period)}`),
   cashFlow: (days: number) => request<CashFlow>('GET', `/cash-flow?days=${days}`),
   backupStatus: () => request<BackupStatus>('GET', '/backup-status'),
   getStudio: () => request<Studio>('GET', '/studio'),
@@ -583,6 +585,10 @@ export function ledgerExportUrl(month: string): string {
 
 export function acceptedMarginsExportUrl(month: string): string {
   return `/api/reports/accepted-margins.csv?month=${encodeURIComponent(month)}`
+}
+
+export function taxPeriodExportUrl(period: string): string {
+  return `/api/reports/tax-period.csv?period=${encodeURIComponent(period)}`
 }
 
 export function caseExportUrl(caseId: number): string {

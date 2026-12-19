@@ -22,3 +22,8 @@ func QuoteAmountsOf(items []LineItem, discount int64, taxPercent int) QuoteAmoun
 	tax := Tax(subtotal-discount, taxPercent)
 	return QuoteAmounts{Subtotal: subtotal, Discount: discount, Tax: tax, Total: subtotal - discount + tax}
 }
+
+func SplitTaxIncluded(amount int64) (net, tax int64) {
+	net = roundDiv(amount*100, 100+BusinessTaxPercent)
+	return net, amount - net
+}

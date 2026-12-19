@@ -37,7 +37,7 @@
 - 依合約分期請款：常用分期範本、報價確認前就能排分期、設計費另計、變更單自動併入、依進度設定請款時機、保固保留款；報價確認前擋工程款請款，請款按鈕防誤觸
 - 收款：業主回報匯款（可附截圖）一鍵確認、部分收款、差額折讓、付款方式與末五碼、發票號碼與未開發票追蹤、收據連結、撤回請款、逾期一鍵客氣催款、完工結算單（簽名後鎖定）
 - 支出與毛利：收據照片、預估／目前／驗收後毛利、各工種預算與完工後成本對照、應付款與預計付款日提醒、代墊款、押金
-- 「收支」頁：本月收支、待收與逾期、可以請款、60 天現金流預估、月報（可列印 PDF、驗收案件毛利 CSV）、記帳 CSV、各案毛利
+- 「收支」頁：本月收支、待收與逾期、可以請款、60 天現金流預估、月報（可列印 PDF、驗收案件毛利 CSV）、記帳 CSV、營業稅期別（兩個月一期的已開發票收款、未稅與稅額，可下載 CSV）、各案毛利
 
 **業主連結**
 
@@ -63,7 +63,7 @@
 | 前端 | React + TypeScript + Vite | `frontend/` |
 | 部署 | Cloud Run + Neon + Cloud Storage（免費額度） | [docs/deploy.md](docs/deploy.md) |
 
-資料夾、模組、資料庫與 API 規範見 [docs/architecture.md](docs/architecture.md)；安裝、執行、測試指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上透過真的後端與 PostgreSQL 跑核心流程（建案、報價、簽名、請款）、變更單、匯款回報、師傅連結與新客需求調查；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。所有文件的用途見 [docs/README.md](docs/README.md)。
+資料夾、模組、資料庫與 API 規範見 [docs/architecture.md](docs/architecture.md)；安裝、執行、測試指令見 [AGENTS.md](AGENTS.md) 的 Commands 表。端對端測試（`frontend/e2e/`）用 Playwright 在手機尺寸畫面上透過真的後端與 PostgreSQL 跑核心流程（建案、報價、簽名、請款）、變更單、匯款回報、師傅連結、新客需求調查與含營業稅的報價到結算；本機執行 `cd frontend && E2E_DATABASE_URL=<可丟棄的資料庫> npm run e2e`。所有文件的用途見 [docs/README.md](docs/README.md)。
 
 ## AI 協作
 
