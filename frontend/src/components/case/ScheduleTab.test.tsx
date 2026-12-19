@@ -35,23 +35,22 @@ describe('ScheduleTab', () => {
     )
     expect(await screen.findByRole('link', { name: '意外險 12/15（二）到期，排程到 12/16（三） ›' })).toHaveAttribute('href', '/crews/3')
     expect(screen.getByText('還沒記意外險到期日')).toBeInTheDocument()
+    expect(screen.getByText('1 位未提供意外險：阿華')).toBeInTheDocument()
     expect(screen.getByText('1 位師傅的意外險在排程期間過期，請師傅續保後更新到期日。')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '複製施工人員名冊' }))
     await screen.findByRole('button', { name: '已複製名冊' })
-    expect(writeText).toHaveBeenCalledWith(
-      [
-        '施工人員名冊',
-        '案場：台北市信義路 99 號',
-        '1. 阿明（水電）',
-        '   電話：0912-345-678',
-        '   施工日期：12/14（一）～12/16（三）',
-        '   意外險到期：2099/12/15（富邦產險）',
-        '2. 阿華（木作）',
-        '   電話：未提供',
-        '   施工日期：12/18（五）',
-        '   意外險到期：未提供',
-      ].join('\n'),
-    )
+    const copied = (writeText.mock.calls[0] as unknown as string[])[0]
+    expect(copied.split('\n').slice(0, 5)).toEqual(['施工人員名冊', '案名：陳宅', '案場：台北市信義路 99 號', '施工期間：12/14（一）～12/18（五）', expect.stringMatching(/^製表日期：\d{4}\/\d+\/\d+$/)])
+    expect(copied.split('\n').slice(5)).toEqual([
+      '1. 阿明（水電）',
+      '   電話：0912-345-678',
+      '   施工日期：12/14（一）～12/16（三）',
+      '   意外險到期：2099/12/15（富邦產險）',
+      '2. 阿華（木作）',
+      '   電話：未提供',
+      '   施工日期：12/18（五）',
+      '   意外險：未提供',
+    ])
   })
 
   it('fills trade and phone when a known crew is picked', async () => {
