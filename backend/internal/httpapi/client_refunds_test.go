@@ -81,6 +81,9 @@ func TestClientRefundAfterConfirmedSettlementKeepsStatementLocked(t *testing.T) 
 	if view.Settlement == nil || view.Settlement.RefundedTotal != 4000 || len(view.Settlement.Refunds) != 1 {
 		t.Fatalf("share settlement refunds = %+v", view.Settlement)
 	}
+	if status, body := tc.shareGet("/api/share/" + record.ShareToken); status != http.StatusOK || strings.Contains(body, "中信帳戶") {
+		t.Fatalf("share settlement leaks the refund note: %d %s", status, body)
+	}
 	if got := view.Settlement.Refunds[0]; got.Note != "" || got.Amount != 4000 || got.Method != store.PaymentMethodTransfer || got.RefundedOn != "2026-12-01" {
 		t.Fatalf("client sees refund %+v", got)
 	}

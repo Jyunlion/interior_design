@@ -77,6 +77,8 @@ describe('labels', () => {
     expect(itemLink({ caseId: 3, kind: 'payable' })).toBe('/cases/3?tab=expenses')
     expect(itemLink({ caseId: 3, kind: 'crew' })).toBe('/cases/3?tab=schedule')
     expect(itemLink({ caseId: 3, kind: 'retention' })).toBe('/cases/3?tab=payments')
+    expect(itemLink({ caseId: 3, kind: 'client_refund' })).toBe('/cases/3/settlement')
+    expect(itemNote(item({ kind: 'client_refund', direction: 'out' }))).toBe('溢收還沒退給業主')
   })
 })
 

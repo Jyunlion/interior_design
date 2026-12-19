@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { YearEndCheck, YearEndExpense, YearEndList } from '../api/types.ts'
+import type { YearEndCheck, YearEndExpense, YearEndList, YearEndRefund } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { annualYearOptions, isAnnualYear } from '../lib/annualSummary.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { refundMethodLabel } from '../lib/settlement.ts'
 import { taxPeriodLabel } from '../lib/taxPeriod.ts'
 import { defaultYearEndYear, yearEndVisible } from '../lib/yearEndCheck.ts'
 
@@ -112,8 +113,41 @@ function PeriodTable({ check }: { check: YearEndCheck }) {
   )
 }
 
+const emptyList: YearEndList<never> = { count: 0, amount: 0, items: [] }
+
+function RefundsThisYear({ list, issuesInvoices }: { list: YearEndList<YearEndRefund>; issuesInvoices: boolean }) {
+  if (list.count === 0) {
+    return null
+  }
+  return (
+    <section className="report-section stack" aria-label="今年退給業主的款項">
+      <h2 className="section-title">
+        今年退給業主的款項 <span className="muted">{list.count} 筆・{formatMoney(list.amount)}</span>
+      </h2>
+      <ul className="group">
+        {list.items.map((r) => (
+          <li key={r.refundId}>
+            <Link className="group__link" to={`/cases/${r.caseId}/settlement`}>
+              <span className="group__main">
+                <span className="group__title">{r.caseName}・退還溢收</span>
+                <span className="muted">
+                  {formatDate(r.refundedOn)} {refundMethodLabel(r.method)}
+                </span>
+              </span>
+              <Money amount={-r.amount} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">
+        退款在收支與報表當作負的收入。{issuesInvoices && '已開發票的款項退款，記得開銷貨退回或折讓證明單，才能扣回銷項稅額（期別速覽不會自動扣）。'}
+      </p>
+    </section>
+  )
+}
+
 function allClear(check: YearEndCheck): boolean {
-  const lists: YearEndList<unknown>[] = [check.unpaidRequests, check.missingReceipts, check.unlistedPayees]
+  const lists: YearEndList<unknown>[] = [check.unpaidRequests, check.missingReceipts, check.unlistedPayees, check.openOverpayments ?? emptyList]
   if (check.issuesInvoices) {
     lists.push(check.uninvoiced, check.missingInputInvoices)
   }
@@ -161,6 +195,19 @@ function CheckBody({ check }: { check: YearEndCheck }) {
         }))}
         hint="年底前請了款、到今天還沒收清的，金額是尚欠。"
       />
+      <CheckSection
+        title="溢收還沒退給業主"
+        list={check.openOverpayments ?? emptyList}
+        rows={(check.openOverpayments ?? emptyList).items.map((o) => ({
+          key: o.caseId,
+          to: `/cases/${o.caseId}/settlement`,
+          title: o.caseName,
+          sub: '到結算單記錄退款',
+          amount: o.amount,
+        }))}
+        hint="到今天為止多收的工程款（例如減價變更單之後），退了就在結算單記錄退款。"
+      />
+      <RefundsThisYear list={check.refunds ?? emptyList} issuesInvoices={check.issuesInvoices} />
       <CheckSection
         title="支出沒附收據照片"
         list={check.missingReceipts}

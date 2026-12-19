@@ -107,6 +107,7 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
         <span className="figure__label">{monthLabel(overview.month)}已收</span>
         <Money className="figure__value" amount={overview.collectedThisMonth} />
         <span className="muted">上個月 <Money amount={overview.collectedLastMonth} /></span>
+        {overview.collections.some((c) => c.refundId) && <span className="muted">已扣退給業主的款項</span>}
       </div>
       <div className="figure">
         <span className="figure__label">已請款未收</span>
@@ -801,14 +802,14 @@ function ReceivablesPage() {
             ) : (
               <ul className="group">
                 {overview.collections.map((c) => (
-                  <li key={c.milestoneId}>
-                    <Link className="group__link" to={`/cases/${c.caseId}?tab=payments`}>
+                  <li key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
+                    <Link className="group__link" to={c.refundId ? `/cases/${c.caseId}/settlement` : `/cases/${c.caseId}?tab=payments`}>
                       <span className="group__main">
                         <span className="group__title">
                           {c.caseName}・{c.name}
                         </span>
                         <span className="muted">
-                          {formatDate(c.paidAt)} 收款{c.kind === 'advance' && '（代墊款）'}
+                          {c.refundId ? `${formatDate(c.paidAt)} 退給業主` : `${formatDate(c.paidAt)} 收款${c.kind === 'advance' ? '（代墊款）' : ''}`}
                         </span>
                       </span>
                       <Money amount={c.paidAmount} />

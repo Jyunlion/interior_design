@@ -1,4 +1,4 @@
-import type { Case, Settlement, SettlementRecord } from '../api/types.ts'
+import type { Case, ClientRefund, ClientRefundMethod, Settlement, SettlementRecord } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatMoney } from './format.ts'
 
@@ -31,4 +31,34 @@ export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, s
   const retention = settlement.retentionHeld > 0 ? `（保留款 ${formatMoney(settlement.retentionHeld)} 日後再收）` : ''
   const advance = (settlement.advanceBalance ?? 0) > 0 ? `；另有代墊款 ${formatMoney(settlement.advanceBalance ?? 0)} 待收` : ''
   return `${greeting}，「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}${advance}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`
+}
+
+export const refundMethods: { value: ClientRefundMethod; label: string }[] = [
+  { value: 'transfer', label: '轉帳' },
+  { value: 'cash', label: '現金' },
+  { value: 'other', label: '其他' },
+]
+
+export function refundMethodLabel(method: ClientRefundMethod): string {
+  return refundMethods.find((option) => option.value === method)?.label ?? '其他'
+}
+
+export function refundedTotal(refunds: Pick<ClientRefund, 'amount'>[]): number {
+  return refunds.reduce((sum, refund) => sum + refund.amount, 0)
+}
+
+function monthDay(date: string): string {
+  return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`
+}
+
+export function refundMessage(
+  caseData: Pick<Case, 'name' | 'clientName'>,
+  refund: Pick<ClientRefund, 'refundedOn' | 'amount' | 'method'>,
+  stillOverpaid: number,
+  withLink: boolean,
+): string {
+  const how = refund.method === 'other' ? '' : `以${refundMethodLabel(refund.method)}`
+  const rest = stillOverpaid > 0 ? `其餘 ${formatMoney(stillOverpaid)} 會再退還給您。` : '多收的款項已全部退還。'
+  const link = withLink ? '退款紀錄可在結算單查看：' : ''
+  return `${clientGreeting(caseData)}，「${caseData.name}」多收的工程款 ${formatMoney(refund.amount)} 已於 ${monthDay(refund.refundedOn)} ${how}退還給您，麻煩查收。${rest}${link}`
 }
