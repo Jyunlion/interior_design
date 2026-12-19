@@ -419,7 +419,8 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                 <td>
                   {r.caseName}・{r.name}
                   <span className={`report-table__sub${r.status === 'overdue' ? ' text-danger' : ''}`}>
-                    {r.status === 'overdue' ? '逾期' : r.status === 'partial' ? '部分收款' : '已請款'}，{r.daysOutstanding} 天
+                    {r.status === 'overdue' ? '逾期' : r.status === 'partial' ? '部分收款' : '已請款'}
+                    {r.daysOutstanding >= 0 && `，${r.daysOutstanding} 天`}
                     {(r.paidAmount ?? 0) > 0 && `，已收 ${formatMoney(r.paidAmount ?? 0)}`}
                   </span>
                 </td>

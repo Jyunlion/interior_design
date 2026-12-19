@@ -51,3 +51,9 @@
 - 沿用既有提醒次數機制（`POST /api/payments/{id}/reminded`，不新增後端）：傳到 LINE 或複製文字時，依序為每一期記錄一次提醒，帳務列顯示「上次提醒…共 N 次」；同一次展開只記一次，收起再展開才會重算，記錄失敗會顯示錯誤但不影響已產生的訊息。
 - 對象為 `requested`／`partial`／`overdue` 且有連結的期數；部分收款的期數金額用尚欠金額（`paymentShortfall`）。
 - 程式：`lib/payments.ts` 抽出 `combinedPaymentLines` 與 `combinedPaymentMessage` 共用，新增 `unpaidRequested`、`combinedReminderMessage`；新元件 `components/CombinedPaymentReminder.tsx`，`PaymentsTab` 接上。測試：`payments.test.ts`、`PaymentsTab.test.tsx`。
+
+## 後續：提醒語氣與等待提示（#365，使用者測試第 15 輪）
+- **一起提醒依期限排序、語氣逐期判斷**：`combinedReminderMessage` 按付款期限由近到遠排列（沒有期限的排最後）。逾期（狀態 `overdue`、期限已過，或沒有期限但請款已超過 3 天）才寫「還沒收到，想跟您確認」；3 天內剛請款或還沒到期的當作友善通知（「提醒您以下 N 期款項，共 X，期限如下：」）。全部逾期維持原本的「還沒收到」開頭；混合清單開頭用中性的「提醒您以下 N 期款項」，逾期的那行各自加「還沒收到，想跟您確認」。
+- **「一起請款」沒出現時說明原因**：帳務分頁分期列表下方，當有 ≥2 期尚未請款且設了請款時機、但現在可請的少於 2 期時，顯示灰字「一起請款：要等 N 期都到請款時機（木作完工）才會出現」（`billingTrigger.ts` 的 `combinedBillingWaitText`，括號列出尚未達成的時機）；報價未確認、只有 1 期有時機或已可一起請款時隱藏。
+- **待收款不再顯示負的天數**：收支頁「待收款」與月報的「已 N 天」在請款日期晚於今天（`daysOutstanding` < 0）時不顯示天數（`outstandingDaysText`）。
+- 測試：`payments.test.ts`、`billingTrigger.test.ts`、`PaymentsTab.test.tsx`、`ReceivablesPage.test.tsx`。
