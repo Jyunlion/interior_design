@@ -1,4 +1,4 @@
-import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, ShareCrewPay } from '../api/types.ts'
+import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, ShareCrew, ShareCrewPay } from '../api/types.ts'
 import { formatMoney, formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 
@@ -134,4 +134,16 @@ export function designerPayAckLine(terms: PayTerms, ack: CrewPayAck | null | und
     return { text: `師傅已同意 ${payAckDay(state.ack)}`, agreed: true }
   }
   return { text: `工錢改過，師傅 ${payAckDay(state.ack)} 同意的是 ${ackedPayText(state.ack)}，待再確認`, agreed: false }
+}
+
+export function crewPayTerms(crew: Pick<ShareCrew, 'pay' | 'labor'>): { terms: PayTerms; ack: CrewPayAck | null | undefined } | null {
+  if (crew.labor) {
+    return { terms: { amount: crew.labor.dayRate, perDay: true }, ack: crew.labor.ack }
+  }
+  return crew.pay ? { terms: { amount: crew.pay.agreed, perDay: false }, ack: crew.pay.ack } : null
+}
+
+export function crewPayAckPending(crew: Pick<ShareCrew, 'pay' | 'labor'>): boolean {
+  const current = crewPayTerms(crew)
+  return current !== null && payAckState(current.terms, current.ack).kind !== 'agreed'
 }

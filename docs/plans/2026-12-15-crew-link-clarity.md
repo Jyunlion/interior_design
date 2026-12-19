@@ -30,3 +30,10 @@
 - 還可請為 0 或沒有議定／點工單價時不出現。只在剛送出完工的那次顯示，重新開連結不再出現（請款區原本就一直有「還可請」）。
 - 沿用 `POST /share/{token}/crew-claims`，沒有新端點，設計師照原本的核對流程處理；狀態放在 `CrewView`（完工後元件會換位置重掛），元件為 `CrewClaims.tsx` 的 `ClaimOffer`。
 - 測試：`CrewClaims.test.tsx`（包工／點工帶入、略過、隱藏條件）、`CrewViewFinish.test.tsx`（送出後出現、未完成不出現）。
+
+## 後續：使用者測試第 14 輪師傅連結修正（自主開發 #355）
+
+- **完工前確認**：送出完工回報時，若今天早於進場日，或有尚未回報改善的缺失，先在表單內顯示「還沒到進場日／還有 N 項缺失待改善，確定要回報完工嗎？」，按「確定回報」才送出，「先不要」回到表單；只提醒、不擋。判斷在 `lib/crewDoneWarning.ts`，今天用台北日期。
+- **回報請款預帶**：請款區「回報請款」表單帶入還可請金額（`crewClaimable`，與「要一起請款嗎」同一來源），可改；沒有可請金額、修改後重送時維持原行為。
+- **日期不拆行**：師傅連結與「我的行程」大日期以 `DayRangeText` 把每個日期包成不換行，只在「～」處換行（`.no-break`）。
+- 測試：`crewDoneWarning.test.ts`、`CrewViewFinish.test.tsx`、`CrewClaims.test.tsx`、`SharePage.test.tsx`；Playwright `crew-link` 斷言 390×844 日期高度與「可以進場，確認」不需捲動。

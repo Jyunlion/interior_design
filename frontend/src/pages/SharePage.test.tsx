@@ -679,7 +679,7 @@ describe('SharePage', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderShare()
 
-    expect(await screen.findByText('12/14（一）～12/16（三）')).toBeInTheDocument()
+    expect(await screen.findByText((_, node) => node?.className === 'crew-hero__dates' && node.textContent === '12/14（一）～12/16（三）')).toBeInTheDocument()
     expect(screen.queryByText('週日也上工')).not.toBeInTheDocument()
     expect(screen.getByText(/進場通知/)).toBeInTheDocument()
     expect(screen.getByText('先拉總開關')).toBeInTheDocument()

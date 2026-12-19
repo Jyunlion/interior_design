@@ -259,4 +259,20 @@ describe('CrewClaims agreed pay', () => {
       expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
     })
   })
+
+  it('prefills the claim form with the remaining amount and keeps it editable', () => {
+    const withPay = { ...crew, pay: { agreed: 65000, claimed: 20000 } }
+    renderWithSigner(<CrewClaims token="abc" crew={withPay} onUpdated={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
+    const amount = screen.getByLabelText('這次要請多少（NT$）')
+    expect(amount).toHaveValue('45000')
+    fireEvent.change(amount, { target: { value: '30000' } })
+    expect(amount).toHaveValue('30000')
+  })
+
+  it('leaves the claim form empty when nothing is claimable', () => {
+    renderWithSigner(<CrewClaims token="abc" crew={crew} onUpdated={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
+    expect(screen.getByLabelText('這次要請多少（NT$）')).toHaveValue('')
+  })
 })

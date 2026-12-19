@@ -4545,3 +4545,7 @@ html.share-large .input {
 html.share-large .share-page {
   overflow-wrap: anywhere;
 }
+
+.no-break {
+  white-space: nowrap;
+}

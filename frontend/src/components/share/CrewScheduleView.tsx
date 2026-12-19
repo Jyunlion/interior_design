@@ -4,7 +4,7 @@ import type { CrewInsuranceInput, CrewScheduleShare, CrewScheduleVisit } from '.
 import { webcalUrl } from '../../lib/calendarFeed.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
+import DayRangeText from './DayRangeText.tsx'
 import { copyText } from '../../lib/share.ts'
 import { offDaysText } from '../../lib/workCalendar.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -98,7 +98,7 @@ function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCa
         {visit.startsOn <= today && <span className="badge badge--sent">進行中</span>}
         <span className={`badge badge--${status.badge}`}>{status.text}</span>
       </p>
-      <p className="crew-hero__dates">{formatDayRange(visit.startsOn, visit.endsOn)}</p>
+      <p className="crew-hero__dates"><DayRangeText startsOn={visit.startsOn} endsOn={visit.endsOn} /></p>
       <VisitCalendar visit={visit} />
       {visit.address && (
         <p className="crew-schedule__address">
