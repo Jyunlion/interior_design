@@ -81,8 +81,9 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 	crewClaimPending := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-claim-photos")
 	crewKept := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-photos")
 	crewDropped := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-photos")
+	crewHandoff := uploadedPhotoID(visitor, "/api/share/"+crewToken+"/crew-photos")
 	visitor.do(http.MethodPost, "/api/share/"+crewToken+"/done",
-		map[string]any{"name": "李師傅", "photoIds": []int64{crewKept}}, http.StatusOK, nil)
+		map[string]any{"name": "李師傅", "photoIds": []int64{crewKept}, "handoffPhotoIds": []int64{crewHandoff}}, http.StatusOK, nil)
 	intakeUnkept := uploadedPhotoID(visitor, "/api/share/"+intake.Token+"/intake-photos")
 
 	stale := []trackedUpload{
@@ -96,6 +97,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 		env.track("designer stray upload", "photos", designerStray.ID),
 		env.track("client photo attached to request", "photos", clientAttached),
 		env.track("crew photo kept at done", "photos", crewKept),
+		env.track("crew handoff photo", "photos", crewHandoff),
 	}
 
 	*env.clock = env.clock.Add(6 * 24 * time.Hour)

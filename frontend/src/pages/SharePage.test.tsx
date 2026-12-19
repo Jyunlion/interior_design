@@ -825,7 +825,7 @@ describe('SharePage', () => {
     expect(await screen.findByText(/阿明 已於 .* 回報完工/)).toBeInTheDocument()
     expect(screen.getByText('管線已試壓')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '無法如期進場' })).toBeNull()
-    expect(bodies[0]).toEqual({ name: '阿明', note: '管線已試壓', photoIds: [], unfinishedItemKeys: [] })
+    expect(bodies[0]).toEqual({ name: '阿明', note: '管線已試壓', photoIds: [], unfinishedItemKeys: [], handoffNote: '', handoffPhotoIds: [] })
   })
 
   it('lets the crew uncheck work items that are not finished yet', async () => {
@@ -868,7 +868,7 @@ describe('SharePage', () => {
 
     const report = await screen.findByRole('region', { name: '完工回報' })
     expect(report).toHaveTextContent('完工回報：2 項未完成浴室排水廚房加迴路（變更單 #2）')
-    expect(bodies[0]).toEqual({ name: '阿明', note: '', photoIds: [], unfinishedItemKeys: ['quote:3:1', 'change_order:9:0'] })
+    expect(bodies[0]).toEqual({ name: '阿明', note: '', photoIds: [], unfinishedItemKeys: ['quote:3:1', 'change_order:9:0'], handoffNote: '', handoffPhotoIds: [] })
   })
 
   it('lets the crew report leftover items done later', async () => {

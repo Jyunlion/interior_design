@@ -35,6 +35,7 @@ import ShareActions from '../ShareActions.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CaseDelayRisks from './CaseDelayRisks.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
+import CrewHandoffReview from './CrewHandoffReview.tsx'
 import CrewLaborDays from './CrewLaborDays.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import { assignmentInsuranceWarning } from '../../lib/crewInsurance.ts'
@@ -629,6 +630,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
           ))}
         </div>
       )}
+      <CrewHandoffReview assignment={assignment} run={run} />
       <div className="button-row">
         {!past && !linkToken && !reply && (
           <button

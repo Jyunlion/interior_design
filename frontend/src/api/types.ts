@@ -709,6 +709,8 @@ export type ShareCrew = {
   statementLink?: string
   pay?: ShareCrewPay | null
   labor?: ShareCrewLabor | null
+  handoff?: CrewOwnHandoff | null
+  previousHandoffs?: ShareCrewHandoff[]
 }
 
 export type ShareCrewLabor = {
@@ -757,6 +759,8 @@ export type CrewDoneInput = {
   note: string
   photoIds: number[]
   unfinishedItemKeys?: string[]
+  handoffNote?: string
+  handoffPhotoIds?: number[]
 }
 
 export type CrewLeftoverInput = {
@@ -969,6 +973,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   laborDays?: CrewLaborDay[]
   workHours?: string
   offDays?: OffDay[]
+  handoff?: CrewHandoff | null
 }
 
 export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }
@@ -2231,6 +2236,14 @@ export type ExpenseMatchLine = {
 }
 
 export type ExpenseStatementMatch = { lines: ExpenseMatchLine[]; ignoredLines: number }
+
+export type CrewOwnHandoff = { note: string; photoIds: number[] }
+
+export type CrewHandoff = CrewOwnHandoff & { hiddenAt: string | null }
+
+export type ShareCrewHandoff = CrewOwnHandoff & { trade: string; crewName: string; doneOn: string }
+
+export type CrewHandoffHiddenInput = { hidden: boolean }
 
 export type ShareClosing = {
   handover: { signedAt: string; signedBy: string; items: { name: string; quantity: number; note: string; receivedAt: string | null }[] } | null
