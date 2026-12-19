@@ -117,3 +117,5 @@ import type { StopNoticeInput } from './types.ts'
 export const stopNoticeInput = only<StopNoticeInput>({ title: true, startsOn: true, endsOn: true, message: true, caseIds: true })
 import type { StopNoticeSentInput } from './types.ts'
 export const stopNoticeSentInput = only<StopNoticeSentInput>({ caseId: true, assignmentId: true })
+import type { BankStatementInput } from './types.ts'
+export const bankStatementInput = only<BankStatementInput>({ text: true })

@@ -572,6 +572,19 @@ function ReceivablesPage() {
           {overduePayments(overview.receivables).length > 0 && (
             <OverdueSection overdue={overduePayments(overview.receivables)} studio={studio} onReminded={recordReminder} />
           )}
+          <ul className="group" aria-label="對帳">
+            <li>
+              <Link className="group__link" to="/money/reconcile">
+                <span className="group__main">
+                  <span className="group__title">對帳</span>
+                  <span className="muted">貼上網銀入帳明細或選 CSV，依金額與末五碼對到待收款</span>
+                </span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          </ul>
           <ul className="group" aria-label="現金流預估">
             <li>
               <Link className="group__link" to="/money/cash-flow">
