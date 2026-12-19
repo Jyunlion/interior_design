@@ -33,10 +33,10 @@ test('client reports a supplied item as bought then delivered and the designer s
     await expect(todos.getByText('自備品送到工地')).toBeVisible()
     const items = clientPage.getByRole('region', { name: /您自備的物品/ })
     const row = items.getByRole('listitem').filter({ hasText: itemName })
-    await row.getByRole('button', { name: '已買' }).click()
+    await row.getByRole('button', { name: '我買好了' }).click()
     await expect(row.locator('.badge')).toHaveText('已買')
     await row.getByRole('button', { name: '已送到工地' }).click()
-    await expect(row.locator('.badge')).toHaveText('已送到工地')
+    await expect(row.locator('.badge')).toHaveText('✓ 已送到')
     await expect(row.getByRole('button')).toHaveCount(0)
   })
 
