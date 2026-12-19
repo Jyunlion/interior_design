@@ -1,15 +1,16 @@
-import type { Case, CaseSummary, Payable } from '../api/types.ts'
+import type { Case, CaseSummary, Payable, StopNotice } from '../api/types.ts'
 import { waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
-import { scheduleAnchor } from './schedule.ts'
+import { formatDayRange, scheduleAnchor } from './schedule.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
+import { noticeStatus, unsentCases } from './stopNotices.ts'
 import { daysBetween } from './todos.ts'
 
 export type TodayFocus = 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'feedback' | 'crewInsurance'
 
 export type TodayTask = {
-  key: 'billing' | 'payables' | 'invoiceReady' | TodayFocus
+  key: 'billing' | 'payables' | 'invoiceReady' | `stopNotice-${number}` | TodayFocus
   label: string
   detail: string
   to?: string
@@ -26,7 +27,7 @@ function total(entries: CaseCount[]): number {
   return entries.reduce((sum, entry) => sum + entry.count, 0)
 }
 
-export function caseNames(cases: Case[]): string {
+export function caseNames(cases: Pick<Case, 'name'>[]): string {
   const names = cases.map((c) => c.name)
   return names.length > 2 ? `${names.slice(0, 2).join('、')} 等 ${names.length} 案` : names.join('、')
 }
@@ -132,7 +133,20 @@ function payablesTask(due: Payable[], today: string): TodayTask {
   return { key: 'payables', label: `該付款 ${due.length} 筆`, detail: `合計 ${formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}`, to: '/money#payables' }
 }
 
-export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei()): TodayTask[] {
+function stopNoticeTasks(notices: StopNotice[], today: string): TodayTask[] {
+  return notices
+    .filter((notice) => noticeStatus(notice, today).onLinks)
+    .map((notice) => ({ notice, unsent: unsentCases(notice) }))
+    .filter((entry) => entry.unsent.length > 0)
+    .map(({ notice, unsent }) => ({
+      key: `stopNotice-${notice.id}` as const,
+      label: `${notice.title}：還有 ${unsent.length} 案沒通知`,
+      detail: `${formatDayRange(notice.startsOn, notice.endsOn)}停工・${caseNames(unsent)}`,
+      to: '/studio/stop-notices',
+    }))
+}
+
+export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(), notices: StopNotice[] = []): TodayTask[] {
   const tasks: TodayTask[] = []
   const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
   if (billing.length > 0) {
@@ -147,6 +161,7 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   if (due.length > 0) {
     tasks.push(payablesTask(due, today))
   }
+  tasks.push(...stopNoticeTasks(notices, today))
   const remind = countsBy(cases, remindCount)
   if (remind.length > 0) {
     tasks.push(caseTask('remind', remind, `${focusLabels.remind} ${remind.length} 案`))

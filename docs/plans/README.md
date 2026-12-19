@@ -167,3 +167,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [handover-checklist](2026-12-19-handover-checklist.md) | 交屋點交清單與業主逐項勾選、簽收 | #325 |
 | [crew-insurance-roster](2026-12-19-crew-insurance-roster.md) | 師傅意外險到期日、排程過期提醒與施工人員名冊 | #326 |
 | [stop-work-notice](2026-12-19-stop-work-notice.md) | 停工公告：一次套到進行中案件，算進可施工日，業主／師傅連結顯示並逐案產生 LINE 文字 | #331 |
+| [progress-paid-consistency](2026-12-19-progress-paid-consistency.md) | 進度連結「已付」不一致與舊版報價「等待業主確認」查明為 seedbig 資料問題並修正 | #336 |
