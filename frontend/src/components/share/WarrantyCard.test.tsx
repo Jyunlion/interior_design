@@ -26,6 +26,16 @@ const active = {
 }
 
 describe('WarrantyCard', () => {
+  it('labels the end date and asks the client to report issues once within 30 days', () => {
+    const expiring = { ...active, endsOn: '2026-12-30', daysLeft: 11, status: 'expiring' as const }
+    const { rerender } = render(<WarrantyCard warranty={expiring} trades={[]} canRepair onReport={vi.fn()} />)
+    expect(screen.getByText('保固到期日')).toBeInTheDocument()
+    expect(screen.getByText('2026/12/30')).toBeInTheDocument()
+    expect(screen.getByText(/保固剩 11 天到期，請趁這段時間檢查家裡/)).toBeInTheDocument()
+    rerender(<WarrantyCard warranty={active} trades={[]} canRepair onReport={vi.fn()} />)
+    expect(screen.queryByText(/保固剩/)).not.toBeInTheDocument()
+  })
+
   it('shows the warranty period, covered trades and how to reach the studio', () => {
     const onReport = vi.fn()
     render(<WarrantyCard warranty={active} trades={['木作', '水電', '木作', ' ']} studio={studio} canRepair onReport={onReport} />)
