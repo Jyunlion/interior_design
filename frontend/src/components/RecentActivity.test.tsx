@@ -54,6 +54,21 @@ describe('RecentActivity', () => {
     expect(screen.getByText('備註：加一個小工')).toBeInTheDocument()
   })
 
+  it('shows the client signing the handover and a crew filling insurance', async () => {
+    const activities: Activity[] = [
+      { kind: 'handover_signed', caseId: 3, caseName: '王宅', title: '交屋清單', by: '王太太', at: '2026-12-10T09:00:00Z', detail: '', nextTrade: null },
+      { kind: 'crew_insurance', caseId: 0, caseName: '師傅意外險', title: '意外險到 2027/3/1', by: '阿土', at: '2026-12-09T09:00:00Z', detail: '新國泰', nextTrade: null, crewContactId: 9 },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('王太太 簽收了 交屋清單')).closest('a')).toHaveAttribute('href', '/cases/3?tab=punch')
+    expect(screen.getByText('阿土 填了 意外險到 2027/3/1').closest('a')).toHaveAttribute('href', '/crews/9')
+  })
+
   it('lets the designer accept a client appointment change from home and reply on LINE', async () => {
     const appointment = {
       id: 8, caseId: 3, caseName: '王宅', createdAt: '', startsOn: '2026-12-19', startsAt: '09:30', title: '選材', place: '', note: '',

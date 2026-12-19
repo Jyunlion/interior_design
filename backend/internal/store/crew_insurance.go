@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -117,10 +118,25 @@ func (s *Store) CrewInsuranceByAssignment(ctx context.Context, assignmentIDs []i
 }
 
 const crewInsuranceDueColumn = `
-	(SELECT COUNT(*) FROM crew_contacts k WHERE k.insurance_expires_on <> '' AND k.insurance_expires_on <= ?
+	(SELECT string_agg(CAST(k.id AS TEXT), ',' ORDER BY k.id) FROM crew_contacts k WHERE k.insurance_expires_on <> '' AND k.insurance_expires_on <= ?
 		AND EXISTS (SELECT 1 FROM crew_assignments a WHERE a.case_id = cases.id AND a.done_at IS NULL
 			AND a.starts_on <= ? AND a.ends_on >= ? AND ` + crewContactMatch + `))`
 
 func crewInsuranceDueBy(now time.Time) string {
 	return taipeiDayStart(now, CrewInsuranceDueDays).Format(time.DateOnly)
+}
+
+func parseContactIDs(joined sql.NullString) []int64 {
+	if !joined.Valid || joined.String == "" {
+		return nil
+	}
+	parts := strings.Split(joined.String, ",")
+	ids := make([]int64, 0, len(parts))
+	for _, part := range parts {
+		id, err := strconv.ParseInt(part, 10, 64)
+		if err == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }

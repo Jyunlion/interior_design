@@ -95,6 +95,8 @@ type CaseSummary struct {
 	UnpaidLabor               int `json:"unpaidLabor,omitempty"`
 	CrewInsuranceDue          int `json:"crewInsuranceDue,omitempty"`
 
+	CrewInsuranceContactIDs []int64 `json:"crewInsuranceContactIds,omitempty"`
+
 	UnpaidLaborAmount     int64 `json:"unpaidLaborAmount,omitempty"`
 	UnpaidLaborScheduleID int64 `json:"unpaidLaborScheduleId,omitempty"`
 
@@ -414,17 +416,19 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, where s
 	result := []CaseWithSummary{}
 	for rows.Next() {
 		var summary CaseSummary
-		var quoteSentAt, changeSentAt, quoteValidUntil sql.NullString
+		var quoteSentAt, changeSentAt, quoteValidUntil, insuranceContacts sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests,
 			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate,
-			&summary.FeedbackDue, &summary.InvoiceReady, &summary.CrewInsuranceDue)
+			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
+		summary.CrewInsuranceContactIDs = parseContactIDs(insuranceContacts)
+		summary.CrewInsuranceDue = len(summary.CrewInsuranceContactIDs)
 		summary.QuoteWaitingDays = daysSince(quoteSentAt, now)
 		summary.ChangeWaitingDays = daysSince(changeSentAt, now)
 		summary.QuoteExpiresInDays = expiringSoon(quoteValidUntil, today)

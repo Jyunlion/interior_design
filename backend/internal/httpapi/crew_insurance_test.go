@@ -85,6 +85,11 @@ func TestCrewFillsOwnInsuranceFromScheduleLink(t *testing.T) {
 		t.Fatalf("another crew's insurance changed: %+v", other)
 	}
 
+	var activities []store.Activity
+	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activities)
+	if len(activities) != 1 || activities[0].Kind != store.ActivityCrewInsurance || activities[0].CrewContactID != ming.ID || activities[0].By != "阿明" || activities[0].Detail != "國泰產險" {
+		t.Fatalf("crew-filled insurance activity = %+v", activities)
+	}
 	client.do(http.MethodPost, "/api/share/"+token+"/insurance", store.CrewInsuranceInput{ExpiresOn: "明年"}, http.StatusBadRequest, nil)
 	client.do(http.MethodPost, "/api/share/"+token+"/insurance", map[string]any{"expiresOn": "2027-06-30", "contactId": hua.ID}, http.StatusBadRequest, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/crew-contacts/%d/schedule-link", ming.ID), nil, http.StatusNoContent, nil)
@@ -163,5 +168,11 @@ func TestHomeListsCrewInsuranceDueForScheduledCrews(t *testing.T) {
 	}
 	if got := tc.caseSummary(other).CrewInsuranceDue; got != 0 {
 		t.Fatalf("finished schedule still counted: %d", got)
+	}
+	third := tc.newCase("陳宅")
+	tc.assign(third, store.CrewAssignmentInput{Trade: "水電", CrewName: "快到期", StartsOn: "2026-12-15"})
+	first, second := tc.caseSummary(caseID).CrewInsuranceContactIDs, tc.caseSummary(third).CrewInsuranceContactIDs
+	if len(first) != 2 || len(second) != 1 || second[0] != soon.ID || (first[0] != soon.ID && first[1] != soon.ID) {
+		t.Fatalf("contact ids = %v and %v, want the same crew %d on both cases", first, second, soon.ID)
 	}
 }

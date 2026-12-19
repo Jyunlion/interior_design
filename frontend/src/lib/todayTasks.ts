@@ -165,7 +165,8 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   }
   const insurance = countsBy(cases, crewInsuranceDueCount)
   if (insurance.length > 0) {
-    tasks.push(caseTask('crewInsurance', insurance, `${focusLabels.crewInsurance} ${total(insurance)} 位`))
+    const crewCount = new Set(insurance.flatMap((entry) => entry.c.summary.crewInsuranceContactIds ?? [])).size
+    tasks.push(caseTask('crewInsurance', insurance, `${focusLabels.crewInsurance} ${crewCount || total(insurance)} 位`))
   }
   const labor = countsBy(cases, unpaidLaborCount)
   if (labor.length > 0) {
