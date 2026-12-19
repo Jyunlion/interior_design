@@ -25,6 +25,7 @@ const actions: Record<ClientTodoKind, string> = {
   task: '設計師請您',
   client_item: '自備品送到工地',
   feedback: '留下完工回饋',
+  handover: '交屋點交簽收',
 }
 
 const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, feedback: clientFeedbackAnchor }
@@ -55,6 +56,9 @@ function detail(todo: ClientTodo): string {
   }
   if (todo.kind === 'feedback') {
     return '有空時給我們評分與幾句話'
+  }
+  if (todo.kind === 'handover') {
+    return todo.count ? `還有 ${todo.count} 項等您確認收到` : '都確認收到了，請簽名'
   }
   return todo.title
 }

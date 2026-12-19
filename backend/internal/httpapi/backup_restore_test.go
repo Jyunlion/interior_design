@@ -219,6 +219,12 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/feedback-reminded", caseID), nil, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/feedback", store.ClientFeedbackInput{Rating: 5, Comment: "很滿意", DisplayName: "王小姐", ConsentPhotos: true}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/repairs", map[string]any{"location": "主臥浴室", "description": "天花板漏水", "name": "王先生"}, http.StatusCreated, nil)
+	keyPhoto := tc.uploadPhoto(caseID)
+	handoverKey := tc.handoverItem(caseID, store.HandoverItemInput{Name: "大門鑰匙", Quantity: 3, Note: "含磁扣", PhotoID: &keyPhoto.ID})
+	handoverToken := tc.handoverLink(caseID)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/handover-reminded", caseID), nil, http.StatusOK, nil)
+	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/handover-items/%d/received", handoverToken, handoverKey.ID), map[string]bool{"received": true}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+handoverToken+"/confirm", map[string]string{"name": "王小姐", "signature": signature}, http.StatusOK, nil)
 	var pendingSettlement store.SettlementRecord
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &pendingSettlement)
 	tc.remindSettlement(pendingSettlement.ID, http.StatusOK)
@@ -296,6 +302,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["client_supplied_items"], "status_at") || !anyRowContains(t, tables["client_supplied_items"], "status_by", store.ClientItemByClient) {
 		t.Fatal("seed data must include a client supplied item the client marked bought")
+	}
+	if !anyRowHas(t, tables["handover_items"], "photo_id") || !anyRowHas(t, tables["handover_items"], "received_at") || !anyRowHas(t, tables["cases"], "handover_signed_at") {
+		t.Fatal("seed data must include a signed handover list with a photo")
 	}
 	if !anyRowIsTrue(t, tables["client_feedback"], "consent_photos") || !anyRowHas(t, tables["cases"], "feedback_reminded_at") {
 		t.Fatal("seed data must include client feedback with photo consent and a feedback reminder")

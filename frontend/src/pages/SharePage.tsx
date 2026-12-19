@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { ClientIntakeShare, CrewScheduleShare, CrewStatementShare, ShareView } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import AcceptanceView from '../components/share/AcceptanceView.tsx'
+import HandoverView from '../components/share/HandoverView.tsx'
 import DocumentView from '../components/share/DocumentView.tsx'
 import DrawingApprovalView from '../components/share/DrawingApprovalView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
@@ -38,6 +39,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   punch: '驗收缺失改善',
   peer: '案件資料（同業唯讀）',
   drawing_approval: '圖面確認',
+  handover: '交屋點交清單',
 }
 
 function printWithFoldsOpen() {
@@ -146,6 +148,7 @@ function SharePage() {
         {view.kind === 'acceptance' && view.acceptance && (
           <AcceptanceView token={token} acceptance={view.acceptance} onUpdated={setView} />
         )}
+        {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} onUpdated={setView} />}
         {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}
         {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
         {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}

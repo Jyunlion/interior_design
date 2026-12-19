@@ -17,6 +17,7 @@ var waitReminderKinds = map[clientTodoKind]bool{
 	todoAcceptance: true,
 	todoSettlement: true,
 	todoDrawing:    true,
+	todoHandover:   true,
 }
 
 func countRemindsDue(todos []clientTodo, today string) (due, drawings int) {

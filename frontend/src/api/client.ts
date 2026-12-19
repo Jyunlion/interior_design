@@ -125,6 +125,8 @@ import { clientItemInput, clientItemStatusInput } from './inputs.ts'
 import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
 import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
 import { clientFeedbackInput } from './inputs.ts'
+import { handoverItemInput } from './inputs.ts'
+import type { CaseHandover, HandoverItem, HandoverItemInput } from './types.ts'
 import type { CaseFeedback, ClientFeedbackInput, StudioFeedback } from './types.ts'
 import type { BeforeAfterPair, BeforeAfterPairInput, CaseBeforeAfter } from './types.ts'
 import { measurementInput } from './inputs.ts'
@@ -544,6 +546,15 @@ export const api = {
   listFeedback: () => request<StudioFeedback[]>('GET', '/feedback'),
   submitFeedback: (token: string, input: ClientFeedbackInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/feedback`, clientFeedbackInput(input)),
+  caseHandover: (caseId: number) => request<CaseHandover>('GET', `/cases/${caseId}/handover`),
+  createHandoverItem: (caseId: number, input: HandoverItemInput) =>
+    request<HandoverItem>('POST', `/cases/${caseId}/handover-items`, handoverItemInput(input)),
+  updateHandoverItem: (id: number, input: HandoverItemInput) => request<HandoverItem>('PUT', `/handover-items/${id}`, handoverItemInput(input)),
+  deleteHandoverItem: (id: number) => request<void>('DELETE', `/handover-items/${id}`),
+  handoverLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/handover-link`),
+  recordHandoverReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/handover-reminded`),
+  markHandoverReceived: (token: string, id: number, received: boolean) =>
+    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/handover-items/${id}/received`, { received }),
   dayReminders: (day: string) => request<DayReminders>('GET', `/day-reminders?day=${encodeURIComponent(day)}`),
   progressLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/progress-link`),
   getPeerLink: (caseId: number) => request<{ token: string }>('GET', `/cases/${caseId}/peer-link`),
@@ -663,7 +674,7 @@ export function thumbUrl(url: string): string {
   return `${url}?size=thumb`
 }
 
-export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing'
+export type SignatureKind = 'quote' | 'change_order' | 'acceptance' | 'settlement' | 'drawing' | 'handover'
 
 export function signatureUrl(kind: SignatureKind, id: number): string {
   return `/api/signatures/${kind}/${id}`

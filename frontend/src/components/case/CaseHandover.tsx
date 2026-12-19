@@ -1,0 +1,320 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router'
+import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
+import type { Case, CaseHandover as CaseHandoverData, HandoverItem, HandoverItemInput } from '../../api/types.ts'
+import { daysWaitingSince, waitedTooLong } from '../../lib/clientReminders.ts'
+import { formatDateTime, formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
+import {
+  emptyHandoverItem,
+  handoverAnchor,
+  handoverItemLabel,
+  handoverMessage,
+  handoverReminderMessage,
+  maxHandoverName,
+  maxHandoverNote,
+  maxHandoverQuantity,
+  quickAddChoices,
+  receivedCount,
+} from '../../lib/handover.ts'
+import { scrollBehavior } from '../../lib/reveal.ts'
+import { shareUrl } from '../../lib/share.ts'
+import { useLatestRequest } from '../../lib/useLatestRequest.ts'
+import ClientWaitReminder from '../ClientWaitReminder.tsx'
+import ErrorText from '../ErrorText.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
+import ShareActions from '../ShareActions.tsx'
+import SignatureImage from '../SignatureImage.tsx'
+
+type Props = { caseData: Case }
+
+type FormProps = {
+  caseId: number
+  initial?: HandoverItemInput
+  submitLabel: string
+  onSubmit: (input: HandoverItemInput) => Promise<boolean>
+  onCancel?: () => void
+}
+
+function HandoverForm({ caseId, initial = emptyHandoverItem, submitLabel, onSubmit, onCancel }: FormProps) {
+  const [input, setInput] = useState<HandoverItemInput>(initial)
+  const [busy, setBusy] = useState(false)
+  const [photosPending, setPhotosPending] = useState(0)
+  const quantityValid = Number.isInteger(input.quantity) && input.quantity >= 1 && input.quantity <= maxHandoverQuantity
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    const saved = await onSubmit({ ...input, name: input.name.trim(), note: input.note.trim() })
+    setBusy(false)
+    if (saved && !onCancel) {
+      setInput(emptyHandoverItem)
+    }
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit}>
+      <div className="grid-2">
+        <label className="field">
+          <span>品項</span>
+          <input
+            className="input"
+            placeholder="例：後陽台門鑰匙"
+            maxLength={maxHandoverName}
+            value={input.name}
+            onChange={(e) => setInput({ ...input, name: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span>數量</span>
+          <input
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={maxHandoverQuantity}
+            value={Number.isNaN(input.quantity) ? '' : input.quantity}
+            onChange={(e) => setInput({ ...input, quantity: e.target.valueAsNumber })}
+          />
+        </label>
+      </div>
+      <label className="field">
+        <span>備註（選填）</span>
+        <input
+          className="input"
+          placeholder="例：含 2 個磁扣、剩餘磁磚 3 箱放儲藏室"
+          maxLength={maxHandoverNote}
+          value={input.note}
+          onChange={(e) => setInput({ ...input, note: e.target.value })}
+        />
+      </label>
+      <PhotoUploader
+        caseId={caseId}
+        photoIds={input.photoId ? [input.photoId] : []}
+        onChange={(photoIds) => setInput((current) => ({ ...current, photoId: photoIds.at(-1) ?? null }))}
+        onPendingChange={setPhotosPending}
+        addLabel="加照片（選填）"
+        alt="點交品項照片"
+      />
+      <div className="button-row button-row--split">
+        {onCancel && (
+          <button type="button" className="button button--secondary" onClick={onCancel}>
+            取消
+          </button>
+        )}
+        <button type="submit" className="button button--primary" disabled={busy || photosPending > 0 || !input.name.trim() || !quantityValid}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+type RowProps = {
+  caseId: number
+  item: HandoverItem
+  locked: boolean
+  run: (action: () => Promise<unknown>) => Promise<boolean>
+}
+
+function HandoverRow({ caseId, item, locked, run }: RowProps) {
+  const [editing, setEditing] = useState(false)
+
+  if (editing) {
+    return (
+      <li className="group__item">
+        <HandoverForm
+          caseId={caseId}
+          initial={{ name: item.name, quantity: item.quantity, note: item.note, photoId: item.photoId }}
+          submitLabel="儲存"
+          onCancel={() => setEditing(false)}
+          onSubmit={async (input) => {
+            const saved = await run(() => api.updateHandoverItem(item.id, input))
+            if (saved) {
+              setEditing(false)
+            }
+            return saved
+          }}
+        />
+      </li>
+    )
+  }
+
+  return (
+    <li className="group__item handover-item">
+      <div className="row">
+        <span className="group__title">{handoverItemLabel(item)}</span>
+        <span className={`badge ${item.receivedAt ? 'badge--paid' : ''}`}>{item.receivedAt ? '業主已收到' : '業主未勾'}</span>
+      </div>
+      {item.note && <p className="pre-wrap muted">{item.note}</p>}
+      {item.photoId && (
+        <div className="photo-grid">
+          <a href={photoUrl(item.photoId)} target="_blank" rel="noreferrer">
+            <img src={thumbUrl(photoUrl(item.photoId))} alt={`${item.name} 照片`} loading="lazy" />
+          </a>
+        </div>
+      )}
+      {!locked && (
+        <div className="button-row">
+          <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
+            編輯
+          </button>
+          <button type="button" className="button button--danger-text button--small" onClick={() => void run(() => api.deleteHandoverItem(item.id))}>
+            刪除
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function CaseHandover({ caseData }: Props) {
+  const [data, setData] = useState<CaseHandoverData | null>(null)
+  const [error, setError] = useState('')
+  const [adding, setAdding] = useState('')
+  const startRequest = useLatestRequest()
+  const section = useRef<HTMLElement>(null)
+  const targeted = useLocation().hash === `#${handoverAnchor}`
+  const loaded = data !== null
+
+  const load = useCallback(() => {
+    const isLatest = startRequest()
+    api
+      .caseHandover(caseData.id)
+      .then((result) => {
+        if (isLatest()) {
+          setData(result)
+          setError('')
+        }
+      })
+      .catch((failure) => isLatest() && setError(errorMessage(failure)))
+  }, [caseData.id, startRequest])
+
+  useEffect(load, [load])
+
+  useEffect(() => {
+    if (targeted && loaded) {
+      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    }
+  }, [targeted, loaded])
+
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await action()
+      setError('')
+      load()
+      return true
+    } catch (failure) {
+      setError(errorMessage(failure))
+      return false
+    }
+  }
+
+  async function quickAdd(name: string) {
+    setAdding(name)
+    await run(() => api.createHandoverItem(caseData.id, { ...emptyHandoverItem, name }))
+    setAdding('')
+  }
+
+  async function createLink() {
+    try {
+      const { token } = await api.handoverLink(caseData.id)
+      setData((current) => current && { ...current, token, sharedAt: current.sharedAt ?? new Date().toISOString() })
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function recordReminder() {
+    try {
+      const reminder = await api.recordHandoverReminder(caseData.id)
+      setData((current) => current && { ...current, lastRemindedAt: reminder.lastRemindedAt ?? null, remindCount: reminder.remindCount })
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  if (!data) {
+    return <ErrorText message={error} />
+  }
+  const locked = Boolean(data.signedAt)
+  const received = receivedCount(data.items)
+  const pending = data.items.length - received
+  const waitingDays = data.sharedAt ? daysWaitingSince(data.sharedAt, todayInTaipei()) : 0
+  const choices = quickAddChoices(data.items)
+
+  return (
+    <section ref={section} id={handoverAnchor} className="card stack" aria-labelledby="case-handover-title">
+      <h2 id="case-handover-title" className="section-title">
+        交屋點交
+      </h2>
+      {data.signedAt ? (
+        <>
+          <p className="notice">
+            {data.signedBy} 已於 {formatDateTime(data.signedAt)} 簽收 {data.items.length} 項，清單已鎖定。
+          </p>
+          {data.signed && <SignatureImage src={signatureUrl('handover', caseData.id)} name={data.signedBy} />}
+        </>
+      ) : (
+        <p className="hint">
+          驗收後交屋時，把要交給業主的鑰匙、遙控器、保固書、說明書與剩料列在這裡，業主在點交連結逐項勾「已收到」再簽名，簽收後就不能再改。保固期間與範圍看
+          <Link to={`/cases/${caseData.id}/edit`}>保固卡設定</Link>，日常保養看<Link to="/care-guides">保養須知</Link>，這兩項已在進度連結給業主。
+        </p>
+      )}
+      {!locked && data.token && data.items.length > 0 && (
+        <p className={pending > 0 ? 'muted' : 'text-warning'}>
+          業主已勾 {received}／{data.items.length} 項{pending === 0 && '，等業主簽名'}・
+          {data.openedAt ? `業主 ${formatShortDateTime(data.openedAt)} 看過` : '業主還沒開連結'}
+        </p>
+      )}
+      {!locked && data.token && data.items.length > 0 && waitedTooLong(waitingDays) && (
+        <ClientWaitReminder
+          label="點交簽收提醒"
+          waiting={`點交連結傳出 ${waitingDays} 天，業主還沒簽收`}
+          message={handoverReminderMessage(caseData, pending, shareUrl(data.token))}
+          lastRemindedAt={data.lastRemindedAt}
+          remindCount={data.remindCount}
+          onRemind={() => void recordReminder()}
+        />
+      )}
+      {data.items.length === 0 ? (
+        <p className="empty">還沒有點交品項。點下方常用品項一鍵加入，或自己填。</p>
+      ) : (
+        <ul className="group">
+          {data.items.map((item) => (
+            <HandoverRow key={item.id} caseId={caseData.id} item={item} locked={locked} run={run} />
+          ))}
+        </ul>
+      )}
+      {!locked && (
+        <>
+          {choices.length > 0 && (
+            <div className="stack">
+              <p className="hint">常用品項（點一下加入，數量之後可改）：</p>
+              <div className="chip-row">
+                {choices.map((name) => (
+                  <button key={name} type="button" className="chip-link" disabled={adding !== ''} onClick={() => void quickAdd(name)}>
+                    ＋ {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <HandoverForm caseId={caseData.id} submitLabel="加入點交清單" onSubmit={(input) => run(() => api.createHandoverItem(caseData.id, input))} />
+          {data.items.length > 0 &&
+            (data.token ? (
+              <ShareActions token={data.token} title="點交連結" message={handoverMessage(caseData, data.items)} />
+            ) : (
+              <button type="button" className="button button--secondary" onClick={() => void createLink()}>
+                點交連結給業主
+              </button>
+            ))}
+        </>
+      )}
+      <ErrorText message={error} />
+    </section>
+  )
+}
+
+export default CaseHandover
