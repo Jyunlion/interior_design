@@ -5,7 +5,6 @@ import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
 import FinishChangeList from '../FinishChangeList.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
 import ClientSuppliedItems from './ClientSuppliedItems.tsx'
@@ -19,6 +18,7 @@ import ScheduleChart from './ScheduleChart.tsx'
 import StageCard from './StageCard.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
+import WeekAhead from './WeekAhead.tsx'
 import CareGuideSection from './CareGuideSection.tsx'
 import { ClientDocumentDetail, ClientDocumentList } from './ProgressDocuments.tsx'
 import { useOpenedDocument } from '../../lib/clientDocuments.ts'
@@ -47,6 +47,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
     <section className="stack">
       {progress.stage && <StageCard stage={progress.stage} />}
       {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
+      <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
       <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
       <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />
       <ClientSuppliedItems token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
@@ -78,21 +79,6 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
         onReportingChange={setReporting}
         onUpdated={onUpdated}
       />
-      {progress.upcoming.length > 0 && (
-        <>
-          <h2>接下來兩週進場</h2>
-          <ul className="group">
-            {progress.upcoming.map((item, index) => (
-              <li key={`${item.trade}-${item.startsOn}-${index}`} className="group__item">
-                <div className="row">
-                  <span className="group__title">{item.trade}</span>
-                  <span className="muted">{formatDayRange(item.startsOn, item.endsOn)}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
       <ScheduleChart items={progress.schedule} today={todayInTaipei()} />
       <DocumentList token={token} documents={progress.documents} />
       {progress.finishChanges.length > 0 && (
