@@ -1,0 +1,63 @@
+# 案件可施工日：不施工的星期、國定假日、社區不施工日
+
+- 日期：2026-12-19
+- 狀態：完成
+- 需求：#323
+- PR：<交付後補上>
+
+## 目標
+大樓案常被管委會限制施工日（週日、國定假日、社區大掃除）與施工時間。設計師要能逐案設定，排程與完工日只算可施工日，避免排到被管委會擋的日子。
+
+## 範圍
+- 包含：案件設定不施工的星期（預設週日）、「國定假日不施工」（預設開，含補假）、其他不施工日、可施工時間文字；2026、2027 年國定假日靜態資料；變更單追加工期、依停工調整完工日、師傅改期未填完成日時保留的工期，都只算可施工日；排程表單顯示「共 N 個可施工日」與涵蓋不施工日的警告（不擋存），師傅改期申請也提示；師傅進場連結工地須知區顯示可施工時間與排程期間接下來不能施工的日子；業主變更單連結的「同意後預計完工日」依同一規則預估。
+- 不包含：各師傅自己的行事曆、自動改既有排程、兩週工班行程與首頁「今天進場」改用案件行事曆（仍沿用 #283 的週日規則）、LINE 進場訊息文字、行事曆檔。
+
+## 設計方向
+- 編輯案件在「工地須知」下方新增「可施工日」fieldset：7 顆星期 chip（`chip-link` + `aria-pressed`，至少 44px，`aria-label`「週日不施工」）、國定假日勾選、日期欄＋「加入」按鈕與可移除的日期 chip、可施工時間單行輸入與說明。
+- 排程表單日期下方：`hint`「共 N 個可施工日」；涵蓋不施工日時 `notice--warning`「這段期間有不能施工的日子：12/25（五）行憲紀念日、12/27（日）。仍可儲存，記得跟師傅講好那幾天不進場。」（週休只顯示日期，假日加名稱，最多列 6 天）。
+- 師傅連結工地須知：粗體「可施工時間：」「這段期間不能施工：」兩行在原本須知文字之前；只有其中一項有值也會顯示這區。
+
+## 文件整理
+- 無（相關計畫 #290、#300、#306 與程式一致）。
+
+## 假設（重大決策）
+- 設定存在 `cases` 表的新欄位（不另開資料表）：備份為整表傾印、案件下載為 `Case` JSON，自動包含。
+- 國定假日用行政院人事行政總處 115、116 年辦公日曆表，含週末的國定假日、補假與 2027/12/31（117 年元旦補假）；2025 年起已無補班，資料不含補班日。2028 年以後只算每週不施工日，需每年補資料。
+- 變更單「工期增加 N 天」改為 N 個可施工日（既有案件預設週日與國定假日不施工，會比日曆天晚）；理由是需求明訂完工日只算可施工日。想維持日曆天可把星期全部取消並關掉國定假日。
+- 師傅改期沒填完成日時，保留原排程的可施工日數；原排程全落在不施工日時退回日曆天差。
+- 「週日也上工」（#290）與案件行事曆分開：勾了仍會在排程警告週日不能施工，因為社區規定通常優先。
+- 七天全設不施工時，推算退回日曆天，避免無限迴圈。
+
+## 技術設計
+- `domain/holidays_tw.go`（靜態資料）、`domain/workdays.go`：`WorkCalendar{offWeekdays, offDates[{date, reason}]}`、`OffReason`、`AddWorkingDays`、`WorkingDaysBetween`、`OffDaysBetween`、`EndAfterWorkingDays`；前端 `lib/workCalendar.ts` 同一套規則（假日資料不重複，由後端隨案件提供）。
+- 資料表：`cases` 加 `off_weekdays TEXT DEFAULT '0'`、`work_on_holidays BOOLEAN DEFAULT false`、`extra_off_dates TEXT DEFAULT ''`、`work_hours TEXT DEFAULT ''`（`schema.sql` 末尾冪等 `ADD COLUMN IF NOT EXISTS`）。
+- API：`CaseInput` 加 `offWeekdays []int`（省略＝`[0]`，0–6 去重排序）、`workOnHolidays`、`extraOffDates []string`（YYYY-MM-DD，最多 60 天）、`workHours`（最多 100 字）；`GET /api/cases/{id}` 多回 `workCalendar`（已展開假日，列表不回）；分享連結：變更單與進度連結 `case.workCalendar`，師傅連結 `crew.workHours`、`crew.workCalendar`。
+- 後端：`extendFinishForChangeOrder` 用 `AddWorkingDays`；`normalizedReschedule` 用 `keptDurationEnd`。
+
+## 步驟
+1. [x] `domain` 假日資料與可施工日計算＋測試
+2. [x] `cases` 欄位、`CaseInput` 驗證、案件詳情 `workCalendar`；變更單展延、師傅改期
+3. [x] 分享連結欄位；前端型別、`inputs.ts`、`lib/workCalendar.ts`
+4. [x] 編輯案件「可施工日」、排程表單警告、停工調整、變更單預估、師傅連結工地須知與改期預估
+
+## 驗證方式
+- 測試：`domain/workdays_test.go`；`httpapi/work_calendar_test.go`（預設值、驗證、變更單依可施工日展延、師傅連結）；`crew_reschedule_test.go`、`change_order_days_test.go`、`backup_restore_test.go` 更新；`lib/workCalendar.test.ts`、`lib/stopDays.test.ts`、`lib/crewReschedule.test.ts`、`CaseFormPage.test.tsx`、`ScheduleTab.test.tsx`、`SharePage.test.tsx`。
+- 指令：`go test ./internal/...`、golangci-lint、`npx vitest run` 相關檔案、lint、typecheck、build + size。
+
+## 風險
+- 變更單工期換算方式改變，業主可能以為是日曆天；變更單連結的預估日期已依新規則顯示。
+- 國定假日資料到 2027 年底，需每年更新 `holidays_tw.go`。
+
+## 交付說明
+
+### 重大決策（已照建議處理）
+- 見「假設（重大決策）」。
+
+### 需要你執行或核准
+無（新欄位由伺服器啟動時的冪等 `schema.sql` 自動加上）。
+
+### 流程
+1. 編輯案件「可施工日」→ `PUT /api/cases/{id}` 帶四個欄位 → 存入 `cases`。
+2. 案件頁 `GET /api/cases/{id}` 回 `workCalendar` → 排程表單、停工調整（`stopAdjustment`）用它推算與警告。
+3. 業主同意變更單 → `extendFinishForChangeOrder` 以可施工日延完工日並記工期調整紀錄。
+4. 師傅連結顯示可施工時間與不能施工的日子；改期未填完成日時前後端都保留可施工日數。

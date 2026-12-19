@@ -198,7 +198,7 @@ function CaseDetailPage() {
         )}
         {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
         <CaseFinishChanges caseId={caseData.id} finishOn={caseData.finishOn} />
-        <CaseStopDays caseId={caseData.id} finishOn={caseData.finishOn} />
+        <CaseStopDays caseId={caseData.id} finishOn={caseData.finishOn} calendar={caseData.workCalendar} />
         {caseData.budgetQuote && (
           <QuoteBudget
             budget={caseData.budget}

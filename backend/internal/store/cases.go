@@ -12,33 +12,38 @@ import (
 )
 
 type CaseInput struct {
-	Name           string  `json:"name"`
-	ClientName     string  `json:"clientName"`
-	ClientPhone    string  `json:"clientPhone"`
-	Address        string  `json:"address"`
-	AreaPing       float64 `json:"areaPing"`
-	NeedsPermit    bool    `json:"needsPermit"`
-	PermitStage    string  `json:"permitStage"`
-	Notes          string  `json:"notes"`
-	WarrantyStart  string  `json:"warrantyStart"`
-	WarrantyMonths int     `json:"warrantyMonths"`
-	StartOn        string  `json:"startOn"`
-	FinishOn       string  `json:"finishOn"`
-	SiteRules      string  `json:"siteRules"`
-	Budget         int64   `json:"budget"`
+	Name           string   `json:"name"`
+	ClientName     string   `json:"clientName"`
+	ClientPhone    string   `json:"clientPhone"`
+	Address        string   `json:"address"`
+	AreaPing       float64  `json:"areaPing"`
+	NeedsPermit    bool     `json:"needsPermit"`
+	PermitStage    string   `json:"permitStage"`
+	Notes          string   `json:"notes"`
+	WarrantyStart  string   `json:"warrantyStart"`
+	WarrantyMonths int      `json:"warrantyMonths"`
+	StartOn        string   `json:"startOn"`
+	FinishOn       string   `json:"finishOn"`
+	SiteRules      string   `json:"siteRules"`
+	OffWeekdays    []int    `json:"offWeekdays"`
+	WorkOnHolidays bool     `json:"workOnHolidays"`
+	ExtraOffDates  []string `json:"extraOffDates"`
+	WorkHours      string   `json:"workHours"`
+	Budget         int64    `json:"budget"`
 }
 
 type Case struct {
 	ID int64 `json:"id"`
 	CaseInput
-	CreatedAt        time.Time        `json:"createdAt"`
-	UpdatedAt        time.Time        `json:"updatedAt"`
-	ArchivedAt       *time.Time       `json:"archivedAt"`
-	AcceptedAt       *time.Time       `json:"acceptedAt"`
-	AcceptedBy       string           `json:"acceptedBy"`
-	AcceptanceSigned bool             `json:"acceptanceSigned"`
-	Warranty         *domain.Warranty `json:"warranty"`
-	InvoiceInfo      *InvoiceInfo     `json:"invoiceInfo"`
+	CreatedAt        time.Time            `json:"createdAt"`
+	UpdatedAt        time.Time            `json:"updatedAt"`
+	ArchivedAt       *time.Time           `json:"archivedAt"`
+	AcceptedAt       *time.Time           `json:"acceptedAt"`
+	AcceptedBy       string               `json:"acceptedBy"`
+	AcceptanceSigned bool                 `json:"acceptanceSigned"`
+	Warranty         *domain.Warranty     `json:"warranty"`
+	InvoiceInfo      *InvoiceInfo         `json:"invoiceInfo"`
+	WorkCalendar     *domain.WorkCalendar `json:"workCalendar,omitempty"`
 }
 
 type CaseSummary struct {
@@ -135,6 +140,10 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	if utf8.RuneCountInString(input.SiteRules) > maxSiteRulesRunes {
 		return input, fmt.Errorf("%w: site rules must be at most 1000 characters", ErrInvalid)
 	}
+	input, err := input.normalizedWorkCalendar()
+	if err != nil {
+		return input, err
+	}
 	if !input.NeedsPermit {
 		input.PermitStage = PermitNotSubmitted
 	}
@@ -164,7 +173,7 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, ` + invoiceInfoColumns
+var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, ` + invoiceInfoColumns + `, ` + workCalendarColumns
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
@@ -172,14 +181,17 @@ func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var createdAt, updatedAt string
 	var archivedAt, acceptedAt sql.NullString
 	var invoice invoiceInfoScan
+	var calendar workCalendarScan
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
 		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.Budget, &c.AcceptanceSigned}
 	targets = append(targets, invoice.targets()...)
+	targets = append(targets, calendar.targets(&c)...)
 	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
 		return Case{}, err
 	}
 	c.InvoiceInfo = invoice.result()
+	calendar.apply(&c)
 	c.NeedsPermit = needsPermit == 1
 	c.CreatedAt = mustParseTime(createdAt)
 	c.UpdatedAt = mustParseTime(updatedAt)
@@ -203,10 +215,12 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 func insertCase(ctx context.Context, q scopeQueryer, input CaseInput, now string) (int64, error) {
 	var id int64
 	err := q.QueryRowContext(ctx,
-		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, site_rules, budget,
+		 off_weekdays, work_on_holidays, extra_off_dates, work_hours, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget, now, now).Scan(&id)
+		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget,
+		encodeOffWeekdays(input.OffWeekdays), input.WorkOnHolidays, encodeDates(input.ExtraOffDates), input.WorkHours, now, now).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert case: %w", err)
 	}
@@ -224,10 +238,12 @@ func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finis
 		}
 		_, err := tx.ExecContext(ctx,
 			`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
-			 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, site_rules = ?, budget = ?, updated_at = ?
+			 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, site_rules = ?, budget = ?,
+			 off_weekdays = ?, work_on_holidays = ?, extra_off_dates = ?, work_hours = ?, updated_at = ?
 			 WHERE id = ?`,
 			input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-			input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget, s.timestamp(), id)
+			input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget,
+			encodeOffWeekdays(input.OffWeekdays), input.WorkOnHolidays, encodeDates(input.ExtraOffDates), input.WorkHours, s.timestamp(), id)
 		if err != nil {
 			return fmt.Errorf("update case: %w", err)
 		}
@@ -249,6 +265,8 @@ func (s *Store) GetCase(ctx context.Context, id int64) (Case, error) {
 		return Case{}, notFoundIfNoRows(err)
 	}
 	c.Warranty = warrantyOf(c, s.Now())
+	calendar := c.Calendar()
+	c.WorkCalendar = &calendar
 	return c, nil
 }
 
@@ -286,6 +304,8 @@ func (s *Store) GetCaseWithSummary(ctx context.Context, id int64) (CaseWithSumma
 	if len(cases) == 0 {
 		return CaseWithSummary{}, ErrNotFound
 	}
+	calendar := cases[0].Calendar()
+	cases[0].WorkCalendar = &calendar
 	return cases[0], nil
 }
 

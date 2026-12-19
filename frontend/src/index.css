@@ -4265,6 +4265,11 @@ button.before-after-pick__slot {
   padding: 0 16px 12px;
 }
 
+.weekday-chips .chip-link {
+  min-width: 44px;
+  justify-content: center;
+}
+
 .handover-item__check {
   cursor: pointer;
 }

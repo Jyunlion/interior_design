@@ -1,0 +1,96 @@
+import { useState } from 'react'
+import type { CaseInput } from '../../api/types.ts'
+import { formatDay } from '../../lib/schedule.ts'
+import { weekdayLabels } from '../../lib/workCalendar.ts'
+
+type CalendarFields = Pick<CaseInput, 'offWeekdays' | 'workOnHolidays' | 'extraOffDates' | 'workHours'>
+
+type Props = {
+  value: CalendarFields
+  onChange: (patch: Partial<CalendarFields>) => void
+}
+
+function WorkCalendarFields({ value, onChange }: Props) {
+  const [extraDate, setExtraDate] = useState('')
+
+  function toggleWeekday(day: number) {
+    const next = value.offWeekdays.includes(day) ? value.offWeekdays.filter((d) => d !== day) : [...value.offWeekdays, day].sort((a, b) => a - b)
+    onChange({ offWeekdays: next })
+  }
+
+  function addExtraDate() {
+    if (!extraDate || value.extraOffDates.includes(extraDate)) {
+      setExtraDate('')
+      return
+    }
+    onChange({ extraOffDates: [...value.extraOffDates, extraDate].sort() })
+    setExtraDate('')
+  }
+
+  return (
+    <fieldset className="stack fieldset">
+      <legend>可施工日</legend>
+      <div className="field">
+        <span id="off-weekdays-label">哪幾天不能施工</span>
+        <div className="chip-row weekday-chips" role="group" aria-labelledby="off-weekdays-label">
+          {weekdayLabels.map((label, day) => {
+            const off = value.offWeekdays.includes(day)
+            return (
+              <button
+                key={label}
+                type="button"
+                className={`chip-link${off ? ' chip-link--active' : ''}`}
+                aria-pressed={off}
+                aria-label={`週${label}不施工`}
+                onClick={() => toggleWeekday(day)}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <label className="checkbox">
+        <input type="checkbox" checked={!value.workOnHolidays} onChange={(e) => onChange({ workOnHolidays: !e.target.checked })} />
+        國定假日不施工（含補假，依人事行政總處行事曆）
+      </label>
+      <div className="field">
+        <label htmlFor="extra-off-date">其他不施工日（選填，例：社區大掃除）</label>
+        <div className="row">
+          <input id="extra-off-date" className="input" type="date" value={extraDate} onChange={(e) => setExtraDate(e.target.value)} />
+          <button type="button" className="button button--secondary button--small" disabled={!extraDate} onClick={addExtraDate}>
+            加入
+          </button>
+        </div>
+        {value.extraOffDates.length > 0 && (
+          <div className="chip-row" role="group" aria-label="已加入的不施工日">
+            {value.extraOffDates.map((date) => (
+              <button
+                key={date}
+                type="button"
+                className="chip-link"
+                aria-label={`移除 ${formatDay(date)}`}
+                onClick={() => onChange({ extraOffDates: value.extraOffDates.filter((d) => d !== date) })}
+              >
+                {formatDay(date)} ✕
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <label className="field">
+        <span>可施工時間（選填）</span>
+        <input
+          className="input"
+          maxLength={100}
+          value={value.workHours}
+          placeholder="例：平日 08:30–17:30，12:00–13:30 禁止敲打"
+          onChange={(e) => onChange({ workHours: e.target.value })}
+        />
+        <span className="hint">會顯示在師傅進場連結的工地須知。排程、變更單追加工期和依停工調整完工日都只算可施工日。</span>
+      </label>
+    </fieldset>
+  )
+}
+
+export default WorkCalendarFields

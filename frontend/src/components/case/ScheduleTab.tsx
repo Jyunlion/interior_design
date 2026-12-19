@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewWorkItem } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewWorkItem, WorkCalendar } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -25,6 +25,7 @@ import { crewPayExpense } from '../../lib/expensePrefill.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
+import { rangeOffDaysText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
 import AgreedPayConfirm from '../AgreedPayConfirm.tsx'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
@@ -129,6 +130,7 @@ function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
       <ErrorText message={error} />
       <AssignmentForm
         caseId={caseData.id}
+        calendar={caseData.workCalendar}
         crews={crews}
         contacts={contacts}
         submitLabel="加入排程"
@@ -175,6 +177,7 @@ function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
               past={assignment.endsOn < today}
               run={run}
               findOpen={findOpen}
+              calendar={caseData.workCalendar}
             />
           ))}
         </ul>
@@ -241,6 +244,7 @@ function useLastPay(caseId: number | undefined, crewName: string, trade: string,
 
 type FormProps = {
   caseId?: number
+  calendar?: WorkCalendar
   crews: Crew[]
   contacts: CrewContact[]
   editingId?: number
@@ -250,7 +254,7 @@ type FormProps = {
   onCancel?: () => void
 }
 
-function AssignmentForm({ caseId, crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
+function AssignmentForm({ caseId, calendar, crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
@@ -260,6 +264,8 @@ function AssignmentForm({ caseId, crews, contacts, editingId, initial, submitLab
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<CrewAssignmentInput>) => setInput((current) => ({ ...current, ...patch }))
   const conflicts = useBookingConflicts(input, editingId)
+  const offWarning = rangeOffDaysText(calendar, input.startsOn, input.endsOn)
+  const workDays = workingDaysHint(calendar, input.startsOn, input.endsOn)
   const trade = input.trade
   const prefillPay = useCallback((found: CrewLastPay | null) => setPayField((field) => applyLastPay(field, lastPayHint(found, trade, byDayRef.current))), [trade])
   const last = useLastPay(editingId === undefined ? caseId : undefined, input.crewName, trade, prefillPay)
@@ -361,6 +367,12 @@ function AssignmentForm({ caseId, crews, contacts, editingId, initial, submitLab
           <input className="input" type="date" min={input.startsOn} value={input.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />
         </label>
       </div>
+      {workDays && <p className="hint">{workDays}</p>}
+      {offWarning && (
+        <p className="notice notice--warning" role="status">
+          {offWarning}。仍可儲存，記得跟師傅講好那幾天不進場。
+        </p>
+      )}
       <label className="checkbox">
         <input type="checkbox" checked={input.sundayWork} onChange={(e) => set({ sundayWork: e.target.checked })} />
         週日也上工
@@ -506,6 +518,7 @@ type RowProps = {
   past: boolean
   run: RunAction
   findOpen: FindOpen
+  calendar?: WorkCalendar
 }
 
 function expenseLink(assignment: CrewAssignment): string {
@@ -544,7 +557,7 @@ function statusClass(assignment: CrewAssignment, past: boolean): string {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
-function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: RowProps) {
+function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calendar }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewWorkItem[]>([])
@@ -557,6 +570,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
     return (
       <li className="group__item">
         <AssignmentForm
+          calendar={calendar}
           crews={crews}
           contacts={contacts}
           editingId={assignment.id}
@@ -596,7 +610,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen }: Row
       {assignment.agreedPay === null && !assignment.dayRate && (
         <CrewPayQuickEdit crew={assignment} who={crewWho(assignment)} onSaved={() => run(() => Promise.resolve())} />
       )}
-      {assignment.reschedule && <RescheduleRequest assignment={assignment} run={run} onResolved={setReply} />}
+      {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={setReply} />}
       {status && <p className={statusClass(assignment, past)}>{status}</p>}
       <UnfinishedWork
         items={assignment.unfinished}
@@ -683,11 +697,12 @@ function InsuranceWarningLine({ assignment }: { assignment: CaseCrewAssignment }
 
 type RescheduleProps = {
   assignment: CrewAssignment
+  calendar?: WorkCalendar
   run: RowProps['run']
   onResolved: (reply: RescheduleReply) => void
 }
 
-function RescheduleRequest({ assignment, run, onResolved }: RescheduleProps) {
+function RescheduleRequest({ assignment, calendar, run, onResolved }: RescheduleProps) {
   const [busy, setBusy] = useState(false)
   const request = assignment.reschedule
   const conflicts = useBookingConflicts(
@@ -717,6 +732,7 @@ function RescheduleRequest({ assignment, run, onResolved }: RescheduleProps) {
         想改到 <strong>{formatDayRange(request.startsOn, request.endsOn)}</strong>
       </p>
       <p className="pre-wrap">原因：{request.reason}</p>
+      {rangeOffDaysText(calendar, request.startsOn, request.endsOn) && <p>{rangeOffDaysText(calendar, request.startsOn, request.endsOn)}</p>}
       {conflicts.length > 0 && (
         <p className="notice notice--danger" role="alert">
           {rescheduleConflictNotice(assignment.crewName, conflicts)}

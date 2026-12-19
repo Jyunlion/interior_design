@@ -11,7 +11,7 @@ function jsonResponse(body: unknown) {
 function makeCase(id: number, name: string, clientRemindsDue: number): Case {
   return {
     id, name, clientName: '王大明', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', warrantyStart: '',
-    warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', warranty: null, notes: '', createdAt: '2026-12-01T00:00:00Z',
+    warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', offWeekdays: [0], workOnHolidays: false, extraOffDates: [], workHours: '', warranty: null, notes: '', createdAt: '2026-12-01T00:00:00Z',
     updatedAt: '2026-12-01T00:00:00Z', archivedAt: null, acceptedAt: null, acceptedBy: '', acceptanceSigned: false,
     summary: {
       confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false,

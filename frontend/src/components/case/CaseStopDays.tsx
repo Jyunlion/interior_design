@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../api/client.ts'
-import type { CrewAssignment, StopDays } from '../../api/types.ts'
+import type { CrewAssignment, StopDays, WorkCalendar } from '../../api/types.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { laborReportsOn, laborReportsText, stopAdjustment, stopReasonLabel, stopSplitText, stopSummary } from '../../lib/stopDays.ts'
 
 const noStops: StopDays = { days: [], lastChangeOn: '' }
 
-function CaseStopDays({ caseId, finishOn }: { caseId: number; finishOn: string }) {
+function CaseStopDays({ caseId, finishOn, calendar }: { caseId: number; finishOn: string; calendar?: WorkCalendar }) {
   const [stops, setStops] = useState<StopDays>(noStops)
   const [schedule, setSchedule] = useState<CrewAssignment[]>([])
 
@@ -26,7 +26,7 @@ function CaseStopDays({ caseId, finishOn }: { caseId: number; finishOn: string }
     return null
   }
   const split = stopSplitText(stops)
-  const adjustment = stopAdjustment(stops, finishOn)
+  const adjustment = stopAdjustment(stops, finishOn, calendar)
   return (
     <div className="stack">
       <details className="stack">

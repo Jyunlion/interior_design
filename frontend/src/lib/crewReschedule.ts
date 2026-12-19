@@ -1,13 +1,14 @@
 import type { CrewNeighbor, ShareCrew } from '../api/types.ts'
 import { daysBetween } from './todos.ts'
 import { addDays } from './schedule.ts'
+import { endAfterWorkingDays, workingDaysBetween } from './workCalendar.ts'
 
 export const rescheduleReasons = ['前一個工地延誤', '天候（下雨）', '身體不適', '材料未到', '其他'] as const
 
 const otherReason = '其他'
 const separator = '：'
 
-type Dates = Pick<ShareCrew, 'startsOn' | 'endsOn'>
+type Dates = Pick<ShareCrew, 'startsOn' | 'endsOn' | 'workCalendar'>
 
 export function initialRescheduleStart(crew: Dates, today: string): string {
   return crew.startsOn < today ? today : crew.startsOn
@@ -16,6 +17,10 @@ export function initialRescheduleStart(crew: Dates, today: string): string {
 export function proposedEnd(crew: Dates, startsOn: string, endsOn: string): string {
   if (endsOn) {
     return endsOn
+  }
+  const workDays = crew.workCalendar ? workingDaysBetween(crew.workCalendar, crew.startsOn, crew.endsOn) : 0
+  if (workDays > 0) {
+    return endAfterWorkingDays(crew.workCalendar, startsOn, workDays)
   }
   return addDays(startsOn, Math.max(0, daysBetween(crew.startsOn, crew.endsOn)))
 }
@@ -37,7 +42,7 @@ function overlaps(a: Dates, b: Dates): boolean {
   return a.startsOn <= b.endsOn && b.startsOn <= a.endsOn
 }
 
-export function newOverlaps(crew: Pick<ShareCrew, 'startsOn' | 'endsOn' | 'neighbors'>, startsOn: string, endsOn: string): CrewNeighbor[] {
+export function newOverlaps(crew: Pick<ShareCrew, 'startsOn' | 'endsOn' | 'neighbors' | 'workCalendar'>, startsOn: string, endsOn: string): CrewNeighbor[] {
   if (!startsOn) {
     return []
   }
@@ -47,7 +52,7 @@ export function newOverlaps(crew: Pick<ShareCrew, 'startsOn' | 'endsOn' | 'neigh
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
 }
 
-export function overlapWarning(crew: Pick<ShareCrew, 'startsOn' | 'endsOn' | 'neighbors'>, startsOn: string, endsOn: string): string {
+export function overlapWarning(crew: Pick<ShareCrew, 'startsOn' | 'endsOn' | 'neighbors' | 'workCalendar'>, startsOn: string, endsOn: string): string {
   const clashes = newOverlaps(crew, startsOn, endsOn)
   if (clashes.length === 0) {
     return ''

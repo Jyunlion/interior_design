@@ -5,7 +5,7 @@ import { todayTasks } from './todayTasks.ts'
 function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case {
   return {
     id, name, clientName: '', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', warrantyStart: '',
-    warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', warranty: null, notes: '', createdAt: '', updatedAt: '', archivedAt: null,
+    warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', offWeekdays: [0], workOnHolidays: false, extraOffDates: [], workHours: '', warranty: null, notes: '', createdAt: '', updatedAt: '', archivedAt: null,
     acceptedAt: null, acceptedBy: '', acceptanceSigned: false,
     summary: {
       confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false,

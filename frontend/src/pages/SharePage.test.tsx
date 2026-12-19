@@ -719,6 +719,20 @@ describe('SharePage', () => {
     expect(within(summary).getByText('週日也上工')).toBeInTheDocument()
   })
 
+  it('shows allowed hours and the coming non-working days in the site rules', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-22T02:00:00Z'))
+    const workCalendar = { offWeekdays: [0], offDates: [{ date: '2026-12-25', reason: '行憲紀念日' }] }
+    const crew = { trade: '泥作', crewName: '阿明', startsOn: '2026-12-21', endsOn: '2026-12-29', note: '', siteRules: '', workHours: '平日 08:30–17:30', workCalendar, confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: false, items: [] } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }))))
+    renderShare()
+
+    const rules = await screen.findByRole('region', { name: '工地須知' })
+    expect(rules).toHaveTextContent('可施工時間：平日 08:30–17:30')
+    expect(rules).toHaveTextContent('這段期間不能施工：12/25（五）行憲紀念日、12/27（日）')
+    vi.useRealTimers()
+  })
+
   it('lets the crew ask for new dates instead of confirming', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T02:00:00Z'))
@@ -973,6 +987,13 @@ describe('SharePage', () => {
     expect(screen.getByText('之前已同意的追加減')).toBeInTheDocument()
     expect(screen.getByText('工期增加 5 天，同意後預計完工日延到 2027/2/4')).toBeInTheDocument()
     expect(screen.getByText('請於 12/8（二）前回覆，以免影響工期')).toBeInTheDocument()
+    cleanup()
+
+    const lunarNewYear = ['2027-02-04', '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-02-10'].map((date) => ({ date, reason: '春節' }))
+    const withCalendar: ShareView = { ...view, case: { ...view.case, workCalendar: { offWeekdays: [0], offDates: lunarNewYear } } }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(withCalendar))))
+    renderShare()
+    expect(await screen.findByText('工期增加 5 天，同意後預計完工日延到 2027/2/12')).toBeInTheDocument()
   })
 
   it('reads a reducing change order as a reduction, not a negative amount', async () => {

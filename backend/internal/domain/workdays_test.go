@@ -1,0 +1,115 @@
+package domain
+
+import (
+	"slices"
+	"testing"
+	"time"
+)
+
+func TestTaiwanHolidaysAreSortedUniqueDates(t *testing.T) {
+	holidays := TaiwanHolidays()
+	for i, holiday := range holidays {
+		if _, err := time.Parse(time.DateOnly, holiday.Date); err != nil {
+			t.Fatalf("holiday %d date %q: %v", i, holiday.Date, err)
+		}
+		if holiday.Name == "" {
+			t.Fatalf("holiday %s has no name", holiday.Date)
+		}
+		if i > 0 && holidays[i-1].Date >= holiday.Date {
+			t.Fatalf("holidays not sorted or duplicated at %s", holiday.Date)
+		}
+	}
+	for _, year := range []string{"2026", "2027"} {
+		if !slices.ContainsFunc(holidays, func(h Holiday) bool { return h.Date == year+"-01-01" }) {
+			t.Fatalf("missing new year %s", year)
+		}
+	}
+}
+
+func TestTaiwanHolidaysIncludeMakeUpDaysOff(t *testing.T) {
+	want := map[string]string{
+		"2026-02-20": "小年夜補假",
+		"2026-04-06": "清明節補假",
+		"2026-10-26": "光復節補假",
+		"2027-02-09": "春節補假",
+		"2027-04-30": "勞動節補假",
+		"2027-12-31": "元旦補假",
+	}
+	calendar := NewWorkCalendar(nil, false, nil)
+	for date, name := range want {
+		if got := calendar.OffReason(date); got != name {
+			t.Errorf("OffReason(%s) = %q, want %q", date, got, name)
+		}
+	}
+}
+
+func TestWorkCalendarOffReason(t *testing.T) {
+	calendar := NewWorkCalendar([]int{0}, false, []string{"2026-12-23", "2026-12-25"})
+	cases := map[string]string{
+		"2026-12-20": "週日",
+		"2026-12-21": "",
+		"2026-12-23": ExtraOffDayReason,
+		"2026-12-25": "行憲紀念日",
+		"2026-12-26": "",
+		"bad":        "",
+	}
+	for date, want := range cases {
+		if got := calendar.OffReason(date); got != want {
+			t.Errorf("OffReason(%s) = %q, want %q", date, got, want)
+		}
+	}
+	if got := NewWorkCalendar([]int{0}, true, nil).OffReason("2026-12-25"); got != "" {
+		t.Errorf("work on holidays still off: %q", got)
+	}
+}
+
+func TestAddWorkingDaysSkipsOffDays(t *testing.T) {
+	calendar := NewWorkCalendar([]int{0}, false, nil)
+	cases := []struct {
+		from string
+		days int
+		want string
+	}{
+		{"2026-12-21", 0, "2026-12-21"},
+		{"2026-12-21", 3, "2026-12-24"},
+		{"2026-12-21", 4, "2026-12-26"},
+		{"2026-12-24", 3, "2026-12-29"},
+		{"2027-02-03", 1, "2027-02-11"},
+	}
+	for _, tc := range cases {
+		got, err := calendar.AddWorkingDays(tc.from, tc.days)
+		if err != nil || got != tc.want {
+			t.Errorf("AddWorkingDays(%s, %d) = %s, %v; want %s", tc.from, tc.days, got, err, tc.want)
+		}
+	}
+	if got, _ := NewWorkCalendar([]int{0, 1, 2, 3, 4, 5, 6}, true, nil).AddWorkingDays("2026-12-21", 2); got != "2026-12-23" {
+		t.Errorf("all-off calendar falls back to calendar days, got %s", got)
+	}
+	if _, err := calendar.AddWorkingDays("nope", 1); err == nil {
+		t.Error("want parse error")
+	}
+}
+
+func TestWorkingDaysBetweenAndEnd(t *testing.T) {
+	calendar := NewWorkCalendar([]int{0, 6}, false, []string{"2026-12-23"})
+	if got := calendar.WorkingDaysBetween("2026-12-21", "2026-12-27"); got != 3 {
+		t.Errorf("WorkingDaysBetween = %d, want 3", got)
+	}
+	off := calendar.OffDaysBetween("2026-12-22", "2026-12-26")
+	want := []OffDay{{"2026-12-23", ExtraOffDayReason}, {"2026-12-25", "行憲紀念日"}, {"2026-12-26", "週六"}}
+	if !slices.Equal(off, want) {
+		t.Errorf("OffDaysBetween = %v, want %v", off, want)
+	}
+	end, err := calendar.EndAfterWorkingDays("2026-12-24", 3)
+	if err != nil || end != "2026-12-29" {
+		t.Errorf("EndAfterWorkingDays from workday = %s, %v", end, err)
+	}
+	end, _ = calendar.EndAfterWorkingDays("2026-12-26", 2)
+	if end != "2026-12-29" {
+		t.Errorf("EndAfterWorkingDays from off day = %s", end)
+	}
+	end, _ = calendar.EndAfterWorkingDays("2026-12-26", 1)
+	if end != "2026-12-26" {
+		t.Errorf("single day keeps start, got %s", end)
+	}
+}

@@ -1,9 +1,10 @@
 import { useContext } from 'react'
 import { api, crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew } from '../../api/types.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import { SignerNameContext } from '../../lib/signerName.ts'
+import { offDaysBetween, offDaysText } from '../../lib/workCalendar.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import CrewDone from './CrewDone.tsx'
@@ -86,6 +87,39 @@ function CrewNextStep({ token, crew, onUpdated }: UpdateProps & { crew: ShareCre
   )
 }
 
+function upcomingOffDays(crew: ShareCrew, today: string): string {
+  if (crew.doneAt || !crew.workCalendar) {
+    return ''
+  }
+  const from = crew.startsOn > today ? crew.startsOn : today
+  return offDaysText(offDaysBetween(crew.workCalendar, from, crew.endsOn))
+}
+
+function SiteRules({ crew }: { crew: ShareCrew }) {
+  const offDays = upcomingOffDays(crew, todayInTaipei())
+  if (!crew.siteRules && !crew.workHours && !offDays) {
+    return null
+  }
+  return (
+    <section className="notice notice--warning site-rules" aria-label="工地須知">
+      <h2>工地須知</h2>
+      {crew.workHours && (
+        <p>
+          <strong>可施工時間：</strong>
+          {crew.workHours}
+        </p>
+      )}
+      {offDays && (
+        <p>
+          <strong>這段期間不能施工：</strong>
+          {offDays}
+        </p>
+      )}
+      {crew.siteRules && <p className="pre-wrap">{crew.siteRules}</p>}
+    </section>
+  )
+}
+
 function CrewView(props: UpdateProps & { crew: ShareCrew; address: string }) {
   return (
     <CrewSignerProvider token={props.token} crew={props.crew}>
@@ -108,12 +142,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
       <ReturnedClaimsNotice claims={crew.claims ?? []} />
       {punchWaiting && punchList}
       <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} />
-      {crew.siteRules && (
-        <section className="notice notice--warning site-rules" aria-label="工地須知">
-          <h2>工地須知</h2>
-          <p className="pre-wrap">{crew.siteRules}</p>
-        </section>
-      )}
+      <SiteRules crew={crew} />
       {crew.note && (
         <section className="notice crew-note" aria-label="注意事項">
           <h2>設計師交代</h2>
