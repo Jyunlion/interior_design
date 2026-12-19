@@ -120,9 +120,9 @@ func TestDesignerCorrectsAndDeletesLaborDays(t *testing.T) {
 	}
 	tc.do(http.MethodDelete, path("2026-11-02"), nil, http.StatusNotFound, nil)
 
-	tc.anonymous().do(http.MethodPost, "/api/share/"+token+"/labor-days", map[string]any{"name": "阿土", "workOn": "2026-12-01", "workers": 4}, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+token+"/labor-days", map[string]any{"name": "阿土", "workOn": "2026-12-01", "workers": 4}, http.StatusConflict, nil)
 	entry := tc.caseScheduleEntry(caseID, id)
-	if entry.LaborDays[0].Workers != 4 || entry.LaborDays[0].CorrectedAt != nil {
-		t.Fatalf("crew re-report replaces correction: %+v", entry.LaborDays)
+	if entry.LaborDays[0].Workers != 2 || entry.LaborDays[0].CorrectedAt == nil {
+		t.Fatalf("crew re-report keeps the correction: %+v", entry.LaborDays)
 	}
 }
