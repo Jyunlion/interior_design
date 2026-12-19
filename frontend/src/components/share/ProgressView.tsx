@@ -81,7 +81,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
       />
       <ScheduleChart items={progress.schedule} today={todayInTaipei()} />
       <DocumentList token={token} documents={progress.documents} />
-      <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} />
+      <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={todayInTaipei()} />
       <PaymentOverview money={progress.money} listedTokens={todoTokens} />
       <ClientDocumentList quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
       {progress.selections.length > 0 && (

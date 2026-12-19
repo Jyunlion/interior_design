@@ -32,3 +32,34 @@ describe('FinishChangeSummary', () => {
     expect(container).toBeEmptyDOMElement()
   })
 })
+
+describe('FinishChangeSummary schedule note', () => {
+  const late = [
+    { trade: '水電', startsOn: '2027-02-01', endsOn: '2027-02-20' },
+    { trade: '油漆', startsOn: '2027-03-01', endsOn: '2027-03-10' },
+  ]
+
+  it('shows a calm note under the finish date when the schedule runs past it', () => {
+    render(<FinishChangeSummary changes={changes} finishOn="2027-02-26" schedule={late} today="2027-02-10" />)
+
+    expect(screen.getByText('目前排程到 3/10，設計師會再確認完工日')).toBeVisible()
+  })
+
+  it('shows the note even without adjustments', () => {
+    render(<FinishChangeSummary changes={[]} finishOn="2027-02-26" schedule={late} today="2027-02-10" />)
+
+    expect(screen.getByText('預計完工 2027/2/26')).toBeInTheDocument()
+    expect(screen.getByText('目前排程到 3/10，設計師會再確認完工日')).toBeInTheDocument()
+  })
+
+  it('hides the note when the schedule fits or the late crew already ended', () => {
+    const { container, rerender } = render(<FinishChangeSummary changes={[]} finishOn="2027-03-10" schedule={late} today="2027-02-10" />)
+    expect(container).toBeEmptyDOMElement()
+
+    rerender(<FinishChangeSummary changes={[]} finishOn="2027-02-26" schedule={late} today="2027-03-11" />)
+    expect(container).toBeEmptyDOMElement()
+
+    rerender(<FinishChangeSummary changes={[]} schedule={late} today="2027-02-10" />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})
