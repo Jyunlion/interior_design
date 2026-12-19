@@ -195,7 +195,7 @@ function CaseDetailPage() {
         )}
         {caseData.handoverSignedAt && <p className="case-head__stage">{handoverSignedLine(caseData.handoverSignedAt)}</p>}
         {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
-        <CaseFinishChanges caseId={caseData.id} finishOn={caseData.finishOn} />
+        <CaseFinishChanges caseData={caseData} />
         <CaseStopDays caseId={caseData.id} finishOn={caseData.finishOn} calendar={caseData.workCalendar} />
         <CaseBudget caseData={caseData} onShowChanges={() => showTab(caseTabParam('changes'))} />
         {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}

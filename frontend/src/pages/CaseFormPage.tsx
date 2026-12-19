@@ -201,7 +201,7 @@ function CaseFormPage() {
       if (invoiceInfoChanged) {
         await api.setCaseInvoiceInfo(saved.id, normalizeInvoiceInfo(invoiceInfo))
       }
-      navigate(`/cases/${saved.id}`, { replace: true })
+      navigate(`/cases/${saved.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
