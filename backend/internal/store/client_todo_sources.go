@@ -89,36 +89,50 @@ func (s *Store) batchChangeOrders(ctx context.Context, ids []int64, sources map[
 
 func (s *Store) batchMilestones(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {
 	now := s.Now()
-	reports, err := pendingTransferReports(ctx, s.db, `m.case_id = ANY(?)`, ids)
-	if err != nil {
-		return err
-	}
-	dismissed, err := s.recentDismissedReports(ctx, `m.case_id = ANY(?)`, ids)
-	if err != nil {
-		return err
-	}
-	return eachRow(ctx, s.db, "payments",
-		`SELECT `+milestoneColumns+milestoneFrom+` WHERE m.case_id = ANY(?) ORDER BY m.case_id, m.position`, []any{ids},
-		func(row rowScanner) error {
-			milestone, err := scanMilestone(row, now)
-			if err != nil {
-				return err
-			}
-			if pending := reports[milestone.ID]; pending != nil {
-				milestone.TransferReports = pending
-			}
-			milestone.DismissedReport = dismissed[milestone.ID]
-			source := sources[milestone.CaseID]
-			switch milestone.Kind {
-			case MilestoneDesign:
-				source.DesignFees = append(source.DesignFees, milestone)
-			case MilestoneAdvance:
-				source.Advances = append(source.Advances, milestone)
-			default:
-				source.Payments = append(source.Payments, milestone)
-			}
-			return nil
+	var reports map[int64][]TransferReport
+	var dismissed map[int64]*DismissedTransferReport
+	var milestones []PaymentMilestone
+	err := s.concurrently(ctx,
+		func(ctx context.Context) error {
+			var err error
+			reports, err = pendingTransferReports(ctx, s.db, `m.case_id = ANY(?)`, ids)
+			return err
+		},
+		func(ctx context.Context) error {
+			var err error
+			dismissed, err = s.recentDismissedReports(ctx, `m.case_id = ANY(?)`, ids)
+			return err
+		},
+		func(ctx context.Context) error {
+			return eachRow(ctx, s.db, "payments",
+				`SELECT `+milestoneColumns+milestoneFrom+` WHERE m.case_id = ANY(?) ORDER BY m.case_id, m.position`, []any{ids},
+				func(row rowScanner) error {
+					milestone, err := scanMilestone(row, now)
+					if err == nil {
+						milestones = append(milestones, milestone)
+					}
+					return err
+				})
 		})
+	if err != nil {
+		return err
+	}
+	for _, milestone := range milestones {
+		if pending := reports[milestone.ID]; pending != nil {
+			milestone.TransferReports = pending
+		}
+		milestone.DismissedReport = dismissed[milestone.ID]
+		source := sources[milestone.CaseID]
+		switch milestone.Kind {
+		case MilestoneDesign:
+			source.DesignFees = append(source.DesignFees, milestone)
+		case MilestoneAdvance:
+			source.Advances = append(source.Advances, milestone)
+		default:
+			source.Payments = append(source.Payments, milestone)
+		}
+	}
+	return nil
 }
 
 func (s *Store) batchSelections(ctx context.Context, ids []int64, sources map[int64]*ClientTodoSources) error {

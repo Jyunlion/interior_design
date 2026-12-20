@@ -585,6 +585,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.ExpenseTotal = 0
+	summary.RefundedTotal = 0
 	summary.OverdueTodos = 0
 	summary.OpenRepairs = 0
 	summary.QuoteOpened = false

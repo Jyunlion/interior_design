@@ -54,7 +54,7 @@ func (s *Store) PendingSettlements(ctx context.Context, caseIDs []int64) (map[in
 	for i, entry := range latest {
 		ids[i] = entry.caseID
 	}
-	current, err := computeSettlements(ctx, s.db, ids)
+	current, err := s.currentSettlements(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (s *Store) markSettlementChanges(ctx context.Context, scope caseScope, reco
 			caseIDs = append(caseIDs, record.CaseID)
 		}
 	}
-	current, err := computeSettlements(ctx, s.db, caseIDs)
+	current, err := s.currentSettlements(ctx, caseIDs)
 	if err != nil {
 		return err
 	}

@@ -306,16 +306,16 @@ func warrantyFor(c Case, months int, now time.Time) *domain.Warranty {
 	return &warranty
 }
 
-func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary, error) {
+func (s *Store) ListCases(ctx context.Context, archived bool, also ...CaseEnricher) ([]CaseWithSummary, error) {
 	filter := `archived_at IS NULL`
 	if archived {
 		filter = `archived_at IS NOT NULL`
 	}
-	return s.queryCasesWithSummary(ctx, everyCase, filter+` ORDER BY updated_at DESC, id DESC`)
+	return s.queryCasesWithSummary(ctx, everyCase, also, filter+` ORDER BY updated_at DESC, id DESC`)
 }
 
-func (s *Store) GetCaseWithSummary(ctx context.Context, id int64) (CaseWithSummary, error) {
-	cases, err := s.queryCasesWithSummary(ctx, oneCase(id), `id = ?`, id)
+func (s *Store) GetCaseWithSummary(ctx context.Context, id int64, also ...CaseEnricher) (CaseWithSummary, error) {
+	cases, err := s.queryCasesWithSummary(ctx, oneCase(id), also, `id = ?`, id)
 	if err != nil {
 		return CaseWithSummary{}, err
 	}
@@ -373,52 +373,47 @@ var caseSummaryColumns = `
 		AND NOT EXISTS (SELECT 1 FROM client_feedback f WHERE f.case_id = cases.id) THEN 1 ELSE 0 END,
 	CASE WHEN invoice_buyer_type <> '' AND EXISTS (SELECT 1 FROM studio_profile sp WHERE sp.issues_invoices)
 		THEN (SELECT COUNT(*) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
-			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn
+			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn
 
-func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, where string, args ...any) ([]CaseWithSummary, error) {
+type CaseEnricher func(context.Context, []CaseWithSummary) error
+
+func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, also []CaseEnricher, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
 	result, err := s.scanCasesWithSummary(ctx, now, where, args...)
 	if err != nil {
 		return nil, err
 	}
-	if !anyActive(result) {
-		err = s.concurrently(ctx,
-			func(ctx context.Context) error {
-				_, err := s.withBillingReady(ctx, result)
-				return err
-			},
-			func(ctx context.Context) error {
-				return s.withRefunds(ctx, result)
-			})
-		if err != nil {
-			return nil, err
-		}
-		return result, nil
-	}
-	err = s.concurrently(ctx,
-		func(ctx context.Context) error {
-			_, err := s.withRetentionDue(ctx, scope, result, now)
-			return err
-		},
-		func(ctx context.Context) error {
-			_, err := s.withOverduePayments(ctx, scope, result, now)
-			return err
-		},
-		func(ctx context.Context) error {
-			_, err := s.withUnpaidLabor(ctx, scope, result, now)
-			return err
-		},
+	steps := []func(context.Context) error{
 		func(ctx context.Context) error {
 			_, err := s.withBillingReady(ctx, result)
 			return err
 		},
 		func(ctx context.Context) error {
-			return s.withMaterialOrderWarnings(ctx, scope, result)
-		},
-		func(ctx context.Context) error {
 			return s.withRefunds(ctx, result)
-		})
-	if err != nil {
+		},
+	}
+	if anyActive(result) {
+		steps = append(steps,
+			func(ctx context.Context) error {
+				_, err := s.withRetentionDue(ctx, scope, result, now)
+				return err
+			},
+			func(ctx context.Context) error {
+				_, err := s.withOverduePayments(ctx, scope, result, now)
+				return err
+			},
+			func(ctx context.Context) error {
+				_, err := s.withUnpaidLabor(ctx, scope, result, now)
+				return err
+			},
+			func(ctx context.Context) error {
+				return s.withMaterialOrderWarnings(ctx, scope, result)
+			})
+	}
+	for _, enrich := range also {
+		steps = append(steps, func(ctx context.Context) error { return enrich(ctx, result) })
+	}
+	if err := s.concurrently(ctx, steps...); err != nil {
 		return nil, err
 	}
 	return result, nil
@@ -468,7 +463,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, where s
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests,
 			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate,
-			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm)
+			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}

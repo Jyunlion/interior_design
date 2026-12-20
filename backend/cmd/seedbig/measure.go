@@ -226,6 +226,9 @@ func benchPaths(t benchTargets) []string {
 		"/api/crew-name-dismissals",
 		"/api/stop-notices",
 		"/api/payables/due",
+		"/api/overpayments",
+		"/api/material-orders",
+		"/api/task-snoozes",
 		"/api/calendar/" + t.calendarToken + ".ics",
 		"/api/export",
 		casePath,
@@ -369,7 +372,7 @@ func homePaths(now time.Time) []string {
 		"/api/auth/me", "/api/studio", "/api/todos/due", "/api/client-intakes",
 		"/api/appointments?from=" + today + "&to=" + today, "/api/schedule?from=" + today + "&to=" + today,
 		"/api/day-reminders?day=" + tomorrow, "/api/backup-status", "/api/activity", "/api/cases",
-		"/api/payables/due", "/api/stop-notices",
+		"/api/payables/due", "/api/stop-notices", "/api/overpayments", "/api/task-snoozes",
 	}
 }
 
