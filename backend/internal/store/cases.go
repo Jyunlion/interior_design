@@ -111,6 +111,9 @@ type CaseSummary struct {
 	UnpaidLaborScheduleID int64 `json:"unpaidLaborScheduleId,omitempty"`
 
 	QuoteExpiresInDays *int `json:"quoteExpiresInDays,omitempty"`
+
+	RefundedTotal  int64 `json:"refundedTotal,omitempty"`
+	OverpaymentDue int64 `json:"overpaymentDue,omitempty"`
 }
 
 type CaseWithSummary struct {
@@ -379,7 +382,18 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, wher
 		return nil, err
 	}
 	if !anyActive(result) {
-		return s.withBillingReady(ctx, result)
+		err = s.concurrently(ctx,
+			func(ctx context.Context) error {
+				_, err := s.withBillingReady(ctx, result)
+				return err
+			},
+			func(ctx context.Context) error {
+				return s.withRefunds(ctx, result)
+			})
+		if err != nil {
+			return nil, err
+		}
+		return result, nil
 	}
 	err = s.concurrently(ctx,
 		func(ctx context.Context) error {
@@ -400,6 +414,9 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, wher
 		},
 		func(ctx context.Context) error {
 			return s.withMaterialOrderWarnings(ctx, scope, result)
+		},
+		func(ctx context.Context) error {
+			return s.withRefunds(ctx, result)
 		})
 	if err != nil {
 		return nil, err

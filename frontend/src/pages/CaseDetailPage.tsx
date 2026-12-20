@@ -30,6 +30,8 @@ import CaseCrewClaims from '../components/case/CaseCrewClaims.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
+import CaseRefundLine from '../components/case/CaseRefundLine.tsx'
+import { netReceived } from '../lib/settlement.ts'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { caseStage } from '../lib/attention.ts'
 import { type CaseTabKey, caseTabParam, caseTabs, changeViews, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
@@ -204,7 +206,8 @@ function CaseDetailPage() {
         <CaseFinishChanges caseData={caseData} />
         <CaseStopDays caseId={caseData.id} finishOn={caseData.finishOn} calendar={caseData.workCalendar} />
         <CaseBudget caseData={caseData} onShowChanges={() => showTab(caseTabParam('changes'))} />
-        {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}
+        {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={netReceived(summary)} />}
+        <CaseRefundLine caseId={caseData.id} summary={summary} showRefunded={summary.contractTotal > 0 && tab !== 'payments'} />
         {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示收款進度。</p>}
         {changeTotal !== 0 && (
           <p className={summary.changeOrderWarning ? 'text-warning' : 'muted'}>

@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, ClientRefund, ClientRefundMethod, SettlementOverview } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
-import { refundHowText, refundMessage, refundMethodLabel, refundMethods } from '../lib/settlement.ts'
+import { clientRefundsAnchor, refundHowText, refundMessage, refundMethodLabel, refundMethods } from '../lib/settlement.ts'
+import { scrollBehavior } from '../lib/reveal.ts'
 
 type Props = {
   caseData: Pick<Case, 'id' | 'name' | 'clientName'>
@@ -152,9 +154,19 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
   const [adding, setAdding] = useState(false)
   const [notifyId, setNotifyId] = useState<number | null>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  const section = useRef<HTMLElement>(null)
+  const targeted = useLocation().hash === `#${clientRefundsAnchor}`
   const refunds = overview.refunds ?? []
   const deleted = overview.deletedRefunds ?? []
   const refundable = overview.refundable ?? 0
+  const shown = refundable > 0 || refunds.length > 0 || deleted.length > 0
+
+  useEffect(() => {
+    if (targeted && shown) {
+      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    }
+  }, [targeted, shown])
+
   if (refundable === 0 && refunds.length === 0 && deleted.length === 0) {
     return null
   }
@@ -173,7 +185,7 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
   }
 
   return (
-    <section className="card stack" aria-label="退款給業主">
+    <section ref={section} id={clientRefundsAnchor} className="card stack" aria-label="退款給業主">
       <h2 className="section-title">退款給業主</h2>
       {refundable > 0 ? (
         <p>

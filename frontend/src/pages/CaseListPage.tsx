@@ -18,6 +18,7 @@ import IntakeNotice from '../components/IntakeNotice.tsx'
 import CaseRemindButton from '../components/CaseRemindButton.tsx'
 import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
 import { focusCounts, focusLabels, type TodayFocus } from '../lib/todayTasks.ts'
+import { netReceived } from '../lib/settlement.ts'
 
 function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => void }) {
   const flags = caseFlags(c)
@@ -34,7 +35,7 @@ function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => 
           </span>
         </span>
         {c.summary.contractTotal > 0 ? (
-          <TapeMeasure total={c.summary.contractTotal} filled={c.summary.paidTotal} />
+          <TapeMeasure total={c.summary.contractTotal} filled={netReceived(c.summary)} />
         ) : (
           <span className="hint">還沒有業主確認的報價</span>
         )}
