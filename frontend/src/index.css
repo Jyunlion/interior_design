@@ -4767,3 +4767,21 @@ html.share-large .share-page {
   justify-content: flex-end;
   gap: 4px;
 }
+
+.rework-request > summary {
+  gap: 4px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.rework-request__line {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rework-request__count {
+  flex: none;
+}

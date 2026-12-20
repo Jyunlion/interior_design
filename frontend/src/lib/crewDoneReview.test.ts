@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { crewDoneConfirmedMessage, crewReviewState, crewReworkMessage } from './crewDoneReview.ts'
+import { crewDoneConfirmedMessage, crewReviewState, crewReworkMessage, openPunchConfirmText, pastReworkRequest } from './crewDoneReview.ts'
 
 const rework = { requestedAt: '2026-12-20T02:00:00Z', note: '補矽利康', photoIds: [], doneAt: null, doneBy: '', doneNote: '' }
 
@@ -10,6 +10,24 @@ describe('crewReviewState', () => {
     expect(crewReviewState({ doneAt: '2026-12-20T01:00:00Z', rework })).toBe('rework')
     expect(crewReviewState({ doneAt: '2026-12-20T01:00:00Z', rework: { ...rework, doneAt: '2026-12-21T01:00:00Z' } })).toBe('pending')
     expect(crewReviewState({ doneAt: '2026-12-20T01:00:00Z', rework, doneConfirmedAt: '2026-12-21T01:00:00Z' })).toBe('confirmed')
+  })
+})
+
+describe('pastReworkRequest', () => {
+  it('keeps the rework request once the crew reported it done or the work is confirmed', () => {
+    const done = { ...rework, doneAt: '2026-12-21T01:00:00Z' }
+    expect(pastReworkRequest({ doneAt: '2026-12-20T01:00:00Z', rework })).toBeNull()
+    expect(pastReworkRequest({ doneAt: '2026-12-20T01:00:00Z' })).toBeNull()
+    expect(pastReworkRequest({ doneAt: '2026-12-20T01:00:00Z', rework: done })).toBe(done)
+    expect(pastReworkRequest({ doneAt: '2026-12-20T01:00:00Z', rework, doneConfirmedAt: '2026-12-21T01:00:00Z' })).toBe(rework)
+  })
+})
+
+describe('openPunchConfirmText', () => {
+  it('asks again only when punch items are still open', () => {
+    expect(openPunchConfirmText(undefined)).toBe('')
+    expect(openPunchConfirmText(0)).toBe('')
+    expect(openPunchConfirmText(2)).toBe('仍有 2 項缺失未改善，仍要確認完工？')
   })
 })
 

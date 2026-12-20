@@ -169,3 +169,56 @@ func TestCrewResendingDoneClearsConfirmation(t *testing.T) {
 		t.Fatal("a new done report must be confirmed again")
 	}
 }
+
+func TestScheduleCountsOpenPunchItemsOfTheSameTrade(t *testing.T) {
+	t.Parallel()
+	f := crewDoneForReview(t)
+	newPunch := func(trade string) store.PunchItem {
+		var item store.PunchItem
+		f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", f.caseID), store.PunchItemInput{Description: "插座面板歪", Trade: trade}, http.StatusCreated, &item)
+		return item
+	}
+	waiting := newPunch(" 水電 ")
+	reported := newPunch("水電")
+	fixed := newPunch("水電")
+	newPunch("木作")
+	newPunch("")
+	otherCase := f.tc.newCase("陳宅")
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", otherCase), store.PunchItemInput{Description: "別案缺失", Trade: "水電"}, http.StatusCreated, nil)
+	f.client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/punch-items/%d/fix", f.token, reported.ID), store.PunchFixInput{Name: "阿明"}, http.StatusOK, nil)
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", fixed.ID), nil, http.StatusOK, nil)
+
+	openPunchItems := func() int {
+		var schedule []store.CrewAssignment
+		f.tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", f.caseID), nil, http.StatusOK, &schedule)
+		return schedule[0].OpenPunchItems
+	}
+	if got := openPunchItems(); got != 1 {
+		t.Fatalf("open punch items = %d, want 1 (only the unreported one of the same trade)", got)
+	}
+	f.reportDone()
+	var assignment store.CrewAssignment
+	f.tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/done-confirmed", f.assignment), store.CrewDoneConfirmInput{Confirmed: true}, http.StatusOK, &assignment)
+	if assignment.OpenPunchItems != 1 || assignment.DoneConfirmedAt == nil {
+		t.Fatalf("confirming done is still allowed and returns the count: %+v", assignment)
+	}
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", waiting.ID), nil, http.StatusOK, nil)
+	if got := openPunchItems(); got != 0 {
+		t.Fatalf("open punch items after fixing = %d, want 0", got)
+	}
+}
+
+func TestCrewLinkKeepsTheReworkRequestAfterReworkDoneAndConfirmation(t *testing.T) {
+	t.Parallel()
+	f := crewDoneForReview(t)
+	f.reportDone()
+	photo := f.tc.uploadPhoto(f.caseID).ID
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", f.assignment), store.CrewReworkInput{Note: "浴室門檻矽利康沒收邊", PhotoIDs: []int64{photo}}, http.StatusOK, nil)
+	f.client.do(http.MethodPost, "/api/share/"+f.token+"/rework-done", map[string]any{"name": "阿明"}, http.StatusOK, nil)
+	f.tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d/done-confirmed", f.assignment), store.CrewDoneConfirmInput{Confirmed: true}, http.StatusOK, nil)
+	crew := f.crewView()
+	if crew.Rework == nil || crew.Rework.Note != "浴室門檻矽利康沒收邊" || !slices.Equal(crew.Rework.PhotoIDs, []int64{photo}) {
+		t.Fatalf("crew link must keep the rework request: %+v", crew.Rework)
+	}
+	f.client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", f.token, photo), nil, http.StatusOK, nil)
+}

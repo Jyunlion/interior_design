@@ -990,6 +990,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   handoff?: CrewHandoff | null
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
+  openPunchItems?: number
 }
 
 export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }
