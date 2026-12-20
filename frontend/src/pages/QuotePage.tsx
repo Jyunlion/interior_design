@@ -34,7 +34,7 @@ import { useStudioGate } from '../lib/useStudioGate.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint } from '../lib/quoteLinks.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
-import { splitByPercents, type SplitPreset } from '../lib/milestoneSplit.ts'
+import { renamedStepsText, splitByPercents, stepsForQuoteTrades, type SplitPreset } from '../lib/milestoneSplit.ts'
 import { revealField } from '../lib/reveal.ts'
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
 import { BUSINESS_TAX_PERCENT, quoteAmounts } from '../lib/tax.ts'
@@ -250,10 +250,12 @@ function QuotePage() {
         setError('報價金額還是 0，先填好項目再排分期')
         return
       }
-      setPayments(await api.replacePayments(caseId, splitByPercents(base, preset.steps)))
+      const tradeSteps = stepsForQuoteTrades(preset.steps, drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })))
+      setPayments(await api.replacePayments(caseId, splitByPercents(base, tradeSteps.steps)))
       setMilestonePrompt(false)
       setError('')
-      setNotice(`已排好付款分期（${preset.label}）`)
+      const renamed = tradeSteps.renamed.length > 0 ? `報價沒有範本寫的工種，已把${renamedStepsText(tradeSteps.renamed)}。` : ''
+      setNotice(`已排好付款分期（${preset.label}）。${renamed}期別名稱可按「到帳務修改」改。`)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {

@@ -5,7 +5,7 @@ import type { Case, Expense, LinkOpen, MilestoneInput, MilestoneTrigger, Milesto
 import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
-import { amountOfPercent, parsePercent, percentOf, percentText, type SplitPreset, splitByPercents, splitPresets, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
+import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning } from '../../lib/milestoneSplit.ts'
 import { type FindOpen, openedLabel, receiptOpenedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { agreedBreakdowns } from '../../lib/moneyLineState.ts'
 import { unpaidRequested, dismissedReportMessage, paymentBalanceText, paymentMessage, paymentMethodText, paymentShortfall, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
@@ -40,16 +40,22 @@ function toDrafts(inputs: MilestoneInput[]): DraftMilestone[] {
   return inputs.map((input) => ({ name: input.name, amount: String(input.amount) }))
 }
 
-function agreedTerms(quotes: unknown): string {
+function agreedQuote(quotes: unknown): Quote | undefined {
   if (!Array.isArray(quotes)) {
-    return ''
+    return undefined
   }
   const byVersion = [...(quotes as Quote[])].sort((a, b) => b.version - a.version)
-  return (byVersion.find((quote) => quote.status === 'confirmed') ?? byVersion[0])?.terms ?? ''
+  return byVersion.find((quote) => quote.status === 'confirmed') ?? byVersion[0]
 }
 
-function presetMatches(preset: SplitPreset, drafts: DraftMilestone[], total: number): boolean {
-  const split = splitByPercents(total, preset.steps)
+function presetHintText(preset: SplitPreset, tradeItems: QuoteTradeAmount[]): string {
+  const { renamed } = stepsForQuoteTrades(preset.steps, tradeItems)
+  const editable = '期別名稱可以在下面「期別名稱」直接改，按「儲存節點」才生效。'
+  return renamed.length > 0 ? `報價沒有範本寫的工種，已把${renamedStepsText(renamed)}；${editable}` : editable
+}
+
+function presetMatches(preset: SplitPreset, drafts: DraftMilestone[], total: number, tradeItems: QuoteTradeAmount[]): boolean {
+  const split = splitByPercents(total, stepsForQuoteTrades(preset.steps, tradeItems).steps)
   return split.length === drafts.length && split.every((part, index) => part.name === drafts[index].name.trim() && part.amount === parseMoney(drafts[index].amount))
 }
 
@@ -67,6 +73,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const [payments, setPayments] = useState<Payments | null>(null)
   const [drafts, setDrafts] = useState<DraftMilestone[]>([])
   const [quoteTerms, setQuoteTerms] = useState('')
+  const [quoteTradeItems, setQuoteTradeItems] = useState<QuoteTradeAmount[]>([])
+  const [presetHint, setPresetHint] = useState('')
   const [error, setError] = useState('')
   const [requesting, setRequesting] = useState(false)
   const requestingRef = useRef(false)
@@ -95,7 +103,11 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   useEffect(() => {
     api
       .listQuotes(caseData.id)
-      .then((quotes) => setQuoteTerms(agreedTerms(quotes)))
+      .then((quotes) => {
+        const quote = agreedQuote(quotes)
+        setQuoteTerms(quote?.terms ?? '')
+        setQuoteTradeItems((quote?.items ?? []).map((item) => ({ trade: item.trade, amount: item.amount })))
+      })
       .catch(() => setQuoteTerms(''))
   }, [caseData.id])
 
@@ -275,20 +287,28 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           <p className="hint">點常用分期，金額依{baseLabel} {formatMoney(contractTotal)} 計算，尾數算在最後一期。6 期比例參考內政部定型化契約草案。</p>
           <div className="chip-row" role="group" aria-label="常用分期">
             {splitPresets.map((preset) => {
-              const active = presetMatches(preset, drafts, contractTotal)
+              const active = presetMatches(preset, drafts, contractTotal, quoteTradeItems)
               return (
                 <button
                   key={preset.key}
                   type="button"
                   className={active ? 'chip-link chip-link--active' : 'chip-link'}
                   aria-pressed={active}
-                  onClick={() => setDrafts(toDrafts(splitByPercents(contractTotal, preset.steps)))}
+                  onClick={() => {
+                    setDrafts(toDrafts(splitByPercents(contractTotal, stepsForQuoteTrades(preset.steps, quoteTradeItems).steps)))
+                    setPresetHint(presetHintText(preset, quoteTradeItems))
+                  }}
                 >
                   {preset.label}
                 </button>
               )
             })}
           </div>
+          {presetHint && (
+            <p className="hint" role="status">
+              {presetHint}
+            </p>
+          )}
           {termsWarning && (
             <p className="notice notice--warning" role="status">
               {termsWarning}
