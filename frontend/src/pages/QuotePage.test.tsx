@@ -161,6 +161,15 @@ describe('QuotePage restored draft with unnamed items', () => {
     expect(await screen.findByText('已儲存')).toBeInTheDocument()
     expect(puts).toHaveLength(1)
   })
+
+  it('shows the save status as the quote changes and saves', async () => {
+    stubSaving()
+    restore([{ ...blank, unitPrice: '500', name: '天花板' }])
+    renderPage()
+    expect(await screen.findByText(/有變更尚未儲存/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText(/已儲存 \d\d:\d\d，沒有未儲存的變更/)).toBeInTheDocument()
+  })
 })
 
 describe('QuotePage studio profile reminder', () => {
