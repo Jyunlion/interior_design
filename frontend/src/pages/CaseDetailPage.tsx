@@ -228,7 +228,7 @@ function CaseDetailPage() {
       </section>
       {!caseData.archivedAt && <SettlementPrompt caseData={caseData} />}
       {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
-      {!caseData.archivedAt && <CaseTodos caseId={caseData.id} onChanged={reload} />}
+      {!caseData.archivedAt && <CaseTodos caseId={caseData.id} startOn={caseData.startOn} finishOn={caseData.finishOn} onChanged={reload} />}
       {!caseData.archivedAt && <CaseCrewRequests caseId={caseData.id} onChanged={reload} />}
       {!caseData.archivedAt && <CaseCrewClaims caseId={caseData.id} onChanged={reload} />}
       <div ref={tabsAnchor} className="tabs-anchor" />

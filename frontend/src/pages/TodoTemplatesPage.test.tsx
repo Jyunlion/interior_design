@@ -9,8 +9,15 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 const defaults: TodoTemplate[] = [
-  { name: '開工前準備', forClient: true, items: ['清空施工區域物品', '交付鑰匙或門禁卡'] },
-  { name: '完工收尾', forClient: false, items: ['安排細部清潔'] },
+  {
+    name: '開工前準備',
+    forClient: true,
+    items: [
+      { title: '清空施工區域物品', anchor: 'start', daysBefore: 1 },
+      { title: '交付鑰匙或門禁卡', anchor: '', daysBefore: 0 },
+    ],
+  },
+  { name: '完工收尾', forClient: false, items: [{ title: '安排細部清潔', anchor: 'finish', daysBefore: 3 }] },
 ]
 
 describe('TodoTemplatesPage', () => {
@@ -45,14 +52,40 @@ describe('TodoTemplatesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('「交屋前」至少寫一項待辦')).toBeInTheDocument()
 
+    expect(screen.getByText('到期日（1 項已設）')).toBeInTheDocument()
+    expect(screen.getByLabelText('清空施工區域物品的到期日')).toHaveValue('start')
+    expect(screen.getByLabelText('清空施工區域物品提前幾天')).toHaveValue(1)
+    fireEvent.change(screen.getByLabelText('交付鑰匙或門禁卡的到期日'), { target: { value: 'start' } })
+    fireEvent.change(screen.getByLabelText('交付鑰匙或門禁卡提前幾天'), { target: { value: '2' } })
+
     fireEvent.change(screen.getAllByLabelText(/項目（一行一項/)[1], { target: { value: '安排搬家日期\n\n準備窗簾量尺' } })
+    fireEvent.change(screen.getByLabelText('安排搬家日期的到期日'), { target: { value: 'finish' } })
+    fireEvent.change(screen.getByLabelText('安排搬家日期提前幾天'), { target: { value: '61' } })
     fireEvent.click(screen.getAllByRole('checkbox', { name: '預設交辦給業主' })[1])
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('「安排搬家日期」的到期日請填 0 到 60 天')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('安排搬家日期提前幾天'), { target: { value: '14' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText(/已儲存/)).toBeInTheDocument()
     expect(requests.find((request) => request.method === 'PUT')?.body).toEqual({
       templates: [
-        { name: '開工前', forClient: true, items: ['清空施工區域物品', '交付鑰匙或門禁卡'] },
-        { name: '交屋前', forClient: false, items: ['安排搬家日期', '準備窗簾量尺'] },
+        {
+          name: '開工前',
+          forClient: true,
+          items: [
+            { title: '清空施工區域物品', anchor: 'start', daysBefore: 1 },
+            { title: '交付鑰匙或門禁卡', anchor: 'start', daysBefore: 2 },
+          ],
+        },
+        {
+          name: '交屋前',
+          forClient: false,
+          items: [
+            { title: '安排搬家日期', anchor: 'finish', daysBefore: 14 },
+            { title: '準備窗簾量尺', anchor: '', daysBefore: 0 },
+          ],
+        },
       ],
     })
 

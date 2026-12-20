@@ -92,7 +92,7 @@ import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
 import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
-import { todoBulkInput, todoTemplateInput } from './inputs.ts'
+import { todoBulkInput, todoTemplateInput, todoTemplateItemInput } from './inputs.ts'
 import { stopNoticeInput, stopNoticeSentInput } from './inputs.ts'
 import { bankStatementInput } from './inputs.ts'
 import type { BankStatementMatch } from './types.ts'
@@ -380,7 +380,7 @@ export const api = {
   replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuide[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
   resetCareGuides: () => request<CareGuide[]>('DELETE', '/care-guides'),
   listTodoTemplates: () => request<TodoTemplate[]>('GET', '/todo-templates'),
-  replaceTodoTemplates: (templates: TodoTemplateInput[]) => request<TodoTemplate[]>('PUT', '/todo-templates', { templates: templates.map(todoTemplateInput) }),
+  replaceTodoTemplates: (templates: TodoTemplateInput[]) => request<TodoTemplate[]>('PUT', '/todo-templates', { templates: templates.map((template) => todoTemplateInput({ ...template, items: template.items.map(todoTemplateItemInput) })) }),
   resetTodoTemplates: () => request<TodoTemplate[]>('DELETE', '/todo-templates'),
   listStopNotices: () => request<StopNotice[]>('GET', '/stop-notices'),
   createStopNotice: (input: StopNoticeInput) => request<StopNotice>('POST', '/stop-notices', stopNoticeInput(input)),

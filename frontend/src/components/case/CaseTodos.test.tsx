@@ -70,7 +70,7 @@ describe('CaseTodos', () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         if (url.endsWith('/todo-templates')) {
-          return Promise.resolve(jsonResponse([{ name: '交屋前', forClient: true, items: ['安排搬家日期', '準備窗簾量尺'] }]))
+          return Promise.resolve(jsonResponse([{ name: '交屋前', forClient: true, items: [{ title: '安排搬家日期', anchor: 'finish', daysBefore: 14 }, { title: '準備窗簾量尺', anchor: '', daysBefore: 0 }] }]))
         }
         if (init?.method === 'POST' && url.endsWith('/todos/bulk')) {
           bulkBodies.push(JSON.parse(String(init.body)))
@@ -83,7 +83,7 @@ describe('CaseTodos', () => {
     )
     render(
       <MemoryRouter>
-        <CaseTodos caseId={3} onChanged={changed} />
+        <CaseTodos caseId={3} startOn="2027-01-05" finishOn="2027-03-31" onChanged={changed} />
       </MemoryRouter>,
     )
     const section = await screen.findByRole('region', { name: '待辦' })
@@ -91,10 +91,11 @@ describe('CaseTodos', () => {
     fireEvent.click(within(section).getByRole('button', { name: '套用範本' }))
     const sheet = await screen.findByRole('dialog', { name: '套用範本' })
     expect(await within(sheet).findByText('（已在待辦，會略過）')).toBeTruthy()
+    expect(within(sheet).getByText('到期 2027/3/17（完工前 14 天）')).toBeTruthy()
     fireEvent.click(within(sheet).getByRole('button', { name: '加入 2 項' }))
 
     expect(await within(section).findByText('已加入 1 項，1 項已有相同的未完成待辦，已略過')).toBeTruthy()
-    expect(bulkBodies).toEqual([{ titles: ['安排搬家日期', '準備窗簾量尺'], dueOn: '', forClient: true }])
+    expect(bulkBodies).toEqual([{ titles: ['安排搬家日期', '準備窗簾量尺'], dueOn: '', dueDates: ['2027-03-17', ''], forClient: true }])
     expect(await within(section).findByText('準備窗簾量尺')).toBeTruthy()
     expect(screen.queryByRole('dialog', { name: '套用範本' })).toBeNull()
     expect(changed).toHaveBeenCalled()
