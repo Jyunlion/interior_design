@@ -271,3 +271,21 @@ func (s *Store) withMaterialOrderWarnings(ctx context.Context, scope caseScope, 
 	}
 	return nil
 }
+
+func (s *Store) CrewMaterialOrders(ctx context.Context, caseID int64, trade, crewStartsOn string) ([]MaterialOrder, error) {
+	orders, err := s.queryMaterialOrders(ctx, `mo.case_id = ? AND mo.trade <> ''`, caseID)
+	if err != nil {
+		return nil, err
+	}
+	today := s.today()
+	matched := []MaterialOrder{}
+	for _, order := range orders {
+		if !domain.SameTrade(order.Trade, trade) {
+			continue
+		}
+		order.CrewStartsOn = crewStartsOn
+		order.Warnings = domain.MaterialOrderWarnings(order.ExpectedOn, order.ArrivedOn, crewStartsOn, today)
+		matched = append(matched, order)
+	}
+	return matched, nil
+}

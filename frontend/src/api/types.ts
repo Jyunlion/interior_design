@@ -708,6 +708,7 @@ export type ShareCrew = {
   work: CrewWork
   punchItems?: SharePunchItem[]
   requests?: ShareCrewRequest[]
+  materials?: ShareCrewMaterial[]
   claims?: ShareCrewClaim[]
   statementLink?: string
   pay?: ShareCrewPay | null
@@ -716,6 +717,14 @@ export type ShareCrew = {
   previousHandoffs?: ShareCrewHandoff[]
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
+}
+
+export type ShareCrewMaterial = {
+  item: string
+  note: string
+  expectedOn: string
+  arrivedOn: string
+  lateForCrew: boolean
 }
 
 export type ShareCrewLabor = {

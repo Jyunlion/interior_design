@@ -145,6 +145,7 @@ type shareCrew struct {
 	Work         store.CrewWork               `json:"work"`
 	PunchItems   []sharePunchItem             `json:"punchItems"`
 	Requests     []shareCrewRequest           `json:"requests"`
+	Materials    []shareCrewMaterial          `json:"materials"`
 	Claims       []shareCrewClaim             `json:"claims"`
 	Statement    string                       `json:"statementLink,omitempty"`
 	Pay          *shareCrewPay                `json:"pay"`
@@ -455,12 +456,16 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	materials, err := a.shareCrewMaterials(ctx, assignment)
+	if err != nil {
+		return nil, err
+	}
 	return &shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn, SundayWork: assignment.SundayWork,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
-		Requests: requests, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
+		Requests: requests, Materials: materials, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
 		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), CrewDoneReview: assignment.CrewDoneReview,
 	}, nil
 }
