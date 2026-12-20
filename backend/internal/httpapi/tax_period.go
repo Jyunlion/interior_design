@@ -9,9 +9,10 @@ import (
 )
 
 var (
-	taxPeriodHeader      = []string{"收款日", "案件", "款項", "發票號碼", "含稅金額", "未稅金額", "稅額"}
-	taxPeriodInputHeader = []string{"支出日", "案件", "付款對象", "發票號碼", "含稅金額", "未稅金額", "稅額"}
-	taxPeriodBlankRow    = make([]string, len(taxPeriodHeader))
+	taxPeriodHeader       = []string{"收款日", "案件", "款項", "發票號碼", "含稅金額", "未稅金額", "稅額"}
+	taxPeriodInputHeader  = []string{"支出日", "案件", "付款對象", "發票號碼", "含稅金額", "未稅金額", "稅額"}
+	taxPeriodRefundHeader = []string{"退款日", "案件", "項目", "提醒", "含稅金額", "未稅金額", "稅額"}
+	taxPeriodBlankRow     = make([]string, len(taxPeriodHeader))
 )
 
 func (a *api) loadTaxPeriodReport(r *http.Request) (store.TaxPeriodReport, error) {
@@ -56,6 +57,23 @@ func (a *api) exportTaxPeriod(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = writer.Write(totalsRow(report.Totals))
 	_ = writer.Write(taxPeriodBlankRow)
+	_ = writer.Write(append([]string{store.TaxPeriodRefundSection}, taxPeriodBlankRow[1:]...))
+	_ = writer.Write(taxPeriodRefundHeader)
+	for _, refund := range report.Refunds {
+		_ = writer.Write([]string{
+			refund.RefundedOn,
+			spreadsheetSafe(refund.CaseName),
+			store.ClientRefundItem,
+			store.TaxPeriodRefundHint,
+			money(refund.Amount),
+			money(refund.Net),
+			money(refund.Tax),
+		})
+	}
+	_ = writer.Write(totalsRow(report.RefundTotals))
+	output := report.OutputTotals
+	_ = writer.Write([]string{"銷項淨額", "", "", "已開發票 − 銷貨退回及折讓", money(output.Amount), money(output.Net), money(output.Tax)})
+	_ = writer.Write(taxPeriodBlankRow)
 	_ = writer.Write(append([]string{"進項發票"}, taxPeriodBlankRow[1:]...))
 	_ = writer.Write(taxPeriodInputHeader)
 	for _, input := range report.Inputs {
@@ -75,7 +93,7 @@ func (a *api) exportTaxPeriod(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = writer.Write(totalsRow(report.InputTotals))
 	_ = writer.Write(taxPeriodBlankRow)
-	_ = writer.Write([]string{estimatedTaxLabel(report.EstimatedTax), "", "", "銷項稅額 − 進項稅額", "", "", money(abs(report.EstimatedTax))})
+	_ = writer.Write([]string{estimatedTaxLabel(report.EstimatedTax), "", "", "銷項淨稅額 − 進項稅額", "", "", money(abs(report.EstimatedTax))})
 	writer.Flush()
 }
 

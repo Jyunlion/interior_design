@@ -23,8 +23,8 @@ const busy: YearEndCheck = {
   missingInputInvoices: emptyList,
   unlistedPayees: { count: 1, amount: 25010, items: [{ payee: '王小華', count: 2, paid: 25010, largeCount: 1 }] },
   periods: [
-    { period: '2026-01', from: '2026-01-01', to: '2026-02-28', salesCount: 1, salesAmount: 21000, salesTax: 1000, inputCount: 1, inputTax: 500, estimatedTax: 500, uninvoicedCount: 0, uninvoicedAmount: 0 },
-    { period: '2026-11', from: '2026-11-01', to: '2026-12-31', salesCount: 0, salesAmount: 0, salesTax: 0, inputCount: 0, inputTax: 0, estimatedTax: 0, uninvoicedCount: 1, uninvoicedAmount: 40000 },
+    { period: '2026-01', from: '2026-01-01', to: '2026-02-28', salesCount: 1, salesAmount: 21000, salesTax: 1000, refundCount: 1, refundAmount: 2100, refundTax: 100, inputCount: 1, inputTax: 500, estimatedTax: 400, uninvoicedCount: 0, uninvoicedAmount: 0 },
+    { period: '2026-11', from: '2026-11-01', to: '2026-12-31', salesCount: 0, salesAmount: 0, salesTax: 0, refundCount: 0, refundAmount: 0, refundTax: 0, inputCount: 0, inputTax: 0, estimatedTax: 0, uninvoicedCount: 1, uninvoicedAmount: 40000 },
   ],
 }
 
@@ -107,6 +107,8 @@ describe('YearEndCheckPage', () => {
     const periods = within(screen.getByRole('region', { name: '營業稅各期' }))
     expect(periods.getByRole('link', { name: '1–2 月' })).toHaveAttribute('href', '/money/tax?period=2026-01')
     expect(periods.getByText('未開發票 1 筆')).toBeInTheDocument()
+    expect(periods.getByText('折讓 1 筆・NT$ 2,100')).toBeInTheDocument()
+    expect(periods.getByText('NT$ 900')).toBeInTheDocument()
     expect(screen.queryByText('今年的帳都齊了')).not.toBeInTheDocument()
   })
 

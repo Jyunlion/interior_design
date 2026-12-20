@@ -47,6 +47,8 @@ func TestSplitTaxIncludedRoundsNetAndKeepsTheSum(t *testing.T) {
 	}{
 		{105000, 100000, 5000},
 		{100000, 95238, 4762},
+		{7000, 6667, 333},
+		{1000, 952, 48},
 		{21, 20, 1},
 		{10, 10, 0},
 		{31, 30, 1},

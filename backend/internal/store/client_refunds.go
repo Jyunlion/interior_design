@@ -69,6 +69,7 @@ type refundMove struct {
 	amount     int64
 	method     PaymentMethod
 	note       string
+	invoiced   bool
 }
 
 func refundMethodValid(method PaymentMethod) bool {
@@ -291,12 +292,14 @@ func (s *Store) openOverpayments(ctx context.Context, activeOnly bool) ([]OpenOv
 func (s *Store) refundMoves(ctx context.Context, from, to string) ([]refundMove, error) {
 	moves := []refundMove{}
 	err := eachRow(ctx, s.db, "refund moves",
-		`SELECT r.id, c.id, c.name, c.client_name, r.refunded_on, r.amount, r.method, r.note
+		`SELECT r.id, c.id, c.name, c.client_name, r.refunded_on, r.amount, r.method, r.note,
+		   EXISTS (SELECT 1 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
+		           WHERE m.case_id = r.case_id AND TRIM(p.receipt_no) <> '')
 		 FROM client_refunds r JOIN cases c ON c.id = r.case_id
 		 WHERE r.refunded_on >= ? AND r.refunded_on < ? ORDER BY r.refunded_on, r.id`, []any{from, to},
 		func(row rowScanner) error {
 			var m refundMove
-			if err := row.Scan(&m.id, &m.caseID, &m.caseName, &m.clientName, &m.refundedOn, &m.amount, &m.method, &m.note); err != nil {
+			if err := row.Scan(&m.id, &m.caseID, &m.caseName, &m.clientName, &m.refundedOn, &m.amount, &m.method, &m.note, &m.invoiced); err != nil {
 				return err
 			}
 			moves = append(moves, m)

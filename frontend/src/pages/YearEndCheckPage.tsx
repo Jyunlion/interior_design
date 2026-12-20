@@ -93,10 +93,15 @@ function PeriodTable({ check }: { check: YearEndCheck }) {
                 <span className="report-table__sub">
                   已開 {period.salesCount} 張・{formatMoney(period.salesAmount)}
                 </span>
+                {period.refundCount > 0 && (
+                  <span className="report-table__sub">
+                    折讓 {period.refundCount} 筆・{formatMoney(period.refundAmount)}
+                  </span>
+                )}
                 {period.uninvoicedCount > 0 && <span className="report-table__sub text-warning">未開發票 {period.uninvoicedCount} 筆</span>}
               </td>
               <td className="num">
-                <Money amount={period.salesTax} />
+                <Money amount={period.salesTax - period.refundTax} />
               </td>
               <td className="num">
                 <Money amount={period.inputTax} />

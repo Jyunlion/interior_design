@@ -82,16 +82,89 @@ func TestTaxPeriodReportListsInvoicedPaymentsWithNetAndTax(t *testing.T) {
 		{"2026-12-31", "陳宅", chenMilestones[1].Name, "AB-12345679", "100000", "95238", "4762"},
 		{"合計", "", "", "3 筆", "226000", "215238", "10762"},
 		{"", "", "", "", "", "", ""},
+		{"銷貨退回及折讓", "", "", "", "", "", ""},
+		{"退款日", "案件", "項目", "提醒", "含稅金額", "未稅金額", "稅額"},
+		{"合計", "", "", "0 筆", "0", "0", "0"},
+		{"銷項淨額", "", "", "已開發票 − 銷貨退回及折讓", "226000", "215238", "10762"},
+		{"", "", "", "", "", "", ""},
 		{"進項發票", "", "", "", "", "", ""},
 		{"支出日", "案件", "付款對象", "發票號碼", "含稅金額", "未稅金額", "稅額"},
 		{"合計", "", "", "0 筆", "0", "0", "0"},
 		{"", "", "", "", "", "", ""},
-		{"估計應納", "", "", "銷項稅額 − 進項稅額", "", "", "10762"},
+		{"估計應納", "", "", "銷項淨稅額 − 進項稅額", "", "", "10762"},
 	}
 	if fmt.Sprint(rows) != fmt.Sprint(want) {
 		t.Fatalf("rows =\n%v\nwant\n%v", rows, want)
 	}
-	if empty := tc.downloadCSV("/api/reports/tax-period.csv?period=2025-01", `filename="tax-period-2025-01.csv"`); len(empty) != 8 || empty[1][4] != "0" || empty[7][6] != "0" {
+	if empty := tc.downloadCSV("/api/reports/tax-period.csv?period=2025-01", `filename="tax-period-2025-01.csv"`); len(empty) != 13 || empty[1][4] != "0" || empty[12][6] != "0" {
 		t.Fatalf("empty period rows = %v, want header and zero totals", empty)
+	}
+}
+
+func (tc *testClient) overpaidInvoicedCase(name, paidOn, receiptNo string) int64 {
+	tc.t.Helper()
+	caseID := tc.caseWithConfirmedQuote(100000)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": name}, http.StatusOK, nil)
+	milestone := tc.setMilestones(caseID, 100000)[0]
+	tc.recordPayment(milestone.ID, 100000, paidOn, receiptNo)
+	tc.approvedChangeOrder(caseID, "取消壁紙", -1000, 10000)
+	return caseID
+}
+
+func TestTaxPeriodReportSubtractsRefundsOnInvoicedCases(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	chen := tc.overpaidInvoicedCase("=陳宅", "2026-11-02", "AB-12345678")
+	lin := tc.overpaidInvoicedCase("林宅", "2026-11-03", "")
+	tc.recordRefund(chen, store.ClientRefundInput{RefundedOn: "2026-10-31", Amount: 1000, Method: store.PaymentMethodTransfer}, http.StatusCreated)
+	refund := tc.recordRefund(chen, store.ClientRefundInput{RefundedOn: "2026-11-20", Amount: 7000, Method: store.PaymentMethodTransfer}, http.StatusCreated)
+	tc.recordRefund(lin, store.ClientRefundInput{RefundedOn: "2026-11-21", Amount: 2000, Method: store.PaymentMethodCash}, http.StatusCreated)
+
+	var report store.TaxPeriodReport
+	tc.do(http.MethodGet, "/api/reports/tax-period?period=2026-11", nil, http.StatusOK, &report)
+	want := []store.TaxPeriodRefund{{RefundID: refund.ID, CaseID: chen, CaseName: "=陳宅", RefundedOn: "2026-11-20", Amount: 7000, Net: 6667, Tax: 333}}
+	if fmt.Sprint(report.Refunds) != fmt.Sprint(want) {
+		t.Fatalf("refunds = %+v, want only the in-period refund on the invoiced case", report.Refunds)
+	}
+	if report.RefundTotals != (store.TaxPeriodTotals{Count: 1, Amount: 7000, Net: 6667, Tax: 333}) {
+		t.Fatalf("refund totals = %+v", report.RefundTotals)
+	}
+	if report.Totals != (store.TaxPeriodTotals{Count: 1, Amount: 100000, Net: 95238, Tax: 4762}) {
+		t.Fatalf("totals = %+v", report.Totals)
+	}
+	if report.OutputTotals != (store.TaxPeriodTotals{Count: 1, Amount: 93000, Net: 88571, Tax: 4429}) || report.EstimatedTax != 4429 {
+		t.Fatalf("output totals = %+v estimated %d, want income minus refunds", report.OutputTotals, report.EstimatedTax)
+	}
+
+	var september store.TaxPeriodReport
+	tc.do(http.MethodGet, "/api/reports/tax-period?period=2026-09", nil, http.StatusOK, &september)
+	if len(september.Refunds) != 1 || september.OutputTotals.Amount != -1000 || september.EstimatedTax != -48 {
+		t.Fatalf("september = %+v, want the earlier refund on its own date", september)
+	}
+
+	rows := tc.downloadCSV("/api/reports/tax-period.csv?period=2026-11", `filename="tax-period-2026-11.csv"`)
+	wantRows := [][]string{
+		{"銷貨退回及折讓", "", "", "", "", "", ""},
+		{"退款日", "案件", "項目", "提醒", "含稅金額", "未稅金額", "稅額"},
+		{"2026-11-20", "'=陳宅", store.ClientRefundItem, "記得開立折讓證明單", "7000", "6667", "333"},
+		{"合計", "", "", "1 筆", "7000", "6667", "333"},
+		{"銷項淨額", "", "", "已開發票 − 銷貨退回及折讓", "93000", "88571", "4429"},
+	}
+	if got := rows[4:9]; fmt.Sprint(got) != fmt.Sprint(wantRows) {
+		t.Fatalf("refund rows =\n%v\nwant\n%v", got, wantRows)
+	}
+	if last := rows[len(rows)-1]; last[0] != "估計應納" || last[6] != "4429" {
+		t.Fatalf("estimated row = %v", last)
+	}
+
+	var check store.YearEndCheck
+	tc.do(http.MethodGet, "/api/reports/year-end?year=2026", nil, http.StatusOK, &check)
+	novemberPeriod := check.Periods[len(check.Periods)-1]
+	if novemberPeriod.Period != "2026-11" || novemberPeriod.RefundCount != 1 || novemberPeriod.RefundAmount != 7000 || novemberPeriod.RefundTax != 333 || novemberPeriod.EstimatedTax != report.EstimatedTax {
+		t.Fatalf("year-end period = %+v, want the same refunds as the tax report", novemberPeriod)
+	}
+	if check.Refunds.Count != 3 {
+		t.Fatalf("year-end refunds = %+v, want every refund listed", check.Refunds)
 	}
 }
