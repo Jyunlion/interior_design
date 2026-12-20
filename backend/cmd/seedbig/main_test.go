@@ -24,7 +24,7 @@ func TestSeedClockUsesGivenDateAtMidnightUTC(t *testing.T) {
 
 func TestHomePathsUseTaipeiTodayAndTomorrow(t *testing.T) {
 	paths := homePaths(time.Date(2026, 12, 19, 17, 0, 0, 0, time.UTC))
-	for _, want := range []string{"/api/cases", "/api/stop-notices", "/api/schedule?from=2026-12-20&to=2026-12-20", "/api/day-reminders?day=2026-12-21"} {
+	for _, want := range []string{"/api/cases", "/api/stop-notices", "/api/overpayments", "/api/task-snoozes", "/api/schedule?from=2026-12-20&to=2026-12-20", "/api/day-reminders?day=2026-12-21"} {
 		if !slices.Contains(paths, want) {
 			t.Errorf("home paths %v lack %s", paths, want)
 		}

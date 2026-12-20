@@ -341,29 +341,25 @@ func sumRefunds(refunds []ClientRefund) int64 {
 	return total
 }
 
-type caseRefundState struct {
-	refunded   int64
-	refundable int64
-}
+const refundedTotalColumn = `
+	COALESCE((SELECT SUM(amount) FROM client_refunds r WHERE r.case_id = cases.id), 0)`
 
-func caseRefundStates(ctx context.Context, q queryer, ids []int64) (map[int64]caseRefundState, error) {
-	computed, err := computeSettlements(ctx, q, ids)
+func (s *Store) refundableAmounts(ctx context.Context, refunded map[int64]int64) (map[int64]int64, error) {
+	ids := make([]int64, 0, len(refunded))
+	for id := range refunded {
+		ids = append(ids, id)
+	}
+	computed, err := s.currentSettlements(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	totals, err := refundTotals(ctx, q, ids)
-	if err != nil {
-		return nil, err
-	}
-	states := make(map[int64]caseRefundState, len(ids))
+	refundable := make(map[int64]int64, len(ids))
 	for _, id := range ids {
-		state := caseRefundState{refunded: totals[id]}
 		if one := computed[id]; one.ready {
-			state.refundable = domain.RefundableAmount(one.settlement.Balance, state.refunded)
+			refundable[id] = domain.RefundableAmount(one.settlement.Balance, refunded[id])
 		}
-		states[id] = state
 	}
-	return states, nil
+	return refundable, nil
 }
 
 func (s *Store) OpenOverpayments(ctx context.Context) (OpenOverpayments, error) {
@@ -382,30 +378,32 @@ func (s *Store) openOverpayments(ctx context.Context, activeOnly bool) ([]OpenOv
 	var ids []int64
 	names := map[int64]string{}
 	archived := map[int64]bool{}
+	refunded := map[int64]int64{}
 	err := eachRow(ctx, s.db, "overpayment cases",
-		`SELECT id, name, archived_at IS NOT NULL FROM cases WHERE (NOT ? OR archived_at IS NULL) ORDER BY id`, []any{activeOnly},
+		`SELECT id, name, archived_at IS NOT NULL,`+refundedTotalColumn+` FROM cases WHERE (NOT ? OR archived_at IS NULL) ORDER BY id`, []any{activeOnly},
 		func(row rowScanner) error {
-			var id int64
+			var id, total int64
 			var name string
 			var isArchived bool
-			if err := row.Scan(&id, &name, &isArchived); err != nil {
+			if err := row.Scan(&id, &name, &isArchived, &total); err != nil {
 				return err
 			}
 			ids = append(ids, id)
 			names[id] = name
 			archived[id] = isArchived
+			refunded[id] = total
 			return nil
 		})
 	if err != nil {
 		return nil, err
 	}
-	states, err := caseRefundStates(ctx, s.db, ids)
+	refundable, err := s.refundableAmounts(ctx, refunded)
 	if err != nil {
 		return nil, err
 	}
 	open := []OpenOverpayment{}
 	for _, id := range ids {
-		if amount := states[id].refundable; amount > 0 {
+		if amount := refundable[id]; amount > 0 {
 			open = append(open, OpenOverpayment{CaseID: id, CaseName: names[id], Amount: amount, Archived: archived[id]})
 		}
 	}
@@ -413,18 +411,16 @@ func (s *Store) openOverpayments(ctx context.Context, activeOnly bool) ([]OpenOv
 }
 
 func (s *Store) withRefunds(ctx context.Context, cases []CaseWithSummary) error {
-	ids := make([]int64, len(cases))
+	refunded := make(map[int64]int64, len(cases))
 	for i := range cases {
-		ids[i] = cases[i].ID
+		refunded[cases[i].ID] = cases[i].Summary.RefundedTotal
 	}
-	states, err := caseRefundStates(ctx, s.db, ids)
+	refundable, err := s.refundableAmounts(ctx, refunded)
 	if err != nil {
 		return err
 	}
 	for i := range cases {
-		state := states[cases[i].ID]
-		cases[i].Summary.RefundedTotal = state.refunded
-		cases[i].Summary.OverpaymentDue = state.refundable
+		cases[i].Summary.OverpaymentDue = refundable[cases[i].ID]
 	}
 	return nil
 }

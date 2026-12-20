@@ -90,8 +90,8 @@ func dateOnlyIn(t time.Time) time.Time {
 
 func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummary) error {
 	plain := make([]store.Case, len(cases))
-	for i, c := range cases {
-		plain[i] = c.Case
+	for i := range cases {
+		plain[i] = cases[i].Case
 	}
 	sources, err := a.store.ClientTodoSourcesForCases(ctx, plain)
 	if err != nil {
@@ -123,19 +123,15 @@ type caseDetail struct {
 }
 
 func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
-	c, err := a.store.GetCaseWithSummary(ctx, id)
+	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos)
 	if err != nil {
-		return caseDetail{}, err
-	}
-	cases := []store.CaseWithSummary{c}
-	if err := a.countClientTodos(ctx, cases); err != nil {
 		return caseDetail{}, err
 	}
 	stage, err := a.designerCaseStage(ctx, c.Case)
 	if err != nil {
 		return caseDetail{}, err
 	}
-	detail := caseDetail{CaseWithSummary: cases[0], Stage: stage}
+	detail := caseDetail{CaseWithSummary: c, Stage: stage}
 	if c.Budget > 0 {
 		detail.BudgetQuote, err = a.store.LatestBudgetQuote(ctx, id)
 	}

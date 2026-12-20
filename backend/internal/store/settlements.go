@@ -75,7 +75,23 @@ func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[in
 	if err != nil {
 		return nil, err
 	}
-	computed := make(map[int64]computedSettlement, len(caseIDs))
+	return settleInputs(inputs), nil
+}
+
+func (s *Store) currentSettlements(ctx context.Context, caseIDs []int64) (map[int64]computedSettlement, error) {
+	inputs := emptySettlementInputs(caseIDs)
+	steps := make([]func(context.Context) error, len(settlementLoaders))
+	for i, load := range settlementLoaders {
+		steps[i] = func(ctx context.Context) error { return load(ctx, s.db, caseIDs, inputs) }
+	}
+	if err := s.concurrently(ctx, steps...); err != nil {
+		return nil, err
+	}
+	return settleInputs(inputs), nil
+}
+
+func settleInputs(inputs map[int64]*settlementInputs) map[int64]computedSettlement {
+	computed := make(map[int64]computedSettlement, len(inputs))
 	for id, in := range inputs {
 		if in.quote == nil {
 			computed[id] = computedSettlement{settlement: domain.NewSettlement(domain.SettlementQuote{}, nil, nil, nil)}
@@ -83,16 +99,22 @@ func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[in
 		}
 		computed[id] = computedSettlement{settlement: in.settlement(), ready: true}
 	}
-	return computed, nil
+	return computed
 }
 
-func loadSettlementInputs(ctx context.Context, q queryer, caseIDs []int64) (map[int64]*settlementInputs, error) {
+var settlementLoaders = []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementQuotes, settlementChanges, settlementPayments, settlementAdvances}
+
+func emptySettlementInputs(caseIDs []int64) map[int64]*settlementInputs {
 	inputs := make(map[int64]*settlementInputs, len(caseIDs))
 	for _, id := range caseIDs {
 		inputs[id] = &settlementInputs{}
 	}
-	loaders := []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementQuotes, settlementChanges, settlementPayments, settlementAdvances}
-	for _, load := range loaders {
+	return inputs
+}
+
+func loadSettlementInputs(ctx context.Context, q queryer, caseIDs []int64) (map[int64]*settlementInputs, error) {
+	inputs := emptySettlementInputs(caseIDs)
+	for _, load := range settlementLoaders {
 		if err := load(ctx, q, caseIDs, inputs); err != nil {
 			return nil, err
 		}

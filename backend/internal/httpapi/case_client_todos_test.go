@@ -160,12 +160,14 @@ func TestProgressLinkHidesClientTodoCounts(t *testing.T) {
 
 type queryCounter struct {
 	count      atomic.Int64
+	latency    atomic.Int64
 	mu         sync.Mutex
 	statements []string
 }
 
 func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	c.count.Add(1)
+	time.Sleep(time.Duration(c.latency.Load()))
 	c.mu.Lock()
 	c.statements = append(c.statements, data.SQL)
 	c.mu.Unlock()
