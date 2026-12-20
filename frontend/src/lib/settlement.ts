@@ -1,4 +1,4 @@
-import type { Case, ClientRefund, ClientRefundMethod, Settlement, SettlementRecord } from '../api/types.ts'
+import type { Case, CaseSummary, ClientRefund, ClientRefundMethod, Settlement, SettlementRecord } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatMoney } from './format.ts'
 
@@ -78,4 +78,22 @@ export function refundMessage(
   const rest = stillOverpaid > 0 ? `其餘 ${formatMoney(stillOverpaid)} 會再退還給您。` : '多收的款項已全部退還。'
   const link = withLink ? '退款紀錄可在結算單查看：' : ''
   return `${clientGreeting(caseData)}，「${caseData.name}」多收的工程款 ${formatMoney(refund.amount)} 已於 ${monthDay(refund.refundedOn)} ${how}退還給您，麻煩查收。${rest}${link}`
+}
+
+export const clientRefundsAnchor = 'client-refunds'
+
+export function clientRefundsPath(caseId: number): string {
+  return `/cases/${caseId}/settlement#${clientRefundsAnchor}`
+}
+
+export function netReceived(summary: Pick<CaseSummary, 'paidTotal' | 'refundedTotal'>): number {
+  return summary.paidTotal - (summary.refundedTotal ?? 0)
+}
+
+export function refundedNote(refunded: number): string {
+  return `已收已扣掉退給業主的 ${formatMoney(refunded)}`
+}
+
+export function overpaymentLabel(amount: number): string {
+  return `溢收 ${formatMoney(amount)} 待退`
 }

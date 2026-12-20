@@ -90,6 +90,8 @@ export type CaseSummary = {
   materialOrdersOverdue?: number
   materialOrdersLate?: number
   quoteExpiresInDays?: number | null
+  refundedTotal?: number
+  overpaymentDue?: number
   drawingRemindsDue?: number
   feedbackDue?: number
   invoiceReady?: number
@@ -1424,7 +1426,9 @@ export type DeletedClientRefund = {
   deletedAt: string
 }
 
-export type OpenOverpayment = { caseId: number; caseName: string; amount: number }
+export type OpenOverpayment = { caseId: number; caseName: string; amount: number; archived?: boolean }
+
+export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 

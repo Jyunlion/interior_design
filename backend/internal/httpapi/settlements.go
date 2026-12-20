@@ -13,6 +13,7 @@ func (a *api) registerSettlements(mux *http.ServeMux) {
 		"POST /api/settlements/{id}/reminded": a.recordSettlementReminder,
 		"POST /api/cases/{id}/refunds":        a.createClientRefund,
 		"POST /api/refunds/{id}/delete":       a.deleteClientRefund,
+		"GET /api/overpayments":               a.listOpenOverpayments,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -44,6 +45,11 @@ func (a *api) recordSettlementReminder(w http.ResponseWriter, r *http.Request) {
 	}
 	record, err := a.store.RecordSettlementReminder(r.Context(), id)
 	respond(w, http.StatusOK, record, err)
+}
+
+func (a *api) listOpenOverpayments(w http.ResponseWriter, r *http.Request) {
+	open, err := a.store.OpenOverpayments(r.Context())
+	respond(w, http.StatusOK, open, err)
 }
 
 func (a *api) createClientRefund(w http.ResponseWriter, r *http.Request) {

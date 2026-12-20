@@ -181,6 +181,10 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [client-closing-pack](2026-12-19-client-closing-pack.md) | 業主結案資料頁：驗收後進度連結的可列印頁，集合保固、保養、點交、圖面與付款 | #369 |
 | [year-end-close-check](2026-12-19-year-end-close-check.md) | 收支頁 11–2 月「年底結帳檢查」：未開發票收款、已請款未收、支出缺收據照片或進項發票號碼、不在師傅通訊錄的付款對象、營業稅各期速覽，各項連到補資料的頁面，空區塊打 ✓ | #373 |
 | [todo-templates](2026-12-19-todo-templates.md) | 待辦範本（開工前準備、交屋前）一鍵交辦給業主，略過同名未完成待辦，範本在工作室設定編輯 | #378 |
-| [client-refund-record](2026-12-19-client-refund-record.md) | 業主溢收退款紀錄：結算單逐筆顯示已退款、收支與報表當負的收入、現金流與年底檢查列溢收未退 | #379 |
-| [crew-done-confirmation](2026-12-19-crew-done-confirmation.md) | 師傅完工後設計師「確認完工」（可取消）或「請師傅補做」（說明與照片），師傅連結看得到並回報補做完成；首頁「師傅完工待確認」 | #380 |
+| [client-refund-record](2026-12-19-client-refund-record.md) | 業主溢收退款紀錄：結算單逐筆顯示已退款、收支與報表當負的收入、現金流與年底檢查列溢收未退；減項單寫出已多付、溢收結算單不寫尾款、退款末五碼 | #379、#387 |
+| [crew-done-confirmation](2026-12-19-crew-done-confirmation.md) | 師傅完工後設計師「確認完工」（可取消）或「請師傅補做」（說明與照片），師傅連結看得到並回報補做完成，之後仍可展開當時要求；確認時提醒未改善缺失；首頁「師傅完工待確認」 | #380、#388 |
 | [material-order-tracking](2026-12-19-material-order-tracking.md) | 材料下訂與到貨追蹤：晚於師傅進場或逾期未到時首頁提醒、LINE 問廠商 | #377 |
+| [crew-material-status](2026-12-20-crew-material-status.md) | 師傅進場連結顯示同工種材料到貨狀態，晚於進場日紅字提醒，不含廠商 | #382 |
+| [trade-name-matching](2026-12-20-trade-name-matching.md) | 工種名稱寫法不同（水電／水電工程、木工／木作、泥水／泥作等）視為同一工種：材料進場、請款時機、師傅施工項目與缺失、工錢帶入、現金流與工種預算 | #384 |
+| [material-orders-overview](2026-12-20-material-orders-overview.md) | 跨案件「材料未到貨」總表：逾期、晚於進場在前，一鍵已到貨可復原，依廠商篩選並一次 LINE 問同一家廠商 | #389 |
+| [overpayment-alerts](2026-12-20-overpayment-alerts.md) | 溢收待退提示：首頁、案件卡、案件頁與收支頁顯示還沒退的溢收（含封存案件），案件頁「已收」扣掉已退款 | #386 |

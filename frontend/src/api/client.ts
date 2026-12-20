@@ -98,6 +98,7 @@ import { bankStatementInput } from './inputs.ts'
 import type { BankStatementMatch } from './types.ts'
 import type { ExpenseStatementMatch } from './types.ts'
 import type { TaskSnooze, TaskSnoozeClearInput, TaskSnoozeInput } from './types.ts'
+import type { OpenOverpayments } from './types.ts'
 import { crewNameDismissalInput } from './inputs.ts'
 import { taskSnoozeClearInput, taskSnoozeInput } from './inputs.ts'
 import { crewLeftoverInput, crewUnfinishedResolveInput } from './inputs.ts'
@@ -495,6 +496,7 @@ export const api = {
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),
   deleteExpense: (id: number) => request<void>('DELETE', `/expenses/${id}`),
   listDuePayables: () => request<Payable[]>('GET', '/payables/due'),
+  listOpenOverpayments: () => request<OpenOverpayments>('GET', '/overpayments'),
   markExpensesPaid: (input: MarkExpensesPaidInput) => request<{ updated: number }>('POST', '/expenses/paid', markExpensesPaidInput(input)),
   listDeposits: (caseId: number) => request<Deposit[]>('GET', `/cases/${caseId}/deposits`),
   createDeposit: (caseId: number, input: DepositInput) => request<Deposit>('POST', `/cases/${caseId}/deposits`, depositInput(input)),

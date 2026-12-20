@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientRefund, Settlement, SettlementOverview } from '../api/types.ts'
 import ClientRefunds from './ClientRefunds.tsx'
@@ -21,20 +22,36 @@ function Harness({ initial, next }: { initial: SettlementOverview; next: Settlem
   return <ClientRefunds caseData={caseData} overview={shown} shareToken="tok" onChanged={() => setShown(next)} />
 }
 
+function wrapper({ children }: { children: ReactNode }) {
+  return <MemoryRouter>{children}</MemoryRouter>
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
 describe('ClientRefunds', () => {
+  it('scrolls into view when opened from an overpayment reminder', () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    render(
+      <MemoryRouter initialEntries={['/cases/3/settlement#client-refunds']}>
+        <ClientRefunds caseData={caseData} overview={overview({})} shareToken="" onChanged={() => {}} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('region', { name: '退款給業主' })).toHaveAttribute('id', 'client-refunds')
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
   it('stays hidden without overpayment or refunds', () => {
-    const { container } = render(<ClientRefunds caseData={caseData} overview={overview({ refundable: 0 })} shareToken="" onChanged={() => {}} />)
+    const { container } = render(<ClientRefunds caseData={caseData} overview={overview({ refundable: 0 })} shareToken="" onChanged={() => {}} />, { wrapper })
     expect(container).toBeEmptyDOMElement()
   })
 
   it('records a refund and offers the LINE message', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(recorded, 201)))
     vi.stubGlobal('fetch', fetchMock)
-    render(<Harness initial={overview({})} next={overview({ refunds: [recorded], refundedTotal: 4000, refundable: 6000 })} />)
+    render(<Harness initial={overview({})} next={overview({ refunds: [recorded], refundedTotal: 4000, refundable: 6000 })} />, { wrapper })
     expect(screen.getByText('NT$ 10,000')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '＋ 記錄退款' }))
     expect(screen.getByLabelText(/^退款金額/)).toHaveValue('10000')
@@ -61,7 +78,7 @@ describe('ClientRefunds', () => {
     const transfer = { ...recorded, method: 'transfer' as const, note: '', accountLast5: '12345' }
     const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(transfer, 201)))
     vi.stubGlobal('fetch', fetchMock)
-    render(<Harness initial={overview({})} next={overview({ refunds: [transfer], refundedTotal: 4000, refundable: 6000 })} />)
+    render(<Harness initial={overview({})} next={overview({ refunds: [transfer], refundedTotal: 4000, refundable: 6000 })} />, { wrapper })
     fireEvent.click(screen.getByRole('button', { name: '＋ 記錄退款' }))
     fireEvent.change(screen.getByLabelText(/^退款金額/), { target: { value: '4000' } })
     fireEvent.change(screen.getByLabelText('退款日期'), { target: { value: '2026-12-19' } })
@@ -80,7 +97,7 @@ describe('ClientRefunds', () => {
   })
 
   it('hides the account field for cash refunds', () => {
-    render(<ClientRefunds caseData={caseData} overview={overview({})} shareToken="" onChanged={() => {}} />)
+    render(<ClientRefunds caseData={caseData} overview={overview({})} shareToken="" onChanged={() => {}} />, { wrapper })
     fireEvent.click(screen.getByRole('button', { name: '＋ 記錄退款' }))
     expect(screen.getByLabelText(/^帳號末五碼/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('退款方式'), { target: { value: 'cash' } })
@@ -91,7 +108,7 @@ describe('ClientRefunds', () => {
     const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(null, 204)))
     vi.stubGlobal('fetch', fetchMock)
     const deleted = { id: 1, refundId: 9, refundedOn: '2026-12-19', amount: 4000, method: 'cash' as const, note: '', reason: '金額打錯', deletedAt: '2026-12-19T03:00:00Z' }
-    render(<Harness initial={overview({ refunds: [recorded], refundedTotal: 10000, refundable: 0 })} next={overview({ deletedRefunds: [deleted] })} />)
+    render(<Harness initial={overview({ refunds: [recorded], refundedTotal: 10000, refundable: 0 })} next={overview({ deletedRefunds: [deleted] })} />, { wrapper })
     expect(screen.getByText('溢收已全數退還')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '刪除' }))
     fireEvent.change(screen.getByLabelText('刪除原因'), { target: { value: '金額打錯' } })
