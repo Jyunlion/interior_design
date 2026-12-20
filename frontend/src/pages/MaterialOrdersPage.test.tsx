@@ -18,6 +18,8 @@ const base: OpenMaterialOrder = {
   arrivedOn: '',
   crewStartsOn: '',
   warnings: ['overdue'],
+  expenseId: null,
+  expenseAmount: 0,
   createdAt: '2026-12-10T02:00:00Z',
 }
 
@@ -99,6 +101,35 @@ describe('MaterialOrdersPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '復原：木皮' }))
     expect(await screen.findByRole('button', { name: '已到貨：木皮' })).toBeInTheDocument()
     expect(calls.at(-1)).toEqual({ method: 'POST', url: '/api/material-orders/1/reopen' })
+  })
+
+  it('records a just-arrived order as an expense with the vendor prefilled', async () => {
+    const arrived = { ...base, arrivedOn: '2026-12-19', warnings: [] }
+    const bodies: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.body) {
+          bodies.push(String(init.body))
+        }
+        const body = url.endsWith('/expense') ? { ...arrived, expenseId: 5, expenseAmount: 9000 } : url.endsWith('/arrived') ? arrived : { orders: [base] }
+        return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    renderPage()
+    expect(await screen.findByText('木皮')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '記成支出：木皮' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '已到貨：木皮' }))
+    fireEvent.click(await screen.findByRole('button', { name: '記成支出：木皮' }))
+    expect(screen.getByLabelText('付給誰')).toHaveValue('林木行')
+    expect(screen.getByLabelText('備註（選填）')).toHaveValue('木皮')
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '9000' } })
+    fireEvent.click(screen.getByRole('button', { name: '記成支出' }))
+    expect(await screen.findByText('已記支出 NT$ 9,000')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /記成支出/ })).toBeNull()
+    expect(screen.getByRole('button', { name: '復原：木皮' })).toBeInTheDocument()
+    expect(JSON.parse(bodies.at(-1) ?? '{}')).toMatchObject({ payee: '林木行', trade: '木作', amount: 9000, spentOn: '2026-12-19' })
   })
 
   it('filters by vendor and asks that vendor about all of its orders at once', async () => {

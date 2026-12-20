@@ -1,4 +1,4 @@
-import type { Case, CaseSummary, MaterialOrder, MaterialOrderWarning, Selection } from '../api/types.ts'
+import type { Case, CaseSummary, ExpenseInput, MaterialOrder, MaterialOrderWarning, Selection } from '../api/types.ts'
 import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
 
@@ -109,4 +109,24 @@ function vendorOrderLine(order: VendorOrder, index: number): string {
 
 export function vendorBatchMessage(vendor: string, orders: VendorOrder[]): string {
   return [`${vendor}您好，想確認下面這幾筆訂貨的到貨日：`, ...orders.map(vendorOrderLine), '麻煩回覆各筆可以送到的日期，有師傅進場的請盡量在進場前送到，謝謝！'].join('\n')
+}
+
+export function materialOrderCanExpense(order: Pick<MaterialOrder, 'arrivedOn' | 'expenseId'>): boolean {
+  return materialOrderArrived(order) && order.expenseId === null
+}
+
+export function materialOrderExpenseDraft(order: Pick<MaterialOrder, 'item' | 'vendor' | 'note' | 'trade' | 'arrivedOn'>): ExpenseInput {
+  return {
+    spentOn: order.arrivedOn,
+    payee: order.vendor,
+    trade: order.trade,
+    amount: 0,
+    note: order.note ? `${order.item}（${order.note}）` : order.item,
+    paid: true,
+    paidOn: order.arrivedOn,
+    photoIds: [],
+    reimbursable: false,
+    expectedPayOn: '',
+    invoiceNo: '',
+  }
 }

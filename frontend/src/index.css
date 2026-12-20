@@ -4796,3 +4796,7 @@ html.share-large .share-page {
 .rework-request__count {
   flex: none;
 }
+
+.material-order__expense {
+  align-self: flex-start;
+}
