@@ -298,6 +298,29 @@ describe('ReceivablesPage', () => {
     expect(within(section).getByText(/未填預計退還日/)).toBeInTheDocument()
   })
 
+  it('lists overpayments owed to clients, archived cases included, and scrolls there from the home reminder', async () => {
+    const open = { total: 10000, items: [{ caseId: 3, caseName: '林宅', amount: 4000 }, { caseId: 4, caseName: '陳宅', amount: 6000, archived: true }] }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        return respond(url.includes('/api/overpayments') ? open : url.includes('/api/cases') ? [] : overview)
+      }),
+    )
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    render(
+      <MemoryRouter initialEntries={['/money#overpayments']}>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '溢收待退' })
+    expect(within(section).getByRole('heading')).toHaveTextContent('NT$ 10,000')
+    expect(within(section).getByRole('link', { name: '林宅到結算單記錄退款NT$ 4,000' })).toHaveAttribute('href', '/cases/3/settlement#client-refunds')
+    expect(within(section).getByRole('link', { name: '陳宅已封存・到結算單記錄退款NT$ 6,000' })).toHaveAttribute('href', '/cases/4/settlement#client-refunds')
+    await waitFor(() => expect(scroll).toHaveBeenCalled())
+  })
+
   it('shows the shortfall of a part-paid milestone', async () => {
     const withPartial: ReceivablesOverview = {
       ...overview,

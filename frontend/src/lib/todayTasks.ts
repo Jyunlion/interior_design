@@ -1,4 +1,4 @@
-import type { Case, CaseSummary, Payable, StopNotice } from '../api/types.ts'
+import type { Case, CaseSummary, OpenOverpayment, Payable, StopNotice } from '../api/types.ts'
 import { waitingClientAnchor } from './attention.ts'
 import { clientItemsAnchor } from './clientItems.ts'
 import { caseFeedbackAnchor } from './clientFeedback.ts'
@@ -9,23 +9,25 @@ import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
+import { clientRefundsPath } from './settlement.ts'
 
 export type TodayFocus = 'delayRisk' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone'
 
 export type TodayTask = {
-  key: 'billing' | 'payables' | 'invoiceReady' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
+  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
   label: string
   detail: string
   to?: string
   focus?: TodayFocus
 }
 
-type TaskGroup = 'billing' | 'payables' | 'invoiceReady' | 'stopNotice' | 'resume' | TodayFocus
+type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'stopNotice' | 'resume' | TodayFocus
 
 export const todayTaskOrder: readonly TaskGroup[] = [
   'delayRisk',
   'payables',
   'billing',
+  'overpayments',
   'remind',
   'drawings',
   'clientItems',
@@ -189,6 +191,19 @@ function payablesTask(due: Payable[], today: string): TodayTask {
   return { key: 'payables', label: `該付款 ${due.length} 筆`, detail: `合計 ${formatMoney(due.reduce((sum, p) => sum + p.amount, 0))}`, to: '/money#payables' }
 }
 
+export const overpaymentsAnchor = 'overpayments'
+
+function overpaymentsTask(open: OpenOverpayment[]): TodayTask {
+  const total = open.reduce((sum, o) => sum + o.amount, 0)
+  const names = caseNames(open.map((o) => ({ name: o.caseName })))
+  return {
+    key: 'overpayments',
+    label: `溢收待退 ${open.length} 案`,
+    detail: `${names}・共 ${formatMoney(total)}`,
+    to: open.length === 1 ? clientRefundsPath(open[0].caseId) : `/money#${overpaymentsAnchor}`,
+  }
+}
+
 function stopNoticeTasks(notices: StopNotice[], today: string): TodayTask[] {
   return notices
     .filter((notice) => noticeStatus(notice, today).onLinks)
@@ -214,7 +229,7 @@ function resumeTasks(notices: StopNotice[]): TodayTask[] {
     }))
 }
 
-export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(), notices: StopNotice[] = []): TodayTask[] {
+export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(), notices: StopNotice[] = [], overpayments: OpenOverpayment[] = []): TodayTask[] {
   const tasks: TodayTask[] = []
   const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
   if (billing.length > 0) {
@@ -228,6 +243,9 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   }
   if (due.length > 0) {
     tasks.push(payablesTask(due, today))
+  }
+  if (overpayments.length > 0) {
+    tasks.push(overpaymentsTask(overpayments))
   }
   tasks.push(...stopNoticeTasks(notices, today))
   tasks.push(...resumeTasks(notices))

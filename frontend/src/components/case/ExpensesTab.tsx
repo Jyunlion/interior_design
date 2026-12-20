@@ -5,6 +5,7 @@ import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } fro
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
 import { advanceTotals, budgetByTrade, caseMargins, costExpenses, costVariance, costVarianceAnchor, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type CostVarianceRow, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
+import { netReceived } from '../../lib/settlement.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import CaseMarginRows from '../CaseMarginRows.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -71,7 +72,9 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
     }
   }
 
-  const { contractTotal, paidTotal } = caseData.summary
+  const { contractTotal } = caseData.summary
+  const paidTotal = netReceived(caseData.summary)
+  const refunded = caseData.summary.refundedTotal ?? 0
   const contractTax = caseData.summary.contractTax ?? 0
   const costs = costExpenses(expenses)
   const advances = advanceTotals(expenses)
@@ -106,7 +109,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
           </dd>
         </div>
         <div>
-          <dt>業主已付</dt>
+          <dt>{refunded > 0 ? '業主已付（扣掉已退）' : '業主已付'}</dt>
           <dd>
             <Money amount={paidTotal} />
           </dd>

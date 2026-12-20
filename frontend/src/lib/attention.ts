@@ -2,6 +2,7 @@ import type { Case, CaseSummary } from '../api/types.ts'
 import type { CaseTabKey, MoneyView, SiteView } from './caseTabs.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { finishOverdueDays } from './plannedDates.ts'
+import { overpaymentLabel } from './settlement.ts'
 
 export const followUpDays = 3
 
@@ -85,6 +86,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   const late = finishOverdueDays(c, today)
   if (late > 0) {
     flags.push({ label: `超過預計完工 ${late} 天`, tone: 'attention' })
+  }
+  if (summary.overpaymentDue) {
+    flags.push({ label: overpaymentLabel(summary.overpaymentDue), tone: 'attention' })
   }
   if (summary.overdueDeposits) {
     flags.push({ label: `押金到期未退 ${summary.overdueDeposits} 筆`, tone: 'attention' })
