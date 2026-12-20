@@ -1,18 +1,25 @@
 import type { PunchItem } from '../api/types.ts'
 import { crewGreeting } from './greeting.ts'
+import { tradeKey } from './tradeKey.ts'
 
 export type TradeGroup = { trade: string; tradeKey: string; items: PunchItem[] }
 
 export function openItemsByTrade(items: PunchItem[]): TradeGroup[] {
-  const groups = new Map<string, PunchItem[]>()
+  const groups = new Map<string, TradeGroup>()
   for (const item of items) {
     if (item.status !== 'open' || item.fixReport) {
       continue
     }
-    const key = item.trade.trim()
-    groups.set(key, [...(groups.get(key) ?? []), item])
+    const key = tradeKey(item.trade)
+    const group = groups.get(key)
+    if (group) {
+      group.items.push(item)
+    } else {
+      const trade = item.trade.trim()
+      groups.set(key, { trade: trade || '其他', tradeKey: trade, items: [item] })
+    }
   }
-  return [...groups.entries()].map(([key, grouped]) => ({ trade: key || '其他', tradeKey: key, items: grouped }))
+  return [...groups.values()]
 }
 
 export function punchMessage(caseName: string, address: string, group: TradeGroup, crewName = ''): string {

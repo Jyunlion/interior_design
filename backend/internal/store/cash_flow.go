@@ -386,6 +386,7 @@ type caseTrade struct {
 
 type upcomingCrew struct {
 	caseName string
+	trade    string
 	crewName string
 	startsOn time.Time
 	endsOn   time.Time
@@ -436,9 +437,9 @@ func crewPayouts(key caseTrade, assigned []upcomingCrew, remaining int64, window
 		if shares[i] <= 0 || crew.endsOn.After(window.until) {
 			continue
 		}
-		label := key.trade
+		label := crew.trade
 		if crew.crewName != "" {
-			label = key.trade + "・" + crew.crewName
+			label = crew.trade + "・" + crew.crewName
 		}
 		items = append(items, CashFlowItem{
 			On: dateString(crew.endsOn), OriginalOn: dateString(crew.endsOn), Direction: CashOut, Kind: CashFlowCrew, Estimated: true,
@@ -464,7 +465,7 @@ func (s *Store) upcomingCrews(ctx context.Context, today time.Time) (map[caseTra
 		var key caseTrade
 		var crew upcomingCrew
 		var startsOn, endsOn string
-		if err := rows.Scan(&key.caseID, &crew.caseName, &key.trade, &crew.crewName, &startsOn, &endsOn); err != nil {
+		if err := rows.Scan(&key.caseID, &crew.caseName, &crew.trade, &crew.crewName, &startsOn, &endsOn); err != nil {
 			return nil, nil, fmt.Errorf("scan upcoming crew: %w", err)
 		}
 		var startErr, endErr error
@@ -473,7 +474,8 @@ func (s *Store) upcomingCrews(ctx context.Context, today time.Time) (map[caseTra
 		if startErr != nil || endErr != nil {
 			continue
 		}
-		key.trade = strings.TrimSpace(key.trade)
+		crew.trade = strings.TrimSpace(crew.trade)
+		key.trade = domain.TradeKey(crew.trade)
 		if _, seen := crews[key]; !seen {
 			order = append(order, key)
 		}
@@ -507,7 +509,7 @@ func (s *Store) estimatedCostByTrade(ctx context.Context) (map[caseTrade]int64, 
 		if err := rows.Scan(&key.caseID, &key.trade, &line.QuantityMilli, &line.UnitPrice); err != nil {
 			return nil, fmt.Errorf("scan estimated cost: %w", err)
 		}
-		key.trade = strings.TrimSpace(key.trade)
+		key.trade = domain.TradeKey(key.trade)
 		costs[key] += line.Amount()
 	}
 	if err := rows.Err(); err != nil {
@@ -530,7 +532,8 @@ func (s *Store) spentByTrade(ctx context.Context) (map[caseTrade]int64, error) {
 		if err := rows.Scan(&key.caseID, &key.trade, &amount); err != nil {
 			return nil, fmt.Errorf("scan spent by trade: %w", err)
 		}
-		spent[key] = amount.Int64
+		key.trade = domain.TradeKey(key.trade)
+		spent[key] += amount.Int64
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate spent by trade: %w", err)

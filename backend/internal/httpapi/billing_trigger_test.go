@@ -368,3 +368,33 @@ func TestFirstMilestoneBecomesReadyOnceTheQuoteIsConfirmed(t *testing.T) {
 		t.Fatalf("second milestone got the implied trigger after billing started: %+v", trigger)
 	}
 }
+
+func TestMilestoneTradeTriggerMatchesTradeWrittenDifferently(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(1000000)
+	ms := tc.setMilestones(caseID, 300000, 300000, 400000)
+	plumbing := tc.scheduleTrade(caseID, "水電工程", "2026-12-02")
+	rewiring := tc.scheduleTrade(caseID, "水電師傅", "2026-12-04")
+	tc.scheduleTrade(caseID, "電工", "2026-12-05")
+
+	if trades := tc.paymentsResponse(caseID).TriggerTrades; strings.Join(trades, ",") != "水電工程,電工" {
+		t.Fatalf("trigger trades = %v, want 水電工程,電工", trades)
+	}
+	tc.setTrigger(ms[1].ID, domain.BillingTriggerTradeDone, "水電", http.StatusOK)
+	tc.setTrigger(ms[2].ID, domain.BillingTriggerTradeDone, "油漆", http.StatusBadRequest)
+	tc.requestPayment(ms[0].ID)
+
+	*tc.clock = time.Date(2026, 12, 3, 2, 0, 0, 0, time.UTC)
+	tc.reportCrewDone(plumbing)
+	if summary := tc.caseSummary(caseID); summary.BillingReady != 0 {
+		t.Fatalf("ready with one plumbing crew still working: %+v", summary)
+	}
+	*tc.clock = time.Date(2026, 12, 5, 2, 0, 0, 0, time.UTC)
+	tc.reportCrewDone(rewiring)
+	ready := tc.milestones(caseID)[1].Trigger
+	if ready == nil || !ready.Ready || ready.MetOn != "2026-12-05" {
+		t.Fatalf("trigger after both plumbing crews: %+v", ready)
+	}
+}

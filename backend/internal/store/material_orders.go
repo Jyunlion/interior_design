@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -92,8 +93,30 @@ func (input MaterialOrderInput) normalized(today string) (MaterialOrderInput, er
 }
 
 const materialOrderColumns = `mo.id, mo.case_id, mo.item, mo.vendor, mo.note, mo.trade, mo.ordered_on, mo.expected_on, mo.arrived_on,
-	COALESCE((SELECT MIN(ka.starts_on) FROM crew_assignments ka
-		WHERE ka.case_id = mo.case_id AND mo.trade <> '' AND ka.trade = mo.trade AND ka.done_at IS NULL), ''), mo.created_at`
+	COALESCE((SELECT CAST(json_agg(json_build_object('trade', ka.trade, 'startsOn', ka.starts_on)) AS TEXT) FROM crew_assignments ka
+		WHERE ka.case_id = mo.case_id AND mo.trade <> '' AND ka.done_at IS NULL), ''), mo.created_at`
+
+type openCrewStart struct {
+	Trade    string `json:"trade"`
+	StartsOn string `json:"startsOn"`
+}
+
+func firstCrewStartFor(trade, rawStarts string) (string, error) {
+	if rawStarts == "" {
+		return "", nil
+	}
+	var starts []openCrewStart
+	if err := json.Unmarshal([]byte(rawStarts), &starts); err != nil {
+		return "", fmt.Errorf("decode open crew starts: %w", err)
+	}
+	first := ""
+	for _, start := range starts {
+		if domain.SameTrade(start.Trade, trade) && (first == "" || start.StartsOn < first) {
+			first = start.StartsOn
+		}
+	}
+	return first, nil
+}
 
 const materialOrderOrder = ` ORDER BY CASE WHEN mo.arrived_on = '' THEN 0 ELSE 1 END, CASE WHEN mo.expected_on = '' THEN 1 ELSE 0 END,
 	CASE WHEN mo.arrived_on = '' THEN mo.expected_on ELSE '' END, mo.arrived_on DESC, mo.id`
@@ -104,9 +127,13 @@ func (s *Store) queryMaterialOrders(ctx context.Context, where string, args ...a
 	err := eachRow(ctx, s.db, "material orders", `SELECT `+materialOrderColumns+` FROM material_orders mo WHERE `+where+materialOrderOrder, args,
 		func(row rowScanner) error {
 			var order MaterialOrder
-			var createdAt string
+			var createdAt, crewStarts string
 			if err := row.Scan(&order.ID, &order.CaseID, &order.Item, &order.Vendor, &order.Note, &order.Trade, &order.OrderedOn,
-				&order.ExpectedOn, &order.ArrivedOn, &order.CrewStartsOn, &createdAt); err != nil {
+				&order.ExpectedOn, &order.ArrivedOn, &crewStarts, &createdAt); err != nil {
+				return err
+			}
+			var err error
+			if order.CrewStartsOn, err = firstCrewStartFor(order.Trade, crewStarts); err != nil {
 				return err
 			}
 			order.CreatedAt = mustParseTime(createdAt)

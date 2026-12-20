@@ -60,7 +60,7 @@ describe('grossMargin', () => {
     ] as ChangeOrder[]
     const expenses = [
       { ...expense(1, '阿明', 90000), trade: '水電' },
-      { ...expense(2, '阿明', 40000), trade: '水電 ' },
+      { ...expense(2, '阿明', 40000), trade: '水電工程 ' },
       { ...expense(3, '油漆行', 30000), trade: '油漆' },
       { ...expense(4, '雜支', 1000), trade: '' },
     ]
