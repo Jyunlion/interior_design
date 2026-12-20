@@ -2042,6 +2042,16 @@ export type TaxPeriodInput = {
   tax: number
 }
 
+export type TaxPeriodRefund = {
+  refundId: number
+  caseId: number
+  caseName: string
+  refundedOn: string
+  amount: number
+  net: number
+  tax: number
+}
+
 export type TaxPeriodReport = {
   period: string
   from: string
@@ -2051,6 +2061,9 @@ export type TaxPeriodReport = {
   totals: TaxPeriodTotals
   uninvoicedCount: number
   uninvoicedTotal: number
+  refunds: TaxPeriodRefund[]
+  refundTotals: TaxPeriodTotals
+  outputTotals: TaxPeriodTotals
   inputs: TaxPeriodInput[]
   inputTotals: TaxPeriodTotals
   estimatedTax: number
@@ -2171,6 +2184,9 @@ export type YearEndPeriod = {
   salesCount: number
   salesAmount: number
   salesTax: number
+  refundCount: number
+  refundAmount: number
+  refundTax: number
   inputCount: number
   inputTax: number
   estimatedTax: number

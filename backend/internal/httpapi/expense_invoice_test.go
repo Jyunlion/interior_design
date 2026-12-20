@@ -81,7 +81,7 @@ func TestTaxPeriodReportListsInputInvoicesByExpenseDate(t *testing.T) {
 		{"2026-12-31", "陳宅", "冠軍建材", "CD-11111111", "10500", "10000", "500"},
 		{"合計", "", "", "2 筆", "42000", "40000", "2000"},
 		{"", "", "", "", "", "", ""},
-		{"估計留抵", "", "", "銷項稅額 − 進項稅額", "", "", "1000"},
+		{"估計留抵", "", "", "銷項淨稅額 − 進項稅額", "", "", "1000"},
 	}
 	if got := rows[len(rows)-len(want):]; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("input rows =\n%v\nwant\n%v", got, want)

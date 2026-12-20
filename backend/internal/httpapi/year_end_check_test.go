@@ -113,7 +113,7 @@ func TestYearEndCheckListsGapsPerSection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if period.SalesCount != report.Totals.Count || period.SalesAmount != report.Totals.Amount || period.SalesTax != report.Totals.Tax ||
+		if period.SalesCount != report.Totals.Count || period.SalesAmount != report.Totals.Amount || period.SalesTax != report.Totals.Tax || period.RefundTax != report.RefundTotals.Tax ||
 			period.InputCount != report.InputTotals.Count || period.InputTax != report.InputTotals.Tax || period.EstimatedTax != report.EstimatedTax ||
 			period.UninvoicedCount != report.UninvoicedCount || period.UninvoicedAmount != report.UninvoicedTotal {
 			t.Fatalf("period %s = %+v, tax report = %+v", period.Period, period, report)
