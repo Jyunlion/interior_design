@@ -51,14 +51,23 @@ type shareMoneySection struct {
 	Remaining int64            `json:"remaining"`
 }
 
+type shareMoneyRefund struct {
+	RefundedOn   string              `json:"refundedOn"`
+	Amount       int64               `json:"amount"`
+	Method       store.PaymentMethod `json:"method"`
+	AccountLast5 string              `json:"accountLast5"`
+}
+
 type shareMoney struct {
-	ContractReady  bool              `json:"contractReady"`
-	Construction   shareMoneySection `json:"construction"`
-	RetentionHeld  int64             `json:"retentionHeld"`
-	DesignFees     shareMoneySection `json:"designFees"`
-	Advances       shareMoneySection `json:"advances"`
-	PaidTotal      int64             `json:"paidTotal"`
-	RemainingTotal int64             `json:"remainingTotal"`
+	ContractReady  bool               `json:"contractReady"`
+	Construction   shareMoneySection  `json:"construction"`
+	RetentionHeld  int64              `json:"retentionHeld"`
+	DesignFees     shareMoneySection  `json:"designFees"`
+	Advances       shareMoneySection  `json:"advances"`
+	PaidTotal      int64              `json:"paidTotal"`
+	RemainingTotal int64              `json:"remainingTotal"`
+	Refunds        []shareMoneyRefund `json:"refunds"`
+	RefundedTotal  int64              `json:"refundedTotal"`
 }
 
 type shareMoneySources struct {
@@ -67,6 +76,7 @@ type shareMoneySources struct {
 	Payments   []store.PaymentMilestone
 	DesignFees []store.PaymentMilestone
 	Advances   []store.PaymentMilestone
+	Refunds    []store.ClientRefund
 	StartOn    string
 	FinishOn   string
 	Today      time.Time
@@ -74,13 +84,15 @@ type shareMoneySources struct {
 
 func buildShareMoney(sources shareMoneySources) shareMoney {
 	totals := sources.Totals
-	construction := shareMoneySection{Lines: moneyLines(sources.Payments), Paid: totals.PaidTotal}
+	refunds, refunded := clientVisibleRefunds(sources.Refunds)
+	construction := shareMoneySection{Lines: moneyLines(sources.Payments), Paid: totals.PaidTotal - refunded}
 	addExpectedTiming(construction.Lines, sources)
 	var retentionHeld int64
 	if sources.Ready {
-		retentionHeld = domain.HeldRetention(retentionNotYetDue(sources.Payments), totals.Balance)
+		balance := domain.DueAfterRefunds(totals.Balance, refunded)
+		retentionHeld = domain.HeldRetention(retentionNotYetDue(sources.Payments), balance)
 		construction.Total = totals.ContractTotal
-		construction.Remaining = max(totals.Balance-retentionHeld, 0)
+		construction.Remaining = max(balance-retentionHeld, 0)
 	}
 	design := shareMoneySection{Lines: moneyLines(sources.DesignFees), Total: totals.DesignFeeTotal, Paid: totals.DesignPaidTotal,
 		Remaining: max(totals.DesignBalance, 0)}
@@ -93,7 +105,18 @@ func buildShareMoney(sources shareMoneySources) shareMoney {
 		ContractReady: sources.Ready, Construction: construction, RetentionHeld: retentionHeld, DesignFees: design, Advances: advances,
 		PaidTotal:      construction.Paid + design.Paid + advances.Paid,
 		RemainingTotal: construction.Remaining + design.Remaining + advances.Remaining,
+		Refunds:        refunds, RefundedTotal: refunded,
 	}
+}
+
+func clientVisibleRefunds(refunds []store.ClientRefund) ([]shareMoneyRefund, int64) {
+	visible := make([]shareMoneyRefund, 0, len(refunds))
+	var total int64
+	for _, refund := range refunds {
+		visible = append(visible, shareMoneyRefund{RefundedOn: refund.RefundedOn, Amount: refund.Amount, Method: refund.Method, AccountLast5: refund.AccountLast5})
+		total += refund.Amount
+	}
+	return visible, total
 }
 
 func waivedTotal(lines []shareMoneyLine) int64 {

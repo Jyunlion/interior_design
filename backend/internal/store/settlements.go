@@ -107,13 +107,19 @@ func (in *settlementInputs) settlement() domain.Settlement {
 	return domain.NewSettlement(quote, in.changes, in.milestones, in.designFees).WithAdvances(in.advances, in.requests)
 }
 
-func (s *Store) PaymentTotals(ctx context.Context, caseID int64) (domain.Settlement, bool, error) {
-	inputs, err := loadSettlementInputs(ctx, s.db, []int64{caseID})
-	if err != nil {
-		return domain.Settlement{}, false, err
-	}
+func (s *Store) PaymentTotals(ctx context.Context, caseID int64) (domain.Settlement, bool, []ClientRefund, error) {
+	inputs := map[int64]*settlementInputs{caseID: {}}
 	in := inputs[caseID]
-	return in.settlement(), in.quote != nil, nil
+	refunds, err := s.settlementQuoteWithRefunds(ctx, caseID, in)
+	if err != nil {
+		return domain.Settlement{}, false, nil, err
+	}
+	for _, load := range []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementChanges, settlementPayments, settlementAdvances} {
+		if err := load(ctx, s.db, []int64{caseID}, inputs); err != nil {
+			return domain.Settlement{}, false, nil, err
+		}
+	}
+	return in.settlement(), in.quote != nil, refunds, nil
 }
 
 func settlementQuotes(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
