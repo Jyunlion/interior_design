@@ -937,6 +937,10 @@ describe('SharePage', () => {
 
     expect(await screen.findByText(/^阿明 已於 .* 回報補做完成，等設計師確認$/)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '設計師請您補做' })).toBeNull()
+    const request = screen.getByText('設計師當時要求：浴室門檻矽利康沒收邊').closest('details')
+    expect(request).not.toHaveAttribute('open')
+    expect(within(request as HTMLElement).getByText('・1 張照片')).toBeInTheDocument()
+    expect(within(request as HTMLElement).getByRole('img', { name: '當時要補做的地方', hidden: true })).toHaveAttribute('src', expect.stringContaining('/api/share/abc/photos/21'))
     expect(posted).toEqual([{ url: '/api/share/abc/rework-done', body: { name: '阿明', note: '已重新收邊', photoIds: [] } }])
   })
 
@@ -948,6 +952,18 @@ describe('SharePage', () => {
 
     expect(await screen.findByText(/^設計師已確認完工（.*），辛苦了！$/)).toBeInTheDocument()
     expect(screen.getByText('已確認完工', { selector: '.badge' })).toBeInTheDocument()
+  })
+
+  it('keeps the designer rework request on the crew link after confirmation', async () => {
+    const rework = { requestedAt: '2026-12-17T02:00:00Z', note: '浴室門檻矽利康沒收邊', photoIds: [], doneAt: '2026-12-18T02:00:00Z', doneBy: '阿明', doneNote: '' }
+    const crew = { trade: '水電', crewName: '阿明', startsOn: '2026-12-14', endsOn: '2026-12-16', note: '', siteRules: '', confirmedAt: '2026-12-10T02:00:00Z', confirmedBy: '阿明', doneAt: '2026-12-16T09:00:00Z', doneBy: '阿明', doneNote: '', unfinished: [], photoIds: [], drawings: [], reschedule: null, neighbors: [], work: { hasConfirmedQuote: true, items: [] }, doneConfirmedAt: '2026-12-19T02:00:00Z', rework }
+    const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    expect(await screen.findByText(/^設計師已確認完工（.*），辛苦了！$/)).toBeInTheDocument()
+    expect(screen.getByText('設計師當時要求：浴室門檻矽利康沒收邊')).toBeInTheDocument()
+    expect(screen.queryByText('・0 張照片')).toBeNull()
   })
 
   it('opens the latest version of a shared drawing', async () => {

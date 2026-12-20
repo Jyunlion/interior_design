@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
-import { crewReviewState } from '../../lib/crewDoneReview.ts'
+import { crewReviewState, pastReworkRequest } from '../../lib/crewDoneReview.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 
 const maxPhotos = 10
@@ -102,7 +103,17 @@ function CrewRework({ token, crew, onUpdated }: Props) {
   )
 }
 
-export function DoneReviewNotice({ crew }: { crew: ShareCrew }) {
+export function DoneReviewNotice({ token, crew }: { token: string; crew: ShareCrew }) {
+  const pastRequest = pastReworkRequest(crew)
+  return (
+    <>
+      <DoneReviewStatus crew={crew} />
+      {pastRequest && <ReworkRequestFold label="設計師當時要求" rework={pastRequest} photoSrc={(id) => sharePhotoUrl(token, id)} />}
+    </>
+  )
+}
+
+function DoneReviewStatus({ crew }: { crew: ShareCrew }) {
   const state = crewReviewState(crew)
   if (state === 'confirmed' && crew.doneConfirmedAt) {
     return <p className="notice notice--done">設計師已確認完工（{formatDateTime(crew.doneConfirmedAt)}），辛苦了！</p>
