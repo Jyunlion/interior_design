@@ -2,7 +2,7 @@
 
 - 日期：2026-12-20
 - 狀態：完成
-- PR：#443；#392 補確認完工前的未改善缺失數
+- PR：#443；#392 補確認完工前的未改善缺失數；#396 補工資未付
 
 ## 目標
 
@@ -50,6 +50,7 @@
 | `store/crew_contacts.go` 通訊錄工種去重 | 逐字 | `SameTrade` |
 | `httpapi/client_supplied_items.go` `firstTradeStarts`（自備品、材料的工種進場日） | 逐字 | `TradeKey` |
 | `store/crew_done_review.go` 確認完工前的未改善缺失數（#392 補，#388 後加的） | 子查詢 `BTRIM(p.trade) = BTRIM(a.trade)` | 排程查詢欄位回傳該案待改善且未回報缺失的工種 JSON，`countSameTrade` 在 Go 用 `SameTrade` 計數，查詢數不變 |
+| `store/unpaid_labor.go` 首頁「工資未付」比對已記的工錢（#396 補） | 子查詢 `TRIM(e.trade) = a.trade` | 子查詢回傳該師傅在該案的未歸帳支出 JSON（工種、金額），`recordedLabor` 在 Go 用 `SameTrade` 加總；同師傅的「水電」「水電工程」排程併成一組，不重複扣已記工錢 |
 | 前端 `lib/crews.ts` 依工種推薦師傅 | `===` | `sameTrade` |
 | 前端 `lib/crewPay.ts` 上次工錢是否同工種 | `trim() ===` | `tradeKey` |
 | 前端 `CaseClientItems.tsx` 建議送達日 | `===` | `sameTrade` |
@@ -57,7 +58,7 @@
 | 前端 `lib/punch.ts` 缺失依工種分組 | `trim()` | `tradeKey`，傳給後端的仍是原文 |
 | 前端 `lib/expenses.ts` 各工種預算對照 | `trim()` | `tradeKey`，顯示第一次出現的寫法 |
 
-- 查過不需改的：師傅交接留言（#368 `previousHandoffs`／`nextTrade`）與首頁可能延誤（#365 `delayRisks`）都只看排程日期，不比工種；材料晚到的首頁提醒走 `queryMaterialOrders`，已含在第一列。
+- 查過不需改的：項目庫（`catalog_items`）、常用句（`site_log_phrases`）的 SQL `trade = ?` 是自訂清單的去重，依範圍刻意保留；師傅交接留言（#368 `previousHandoffs`／`nextTrade`）與首頁可能延誤（#365 `delayRisks`）都只看排程日期，不比工種；材料晚到的首頁提醒走 `queryMaterialOrders`，已含在第一列。
 
 ## 步驟
 

@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -19,6 +21,28 @@ type laborPayRow struct {
 	lastWorkOn string
 	claimed    int64
 	recorded   int64
+}
+
+type laborExpense struct {
+	Trade  string `json:"trade"`
+	Amount int64  `json:"amount"`
+}
+
+func recordedLabor(raw, trade string) (int64, error) {
+	if raw == "" {
+		return 0, nil
+	}
+	var expenses []laborExpense
+	if err := json.Unmarshal([]byte(raw), &expenses); err != nil {
+		return 0, fmt.Errorf("decode labor expenses: %w", err)
+	}
+	var total int64
+	for _, expense := range expenses {
+		if domain.SameTrade(expense.Trade, trade) {
+			total += expense.Amount
+		}
+	}
+	return total, nil
 }
 
 type unpaidLabor struct {
@@ -47,7 +71,7 @@ func unpaidLaborByCase(rows []laborPayRow, today string) map[int64]unpaidLabor {
 	groups := []*laborGroup{}
 	byKey := map[laborGroupKey]*laborGroup{}
 	for _, row := range rows {
-		key := laborGroupKey{row.caseID, row.crewName, row.trade}
+		key := laborGroupKey{row.caseID, row.crewName, domain.TradeKey(row.trade)}
 		group := byKey[key]
 		if group == nil {
 			group = &laborGroup{key: key, recorded: row.recorded}
@@ -94,17 +118,25 @@ func (s *Store) withUnpaidLabor(ctx context.Context, scope caseScope, cases []Ca
 			a.day_rate * COALESCE((SELECT SUM(d.workers) FROM crew_labor_days d WHERE d.crew_assignment_id = a.id), 0),
 			COALESCE((SELECT MAX(d.work_on) FROM crew_labor_days d WHERE d.crew_assignment_id = a.id), ''),
 			COALESCE((SELECT SUM(k.amount) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned'), 0),
-			COALESCE((SELECT SUM(e.amount) FROM case_expenses e WHERE e.case_id = a.case_id AND TRIM(e.payee) = a.crew_name AND TRIM(e.trade) = a.trade
-				AND NOT e.reimbursable AND NOT EXISTS (SELECT 1 FROM crew_claims k WHERE k.expense_id = e.id)), 0)
+			COALESCE((SELECT CAST(json_agg(json_build_object('trade', e.trade, 'amount', e.amount)) AS TEXT) FROM case_expenses e WHERE e.case_id = a.case_id AND TRIM(e.payee) = a.crew_name
+				AND NOT e.reimbursable AND NOT EXISTS (SELECT 1 FROM crew_claims k WHERE k.expense_id = e.id)), '')
 		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		 WHERE `+where+` AND c.archived_at IS NULL AND a.day_rate IS NOT NULL AND a.crew_name <> ''
 			AND EXISTS (SELECT 1 FROM crew_labor_days d WHERE d.crew_assignment_id = a.id)
 		 ORDER BY a.case_id, a.starts_on, a.id`, args,
 		func(row rowScanner) error {
 			var r laborPayRow
-			err := row.Scan(&r.scheduleID, &r.caseID, &r.crewName, &r.trade, &r.endsOn, &r.payable, &r.lastWorkOn, &r.claimed, &r.recorded)
+			var rawExpenses string
+			if err := row.Scan(&r.scheduleID, &r.caseID, &r.crewName, &r.trade, &r.endsOn, &r.payable, &r.lastWorkOn, &r.claimed, &rawExpenses); err != nil {
+				return err
+			}
+			recorded, err := recordedLabor(rawExpenses, r.trade)
+			if err != nil {
+				return err
+			}
+			r.recorded = recorded
 			rows = append(rows, r)
-			return err
+			return nil
 		})
 	if err != nil {
 		return nil, err
