@@ -56,5 +56,13 @@
 - 測試：`domain/refund_test.go`、`httpapi/client_refunds_test.go`（建立／金額上限／沒有溢收／確認後仍可退／刪除留存／業主分享頁不含備註／收支 CSV／月報／年度／現金流／年底檢查）、備份還原種子列、`ClientRefunds.test.tsx`、`SettlementStatement.test.tsx`、`settlement.test.ts`。
 - 指令：wf-verify 相關測試、golangci-lint、typecheck、lint、build、size。
 
+## 追加：溢收說明清楚（#387，2026-12-20）
+第 17 輪使用者測試：業主簽減項單時不知道自己已多付多少、溢收的結算單仍寫「四、尾款 −NT$…」與「尾款依此支付」、退款紀錄看不出退到哪個帳戶、設計師退款金額打超過時按鈕停用卻不說原因。
+- **變更單多付金額**：`ChangeOrderBilling` 加 `overpaid`（只在未同意的減項計算）＝`RefundableAmount(目前結算餘額 + 本單金額, 已退款)`，變更單讀取與 `change-order-billing-preview` 都帶。業主簽認頁與設計師頁提示改為「您已多付 NT$ X，同意後設計師會與您確認退款」；還有未請款期別可扣時寫「同意後這筆減少會從第 N 期扣除，扣完仍多付 NT$ X，設計師會與您確認退款」。變更單 LINE 文字在金額後加同一句。已同意的減項不再顯示（金額已進結算單）。
+- **結算單溢收**：結算餘額為負時第四區標題改「四、溢收」，計算列改「已收 − 結算工程總價」（有折讓時「已收 + 折讓 − 結算工程總價」）並顯示正數；設計師頁、業主分享頁、結案資料共用 `SettlementStatement`，一起生效。業主確認提示溢收時結尾改「溢收款依上方退款紀錄退還」（已有退款）或「設計師會與您確認退還方式」（還沒退款），不再寫「尾款依此支付」。退款紀錄在確認框上方，所以用「上方」而非「下方」。
+- **帳號末五碼**：`client_refunds`、`deleted_client_refunds` 加 `account_last5 TEXT NOT NULL DEFAULT ''`（`schema.sql` 結尾，可重複執行，備份自動納入，還原測試種子列帶值）。選填；有填時必須剛好 5 位數字，且只限轉帳（其他方式填了回 400）。業主看得到（不同於備註）：結算單寫「轉帳退還至末五碼 12345」，LINE 退款通知寫「以轉帳至您末五碼 12345 的帳戶退還給您」。`ClientRefundInput` 加 `accountLast5`（`inputs.ts` 與合約測試）。
+- **退款表單**：金額超過可退金額時欄位下方顯示「不能超過 NT$ N」並標紅（`aria-invalid`）；方式為轉帳時才出現「帳號末五碼（選填）」欄，只收數字、最多 5 碼，不足 5 碼顯示「要剛好 5 位數字」並停用送出。
+- 測試：`change_order_overpaid_test.go`、`client_refunds_test.go`（末五碼驗證、業主可見、刪除留存）、備份還原、`changeOrderBilling.test.ts`、`clientMessages.test.ts`、`settlement.test.ts`、`SettlementStatement.test.tsx`、`ClientRefunds.test.tsx`。
+
 ## 風險
 - 退款後又刪掉減價變更單時，業主反而欠款：結算單以「退款後應付」顯示正數，不另擋。

@@ -25,6 +25,14 @@ describe('punch helpers', () => {
     ])
   })
 
+  it('puts the same trade written differently in one group', () => {
+    const groups = openItemsByTrade([item(1, '水電', '客廳', '插座蓋歪'), item(2, '電工', '主臥', '燈不亮'), item(3, '水電工程', '廚房', '漏水')])
+    expect(groups.map((g) => [g.trade, g.tradeKey, g.items.map((i) => i.id)])).toEqual([
+      ['水電', '水電', [1, 3]],
+      ['電工', '電工', [2]],
+    ])
+  })
+
   it('greets the crew by name and points to the link', () => {
     const [group] = openItemsByTrade([item(1, '油漆', '主臥', '天花板裂縫'), item(2, '油漆', '', '走道色差')])
     expect(punchMessage('王宅', '台北市信義區松仁路 100 號', group, '阿明')).toBe(

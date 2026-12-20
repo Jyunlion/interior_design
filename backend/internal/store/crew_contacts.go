@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 const (
@@ -138,7 +140,7 @@ func normalizedTrades(trades []string) []string {
 	result := []string{}
 	for _, trade := range trades {
 		trade = strings.TrimSpace(trade)
-		if trade != "" && !slices.Contains(result, trade) {
+		if trade != "" && !slices.ContainsFunc(result, func(kept string) bool { return domain.SameTrade(kept, trade) }) {
 			result = append(result, trade)
 		}
 	}

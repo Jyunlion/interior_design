@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -50,11 +52,11 @@ type BillingReadyMilestone struct {
 const milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, m.name, m.amount,
 	CASE WHEN m.trigger_kind = '' THEN ? ELSE m.trigger_kind END, m.trigger_trade,
 	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at,
-	COALESCE(t.assignments, 0), COALESCE(t.done, 0), t.last_done, COALESCE(t.first_start, ''), COALESCE(t.last_end, ''),
+	COALESCE(t.crews, ''),
 	(SELECT COUNT(*) FROM payment_milestones o WHERE o.case_id = m.case_id AND o.kind = m.kind AND (o.position < m.position OR (o.position = m.position AND o.id <= m.id)))
  FROM payment_milestones m JOIN cases c ON c.id = m.case_id
- LEFT JOIN LATERAL (SELECT COUNT(*) AS assignments, COUNT(a.done_at) AS done, MAX(a.done_at) AS last_done, MIN(a.starts_on) AS first_start, MAX(a.ends_on) AS last_end
-   FROM crew_assignments a WHERE a.case_id = m.case_id AND a.trade = m.trigger_trade) t ON m.trigger_kind IN ('trade_done', 'trade_start')
+ LEFT JOIN LATERAL (SELECT CAST(json_agg(json_build_object('trade', a.trade, 'doneAt', a.done_at, 'startsOn', a.starts_on, 'endsOn', a.ends_on)) AS TEXT) AS crews
+   FROM crew_assignments a WHERE a.case_id = m.case_id) t ON m.trigger_kind IN ('trade_done', 'trade_start')
  LEFT JOIN LATERAL (SELECT MIN(cq.confirmed_at) AS confirmed_at FROM quotes cq WHERE cq.case_id = m.case_id AND cq.status = ?) q ON m.trigger_kind = ''
  WHERE m.kind = ? AND (m.trigger_kind <> '' OR (m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0
    AND m.position = (SELECT MIN(f.position) FROM payment_milestones f WHERE f.case_id = m.case_id AND f.kind = m.kind)
@@ -65,13 +67,16 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 	queryArgs := append([]any{domain.BillingTriggerQuoteConfirmed, QuoteConfirmed, MilestoneConstruction}, args...)
 	err := eachRow(ctx, q, "milestone triggers", milestoneTriggerQuery+filter, queryArgs, func(row rowScanner) error {
 		var entry triggeredMilestone
-		var acceptedAt, confirmedAt, lastDone sql.NullString
-		var progress domain.TradeProgress
+		var acceptedAt, confirmedAt sql.NullString
+		var crews string
 		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.ClientName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Trade,
-			&entry.Open, &acceptedAt, &confirmedAt, &progress.Assignments, &progress.Done, &lastDone, &progress.FirstStart, &progress.LastEnd, &entry.Ordinal); err != nil {
+			&entry.Open, &acceptedAt, &confirmedAt, &crews, &entry.Ordinal); err != nil {
 			return err
 		}
-		progress.LastDoneAt = parseTime(lastDone)
+		progress, err := tradeProgress(entry.Trigger.Trade, crews)
+		if err != nil {
+			return err
+		}
 		moments := domain.CaseMoments{AcceptedAt: parseTime(acceptedAt), QuoteConfirmedAt: parseTime(confirmedAt)}
 		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, moments, progress, today)
 		entry.Trigger.MetOn = metOn
@@ -81,6 +86,43 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 		return nil
 	})
 	return result, err
+}
+
+type triggerCrew struct {
+	Trade    string `json:"trade"`
+	DoneAt   string `json:"doneAt"`
+	StartsOn string `json:"startsOn"`
+	EndsOn   string `json:"endsOn"`
+}
+
+func tradeProgress(trade, rawCrews string) (domain.TradeProgress, error) {
+	var progress domain.TradeProgress
+	if rawCrews == "" {
+		return progress, nil
+	}
+	var crews []triggerCrew
+	if err := json.Unmarshal([]byte(rawCrews), &crews); err != nil {
+		return progress, fmt.Errorf("decode trigger crews: %w", err)
+	}
+	for _, crew := range crews {
+		if !domain.SameTrade(crew.Trade, trade) {
+			continue
+		}
+		progress.Assignments++
+		if doneAt := parseTime(sql.NullString{String: crew.DoneAt, Valid: true}); doneAt != nil {
+			progress.Done++
+			if progress.LastDoneAt == nil || doneAt.After(*progress.LastDoneAt) {
+				progress.LastDoneAt = doneAt
+			}
+		}
+		if progress.FirstStart == "" || crew.StartsOn < progress.FirstStart {
+			progress.FirstStart = crew.StartsOn
+		}
+		if crew.EndsOn > progress.LastEnd {
+			progress.LastEnd = crew.EndsOn
+		}
+	}
+	return progress, nil
 }
 
 func milestoneTriggers(ctx context.Context, q queryer, today string, caseIDs []int64) (map[int64]triggeredMilestone, error) {
@@ -156,15 +198,23 @@ func (s *Store) withBillingReady(ctx context.Context, cases []CaseWithSummary) (
 }
 
 func (s *Store) ScheduledTrades(ctx context.Context, caseID int64) ([]string, error) {
+	return scheduledTrades(ctx, s.db, caseID)
+}
+
+func scheduledTrades(ctx context.Context, q queryer, caseID int64) ([]string, error) {
 	trades := []string{}
-	err := eachRow(ctx, s.db, "scheduled trades",
+	seen := map[string]bool{}
+	err := eachRow(ctx, q, "scheduled trades",
 		`SELECT trade FROM crew_assignments WHERE case_id = ? GROUP BY trade ORDER BY MIN(starts_on), trade`, []any{caseID},
 		func(row rowScanner) error {
 			var trade string
 			if err := row.Scan(&trade); err != nil {
 				return err
 			}
-			trades = append(trades, trade)
+			if key := domain.TradeKey(trade); !seen[key] {
+				seen[key] = true
+				trades = append(trades, trade)
+			}
 			return nil
 		})
 	return trades, err
@@ -209,12 +259,11 @@ func (s *Store) SetMilestoneTrigger(ctx context.Context, id int64, input Milesto
 			return fmt.Errorf("%w: retention milestones follow their own billing rule", ErrInvalid)
 		}
 		if input.Kind.NeedsTrade() {
-			var scheduled bool
-			if err := tx.QueryRowContext(ctx,
-				`SELECT EXISTS (SELECT 1 FROM crew_assignments WHERE case_id = ? AND trade = ?)`, caseID, input.Trade).Scan(&scheduled); err != nil {
-				return fmt.Errorf("check scheduled trade: %w", err)
+			trades, err := scheduledTrades(ctx, tx, caseID)
+			if err != nil {
+				return err
 			}
-			if !scheduled {
+			if !slices.ContainsFunc(trades, func(trade string) bool { return domain.SameTrade(trade, input.Trade) }) {
 				return fmt.Errorf("%w: trade is not scheduled for this case", ErrInvalid)
 			}
 		}

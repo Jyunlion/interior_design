@@ -4778,3 +4778,21 @@ html.share-large .share-page {
   font-weight: 600;
   text-decoration: none;
 }
+
+.rework-request > summary {
+  gap: 4px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.rework-request__line {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rework-request__count {
+  flex: none;
+}

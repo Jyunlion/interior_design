@@ -112,17 +112,22 @@ func TestCrewLinkListsWorkItemsOfItsTradeWithoutMoney(t *testing.T) {
 	}
 }
 
-func TestCrewWorkMatchesTradeExactlyAfterTrim(t *testing.T) {
+func TestCrewWorkMatchesTradeWrittenDifferently(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("陳宅")
 	token := tc.crewLink(caseID, " 水電 ")
-	tc.confirmedQuoteVersion(caseID, costedItem("水電", "總開關箱", "組", 1000, "", ""), costedItem("水電工程", "弱電配管", "式", 1000, "", ""))
+	tc.confirmedQuoteVersion(caseID, costedItem("水電", "總開關箱", "組", 1000, "", ""), costedItem("電工", "燈具安裝", "式", 1000, "", ""),
+		costedItem("水電工程", "弱電配管", "式", 1000, "", ""))
 
 	var view shareView
 	tc.anonymous().do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &view)
-	if len(view.Crew.Work.Items) != 1 || view.Crew.Work.Items[0].Name != "總開關箱" {
+	names := []string{}
+	for _, work := range view.Crew.Work.Items {
+		names = append(names, work.Name)
+	}
+	if strings.Join(names, ",") != "總開關箱,弱電配管" {
 		t.Fatalf("work items: %+v", view.Crew.Work.Items)
 	}
 }

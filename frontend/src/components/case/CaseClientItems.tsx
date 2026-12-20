@@ -19,6 +19,7 @@ import { formatDay } from '../../lib/schedule.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import { sameTrade } from '../../lib/tradeKey.ts'
 
 const statuses: ClientItemStatus[] = ['pending', 'bought', 'delivered']
 const badgeClasses: Record<ClientItemStatus, string> = { pending: 'badge--attention', bought: 'badge--requested', delivered: 'badge--confirmed' }
@@ -47,7 +48,7 @@ function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormPro
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const listId = useId()
-  const tradeStart = trades.find((t) => t.trade === input.trade.trim())
+  const tradeStart = trades.find((t) => sameTrade(t.trade, input.trade))
   const suggestion = tradeStart ? suggestedNeededBy(tradeStart.startsOn) : ''
 
   function set<K extends keyof ClientItemInput>(key: K, value: ClientItemInput[K]) {

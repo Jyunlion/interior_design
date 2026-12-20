@@ -53,12 +53,14 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await box.getByRole('textbox', { name: '說明（選填）' }).fill('門檻已重新收邊')
     await box.getByRole('button', { name: '送出補做完成' }).click()
     await expect(crewPage.getByText(/^阿強 已於 .+ 回報補做完成，等設計師確認$/)).toBeVisible()
+    await expect(crewPage.getByText('設計師當時要求：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
   })
 
   await test.step('designer confirms the work', async () => {
     await page.reload()
     await expect(review.getByText(/^阿強 .+ 回報補做完成$/)).toBeVisible()
     await expect(review.getByText('門檻已重新收邊')).toBeVisible()
+    await expect(review.getByText('當時請師傅補做：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
     await review.getByRole('button', { name: '確認完工' }).click()
     await expect(review.getByText('已確認完工，告訴師傅')).toBeVisible()
     await expect(review.getByText(/^✓ 已確認完工・/)).toBeVisible()
@@ -68,6 +70,7 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await crewPage.reload()
     await expect(crewPage.getByText(/^設計師已確認完工（.+），辛苦了！$/)).toBeVisible()
     await expect(crewPage.getByRole('region', { name: '設計師請您補做' })).toHaveCount(0)
+    await expect(crewPage.getByText('設計師當時要求：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
   })
 
   await crew.close()

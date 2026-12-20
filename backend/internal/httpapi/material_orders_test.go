@@ -128,3 +128,20 @@ func TestMaterialOrdersTrackArrivalAndWarnAgainstCrewStart(t *testing.T) {
 	}
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusNoContent, nil)
 }
+
+func TestMaterialOrderMatchesCrewTradeWrittenDifferently(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 19, 2, 0, 0, 0, time.UTC)
+	caseID := tc.newCase("王宅")
+	tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電工程", StartsOn: "2026-12-23", EndsOn: "2026-12-24"})
+	tc.assign(caseID, store.CrewAssignmentInput{Trade: "電工", StartsOn: "2026-12-21", EndsOn: "2026-12-21"})
+
+	var pipes store.MaterialOrder
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/material-orders", caseID),
+		store.MaterialOrderInput{Item: "PVC 管", Trade: "水電", ExpectedOn: "2026-12-25"}, http.StatusCreated, &pipes)
+	if pipes.CrewStartsOn != "2026-12-23" || warningsOf(pipes) != "[late_for_crew]" {
+		t.Fatalf("pipes = %+v", pipes)
+	}
+}

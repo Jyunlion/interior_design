@@ -1,11 +1,21 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { api, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewAssignment } from '../../api/types.ts'
-import { crewDoneConfirmedMessage, crewReviewState, crewReworkMessage, maxReworkNote, maxReworkPhotos } from '../../lib/crewDoneReview.ts'
+import {
+  crewDoneConfirmedMessage,
+  crewReviewState,
+  crewReworkMessage,
+  maxReworkNote,
+  maxReworkPhotos,
+  openPunchConfirmText,
+  pastReworkRequest,
+} from '../../lib/crewDoneReview.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import ShareActions from '../ShareActions.tsx'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
@@ -89,8 +99,26 @@ function ReworkDetails({ assignment }: { assignment: CrewAssignment }) {
   )
 }
 
+function OpenPunchConfirm({ assignment, text, onCancel, onConfirm }: { assignment: CrewAssignment; text: string; onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <div className="notice notice--warning stack" role="alertdialog" aria-label="還有缺失未改善">
+      <p>{text}</p>
+      <Link className="button button--quiet button--small" to={`/cases/${assignment.caseId}?tab=punch`}>看{assignment.trade}的缺失</Link>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary button--small" onClick={onCancel}>
+          先不確認
+        </button>
+        <button type="button" className="button button--primary button--small" onClick={onConfirm}>
+          仍要確認完工
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function CrewDoneReview({ assignment, run }: Props) {
   const [reworking, setReworking] = useState(false)
+  const [askingPunch, setAskingPunch] = useState(false)
   const [reply, setReply] = useState<Reply | null>(null)
   const state = crewReviewState(assignment)
   if (state === 'none') {
@@ -104,7 +132,20 @@ function CrewDoneReview({ assignment, run }: Props) {
     }
   }
 
+  const punchText = openPunchConfirmText(assignment.openPunchItems)
+
+  function askConfirm() {
+    if (punchText) {
+      setReply(null)
+      setReworking(false)
+      setAskingPunch(true)
+      return
+    }
+    void confirm()
+  }
+
   async function confirm() {
+    setAskingPunch(false)
     if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))) {
       setReworking(false)
       await showReply('已確認完工，告訴師傅', (link) => crewDoneConfirmedMessage(assignment, link))
@@ -117,6 +158,7 @@ function CrewDoneReview({ assignment, run }: Props) {
   }
 
   const rework = assignment.rework
+  const pastRequest = pastReworkRequest(assignment)
   return (
     <section className="crew-review stack" aria-label="完工確認">
       {state === 'confirmed' && assignment.doneConfirmedAt && (
@@ -146,9 +188,13 @@ function CrewDoneReview({ assignment, run }: Props) {
           <p className="crew-status crew-status--overdue">完工待確認</p>
         </>
       )}
-      {state !== 'confirmed' && (
+      {pastRequest && <ReworkRequestFold label="當時請師傅補做" rework={pastRequest} photoSrc={photoUrl} />}
+      {askingPunch && state !== 'confirmed' && (
+        <OpenPunchConfirm assignment={assignment} text={punchText} onCancel={() => setAskingPunch(false)} onConfirm={() => void confirm()} />
+      )}
+      {state !== 'confirmed' && !askingPunch && (
         <div className="button-row">
-          <button type="button" className="button button--primary button--small" onClick={() => void confirm()}>
+          <button type="button" className="button button--primary button--small" onClick={askConfirm}>
             確認完工
           </button>
           {state === 'pending' && !reworking && (

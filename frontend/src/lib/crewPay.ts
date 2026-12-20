@@ -1,6 +1,7 @@
 import type { CrewAgreedPaySaved, CrewAssignment, CrewLastPay, CrewPayAck, ShareCrew, ShareCrewPay } from '../api/types.ts'
 import { formatMoney, formatShortDateTime } from './format.ts'
 import { crewGreeting } from './greeting.ts'
+import { tradeKey } from './tradeKey.ts'
 
 export function crewPayRemaining(pay: ShareCrewPay): number {
   return Math.max(0, pay.agreed - pay.claimed)
@@ -67,7 +68,7 @@ export function lastPayHint(last: CrewLastPay | null, trade: string, byDay = fal
   const where = `${last.caseName} ${monthDay(last.startsOn)}`
   const terms = lastTerms(last)
   const what = payTermsText(terms)
-  if (last.trade.trim() !== trade.trim()) {
+  if (tradeKey(last.trade) !== tradeKey(trade)) {
     return { text: `上次做${last.trade.trim()} ${what}（${where}），工種不同沒帶入`, prefill: null }
   }
   if (terms.perDay !== byDay) {
@@ -77,7 +78,7 @@ export function lastPayHint(last: CrewLastPay | null, trade: string, byDay = fal
 }
 
 export function lastPayPerDay(last: CrewLastPay | null, trade: string): boolean {
-  return Boolean(last?.perDay) && last?.trade.trim() === trade.trim()
+  return Boolean(last?.perDay) && last !== null && tradeKey(last.trade) === tradeKey(trade)
 }
 
 export type PayField = { text: string; auto: boolean }

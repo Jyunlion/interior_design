@@ -1039,3 +1039,5 @@ CREATE TABLE IF NOT EXISTS material_orders (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS material_orders_case ON material_orders (case_id, arrived_on);
+ALTER TABLE client_refunds ADD COLUMN IF NOT EXISTS account_last5 TEXT NOT NULL DEFAULT '';
+ALTER TABLE deleted_client_refunds ADD COLUMN IF NOT EXISTS account_last5 TEXT NOT NULL DEFAULT '';

@@ -111,7 +111,7 @@ function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOffe
     return (
       <>
         {claimOffered && <ClaimOffer token={token} crew={crew} onUpdated={onUpdated} onDismiss={onOfferDismiss} />}
-        <DoneReviewNotice crew={crew} />
+        <DoneReviewNotice token={token} crew={crew} />
         <CrewDone token={token} crew={crew} onUpdated={onUpdated} />
       </>
     )
