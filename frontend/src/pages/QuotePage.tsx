@@ -29,6 +29,7 @@ import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.t
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
+import { saveStatusText, type SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
@@ -65,6 +66,8 @@ function QuotePage() {
   const [taxRate, setTaxRate] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [edited, setEdited] = useState(false)
+  const [saveState, setSaveState] = useState<SaveState>({ phase: 'idle' })
+  const [stashedAt, setStashedAt] = useState<Date | null>(null)
   const [restoredAt, setRestoredAt] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -143,6 +146,7 @@ function QuotePage() {
     setTaxRate(updated.taxRate ?? 0)
     setDirty(false)
     setEdited(false)
+    setStashedAt(null)
     setRestoredAt(null)
     setError('')
   }
@@ -150,6 +154,7 @@ function QuotePage() {
   function markEdited() {
     setDirty(true)
     setEdited(true)
+    setStashedAt(new Date())
     setNotice('')
   }
 
@@ -180,12 +185,15 @@ function QuotePage() {
       setError('優惠折讓要是整數金額')
       return false
     }
+    setSaveState({ phase: 'saving' })
     try {
       apply(await api.updateQuote(quoteId, items, terms, discountAmount, taxRate))
       setNotice('已儲存')
+      setSaveState({ phase: 'saved', at: new Date() })
       return true
     } catch (failure) {
       setError(errorMessage(failure))
+      setSaveState({ phase: 'failed' })
       return false
     }
   }
@@ -465,7 +473,14 @@ function QuotePage() {
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
       <ActionBar
         status={notice}
-        notice={quote.status === 'draft' && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}
+        notice={
+          quote.status === 'draft' && (
+            <>
+              <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />
+              <p className="action-bar__status" role="status">{saveStatusText(saveState, dirty, stashedAt)}</p>
+            </>
+          )
+        }
       >
         <span className="action-bar__total">
           {(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '總計（含稅）' : '總計'}
@@ -473,7 +488,7 @@ function QuotePage() {
         </span>
         {quote.status === 'draft' && (
           <>
-            <button type="button" className="button button--secondary" onClick={save} disabled={!dirty}>
+            <button type="button" className="button button--secondary" onClick={save} disabled={!dirty || saveState.phase === 'saving'}>
               儲存
             </button>
             <button type="button" className="button button--primary" disabled={unitGuard.checking} onClick={() => blockUnpriced() || studioGate.guard(guardUnits)}>

@@ -42,8 +42,14 @@ export function blankItem(trade = ''): DraftItem {
 
 export const areaUnits = ['坪']
 
+const notWholeAreaPattern = /拆|打除|牆|壁/
+
+export function followsCaseArea(item: { name: string; unit: string }): boolean {
+  return areaUnits.includes(item.unit.trim()) && !notWholeAreaPattern.test(item.name)
+}
+
 export function fromCatalog(item: CatalogItem, areaPing = 0): DraftItem {
-  const useArea = areaPing > 0 && areaUnits.includes(item.unit.trim())
+  const useArea = areaPing > 0 && followsCaseArea(item)
   return {
     key: newKey(),
     trade: item.trade,
