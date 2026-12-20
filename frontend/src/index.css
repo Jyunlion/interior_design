@@ -4850,3 +4850,50 @@ html.share-large .share-page {
 .material-order__expense {
   align-self: flex-start;
 }
+
+.first-day {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-group);
+}
+
+.first-day__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.first-day__steps {
+  margin: 0;
+}
+
+.first-day__steps .group__link {
+  justify-content: flex-start;
+}
+
+.first-day__steps .group__main {
+  flex: 1;
+}
+
+.first-day__number {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.first-day__step--done .first-day__number {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.first-day__step--done .group__title {
+  color: var(--muted);
+}
