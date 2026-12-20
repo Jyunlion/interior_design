@@ -564,7 +564,7 @@ describe('QuotePage payment milestones', () => {
     return { id, caseId: 7, position: id, name, amount, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] }
   }
 
-  function stubPayments(initial: unknown[], splitTotal = 30000) {
+  function stubPayments(initial: unknown[], splitTotal = 30000, current: Quote = quote) {
     const calls: { method: string; url: string; body?: unknown }[] = []
     let milestones = initial
     vi.stubGlobal(
@@ -581,15 +581,15 @@ describe('QuotePage payment milestones', () => {
         } else if (url.endsWith('/payments')) {
           result = { milestones, suggested: [], designFees: [], advances: [], unbilledAdvances: [], splitBase: { total: splitTotal, basis: 'quote' } }
         } else if (url === '/api/quotes/4' && method === 'PUT') {
-          result = { ...quote, items: body.items, terms: body.terms, subtotal: 40000, total: 40000 }
+          result = { ...current, items: body.items, terms: body.terms, subtotal: 40000, total: 40000 }
         } else if (url.endsWith('/send')) {
-          result = { ...quote, status: 'sent', shareToken: 'tok' }
+          result = { ...current, status: 'sent', shareToken: 'tok' }
         } else if (url.endsWith('/studio')) {
           result = studio
         } else if (url.endsWith('/link-opens') || url.endsWith('/measurements')) {
           result = []
         } else if (url.includes('/quotes/')) {
-          result = quote
+          result = current
         } else {
           result = { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
         }
@@ -623,7 +623,30 @@ describe('QuotePage payment milestones', () => {
         { name: '完工驗收', amount: 9000 },
       ],
     })
-    expect(screen.getByText('已排好付款分期（3 期 30/40/30）')).toBeInTheDocument()
+    expect(screen.getByText('已排好付款分期（3 期 30/40/30）。期別名稱可按「到帳務修改」改。')).toBeInTheDocument()
+  })
+
+  it('names the trade milestone after a trade the quote actually has', async () => {
+    const plumbingOnly: Quote = {
+      ...quote,
+      items: [
+        { trade: '拆除工程', name: '拆除地磚', unit: '坪', quantityMilli: 10000, unitPrice: 800, brandModel: '', note: '', amount: 8000 },
+        { trade: '水電', name: '全室配線', unit: '式', quantityMilli: 1000, unitPrice: 22000, brandModel: '', note: '', amount: 22000 },
+      ],
+    }
+    const calls = stubPayments([], 30000, plumbingOnly)
+    renderPage()
+    const section = await screen.findByRole('region', { name: '付款分期' })
+    fireEvent.click(within(section).getByRole('button', { name: '3 期 30/40/30' }))
+    expect(await within(section).findByText('第 2 期 水電進場')).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'PUT' && call.url.endsWith('/payments'))?.body).toEqual({
+      milestones: [
+        { name: '簽約', amount: 9000 },
+        { name: '水電進場', amount: 12000 },
+        { name: '完工驗收', amount: 9000 },
+      ],
+    })
+    expect(screen.getByText('已排好付款分期（3 期 30/40/30）。報價沒有範本寫的工種，已把「木作進場」改叫「水電進場」。期別名稱可按「到帳務修改」改。')).toBeInTheDocument()
   })
 
   it('saves unsaved quote edits before splitting so amounts follow the new total', async () => {
