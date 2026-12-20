@@ -198,6 +198,14 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
   const [resubmitting, setResubmitting] = useState<number | null>(null)
   const claims = crew.claims ?? []
   const summary = crewClaimsSummary(claims, crewClaimable(crew))
+  const statementLink = crew.statementLink && (
+    <a className="button button--quiet button--block no-print" href={`/s/${crew.statementLink}`}>
+      看我的對帳單（各案已付、未付合計）
+    </a>
+  )
+  if (!crew.pay && !crew.labor && claims.length === 0) {
+    return statementLink || null
+  }
   return (
     <ShareFold
       id="crew-claims-title"
@@ -217,11 +225,7 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
           回報請款
         </button>
       )}
-      {crew.statementLink && (
-        <a className="button button--quiet button--block no-print" href={`/s/${crew.statementLink}`}>
-          看我的對帳單（各案已付、未付合計）
-        </a>
-      )}
+      {statementLink}
       {claims.length > 0 && (
         <ul className="group">
           {claims.map((claim) => (

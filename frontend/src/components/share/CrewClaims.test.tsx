@@ -80,6 +80,18 @@ describe('CrewClaims', () => {
     expect(screen.getByText('已記帳')).toBeInTheDocument()
   })
 
+  it('hides claims when no pay was agreed and nothing was claimed, keeping the statement link', () => {
+    const { container, rerender } = renderWithSigner(<CrewClaims token="abc" crew={crew} onUpdated={vi.fn()} />)
+    expect(container).toBeEmptyDOMElement()
+
+    rerender(<CrewClaims token="abc" crew={{ ...crew, statementLink: 'stmt' }} onUpdated={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: '回報請款' })).toBeNull()
+    expect(screen.getByRole('link', { name: '看我的對帳單（各案已付、未付合計）' })).toHaveAttribute('href', '/s/stmt')
+
+    rerender(<CrewClaims token="abc" crew={{ ...crew, claims: [claim] }} onUpdated={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '回報請款' })).toBeInTheDocument()
+  })
+
   it('checks the amount and sends the claim', async () => {
     const bodies: unknown[] = []
     const updated: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew: { ...crew, claims: [claim] } }
@@ -92,7 +104,7 @@ describe('CrewClaims', () => {
       }),
     )
     const onUpdated = vi.fn()
-    renderWithSigner(<CrewClaims token="abc" crew={crew} onUpdated={onUpdated} />)
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 36000, claimed: 36000 } }} onUpdated={onUpdated} />)
 
     fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
     fireEvent.change(screen.getByLabelText('這次要請多少（NT$）'), { target: { value: '12.5' } })
@@ -271,7 +283,7 @@ describe('CrewClaims agreed pay', () => {
   })
 
   it('leaves the claim form empty when nothing is claimable', () => {
-    renderWithSigner(<CrewClaims token="abc" crew={crew} onUpdated={vi.fn()} />)
+    renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, pay: { agreed: 30000, claimed: 30000 } }} onUpdated={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: '回報請款' }))
     expect(screen.getByLabelText('這次要請多少（NT$）')).toHaveValue('')
   })
