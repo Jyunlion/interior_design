@@ -20,6 +20,7 @@ func (a *api) registerMaterialOrders(mux *http.ServeMux) {
 		"POST /api/material-orders/{id}/arrived": a.markMaterialOrderArrived,
 		"POST /api/material-orders/{id}/reopen":  a.reopenMaterialOrder,
 		"DELETE /api/material-orders/{id}":       a.deleteMaterialOrder,
+		"POST /api/material-orders/{id}/expense": a.createMaterialOrderExpense,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -107,4 +108,17 @@ func (a *api) deleteMaterialOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) createMaterialOrderExpense(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ExpenseInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	order, err := a.store.CreateMaterialOrderExpense(r.Context(), id, input)
+	respond(w, http.StatusCreated, order, err)
 }

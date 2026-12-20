@@ -2469,6 +2469,8 @@ export type MaterialOrder = MaterialOrderInput & {
   arrivedOn: string
   crewStartsOn: string
   warnings: MaterialOrderWarning[]
+  expenseId: number | null
+  expenseAmount: number
   createdAt: string
 }
 
