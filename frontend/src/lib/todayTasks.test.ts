@@ -73,9 +73,9 @@ describe('todayTasks', () => {
     const one = [makeCase(7, '林宅', { materialOrdersOverdue: 1, materialOrdersLate: 2 }), makeCase(8, '陳宅', {})]
     expect(todayTasks(one, [])).toEqual([{ key: 'materialOrders', label: '材料到貨要追 3 項', detail: '林宅', to: '/cases/7?tab=selections#material-orders' }])
     const two = [makeCase(7, '林宅', { materialOrdersLate: 1 }), makeCase(8, '陳宅', { materialOrdersOverdue: 1 }), makeCase(9, '張宅', { clientItemsDue: 1 })]
-    expect(todayTasks(two, []).map((task) => [task.key, task.label, task.focus])).toEqual([
-      ['clientItems', '業主自備品快到期 1 項', undefined],
-      ['materialOrders', '材料到貨要追 2 項', 'materialOrders'],
+    expect(todayTasks(two, []).map((task) => [task.key, task.label, task.focus, task.to])).toEqual([
+      ['clientItems', '業主自備品快到期 1 項', undefined, '/cases/9?tab=selections#client-items'],
+      ['materialOrders', '材料到貨要追 2 項', undefined, '/materials'],
     ])
   })
 

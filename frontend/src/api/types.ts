@@ -2469,3 +2469,7 @@ export type MaterialOrder = MaterialOrderInput & {
 }
 
 export type CaseMaterialOrders = { orders: MaterialOrder[]; trades: { trade: string; startsOn: string }[] }
+
+export type OpenMaterialOrder = MaterialOrder & { caseName: string; caseAddress: string }
+
+export type OpenMaterialOrders = { orders: OpenMaterialOrder[] }
