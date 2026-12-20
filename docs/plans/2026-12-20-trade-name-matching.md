@@ -2,7 +2,7 @@
 
 - 日期：2026-12-20
 - 狀態：完成
-- PR：#443
+- PR：#443；#392 補確認完工前的未改善缺失數
 
 ## 目標
 
@@ -49,6 +49,7 @@
 | `store/cash_flow.go` 現金流師傅工錢預估 | 依 `TRIM(trade)` 對排程、成本、支出 | 依 `TradeKey` 對，標籤用排程原文 |
 | `store/crew_contacts.go` 通訊錄工種去重 | 逐字 | `SameTrade` |
 | `httpapi/client_supplied_items.go` `firstTradeStarts`（自備品、材料的工種進場日） | 逐字 | `TradeKey` |
+| `store/crew_done_review.go` 確認完工前的未改善缺失數（#392 補，#388 後加的） | 子查詢 `BTRIM(p.trade) = BTRIM(a.trade)` | 排程查詢欄位回傳該案待改善且未回報缺失的工種 JSON，`countSameTrade` 在 Go 用 `SameTrade` 計數，查詢數不變 |
 | 前端 `lib/crews.ts` 依工種推薦師傅 | `===` | `sameTrade` |
 | 前端 `lib/crewPay.ts` 上次工錢是否同工種 | `trim() ===` | `tradeKey` |
 | 前端 `CaseClientItems.tsx` 建議送達日 | `===` | `sameTrade` |

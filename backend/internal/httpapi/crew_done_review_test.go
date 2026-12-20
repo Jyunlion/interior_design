@@ -208,6 +208,52 @@ func TestScheduleCountsOpenPunchItemsOfTheSameTrade(t *testing.T) {
 	}
 }
 
+func TestScheduleOpenPunchItemsMatchTradeSpellings(t *testing.T) {
+	t.Parallel()
+	f := crewDoneForReview(t)
+	for _, trade := range []string{"水電工程", "水電師傅", "電工"} {
+		f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", f.caseID), store.PunchItemInput{Description: "插座面板歪", Trade: trade}, http.StatusCreated, nil)
+	}
+	var schedule []store.CrewAssignment
+	f.tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", f.caseID), nil, http.StatusOK, &schedule)
+	if got := schedule[0].OpenPunchItems; got != 2 {
+		t.Fatalf("open punch items = %d, want 2 (水電工程 and 水電師傅 count for 水電, 電工 does not)", got)
+	}
+	crew := f.crewView()
+	waiting := 0
+	for _, item := range crew.PunchItems {
+		if item.FixReport == nil {
+			waiting++
+		}
+	}
+	if waiting != 2 {
+		t.Fatalf("crew link waiting punch items = %d, want 2 for the pre-done reminder", waiting)
+	}
+}
+
+func TestScheduleQueryCountDoesNotGrowWithPunchItems(t *testing.T) {
+	t.Parallel()
+	tc, counter := newQueryCountingTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	for _, trade := range []string{"水電", "木作", "油漆"} {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: trade, StartsOn: "2026-12-21"}, http.StatusCreated, nil)
+	}
+	scheduleQueries := func() int64 {
+		before := counter.count.Load()
+		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", caseID), nil, http.StatusOK, nil)
+		return counter.count.Load() - before
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "插座面板歪", Trade: "水電工程"}, http.StatusCreated, nil)
+	single := scheduleQueries()
+	for _, trade := range []string{"水電", "木工", "油漆師傅", "漆", "泥作", ""} {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "牆面刮傷", Trade: trade}, http.StatusCreated, nil)
+	}
+	if many := scheduleQueries(); many != single {
+		t.Fatalf("schedule with 1 punch item ran %d queries, with 7 ran %d", single, many)
+	}
+}
+
 func TestCrewLinkKeepsTheReworkRequestAfterReworkDoneAndConfirmation(t *testing.T) {
 	t.Parallel()
 	f := crewDoneForReview(t)

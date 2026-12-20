@@ -3,10 +3,13 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 const (
@@ -19,9 +22,23 @@ const crewDoneToConfirmColumn = `
 		(SELECT COUNT(*) FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.done_at IS NOT NULL AND ka.done_confirmed_at IS NULL
 			AND (ka.rework_requested_at IS NULL OR ka.rework_done_at IS NOT NULL)) END`
 
-const crewOpenPunchItemsColumn = `
-	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = a.case_id AND p.status = 'open' AND p.fix_reported_at IS NULL
-		AND BTRIM(p.trade) <> '' AND BTRIM(p.trade) = BTRIM(a.trade))`
+const crewOpenPunchTradesColumn = `
+	COALESCE((SELECT CAST(json_agg(p.trade) AS TEXT) FROM punch_items p
+		WHERE p.case_id = a.case_id AND p.status = 'open' AND p.fix_reported_at IS NULL), '[]')`
+
+func countSameTrade(trade, rawTrades string) (int, error) {
+	var trades []string
+	if err := json.Unmarshal([]byte(rawTrades), &trades); err != nil {
+		return 0, fmt.Errorf("decode open punch trades: %w", err)
+	}
+	count := 0
+	for _, punchTrade := range trades {
+		if domain.SameTrade(punchTrade, trade) {
+			count++
+		}
+	}
+	return count, nil
+}
 
 type CrewDoneReview struct {
 	DoneConfirmedAt *time.Time  `json:"doneConfirmedAt"`
