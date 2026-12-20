@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkCalendar } from '../api/types.ts'
-import { addWorkingDays, endAfterWorkingDays, offDaysBetween, offDaysText, offReason, workingDaysBetween } from './workCalendar.ts'
+import { addWorkingDays, endAfterWorkingDays, nextWorkingDay, offDaysBetween, offDaysText, offReason, workingDaysBetween } from './workCalendar.ts'
 
 const calendar: WorkCalendar = {
   offWeekdays: [0],
@@ -11,6 +11,15 @@ const calendar: WorkCalendar = {
 }
 
 describe('workCalendar', () => {
+  it('moves a start date off non-working days to the next working day', () => {
+    expect(nextWorkingDay(calendar, '2026-12-21')).toBe('2026-12-21')
+    expect(nextWorkingDay(calendar, '2026-12-20')).toBe('2026-12-21')
+    expect(nextWorkingDay(calendar, '2026-12-23')).toBe('2026-12-24')
+    expect(nextWorkingDay({ offWeekdays: [0], offDates: [{ date: '2026-12-21', reason: '停工' }] }, '2026-12-20')).toBe('2026-12-22')
+    expect(nextWorkingDay(undefined, '2026-12-20')).toBe('2026-12-20')
+    expect(nextWorkingDay({ offWeekdays: [0, 1, 2, 3, 4, 5, 6], offDates: [] }, '2026-12-20')).toBe('2026-12-20')
+  })
+
   it('names the reason a day is off', () => {
     expect(offReason(calendar, '2026-12-20')).toBe('週日')
     expect(offReason(calendar, '2026-12-25')).toBe('行憲紀念日')

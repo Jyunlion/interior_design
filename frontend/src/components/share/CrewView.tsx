@@ -160,6 +160,18 @@ function SiteRules({ crew }: { crew: ShareCrew }) {
   )
 }
 
+function DesignerNote({ note }: { note: string }) {
+  if (!note) {
+    return null
+  }
+  return (
+    <section className="notice crew-note" aria-label="注意事項">
+      <h2>設計師交代</h2>
+      <p className="pre-wrap">{note}</p>
+    </section>
+  )
+}
+
 function CrewView(props: UpdateProps & { crew: ShareCrew; address: string }) {
   return (
     <CrewSignerProvider token={props.token} crew={props.crew}>
@@ -181,18 +193,13 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
       <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />
       <CrewSignerBar />
       <EntryConfirm token={token} crew={crew} onUpdated={onUpdated} />
+      <SiteRules crew={crew} />
+      <DesignerNote note={crew.note} />
       <CrewPayAck token={token} crew={crew} onUpdated={onUpdated} />
       <CrewLabor token={token} crew={crew} onUpdated={onUpdated} />
       <ReturnedClaimsNotice claims={crew.claims ?? []} />
       {punchWaiting && punchList}
       <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} claimOffered={claimOffered} onFinished={() => setClaimOffered(true)} onOfferDismiss={() => setClaimOffered(false)} />
-      <SiteRules crew={crew} />
-      {crew.note && (
-        <section className="notice crew-note" aria-label="注意事項">
-          <h2>設計師交代</h2>
-          <p className="pre-wrap">{crew.note}</p>
-        </section>
-      )}
       {!punchWaiting && punchList}
       <CrewMaterials materials={crew.materials ?? []} />
       <CrewRequests token={token} crew={crew} onUpdated={onUpdated} />

@@ -40,6 +40,13 @@ export function addWorkingDays(calendar: WorkCalendar | undefined, from: string,
   return day
 }
 
+export function nextWorkingDay(calendar: WorkCalendar | undefined, from: string): string {
+  if (allOff(calendar) || !offReason(calendar, from)) {
+    return from
+  }
+  return addWorkingDays(calendar, from, 1)
+}
+
 function datesBetween(start: string, end: string): string[] {
   const dates: string[] = []
   if (!start || !end) {

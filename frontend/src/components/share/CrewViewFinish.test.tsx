@@ -113,4 +113,25 @@ describe('CrewView finish and claim', () => {
     expect(await screen.findByText(/還差一步/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '「工錢我同意」' })).toHaveAttribute('href', '#crew-pay-ack')
   })
+  it('puts the designer note above pay, claims and material requests', () => {
+    render(<CrewView token="abc" crew={{ ...base, note: '先關總水閥', siteRules: '電梯要鋪保護板' }} address="" onUpdated={vi.fn()} />)
+    const note = screen.getByRole('region', { name: '注意事項' })
+    const rules = screen.getByRole('region', { name: '工地須知' })
+    const later = [
+      screen.getByRole('region', { name: '議定工錢' }),
+      screen.getByRole('button', { name: '做完了，回報完工' }),
+      screen.getByRole('region', { name: '叫料／要準備的東西' }),
+      screen.getByRole('region', { name: '請款' }),
+    ]
+    expect(rules.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const section of later) {
+      expect(note.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  it('hides claims when no pay was agreed and nothing was claimed', () => {
+    render(<CrewView token="abc" crew={{ ...base, pay: null, claims: [] }} address="" onUpdated={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: '回報請款' })).toBeNull()
+    expect(document.querySelector('#crew-claims-title')).toBeNull()
+  })
 })
