@@ -247,3 +247,24 @@ describe('todayTasks order', () => {
     expect(todayTaskOrder.slice(-6)).toEqual(['stopNotice', 'resume', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady'])
   })
 })
+
+describe('todayTasks overpayments', () => {
+  it('links one overpaid case straight to its refund card, archived or not', () => {
+    expect(todayTasks([], [], '2026-12-20', [], [{ caseId: 7, caseName: '林宅', amount: 109998, archived: true }])).toEqual([
+      { key: 'overpayments', label: '溢收待退 1 案', detail: '林宅・共 NT$ 109,998', to: '/cases/7/settlement#client-refunds' },
+    ])
+  })
+
+  it('groups several overpaid cases into the 收支 page list after billing', () => {
+    const tasks = todayTasks([makeCase(1, '張宅', { billingReady: 1 })], [], '2026-12-20', [], [
+      { caseId: 7, caseName: '林宅', amount: 4000 },
+      { caseId: 8, caseName: '陳宅', amount: 6000 },
+    ])
+    expect(tasks.map((task) => task.key)).toEqual(['billing', 'overpayments'])
+    expect(tasks[1]).toEqual({ key: 'overpayments', label: '溢收待退 2 案', detail: '林宅、陳宅・共 NT$ 10,000', to: '/money#overpayments' })
+  })
+
+  it('adds nothing when no overpayment is owed', () => {
+    expect(todayTasks([], [], '2026-12-20', [], [])).toEqual([])
+  })
+})

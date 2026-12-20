@@ -32,6 +32,15 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await expect(clientRows.filter({ hasText: '溢收金額' })).toContainText('NT$ 10,000')
   })
 
+  await test.step('case page flags the overpayment and links to the refund card', async () => {
+    await page.goto(`/cases/${caseId}`)
+    const owed = page.getByRole('status').filter({ hasText: '溢收 NT$ 10,000 待退' })
+    await expect(owed).toBeVisible()
+    await owed.getByRole('link', { name: '記錄退款', exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/cases/${caseId}/settlement#client-refunds$`))
+    await expect(card.getByText('溢收還有 NT$ 10,000 沒退')).toBeVisible()
+  })
+
   await test.step('record a partial refund', async () => {
     await card.getByRole('button', { name: '＋ 記錄退款' }).click()
     const form = card.getByRole('form', { name: '記錄退款' })
@@ -58,6 +67,11 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await expect(clientRows.filter({ hasText: '已退款' })).toHaveCount(2)
     await expect(clientRows.filter({ hasText: '溢收已全數退還' })).toBeVisible()
     await expect(clientRows.filter({ hasText: '尚未退還' })).toHaveCount(0)
+    await page.goto(`/cases/${caseId}`)
+    await expect(page.locator('.case-head .tape__legend')).toContainText('已收 NT$ 90,000')
+    await expect(page.getByText('已收已扣掉退給業主的 NT$ 10,000', { exact: true })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: '待退' })).toHaveCount(0)
+    await page.goto(`/cases/${caseId}/settlement`)
   })
 
   await test.step('delete one refund with confirmation and the overpayment returns', async () => {

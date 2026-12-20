@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Settlement, SettlementRecord } from '../api/types.ts'
-import { issueLabel, refundedTotal, refundMessage, settlementMessage, settlementState } from './settlement.ts'
+import { clientRefundsPath, issueLabel, netReceived, overpaymentLabel, refundedNote, refundedTotal, refundMessage, settlementMessage, settlementState } from './settlement.ts'
 
 const settlement: Settlement = {
   quote: { version: 1, subtotal: 520000, discount: 20000, total: 500000 },
@@ -74,5 +74,18 @@ describe('refund message', () => {
   it('adds refund amounts', () => {
     expect(refundedTotal([{ amount: 4000 }, { amount: 6000 }])).toBe(10000)
     expect(refundedTotal([])).toBe(0)
+  })
+})
+
+describe('received net of refunds', () => {
+  it('subtracts refunds from what the client paid, like the 收支 page', () => {
+    expect(netReceived({ paidTotal: 2764998, refundedTotal: 109998 })).toBe(2655000)
+    expect(netReceived({ paidTotal: 50000 })).toBe(50000)
+    expect(refundedNote(109998)).toBe('已收已扣掉退給業主的 NT$ 109,998')
+  })
+
+  it('labels the overpayment owed and links to the refund card', () => {
+    expect(overpaymentLabel(109998)).toBe('溢收 NT$ 109,998 待退')
+    expect(clientRefundsPath(7)).toBe('/cases/7/settlement#client-refunds')
   })
 })

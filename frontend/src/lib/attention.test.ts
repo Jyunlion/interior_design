@@ -133,6 +133,13 @@ describe('caseFlags', () => {
     expect(caseFlags(base)).toEqual([])
   })
 
+  it('flags an overpayment still owed to the client as needing attention', () => {
+    const owed: Case = { ...base, archivedAt: '2026-12-10T00:00:00Z', summary: { ...base.summary, paidTotal: 110000, refundedTotal: 6000, overpaymentDue: 4000 } }
+    expect(caseFlags(owed)).toEqual([{ label: '溢收 NT$ 4,000 待退', tone: 'attention' }])
+    expect(needsAttention(owed)).toBe(true)
+    expect(caseFlags({ ...base, summary: { ...base.summary, refundedTotal: 10000, overpaymentDue: 0 } })).toEqual([])
+  })
+
   it('flags overdue and late material orders separately', () => {
     const c: Case = { ...base, summary: { ...base.summary, materialOrdersOverdue: 2, materialOrdersLate: 1 } }
     expect(caseFlags(c)).toEqual([
