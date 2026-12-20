@@ -49,6 +49,15 @@
 - 測試：`domain/tax_test.go`、`httpapi/tax_period_test.go`（期別界線含台北跨日、只列有號碼、不用開不算未開、合計、CSV、400／401）、`lib/taxPeriod.test.ts`、`TaxPeriodPage.test.tsx`、`ReceivablesPage.test.tsx`（入口只在開關開啟時出現）
 - 指令：wf-verify 相關測試、lint、typecheck、build、size
 
+## 追加：扣掉銷貨退回及折讓（#383）
+- 需求：營業稅期別扣掉當期退給業主的款項（`client_refunds`，#379），銷項金額才正確。
+- 範圍：期別頁在「已開發票收款」下方列「銷貨退回及折讓」（退款日・案件、提示「記得開立折讓證明單」、含稅／未稅／稅額與合計，沒有時整區不出現）；「本期合計」與「估計應納」改用銷項淨額（已開發票 − 折讓），另列「已扣銷貨退回及折讓」；CSV 在銷項合計後加「銷貨退回及折讓」區塊（退款日、案件、項目、提醒、含稅、未稅、稅額、合計）與「銷項淨額」列；年底結帳檢查各期速覽的銷項稅額與估計應納同步扣掉，並標「折讓 N 筆」。
+- **哪些退款算**：退款日（台北日期字串）落在期別內，且該案件有任何一筆填了發票號碼的收款（不限日期、不限款項類型）。整案都沒開發票的退款不是銷貨退回，不扣。只看工作室「我會開立發票」開關的方式不變（後端照算、前端決定顯示）。
+- **稅額拆法**：與收款相同，每筆退款 `domain.SplitTaxIncluded`（未稅四捨五入，稅額 = 含稅 − 未稅）。
+- **API**：回應加 `refunds: [{ refundId, caseId, caseName, refundedOn, amount, net, tax }]`、`refundTotals`、`outputTotals`（`totals − refundTotals`，`count` 沿用收款筆數）；`totals` 仍是已開發票收款原始合計；`estimatedTax = outputTotals.tax − inputTotals.tax`。年底檢查 `periods[]` 加 `refundCount`、`refundAmount`、`refundTax`，`estimatedTax` 同步扣掉。共用 `refundMoves` 查詢加 `EXISTS` 欄位判斷案件是否有已開發票收款，查詢數不變。
+- 測試：`httpapi/tax_period_test.go`（期內／期外、未開發票案件不算、CSV、年底檢查一致）、`year_end_check_test.go`、`store/tax_period_totals_test.go`、`domain/tax_test.go`、`TaxPeriodPage.test.tsx`、`YearEndCheckPage.test.tsx`。
+- 風險：折讓應對應原發票，但目前退款沒有記錄對應發票號碼；退款日與折讓證明單日期不同時期別可能不同，畫面仍註明以實際發票為準。
+
 ## 風險
 - 收款日與發票開立日不同時（先開發票後收款或跨期），期別可能和實際申報不同；畫面已註明以實際發票為準。
 - 一筆收款填多張發票號碼時，只能整筆計算。

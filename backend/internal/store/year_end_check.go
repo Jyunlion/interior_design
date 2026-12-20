@@ -69,6 +69,9 @@ type YearEndPeriod struct {
 	SalesCount       int    `json:"salesCount"`
 	SalesAmount      int64  `json:"salesAmount"`
 	SalesTax         int64  `json:"salesTax"`
+	RefundCount      int    `json:"refundCount"`
+	RefundAmount     int64  `json:"refundAmount"`
+	RefundTax        int64  `json:"refundTax"`
 	InputCount       int    `json:"inputCount"`
 	InputTax         int64  `json:"inputTax"`
 	EstimatedTax     int64  `json:"estimatedTax"`
@@ -161,7 +164,7 @@ func (s *Store) YearEndCheck(ctx context.Context, year string) (YearEndCheck, er
 		return YearEndCheck{}, err
 	}
 	for i := range check.Periods {
-		check.Periods[i].EstimatedTax = check.Periods[i].SalesTax - check.Periods[i].InputTax
+		check.Periods[i].EstimatedTax = check.Periods[i].SalesTax - check.Periods[i].RefundTax - check.Periods[i].InputTax
 	}
 	return check, nil
 }
@@ -326,6 +329,12 @@ func (s *Store) addYearEndRefunds(ctx context.Context, check *YearEndCheck, star
 	}
 	for _, m := range moves {
 		check.Refunds.add(YearEndRefund{RefundID: m.id, CaseID: m.caseID, CaseName: m.caseName, RefundedOn: m.refundedOn, Method: m.method, Amount: m.amount}, m.amount)
+		if period := check.periodOn(m.refundedOn); period != nil && m.invoiced {
+			_, tax := domain.SplitTaxIncluded(m.amount)
+			period.RefundCount++
+			period.RefundAmount += m.amount
+			period.RefundTax += tax
+		}
 	}
 	open, err := s.openOverpayments(ctx, false)
 	if err != nil {

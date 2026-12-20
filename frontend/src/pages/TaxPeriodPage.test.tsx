@@ -16,6 +16,9 @@ const report: TaxPeriodReport = {
   totals: { count: 2, amount: 205000, net: 195238, tax: 9762 },
   uninvoicedCount: 1,
   uninvoicedTotal: 30000,
+  refunds: [],
+  refundTotals: { count: 0, amount: 0, net: 0, tax: 0 },
+  outputTotals: { count: 2, amount: 205000, net: 195238, tax: 9762 },
   inputs: [
     { expenseId: 9, caseId: 1, caseName: '王宅', spentOn: '2026-09-10', payee: '冠軍建材', invoiceNo: 'CD-11111111', advance: false, amount: 105000, net: 100000, tax: 5000 },
     { expenseId: 10, caseId: 2, caseName: '林宅', spentOn: '2026-10-02', payee: '燈具行', invoiceNo: 'CD-22222222', advance: true, amount: 21000, net: 20000, tax: 1000 },
@@ -98,10 +101,38 @@ describe('TaxPeriodPage', () => {
     const uninvoiced = within(screen.getByRole('region', { name: '這一期還沒開發票' }))
     expect(uninvoiced.getByText(/1 筆，共/)).toBeInTheDocument()
     expect(uninvoiced.getByRole('link', { name: '去填發票號碼' })).toHaveAttribute('href', '/money#uninvoiced')
+    expect(screen.queryByRole('region', { name: '銷貨退回及折讓' })).not.toBeInTheDocument()
+  })
+
+  it('subtracts refunds from output sales and reminds to issue allowance slips', async () => {
+    stub(() => ({
+      ...report,
+      refunds: [{ refundId: 7, caseId: 1, caseName: '王宅', refundedOn: '2026-10-20', amount: 7000, net: 6667, tax: 333 }],
+      refundTotals: { count: 1, amount: 7000, net: 6667, tax: 333 },
+      outputTotals: { count: 2, amount: 198000, net: 188571, tax: 9429 },
+      estimatedTax: 3429,
+    }))
+    renderPage('/money/tax?period=2026-09')
+
+    const refunds = within(await screen.findByRole('region', { name: '銷貨退回及折讓' }))
+    expect(refunds.getByText(/10\/20 王宅/)).toBeInTheDocument()
+    expect(refunds.getByText('記得開立折讓證明單')).toBeInTheDocument()
+    expect(refunds.getAllByText('6,667')).toHaveLength(2)
+    expect(refunds.getByText('合計 1 筆')).toBeInTheDocument()
+
+    const totals = within(screen.getByLabelText('本期合計'))
+    expect(totals.getByText('NT$ 188,571')).toBeInTheDocument()
+    expect(totals.getByText('NT$ 9,429')).toBeInTheDocument()
+    expect(totals.getByText('NT$ 198,000')).toBeInTheDocument()
+    expect(totals.getByText('-NT$ 7,000')).toBeInTheDocument()
+
+    const estimate = within(screen.getByLabelText('估計應納稅額'))
+    expect(estimate.getByText('NT$ 9,429')).toBeInTheDocument()
+    expect(estimate.getByText('NT$ 3,429')).toBeInTheDocument()
   })
 
   it('switches period through the address', async () => {
-    const fetchMock = stub((url) => (url.endsWith('2026-07') ? { ...report, period: '2026-07', from: '2026-07-01', to: '2026-08-31', invoiced: [], totals: { count: 0, amount: 0, net: 0, tax: 0 }, uninvoicedCount: 0, uninvoicedTotal: 0, inputs: [], inputTotals: { count: 0, amount: 0, net: 0, tax: 0 }, estimatedTax: -500 } : report))
+    const fetchMock = stub((url) => (url.endsWith('2026-07') ? { ...report, period: '2026-07', from: '2026-07-01', to: '2026-08-31', invoiced: [], totals: { count: 0, amount: 0, net: 0, tax: 0 }, uninvoicedCount: 0, uninvoicedTotal: 0, outputTotals: { count: 0, amount: 0, net: 0, tax: 0 }, inputs: [], inputTotals: { count: 0, amount: 0, net: 0, tax: 0 }, estimatedTax: -500 } : report))
     renderPage('/money/tax?period=2026-09')
     await screen.findByRole('heading', { name: '2026 年 9–10 月 營業稅期別' })
     fireEvent.change(screen.getByLabelText('申報期別'), { target: { value: '2026-07' } })

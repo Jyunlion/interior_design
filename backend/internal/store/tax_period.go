@@ -43,6 +43,32 @@ type TaxPeriodInput struct {
 	Tax       int64  `json:"tax"`
 }
 
+const (
+	TaxPeriodRefundSection = "銷貨退回及折讓"
+	TaxPeriodRefundHint    = "記得開立折讓證明單"
+)
+
+type TaxPeriodRefund struct {
+	RefundID   int64  `json:"refundId"`
+	CaseID     int64  `json:"caseId"`
+	CaseName   string `json:"caseName"`
+	RefundedOn string `json:"refundedOn"`
+	Amount     int64  `json:"amount"`
+	Net        int64  `json:"net"`
+	Tax        int64  `json:"tax"`
+}
+
+func (t *TaxPeriodTotals) add(amount, net, tax int64) {
+	t.Count++
+	t.Amount += amount
+	t.Net += net
+	t.Tax += tax
+}
+
+func (t TaxPeriodTotals) minus(other TaxPeriodTotals) TaxPeriodTotals {
+	return TaxPeriodTotals{Count: t.Count, Amount: t.Amount - other.Amount, Net: t.Net - other.Net, Tax: t.Tax - other.Tax}
+}
+
 type TaxPeriodReport struct {
 	Period          string             `json:"period"`
 	From            string             `json:"from"`
@@ -52,6 +78,9 @@ type TaxPeriodReport struct {
 	Totals          TaxPeriodTotals    `json:"totals"`
 	UninvoicedCount int                `json:"uninvoicedCount"`
 	UninvoicedTotal int64              `json:"uninvoicedTotal"`
+	Refunds         []TaxPeriodRefund  `json:"refunds"`
+	RefundTotals    TaxPeriodTotals    `json:"refundTotals"`
+	OutputTotals    TaxPeriodTotals    `json:"outputTotals"`
 	Inputs          []TaxPeriodInput   `json:"inputs"`
 	InputTotals     TaxPeriodTotals    `json:"inputTotals"`
 	EstimatedTax    int64              `json:"estimatedTax"`
@@ -72,6 +101,7 @@ func (s *Store) TaxPeriodReport(ctx context.Context, start time.Time) (TaxPeriod
 		From:     start.Format(time.DateOnly),
 		To:       end.AddDate(0, 0, -1).Format(time.DateOnly),
 		Invoiced: []TaxPeriodPayment{},
+		Refunds:  []TaxPeriodRefund{},
 		Inputs:   []TaxPeriodInput{},
 	}
 	studio, err := s.GetStudio(ctx)
@@ -109,19 +139,37 @@ func (s *Store) TaxPeriodReport(ctx context.Context, start time.Time) (TaxPeriod
 		}
 		payment.Net, payment.Tax = domain.SplitTaxIncluded(payment.Amount)
 		report.Invoiced = append(report.Invoiced, payment)
-		report.Totals.Count++
-		report.Totals.Amount += payment.Amount
-		report.Totals.Net += payment.Net
-		report.Totals.Tax += payment.Tax
+		report.Totals.add(payment.Amount, payment.Net, payment.Tax)
 	}
 	if err := rows.Err(); err != nil {
 		return TaxPeriodReport{}, fmt.Errorf("iterate tax period payments: %w", err)
 	}
+	if err := s.addTaxPeriodRefunds(ctx, &report, start, end); err != nil {
+		return TaxPeriodReport{}, err
+	}
 	if err := s.addTaxPeriodInputs(ctx, &report, start, end); err != nil {
 		return TaxPeriodReport{}, err
 	}
-	report.EstimatedTax = report.Totals.Tax - report.InputTotals.Tax
+	report.OutputTotals = report.Totals.minus(report.RefundTotals)
+	report.EstimatedTax = report.OutputTotals.Tax - report.InputTotals.Tax
 	return report, nil
+}
+
+func (s *Store) addTaxPeriodRefunds(ctx context.Context, report *TaxPeriodReport, start, end time.Time) error {
+	moves, err := s.refundMoves(ctx, start.Format(time.DateOnly), end.Format(time.DateOnly))
+	if err != nil {
+		return err
+	}
+	for _, m := range moves {
+		if !m.invoiced {
+			continue
+		}
+		refund := TaxPeriodRefund{RefundID: m.id, CaseID: m.caseID, CaseName: m.caseName, RefundedOn: m.refundedOn, Amount: m.amount}
+		refund.Net, refund.Tax = domain.SplitTaxIncluded(refund.Amount)
+		report.Refunds = append(report.Refunds, refund)
+		report.RefundTotals.add(refund.Amount, refund.Net, refund.Tax)
+	}
+	return nil
 }
 
 func (s *Store) addTaxPeriodInputs(ctx context.Context, report *TaxPeriodReport, start, end time.Time) error {
@@ -143,10 +191,7 @@ func (s *Store) addTaxPeriodInputs(ctx context.Context, report *TaxPeriodReport,
 		input.InvoiceNo = strings.TrimSpace(input.InvoiceNo)
 		input.Net, input.Tax = domain.SplitTaxIncluded(input.Amount)
 		report.Inputs = append(report.Inputs, input)
-		report.InputTotals.Count++
-		report.InputTotals.Amount += input.Amount
-		report.InputTotals.Net += input.Net
-		report.InputTotals.Tax += input.Tax
+		report.InputTotals.add(input.Amount, input.Net, input.Tax)
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("iterate tax period inputs: %w", err)

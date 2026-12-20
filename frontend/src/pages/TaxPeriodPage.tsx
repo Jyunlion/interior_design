@@ -19,30 +19,39 @@ function shortDate(date: string): string {
 }
 
 function Totals({ report }: { report: TaxPeriodReport }) {
+  const output = report.outputTotals
   return (
     <dl className="report-summary" aria-label="本期合計">
       <div>
         <dt>銷售額（未稅）</dt>
         <dd>
-          <Money amount={report.totals.net} />
+          <Money amount={output.net} />
         </dd>
       </div>
       <div>
         <dt>稅額 5%</dt>
         <dd>
-          <Money amount={report.totals.tax} />
+          <Money amount={output.tax} />
         </dd>
       </div>
       <div className="report-summary__total">
         <dt>含稅合計</dt>
         <dd>
-          <Money amount={report.totals.amount} />
+          <Money amount={output.amount} />
         </dd>
       </div>
       <div>
         <dt>已開發票收款</dt>
         <dd>{report.totals.count} 筆</dd>
       </div>
+      {report.refundTotals.count > 0 && (
+        <div>
+          <dt>已扣銷貨退回及折讓</dt>
+          <dd>
+            <Money amount={-report.refundTotals.amount} />
+          </dd>
+        </div>
+      )}
     </dl>
   )
 }
@@ -54,7 +63,7 @@ function EstimatedTax({ report }: { report: TaxPeriodReport }) {
       <div>
         <dt>銷項稅額</dt>
         <dd>
-          <Money amount={report.totals.tax} />
+          <Money amount={report.outputTotals.tax} />
         </dd>
       </div>
       <div>
@@ -183,6 +192,60 @@ function InvoicedTable({ report }: { report: TaxPeriodReport }) {
   )
 }
 
+function RefundsTable({ report }: { report: TaxPeriodReport }) {
+  return (
+    <section className="report-section" aria-label="銷貨退回及折讓">
+      <h2 className="section-title">
+        銷貨退回及折讓 <span className="muted">退給業主的款項，已從銷項扣掉</span>
+      </h2>
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th>退款日・案件</th>
+            <th className="num">含稅</th>
+            <th className="num">未稅</th>
+            <th className="num">稅額</th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.refunds.map((refund) => (
+            <tr key={refund.refundId}>
+              <td>
+                {shortDate(refund.refundedOn)} {refund.caseName}
+                <span className="report-table__sub">記得開立折讓證明單</span>
+              </td>
+              <td className="num">
+                <Amount value={refund.amount} />
+              </td>
+              <td className="num">
+                <Amount value={refund.net} />
+              </td>
+              <td className="num">
+                <Amount value={refund.tax} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th>合計 {report.refundTotals.count} 筆</th>
+            <td className="num">
+              <Amount value={report.refundTotals.amount} />
+            </td>
+            <td className="num">
+              <Amount value={report.refundTotals.net} />
+            </td>
+            <td className="num">
+              <Amount value={report.refundTotals.tax} />
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      <p className="hint">只列有已開發票收款的案件；銷項淨額 = 已開發票收款 − 銷貨退回及折讓。</p>
+    </section>
+  )
+}
+
 function Uninvoiced({ report }: { report: TaxPeriodReport }) {
   return (
     <section className="report-section" aria-label="這一期還沒開發票">
@@ -211,7 +274,7 @@ function ReportBody({ report }: { report: TaxPeriodReport }) {
       <header className="report__head">
         <h1 className="report__title">{taxPeriodLabel(report.period)} 營業稅期別</h1>
         <p className="muted">
-          {formatDate(report.from)}–{formatDate(report.to)}，銷項依收款日、進項依支出日；未稅 = 含稅 ÷ 1.05 四捨五入到元，稅額 = 含稅 − 未稅
+          {formatDate(report.from)}–{formatDate(report.to)}，銷項依收款日、折讓依退款日、進項依支出日；未稅 = 含稅 ÷ 1.05 四捨五入到元，稅額 = 含稅 − 未稅
         </p>
       </header>
       <p className="notice notice--warning">僅供申報參考，以實際開立發票為準。</p>
@@ -221,12 +284,13 @@ function ReportBody({ report }: { report: TaxPeriodReport }) {
         <h2 className="section-title">已開發票收款</h2>
         <InvoicedTable report={report} />
       </section>
+      {report.refunds.length > 0 && <RefundsTable report={report} />}
       <section className="report-section" aria-label="進項發票">
         <h2 className="section-title">
           進項發票 <span className="muted">支出有填發票號碼的</span>
         </h2>
         <InputsTable report={report} />
-        <p className="hint">估計應納 = 銷項稅額 − 進項稅額；進項稅額比較多時是留抵。</p>
+        <p className="hint">估計應納 = 銷項稅額（已扣折讓）− 進項稅額；進項稅額比較多時是留抵。</p>
       </section>
       <a className="button button--secondary" href={taxPeriodExportUrl(report.period)} download>
         下載本期 CSV
