@@ -1535,7 +1535,11 @@ export type ShareMoney = {
   advances: ShareMoneySection
   paidTotal: number
   remainingTotal: number
+  refunds?: ShareMoneyRefund[]
+  refundedTotal?: number
 }
+
+export type ShareMoneyRefund = Pick<ClientRefund, 'refundedOn' | 'amount' | 'method' | 'accountLast5'>
 
 export type QuoteBundleInput = {
   name: string

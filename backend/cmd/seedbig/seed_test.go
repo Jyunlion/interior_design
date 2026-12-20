@@ -62,7 +62,7 @@ func TestSeededPaymentsReadAsPaidEverywhere(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		totals, _, err := dataStore.PaymentTotals(ctx, caseID)
+		totals, _, _, err := dataStore.PaymentTotals(ctx, caseID)
 		if err != nil {
 			t.Fatal(err)
 		}
