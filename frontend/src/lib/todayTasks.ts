@@ -8,7 +8,7 @@ import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices
 import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
-import { materialOrderAlertCount, materialOrdersAnchor } from './materialOrders.ts'
+import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
 
 export type TodayFocus = 'delayRisk' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone'
@@ -283,7 +283,8 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   }
   const materials = countsBy(cases, materialOrderAlertCount)
   if (materials.length > 0) {
-    tasks.push(caseTask('materialOrders', materials, `${focusLabels.materialOrders} ${total(materials)} 項`))
+    const task = caseTask('materialOrders', materials, `${focusLabels.materialOrders} ${total(materials)} 項`)
+    tasks.push(task.to ? task : { key: task.key, label: task.label, detail: task.detail, to: materialOrdersPagePath })
   }
   const claims = countsBy(cases, crewClaimCount)
   if (claims.length > 0) {
