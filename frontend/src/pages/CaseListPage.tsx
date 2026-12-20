@@ -15,6 +15,8 @@ import UpcomingCrews from '../components/UpcomingCrews.tsx'
 import UpcomingAppointments from '../components/UpcomingAppointments.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
 import IntakeNotice from '../components/IntakeNotice.tsx'
+import FirstDayGuide from '../components/FirstDayGuide.tsx'
+import { useFirstDay } from '../lib/useFirstDay.ts'
 import CaseRemindButton from '../components/CaseRemindButton.tsx'
 import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
 import { focusCounts, focusLabels, type TodayFocus } from '../lib/todayTasks.ts'
@@ -108,12 +110,13 @@ function CaseListPage() {
   )
   const urgent = archived ? [] : visible.filter(needsAttention)
   const others = visible.filter((c) => !urgent.includes(c))
+  const firstDay = useFirstDay(cases, showHomeWidgets)
 
   return (
     <main className="page page--with-bar">
       <PageHeader title={archived ? '已封存案件' : '案件'} backTo={archived ? '/' : undefined} />
       <ErrorText message={error} />
-      {cases?.length === 0 && (
+      {cases?.length === 0 && (archived || firstDay === null) && (
         <p className="empty">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>
       )}
       {cases && cases.length > 3 && (
@@ -143,8 +146,9 @@ function CaseListPage() {
           </button>
         </div>
       )}
+      {firstDay && <FirstDayGuide studio={firstDay.studio} cases={cases ?? []} />}
       {showTodayTasks && cases && <TodayTasks cases={cases} focus={focus} onFocus={setFocus} />}
-      {!archived && showHomeWidgets && <StudioSetupCard />}
+      {!archived && showHomeWidgets && firstDay === null && <StudioSetupCard />}
       {!archived && showHomeWidgets && <DueTodos />}
       {!archived && showHomeWidgets && <IntakeNotice />}
       {!archived && showHomeWidgets && <UpcomingAppointments />}
