@@ -294,6 +294,8 @@ export type DeletedPayment = {
   accountLast5?: string
   reason: string
   deletedAt: string
+  creditNoteNo?: string
+  originalInvoiceNo?: string
 }
 
 export type MethodTotal = { method: PaymentMethod; amount: number; count: number }
@@ -1392,6 +1394,7 @@ export type SettlementOverview = {
   deletedRefunds?: DeletedClientRefund[]
   refundedTotal?: number
   refundable?: number
+  invoiceNumbers?: string[]
 }
 
 export type ClientRefundMethod = 'transfer' | 'cash' | 'other'
@@ -1408,10 +1411,17 @@ export type ClientRefundDeleteInput = {
   reason: string
 }
 
+export type ClientRefundInvoiceInput = {
+  creditNoteNo: string
+  originalInvoiceNo: string
+}
+
 export type ClientRefund = ClientRefundInput & {
   id: number
   caseId: number
   createdAt: string
+  creditNoteNo?: string
+  originalInvoiceNo?: string
 }
 
 export type DeletedClientRefund = {
@@ -1424,6 +1434,8 @@ export type DeletedClientRefund = {
   accountLast5?: string
   reason: string
   deletedAt: string
+  creditNoteNo?: string
+  originalInvoiceNo?: string
 }
 
 export type OpenOverpayment = { caseId: number; caseName: string; amount: number; archived?: boolean }
@@ -2068,6 +2080,8 @@ export type TaxPeriodRefund = {
   amount: number
   net: number
   tax: number
+  creditNoteNo: string
+  originalInvoiceNo: string
 }
 
 export type TaxPeriodReport = {

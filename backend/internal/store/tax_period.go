@@ -56,6 +56,9 @@ type TaxPeriodRefund struct {
 	Amount     int64  `json:"amount"`
 	Net        int64  `json:"net"`
 	Tax        int64  `json:"tax"`
+
+	CreditNoteNo      string `json:"creditNoteNo"`
+	OriginalInvoiceNo string `json:"originalInvoiceNo"`
 }
 
 func (t *TaxPeriodTotals) add(amount, net, tax int64) {
@@ -164,7 +167,7 @@ func (s *Store) addTaxPeriodRefunds(ctx context.Context, report *TaxPeriodReport
 		if !m.invoiced {
 			continue
 		}
-		refund := TaxPeriodRefund{RefundID: m.id, CaseID: m.caseID, CaseName: m.caseName, RefundedOn: m.refundedOn, Amount: m.amount}
+		refund := TaxPeriodRefund{RefundID: m.id, CaseID: m.caseID, CaseName: m.caseName, RefundedOn: m.refundedOn, Amount: m.amount, CreditNoteNo: m.creditNoteNo, OriginalInvoiceNo: m.originalInvoiceNo}
 		refund.Net, refund.Tax = domain.SplitTaxIncluded(refund.Amount)
 		report.Refunds = append(report.Refunds, refund)
 		report.RefundTotals.add(refund.Amount, refund.Net, refund.Tax)

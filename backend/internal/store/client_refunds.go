@@ -42,10 +42,20 @@ type ClientRefund struct {
 	Note         string        `json:"note"`
 	AccountLast5 string        `json:"accountLast5"`
 	CreatedAt    time.Time     `json:"createdAt"`
+
+	CreditNoteNo      string `json:"creditNoteNo"`
+	OriginalInvoiceNo string `json:"originalInvoiceNo"`
+}
+
+type ClientRefundInvoiceInput struct {
+	CreditNoteNo      string `json:"creditNoteNo"`
+	OriginalInvoiceNo string `json:"originalInvoiceNo"`
 }
 
 func (r ClientRefund) ForClient() ClientRefund {
 	r.Note = ""
+	r.CreditNoteNo = ""
+	r.OriginalInvoiceNo = ""
 	return r
 }
 
@@ -59,6 +69,9 @@ type DeletedClientRefund struct {
 	AccountLast5 string        `json:"accountLast5"`
 	Reason       string        `json:"reason"`
 	DeletedAt    time.Time     `json:"deletedAt"`
+
+	CreditNoteNo      string `json:"creditNoteNo"`
+	OriginalInvoiceNo string `json:"originalInvoiceNo"`
 }
 
 type OpenOverpayment struct {
@@ -83,6 +96,9 @@ type refundMove struct {
 	method     PaymentMethod
 	note       string
 	invoiced   bool
+
+	creditNoteNo      string
+	originalInvoiceNo string
 }
 
 func refundMethodValid(method PaymentMethod) bool {
@@ -123,12 +139,12 @@ func (input ClientRefundInput) normalized(today string) (ClientRefundInput, erro
 
 var accountLast5Pattern = regexp.MustCompile(`^[0-9]{5}$`)
 
-const clientRefundColumns = `id, case_id, refunded_on, amount, method, note, account_last5, created_at`
+const clientRefundColumns = `id, case_id, refunded_on, amount, method, note, account_last5, created_at, credit_note_no, original_invoice_no`
 
 func scanClientRefund(row rowScanner) (ClientRefund, error) {
 	var refund ClientRefund
 	var createdAt string
-	if err := row.Scan(&refund.ID, &refund.CaseID, &refund.RefundedOn, &refund.Amount, &refund.Method, &refund.Note, &refund.AccountLast5, &createdAt); err != nil {
+	if err := row.Scan(&refund.ID, &refund.CaseID, &refund.RefundedOn, &refund.Amount, &refund.Method, &refund.Note, &refund.AccountLast5, &createdAt, &refund.CreditNoteNo, &refund.OriginalInvoiceNo); err != nil {
 		return ClientRefund{}, err
 	}
 	refund.CreatedAt = mustParseTime(createdAt)
@@ -173,6 +189,35 @@ func (s *Store) CreateClientRefund(ctx context.Context, caseID int64, input Clie
 	return refund, nil
 }
 
+func (s *Store) UpdateClientRefundInvoice(ctx context.Context, id int64, input ClientRefundInvoiceInput) (ClientRefund, error) {
+	input.CreditNoteNo = strings.TrimSpace(input.CreditNoteNo)
+	if utf8.RuneCountInString(input.CreditNoteNo) > maxReceiptNoRunes {
+		return ClientRefund{}, fmt.Errorf("%w: credit note number is too long", ErrInvalid)
+	}
+	originalInvoiceNo, err := normalizeReceiptNo(input.OriginalInvoiceNo)
+	if err != nil {
+		return ClientRefund{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		var caseID int64
+		if err := tx.QueryRowContext(ctx, `SELECT case_id FROM client_refunds WHERE id = ? FOR UPDATE`, id).Scan(&caseID); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE client_refunds SET credit_note_no = ?, original_invoice_no = ? WHERE id = ?`, input.CreditNoteNo, originalInvoiceNo, id); err != nil {
+			return fmt.Errorf("update client refund invoice numbers: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	if err != nil {
+		return ClientRefund{}, err
+	}
+	refund, err := scanClientRefund(s.db.QueryRowContext(ctx, `SELECT `+clientRefundColumns+` FROM client_refunds WHERE id = ?`, id))
+	if err != nil {
+		return ClientRefund{}, notFoundIfNoRows(err)
+	}
+	return refund, nil
+}
+
 func caseRefundable(ctx context.Context, q queryer, caseID int64) (int64, error) {
 	current, ready, err := computeSettlement(ctx, q, caseID)
 	if err != nil {
@@ -200,9 +245,9 @@ func (s *Store) DeleteClientRefund(ctx context.Context, id int64, input ClientRe
 		}
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO deleted_client_refunds (case_id, refund_id, refunded_on, amount, method, note, account_last5, recorded_at, reason, deleted_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			refund.CaseID, refund.ID, refund.RefundedOn, refund.Amount, refund.Method, refund.Note, refund.AccountLast5, formatTime(refund.CreatedAt), reason, now); err != nil {
+			`INSERT INTO deleted_client_refunds (case_id, refund_id, refunded_on, amount, method, note, account_last5, recorded_at, reason, deleted_at, credit_note_no, original_invoice_no)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			refund.CaseID, refund.ID, refund.RefundedOn, refund.Amount, refund.Method, refund.Note, refund.AccountLast5, formatTime(refund.CreatedAt), reason, now, refund.CreditNoteNo, refund.OriginalInvoiceNo); err != nil {
 			return fmt.Errorf("keep deleted client refund: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM client_refunds WHERE id = ?`, id); err != nil {
@@ -258,12 +303,12 @@ func (s *Store) settlementQuoteWithRefunds(ctx context.Context, caseID int64, in
 func (s *Store) deletedClientRefunds(ctx context.Context, caseID int64) ([]DeletedClientRefund, error) {
 	deleted := []DeletedClientRefund{}
 	err := eachRow(ctx, s.db, "deleted client refunds",
-		`SELECT id, refund_id, refunded_on, amount, method, note, account_last5, reason, deleted_at FROM deleted_client_refunds WHERE case_id = ? ORDER BY deleted_at, id`,
+		`SELECT id, refund_id, refunded_on, amount, method, note, account_last5, reason, deleted_at, credit_note_no, original_invoice_no FROM deleted_client_refunds WHERE case_id = ? ORDER BY deleted_at, id`,
 		[]any{caseID},
 		func(row rowScanner) error {
 			var refund DeletedClientRefund
 			var deletedAt string
-			if err := row.Scan(&refund.ID, &refund.RefundID, &refund.RefundedOn, &refund.Amount, &refund.Method, &refund.Note, &refund.AccountLast5, &refund.Reason, &deletedAt); err != nil {
+			if err := row.Scan(&refund.ID, &refund.RefundID, &refund.RefundedOn, &refund.Amount, &refund.Method, &refund.Note, &refund.AccountLast5, &refund.Reason, &deletedAt, &refund.CreditNoteNo, &refund.OriginalInvoiceNo); err != nil {
 				return err
 			}
 			refund.DeletedAt = mustParseTime(deletedAt)
@@ -387,14 +432,14 @@ func (s *Store) withRefunds(ctx context.Context, cases []CaseWithSummary) error 
 func (s *Store) refundMoves(ctx context.Context, from, to string) ([]refundMove, error) {
 	moves := []refundMove{}
 	err := eachRow(ctx, s.db, "refund moves",
-		`SELECT r.id, c.id, c.name, c.client_name, r.refunded_on, r.amount, r.method, r.note,
+		`SELECT r.id, c.id, c.name, c.client_name, r.refunded_on, r.amount, r.method, r.note, r.credit_note_no, r.original_invoice_no,
 		   EXISTS (SELECT 1 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
 		           WHERE m.case_id = r.case_id AND TRIM(p.receipt_no) <> '')
 		 FROM client_refunds r JOIN cases c ON c.id = r.case_id
 		 WHERE r.refunded_on >= ? AND r.refunded_on < ? ORDER BY r.refunded_on, r.id`, []any{from, to},
 		func(row rowScanner) error {
 			var m refundMove
-			if err := row.Scan(&m.id, &m.caseID, &m.caseName, &m.clientName, &m.refundedOn, &m.amount, &m.method, &m.note, &m.invoiced); err != nil {
+			if err := row.Scan(&m.id, &m.caseID, &m.caseName, &m.clientName, &m.refundedOn, &m.amount, &m.method, &m.note, &m.creditNoteNo, &m.originalInvoiceNo, &m.invoiced); err != nil {
 				return err
 			}
 			moves = append(moves, m)
@@ -411,4 +456,20 @@ func (s *Store) refundedBetween(ctx context.Context, from, to string) (int64, er
 		return 0, fmt.Errorf("sum client refunds: %w", err)
 	}
 	return total, nil
+}
+
+func (s *Store) caseInvoiceNumbers(ctx context.Context, caseID int64) ([]string, error) {
+	numbers := []string{}
+	err := eachRow(ctx, s.db, "case invoice numbers",
+		`SELECT DISTINCT TRIM(p.receipt_no) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
+		 WHERE m.case_id = ? AND TRIM(p.receipt_no) <> '' ORDER BY 1`, []any{caseID},
+		func(row rowScanner) error {
+			var number string
+			if err := row.Scan(&number); err != nil {
+				return err
+			}
+			numbers = append(numbers, number)
+			return nil
+		})
+	return numbers, err
 }

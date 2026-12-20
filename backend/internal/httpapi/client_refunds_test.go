@@ -72,7 +72,8 @@ func TestClientRefundAfterConfirmedSettlementKeepsStatementLocked(t *testing.T) 
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &record)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+record.ShareToken+"/confirm", map[string]string{"name": "王小明"}, http.StatusOK, nil)
 
-	tc.recordRefund(caseID, store.ClientRefundInput{RefundedOn: "2026-12-01", Amount: 4000, Method: store.PaymentMethodTransfer, Note: "中信帳戶", AccountLast5: " 12345 "}, http.StatusCreated)
+	created := tc.recordRefund(caseID, store.ClientRefundInput{RefundedOn: "2026-12-01", Amount: 4000, Method: store.PaymentMethodTransfer, Note: "中信帳戶", AccountLast5: " 12345 "}, http.StatusCreated)
+	tc.do(http.MethodPatch, fmt.Sprintf("/api/refunds/%d", created.ID), store.ClientRefundInvoiceInput{CreditNoteNo: "ZG-SECRET-1", OriginalInvoiceNo: "AB-55667788"}, http.StatusOK, nil)
 	overview := tc.settlementOverview(caseID)
 	if overview.Latest == nil || overview.Latest.Changed || overview.Latest.ConfirmedAt == nil {
 		t.Fatalf("refund changed the confirmed settlement: %+v", overview.Latest)
@@ -85,7 +86,7 @@ func TestClientRefundAfterConfirmedSettlementKeepsStatementLocked(t *testing.T) 
 	if view.Settlement == nil || view.Settlement.RefundedTotal != 4000 || len(view.Settlement.Refunds) != 1 {
 		t.Fatalf("share settlement refunds = %+v", view.Settlement)
 	}
-	if status, body := tc.shareGet("/api/share/" + record.ShareToken); status != http.StatusOK || strings.Contains(body, "中信帳戶") {
+	if status, body := tc.shareGet("/api/share/" + record.ShareToken); status != http.StatusOK || strings.Contains(body, "中信帳戶") || strings.Contains(body, "ZG-SECRET-1") || strings.Contains(body, "AB-55667788") {
 		t.Fatalf("share settlement leaks the refund note: %d %s", status, body)
 	}
 	if got := view.Settlement.Refunds[0]; got.Note != "" || got.Amount != 4000 || got.Method != store.PaymentMethodTransfer || got.RefundedOn != "2026-12-01" || got.AccountLast5 != "12345" {
@@ -206,5 +207,32 @@ func TestOpenOverpaymentShowsInCashFlowAndYearEnd(t *testing.T) {
 	tc.do(http.MethodGet, "/api/reports/year-end?year=2026", nil, http.StatusOK, &check)
 	if check.OpenOverpayments.Count != 0 {
 		t.Fatalf("fully refunded case still open: %+v", check.OpenOverpayments)
+	}
+}
+
+func TestClientRefundInvoiceNumbersValidationAndQuickPick(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.overpaidInvoicedCase("陳宅", "2026-11-02", "AB-12345678")
+	refund := tc.recordRefund(caseID, store.ClientRefundInput{RefundedOn: "2026-12-01", Amount: 1000, Method: store.PaymentMethodCash}, http.StatusCreated)
+	if refund.CreditNoteNo != "" || refund.OriginalInvoiceNo != "" {
+		t.Fatalf("new refund = %+v", refund)
+	}
+	path := fmt.Sprintf("/api/refunds/%d", refund.ID)
+	tc.anonymous().do(http.MethodPatch, path, store.ClientRefundInvoiceInput{}, http.StatusUnauthorized, nil)
+	tc.do(http.MethodPatch, "/api/refunds/999999", store.ClientRefundInvoiceInput{}, http.StatusNotFound, nil)
+	tc.do(http.MethodPatch, path, store.ClientRefundInvoiceInput{CreditNoteNo: strings.Repeat("A", 31)}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPatch, path, store.ClientRefundInvoiceInput{OriginalInvoiceNo: strings.Repeat("A", 31)}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPatch, path, map[string]string{"note": "x"}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPatch, path, store.ClientRefundInvoiceInput{CreditNoteNo: "ZG-1"}, http.StatusOK, &refund)
+	overview := tc.settlementOverview(caseID)
+	if len(overview.Refunds) != 1 || overview.Refunds[0].CreditNoteNo != "ZG-1" || fmt.Sprint(overview.InvoiceNumbers) != "[AB-12345678]" {
+		t.Fatalf("overview = refunds %+v invoices %v", overview.Refunds, overview.InvoiceNumbers)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/refunds/%d/delete", refund.ID), store.ClientRefundDeleteInput{}, http.StatusNoContent, nil)
+	deleted := tc.settlementOverview(caseID).DeletedRefunds
+	if len(deleted) != 1 || deleted[0].CreditNoteNo != "ZG-1" {
+		t.Fatalf("deleted = %+v", deleted)
 	}
 }

@@ -13,6 +13,7 @@ func (a *api) registerSettlements(mux *http.ServeMux) {
 		"POST /api/settlements/{id}/reminded": a.recordSettlementReminder,
 		"POST /api/cases/{id}/refunds":        a.createClientRefund,
 		"POST /api/refunds/{id}/delete":       a.deleteClientRefund,
+		"PATCH /api/refunds/{id}":             a.updateClientRefundInvoice,
 		"GET /api/overpayments":               a.listOpenOverpayments,
 	}
 	for pattern, handler := range routes {
@@ -63,6 +64,19 @@ func (a *api) createClientRefund(w http.ResponseWriter, r *http.Request) {
 	}
 	refund, err := a.store.CreateClientRefund(r.Context(), id, input)
 	respond(w, http.StatusCreated, refund, err)
+}
+
+func (a *api) updateClientRefundInvoice(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.ClientRefundInvoiceInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	refund, err := a.store.UpdateClientRefundInvoice(r.Context(), id, input)
+	respond(w, http.StatusOK, refund, err)
 }
 
 func (a *api) deleteClientRefund(w http.ResponseWriter, r *http.Request) {

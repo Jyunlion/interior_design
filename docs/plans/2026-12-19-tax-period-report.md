@@ -56,7 +56,13 @@
 - **稅額拆法**：與收款相同，每筆退款 `domain.SplitTaxIncluded`（未稅四捨五入，稅額 = 含稅 − 未稅）。
 - **API**：回應加 `refunds: [{ refundId, caseId, caseName, refundedOn, amount, net, tax }]`、`refundTotals`、`outputTotals`（`totals − refundTotals`，`count` 沿用收款筆數）；`totals` 仍是已開發票收款原始合計；`estimatedTax = outputTotals.tax − inputTotals.tax`。年底檢查 `periods[]` 加 `refundCount`、`refundAmount`、`refundTax`，`estimatedTax` 同步扣掉。共用 `refundMoves` 查詢加 `EXISTS` 欄位判斷案件是否有已開發票收款，查詢數不變。
 - 測試：`httpapi/tax_period_test.go`（期內／期外、未開發票案件不算、CSV、年底檢查一致）、`year_end_check_test.go`、`store/tax_period_totals_test.go`、`domain/tax_test.go`、`TaxPeriodPage.test.tsx`、`YearEndCheckPage.test.tsx`。
-- 風險：折讓應對應原發票，但目前退款沒有記錄對應發票號碼；退款日與折讓證明單日期不同時期別可能不同，畫面仍註明以實際發票為準。
+- 風險：折讓應對應原發票（#404 起退款可記折讓證明單號與原發票號碼）；退款日與折讓證明單日期不同時期別可能不同，畫面仍註明以實際發票為準。
+
+
+## 追加：折讓證明單號與原發票號碼（#404，2026-12-20）
+- 退款可記選填的「折讓證明單號」與「原發票號碼」（見 [client-refund-record](2026-12-19-client-refund-record.md) 追加段）；期別頁「銷貨退回及折讓」每列在案件下方顯示「折讓證明單號 X」與「原發票 Y」，折讓證明單號空白時才顯示「記得開立折讓證明單」。
+- CSV 退款區塊欄位改為 退款日、案件、項目、折讓證明單號、原發票號碼、提醒（折讓證明單號有填就留空）、含稅、未稅、稅額，合計列對齊；此區塊因此比其他區塊多兩欄（試算表可正常開啟）。
+- `TaxPeriodReport.refunds[]` 加 `creditNoteNo`、`originalInvoiceNo`。
 
 ## 風險
 - 收款日與發票開立日不同時（先開發票後收款或跨期），期別可能和實際申報不同；畫面已註明以實際發票為準。

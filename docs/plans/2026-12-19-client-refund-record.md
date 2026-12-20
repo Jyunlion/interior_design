@@ -71,5 +71,15 @@
 - **前端**：`PaymentOverview` 工程款合計下方逐筆列「已退還 NT$ Y（M/D 轉帳退還至末五碼 12345）」（`lib/refundLines.ts` 的 `refundedLine`，方式文字沿用 `refundHowText`，與結算單一致），最後一行「已付已扣掉退還給您的金額。」；沒有退款時不顯示。
 - 測試：`share_money_refunds_test.go`（已付扣退款、退款列表不含備註、退款超過溢收時尚未付）、`share_payments_query_count_test.go`（40 次預算不變）、`PaymentOverview.test.tsx`、`refundLines.test.ts`。
 
+## 追加：折讓證明單號與原發票號碼（#404，2026-12-20）
+退款要申報銷貨退回及折讓，設計師需要記下折讓證明單號與對應的原發票。
+- **資料**：`client_refunds`、`deleted_client_refunds` 加 `credit_note_no`、`original_invoice_no`（`NOT NULL DEFAULT ''`，`schema.sql` 結尾，可重複執行，備份自動納入，還原測試種子列帶值）。刪除退款時一併留存。
+- **欄位規則**：折讓證明單號自由文字、去頭尾空白、≤ 30 字；原發票號碼沿用收款發票號碼的 `normalizeReceiptNo`（≤ 30 字，符合「兩個英文字母＋8 位數字」時統一成 `AB-12345678`）。兩者皆選填，可清空。記錄退款時不問，事後在退款列用「記折讓單號／改折讓單號」填寫（開折讓單通常晚於退款）。
+- **API**：`PATCH /api/refunds/{id}`（body `ClientRefundInvoiceInput {creditNoteNo, originalInvoiceNo}`，回傳退款；不改金額、日期、方式，也不受結算單是否確認影響）。`inputs.ts` 與合約測試加 `ClientRefundInvoiceInput`。
+- **快速選取**：`SettlementOverview.invoiceNumbers` 帶該案收款的發票號碼（去重排序），編輯表單顯示成 chip，點一下填入原發票號碼。
+- **重大決策：業主看不到**：這是設計師報稅對帳用的內部帳務，`ClientRefund.ForClient()` 清掉兩欄，分享頁款項總覽（`shareMoney`）與結算單分享頁都不含；業主分享連結測試加入檢查。
+- 營業稅期別報表與 CSV 見 [tax-period-report](2026-12-19-tax-period-report.md) 追加段。
+- 測試：`client_refunds_test.go`（驗證、快速選取、刪除留存、業主頁不含）、`tax_period_test.go`、備份還原、`ClientRefunds.test.tsx`、`TaxPeriodPage.test.tsx`。
+
 ## 風險
 - 退款後又刪掉減價變更單時，業主反而欠款：結算單以「退款後應付」顯示正數，不另擋。

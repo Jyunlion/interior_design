@@ -212,7 +212,12 @@ function RefundsTable({ report }: { report: TaxPeriodReport }) {
             <tr key={refund.refundId}>
               <td>
                 {shortDate(refund.refundedOn)} {refund.caseName}
-                <span className="report-table__sub">記得開立折讓證明單</span>
+                {refund.creditNoteNo ? (
+                  <span className="report-table__sub">折讓證明單號 {refund.creditNoteNo}</span>
+                ) : (
+                  <span className="report-table__sub">記得開立折讓證明單</span>
+                )}
+                {refund.originalInvoiceNo && <span className="report-table__sub">原發票 {refund.originalInvoiceNo}</span>}
               </td>
               <td className="num">
                 <Amount value={refund.amount} />
