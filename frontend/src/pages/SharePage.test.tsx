@@ -75,7 +75,7 @@ describe('SharePage', () => {
 
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
     fireEvent.click(screen.getByRole('button', { name: '我確認這份報價' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('請在框內簽名')
+    expect(await screen.findByText('請在框內簽名', { selector: '.error-text' })).toBeInTheDocument()
 
     const pad = screen.getByRole('img', { name: '簽名區' })
     fireEvent.pointerDown(pad, { pointerId: 1, clientX: 10, clientY: 10 })
