@@ -54,10 +54,10 @@ func TestCashFlowForecastsWeeklyInAndOut(t *testing.T) {
 	ms := payments.Milestones
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", ms[0].ID), nil, http.StatusOK, nil)
 	tc.addExpense(home, store.ExpenseInput{SpentOn: "2026-11-30", Payee: "阿明", Trade: "水電", Amount: 50000})
-	tc.addExpense(home, store.ExpenseInput{SpentOn: "2026-11-29", Payee: "阿明", Trade: " 水電", Amount: 100000, Paid: true, PaidOn: "2026-11-29"})
+	tc.addExpense(home, store.ExpenseInput{SpentOn: "2026-11-29", Payee: "阿明", Trade: " 水電師傅", Amount: 100000, Paid: true, PaidOn: "2026-11-29"})
 	tc.schedule(home, "水電", "2026-12-01", "2026-12-03")
 	tc.schedule(home, "水電", "2026-12-14", "2026-12-16")
-	tc.schedule(home, "水電 ", "2027-01-04", "2027-01-09")
+	tc.schedule(home, "水電工程 ", "2027-01-04", "2027-01-09")
 	tc.schedule(home, "木作", "2026-12-20", "2026-12-25")
 	tc.schedule(home, "水電", "2027-03-01", "2027-03-06")
 

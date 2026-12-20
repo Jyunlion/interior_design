@@ -1,4 +1,5 @@
 import type { SiteLogPhrase } from '../api/types.ts'
+import { sameTrade } from './tradeKey.ts'
 
 export type PhraseGroup = {
   trade: string
@@ -28,8 +29,13 @@ export function pickTrade(groups: PhraseGroup[], current: string | null, preferr
   if (current !== null && groups.some((group) => group.trade === current)) {
     return current
   }
-  const scheduled = preferred.find((trade) => groups.some((group) => group.trade === trade))
-  return scheduled ?? groups[0]?.trade ?? null
+  for (const trade of preferred) {
+    const scheduled = groups.find((group) => sameTrade(group.trade, trade))
+    if (scheduled) {
+      return scheduled.trade
+    }
+  }
+  return groups[0]?.trade ?? null
 }
 
 export function appendPhrase(summary: string, phrase: string): string {

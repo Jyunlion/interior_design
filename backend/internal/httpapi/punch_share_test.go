@@ -174,3 +174,30 @@ func TestPunchFixWritesAreRateLimitedPerLink(t *testing.T) {
 	}
 	crew.do(http.MethodPost, fixPath, store.PunchFixInput{Name: "阿華"}, http.StatusTooManyRequests, nil)
 }
+
+func TestPunchDispatchMatchesTradeWrittenDifferently(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	crewToken := tc.crewLink(caseID, "水電工程")
+	socket := tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "插座蓋歪", Trade: "水電"})
+	tc.punchItem(caseID, store.PunchItemInput{Location: "主臥", Description: "燈不亮", Trade: "電工"})
+
+	dispatch := tc.dispatchPunch(caseID, "水電")
+	if dispatch.Kind != store.ShareCrew || dispatch.Token != crewToken || dispatch.CrewName != "李師傅" {
+		t.Fatalf("dispatch: %+v", dispatch)
+	}
+	var view shareView
+	tc.anonymous().do(http.MethodGet, "/api/share/"+crewToken, nil, http.StatusOK, &view)
+	if len(view.Crew.PunchItems) != 1 || view.Crew.PunchItems[0].ID != socket.ID {
+		t.Fatalf("crew punch items: %+v", view.Crew.PunchItems)
+	}
+
+	otherCase := tc.newCase("陳宅")
+	tc.do(http.MethodPost, "/api/crew-contacts", store.CrewContactInput{Name: "阿木", Trades: []string{"木工"}, Phone: "0911000222"}, http.StatusCreated, nil)
+	tc.punchItem(otherCase, store.PunchItemInput{Location: "客浴", Description: "門關不緊", Trade: "木作工程"})
+	if contact := tc.dispatchPunch(otherCase, "木作工程"); contact.Kind != store.SharePunch || contact.CrewName != "阿木" {
+		t.Fatalf("contact dispatch: %+v", contact)
+	}
+}

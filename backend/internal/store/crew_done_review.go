@@ -19,6 +19,10 @@ const crewDoneToConfirmColumn = `
 		(SELECT COUNT(*) FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.done_at IS NOT NULL AND ka.done_confirmed_at IS NULL
 			AND (ka.rework_requested_at IS NULL OR ka.rework_done_at IS NOT NULL)) END`
 
+const crewOpenPunchItemsColumn = `
+	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = a.case_id AND p.status = 'open' AND p.fix_reported_at IS NULL
+		AND BTRIM(p.trade) <> '' AND BTRIM(p.trade) = BTRIM(a.trade))`
+
 type CrewDoneReview struct {
 	DoneConfirmedAt *time.Time  `json:"doneConfirmedAt"`
 	Rework          *CrewRework `json:"rework"`

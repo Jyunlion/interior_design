@@ -105,3 +105,76 @@ func TestSeededQuotesLeaveNoOlderVersionAwaitingConfirmation(t *testing.T) {
 		}
 	}
 }
+
+func TestSeededHistoryNeverReachesIntoTheFuture(t *testing.T) {
+	ctx := context.Background()
+	dataStore := seededStore(t)
+	today := time.Date(2026, 12, 15, 23, 59, 59, 0, time.UTC)
+	for _, caseID := range seededCaseIDs(t, dataStore) {
+		payments, err := dataStore.ListPayments(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, payment := range payments {
+			happened := []*time.Time{payment.RequestedAt, payment.PaidAt, payment.PaidRecordedAt}
+			for _, at := range happened {
+				if at != nil && at.After(today) {
+					t.Fatalf("case %d payment %q: %s is after today", caseID, payment.Name, at.Format(time.DateOnly))
+				}
+			}
+		}
+		orders, err := dataStore.ListChangeOrders(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, order := range orders {
+			for _, at := range []*time.Time{order.SentAt, order.DecidedAt} {
+				if at != nil && at.After(today) {
+					t.Fatalf("case %d change order %d: %s is after today", caseID, order.Number, at.Format(time.DateOnly))
+				}
+			}
+		}
+		logs, err := dataStore.ListSiteLogs(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, log := range logs {
+			if log.LogDate > today.Format(time.DateOnly) {
+				t.Fatalf("case %d site log %s is after today", caseID, log.LogDate)
+			}
+		}
+	}
+}
+
+func TestSeededMilestonesMatchTheContractIncludingSignedChangeOrders(t *testing.T) {
+	ctx := context.Background()
+	dataStore := seededStore(t)
+	signedSomewhere := false
+	for _, caseID := range seededCaseIDs(t, dataStore) {
+		base, err := dataStore.MilestoneSplitBase(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		payments, err := dataStore.ListPayments(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var total int64
+		for _, payment := range payments {
+			total += payment.Amount
+		}
+		if total != base.Total {
+			t.Fatalf("case %d: milestones total %d, contract %d", caseID, total, base.Total)
+		}
+		orders, err := dataStore.ListChangeOrders(ctx, caseID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, order := range orders {
+			signedSomewhere = signedSomewhere || order.Status == store.ChangeOrderApproved
+		}
+	}
+	if !signedSomewhere {
+		t.Fatal("no seeded case has a signed change order")
+	}
+}

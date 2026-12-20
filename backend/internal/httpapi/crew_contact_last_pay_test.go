@@ -32,7 +32,7 @@ func TestCrewContactDetailListsLastAgreedPayPerTrade(t *testing.T) {
 	if pays := detail().LastPays; pays == nil || len(pays) != 0 {
 		t.Fatalf("no history last pays = %+v", pays)
 	}
-	schedule(other, "水電", "阿明", "", "2026-10-01", 60000)
+	schedule(other, "水電工程", "阿明", "", "2026-10-01", 60000)
 	schedule(home, "水電", "李大明", "", "2026-11-01", 65000)
 	schedule(home, "水電", "李大明", "", "2026-12-01", 0)
 	schedule(other, " 泥作 ", "小李", "0912345678", "2026-09-01", 30000)

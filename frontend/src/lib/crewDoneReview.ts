@@ -18,6 +18,15 @@ export function crewReviewState(crew: Reviewable): CrewReviewState {
   return crew.rework && !crew.rework.doneAt ? 'rework' : 'pending'
 }
 
+export function pastReworkRequest(crew: Reviewable): CrewRework | null {
+  const state = crewReviewState(crew)
+  return (state === 'pending' || state === 'confirmed') && crew.rework ? crew.rework : null
+}
+
+export function openPunchConfirmText(openPunchItems: number | undefined): string {
+  return openPunchItems && openPunchItems > 0 ? `仍有 ${openPunchItems} 項缺失未改善，仍要確認完工？` : ''
+}
+
 type Recipient = Pick<CrewAssignment, 'crewName' | 'caseName' | 'trade'>
 
 export function crewDoneConfirmedMessage(crew: Recipient, link: string): string {

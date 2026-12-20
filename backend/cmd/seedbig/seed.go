@@ -45,9 +45,9 @@ var seedStatements = []string{
 	`INSERT INTO change_orders (case_id, number, title, reason, status, created_at, sent_at, decided_at, decided_by, reject_reason)
 	 SELECT c.id, k, '追加工程 ' || k, '業主要求',
 	        CASE WHEN k = 4 THEN 'rejected' WHEN k = 5 AND c.archived_at IS NULL THEN 'sent' ELSE 'approved' END,
-	        to_char(c.start_on::date + k * 10, 'YYYY-MM-DD') || 'T02:00:00Z',
-	        to_char(c.start_on::date + k * 10, 'YYYY-MM-DD') || 'T03:00:00Z',
-	        CASE WHEN k = 5 AND c.archived_at IS NULL THEN NULL ELSE to_char(c.start_on::date + k * 10 + 1, 'YYYY-MM-DD') || 'T04:00:00Z' END,
+	        to_char(LEAST(c.start_on::date + k * 10, :day::date), 'YYYY-MM-DD') || 'T02:00:00Z',
+	        to_char(LEAST(c.start_on::date + k * 10, :day::date), 'YYYY-MM-DD') || 'T03:00:00Z',
+	        CASE WHEN k = 5 AND c.archived_at IS NULL THEN NULL ELSE to_char(LEAST(c.start_on::date + k * 10 + 1, :day::date), 'YYYY-MM-DD') || 'T04:00:00Z' END,
 	        CASE WHEN k = 5 AND c.archived_at IS NULL THEN '' ELSE c.client_name END,
 	        CASE WHEN k = 4 THEN '預算不足' ELSE '' END
 	 FROM cases c CROSS JOIN generate_series(1, 5) k`,
@@ -65,20 +65,24 @@ var seedStatements = []string{
 	 WHERE s.owner_id = o.id`,
 
 	`INSERT INTO payment_milestones (case_id, position, name, amount, requested_at, paid_at, paid_amount, paid_recorded_at)
-	 SELECT c.id, p, (ARRAY['訂金','水電完工','泥作完工','木作完工','油漆完工','尾款'])[p], q.total / 6,
-	        CASE WHEN c.archived_at IS NOT NULL OR p <= 4 THEN to_char(c.start_on::date + p * 15, 'YYYY-MM-DD') || 'T02:00:00Z' END,
-	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN to_char(c.start_on::date + p * 15 + 3, 'YYYY-MM-DD') || 'T00:00:00Z' END,
-	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN q.total / 6 ELSE 0 END,
-	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN to_char(c.start_on::date + p * 15 + 3, 'YYYY-MM-DD') || 'T05:00:00Z' END
-	 FROM cases c JOIN quotes q ON q.case_id = c.id AND q.version = 3 CROSS JOIN generate_series(1, 6) p`,
+	 SELECT c.id, p, (ARRAY['訂金','水電完工','泥作完工','木作完工','油漆完工','尾款'])[p], s.amount,
+	        CASE WHEN c.archived_at IS NOT NULL OR p <= 4 THEN to_char(LEAST(c.start_on::date + p * 15, :day::date), 'YYYY-MM-DD') || 'T02:00:00Z' END,
+	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN to_char(LEAST(c.start_on::date + p * 15 + 3, :day::date), 'YYYY-MM-DD') || 'T00:00:00Z' END,
+	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN s.amount ELSE 0 END,
+	        CASE WHEN c.archived_at IS NOT NULL OR p <= 3 THEN to_char(LEAST(c.start_on::date + p * 15 + 3, :day::date), 'YYYY-MM-DD') || 'T05:00:00Z' END
+	 FROM cases c
+	 JOIN quotes q ON q.case_id = c.id AND q.version = 3
+	 CROSS JOIN generate_series(1, 6) p
+	 CROSS JOIN LATERAL (SELECT q.total + COALESCE((SELECT SUM(o.total) FROM change_orders o WHERE o.case_id = c.id AND o.status = 'approved'), 0)::bigint AS contract) t
+	 CROSS JOIN LATERAL (SELECT CASE WHEN p = 6 THEN t.contract - t.contract / 6 * 5 ELSE t.contract / 6 END AS amount) s`,
 
 	`INSERT INTO milestone_payments (milestone_id, paid_at, amount, receipt_no, recorded_at, method)
 	 SELECT m.id, m.paid_at, m.paid_amount, '', m.paid_recorded_at, 'transfer'
 	 FROM payment_milestones m WHERE m.paid_at IS NOT NULL`,
 
 	`INSERT INTO site_logs (case_id, log_date, summary, concealed_work, created_at)
-	 SELECT c.id, to_char(c.start_on::date + i, 'YYYY-MM-DD'), (` + tradeList + `)[i % 8 + 1] || '施工中，今日進度 ' || i || '，現場整潔',
-	        CASE WHEN i % 7 = 0 THEN 1 ELSE 0 END, to_char(c.start_on::date + i, 'YYYY-MM-DD') || 'T09:00:00Z'
+	 SELECT c.id, to_char(LEAST(c.start_on::date + i, :day::date), 'YYYY-MM-DD'), (` + tradeList + `)[i % 8 + 1] || '施工中，今日進度 ' || i || '，現場整潔',
+	        CASE WHEN i % 7 = 0 THEN 1 ELSE 0 END, to_char(LEAST(c.start_on::date + i, :day::date), 'YYYY-MM-DD') || 'T09:00:00Z'
 	 FROM cases c CROSS JOIN generate_series(1, :logs::int) i`,
 
 	`INSERT INTO photos (case_id, file_name, content_type, site_log_id, created_at)
@@ -90,28 +94,28 @@ var seedStatements = []string{
 	        to_char(c.start_on::date + i * 8, 'YYYY-MM-DD'), to_char(c.start_on::date + i * 8 + 5, 'YYYY-MM-DD'), '',
 	        to_char(c.start_on::date - 5, 'YYYY-MM-DD') || 'T02:00:00Z',
 	        to_char(c.start_on::date - 3, 'YYYY-MM-DD') || 'T02:00:00Z', '師傅',
-	        CASE WHEN c.start_on::date + i * 8 + 5 < :day::date THEN to_char(c.start_on::date + i * 8 + 5, 'YYYY-MM-DD') || 'T10:00:00Z' END,
+	        CASE WHEN c.start_on::date + i * 8 + 5 < :day::date THEN to_char(LEAST(c.start_on::date + i * 8 + 5, :day::date), 'YYYY-MM-DD') || 'T10:00:00Z' END,
 	        CASE WHEN c.start_on::date + i * 8 + 5 < :day::date THEN '師傅' ELSE '' END
 	 FROM cases c CROSS JOIN generate_series(1, 10) i`,
 
 	`INSERT INTO case_expenses (case_id, spent_on, payee, trade, amount, note, created_at, paid, paid_on)
-	 SELECT c.id, to_char(c.start_on::date + i * 3, 'YYYY-MM-DD'), '師傅' || ((c.id + i) % 20 + 1), (` + tradeList + `)[i % 8 + 1],
-	        3000 * (i % 9 + 1), '', to_char(c.start_on::date + i * 3, 'YYYY-MM-DD') || 'T10:00:00Z',
+	 SELECT c.id, to_char(LEAST(c.start_on::date + i * 3, :day::date), 'YYYY-MM-DD'), '師傅' || ((c.id + i) % 20 + 1), (` + tradeList + `)[i % 8 + 1],
+	        3000 * (i % 9 + 1), '', to_char(LEAST(c.start_on::date + i * 3, :day::date), 'YYYY-MM-DD') || 'T10:00:00Z',
 	        CASE WHEN c.archived_at IS NOT NULL OR i % 4 <> 0 THEN 1 ELSE 0 END,
-	        CASE WHEN c.archived_at IS NOT NULL OR i % 4 <> 0 THEN to_char(c.start_on::date + i * 3, 'YYYY-MM-DD') END
+	        CASE WHEN c.archived_at IS NOT NULL OR i % 4 <> 0 THEN to_char(LEAST(c.start_on::date + i * 3, :day::date), 'YYYY-MM-DD') END
 	 FROM cases c CROSS JOIN generate_series(1, 30) i`,
 
 	`INSERT INTO case_todos (case_id, title, due_on, done_at, created_at)
 	 SELECT c.id, '待辦事項 ' || i, to_char(c.start_on::date + i * 10, 'YYYY-MM-DD'),
-	        CASE WHEN c.archived_at IS NOT NULL OR i <= 2 THEN to_char(c.start_on::date + i * 10, 'YYYY-MM-DD') || 'T10:00:00Z' END,
+	        CASE WHEN c.archived_at IS NOT NULL OR i <= 2 THEN to_char(LEAST(c.start_on::date + i * 10, :day::date), 'YYYY-MM-DD') || 'T10:00:00Z' END,
 	        to_char(c.start_on::date, 'YYYY-MM-DD') || 'T10:00:00Z'
 	 FROM cases c CROSS JOIN generate_series(1, 5) i`,
 
 	`INSERT INTO punch_items (case_id, location, description, trade, status, created_at, fixed_at)
 	 SELECT c.id, '客廳', '缺失 ' || i, (` + tradeList + `)[i % 8 + 1],
 	        CASE WHEN c.archived_at IS NOT NULL THEN 'fixed' ELSE 'open' END,
-	        to_char(c.start_on::date + 80, 'YYYY-MM-DD') || 'T10:00:00Z',
-	        CASE WHEN c.archived_at IS NOT NULL THEN to_char(c.start_on::date + 88, 'YYYY-MM-DD') || 'T10:00:00Z' END
+	        to_char(LEAST(c.start_on::date + 80, :day::date), 'YYYY-MM-DD') || 'T10:00:00Z',
+	        CASE WHEN c.archived_at IS NOT NULL THEN to_char(LEAST(c.start_on::date + 88, :day::date), 'YYYY-MM-DD') || 'T10:00:00Z' END
 	 FROM cases c CROSS JOIN generate_series(1, 5) i`,
 
 	`INSERT INTO material_selections (case_id, location, item, spec, note, status, created_at, confirmed_at, confirmed_by)
@@ -120,7 +124,7 @@ var seedStatements = []string{
 	 FROM cases c CROSS JOIN generate_series(1, 5) i`,
 
 	`INSERT INTO line_messages (case_id, chat_name, sent_date, sent_time, sender, body, fingerprint, imported_at)
-	 SELECT c.id, c.client_name, to_char(c.start_on::date + i, 'YYYY-MM-DD'), '10:00', c.client_name,
+	 SELECT c.id, c.client_name, to_char(LEAST(c.start_on::date + i, :day::date), 'YYYY-MM-DD'), '10:00', c.client_name,
 	        '請問今天' || (` + tradeList + `)[i % 8 + 1] || '進度如何？', md5(c.id || '-' || i), :now
 	 FROM cases c CROSS JOIN generate_series(1, 20) i`,
 
@@ -161,8 +165,8 @@ var seedStatements = []string{
 	        (ARRAY['recorded','returned','pending'])[k],
 	        CASE WHEN k = 2 THEN '缺收據' ELSE '' END,
 	        CASE WHEN k = 1 THEN (SELECT e.id FROM case_expenses e WHERE e.case_id = a.case_id ORDER BY e.id OFFSET a.rank LIMIT 1) END,
-	        to_char(a.starts_on::date + 2, 'YYYY-MM-DD') || 'T08:00:00Z',
-	        CASE WHEN k < 3 THEN to_char(a.starts_on::date + 3, 'YYYY-MM-DD') || 'T08:00:00Z' END
+	        to_char(LEAST(a.starts_on::date + 2, :day::date), 'YYYY-MM-DD') || 'T08:00:00Z',
+	        CASE WHEN k < 3 THEN to_char(LEAST(a.starts_on::date + 3, :day::date), 'YYYY-MM-DD') || 'T08:00:00Z' END
 	 FROM (SELECT x.*, row_number() OVER (PARTITION BY x.case_id ORDER BY x.id) - 1 AS rank FROM crew_assignments x) a
 	 CROSS JOIN generate_series(1, 3) k`,
 

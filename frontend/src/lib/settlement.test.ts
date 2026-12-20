@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Settlement, SettlementRecord } from '../api/types.ts'
-import { clientRefundsPath, issueLabel, netReceived, overpaymentLabel, refundedNote, refundedTotal, refundMessage, settlementMessage, settlementState } from './settlement.ts'
+import { clientRefundsPath, issueLabel, netReceived, overpaymentLabel, refundedNote, refundedTotal, refundHowText, refundMessage, settlementConfirmHint, settlementMessage, settlementState } from './settlement.ts'
 
 const settlement: Settlement = {
   quote: { version: 1, subtotal: 520000, discount: 20000, total: 500000 },
@@ -87,5 +87,23 @@ describe('received net of refunds', () => {
   it('labels the overpayment owed and links to the refund card', () => {
     expect(overpaymentLabel(109998)).toBe('溢收 NT$ 109,998 待退')
     expect(clientRefundsPath(7)).toBe('/cases/7/settlement#client-refunds')
+  })
+})
+
+describe('overpaid wording', () => {
+  it('ends the confirm hint with how the overpayment is returned instead of paying 尾款', () => {
+    expect(settlementConfirmHint({ dueNow: 13000 }, [])).toContain('尾款依此支付')
+    expect(settlementConfirmHint({ dueNow: -109998 }, [])).toBe('確認後代表您同意以上結算金額，設計師會與您確認退還方式；之後若有變動，設計師會另開新版結算單請您確認。')
+    expect(settlementConfirmHint({ dueNow: -109998 }, [{ amount: 50000 }])).toContain('溢收款依上方退款紀錄退還')
+    expect(settlementConfirmHint({ dueNow: -109998 }, [{ amount: 50000 }])).not.toContain('尾款')
+  })
+
+  it('names the account last five digits for transfers only', () => {
+    expect(refundHowText({ method: 'transfer', accountLast5: '12345' })).toBe('轉帳退還至末五碼 12345')
+    expect(refundHowText({ method: 'transfer' })).toBe('轉帳退還')
+    expect(refundHowText({ method: 'cash', accountLast5: '12345' })).toBe('現金退還')
+    expect(refundMessage({ name: '王宅', clientName: '王先生' }, { refundedOn: '2026-12-19', amount: 5000, method: 'transfer', accountLast5: '12345' }, 0, false)).toContain(
+      '已於 12/19 以轉帳至您末五碼 12345 的帳戶退還給您',
+    )
   })
 })
