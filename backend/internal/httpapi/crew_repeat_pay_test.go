@@ -44,6 +44,9 @@ func TestCrewLastPayPrefersSameTradeThenSameCaseThenLatest(t *testing.T) {
 	if got := last(home, "阿明", "水電"); got == nil || got.Amount != 65000 || got.Trade != "水電" || got.CaseName != "陳宅" {
 		t.Fatalf("cross-case same trade = %+v", got)
 	}
+	if got := last(home, "阿明", "水電工程"); got == nil || got.Amount != 65000 || got.CaseName != "陳宅" {
+		t.Fatalf("same trade written differently = %+v", got)
+	}
 	schedule(home, "水電", "阿明", "2026-09-01", 50000)
 	if got := last(home, "阿明", "水電"); got == nil || got.Amount != 50000 || got.CaseID != home {
 		t.Fatalf("same case first = %+v", got)

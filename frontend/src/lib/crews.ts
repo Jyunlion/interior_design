@@ -1,6 +1,7 @@
 import type { Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactAssignment, CrewContactInput } from '../api/types.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDay, formatDayRange } from './schedule.ts'
+import { sameTrade } from './tradeKey.ts'
 
 export function findCrew(crews: Crew[], name: string, trade: string): Crew | undefined {
   const wanted = name.trim()
@@ -8,7 +9,7 @@ export function findCrew(crews: Crew[], name: string, trade: string): Crew | und
     return undefined
   }
   const named = crews.filter((crew) => crew.name === wanted)
-  return named.find((crew) => crew.trade === trade.trim()) ?? named[0]
+  return named.find((crew) => sameTrade(crew.trade, trade)) ?? named[0]
 }
 
 export function crewAutofill(crews: Crew[], input: CrewAssignmentInput, name: string): Partial<CrewAssignmentInput> {
@@ -31,7 +32,7 @@ export function crewOptions(crews: Crew[], trade: string): Crew[] {
   if (!wanted) {
     return crews
   }
-  return [...crews.filter((crew) => crew.trade === wanted), ...crews.filter((crew) => crew.trade !== wanted)]
+  return [...crews.filter((crew) => sameTrade(crew.trade, wanted)), ...crews.filter((crew) => !sameTrade(crew.trade, wanted))]
 }
 
 export function knownTrades(crews: Crew[]): string[] {

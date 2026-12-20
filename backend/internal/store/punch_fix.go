@@ -2,14 +2,14 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 const (
@@ -74,27 +74,24 @@ func (s *Store) DispatchPunchTrade(ctx context.Context, caseID int64, input Punc
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		var open int
-		if err := tx.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM punch_items WHERE case_id = ? AND status = ? AND btrim(trade) = ?`, caseID, PunchOpen, trade).Scan(&open); err != nil {
-			return fmt.Errorf("count open punch items: %w", err)
+		open, err := openPunchTrades(ctx, tx, caseID)
+		if err != nil {
+			return err
 		}
-		if open == 0 {
+		if !slices.ContainsFunc(open, func(itemTrade string) bool { return domain.TradeKey(itemTrade) == domain.TradeKey(trade) }) {
 			return fmt.Errorf("%w: no open punch items for this trade", ErrWrongState)
 		}
 		now := s.timestamp()
 		if trade != "" {
-			var assignmentID int64
-			err := tx.QueryRowContext(ctx,
-				`SELECT id, crew_name FROM crew_assignments WHERE case_id = ? AND btrim(trade) = ? ORDER BY starts_on DESC, id DESC LIMIT 1`,
-				caseID, trade).Scan(&assignmentID, &dispatch.CrewName)
-			if err == nil {
-				dispatch.Kind = ShareCrew
-				dispatch.Token, err = ensureShareLink(ctx, tx, caseID, ShareCrew, assignmentID, now)
+			assignmentID, crewName, err := latestAssignmentForTrade(ctx, tx, caseID, trade)
+			if err != nil {
 				return err
 			}
-			if !errors.Is(err, sql.ErrNoRows) {
-				return fmt.Errorf("find crew assignment for trade: %w", err)
+			if assignmentID != 0 {
+				dispatch.Kind = ShareCrew
+				dispatch.CrewName = crewName
+				dispatch.Token, err = ensureShareLink(ctx, tx, caseID, ShareCrew, assignmentID, now)
+				return err
 			}
 		}
 		crewName, err := crewContactForTrade(ctx, tx, trade)
@@ -119,23 +116,58 @@ func (s *Store) DispatchPunchTrade(ctx context.Context, caseID int64, input Punc
 	return dispatch, nil
 }
 
-func crewContactForTrade(ctx context.Context, tx *Tx, trade string) (string, error) {
+func openPunchTrades(ctx context.Context, q queryer, caseID int64) ([]string, error) {
+	trades := []string{}
+	err := eachRow(ctx, q, "open punch trades", `SELECT trade FROM punch_items WHERE case_id = ? AND status = ?`, []any{caseID, PunchOpen},
+		func(row rowScanner) error {
+			var trade string
+			if err := row.Scan(&trade); err != nil {
+				return err
+			}
+			trades = append(trades, trade)
+			return nil
+		})
+	return trades, err
+}
+
+func latestAssignmentForTrade(ctx context.Context, q queryer, caseID int64, trade string) (int64, string, error) {
+	var foundID int64
+	var foundCrew string
+	err := eachRow(ctx, q, "crew assignments for trade",
+		`SELECT id, crew_name, trade FROM crew_assignments WHERE case_id = ? ORDER BY starts_on DESC, id DESC`, []any{caseID},
+		func(row rowScanner) error {
+			var id int64
+			var crewName, assignedTrade string
+			if err := row.Scan(&id, &crewName, &assignedTrade); err != nil {
+				return err
+			}
+			if foundID == 0 && domain.SameTrade(assignedTrade, trade) {
+				foundID, foundCrew = id, crewName
+			}
+			return nil
+		})
+	return foundID, foundCrew, err
+}
+
+func crewContactForTrade(ctx context.Context, q queryer, trade string) (string, error) {
 	if trade == "" {
 		return "", nil
 	}
-	var name string
-	err := tx.QueryRowContext(ctx,
-		`SELECT k.name FROM crew_contacts k
-		 WHERE ? = ANY(string_to_array(k.trades, E'\n'))
-		 ORDER BY (SELECT MAX(a.ends_on) FROM crew_assignments a WHERE `+crewContactMatch+`) DESC NULLS LAST, k.name
-		 LIMIT 1`, trade).Scan(&name)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("find crew contact for trade: %w", err)
-	}
-	return name, nil
+	found := ""
+	err := eachRow(ctx, q, "crew contacts for trade",
+		`SELECT k.name, k.trades FROM crew_contacts k
+		 ORDER BY (SELECT MAX(a.ends_on) FROM crew_assignments a WHERE `+crewContactMatch+`) DESC NULLS LAST, k.name`, nil,
+		func(row rowScanner) error {
+			var name, trades string
+			if err := row.Scan(&name, &trades); err != nil {
+				return err
+			}
+			if found == "" && slices.ContainsFunc(splitLines(trades), func(contactTrade string) bool { return domain.SameTrade(contactTrade, trade) }) {
+				found = name
+			}
+			return nil
+		})
+	return found, err
 }
 
 func (s *Store) GetPunchDispatch(ctx context.Context, id int64) (PunchDispatch, error) {
@@ -153,10 +185,10 @@ func (s *Store) ListOpenPunchItemsForTrade(ctx context.Context, scope PunchScope
 	if err != nil {
 		return nil, err
 	}
-	trade := normalizedTrade(scope.Trade)
+	trade := domain.TradeKey(scope.Trade)
 	open := []PunchItem{}
 	for _, item := range items {
-		if item.Status == PunchOpen && normalizedTrade(item.Trade) == trade {
+		if item.Status == PunchOpen && domain.TradeKey(item.Trade) == trade {
 			open = append(open, item)
 		}
 	}
@@ -168,7 +200,7 @@ func (s *Store) PunchItemInScope(ctx context.Context, scope PunchScope, id int64
 	if err != nil {
 		return PunchItem{}, err
 	}
-	if item.CaseID != scope.CaseID || normalizedTrade(item.Trade) != normalizedTrade(scope.Trade) {
+	if item.CaseID != scope.CaseID || domain.TradeKey(item.Trade) != domain.TradeKey(scope.Trade) {
 		return PunchItem{}, ErrNotFound
 	}
 	return item, nil

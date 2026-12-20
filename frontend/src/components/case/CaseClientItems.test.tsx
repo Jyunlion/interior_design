@@ -69,6 +69,14 @@ describe('CaseClientItems', () => {
     expect(created?.body).toEqual({ name: '嵌燈', quantity: 12, specNote: '開孔 9.5 cm', neededBy: '2026-12-20', trade: '水電', status: 'bought' })
   })
 
+  it('suggests the needed-by date when the trade is written differently from the schedule', async () => {
+    stubApi([], '', [{ trade: '水電工程', startsOn: '2026-12-22' }])
+    const section = await renderSection(vi.fn())
+    fireEvent.click(within(section).getByRole('button', { name: '＋ 新增自備品' }))
+    fireEvent.change(within(section).getByLabelText('配合工種（選填）'), { target: { value: '水電' } })
+    expect(within(section).getByRole('button', { name: '帶入 水電工程 進場前 2 天（12/20（日））' })).toBeInTheDocument()
+  })
+
   it('lists items due within three days in a LINE reminder and shows what the client reported', async () => {
     const today = todayInTaipei()
     stubApi(

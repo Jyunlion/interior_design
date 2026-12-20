@@ -122,3 +122,16 @@ func TestClientSuppliedItemsFlowThroughTheProgressLink(t *testing.T) {
 		t.Fatalf("case card after changes = %+v", summary)
 	}
 }
+
+func TestFirstTradeStartsMergesTradeWrittenDifferently(t *testing.T) {
+	t.Parallel()
+	got := firstTradeStarts([]store.CrewAssignment{
+		{CrewAssignmentInput: store.CrewAssignmentInput{Trade: "水電工程", StartsOn: "2026-12-20"}},
+		{CrewAssignmentInput: store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-22"}},
+		{CrewAssignmentInput: store.CrewAssignmentInput{Trade: "水電", StartsOn: "2026-12-18"}},
+	})
+	want := []tradeStart{{Trade: "水電工程", StartsOn: "2026-12-18"}, {Trade: "木作", StartsOn: "2026-12-22"}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("trade starts = %+v, want %+v", got, want)
+	}
+}

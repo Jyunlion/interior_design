@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -66,7 +67,7 @@ func (a *api) listClientItems(w http.ResponseWriter, r *http.Request) {
 func firstTradeStarts(schedule []store.CrewAssignment) []tradeStart {
 	starts := []tradeStart{}
 	for _, assignment := range schedule {
-		index := slices.IndexFunc(starts, func(start tradeStart) bool { return start.Trade == assignment.Trade })
+		index := slices.IndexFunc(starts, func(start tradeStart) bool { return domain.TradeKey(start.Trade) == domain.TradeKey(assignment.Trade) })
 		switch {
 		case index < 0:
 			starts = append(starts, tradeStart{Trade: assignment.Trade, StartsOn: assignment.StartsOn})

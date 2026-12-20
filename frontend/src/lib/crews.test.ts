@@ -45,6 +45,7 @@ describe('crews', () => {
     expect(findCrew(crews, '阿明', '')?.trade).toBe('水電')
     expect(findCrew(crews, '小王', '')).toBeUndefined()
     expect(findCrew(crews, '', '')).toBeUndefined()
+    expect(findCrew(crews, '阿明', '冷氣工程')?.phone).toBe('0912-000-111')
   })
 
   it('fills only empty trade and phone', () => {
@@ -56,6 +57,7 @@ describe('crews', () => {
 
   it('lists crews of the typed trade first', () => {
     expect(crewOptions(crews, '泥作').map((crew) => crew.name)).toEqual(['陳師傅', '阿明', '阿明'])
+    expect(crewOptions(crews, '泥水師傅').map((crew) => crew.name)).toEqual(['陳師傅', '阿明', '阿明'])
     expect(knownTrades(crews)).toEqual(['水電', '泥作', '冷氣'])
   })
 
