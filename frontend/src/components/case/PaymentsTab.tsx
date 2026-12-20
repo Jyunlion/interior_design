@@ -25,6 +25,7 @@ import StudioGateNotice from '../StudioGateNotice.tsx'
 import { useStudioGate } from '../../lib/useStudioGate.ts'
 import StatusBadge from '../StatusBadge.tsx'
 import TapeMeasure from '../TapeMeasure.tsx'
+import { netReceived, refundedNote } from '../../lib/settlement.ts'
 import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import PaymentRecordEditor from './PaymentRecordEditor.tsx'
 import DismissReportForm from './DismissReportForm.tsx'
@@ -261,8 +262,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         </div>
       ))}
       {milestones.length > 0 && !beforeConfirm && (
-        <TapeMeasure total={caseData.summary.contractTotal} filled={caseData.summary.paidTotal} marks={runningTotals(milestones.slice(0, -1).map((m) => m.amount))} />
+        <TapeMeasure total={caseData.summary.contractTotal} filled={netReceived(caseData.summary)} marks={runningTotals(milestones.slice(0, -1).map((m) => m.amount))} />
       )}
+      {milestones.length > 0 && !beforeConfirm && (caseData.summary.refundedTotal ?? 0) > 0 && <p className="muted">{refundedNote(caseData.summary.refundedTotal ?? 0)}</p>}
       {payments && milestones.length === 0 && contractTotal === 0 && <p className="hint">先開報價，就能依報價金額設定工程款分期。</p>}
       {payments && beforeConfirm && (milestones.length > 0 || contractTotal > 0) && (
         <p className="hint">報價還沒確認：分期先依報價金額排，業主打開報價連結就看得到每期多少；報價金額改了，各期會照比例跟著調整，業主確認後才能請款。</p>

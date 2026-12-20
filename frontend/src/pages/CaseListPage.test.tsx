@@ -156,6 +156,15 @@ describe('CaseListPage today tasks', () => {
     expect(await screen.findByRole('link', { name: /^林宅/ })).toBeTruthy()
   })
 
+  it('reminds about overpayments owed, including archived cases, and flags the case card', async () => {
+    const owed = { ...makeCase(1, '林宅', 0), summary: { ...makeCase(1, '林宅', 0).summary, contractTotal: 2655000, paidTotal: 2764998, refundedTotal: 0, overpaymentDue: 109998 } }
+    stubApi([owed], {}, { '/api/overpayments': { total: 109998, items: [{ caseId: 5, caseName: '陳宅', amount: 109998, archived: true }] } })
+    renderPage()
+    const today = await screen.findByRole('region', { name: '今天要做的事' })
+    expect(await within(today).findByRole('link', { name: /^溢收待退 1 案/ })).toHaveAttribute('href', '/cases/5/settlement#client-refunds')
+    expect(screen.getByText('溢收 NT$ 109,998 待退', { selector: '.badge' })).toBeInTheDocument()
+  })
+
   it('hides the card when nothing is due', async () => {
     stubApi([makeCase(1, '林宅', 0)], {})
     renderPage()

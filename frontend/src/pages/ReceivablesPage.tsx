@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, CrewContact, DepositDue, Payable, Receivable, ReceivablesOverview, StopNotice, Studio } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, DepositDue, OpenOverpayments, Payable, Receivable, ReceivablesOverview, StopNotice, Studio } from '../api/types.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
 import CombinedPaymentRequest from '../components/CombinedPaymentRequest.tsx'
@@ -24,6 +24,8 @@ import { useStudioGate } from '../lib/useStudioGate.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
 import { defaultYearEndYear, showYearEndEntry } from '../lib/yearEndCheck.ts'
+import { clientRefundsPath } from '../lib/settlement.ts'
+import { overpaymentsAnchor } from '../lib/todayTasks.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
@@ -394,6 +396,32 @@ function DepositsDueSection({ total, deposits }: { total: number; deposits: Depo
   )
 }
 
+function OverpaymentsSection({ open }: { open: OpenOverpayments }) {
+  return (
+    <section className="stack" aria-label="溢收待退" id={overpaymentsAnchor}>
+      <h2 className="section-title">
+        溢收待退 <Money amount={open.total} /> <span className="muted">多收業主的工程款，退了記在結算單</span>
+      </h2>
+      <ul className="group">
+        {open.items.map((o) => (
+          <li key={o.caseId}>
+            <Link className="group__link" to={clientRefundsPath(o.caseId)}>
+              <span className="group__main">
+                <span className="group__title">{o.caseName}</span>
+                <span className="muted">{o.archived ? '已封存・到結算單記錄退款' : '到結算單記錄退款'}</span>
+              </span>
+              <Money amount={o.amount} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function DuePayableRow({ payable, today, onPaid }: { payable: Payable; today: string; onPaid: (paidOn: string) => Promise<void> }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -493,6 +521,7 @@ function ReceivablesPage() {
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
   const [studio, setStudio] = useState<Studio | null>(null)
   const [stopNotices, setStopNotices] = useState<StopNotice[]>([])
+  const [overpayments, setOverpayments] = useState<OpenOverpayments | null>(null)
   const [uninvoicedCount, setUninvoicedCount] = useState<UninvoicedCount>({ total: 0, ready: 0 })
   const uninvoicedFilled = useCallback(
     (hadInvoiceInfo: boolean) =>
@@ -520,6 +549,10 @@ function ReceivablesPage() {
       .listCrewContacts()
       .then((list) => setContacts(Array.isArray(list) ? list : null))
       .catch(() => setContacts(null))
+    api
+      .listOpenOverpayments()
+      .then((open) => setOverpayments(Array.isArray(open?.items) ? open : null))
+      .catch(() => setOverpayments(null))
   }, [])
 
   const load = useCallback(() => {
@@ -538,6 +571,12 @@ function ReceivablesPage() {
       document.getElementById('payables')?.scrollIntoView?.({ block: 'start' })
     }
   }, [loaded, hash])
+  const overpaymentsShown = loaded && (overpayments?.items.length ?? 0) > 0
+  useEffect(() => {
+    if (overpaymentsShown && hash === `#${overpaymentsAnchor}`) {
+      document.getElementById(overpaymentsAnchor)?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [overpaymentsShown, hash])
   const invoicesShown = loaded && (studio?.issuesInvoices ?? false)
   useEffect(() => {
     if (invoicesShown && hash === '#uninvoiced') {
@@ -650,6 +689,7 @@ function ReceivablesPage() {
               </ul>
             </section>
           )}
+          {overpayments && overpayments.items.length > 0 && <OverpaymentsSection open={overpayments} />}
           {(overview.deposits ?? []).length > 0 && <DepositsDueSection total={overview.depositsOutstanding ?? 0} deposits={overview.deposits ?? []} />}
           {(overview.unbilledAdvances ?? []).length > 0 && (
             <section className="stack" aria-label="代墊款還沒請">

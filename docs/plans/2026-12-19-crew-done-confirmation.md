@@ -2,7 +2,7 @@
 
 - 日期：2026-12-19
 - 狀態：完成
-- 需求：#380；#388（2026-12-20 追加：保留當時的補做要求、確認完工前提醒未改善缺失）
+- 需求：#380；#388（2026-12-20 追加：保留當時的補做要求、確認完工前提醒未改善缺失）；#392（未改善缺失改用寬鬆工種比對）
 
 ## 目標
 師傅回報完工後，設計師在排程上「確認完工」或「請師傅補做」（附說明與照片），師傅連結看得到結果並可回報「補做完成」，工種交接前品質有把關。
@@ -30,7 +30,7 @@
 - 再次請補做覆蓋上一次的說明與照片，並清掉師傅的補做完成回報；只保留最近一次。
 - 師傅重送完工回報會清掉確認（內容變了要重看），補做狀態不變。
 - 補做完成照片沿用補完回報的做法：掛在完工照片（`crew_assignment_id`），計入每個連結 13 張上傳上限；師傅端可再加的張數 = 10 − 現有完工照片。
-- #388：「未改善缺失」= 同案件、狀態待改善、師傅還沒回報已改善、工種與這筆排程相同（去頭尾空白後相等且非空，同 `domain.SameTrade`）的缺失，也就是師傅連結上標「待改善」的那幾項，和師傅回報完工前的提醒同一套算法。缺失沒有綁定排程，只有工種，所以「派給這筆排程」就是同工種；師傅已回報已改善、等設計師確認的不算（那是設計師自己要去看的事）。
+- #388：「未改善缺失」= 同案件、狀態待改善、師傅還沒回報已改善、工種與這筆排程相同（`domain.SameTrade`，非空；#392 起水電／水電工程也算同工種）的缺失，也就是師傅連結上標「待改善」的那幾項，和師傅回報完工前的提醒同一套算法。缺失沒有綁定排程，只有工種，所以「派給這筆排程」就是同工種；師傅已回報已改善、等設計師確認的不算（那是設計師自己要去看的事）。
 - #388：提醒只在前端，後端照樣允許確認完工（設計師可能現場已看過缺失）。
 - 補做說明與照片只給這位師傅自己的連結（和同業連結，它本來就看得到整案）；業主與其他師傅連結看不到。
 
@@ -39,7 +39,7 @@
 - API（設計師）：`PUT /api/schedule/{id}/done-confirmed` `{confirmed}`；`POST /api/schedule/{id}/rework` `{note, photoIds}`（照片用 `POST /api/cases/{id}/photos` 上傳）。未回報完工 → 409；已確認再請補做 → 409。
 - API（師傅）：`POST /api/share/{token}/rework-done` `{name, note, photoIds}`，只在補做中可送（否則 409）；照片限送出補做要求後這個連結上傳的完工照片。補完回報與補做完成的照片時間界線互相考慮，避免彼此卸下照片。
 - `CrewAssignment.doneConfirmedAt`、`rework`（`requestedAt`、`note`、`photoIds`、`doneAt`、`doneBy`、`doneNote`）；`shareCrew` 帶同樣兩個欄位。分享照片可見性：師傅連結可看自己工班的補做照片。
-- #388：`CrewAssignment.openPunchItems`（只在設計師 API，不進 `shareCrew`），在排程查詢欄位多一個子查詢（`crewOpenPunchItemsColumn`），不增加查詢數、不改 schema。補做要求本來就保留在資料裡，只是前端在待確認與已確認時沒顯示。
+- #388：`CrewAssignment.openPunchItems`（只在設計師 API，不進 `shareCrew`），在排程查詢欄位多一個子查詢（`crewOpenPunchTradesColumn`，回傳該案待改善且未回報缺失的工種 JSON，#392 起由 `countSameTrade` 在 Go 依 `SameTrade` 計數），不增加查詢數、不改 schema。補做要求本來就保留在資料裡，只是前端在待確認與已確認時沒顯示。
 - 首頁：`CaseSummary.crewDoneToConfirm`，在既有案件摘要 SQL 多一個子查詢（不增加查詢數）；業主進度連結的摘要清為 0。
 - 最近動態：`crew_rework_done`「水電補做完成」。
 - 前端：`CrewDoneReview.tsx`（設計師）、`CrewRework.tsx`（師傅）、`lib/crewDoneReview.ts`（狀態與 LINE 文字）、`todayTasks.ts`、`CaseListPage.tsx`、`RecentActivity.tsx`、`inputs.ts`、`types.ts`、`client.ts`。
@@ -53,7 +53,7 @@
 
 ## 驗證方式
 - 測試：`crew_done_review_test.go`（確認／取消、請補做驗證與 409、補做完成回到待確認、照片可見性、首頁計數與已驗收不算、重送完工清掉確認、最近動態）、`share_leak_sweep_test.go`（補做說明與照片只在同業連結出現）、`backup_restore_test.go`；首頁計數放在既有摘要 SQL，`home_query_count_test.go` 不變照樣通過；前端 `crewDoneReview.test.ts`、`CrewDoneReview.test.tsx`、`SharePage.test.tsx`（補做框與補做完成、已確認完工）、`todayTasks.test.ts`、`RecentActivity.test.tsx`；e2e `crew-done-review.spec.ts`（請補做 → 師傅補做完成 → 確認完工，首頁出現待確認）。
-- #388 測試：`crew_done_review_test.go`（`TestScheduleCountsOpenPunchItemsOfTheSameTrade`：只算同案同工種待改善且未回報的、空白工種與其他案件不算、確認完工仍可、改善後歸零；`TestCrewLinkKeepsTheReworkRequestAfterReworkDoneAndConfirmation`）、`crewDoneReview.test.ts`、`CrewDoneReview.test.tsx`（收合的當時要求、缺失確認框先不確認／仍要確認）、`SharePage.test.tsx`（補做完成後與確認後仍看得到）；e2e `crew-done-review.spec.ts` 多驗雙方的「當時要求」。
+- #388 測試：`crew_done_review_test.go`（`TestScheduleCountsOpenPunchItemsOfTheSameTrade`：只算同案同工種待改善且未回報的、空白工種與其他案件不算、確認完工仍可、改善後歸零；#392 `TestScheduleOpenPunchItemsMatchTradeSpellings`（水電工程、水電師傅算水電，電工不算，師傅連結同數）與 `TestScheduleQueryCountDoesNotGrowWithPunchItems`；`TestCrewLinkKeepsTheReworkRequestAfterReworkDoneAndConfirmation`）、`crewDoneReview.test.ts`、`CrewDoneReview.test.tsx`（收合的當時要求、缺失確認框先不確認／仍要確認）、`SharePage.test.tsx`（補做完成後與確認後仍看得到）；e2e `crew-done-review.spec.ts` 多驗雙方的「當時要求」。
 - 指令：`go test ./internal/httpapi/ ./internal/store/`（相關測試）、`npx vitest run`（相關檔案）、lint、typecheck、`npm run build && npm run size`。
 
 ## 風險
