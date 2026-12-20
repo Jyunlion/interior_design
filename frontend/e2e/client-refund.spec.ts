@@ -19,11 +19,15 @@ test('designer refunds an overpayment in two steps, both share views follow, and
   const sent = await apiCall<Order>(page, 'POST', `/change-orders/${order.id}/send`)
   await apiCall(page, 'POST', `/share/${encodeURIComponent(sent.shareToken)}/confirm`, { name: '林美華' })
   const settlement = await apiCall<{ shareToken: string }>(page, 'POST', `/cases/${caseId}/settlement`)
+  const progress = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
 
   const card = page.getByRole('region', { name: '退款給業主' })
   const designerRows = page.locator('.statement__row')
   const { client, clientPage, clientFailures } = await openClient(browser)
   const clientRows = clientPage.locator('.statement__row')
+  const progressPage = await client.newPage()
+  const money = progressPage.getByRole('region', { name: '款項', exact: true })
+  const paidTotal = money.getByRole('region', { name: '工程款' }).locator('dl > div').filter({ hasText: '已付' })
 
   await test.step('overpayment shows before any refund', async () => {
     await page.goto(`/cases/${caseId}/settlement`)
@@ -55,6 +59,13 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await expect(clientRows.filter({ hasText: '尚未退還' })).toContainText('NT$ 6,000')
   })
 
+  await test.step('progress link shows paid net of the first refund', async () => {
+    await progressPage.goto(`/s/${progress.token}`)
+    await expect(paidTotal).toContainText('NT$ 96,000')
+    await expect(money.getByText(/^已退還 NT\$ 4,000（/)).toHaveCount(1)
+    await expect(money.getByText('已付已扣掉退還給您的金額。', { exact: true })).toBeVisible()
+  })
+
   await test.step('refund the rest', async () => {
     await card.getByRole('button', { name: '＋ 記錄退款' }).click()
     const form = card.getByRole('form', { name: '記錄退款' })
@@ -74,6 +85,13 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await page.goto(`/cases/${caseId}/settlement`)
   })
 
+  await test.step('progress link lists both refunds and a lower paid total', async () => {
+    await progressPage.goto(`/s/${progress.token}`)
+    await expect(paidTotal).toContainText('NT$ 90,000')
+    await expect(money.getByText(/^已退還 NT\$ 4,000（/)).toHaveCount(1)
+    await expect(money.getByText(/^已退還 NT\$ 6,000（/)).toHaveCount(1)
+  })
+
   await test.step('delete one refund with confirmation and the overpayment returns', async () => {
     const refunds = card.getByRole('list', { name: '已退款' }).getByRole('listitem')
     await refunds.filter({ hasText: 'NT$ 6,000' }).getByRole('button', { name: '刪除', exact: true }).click()
@@ -87,6 +105,10 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await clientPage.reload()
     await expect(clientRows.filter({ hasText: '尚未退還' })).toContainText('NT$ 6,000')
     await expect(clientRows.filter({ hasText: '溢收已全數退還' })).toHaveCount(0)
+    await progressPage.goto(`/s/${progress.token}`)
+    await expect(paidTotal).toContainText('NT$ 96,000')
+    await expect(money.getByText(/^已退還 NT\$ 6,000（/)).toHaveCount(0)
+    await expect(money.getByText(/^已退還 NT\$ 4,000（/)).toHaveCount(1)
   })
 
   await client.close()

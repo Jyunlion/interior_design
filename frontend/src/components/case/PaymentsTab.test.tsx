@@ -106,6 +106,7 @@ describe('PaymentsTab milestone editor', () => {
     expect(screen.getByRole('button', { name: '3 期 30/40/30' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByText(/報價條款寫的分期/)).toBeNull()
     expect(screen.getByLabelText('第 2 期名稱')).toHaveValue('木作進場')
+    expect(screen.getByText('期別名稱可以在下面「期別名稱」直接改，按「儲存節點」才生效。')).toBeInTheDocument()
     expect(screen.getByLabelText('第 2 期金額')).toHaveValue('40000')
     expect(screen.getByText(/剛好等於合約/)).toBeInTheDocument()
 
@@ -122,6 +123,74 @@ describe('PaymentsTab milestone editor', () => {
         milestones: [
           { name: '簽約', amount: 30000 },
           { name: '木作進場', amount: 40000 },
+          { name: '完工驗收', amount: 30000 },
+        ],
+      }),
+    )
+  })
+
+  it('names template milestones after the quote trades without renaming saved ones', async () => {
+    let saved: unknown = null
+    const existing = (id: number, name: string, amount: number) => ({ id, caseId: 4, position: id, name, amount, requestedAt: null, paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'pending', shareToken: '', adjustments: [] })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'PUT') {
+          saved = JSON.parse(String(init.body))
+          return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
+        }
+        if (url.endsWith('/quotes')) {
+          return Promise.resolve(
+            jsonResponse([
+              {
+                id: 2,
+                version: 1,
+                status: 'sent',
+                terms: '',
+                items: [
+                  { trade: '拆除', name: '拆除地磚', amount: 30000 },
+                  { trade: '水電工程', name: '全室配線', amount: 70000 },
+                ],
+              },
+            ]),
+          )
+        }
+        if (!url.endsWith('/payments')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(
+          jsonResponse({
+            milestones: [existing(1, '簽約', 30000), existing(2, '木作進場', 40000), existing(3, '完工驗收', 30000)],
+            suggested: [],
+            designFees: [],
+            advances: [],
+            unbilledAdvances: [],
+            splitBase: { total: 100000, basis: 'quote' },
+          }),
+        )
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <PaymentsTab caseData={caseData} onChanged={() => undefined} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByText('調整付款節點'))
+    expect(screen.getByLabelText('第 2 期名稱')).toHaveValue('木作進場')
+    expect(screen.queryByText(/期別名稱可以在下面/)).toBeNull()
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/cases/4/quotes', expect.anything()))
+    fireEvent.click(screen.getByRole('button', { name: '3 期 30/40/30' }))
+    expect(screen.getByLabelText('第 2 期名稱')).toHaveValue('水電進場')
+    expect(screen.getByRole('button', { name: '3 期 30/40/30' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('報價沒有範本寫的工種，已把「木作進場」改叫「水電進場」；期別名稱可以在下面「期別名稱」直接改，按「儲存節點」才生效。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存節點' }))
+    await vi.waitFor(() =>
+      expect(saved).toEqual({
+        milestones: [
+          { name: '簽約', amount: 30000 },
+          { name: '水電進場', amount: 40000 },
           { name: '完工驗收', amount: 30000 },
         ],
       }),

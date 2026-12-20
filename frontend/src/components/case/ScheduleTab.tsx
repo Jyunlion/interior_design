@@ -25,7 +25,7 @@ import { crewPayExpense } from '../../lib/expensePrefill.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { addDays, crewMessage, formatDayRange, rescheduleReply, scheduleAnchor } from '../../lib/schedule.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
-import { rangeOffDaysText, workingDaysHint } from '../../lib/workCalendar.ts'
+import { nextWorkingDay, rangeOffDaysText, workingDaysHint } from '../../lib/workCalendar.ts'
 import { shareUrl } from '../../lib/share.ts'
 import AgreedPayConfirm from '../AgreedPayConfirm.tsx'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
@@ -57,8 +57,8 @@ function crewWho(assignment: Pick<CrewAssignment, 'crewName' | 'trade'>): string
   return assignment.crewName || `${assignment.trade}師傅`
 }
 
-function emptyInput(): CrewAssignmentInput {
-  return { trade: '', crewName: '', crewPhone: '', startsOn: todayInTaipei(), endsOn: '', note: '', agreedPay: null, dayRate: null, sundayWork: false }
+function emptyInput(calendar?: WorkCalendar): CrewAssignmentInput {
+  return { trade: '', crewName: '', crewPhone: '', startsOn: nextWorkingDay(calendar, todayInTaipei()), endsOn: '', note: '', agreedPay: null, dayRate: null, sundayWork: false }
 }
 
 function ScheduleTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
@@ -260,7 +260,7 @@ type FormProps = {
 
 function AssignmentForm({ caseId, calendar, crews, contacts, editingId, initial, submitLabel, onSubmit, onCancel }: FormProps) {
   const listId = useId()
-  const [input, setInput] = useState<CrewAssignmentInput>(initial ?? emptyInput())
+  const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? emptyInput(calendar))
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
   const [payField, setPayField] = useState<PayField>({ text: initialAmount ? String(initialAmount) : '', auto: false })
   const [byDay, setByDay] = useState(Boolean(initial?.dayRate))

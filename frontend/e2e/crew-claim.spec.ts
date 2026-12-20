@@ -22,6 +22,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await page.getByLabel('工種', { exact: true }).fill('水電')
     await page.getByLabel('師傅', { exact: true }).fill(crewName)
+    await page.getByLabel('議定工錢（選填，NT$）').fill('120000')
     await page.getByRole('button', { name: '加入排程' }).click()
     await expect(assignment).toBeVisible()
     await assignment.getByRole('button', { name: '傳給師傅' }).click()

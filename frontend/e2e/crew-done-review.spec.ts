@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer asks the crew for rework, the crew reports it done and the designer confirms the work', async ({ page, browser }) => {
   const caseName = `E2E 周宅泥作 ${uniqueSuffix()}`
@@ -14,6 +14,7 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await page.getByLabel('工種', { exact: true }).fill('泥作')
     await page.getByLabel('師傅', { exact: true }).fill('阿強')
+    await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))
     await page.getByRole('button', { name: '加入排程' }).click()
     await assignment.getByRole('button', { name: '傳給師傅' }).click()
     const href = await assignment.getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')

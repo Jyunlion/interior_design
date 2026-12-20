@@ -83,6 +83,25 @@ describe('ScheduleTab', () => {
     expect(posted[0]).toMatchObject({ trade: '水電', crewName: '阿明', crewPhone: '0912-345-678' })
   })
 
+  it('defaults the start date to the next working day of the case', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    const today = todayInTaipei()
+    const offDates = [
+      { date: today, reason: '社區不施工' },
+      { date: addDays(today, 1), reason: '停工' },
+    ]
+    const withCalendar = { ...caseData, workCalendar: { offWeekdays: [], offDates } } as Case
+    render(
+      <MemoryRouter>
+        <ScheduleTab caseData={withCalendar} />
+      </MemoryRouter>,
+    )
+    await screen.findByText(/還沒有排程/)
+
+    expect(screen.getByLabelText('進場日')).toHaveValue(addDays(today, 2))
+    expect(screen.queryByText(/不能施工的日子/)).toBeNull()
+  })
+
   it('warns, without blocking, when the dates cover non-working days and counts working days', async () => {
     const posted: unknown[] = []
     vi.stubGlobal(

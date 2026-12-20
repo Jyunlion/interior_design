@@ -39,10 +39,12 @@ func (s *Store) RecordBackup(ctx context.Context) error {
 
 func (s *Store) BackupStatus(ctx context.Context) (BackupStatus, error) {
 	var lastExport, lastAuto, lastChange, failedAt, failure sql.NullString
+	var worthBackingUp bool
 	err := s.db.QueryRowContext(ctx,
 		`SELECT (SELECT exported_at FROM backup_log WHERE id = 1), (SELECT MAX(created_at) FROM auto_backups), (SELECT MAX(updated_at) FROM cases),
-		        (SELECT failed_at FROM auto_backup_failures WHERE id = 1), (SELECT error FROM auto_backup_failures WHERE id = 1)`).
-		Scan(&lastExport, &lastAuto, &lastChange, &failedAt, &failure)
+		        (SELECT failed_at FROM auto_backup_failures WHERE id = 1), (SELECT error FROM auto_backup_failures WHERE id = 1),
+		        EXISTS (SELECT 1 FROM quotes WHERE confirmed_at IS NOT NULL) OR EXISTS (SELECT 1 FROM milestone_payments)`).
+		Scan(&lastExport, &lastAuto, &lastChange, &failedAt, &failure, &worthBackingUp)
 	if err != nil {
 		return BackupStatus{}, fmt.Errorf("backup status: %w", err)
 	}
@@ -57,7 +59,7 @@ func (s *Store) BackupStatus(ctx context.Context) (BackupStatus, error) {
 	case changed == nil:
 		status.Due = false
 	case latest == nil:
-		status.Due = true
+		status.Due = worthBackingUp
 	default:
 		stale := s.Now().Sub(*latest) >= BackupReminderDays*24*time.Hour
 		status.Due = stale && changed.After(*latest)
