@@ -1157,6 +1157,7 @@ export type TodoInput = {
 export type TodoBulkInput = {
   titles: string[]
   dueOn: string
+  dueDates: string[]
   forClient: boolean
 }
 
@@ -1165,10 +1166,16 @@ export type TodoBulkResult = {
   skipped: number
 }
 
+export type TodoDueAnchor = '' | 'start' | 'finish'
+
+export type TodoDueOffset = { anchor: TodoDueAnchor; daysBefore: number }
+
+export type TodoTemplateItemInput = TodoDueOffset & { title: string }
+
 export type TodoTemplateInput = {
   name: string
   forClient: boolean
-  items: string[]
+  items: TodoTemplateItemInput[]
 }
 
 export type TodoTemplate = TodoTemplateInput

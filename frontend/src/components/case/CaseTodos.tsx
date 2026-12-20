@@ -16,7 +16,9 @@ const dueClass: Record<DueState, string> = {
   none: 'muted',
 }
 
-function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => void }) {
+type Props = { caseId: number; startOn?: string; finishOn?: string; onChanged?: () => void }
+
+function CaseTodos({ caseId, startOn = '', finishOn = '', onChanged }: Props) {
   const [todos, setTodos] = useState<Todo[]>([])
   const [loaded, setLoaded] = useState(false)
   const [showDone, setShowDone] = useState(false)
@@ -94,6 +96,8 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
       {applying && (
         <TodoTemplateSheet
           caseId={caseId}
+          startOn={startOn}
+          finishOn={finishOn}
           todos={todos}
           onClose={() => setApplying(false)}
           onAdded={(result) => {

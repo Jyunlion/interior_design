@@ -256,6 +256,8 @@ var messages = map[string]string{
 	"at most 20 todo templates":                        "待辦範本最多 20 個",
 	"choose at least one todo":                         "請至少勾選一項待辦",
 	"at most 30 todos at once":                         "一次最多加入 30 項待辦",
+	"todo due offset is invalid":                       "到期日設定請選開工前或完工前 0 到 60 天",
+	"todo due dates must match titles":                 "每一項待辦的到期日數量不對，請重新整理再試",
 
 	"transfer date must be YYYY-MM-DD":               "請選擇匯款日期",
 	"transfer date cannot be in the future":          "匯款日期不能晚於今天",

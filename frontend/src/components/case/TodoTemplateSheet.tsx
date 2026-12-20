@@ -2,11 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Todo, TodoBulkResult, TodoTemplate } from '../../api/types.ts'
-import { openTitles } from '../../lib/todoTemplates.ts'
+import { todayInTaipei } from '../../lib/format.ts'
+import { formatPlanDay } from '../../lib/plannedDates.ts'
+import { dueOffsetLabel, dueOnFromOffset } from '../../lib/todoDueOffset.ts'
+import { missingAnchorNotice, openTitles } from '../../lib/todoTemplates.ts'
 import ErrorText from '../ErrorText.tsx'
 
 type Props = {
   caseId: number
+  startOn: string
+  finishOn: string
   todos: Todo[]
   onAdded: (result: TodoBulkResult) => void
   onClose: () => void
@@ -17,7 +22,7 @@ const assignees = [
   { forClient: false, label: '自己' },
 ]
 
-function TodoTemplateSheet({ caseId, todos, onAdded, onClose }: Props) {
+function TodoTemplateSheet({ caseId, startOn, finishOn, todos, onAdded, onClose }: Props) {
   const [templates, setTemplates] = useState<TodoTemplate[] | null>(null)
   const [chosen, setChosen] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
@@ -27,10 +32,13 @@ function TodoTemplateSheet({ caseId, todos, onAdded, onClose }: Props) {
   const [error, setError] = useState('')
   const present = openTitles(todos)
   const template = templates?.[chosen]
+  const today = todayInTaipei()
+  const items = (template?.items ?? []).map((item) => ({ ...item, computedOn: dueOnFromOffset(item, startOn, finishOn) }))
+  const missingNotice = missingAnchorNotice(template?.items ?? [], startOn, finishOn)
 
   function choose(list: TodoTemplate[], index: number) {
     setChosen(index)
-    setSelected(new Set(list[index]?.items ?? []))
+    setSelected(new Set(list[index]?.items.map((item) => item.title) ?? []))
     setForClient(list[index]?.forClient ?? true)
   }
 
@@ -39,7 +47,7 @@ function TodoTemplateSheet({ caseId, todos, onAdded, onClose }: Props) {
       .listTodoTemplates()
       .then((list) => {
         setTemplates(list)
-        setSelected(new Set(list[0]?.items ?? []))
+        setSelected(new Set(list[0]?.items.map((item) => item.title) ?? []))
         setForClient(list[0]?.forClient ?? true)
       })
       .catch((failure) => setError(errorMessage(failure)))
@@ -62,8 +70,10 @@ function TodoTemplateSheet({ caseId, todos, onAdded, onClose }: Props) {
     }
     setBusy(true)
     try {
-      const titles = template.items.filter((item) => selected.has(item))
-      onAdded(await api.createTodos(caseId, { titles, dueOn, forClient }))
+      const chosenItems = items.filter((item) => selected.has(item.title))
+      const titles = chosenItems.map((item) => item.title)
+      const dueDates = dueOn ? [] : chosenItems.map((item) => item.computedOn)
+      onAdded(await api.createTodos(caseId, { titles, dueOn, dueDates, forClient }))
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
@@ -98,18 +108,25 @@ function TodoTemplateSheet({ caseId, todos, onAdded, onClose }: Props) {
               ))}
             </div>
             <ul className="group">
-              {template.items.map((item) => (
-                <li key={item} className="group__item">
+              {items.map((item) => (
+                <li key={item.title} className="group__item">
                   <label className="checkbox">
-                    <input type="checkbox" checked={selected.has(item)} onChange={(event) => toggle(item, event.target.checked)} />
+                    <input type="checkbox" checked={selected.has(item.title)} onChange={(event) => toggle(item.title, event.target.checked)} />
                     <span>
-                      {item}
-                      {present.has(item) && <span className="muted">（已在待辦，會略過）</span>}
+                      {item.title}
+                      {present.has(item.title) && <span className="muted">（已在待辦，會略過）</span>}
                     </span>
                   </label>
+                  {item.anchor && (
+                    <span className={`todo-due-preview${dueOn ? ' todo-due-preview--replaced' : ''}`}>
+                      {item.computedOn ? `到期 ${formatPlanDay(item.computedOn)}（${dueOffsetLabel(item)}）` : `${dueOffsetLabel(item)}・案件沒有日期，不帶到期日`}
+                      {item.computedOn && item.computedOn < today && <span className="badge badge--overdue">已過</span>}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
+            {missingNotice && <p className="hint">{missingNotice}</p>}
             <div className="field">
               <span>交辦給</span>
               <div className="segmented segmented--4" role="group" aria-label="交辦給">
@@ -128,7 +145,7 @@ function TodoTemplateSheet({ caseId, todos, onAdded, onClose }: Props) {
             </div>
             {forClient && <p className="hint">業主會在進度連結「待您處理」看到這些項目與到期日，可按「我完成了」。</p>}
             <label className="field">
-              <span>到期日（選填，全部套用）</span>
+              <span>{items.some((item) => item.anchor) ? '統一到期日（選填，會取代上面算出的日期）' : '到期日（選填，全部套用）'}</span>
               <input className="input" type="date" value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
             </label>
           </>

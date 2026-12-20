@@ -17,6 +17,14 @@ func templateNames(templates []store.TodoTemplate) string {
 	return strings.Join(names, ",")
 }
 
+func itemTitles(items []store.TodoTemplateItem) string {
+	titles := make([]string, 0, len(items))
+	for _, item := range items {
+		titles = append(titles, item.Title)
+	}
+	return strings.Join(titles, "|")
+}
+
 func todoTitles(todos []store.Todo) string {
 	titles := make([]string, 0, len(todos))
 	for _, todo := range todos {
@@ -36,15 +44,23 @@ func TestDesignerEditsAndResetsTodoTemplates(t *testing.T) {
 	if templateNames(templates) != "開工前準備,交屋前,開工前施工準備,完工收尾" || !templates[0].ForClient || templates[2].ForClient {
 		t.Fatalf("defaults: %+v", templates)
 	}
-	if strings.Join(templates[1].Items, "|") != "安排搬家日期|確認網路與第四台申裝|準備窗簾量尺" {
-		t.Fatalf("handover items: %v", templates[1].Items)
+	if itemTitles(templates[1].Items) != "安排搬家日期|確認網路與第四台申裝|準備窗簾量尺" || templates[1].Items[0].Anchor != "finish" || templates[1].Items[0].DaysBefore != 14 {
+		t.Fatalf("handover items: %+v", templates[1].Items)
 	}
 
 	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{
-		{"name": " 驗收前 ", "forClient": true, "items": []string{" 確認驗收時間 ", "", "準備鑰匙", "確認驗收時間"}},
+		{"name": " 驗收前 ", "forClient": true, "items": []any{
+			map[string]any{"title": " 確認驗收時間 ", "anchor": "finish", "daysBefore": 3},
+			map[string]any{"title": ""},
+			"準備鑰匙",
+			map[string]any{"title": "確認驗收時間", "anchor": "start", "daysBefore": 1},
+		}},
 	}}, http.StatusOK, &templates)
-	if templateNames(templates) != "驗收前" || strings.Join(templates[0].Items, "|") != "確認驗收時間|準備鑰匙" || !templates[0].ForClient {
+	if templateNames(templates) != "驗收前" || itemTitles(templates[0].Items) != "確認驗收時間|準備鑰匙" || !templates[0].ForClient {
 		t.Fatalf("saved: %+v", templates)
+	}
+	if templates[0].Items[0].Anchor != "finish" || templates[0].Items[0].DaysBefore != 3 || templates[0].Items[1].Anchor != "" {
+		t.Fatalf("saved offsets: %+v", templates[0].Items)
 	}
 	tc.do(http.MethodGet, "/api/todo-templates", nil, http.StatusOK, &templates)
 	if templateNames(templates) != "驗收前" {
@@ -59,6 +75,11 @@ func TestDesignerEditsAndResetsTodoTemplates(t *testing.T) {
 	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": "a", "items": []string{"x"}}, {"name": "a", "items": []string{"y"}}}}, http.StatusBadRequest, nil)
 	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": strings.Repeat("字", 21), "items": []string{"x"}}}}, http.StatusBadRequest, nil)
 	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": "a", "items": []string{"x"}, "extra": true}}}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": "a", "items": []any{map[string]any{"title": "x", "extra": true}}}}}, http.StatusBadRequest, nil)
+	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": "a", "items": []any{map[string]any{"title": "x", "anchor": "start", "daysBefore": 61}}}}}, http.StatusBadRequest, &failure)
+	if failure.Message != "到期日設定請選開工前或完工前 0 到 60 天" {
+		t.Fatalf("offset message: %+v", failure)
+	}
 
 	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{}}, http.StatusOK, &templates)
 	tc.do(http.MethodGet, "/api/todo-templates", nil, http.StatusOK, &templates)
@@ -113,7 +134,25 @@ func TestBulkAddTodosSkipsOpenDuplicates(t *testing.T) {
 		t.Fatalf("for designer: %+v", result)
 	}
 
+	tc.do(http.MethodPost, bulk, store.TodoBulkInput{
+		Titles:   []string{"確認網路與第四台申裝", "準備窗簾量尺", "交付鑰匙或門禁卡"},
+		DueDates: []string{"2027-03-03", "", "2027-01-05"},
+	}, http.StatusCreated, &result)
+	if result.Skipped != 1 || len(result.Added) != 2 || result.Added[0].DueOn != "2027-03-03" || result.Added[1].DueOn != "" {
+		t.Fatalf("per item due dates: %+v", result)
+	}
+
+	tc.do(http.MethodPost, bulk, store.TodoBulkInput{Titles: []string{"張貼施工公告"}, DueOn: "2027-01-02", DueDates: []string{"2027-01-01"}}, http.StatusCreated, &result)
+	if len(result.Added) != 1 || result.Added[0].DueOn != "2027-01-02" {
+		t.Fatalf("shared due date wins: %+v", result)
+	}
+
 	var failure errorResponse
+	tc.do(http.MethodPost, bulk, store.TodoBulkInput{Titles: []string{"a", "b"}, DueDates: []string{""}}, http.StatusBadRequest, &failure)
+	if failure.Message != "每一項待辦的到期日數量不對，請重新整理再試" {
+		t.Fatalf("mismatch message: %+v", failure)
+	}
+	tc.do(http.MethodPost, bulk, store.TodoBulkInput{Titles: []string{"a"}, DueDates: []string{"3/3"}}, http.StatusBadRequest, nil)
 	tc.do(http.MethodPost, bulk, store.TodoBulkInput{}, http.StatusBadRequest, &failure)
 	if failure.Message != "請至少勾選一項待辦" {
 		t.Fatalf("empty message: %+v", failure)
@@ -126,7 +165,7 @@ func TestBulkAddTodosSkipsOpenDuplicates(t *testing.T) {
 
 	var list []store.Todo
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/todos", home), nil, http.StatusOK, &list)
-	if len(list) != 6 {
+	if len(list) != 9 {
 		t.Fatalf("case todos: %s", todoTitles(list))
 	}
 }

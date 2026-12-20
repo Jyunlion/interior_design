@@ -1,0 +1,22 @@
+{
+  "valid": [
+    { "offset": { "anchor": "", "daysBefore": 0 }, "want": true },
+    { "offset": { "anchor": "start", "daysBefore": 0 }, "want": true },
+    { "offset": { "anchor": "start", "daysBefore": 7 }, "want": true },
+    { "offset": { "anchor": "finish", "daysBefore": 60 }, "want": true },
+    { "offset": { "anchor": "finish", "daysBefore": 61 }, "want": false },
+    { "offset": { "anchor": "start", "daysBefore": -1 }, "want": false },
+    { "offset": { "anchor": "", "daysBefore": 3 }, "want": false },
+    { "offset": { "anchor": "handover", "daysBefore": 1 }, "want": false }
+  ],
+  "dueOn": [
+    { "offset": { "anchor": "start", "daysBefore": 7 }, "startOn": "2027-01-05", "finishOn": "2027-03-31", "want": "2026-12-29" },
+    { "offset": { "anchor": "start", "daysBefore": 0 }, "startOn": "2027-01-05", "finishOn": "", "want": "2027-01-05" },
+    { "offset": { "anchor": "finish", "daysBefore": 14 }, "startOn": "2027-01-05", "finishOn": "2027-03-10", "want": "2027-02-24" },
+    { "offset": { "anchor": "finish", "daysBefore": 1 }, "startOn": "", "finishOn": "2028-03-01", "want": "2028-02-29" },
+    { "offset": { "anchor": "finish", "daysBefore": 14 }, "startOn": "2027-01-05", "finishOn": "", "want": "" },
+    { "offset": { "anchor": "start", "daysBefore": 7 }, "startOn": "", "finishOn": "2027-03-10", "want": "" },
+    { "offset": { "anchor": "", "daysBefore": 0 }, "startOn": "2027-01-05", "finishOn": "2027-03-10", "want": "" },
+    { "offset": { "anchor": "start", "daysBefore": 61 }, "startOn": "2027-01-05", "finishOn": "2027-03-10", "want": "" }
+  ]
+}

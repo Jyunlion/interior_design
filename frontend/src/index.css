@@ -4797,6 +4797,56 @@ html.share-large .share-page {
   flex: none;
 }
 
+.todo-due-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-left: 32px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.todo-due-preview--replaced {
+  text-decoration: line-through;
+}
+
+.due-offsets__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.due-offsets__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.due-offsets__controls {
+  display: flex;
+  gap: 8px;
+}
+
+.due-offsets__controls select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.due-offsets__days {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.due-offsets__days .input {
+  width: 72px;
+}
+
 .material-order__expense {
   align-self: flex-start;
 }
