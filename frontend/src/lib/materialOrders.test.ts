@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { MaterialOrder } from '../api/types.ts'
-import { materialOrderAlertCount, materialOrderDatesLine, materialOrdersWarningSummary, materialOrderWarningLines, selectionOrderItem, vendorDeliveryMessage } from './materialOrders.ts'
+import {
+  materialOrderAlertCount,
+  materialOrderDatesLine,
+  materialOrdersWarningSummary,
+  materialOrderUrgency,
+  materialOrderVendors,
+  materialOrderWarningLines,
+  selectionOrderItem,
+  vendorBatchMessage,
+  vendorDeliveryMessage,
+} from './materialOrders.ts'
 
 const order: MaterialOrder = {
   id: 1,
@@ -57,5 +67,34 @@ describe('materialOrders', () => {
   it('prefills the item from a confirmed selection', () => {
     expect(selectionOrderItem({ item: '地磚', spec: ' 冠軍 60x60 霧面灰 ' })).toBe('地磚 冠軍 60x60 霧面灰')
     expect(selectionOrderItem({ item: '磚', spec: 'x'.repeat(120) })).toHaveLength(100)
+  })
+
+  it('ranks overdue before late for crew, then dated, then undated', () => {
+    expect(materialOrderUrgency({ warnings: ['late_for_crew', 'overdue'], expectedOn: '2026-12-10' })).toBe('overdue')
+    expect(materialOrderUrgency(order)).toBe('late_for_crew')
+    expect(materialOrderUrgency({ warnings: [], expectedOn: '2026-12-30' })).toBe('dated')
+    expect(materialOrderUrgency({ warnings: [], expectedOn: '' })).toBe('undated')
+  })
+
+  it('counts vendors, most orders first, skipping blanks', () => {
+    expect(materialOrderVendors([{ vendor: '林木行' }, { vendor: ' 大同建材 ' }, { vendor: '' }, { vendor: '大同建材' }])).toEqual([
+      { vendor: '大同建材', count: 2 },
+      { vendor: '林木行', count: 1 },
+    ])
+  })
+
+  it('asks one vendor about every open order across cases', () => {
+    const message = vendorBatchMessage('大同建材', [
+      { ...order, caseName: '林宅' },
+      { ...order, item: '壁磚', note: '', trade: '', expectedOn: '', crewStartsOn: '', caseName: '陳宅' },
+    ])
+    expect(message).toBe(
+      [
+        '大同建材您好，想確認下面這幾筆訂貨的到貨日：',
+        '1. 林宅：霧面灰地磚（40 箱），12/15（二）下訂，原本預計 12/25（五）到，泥作師傅 12/23（三）進場',
+        '2. 陳宅：壁磚，12/15（二）下訂，還沒有到貨日',
+        '麻煩回覆各筆可以送到的日期，有師傅進場的請盡量在進場前送到，謝謝！',
+      ].join('\n'),
+    )
   })
 })

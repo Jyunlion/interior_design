@@ -32,6 +32,7 @@ describe('UpcomingCrews', () => {
     expect(await screen.findByRole('heading', { name: '今天進場 1 組' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '撥打給阿明' })).toHaveAttribute('href', 'tel:0912345678')
     expect(screen.queryByRole('link', { name: /用 LINE 提醒/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '材料未到貨 ›' })).toHaveAttribute('href', '/materials')
   })
 
   it('flags a crew that asked to reschedule', async () => {

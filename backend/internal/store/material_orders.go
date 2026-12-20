@@ -103,18 +103,27 @@ func (s *Store) queryMaterialOrders(ctx context.Context, where string, args ...a
 	orders := []MaterialOrder{}
 	err := eachRow(ctx, s.db, "material orders", `SELECT `+materialOrderColumns+` FROM material_orders mo WHERE `+where+materialOrderOrder, args,
 		func(row rowScanner) error {
-			var order MaterialOrder
-			var createdAt string
-			if err := row.Scan(&order.ID, &order.CaseID, &order.Item, &order.Vendor, &order.Note, &order.Trade, &order.OrderedOn,
-				&order.ExpectedOn, &order.ArrivedOn, &order.CrewStartsOn, &createdAt); err != nil {
+			order, err := scanMaterialOrder(row, today)
+			if err != nil {
 				return err
 			}
-			order.CreatedAt = mustParseTime(createdAt)
-			order.Warnings = domain.MaterialOrderWarnings(order.ExpectedOn, order.ArrivedOn, order.CrewStartsOn, today)
 			orders = append(orders, order)
 			return nil
 		})
 	return orders, err
+}
+
+func scanMaterialOrder(row rowScanner, today string, extra ...any) (MaterialOrder, error) {
+	var order MaterialOrder
+	var createdAt string
+	dest := append([]any{&order.ID, &order.CaseID, &order.Item, &order.Vendor, &order.Note, &order.Trade, &order.OrderedOn,
+		&order.ExpectedOn, &order.ArrivedOn, &order.CrewStartsOn, &createdAt}, extra...)
+	if err := row.Scan(dest...); err != nil {
+		return order, err
+	}
+	order.CreatedAt = mustParseTime(createdAt)
+	order.Warnings = domain.MaterialOrderWarnings(order.ExpectedOn, order.ArrivedOn, order.CrewStartsOn, today)
+	return order, nil
 }
 
 func (s *Store) ListMaterialOrders(ctx context.Context, caseID int64) ([]MaterialOrder, error) {

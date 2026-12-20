@@ -13,6 +13,7 @@ type caseMaterialOrders struct {
 
 func (a *api) registerMaterialOrders(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
+		"GET /api/material-orders":               a.listOpenMaterialOrders,
 		"GET /api/cases/{id}/material-orders":    a.listMaterialOrders,
 		"POST /api/cases/{id}/material-orders":   a.createMaterialOrder,
 		"PUT /api/material-orders/{id}":          a.updateMaterialOrder,
@@ -41,6 +42,15 @@ func (a *api) listMaterialOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, caseMaterialOrders{Orders: orders, Trades: firstTradeStarts(schedule)})
+}
+
+type openMaterialOrders struct {
+	Orders []store.OpenMaterialOrder `json:"orders"`
+}
+
+func (a *api) listOpenMaterialOrders(w http.ResponseWriter, r *http.Request) {
+	orders, err := a.store.OpenMaterialOrders(r.Context())
+	respond(w, http.StatusOK, openMaterialOrders{Orders: orders}, err)
 }
 
 func (a *api) createMaterialOrder(w http.ResponseWriter, r *http.Request) {

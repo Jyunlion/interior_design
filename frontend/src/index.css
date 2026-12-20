@@ -4767,3 +4767,14 @@ html.share-large .share-page {
   justify-content: flex-end;
   gap: 4px;
 }
+
+.material-order__case {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -8px 0 -4px;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { CrewAssignment } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
+import { materialOrdersPagePath } from '../lib/materialOrders.ts'
 import { doneOnDay, offCasesOnDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
 import CrewPayQuickEdit from './CrewPayQuickEdit.tsx'
 
@@ -24,9 +25,14 @@ function UpcomingCrews() {
   }
 
   const calendarLink = (
-    <Link className="button button--quiet button--small" to="/schedule">
-      看兩週工班行程 ›
-    </Link>
+    <div className="button-row">
+      <Link className="button button--quiet button--small" to="/schedule">
+        看兩週工班行程 ›
+      </Link>
+      <Link className="button button--quiet button--small" to={materialOrdersPagePath}>
+        材料未到貨 ›
+      </Link>
+    </div>
   )
   const offNotice = offCases && <p className="muted">今天不能施工：{offCases}</p>
   if (assignments.length === 0) {
