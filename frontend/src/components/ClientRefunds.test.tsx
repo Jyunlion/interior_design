@@ -40,6 +40,8 @@ describe('ClientRefunds', () => {
     expect(screen.getByLabelText(/^退款金額/)).toHaveValue('10000')
     fireEvent.change(screen.getByLabelText(/^退款金額/), { target: { value: '10001' } })
     expect(screen.getByRole('button', { name: '記錄退款' })).toBeDisabled()
+    expect(screen.getByText('不能超過 NT$ 10,000')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^退款金額/)).toHaveAttribute('aria-invalid', 'true')
     fireEvent.change(screen.getByLabelText(/^退款金額/), { target: { value: '4000' } })
     fireEvent.change(screen.getByLabelText('退款日期'), { target: { value: '2026-12-19' } })
     fireEvent.change(screen.getByLabelText('退款方式'), { target: { value: 'cash' } })
@@ -49,10 +51,40 @@ describe('ClientRefunds', () => {
     expect(await screen.findByText('傳 LINE 告訴業主已退款')).toBeInTheDocument()
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('/api/cases/3/refunds')
-    expect(JSON.parse(String(init.body))).toEqual({ refundedOn: '2026-12-19', amount: 4000, method: 'cash', note: '現金交給業主' })
+    expect(JSON.parse(String(init.body))).toEqual({ refundedOn: '2026-12-19', amount: 4000, method: 'cash', note: '現金交給業主', accountLast5: '' })
     expect(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')).toContain(encodeURIComponent('以現金退還給您'))
     expect(screen.getByText('現金交給業主')).toBeInTheDocument()
     expect(screen.getByText('NT$ 6,000')).toBeInTheDocument()
+  })
+
+  it('records the account last five digits for a transfer', async () => {
+    const transfer = { ...recorded, method: 'transfer' as const, note: '', accountLast5: '12345' }
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(transfer, 201)))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Harness initial={overview({})} next={overview({ refunds: [transfer], refundedTotal: 4000, refundable: 6000 })} />)
+    fireEvent.click(screen.getByRole('button', { name: '＋ 記錄退款' }))
+    fireEvent.change(screen.getByLabelText(/^退款金額/), { target: { value: '4000' } })
+    fireEvent.change(screen.getByLabelText('退款日期'), { target: { value: '2026-12-19' } })
+    fireEvent.change(screen.getByLabelText(/^帳號末五碼/), { target: { value: '12a3' } })
+    expect(screen.getByLabelText(/^帳號末五碼/)).toHaveValue('123')
+    expect(screen.getByText('要剛好 5 位數字')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '記錄退款' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/^帳號末五碼/), { target: { value: '123456' } })
+    expect(screen.getByLabelText(/^帳號末五碼/)).toHaveValue('12345')
+    fireEvent.click(screen.getByRole('button', { name: '記錄退款' }))
+
+    expect(await screen.findByText('傳 LINE 告訴業主已退款')).toBeInTheDocument()
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(String(init.body))).toMatchObject({ method: 'transfer', accountLast5: '12345' })
+    expect(screen.getByText(/轉帳退還至末五碼 12345/)).toBeInTheDocument()
+  })
+
+  it('hides the account field for cash refunds', () => {
+    render(<ClientRefunds caseData={caseData} overview={overview({})} shareToken="" onChanged={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '＋ 記錄退款' }))
+    expect(screen.getByLabelText(/^帳號末五碼/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('退款方式'), { target: { value: 'cash' } })
+    expect(screen.queryByLabelText(/^帳號末五碼/)).not.toBeInTheDocument()
   })
 
   it('deletes a refund with a reason and shows the deleted record', async () => {

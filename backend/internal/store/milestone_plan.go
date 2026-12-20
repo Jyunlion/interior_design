@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type SplitBasis string
@@ -102,6 +104,7 @@ type ChangeOrderBilling struct {
 	Merged    bool                       `json:"merged"`
 	NewPeriod bool                       `json:"newPeriod,omitempty"`
 	Periods   []ChangeOrderBillingPeriod `json:"periods"`
+	Overpaid  int64                      `json:"overpaid,omitempty"`
 }
 
 type numberedMilestone struct {
@@ -123,7 +126,23 @@ func (s *Store) changeOrderBilling(ctx context.Context, order ChangeOrder) (*Cha
 	if order.Status == ChangeOrderApproved {
 		return mergedBilling(ctx, s.db, order.ID, milestones)
 	}
-	return pendingBilling(milestones, order.Total, newPeriodName(order.Number, order.Title)), nil
+	return withOverpaid(ctx, s.db, order.CaseID, pendingBilling(milestones, order.Total, newPeriodName(order.Number, order.Title)), order.Total)
+}
+
+func withOverpaid(ctx context.Context, q queryer, caseID int64, billing *ChangeOrderBilling, total int64) (*ChangeOrderBilling, error) {
+	if total >= 0 {
+		return billing, nil
+	}
+	current, ready, err := computeSettlement(ctx, q, caseID)
+	if err != nil || !ready {
+		return billing, err
+	}
+	refunded, err := refundTotals(ctx, q, []int64{caseID})
+	if err != nil {
+		return nil, err
+	}
+	billing.Overpaid = domain.RefundableAmount(current.Balance+total, refunded[caseID])
+	return billing, nil
 }
 
 func newPeriodName(number int64, title string) string {
@@ -183,7 +202,8 @@ func (s *Store) PreviewChangeOrderBilling(ctx context.Context, caseID, changeOrd
 	if err != nil || len(milestones) == 0 {
 		return ChangeOrderBillingPreview{}, err
 	}
-	return ChangeOrderBillingPreview{Billing: pendingBilling(milestones, amount, newPeriodName(number, title))}, nil
+	billing, err := withOverpaid(ctx, s.db, caseID, pendingBilling(milestones, amount, newPeriodName(number, title)), amount)
+	return ChangeOrderBillingPreview{Billing: billing}, err
 }
 
 func numberedMilestones(ctx context.Context, db queryer, caseID int64) ([]numberedMilestone, error) {

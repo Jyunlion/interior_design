@@ -104,6 +104,13 @@ describe('changeOrderMessage', () => {
       '您好，「林太太 中和浴室翻新」變更單 #2「取消層板」減少 NT$ 2,000，請點連結確認是否同意：',
     )
   })
+
+  it('tells the client how much they have overpaid after a reduction', () => {
+    const billing = { merged: false, periods: [], overpaid: 109998 }
+    expect(changeOrderMessage(lin, { number: 2, title: '取消系統櫃', total: -120000, replyBy: '', billing })).toBe(
+      '您好，「林太太 中和浴室翻新」變更單 #2「取消系統櫃」減少 NT$ 120,000。您已多付 NT$ 109,998，同意後設計師會與您確認退款，請點連結確認是否同意：',
+    )
+  })
 })
 
 describe('link messages', () => {

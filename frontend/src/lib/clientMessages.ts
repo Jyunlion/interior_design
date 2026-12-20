@@ -1,4 +1,5 @@
 import type { Case, ChangeOrder, LineItemView, Quote } from '../api/types.ts'
+import { changeOrderOverpaidText } from './changeOrderBilling.ts'
 import { formatMoney } from './format.ts'
 import { quoteDiffSummary } from './quoteDiff.ts'
 import { formatDay } from './schedule.ts'
@@ -36,10 +37,15 @@ export function quoteMessage(
   return changes ? `${head}。\n${changes}。\n${ask}` : `${head}，${ask}`
 }
 
-export function changeOrderMessage(caseData: MessageCase, order: Pick<ChangeOrder, 'number' | 'title' | 'total' | 'replyBy' | 'tax'>): string {
+export function changeOrderMessage(
+  caseData: MessageCase,
+  order: Pick<ChangeOrder, 'number' | 'title' | 'total' | 'replyBy' | 'tax'> & Partial<Pick<ChangeOrder, 'billing'>>,
+): string {
   const deadline = order.replyBy ? `於 ${formatDay(order.replyBy)}前` : ''
   const taxNote = order.tax ? '（含 5% 營業稅）' : ''
-  return `${clientGreeting(caseData)}，「${caseData.name}」變更單 #${order.number}「${order.title}」${changeAmountText(order.total)}${taxNote}，請${deadline}點連結確認是否同意：`
+  const overpaid = order.total < 0 ? changeOrderOverpaidText(order.billing) : ''
+  const overpaidNote = overpaid ? `。${overpaid}` : ''
+  return `${clientGreeting(caseData)}，「${caseData.name}」變更單 #${order.number}「${order.title}」${changeAmountText(order.total)}${taxNote}${overpaidNote}，請${deadline}點連結確認是否同意：`
 }
 
 export function acceptanceMessage(caseData: MessageCase): string {
