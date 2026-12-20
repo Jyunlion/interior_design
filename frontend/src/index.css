@@ -4851,6 +4851,14 @@ html.share-large .share-page {
   align-self: flex-start;
 }
 
+.signature-pad:focus {
+  outline: none;
+}
+
+.signature-pad[aria-invalid='true'] .signature-pad__canvas {
+  border: 1px solid var(--danger);
+}
+
 .first-day {
   padding: 16px;
   background: var(--surface);
