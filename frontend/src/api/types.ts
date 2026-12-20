@@ -1391,6 +1391,7 @@ export type ClientRefundInput = {
   amount: number
   method: ClientRefundMethod
   note: string
+  accountLast5?: string
 }
 
 export type ClientRefundDeleteInput = {
@@ -1410,6 +1411,7 @@ export type DeletedClientRefund = {
   amount: number
   method: ClientRefundMethod
   note: string
+  accountLast5?: string
   reason: string
   deletedAt: string
 }
@@ -1967,7 +1969,7 @@ export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contrac
 
 export type ChangeOrderBillingPeriod = { number: number; name: string }
 
-export type ChangeOrderBilling = { merged: boolean; newPeriod?: boolean; periods: ChangeOrderBillingPeriod[] }
+export type ChangeOrderBilling = { merged: boolean; newPeriod?: boolean; periods: ChangeOrderBillingPeriod[]; overpaid?: number }
 
 export type CrewAgreedPayInput = { agreedPay: number | null; dayRate?: number | null }
 

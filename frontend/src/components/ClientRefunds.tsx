@@ -4,7 +4,7 @@ import type { Case, ClientRefund, ClientRefundMethod, SettlementOverview } from 
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
-import { refundMessage, refundMethodLabel, refundMethods } from '../lib/settlement.ts'
+import { refundHowText, refundMessage, refundMethodLabel, refundMethods } from '../lib/settlement.ts'
 
 type Props = {
   caseData: Pick<Case, 'id' | 'name' | 'clientName'>
@@ -15,22 +15,27 @@ type Props = {
 
 const maxRefundNoteLength = 200
 const maxRefundReasonLength = 100
+const accountLast5Length = 5
 
 function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: number; refundable: number; onRecorded: (refund: ClientRefund) => void; onCancel: () => void }) {
   const [amount, setAmount] = useState(String(refundable))
   const [refundedOn, setRefundedOn] = useState(todayInTaipei())
   const [method, setMethod] = useState<ClientRefundMethod>('transfer')
   const [note, setNote] = useState('')
+  const [accountLast5, setAccountLast5] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const value = Number(amount)
-  const valid = Number.isInteger(value) && value > 0 && value <= refundable && refundedOn !== ''
+  const amountProblem = value > refundable ? `不能超過 ${formatMoney(refundable)}` : ''
+  const account = method === 'transfer' ? accountLast5 : ''
+  const accountProblem = account !== '' && account.length !== accountLast5Length ? `要剛好 ${accountLast5Length} 位數字` : ''
+  const valid = Number.isInteger(value) && value > 0 && amountProblem === '' && accountProblem === '' && refundedOn !== ''
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setSaving(true)
     try {
-      const refund = await api.createClientRefund(caseId, { refundedOn, amount: value, method, note: note.trim() })
+      const refund = await api.createClientRefund(caseId, { refundedOn, amount: value, method, note: note.trim(), accountLast5: account })
       setError('')
       onRecorded(refund)
     } catch (failure) {
@@ -44,8 +49,14 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
     <form className="stack" aria-label="記錄退款" onSubmit={handleSubmit}>
       <label className="field">
         <span>退款金額</span>
-        <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
-        <span className="hint">最多 {formatMoney(refundable)}</span>
+        <input
+          className="input"
+          inputMode="numeric"
+          value={amount}
+          aria-invalid={amountProblem !== ''}
+          onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))}
+        />
+        <span className={amountProblem ? 'error-text' : 'hint'}>{amountProblem || `最多 ${formatMoney(refundable)}`}</span>
       </label>
       <label className="field">
         <span>退款日期</span>
@@ -61,6 +72,21 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
           ))}
         </select>
       </label>
+      {method === 'transfer' && (
+        <label className="field">
+          <span>帳號末五碼（選填）</span>
+          <input
+            className="input"
+            inputMode="numeric"
+            maxLength={accountLast5Length}
+            value={accountLast5}
+            aria-invalid={accountProblem !== ''}
+            onChange={(e) => setAccountLast5(e.target.value.replace(/\D/g, '').slice(0, accountLast5Length))}
+            placeholder="例：12345"
+          />
+          <span className={accountProblem ? 'error-text' : 'hint'}>{accountProblem || '業主會看到「轉帳退還至末五碼」方便對帳'}</span>
+        </label>
+      )}
       <label className="field">
         <span>備註（業主看不到）</span>
         <input className="input" maxLength={maxRefundNoteLength} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：匯到業主中信帳戶" />
@@ -181,7 +207,7 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
               <li key={refund.id} className="stack">
                 <span className="group__main">
                   <span className="group__title">
-                    {formatDate(refund.refundedOn)} {refundMethodLabel(refund.method)}退還 <span className="money">{formatMoney(refund.amount)}</span>
+                    {formatDate(refund.refundedOn)} {refundHowText(refund)} <span className="money">{formatMoney(refund.amount)}</span>
                   </span>
                   {refund.note && <span className="muted">{refund.note}</span>}
                 </span>

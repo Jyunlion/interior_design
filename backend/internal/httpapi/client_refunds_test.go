@@ -41,6 +41,10 @@ func TestClientRefundValidatesAgainstOverpayment(t *testing.T) {
 		{RefundedOn: "2026-12-02", Amount: 100, Method: store.PaymentMethodCash},
 		{RefundedOn: "12/01", Amount: 100, Method: store.PaymentMethodCash},
 		{RefundedOn: "2026-12-01", Amount: 100, Method: store.PaymentMethodCash, Note: strings.Repeat("字", 201)},
+		{RefundedOn: "2026-12-01", Amount: 100, Method: store.PaymentMethodTransfer, AccountLast5: "1234"},
+		{RefundedOn: "2026-12-01", Amount: 100, Method: store.PaymentMethodTransfer, AccountLast5: "123456"},
+		{RefundedOn: "2026-12-01", Amount: 100, Method: store.PaymentMethodTransfer, AccountLast5: "12a45"},
+		{RefundedOn: "2026-12-01", Amount: 100, Method: store.PaymentMethodCash, AccountLast5: "12345"},
 	}
 	for _, input := range bad {
 		tc.recordRefund(caseID, input, http.StatusBadRequest)
@@ -68,7 +72,7 @@ func TestClientRefundAfterConfirmedSettlementKeepsStatementLocked(t *testing.T) 
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &record)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+record.ShareToken+"/confirm", map[string]string{"name": "王小明"}, http.StatusOK, nil)
 
-	tc.recordRefund(caseID, store.ClientRefundInput{RefundedOn: "2026-12-01", Amount: 4000, Method: store.PaymentMethodTransfer, Note: "中信帳戶"}, http.StatusCreated)
+	tc.recordRefund(caseID, store.ClientRefundInput{RefundedOn: "2026-12-01", Amount: 4000, Method: store.PaymentMethodTransfer, Note: "中信帳戶", AccountLast5: " 12345 "}, http.StatusCreated)
 	overview := tc.settlementOverview(caseID)
 	if overview.Latest == nil || overview.Latest.Changed || overview.Latest.ConfirmedAt == nil {
 		t.Fatalf("refund changed the confirmed settlement: %+v", overview.Latest)
@@ -84,7 +88,7 @@ func TestClientRefundAfterConfirmedSettlementKeepsStatementLocked(t *testing.T) 
 	if status, body := tc.shareGet("/api/share/" + record.ShareToken); status != http.StatusOK || strings.Contains(body, "中信帳戶") {
 		t.Fatalf("share settlement leaks the refund note: %d %s", status, body)
 	}
-	if got := view.Settlement.Refunds[0]; got.Note != "" || got.Amount != 4000 || got.Method != store.PaymentMethodTransfer || got.RefundedOn != "2026-12-01" {
+	if got := view.Settlement.Refunds[0]; got.Note != "" || got.Amount != 4000 || got.Method != store.PaymentMethodTransfer || got.RefundedOn != "2026-12-01" || got.AccountLast5 != "12345" {
 		t.Fatalf("client sees refund %+v", got)
 	}
 }
@@ -94,7 +98,7 @@ func TestClientRefundDeleteKeepsAudit(t *testing.T) {
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.overpaidCase()
-	refund := tc.recordRefund(caseID, store.ClientRefundInput{RefundedOn: "2026-12-01", Amount: 3000, Method: store.PaymentMethodOther}, http.StatusCreated)
+	refund := tc.recordRefund(caseID, store.ClientRefundInput{RefundedOn: "2026-12-01", Amount: 3000, Method: store.PaymentMethodTransfer, AccountLast5: "67890"}, http.StatusCreated)
 	path := fmt.Sprintf("/api/refunds/%d/delete", refund.ID)
 	tc.do(http.MethodPost, path, store.ClientRefundDeleteInput{Reason: strings.Repeat("字", 101)}, http.StatusBadRequest, nil)
 	tc.do(http.MethodPost, path, store.ClientRefundDeleteInput{Reason: "記錯金額"}, http.StatusNoContent, nil)
@@ -103,7 +107,7 @@ func TestClientRefundDeleteKeepsAudit(t *testing.T) {
 	if len(overview.Refunds) != 0 || overview.Refundable != 10000 || len(overview.DeletedRefunds) != 1 {
 		t.Fatalf("after delete: %+v", overview)
 	}
-	if deleted := overview.DeletedRefunds[0]; deleted.RefundID != refund.ID || deleted.Amount != 3000 || deleted.Reason != "記錯金額" || deleted.Method != store.PaymentMethodOther {
+	if deleted := overview.DeletedRefunds[0]; deleted.RefundID != refund.ID || deleted.Amount != 3000 || deleted.Reason != "記錯金額" || deleted.Method != store.PaymentMethodTransfer || deleted.AccountLast5 != "67890" {
 		t.Fatalf("deleted refund = %+v", deleted)
 	}
 }

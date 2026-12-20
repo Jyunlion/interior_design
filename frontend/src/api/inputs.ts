@@ -128,7 +128,7 @@ import type { TodoBulkInput, TodoTemplateInput } from './types.ts'
 export const todoBulkInput = only<TodoBulkInput>({ titles: true, dueOn: true, forClient: true })
 export const todoTemplateInput = only<TodoTemplateInput>({ name: true, forClient: true, items: true })
 import type { ClientRefundInput, ClientRefundDeleteInput } from './types.ts'
-export const clientRefundInput = only<ClientRefundInput>({ refundedOn: true, amount: true, method: true, note: true })
+export const clientRefundInput = only<ClientRefundInput>({ refundedOn: true, amount: true, method: true, note: true, accountLast5: true })
 export const clientRefundDeleteInput = only<ClientRefundDeleteInput>({ reason: true })
 import type { CrewDoneConfirmInput, CrewReworkInput, CrewReworkDoneInput } from './types.ts'
 export const crewDoneConfirmInput = only<CrewDoneConfirmInput>({ confirmed: true })
