@@ -91,7 +91,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [document-upload-checks](2026-12-15-document-upload-checks.md) | 文件（圖面、合約）上傳檢查檔頭 | #243 |
 | [crew-agreed-pay](2026-12-15-crew-agreed-pay.md) | 排程填「議定工錢」 | #245 |
 | [selection-meeting-reminder](2026-12-15-selection-meeting-reminder.md) | 會議紀錄、選材傳出滿 3 天業主還沒確認時「LINE 提醒業主」並記次數 | #247 |
-| [crew-link-clarity](2026-12-15-crew-link-clarity.md) | 師傅連結請款收合標題寫出退回／已付款並在第一屏提示退回原因 | #244 |
+| [crew-link-clarity](2026-12-15-crew-link-clarity.md) | 師傅連結請款收合標題寫出退回／已付款並在第一屏提示退回原因；設計師交代移到工錢與請款前，沒議定工錢也沒請款時不顯示請款 | #244、#400 |
 | [new-feature-query-counts](2026-12-15-new-feature-query-counts.md) | 第七輪新功能查詢次數量測 | #248 |
 | [restored-draft-blank-item](2026-12-15-restored-draft-blank-item.md) | 報價、變更單儲存時略過完全沒填的空白列 | #246 |
 | [acceptance-settlement-reminder](2026-12-15-acceptance-settlement-reminder.md) | 驗收簽名、完工結算單傳出滿 3 天業主還沒簽時「LINE 提醒業主」並記次數 | #252 |
@@ -121,7 +121,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [accepted-margins-csv](2026-12-15-accepted-margins-csv.md) | 月報「本月驗收案件毛利」可下載獨立的「驗收案件毛利 CSV」 | #275 |
 | [designer-stage-line](2026-12-15-designer-stage-line.md) | 設計師案件頁頂部顯示與業主相同的一行工程階段 | #276 |
 | [crew-dispatch-pay-overdue](2026-12-15-crew-dispatch-pay-overdue.md) | 「傳給師傅」可勾「訊息附上議定工錢」 | #274 |
-| [quote-page-milestones](2026-12-15-quote-page-milestones.md) | 報價頁「付款分期」區塊 | #278 |
+| [quote-page-milestones](2026-12-15-quote-page-milestones.md) | 報價頁「付款分期」區塊；分期範本節點名稱依報價實際工種帶入 | #278、#399 |
 | [client-task-ack](2026-12-15-client-task-ack.md) | 業主完成的交辦，設計師按「收到」 | #284 |
 | [crew-pay-acknowledge](2026-12-15-crew-pay-acknowledge.md) | 工班排程有議定工錢的每列常駐「LINE 確認工錢」 | #279 |
 | [orphan-upload-cleanup](2026-12-15-orphan-upload-cleanup.md) | 每日備份後刪除分享連結上傳 | #285 |
@@ -163,7 +163,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-my-schedule-labor](2026-12-19-crew-my-schedule-labor.md) | 師傅「我的行程」直接回報今天出工 | #321 |
 | [backend-test-speed](2026-12-19-backend-test-speed.md) | 後端測試平行執行（httpapi 90→37 秒） | #322 |
 | [quote-budget-gap](2026-12-19-quote-budget-gap.md) | 業主預算欄、報價與案件頁顯示和預算的差距與超出最多的工種 | #324 |
-| [construction-allowed-days](2026-12-19-construction-allowed-days.md) | 案件可施工日：不施工的星期、國定假日（含補假）、社區不施工日、可施工時間 | #323 |
+| [construction-allowed-days](2026-12-19-construction-allowed-days.md) | 案件可施工日：不施工的星期、國定假日（含補假）、社區不施工日、可施工時間；排程進場日預設下一個可施工日 | #323、#400 |
 | [handover-checklist](2026-12-19-handover-checklist.md) | 交屋點交清單與業主逐項勾選、簽收 | #325 |
 | [crew-insurance-roster](2026-12-19-crew-insurance-roster.md) | 師傅意外險到期日、排程過期提醒與施工人員名冊 | #326 |
 | [stop-work-notice](2026-12-19-stop-work-notice.md) | 停工公告：一次套到進行中案件，算進可施工日，業主／師傅連結顯示並逐案產生 LINE 文字 | #331 |
@@ -180,11 +180,13 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [home-task-snooze](2026-12-19-home-task-snooze.md) | 首頁「今天要做的事」每列可「稍後」延到明天／下週一（可能延誤、該付款只能到明天），內容指紋變了照常出現；「已延後 N 項」可取消；伺服器端儲存、同步手機與電腦 | #371 |
 | [client-closing-pack](2026-12-19-client-closing-pack.md) | 業主結案資料頁：驗收後進度連結的可列印頁，集合保固、保養、點交、圖面與付款 | #369 |
 | [year-end-close-check](2026-12-19-year-end-close-check.md) | 收支頁 11–2 月「年底結帳檢查」：未開發票收款、已請款未收、支出缺收據照片或進項發票號碼、不在師傅通訊錄的付款對象、營業稅各期速覽，各項連到補資料的頁面，空區塊打 ✓ | #373 |
-| [todo-templates](2026-12-19-todo-templates.md) | 待辦範本（開工前準備、交屋前）一鍵交辦給業主，略過同名未完成待辦，範本在工作室設定編輯 | #378 |
-| [client-refund-record](2026-12-19-client-refund-record.md) | 業主溢收退款紀錄：結算單逐筆顯示已退款、收支與報表當負的收入、現金流與年底檢查列溢收未退；減項單寫出已多付、溢收結算單不寫尾款、退款末五碼 | #379、#387 |
+| [todo-templates](2026-12-19-todo-templates.md) | 待辦範本（開工前準備、交屋前）一鍵交辦給業主，略過同名未完成待辦，範本在工作室設定編輯；項目可設開工前／完工前 N 天並帶出到期日 | #378、#390 |
+| [client-refund-record](2026-12-19-client-refund-record.md) | 業主溢收退款紀錄：結算單逐筆顯示已退款、收支與報表當負的收入、現金流與年底檢查列溢收未退；減項單寫出已多付、溢收結算單不寫尾款、退款末五碼；業主進度連結已付扣掉退款並列出已退還 | #379、#387、#393 |
 | [crew-done-confirmation](2026-12-19-crew-done-confirmation.md) | 師傅完工後設計師「確認完工」（可取消）或「請師傅補做」（說明與照片），師傅連結看得到並回報補做完成，之後仍可展開當時要求；確認時提醒未改善缺失；首頁「師傅完工待確認」 | #380、#388 |
 | [material-order-tracking](2026-12-19-material-order-tracking.md) | 材料下訂與到貨追蹤：晚於師傅進場或逾期未到時首頁提醒、LINE 問廠商 | #377 |
 | [crew-material-status](2026-12-20-crew-material-status.md) | 師傅進場連結顯示同工種材料到貨狀態，晚於進場日紅字提醒，不含廠商 | #382 |
-| [trade-name-matching](2026-12-20-trade-name-matching.md) | 工種名稱寫法不同（水電／水電工程、木工／木作、泥水／泥作等）視為同一工種：材料進場、請款時機、師傅施工項目與缺失、工錢帶入、現金流與工種預算 | #384 |
+| [trade-name-matching](2026-12-20-trade-name-matching.md) | 工種名稱寫法不同（水電／水電工程、木工／木作、泥水／泥作等）視為同一工種：材料進場、請款時機、師傅施工項目與缺失、工錢帶入、現金流與工種預算、確認完工的未改善缺失、點工工資未付 | #384、#392、#396 |
 | [material-orders-overview](2026-12-20-material-orders-overview.md) | 跨案件「材料未到貨」總表：逾期、晚於進場在前，一鍵已到貨可復原，依廠商篩選並一次 LINE 問同一家廠商 | #389 |
 | [overpayment-alerts](2026-12-20-overpayment-alerts.md) | 溢收待退提示：首頁、案件卡、案件頁與收支頁顯示還沒退的溢收（含封存案件），案件頁「已收」扣掉已退款 | #386 |
+| [material-arrival-expense](2026-12-20-material-arrival-expense.md) | 材料到貨一鍵記成支出：帶入廠商、品項、工種與到貨日，下訂顯示已記金額 | #394 |
+| [first-day-home](2026-12-20-first-day-home.md) | 新帳號第一天：空首頁「新增第一個案件」主按鈕與三步驟，有報價後消失；第一次備份提醒要有確認的報價或收款才出現 | #398 |
