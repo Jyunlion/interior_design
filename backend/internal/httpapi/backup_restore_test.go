@@ -227,6 +227,7 @@ func seedEveryBackupTable(tc *testClient) {
 	var tileOrder store.MaterialOrder
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/material-orders", caseID), store.MaterialOrderInput{Item: "霧面灰地磚", Vendor: "大同建材", Note: "40 箱", Trade: "泥作", OrderedOn: "2026-12-01", ExpectedOn: "2026-12-10"}, http.StatusCreated, &tileOrder)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/material-orders/%d/arrived", tileOrder.ID), nil, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/material-orders/%d/expense", tileOrder.ID), store.ExpenseInput{SpentOn: "2026-12-10", Payee: "大同建材", Trade: "泥作", Amount: 18500, Note: "霧面灰地磚（40 箱）"}, http.StatusCreated, nil)
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/client-items/%d/status", progress.Token, lights.ID), store.ClientItemStatusInput{Status: store.ClientItemBought}, http.StatusOK, nil)
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", progress.Token, appointment.ID),
 		store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-21", StartsAt: "10:00", Message: "週日比較方便"}, http.StatusOK, nil)
@@ -332,6 +333,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["material_orders"], "vendor", "大同建材") || !anyRowMatches(t, tables["material_orders"], "arrived_on", func(v any) bool { return v != "" }) {
 		t.Fatal("seed data must include an arrived material order")
+	}
+	if !anyRowHas(t, tables["material_orders"], "expense_id") {
+		t.Fatal("seed data must include a material order recorded as an expense")
 	}
 	if !anyRowHas(t, tables["handover_items"], "photo_id") || !anyRowHas(t, tables["handover_items"], "received_at") || !anyRowHas(t, tables["cases"], "handover_signed_at") {
 		t.Fatal("seed data must include a signed handover list with a photo")

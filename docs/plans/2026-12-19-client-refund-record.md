@@ -64,5 +64,12 @@
 - **退款表單**：金額超過可退金額時欄位下方顯示「不能超過 NT$ N」並標紅（`aria-invalid`）；方式為轉帳時才出現「帳號末五碼（選填）」欄，只收數字、最多 5 碼，不足 5 碼顯示「要剛好 5 位數字」並停用送出。
 - 測試：`change_order_overpaid_test.go`、`client_refunds_test.go`（末五碼驗證、業主可見、刪除留存）、備份還原、`changeOrderBilling.test.ts`、`clientMessages.test.ts`、`settlement.test.ts`、`SettlementStatement.test.tsx`、`ClientRefunds.test.tsx`。
 
+## 追加：業主進度連結已付扣掉退款（#393，2026-12-20）
+業主看進度連結「款項／工程款」的「已付」仍是退款前的總額，和結算單的已收、已退款對不起來。
+- **後端**：分享頁款項總覽（`shareMoney`，進度連結，以及報價、請款連結的分期表）加 `refunds`（每筆只帶 `refundedOn`、`amount`、`method`、`accountLast5`，不含備註與 id）與 `refundedTotal`。工程款 `paid`、`paidTotal` 扣掉已退合計；尚未付以 `DueAfterRefunds(結算餘額, 已退)` 計算，所以退款超過溢收（退款後又刪掉減價變更單）時業主會看到要補付的金額，保留款也以退款後餘額計算。請款連結的「付完這期後還剩」跟著一致。
+- **查詢數**：`PaymentTotals` 是 `shareMoney` 唯一呼叫者，改成在讀已確認報價的同一個查詢裡用 `json_agg` 帶出該案退款（沒有已確認報價就不會有退款，建立退款時已檢查），回傳 `(結算, 是否已確認, 退款, error)`；不多一次查詢，進度連結維持 40 次預算。
+- **前端**：`PaymentOverview` 工程款合計下方逐筆列「已退還 NT$ Y（M/D 轉帳退還至末五碼 12345）」（`lib/refundLines.ts` 的 `refundedLine`，方式文字沿用 `refundHowText`，與結算單一致），最後一行「已付已扣掉退還給您的金額。」；沒有退款時不顯示。
+- 測試：`share_money_refunds_test.go`（已付扣退款、退款列表不含備註、退款超過溢收時尚未付）、`share_payments_query_count_test.go`（40 次預算不變）、`PaymentOverview.test.tsx`、`refundLines.test.ts`。
+
 ## 風險
 - 退款後又刪掉減價變更單時，業主反而欠款：結算單以「退款後應付」顯示正數，不另擋。

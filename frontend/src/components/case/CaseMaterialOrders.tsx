@@ -5,6 +5,7 @@ import type { Case, CaseMaterialOrders as CaseMaterialOrdersData, MaterialOrder,
 import { todayInTaipei } from '../../lib/format.ts'
 import {
   materialOrderArrived,
+  materialOrderCanExpense,
   materialOrderDatesLine,
   materialOrdersAnchor,
   materialOrdersWarningSummary,
@@ -16,6 +17,7 @@ import {
 import { scrollBehavior } from '../../lib/reveal.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
+import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
 
 type Trades = CaseMaterialOrdersData['trades']
 type Editing = { id: number | null; input: MaterialOrderInput }
@@ -162,9 +164,20 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   )
 }
 
-type RowProps = { caseData: Case; order: MaterialOrder; today: string; busy: boolean; onArrived: () => void; onReopen: () => void; onEdit: () => void }
+type RowProps = {
+  caseData: Case
+  order: MaterialOrder
+  today: string
+  busy: boolean
+  expensing: boolean
+  onArrived: () => void
+  onReopen: () => void
+  onEdit: () => void
+  onExpense: (open: boolean) => void
+  onExpenseRecorded: () => void
+}
 
-function OrderRow({ caseData, order, today, busy, onArrived, onReopen, onEdit }: RowProps) {
+function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen, onEdit, onExpense, onExpenseRecorded }: RowProps) {
   const arrived = materialOrderArrived(order)
   const warnings = arrived ? [] : materialOrderWarningLines(order, today)
   return (
@@ -180,25 +193,35 @@ function OrderRow({ caseData, order, today, busy, onArrived, onReopen, onEdit }:
           {line}
         </span>
       ))}
-      <div className="button-row material-order__actions">
-        {arrived ? (
-          <button type="button" className="button button--secondary button--small" aria-label={`改回未到：${order.item}`} disabled={busy} onClick={onReopen}>
-            改回未到
-          </button>
-        ) : (
-          <>
-            <button type="button" className="button button--primary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
-              已到貨
+      <MaterialOrderExpenseBadge order={order} />
+      {expensing ? (
+        <MaterialOrderExpenseForm order={order} onRecorded={onExpenseRecorded} onCancel={() => onExpense(false)} />
+      ) : (
+        <div className="button-row material-order__actions">
+          {materialOrderCanExpense(order) && (
+            <button type="button" className="button button--primary button--small" aria-label={`記成支出：${order.item}`} onClick={() => onExpense(true)}>
+              記成支出
             </button>
-            <a className="button button--line button--small" href={lineShareUrl(vendorDeliveryMessage(caseData, order))} target="_blank" rel="noreferrer">
-              LINE 問廠商
-            </a>
-          </>
-        )}
-        <button type="button" className="button button--quiet button--small" aria-label={`編輯：${order.item}`} onClick={onEdit}>
-          編輯
-        </button>
-      </div>
+          )}
+          {arrived ? (
+            <button type="button" className="button button--secondary button--small" aria-label={`改回未到：${order.item}`} disabled={busy} onClick={onReopen}>
+              改回未到
+            </button>
+          ) : (
+            <>
+              <button type="button" className="button button--primary button--small" aria-label={`已到貨：${order.item}`} disabled={busy} onClick={onArrived}>
+                已到貨
+              </button>
+              <a className="button button--line button--small" href={lineShareUrl(vendorDeliveryMessage(caseData, order))} target="_blank" rel="noreferrer">
+                LINE 問廠商
+              </a>
+            </>
+          )}
+          <button type="button" className="button button--quiet button--small" aria-label={`編輯：${order.item}`} onClick={onEdit}>
+            編輯
+          </button>
+        </div>
+      )}
     </li>
   )
 }
@@ -208,6 +231,7 @@ function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged
   const [editing, setEditing] = useState<Editing | null>(null)
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [expensingId, setExpensingId] = useState<number | null>(null)
   const today = todayInTaipei()
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${materialOrdersAnchor}`
@@ -303,6 +327,13 @@ function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged
                 order={order}
                 today={today}
                 busy={busyId === order.id}
+                expensing={expensingId === order.id}
+                onExpense={(open) => setExpensingId(open ? order.id : null)}
+                onExpenseRecorded={() => {
+                  setExpensingId(null)
+                  load()
+                  onChanged()
+                }}
                 onArrived={() => void toggleArrival(order, () => api.markMaterialOrderArrived(order.id))}
                 onReopen={() => void toggleArrival(order, () => api.reopenMaterialOrder(order.id))}
                 onEdit={() => setEditing({ id: order.id, input: toInput(order) })}

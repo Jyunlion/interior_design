@@ -584,6 +584,7 @@ export const api = {
   markMaterialOrderArrived: (id: number) => request<MaterialOrder>('POST', `/material-orders/${id}/arrived`),
   reopenMaterialOrder: (id: number) => request<MaterialOrder>('POST', `/material-orders/${id}/reopen`),
   deleteMaterialOrder: (id: number) => request<void>('DELETE', `/material-orders/${id}`),
+  createMaterialOrderExpense: (id: number, input: ExpenseInput) => request<MaterialOrder>('POST', `/material-orders/${id}/expense`, expenseInput(input)),
   markClientItem: (token: string, id: number, status: ClientItemStatus) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/client-items/${id}/status`, clientItemStatusInput({ status })),
   listBeforeAfter: (caseId: number) => request<CaseBeforeAfter>('GET', `/cases/${caseId}/before-after`),

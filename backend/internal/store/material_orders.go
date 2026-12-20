@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -28,18 +29,20 @@ type MaterialOrderInput struct {
 }
 
 type MaterialOrder struct {
-	ID           int64                         `json:"id"`
-	CaseID       int64                         `json:"caseId"`
-	Item         string                        `json:"item"`
-	Vendor       string                        `json:"vendor"`
-	Note         string                        `json:"note"`
-	Trade        string                        `json:"trade"`
-	OrderedOn    string                        `json:"orderedOn"`
-	ExpectedOn   string                        `json:"expectedOn"`
-	ArrivedOn    string                        `json:"arrivedOn"`
-	CrewStartsOn string                        `json:"crewStartsOn"`
-	Warnings     []domain.MaterialOrderWarning `json:"warnings"`
-	CreatedAt    time.Time                     `json:"createdAt"`
+	ID            int64                         `json:"id"`
+	CaseID        int64                         `json:"caseId"`
+	Item          string                        `json:"item"`
+	Vendor        string                        `json:"vendor"`
+	Note          string                        `json:"note"`
+	Trade         string                        `json:"trade"`
+	OrderedOn     string                        `json:"orderedOn"`
+	ExpectedOn    string                        `json:"expectedOn"`
+	ArrivedOn     string                        `json:"arrivedOn"`
+	CrewStartsOn  string                        `json:"crewStartsOn"`
+	Warnings      []domain.MaterialOrderWarning `json:"warnings"`
+	ExpenseID     *int64                        `json:"expenseId"`
+	ExpenseAmount int64                         `json:"expenseAmount"`
+	CreatedAt     time.Time                     `json:"createdAt"`
 }
 
 func (o MaterialOrder) has(warning domain.MaterialOrderWarning) bool {
@@ -94,7 +97,8 @@ func (input MaterialOrderInput) normalized(today string) (MaterialOrderInput, er
 
 const materialOrderColumns = `mo.id, mo.case_id, mo.item, mo.vendor, mo.note, mo.trade, mo.ordered_on, mo.expected_on, mo.arrived_on,
 	COALESCE((SELECT CAST(json_agg(json_build_object('trade', ka.trade, 'startsOn', ka.starts_on)) AS TEXT) FROM crew_assignments ka
-		WHERE ka.case_id = mo.case_id AND mo.trade <> '' AND ka.done_at IS NULL), ''), mo.created_at`
+		WHERE ka.case_id = mo.case_id AND mo.trade <> '' AND ka.done_at IS NULL), ''), mo.created_at,
+	mo.expense_id, COALESCE((SELECT e.amount FROM case_expenses e WHERE e.id = mo.expense_id), 0)`
 
 type openCrewStart struct {
 	Trade    string `json:"trade"`
@@ -139,11 +143,13 @@ func (s *Store) queryMaterialOrders(ctx context.Context, where string, args ...a
 func scanMaterialOrder(row rowScanner, today string, extra ...any) (MaterialOrder, error) {
 	var order MaterialOrder
 	var createdAt, crewStarts string
+	var expenseID sql.NullInt64
 	dest := append([]any{&order.ID, &order.CaseID, &order.Item, &order.Vendor, &order.Note, &order.Trade, &order.OrderedOn,
-		&order.ExpectedOn, &order.ArrivedOn, &crewStarts, &createdAt}, extra...)
+		&order.ExpectedOn, &order.ArrivedOn, &crewStarts, &createdAt, &expenseID, &order.ExpenseAmount}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return order, err
 	}
+	order.ExpenseID = nullableID(expenseID)
 	var err error
 	if order.CrewStartsOn, err = firstCrewStartFor(order.Trade, crewStarts); err != nil {
 		return order, err
@@ -249,6 +255,41 @@ func (s *Store) setMaterialOrderArrival(ctx context.Context, id int64, arrivedOn
 			return fmt.Errorf("%w: %s", ErrWrongState, conflict)
 		}
 		return touchCase(ctx, tx, current.CaseID, now)
+	})
+	if err != nil {
+		return MaterialOrder{}, err
+	}
+	return s.getMaterialOrder(ctx, id)
+}
+
+func (s *Store) CreateMaterialOrderExpense(ctx context.Context, id int64, input ExpenseInput) (MaterialOrder, error) {
+	input, err := s.newExpenseInput(input)
+	if err != nil {
+		return MaterialOrder{}, err
+	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		var caseID int64
+		var arrivedOn string
+		var expenseID sql.NullInt64
+		if err := tx.QueryRowContext(ctx, `SELECT case_id, arrived_on, expense_id FROM material_orders WHERE id = ? FOR UPDATE`, id).
+			Scan(&caseID, &arrivedOn, &expenseID); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if arrivedOn == "" {
+			return fmt.Errorf("%w: only an arrived material order can become an expense", ErrWrongState)
+		}
+		if expenseID.Valid {
+			return fmt.Errorf("%w: material order is already an expense", ErrWrongState)
+		}
+		now := s.timestamp()
+		newExpenseID, err := insertExpense(ctx, tx, caseID, input, now)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE material_orders SET expense_id = ?, updated_at = ? WHERE id = ?`, newExpenseID, now, id); err != nil {
+			return fmt.Errorf("link material order expense: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return MaterialOrder{}, err

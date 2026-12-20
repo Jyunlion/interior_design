@@ -18,7 +18,7 @@ type shareInstallments struct {
 }
 
 func (a *api) caseShareMoney(ctx context.Context, c store.Case, payments, designFees, advances []store.PaymentMilestone) (shareMoney, error) {
-	totals, ready, err := a.store.PaymentTotals(ctx, c.ID)
+	totals, ready, refunds, err := a.store.PaymentTotals(ctx, c.ID)
 	if err != nil {
 		return shareMoney{}, err
 	}
@@ -26,7 +26,7 @@ func (a *api) caseShareMoney(ctx context.Context, c store.Case, payments, design
 	if err != nil {
 		return shareMoney{}, err
 	}
-	return buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: triggered, DesignFees: designFees, Advances: advances,
+	return buildShareMoney(shareMoneySources{Totals: totals, Ready: ready, Payments: triggered, DesignFees: designFees, Advances: advances, Refunds: refunds,
 		StartOn: c.StartOn, FinishOn: c.FinishOn, Today: a.store.Now()}), nil
 }
 

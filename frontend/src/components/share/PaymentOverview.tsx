@@ -2,6 +2,7 @@ import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/ty
 import { todayInTaipei } from '../../lib/format.ts'
 import { agreedBreakdowns, agreedLine, fullDate, fullyReported, lineState, monthDay, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
 import { changeOrderNotes, dismissedReportBrief, transferPendingText } from '../../lib/payments.ts'
+import { refundedLine } from '../../lib/refundLines.ts'
 import Money from '../Money.tsx'
 
 function reportedPending(lines: ShareMoneyLine[]): number {
@@ -169,6 +170,16 @@ function Construction({ money, today }: { money: ShareMoney; today: string }) {
         <Totals section={section} totalLabel="合約總額（含追加減）" />
       ) : (
         <p className="hint">報價確認後顯示合約總額與尚未付的金額。</p>
+      )}
+      {money.contractReady && (money.refunds ?? []).length > 0 && (
+        <>
+          {(money.refunds ?? []).map((refund, index) => (
+            <p key={`${refund.refundedOn}-${index}`} className="hint">
+              {refundedLine(refund)}
+            </p>
+          ))}
+          <p className="hint">已付已扣掉退還給您的金額。</p>
+        </>
       )}
       {money.contractReady && reportedPending(section.lines) > 0 && <p className="hint">{`尚未付含${transferPendingText(reportedPending(section.lines))}`}</p>}
       {money.retentionHeld > 0 && (

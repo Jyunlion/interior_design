@@ -4846,3 +4846,7 @@ html.share-large .share-page {
 .due-offsets__days .input {
   width: 72px;
 }
+
+.material-order__expense {
+  align-self: flex-start;
+}

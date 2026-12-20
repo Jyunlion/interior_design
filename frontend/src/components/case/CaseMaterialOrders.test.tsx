@@ -16,6 +16,8 @@ const tile: MaterialOrder = {
   arrivedOn: '',
   crewStartsOn: '2026-12-15',
   warnings: ['late_for_crew', 'overdue'],
+  expenseId: null,
+  expenseAmount: 0,
   createdAt: '2026-12-15T02:00:00Z',
 }
 
@@ -110,6 +112,29 @@ describe('CaseMaterialOrders', () => {
     expect(within(arrivedRow).queryByRole('link', { name: 'LINE 問廠商' })).toBeNull()
     fireEvent.click(within(arrivedRow).getByRole('button', { name: '改回未到：龍頭' }))
     await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith('/material-orders/2/reopen'))).toBe(true))
+  })
+
+  it('records an arrived order as a prefilled expense and shows the linked amount', async () => {
+    const arrivedTile: MaterialOrder = { ...tile, id: 3, arrivedOn: '2026-12-18', warnings: [] }
+    const recorded: MaterialOrder = { ...faucet, id: 4, item: '龍頭', expenseId: 9, expenseAmount: 3200 }
+    const calls = stubApi([arrivedTile, recorded])
+    const onChanged = renderOrders()
+    const recordedRow = (await screen.findByText('龍頭')).closest('li') as HTMLElement
+    expect(within(recordedRow).getByText('已記支出 NT$ 3,200')).toBeInTheDocument()
+    expect(within(recordedRow).queryByRole('button', { name: /記成支出/ })).toBeNull()
+    const row = screen.getByText('霧面灰地磚').closest('li') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: '記成支出：霧面灰地磚' }))
+    expect(within(row).getByLabelText('付給誰')).toHaveValue('大同建材')
+    expect(within(row).getByLabelText('工種（選填）')).toHaveValue('泥作')
+    expect(within(row).getByLabelText('備註（選填）')).toHaveValue('霧面灰地磚（40 箱）')
+    expect(within(row).getByLabelText('日期')).toHaveValue('2026-12-18')
+    const submit = within(row).getByRole('button', { name: '記成支出' })
+    expect(submit).toBeDisabled()
+    fireEvent.change(within(row).getByLabelText('金額（NT$）'), { target: { value: '18500' } })
+    fireEvent.click(submit)
+    await vi.waitFor(() => expect(onChanged).toHaveBeenCalled())
+    const posted = calls.find((c) => c.method === 'POST' && c.url.endsWith('/material-orders/3/expense'))
+    expect(JSON.parse(posted?.body ?? '{}')).toMatchObject({ spentOn: '2026-12-18', payee: '大同建材', trade: '泥作', amount: 18500, note: '霧面灰地磚（40 箱）', paid: true, paidOn: '2026-12-18' })
   })
 
   it('adds an order prefilled from a confirmed selection and a trade quick pick', async () => {

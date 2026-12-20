@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { MaterialOrder } from '../api/types.ts'
 import {
   materialOrderAlertCount,
+  materialOrderCanExpense,
+  materialOrderExpenseDraft,
   materialOrderDatesLine,
   materialOrdersWarningSummary,
   materialOrderUrgency,
@@ -24,6 +26,8 @@ const order: MaterialOrder = {
   arrivedOn: '',
   crewStartsOn: '2026-12-23',
   warnings: ['late_for_crew'],
+  expenseId: null,
+  expenseAmount: 0,
   createdAt: '2026-12-15T02:00:00Z',
 }
 
@@ -81,6 +85,29 @@ describe('materialOrders', () => {
       { vendor: '大同建材', count: 2 },
       { vendor: '林木行', count: 1 },
     ])
+  })
+
+  it('offers an expense only for arrived orders without one', () => {
+    expect(materialOrderCanExpense(order)).toBe(false)
+    expect(materialOrderCanExpense({ ...order, arrivedOn: '2026-12-18' })).toBe(true)
+    expect(materialOrderCanExpense({ ...order, arrivedOn: '2026-12-18', expenseId: 3 })).toBe(false)
+  })
+
+  it('drafts the expense from the vendor, item, note, trade and arrival day', () => {
+    expect(materialOrderExpenseDraft({ ...order, arrivedOn: '2026-12-18' })).toEqual({
+      spentOn: '2026-12-18',
+      payee: '大同建材',
+      trade: '泥作',
+      amount: 0,
+      note: '霧面灰地磚（40 箱）',
+      paid: true,
+      paidOn: '2026-12-18',
+      photoIds: [],
+      reimbursable: false,
+      expectedPayOn: '',
+      invoiceNo: '',
+    })
+    expect(materialOrderExpenseDraft({ ...order, note: '', arrivedOn: '2026-12-18' }).note).toBe('霧面灰地磚')
   })
 
   it('asks one vendor about every open order across cases', () => {

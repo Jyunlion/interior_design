@@ -305,4 +305,27 @@ describe('PaymentOverview', () => {
     expect(within(construction).getAllByRole('link')).toHaveLength(1)
     expect(within(construction).queryByText('查看請款單與匯款資訊')).not.toBeInTheDocument()
   })
+
+  it('shows paid net of refunds and lists each refund with its date and account', () => {
+    const refunded: ShareMoney = {
+      ...money,
+      construction: { ...money.construction, paid: 191000 },
+      refunds: [
+        { refundedOn: '2026-12-02', amount: 6000, method: 'transfer', accountLast5: '12345' },
+        { refundedOn: '2026-12-05', amount: 1000, method: 'cash', accountLast5: '' },
+      ],
+      refundedTotal: 7000,
+    }
+    render(<PaymentOverview money={refunded} today="2026-12-10" />)
+    const construction = screen.getByRole('region', { name: '工程款' })
+    expect(definition(construction, '已付')).toBe(formatMoney(191000))
+    expect(within(construction).getByText(`已退還 ${formatMoney(6000)}（12/2 轉帳退還至末五碼 12345）`)).toBeInTheDocument()
+    expect(within(construction).getByText(`已退還 ${formatMoney(1000)}（12/5 現金退還）`)).toBeInTheDocument()
+    expect(within(construction).getByText('已付已扣掉退還給您的金額。')).toBeInTheDocument()
+  })
+
+  it('says nothing about refunds when there are none', () => {
+    render(<PaymentOverview money={{ ...money, refunds: [], refundedTotal: 0 }} today="2026-12-10" />)
+    expect(screen.queryByText(/已退還/)).not.toBeInTheDocument()
+  })
 })
