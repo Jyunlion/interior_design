@@ -1043,3 +1043,7 @@ ALTER TABLE client_refunds ADD COLUMN IF NOT EXISTS account_last5 TEXT NOT NULL 
 ALTER TABLE deleted_client_refunds ADD COLUMN IF NOT EXISTS account_last5 TEXT NOT NULL DEFAULT '';
 ALTER TABLE material_orders ADD COLUMN IF NOT EXISTS expense_id BIGINT REFERENCES case_expenses(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS material_orders_expense ON material_orders (expense_id);
+ALTER TABLE client_refunds ADD COLUMN IF NOT EXISTS credit_note_no TEXT NOT NULL DEFAULT '';
+ALTER TABLE client_refunds ADD COLUMN IF NOT EXISTS original_invoice_no TEXT NOT NULL DEFAULT '';
+ALTER TABLE deleted_client_refunds ADD COLUMN IF NOT EXISTS credit_note_no TEXT NOT NULL DEFAULT '';
+ALTER TABLE deleted_client_refunds ADD COLUMN IF NOT EXISTS original_invoice_no TEXT NOT NULL DEFAULT '';

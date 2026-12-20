@@ -64,7 +64,9 @@ func (tc *testClient) downloadCSV(path, wantDisposition string) [][]string {
 	if !strings.HasPrefix(string(raw), "\xef\xbb\xbf") {
 		tc.t.Fatal("missing UTF-8 BOM for Excel")
 	}
-	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(raw), "\xef\xbb\xbf"))).ReadAll()
+	reader := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(raw), "\xef\xbb\xbf")))
+	reader.FieldsPerRecord = -1
+	rows, err := reader.ReadAll()
 	if err != nil {
 		tc.t.Fatal(err)
 	}

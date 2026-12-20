@@ -107,7 +107,7 @@ describe('TaxPeriodPage', () => {
   it('subtracts refunds from output sales and reminds to issue allowance slips', async () => {
     stub(() => ({
       ...report,
-      refunds: [{ refundId: 7, caseId: 1, caseName: '王宅', refundedOn: '2026-10-20', amount: 7000, net: 6667, tax: 333 }],
+      refunds: [{ refundId: 7, caseId: 1, caseName: '王宅', refundedOn: '2026-10-20', amount: 7000, net: 6667, tax: 333, creditNoteNo: '', originalInvoiceNo: '' }],
       refundTotals: { count: 1, amount: 7000, net: 6667, tax: 333 },
       outputTotals: { count: 2, amount: 198000, net: 188571, tax: 9429 },
       estimatedTax: 3429,
@@ -129,6 +129,20 @@ describe('TaxPeriodPage', () => {
     const estimate = within(screen.getByLabelText('估計應納稅額'))
     expect(estimate.getByText('NT$ 9,429')).toBeInTheDocument()
     expect(estimate.getByText('NT$ 3,429')).toBeInTheDocument()
+  })
+
+  it('shows the credit note and original invoice instead of the reminder', async () => {
+    stub(() => ({
+      ...report,
+      refunds: [{ refundId: 7, caseId: 1, caseName: '王宅', refundedOn: '2026-10-20', amount: 7000, net: 6667, tax: 333, creditNoteNo: 'ZG-0001', originalInvoiceNo: 'AB-12345678' }],
+      refundTotals: { count: 1, amount: 7000, net: 6667, tax: 333 },
+    }))
+    renderPage('/money/tax?period=2026-09')
+
+    const refunds = within(await screen.findByRole('region', { name: '銷貨退回及折讓' }))
+    expect(refunds.getByText('折讓證明單號 ZG-0001')).toBeInTheDocument()
+    expect(refunds.getByText('原發票 AB-12345678')).toBeInTheDocument()
+    expect(refunds.queryByText('記得開立折讓證明單')).not.toBeInTheDocument()
   })
 
   it('switches period through the address', async () => {

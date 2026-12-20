@@ -138,3 +138,5 @@ import type { MaterialOrderInput } from './types.ts'
 export const materialOrderInput = only<MaterialOrderInput>({ item: true, vendor: true, note: true, trade: true, orderedOn: true, expectedOn: true })
 import type { TodoTemplateItemInput } from './types.ts'
 export const todoTemplateItemInput = only<TodoTemplateItemInput>({ title: true, anchor: true, daysBefore: true })
+import type { ClientRefundInvoiceInput } from './types.ts'
+export const clientRefundInvoiceInput = only<ClientRefundInvoiceInput>({ creditNoteNo: true, originalInvoiceNo: true })

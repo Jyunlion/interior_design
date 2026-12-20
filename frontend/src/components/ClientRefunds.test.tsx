@@ -118,4 +118,24 @@ describe('ClientRefunds', () => {
     expect(url).toBe('/api/refunds/9/delete')
     expect(JSON.parse(String(init.body))).toEqual({ reason: '金額打錯' })
   })
+
+  it('records the credit note and original invoice with a quick pick', async () => {
+    const saved = { ...recorded, creditNoteNo: 'ZG-0001', originalInvoiceNo: 'AB-12345678' }
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(saved)))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Harness initial={overview({ refunds: [recorded], invoiceNumbers: ['AB-12345678', 'CD-87654321'] })} next={overview({ refunds: [saved], invoiceNumbers: ['AB-12345678'] })} />, { wrapper })
+    fireEvent.click(screen.getByRole('button', { name: '記折讓單號' }))
+    fireEvent.change(screen.getByLabelText('折讓證明單號'), { target: { value: ' ZG-0001 ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'AB-12345678' }))
+    expect(screen.getByLabelText('原發票號碼')).toHaveValue('AB-12345678')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByText('折讓證明單號 ZG-0001')).toBeInTheDocument()
+    expect(screen.getByText('原發票 AB-12345678')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '改折讓單號' })).toBeInTheDocument()
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/refunds/9')
+    expect(init.method).toBe('PATCH')
+    expect(JSON.parse(String(init.body))).toEqual({ creditNoteNo: 'ZG-0001', originalInvoiceNo: 'AB-12345678' })
+  })
 })

@@ -83,8 +83,8 @@ func TestTaxPeriodReportListsInvoicedPaymentsWithNetAndTax(t *testing.T) {
 		{"合計", "", "", "3 筆", "226000", "215238", "10762"},
 		{"", "", "", "", "", "", ""},
 		{"銷貨退回及折讓", "", "", "", "", "", ""},
-		{"退款日", "案件", "項目", "提醒", "含稅金額", "未稅金額", "稅額"},
-		{"合計", "", "", "0 筆", "0", "0", "0"},
+		{"退款日", "案件", "項目", "折讓證明單號", "原發票號碼", "提醒", "含稅金額", "未稅金額", "稅額"},
+		{"合計", "", "", "", "0 筆", "", "0", "0", "0"},
 		{"銷項淨額", "", "", "已開發票 − 銷貨退回及折讓", "226000", "215238", "10762"},
 		{"", "", "", "", "", "", ""},
 		{"進項發票", "", "", "", "", "", ""},
@@ -146,9 +146,9 @@ func TestTaxPeriodReportSubtractsRefundsOnInvoicedCases(t *testing.T) {
 	rows := tc.downloadCSV("/api/reports/tax-period.csv?period=2026-11", `filename="tax-period-2026-11.csv"`)
 	wantRows := [][]string{
 		{"銷貨退回及折讓", "", "", "", "", "", ""},
-		{"退款日", "案件", "項目", "提醒", "含稅金額", "未稅金額", "稅額"},
-		{"2026-11-20", "'=陳宅", store.ClientRefundItem, "記得開立折讓證明單", "7000", "6667", "333"},
-		{"合計", "", "", "1 筆", "7000", "6667", "333"},
+		{"退款日", "案件", "項目", "折讓證明單號", "原發票號碼", "提醒", "含稅金額", "未稅金額", "稅額"},
+		{"2026-11-20", "'=陳宅", store.ClientRefundItem, "", "", "記得開立折讓證明單", "7000", "6667", "333"},
+		{"合計", "", "", "", "1 筆", "", "7000", "6667", "333"},
 		{"銷項淨額", "", "", "已開發票 − 銷貨退回及折讓", "93000", "88571", "4429"},
 	}
 	if got := rows[4:9]; fmt.Sprint(got) != fmt.Sprint(wantRows) {
@@ -166,5 +166,34 @@ func TestTaxPeriodReportSubtractsRefundsOnInvoicedCases(t *testing.T) {
 	}
 	if check.Refunds.Count != 3 {
 		t.Fatalf("year-end refunds = %+v, want every refund listed", check.Refunds)
+	}
+}
+
+func TestTaxPeriodReportShowsCreditNoteAndOriginalInvoice(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	chen := tc.overpaidInvoicedCase("陳宅", "2026-11-02", "AB-12345678")
+	refund := tc.recordRefund(chen, store.ClientRefundInput{RefundedOn: "2026-11-20", Amount: 7000, Method: store.PaymentMethodTransfer}, http.StatusCreated)
+	path := fmt.Sprintf("/api/refunds/%d", refund.ID)
+	tc.do(http.MethodPatch, path, store.ClientRefundInvoiceInput{CreditNoteNo: " ZG-0001 ", OriginalInvoiceNo: "ab12345678"}, http.StatusOK, &refund)
+	if refund.CreditNoteNo != "ZG-0001" || refund.OriginalInvoiceNo != "AB-12345678" {
+		t.Fatalf("updated refund = %+v", refund)
+	}
+
+	var report store.TaxPeriodReport
+	tc.do(http.MethodGet, "/api/reports/tax-period?period=2026-11", nil, http.StatusOK, &report)
+	if len(report.Refunds) != 1 || report.Refunds[0].CreditNoteNo != "ZG-0001" || report.Refunds[0].OriginalInvoiceNo != "AB-12345678" {
+		t.Fatalf("report refunds = %+v", report.Refunds)
+	}
+	rows := tc.downloadCSV("/api/reports/tax-period.csv?period=2026-11", `filename="tax-period-2026-11.csv"`)
+	wantRow := []string{"2026-11-20", "陳宅", store.ClientRefundItem, "ZG-0001", "AB-12345678", "", "7000", "6667", "333"}
+	if got := rows[6]; fmt.Sprint(got) != fmt.Sprint(wantRow) {
+		t.Fatalf("refund csv row = %v, want %v", got, wantRow)
+	}
+
+	tc.do(http.MethodPatch, path, store.ClientRefundInvoiceInput{}, http.StatusOK, &refund)
+	if refund.CreditNoteNo != "" || refund.OriginalInvoiceNo != "" {
+		t.Fatalf("cleared refund = %+v", refund)
 	}
 }

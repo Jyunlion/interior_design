@@ -11,7 +11,7 @@ import (
 var (
 	taxPeriodHeader       = []string{"收款日", "案件", "款項", "發票號碼", "含稅金額", "未稅金額", "稅額"}
 	taxPeriodInputHeader  = []string{"支出日", "案件", "付款對象", "發票號碼", "含稅金額", "未稅金額", "稅額"}
-	taxPeriodRefundHeader = []string{"退款日", "案件", "項目", "提醒", "含稅金額", "未稅金額", "稅額"}
+	taxPeriodRefundHeader = []string{"退款日", "案件", "項目", "折讓證明單號", "原發票號碼", "提醒", "含稅金額", "未稅金額", "稅額"}
 	taxPeriodBlankRow     = make([]string, len(taxPeriodHeader))
 )
 
@@ -64,13 +64,16 @@ func (a *api) exportTaxPeriod(w http.ResponseWriter, r *http.Request) {
 			refund.RefundedOn,
 			spreadsheetSafe(refund.CaseName),
 			store.ClientRefundItem,
-			store.TaxPeriodRefundHint,
+			spreadsheetSafe(refund.CreditNoteNo),
+			spreadsheetSafe(refund.OriginalInvoiceNo),
+			refundHint(refund),
 			money(refund.Amount),
 			money(refund.Net),
 			money(refund.Tax),
 		})
 	}
-	_ = writer.Write(totalsRow(report.RefundTotals))
+	refundTotals := report.RefundTotals
+	_ = writer.Write([]string{"合計", "", "", "", strconv.Itoa(refundTotals.Count) + " 筆", "", money(refundTotals.Amount), money(refundTotals.Net), money(refundTotals.Tax)})
 	output := report.OutputTotals
 	_ = writer.Write([]string{"銷項淨額", "", "", "已開發票 − 銷貨退回及折讓", money(output.Amount), money(output.Net), money(output.Tax)})
 	_ = writer.Write(taxPeriodBlankRow)
@@ -109,4 +112,11 @@ func abs(amount int64) int64 {
 		return -amount
 	}
 	return amount
+}
+
+func refundHint(refund store.TaxPeriodRefund) string {
+	if refund.CreditNoteNo != "" {
+		return ""
+	}
+	return store.TaxPeriodRefundHint
 }

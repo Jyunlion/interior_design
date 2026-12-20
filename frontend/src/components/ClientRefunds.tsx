@@ -18,6 +18,7 @@ type Props = {
 const maxRefundNoteLength = 200
 const maxRefundReasonLength = 100
 const accountLast5Length = 5
+const maxInvoiceNoLength = 30
 
 function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: number; refundable: number; onRecorded: (refund: ClientRefund) => void; onCancel: () => void }) {
   const [amount, setAmount] = useState(String(refundable))
@@ -150,10 +151,62 @@ function RefundDeleteConfirm({ refund, onDeleted, onCancel }: { refund: ClientRe
   )
 }
 
+function RefundInvoiceForm({ refund, invoiceNumbers, onSaved, onCancel }: { refund: ClientRefund; invoiceNumbers: string[]; onSaved: () => void; onCancel: () => void }) {
+  const [creditNoteNo, setCreditNoteNo] = useState(refund.creditNoteNo ?? '')
+  const [originalInvoiceNo, setOriginalInvoiceNo] = useState(refund.originalInvoiceNo ?? '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    try {
+      await api.updateClientRefundInvoice(refund.id, { creditNoteNo: creditNoteNo.trim(), originalInvoiceNo: originalInvoiceNo.trim() })
+      onSaved()
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className="payment-delete stack" aria-label="折讓證明與原發票" onSubmit={handleSubmit}>
+      <label className="field">
+        <span>折讓證明單號</span>
+        <input className="input" maxLength={maxInvoiceNoLength} value={creditNoteNo} onChange={(e) => setCreditNoteNo(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>原發票號碼</span>
+        <input className="input" maxLength={maxInvoiceNoLength} value={originalInvoiceNo} onChange={(e) => setOriginalInvoiceNo(e.target.value)} placeholder="例：AB-12345678" />
+      </label>
+      {invoiceNumbers.length > 0 && (
+        <div className="chip-row" aria-label="本案發票號碼">
+          {invoiceNumbers.map((number) => (
+            <button key={number} type="button" className={`chip-link${number === originalInvoiceNo ? ' chip-link--active' : ''}`} onClick={() => setOriginalInvoiceNo(number)}>
+              {number}
+            </button>
+          ))}
+        </div>
+      )}
+      <span className="hint">只有你看得到，不會出現在業主的連結；營業稅期別報表會列出。</span>
+      <ErrorText message={error} />
+      <div className="button-row">
+        <button type="submit" className="button button--primary button--small" disabled={saving}>
+          儲存
+        </button>
+        <button type="button" className="button button--quiet button--small" onClick={onCancel}>
+          取消
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
   const [adding, setAdding] = useState(false)
   const [notifyId, setNotifyId] = useState<number | null>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${clientRefundsAnchor}`
   const refunds = overview.refunds ?? []
@@ -176,6 +229,11 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
     setAdding(false)
     await onChanged()
     setNotifyId(refund.id)
+  }
+
+  async function invoiceSaved() {
+    setEditingId(null)
+    await onChanged()
   }
 
   async function removed() {
@@ -215,6 +273,10 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
               <li key={refund.id}>
                 <RefundDeleteConfirm refund={refund} onDeleted={() => void removed()} onCancel={() => setDeletingId(null)} />
               </li>
+            ) : editingId === refund.id ? (
+              <li key={refund.id}>
+                <RefundInvoiceForm refund={refund} invoiceNumbers={overview.invoiceNumbers ?? []} onSaved={() => void invoiceSaved()} onCancel={() => setEditingId(null)} />
+              </li>
             ) : (
               <li key={refund.id} className="stack">
                 <span className="group__main">
@@ -222,8 +284,13 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
                     {formatDate(refund.refundedOn)} {refundHowText(refund)} <span className="money">{formatMoney(refund.amount)}</span>
                   </span>
                   {refund.note && <span className="muted">{refund.note}</span>}
+                  {refund.creditNoteNo && <span className="muted">折讓證明單號 {refund.creditNoteNo}</span>}
+                  {refund.originalInvoiceNo && <span className="muted">原發票 {refund.originalInvoiceNo}</span>}
                 </span>
                 <div className="button-row">
+                  <button type="button" className="button button--secondary button--small" onClick={() => setEditingId(refund.id)}>
+                    {refund.creditNoteNo || refund.originalInvoiceNo ? '改折讓單號' : '記折讓單號'}
+                  </button>
                   <button type="button" className="button button--secondary button--small" onClick={() => setNotifyId(refund.id)}>
                     LINE 通知業主
                   </button>

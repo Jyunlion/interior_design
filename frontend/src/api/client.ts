@@ -114,8 +114,8 @@ import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewCl
 import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
 import type { PunchDispatch, PunchFixInput } from './types.ts'
 import { createQuoteInput } from './inputs.ts'
-import { clientRefundDeleteInput, clientRefundInput } from './inputs.ts'
-import type { ClientRefund, ClientRefundInput } from './types.ts'
+import { clientRefundDeleteInput, clientRefundInput, clientRefundInvoiceInput } from './inputs.ts'
+import type { ClientRefund, ClientRefundInput, ClientRefundInvoiceInput } from './types.ts'
 import { invoiceInfoInput } from './inputs.ts'
 import type { InvoiceInfoInput } from './types.ts'
 import type { CreateQuoteInput } from './types.ts'
@@ -621,6 +621,7 @@ export const api = {
   issueSettlement: (caseId: number) => request<SettlementRecord>('POST', `/cases/${caseId}/settlement`),
   recordSettlementReminder: (id: number) => request<SettlementRecord>('POST', `/settlements/${id}/reminded`),
   createClientRefund: (caseId: number, input: ClientRefundInput) => request<ClientRefund>('POST', `/cases/${caseId}/refunds`, clientRefundInput(input)),
+  updateClientRefundInvoice: (id: number, input: ClientRefundInvoiceInput) => request<ClientRefund>('PATCH', `/refunds/${id}`, clientRefundInvoiceInput(input)),
   deleteClientRefund: (id: number, reason: string) => request<void>('POST', `/refunds/${id}/delete`, clientRefundDeleteInput({ reason })),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 

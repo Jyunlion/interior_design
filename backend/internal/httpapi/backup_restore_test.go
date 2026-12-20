@@ -258,8 +258,10 @@ func seedEveryBackupTable(tc *testClient) {
 	}
 
 	overpaid := tc.overpaidCase()
-	tc.recordRefund(overpaid, store.ClientRefundInput{RefundedOn: tc.clock.In(domain.Taipei).Format(time.DateOnly), Amount: 3000, Method: store.PaymentMethodTransfer, Note: "退溢收", AccountLast5: "12345"}, http.StatusCreated)
+	firstRefund := tc.recordRefund(overpaid, store.ClientRefundInput{RefundedOn: tc.clock.In(domain.Taipei).Format(time.DateOnly), Amount: 3000, Method: store.PaymentMethodTransfer, Note: "退溢收", AccountLast5: "12345"}, http.StatusCreated)
+	tc.do(http.MethodPatch, fmt.Sprintf("/api/refunds/%d", firstRefund.ID), store.ClientRefundInvoiceInput{CreditNoteNo: "CN-0001", OriginalInvoiceNo: "ab12345678"}, http.StatusOK, nil)
 	wrongRefund := tc.recordRefund(overpaid, store.ClientRefundInput{RefundedOn: tc.clock.In(domain.Taipei).Format(time.DateOnly), Amount: 1000, Method: store.PaymentMethodTransfer, AccountLast5: "54321"}, http.StatusCreated)
+	tc.do(http.MethodPatch, fmt.Sprintf("/api/refunds/%d", wrongRefund.ID), store.ClientRefundInvoiceInput{CreditNoteNo: "CN-0002", OriginalInvoiceNo: "CD-87654321"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/refunds/%d/delete", wrongRefund.ID), store.ClientRefundDeleteInput{Reason: "記重複"}, http.StatusNoContent, nil)
 
 	archived := tc.caseWithConfirmedQuote(50000)

@@ -41,6 +41,7 @@ type SettlementOverview struct {
 	DeletedRefunds []DeletedClientRefund `json:"deletedRefunds"`
 	RefundedTotal  int64                 `json:"refundedTotal"`
 	Refundable     int64                 `json:"refundable"`
+	InvoiceNumbers []string              `json:"invoiceNumbers"`
 }
 
 var settlementColumns = `id, case_id, version, snapshot, issued_at, confirmed_at, confirmed_by, ` + signedExpr(SignSettlement, "settlements") +
@@ -242,6 +243,9 @@ func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOvervie
 		overview.Refundable = domain.RefundableAmount(current.Balance, overview.RefundedTotal)
 	}
 	if overview.DeletedRefunds, err = s.deletedClientRefunds(ctx, caseID); err != nil {
+		return SettlementOverview{}, err
+	}
+	if overview.InvoiceNumbers, err = s.caseInvoiceNumbers(ctx, caseID); err != nil {
 		return SettlementOverview{}, err
 	}
 	var latestID int64
