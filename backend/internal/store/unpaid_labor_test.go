@@ -33,3 +33,25 @@ func TestUnpaidLaborWaitsUntilIdleSevenDaysOrEnded(t *testing.T) {
 		t.Fatalf("ended yesterday: %+v", got)
 	}
 }
+
+func TestUnpaidLaborGroupsLooselyWrittenTradesTogether(t *testing.T) {
+	rows := []laborPayRow{
+		{scheduleID: 1, caseID: 10, crewName: "阿明", trade: "水電", endsOn: "2026-11-10", payable: 5000, lastWorkOn: "2026-11-10", recorded: 3000},
+		{scheduleID: 2, caseID: 10, crewName: "阿明", trade: "水電工程", endsOn: "2026-11-20", payable: 5000, lastWorkOn: "2026-11-20", recorded: 3000},
+	}
+	got := unpaidLaborByCase(rows, "2026-12-01")
+	if got[10].crews != 1 || got[10].amount != 7000 {
+		t.Fatalf("unpaid labor = %+v", got[10])
+	}
+}
+
+func TestRecordedLaborMatchesLooseTradeOnly(t *testing.T) {
+	raw := `[{"trade":"水電工程","amount":3000},{"trade":" 水電 ","amount":1000},{"trade":"電工","amount":500}]`
+	got, err := recordedLabor(raw, "水電")
+	if err != nil || got != 4000 {
+		t.Fatalf("recorded = %d, %v", got, err)
+	}
+	if got, err := recordedLabor("", "水電"); err != nil || got != 0 {
+		t.Fatalf("empty = %d, %v", got, err)
+	}
+}

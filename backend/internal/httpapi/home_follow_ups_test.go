@@ -55,6 +55,30 @@ func TestUnpaidLaborListsDayRateCrewsWithWagesNotYetRecorded(t *testing.T) {
 	check("wages recorded", 0, 0)
 }
 
+func TestUnpaidLaborMatchesRecordedWagesByLooseTrade(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	id := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-11-20", EndsOn: "2026-11-22", DayRate: agreedPay(2500)})
+	tc.setLaborDay(id, "2026-11-20", 2)
+	check := func(label string, crews int, amount int64) {
+		t.Helper()
+		summary := tc.listedCases()[caseID]
+		if summary.UnpaidLabor != crews || summary.UnpaidLaborAmount != amount {
+			t.Fatalf("%s: unpaid labor = %d crews NT$ %d", label, summary.UnpaidLabor, summary.UnpaidLaborAmount)
+		}
+	}
+
+	check("nothing recorded", 1, 5000)
+	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-11-25", Payee: "阿明", Trade: "電工", Amount: 5000, Paid: true, PaidOn: "2026-11-25"})
+	check("電工 is another trade", 1, 5000)
+	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-11-25", Payee: "阿明", Trade: "水電工程", Amount: 3000, Paid: true, PaidOn: "2026-11-25"})
+	check("水電工程 counts as 水電", 1, 2000)
+	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-11-25", Payee: "阿明", Trade: " 水電師傅 ", Amount: 2000, Paid: true, PaidOn: "2026-11-25"})
+	check("wages recorded", 0, 0)
+}
+
 func TestFeedbackDueOnceSevenDaysAfterAcceptance(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
