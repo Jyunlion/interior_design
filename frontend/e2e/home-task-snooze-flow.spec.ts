@@ -34,7 +34,7 @@ test('a home task snoozed to tomorrow leaves the list, shows under 已延後 wit
     await expect(row).toBeVisible()
     await expect(row).toContainText(caseName)
     await row.getByRole('button', { name: `稍後再提醒：${taskLabel}`, exact: true }).click()
-    await row.getByRole('button', { name: `明天再提醒：${taskLabel}`, exact: true }).click()
+    await row.getByRole('button', { name: `明天 ${monthDay(tomorrow)} 再提醒：${taskLabel}`, exact: true }).click()
     await expect(row).toHaveCount(0)
   })
 
@@ -58,7 +58,7 @@ test('a home task snoozed to tomorrow leaves the list, shows under 已延後 wit
 
   await test.step('a snoozed task returns once the reminder day arrives', async () => {
     await row.getByRole('button', { name: `稍後再提醒：${taskLabel}`, exact: true }).click()
-    await row.getByRole('button', { name: `明天再提醒：${taskLabel}`, exact: true }).click()
+    await row.getByRole('button', { name: `明天 ${monthDay(tomorrow)} 再提醒：${taskLabel}`, exact: true }).click()
     await expect(row).toHaveCount(0)
     await page.clock.setFixedTime(new Date(`${taipeiDaysFromToday(3)}T12:00:00+08:00`))
     await page.reload()

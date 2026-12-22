@@ -82,7 +82,7 @@ function OpenOrderRow({ order, latest, today, arrived, busy, onArrived, onUndo, 
             </button>
           )}
           {arrived ? (
-            <button type="button" className="button button--secondary button--small" aria-label={`復原：${order.item}`} disabled={busy} onClick={onUndo}>
+            <button type="button" className="button button--secondary button--small" aria-label={`復原（改回未到）：${order.item}`} disabled={busy} onClick={onUndo}>
               復原（改回未到）
             </button>
           ) : (

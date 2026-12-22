@@ -122,7 +122,7 @@ test('notice starting soon lists the installment billable now, requests it with 
   })
 
   await test.step('requesting one produces the payment LINE text', async () => {
-    await billing.getByRole('button', { name: `${names.requested}第 1 期請款` }).click()
+    await billing.getByRole('button', { name: `：${names.requested}第 1 期` }).click()
     const skip = page.getByRole('button', { name: '先不填，照樣傳' })
     await expect(skip.or(billing.getByText('已請款')).first()).toBeVisible()
     if (await skip.isVisible()) {

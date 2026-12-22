@@ -49,7 +49,7 @@ describe('CombinedPaymentRequest', () => {
     const onRequested = vi.fn()
     render(<CombinedPaymentRequest caseName="王宅" clientName="王小姐" items={items} gate={gate} onRequested={onRequested} />)
 
-    fireEvent.click(screen.getByRole('button', { name: '王宅一起請款（2 期）' }))
+    fireEvent.click(screen.getByRole('button', { name: /^王宅一起請款（2 期）NT\$ [\d,]+$/ }))
     expect(calls).toEqual([])
     expect(screen.getByRole('group', { name: '王宅一起請款' })).toHaveTextContent('NT$ 550,000')
     fireEvent.click(screen.getByRole('button', { name: '確定請款 2 期' }))
@@ -66,16 +66,16 @@ describe('CombinedPaymentRequest', () => {
   it('cancels without requesting anything', () => {
     const calls = stubRequests()
     render(<CombinedPaymentRequest caseName="王宅" clientName="" items={items} gate={gate} />)
-    fireEvent.click(screen.getByRole('button', { name: '王宅一起請款（2 期）' }))
+    fireEvent.click(screen.getByRole('button', { name: /^王宅一起請款（2 期）NT\$ [\d,]+$/ }))
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
-    expect(screen.getByRole('button', { name: '王宅一起請款（2 期）' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^王宅一起請款（2 期）NT\$ [\d,]+$/ })).toBeInTheDocument()
     expect(calls).toEqual([])
   })
 
   it('stops at a failed installment and still offers the ones already requested', async () => {
     stubRequests(12)
     render(<CombinedPaymentRequest caseName="王宅" clientName="" items={items} gate={gate} />)
-    fireEvent.click(screen.getByRole('button', { name: '王宅一起請款（2 期）' }))
+    fireEvent.click(screen.getByRole('button', { name: /^王宅一起請款（2 期）NT\$ [\d,]+$/ }))
     fireEvent.click(screen.getByRole('button', { name: '確定請款 2 期' }))
 
     expect(await screen.findByText('已請款 1 期，共 NT$ 300,000，傳一則給業主')).toBeInTheDocument()
@@ -86,7 +86,7 @@ describe('CombinedPaymentRequest', () => {
   it('waits for the studio gate before confirming', () => {
     const guard = vi.fn()
     render(<CombinedPaymentRequest caseName="王宅" clientName="" items={items} gate={{ ...gate, guard }} />)
-    fireEvent.click(screen.getByRole('button', { name: '王宅一起請款（2 期）' }))
+    fireEvent.click(screen.getByRole('button', { name: /^王宅一起請款（2 期）NT\$ [\d,]+$/ }))
     expect(guard).toHaveBeenCalledOnce()
     expect(screen.queryByRole('button', { name: '確定請款 2 期' })).toBeNull()
   })
