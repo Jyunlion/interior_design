@@ -56,6 +56,11 @@ type Selection struct {
 	ChangeOrderNumber int64             `json:"changeOrderNumber,omitempty"`
 	ChangeOrderStatus ChangeOrderStatus `json:"changeOrderStatus,omitempty"`
 	PriceSettled      bool              `json:"priceSettled,omitempty"`
+
+	Fingerprint   string     `json:"fingerprint,omitempty"`
+	TakeBackUntil *time.Time `json:"takeBackUntil,omitempty"`
+	AnswerID      int64      `json:"-"`
+	TakenBackAt   *time.Time `json:"-"`
 }
 
 func (s Selection) priceUnsigned() bool {
@@ -63,8 +68,12 @@ func (s Selection) priceUnsigned() bool {
 }
 
 func SelectionsForClient(selections []Selection) []Selection {
+	fingerprints := draftFingerprints(selections)
 	shown := make([]Selection, len(selections))
 	for i, selection := range selections {
+		if selection.Status == SelectionDraft {
+			selection.Fingerprint = fingerprints[selection.place()]
+		}
 		selection.ChangeOrderID, selection.ChangeOrderNumber, selection.ChangeOrderStatus = nil, 0, ""
 		selection.PriceSettled = false
 		shown[i] = selection
@@ -122,22 +131,25 @@ func (s *Store) listSelections(ctx context.Context, scope caseScope) (byCase[Sel
 const selectionColumns = `id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at, trade,
 	price_delta, client_comment, rejected_at, rejected_by, change_order_id,
 	COALESCE((SELECT o.number FROM change_orders o WHERE o.id = material_selections.change_order_id), 0),
-	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL`
+	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL,
+	COALESCE(answer_id, 0), taken_back_at`
 
 func scanSelection(row interface{ Scan(...any) error }) (Selection, error) {
 	var selection Selection
 	var createdAt string
-	var confirmedAt, rejectedAt sql.NullString
+	var confirmedAt, rejectedAt, takenBackAt sql.NullString
 	var priceDelta, changeOrderID sql.NullInt64
 	err := row.Scan(&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
 		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
-		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled)
+		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled,
+		&selection.AnswerID, &takenBackAt)
 	if err != nil {
 		return Selection{}, err
 	}
 	selection.CreatedAt = mustParseTime(createdAt)
 	selection.ConfirmedAt = parseTime(confirmedAt)
 	selection.RejectedAt = parseTime(rejectedAt)
+	selection.TakenBackAt = parseTime(takenBackAt)
 	if priceDelta.Valid {
 		selection.PriceDelta = &priceDelta.Int64
 	}

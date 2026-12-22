@@ -40,6 +40,7 @@ const (
 	ActivityProposalReplied     ActivityKind = "proposal_replied"
 
 	ActivityDesignAgreementSigned ActivityKind = "design_agreement_signed"
+	ActivitySelectionTakenBack    ActivityKind = "selection_taken_back"
 )
 
 type Activity struct {
@@ -64,7 +65,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
-	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true,
+	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true,
 }
 
 const (
@@ -219,6 +220,12 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          da.confirmed_by, da.confirmed_at, '', da.id
 		   FROM design_agreements da JOIN cases c ON c.id = da.case_id
 		   WHERE da.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name,
+		          btrim(tb.location || ' ' || tb.item) || CASE WHEN tb.answer = ? THEN '的「都不喜歡」' ELSE '的確認（' || tb.spec || '）' END,
+		          tb.taken_back_by, tb.taken_back_at, tb.client_comment, tb.id
+		   FROM selection_take_backs tb JOIN cases c ON c.id = tb.case_id
+		   WHERE tb.taken_back_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -249,6 +256,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewInsurance, since, CrewInsuranceByCrew,
 		ActivityProposalReplied, since,
 		ActivityDesignAgreementSigned, since,
+		ActivitySelectionTakenBack, SelectionRejected, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

@@ -1,0 +1,36 @@
+import type { SelectionTakeBack } from '../../api/types.ts'
+import { formatDateTime } from '../../lib/format.ts'
+import { priceDeltaText } from '../../lib/selectionPrice.ts'
+import { selectionTitle } from '../../lib/selections.ts'
+
+type Props = { takeBacks: SelectionTakeBack[]; titled?: boolean }
+
+function answerText({ answer, spec, priceDelta }: SelectionTakeBack): string {
+  if (answer === 'rejected') {
+    return `回覆都不喜歡（${spec}）`
+  }
+  const price = priceDeltaText(priceDelta)
+  return `確認「${spec}」${price && `（${price}）`}`
+}
+
+function TakenBackAnswers({ takeBacks, titled = false }: Props) {
+  if (takeBacks.length === 0) {
+    return null
+  }
+  return (
+    <ul className="selection-history" aria-label="業主收回過的回覆">
+      {takeBacks.map((entry) => (
+        <li key={entry.id}>
+          <p>
+            {titled && <strong>{selectionTitle(entry)} </strong>}
+            {entry.answeredBy} 於 {formatDateTime(entry.answeredAt)} {answerText(entry)}，{entry.takenBackBy === entry.answeredBy ? '' : `${entry.takenBackBy} 於 `}
+            {formatDateTime(entry.takenBackAt)} 收回
+          </p>
+          {entry.clientComment && <p className="pre-wrap">當時留言：{entry.clientComment}</p>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export default TakenBackAnswers

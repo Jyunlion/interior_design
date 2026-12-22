@@ -1247,7 +1247,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'selection_taken_back'
 
 export type Activity = {
   kind: ActivityKind
@@ -1361,7 +1361,26 @@ export type SelectionInput = {
 
 export type SelectionReplyInput = { selectionId: number; none: boolean; comment: string }
 
-export type SelectionAnswers = { choices: number[]; replies: SelectionReplyInput[]; priceTotal: number }
+export type SelectionAnswers = { choices: number[]; replies: SelectionReplyInput[]; seen: string[] }
+
+export type SelectionTakeBackInput = { name: string }
+
+export type SelectionTakeBack = {
+  id: number
+  caseId: number
+  selectionId: number | null
+  location: string
+  item: string
+  answer: 'confirmed' | 'rejected'
+  spec: string
+  note: string
+  priceDelta: number | null
+  clientComment: string
+  answeredAt: string
+  answeredBy: string
+  takenBackAt: string
+  takenBackBy: string
+}
 
 export type SelectionChangeOrderInput = { selectionIds: number[] }
 
@@ -1381,6 +1400,8 @@ export type Selection = SelectionInput & {
   changeOrderNumber?: number
   changeOrderStatus?: ChangeOrder['status']
   priceSettled?: boolean
+  fingerprint?: string
+  takeBackUntil?: string
 }
 
 export type ExpenseInput = {

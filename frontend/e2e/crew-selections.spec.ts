@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { answerSelections, apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('the tiler sees the confirmed tile once the designer sets the trade, and a waiting tile stays on hold', async ({ page, browser }) => {
   const failures = failedApiCalls(page)
@@ -9,7 +9,7 @@ test('the tiler sees the confirmed tile once the designer sets the trade, and a 
   const casePath = `/cases/${created.id}`
   const tile = await apiCall<{ id: number }>(page, 'POST', `${casePath}/selections`, { location: '客浴', item: '地磚', spec: '冠軍 60x60 霧面灰', note: '錯縫', trade: '', photoIds: [] })
   const selections = await apiCall<{ token: string }>(page, 'POST', `${casePath}/selections-link`)
-  await apiCall(page, 'POST', `/share/${selections.token}/confirm`, { name: '陳小姐', choices: [tile.id] })
+  await answerSelections(page, selections.token, '陳小姐', [tile.id])
   const crew = await apiCall<{ id: number }>(page, 'POST', `${casePath}/schedule`, { trade: '泥作工程', crewName: '阿土', startsOn: taipeiDaysFromToday(2), endsOn: taipeiDaysFromToday(4) })
   const crewLink = await apiCall<{ token: string }>(page, 'POST', `/schedule/${crew.id}/link`)
   const { client, clientPage, clientFailures } = await openClient(browser)

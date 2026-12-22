@@ -16,6 +16,8 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
 
+		"GET /api/cases/{id}/selection-take-backs": a.listSelectionTakeBacks,
+
 		"POST /api/cases/{id}/selection-change-order": a.createSelectionChangeOrder,
 		"PUT /api/cases/{id}/selection-price-settled": a.setSelectionPricesSettled,
 
@@ -135,4 +137,38 @@ func (a *api) setSelectionPricesSettled(w http.ResponseWriter, r *http.Request) 
 	}
 	selections, err := a.store.SetSelectionPricesSettled(r.Context(), id, input)
 	respond(w, http.StatusOK, selections, err)
+}
+
+func (a *api) listSelectionTakeBacks(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	takeBacks, err := a.store.ListSelectionTakeBacks(r.Context(), id)
+	respond(w, http.StatusOK, takeBacks, err)
+}
+
+func (a *api) takeBackShareSelection(w http.ResponseWriter, r *http.Request) {
+	link, ok := a.resolve(w, r)
+	if !ok {
+		return
+	}
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionTakeBackInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if link.Kind != store.ShareSelections {
+		writeError(w, http.StatusBadRequest, "not_selections", "這個連結不是選材確認單")
+		return
+	}
+	if err := a.store.TakeBackSelection(r.Context(), link.CaseID, id, requester(r, input.Name)); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
 }
