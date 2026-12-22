@@ -48,6 +48,7 @@ describe('CrewPhotoChecklist', () => {
     fireEvent.click(list.getByRole('button', { name: '不用拍：試水水位', hidden: true }))
     fireEvent.click(list.getByRole('button', { name: '改回要拍：管線根部與地排', hidden: true }))
     fireEvent.click(list.getByRole('button', { name: '移除防水層與轉角照片', hidden: true }))
+    fireEvent.click(list.getByRole('button', { name: '確定刪除', hidden: true }))
     await waitFor(() => expect(calls).toEqual(['PUT /api/photo-items/2/waived {"waived":true}', 'PUT /api/photo-items/3/waived {"waived":false}', 'DELETE /api/photo-items/1/photos/31']))
   })
 

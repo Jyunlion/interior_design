@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api, documentFileUrl, errorMessage, signatureUrl } from '../../api/client.ts'
 import type { Case, CaseDocument, CaseDrawingViews, DocumentCategory, DrawingReview } from '../../api/types.ts'
 import { daysWaitingSince, drawingApprovalReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
@@ -101,13 +102,9 @@ function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChange
   }
 
   async function remove(document: CaseDocument) {
-    try {
-      await api.deleteDocument(document.id)
-      setError('')
-      reloadAll()
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
+    await api.deleteDocument(document.id)
+    setError('')
+    reloadAll()
   }
 
   const groups = groupDocuments(documents)
@@ -179,7 +176,7 @@ type RowProps = {
   crewViews: CaseDrawingViews
   onChanged: () => void
   onNewVersion: () => void
-  onDelete: (document: CaseDocument) => void
+  onDelete: (document: CaseDocument) => Promise<void>
 }
 
 function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel, crewViews, onChanged, onNewVersion, onDelete }: RowProps) {
@@ -260,9 +257,13 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
                 ) : viewedByCrew.has(version.id) ? (
                   <span className="muted">師傅已看過，留作紀錄</span>
                 ) : (
-                  <button type="button" className="button button--danger-text button--small" onClick={() => onDelete(version)}>
-                    刪除
-                  </button>
+                  <ProposalDelete
+                    label={`${version.title} 第 ${version.version} 版`}
+                    action="刪除"
+                    actionLabel={`刪除 ${version.title} 第 ${version.version} 版`}
+                    consequence="傳過的檔案連結會打不開。"
+                    onDelete={() => onDelete(version)}
+                  />
                 )}
               </div>
               {version.note && version.id !== latest.id && <span className="muted pre-wrap">{version.note}</span>}

@@ -1,3 +1,4 @@
+import DeleteConfirm from './DeleteConfirm.tsx'
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { SiteLogPhrase } from '../api/types.ts'
@@ -17,6 +18,7 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
   const [newPhrase, setNewPhrase] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [removing, setRemoving] = useState<SiteLogPhrase | null>(null)
 
   useEffect(() => {
     api
@@ -58,13 +60,10 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
   }
 
   async function removePhrase(phrase: SiteLogPhrase) {
+    await api.deleteSiteLogPhrase(phrase.id)
     setError('')
-    try {
-      await api.deleteSiteLogPhrase(phrase.id)
-      setPhrases((current) => (current ?? []).filter((candidate) => candidate.id !== phrase.id))
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
+    setPhrases((current) => (current ?? []).filter((candidate) => candidate.id !== phrase.id))
+    setRemoving(null)
   }
 
   function addOnEnter(event: KeyboardEvent<HTMLInputElement>) {
@@ -110,7 +109,7 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
                 type="button"
                 className="chip-link phrases__remove"
                 aria-label={`刪除常用句：${phrase.phrase}`}
-                onClick={() => void removePhrase(phrase)}
+                onClick={() => setRemoving(phrase)}
               >
                 {phrase.phrase} <span aria-hidden="true">×</span>
               </button>
@@ -121,6 +120,9 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
             ),
           )}
         </div>
+      )}
+      {managing && removing && (
+        <DeleteConfirm key={removing.id} label={`常用句「${removing.phrase}」`} onDelete={() => removePhrase(removing)} onCancel={() => setRemoving(null)} />
       )}
       {managing && (
         <div className="phrases__add">

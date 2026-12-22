@@ -24,7 +24,7 @@ describe('LineItemsEditor', () => {
     const fetchMock = vi.fn((_input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(catalog), { headers: { 'Content-Type': 'application/json' } })))
     vi.stubGlobal('fetch', fetchMock)
     render(<Harness />)
-    const labels = Array.from(document.querySelectorAll('.item-row__form .field > span')).map((label) => label.textContent)
+    const labels = Array.from(document.querySelectorAll('.item-row__form .field > span, .item-row__form .field > label')).map((label) => label.textContent)
     expect(labels.slice(0, 4)).toEqual(['項目名稱', '數量', '單位', '單價（元）'])
 
     const picks = within(screen.getByRole('group', { name: '常用單位' }))
@@ -501,6 +501,9 @@ describe('LineItemsEditor', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '刪除' }))
     expect(screen.queryByText('系統櫃')).not.toBeInTheDocument()
     expect(names()).toEqual(['天花板', '踢腳板'])
+    fireEvent.click(screen.getByRole('button', { name: '復原「系統櫃」' }))
+    expect(names()).toEqual(['系統櫃', '天花板', '踢腳板'])
+    expect(screen.queryByText(/已刪除/)).not.toBeInTheDocument()
   })
 })
 

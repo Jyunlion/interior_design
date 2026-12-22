@@ -1,4 +1,7 @@
+import MoneyField from '../MoneyField.tsx'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
@@ -6,7 +9,7 @@ import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
 import { advanceTotals, budgetByTrade, caseMargins, costExpenses, costVariance, costVarianceAnchor, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type CostVarianceRow, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
 import { netReceived } from '../../lib/settlement.ts'
-import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { formatDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import CaseMarginRows from '../CaseMarginRows.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
@@ -377,10 +380,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
           <span>日期</span>
           <input className="input" type="date" value={input.spentOn} onChange={(e) => set({ spentOn: e.target.value })} />
         </label>
-        <label className="field">
-          <span>金額（NT$）</span>
-          <input className="input" inputMode="numeric" placeholder="例：45000" value={amount} disabled={billed} onChange={(e) => setAmount(e.target.value)} />
-        </label>
+        <MoneyField label="金額（NT$）" placeholder="例：45000" value={amount} disabled={billed} onChange={setAmount} />
       </div>
       <MoneyReading text={amount} explained />
       <div className="grid-2">
@@ -556,9 +556,12 @@ function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expens
           編輯
         </button>
         {expense.advanceId === null && (
-          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteExpense(expense.id))}>
-            刪除
-          </button>
+          <ProposalDelete
+            label={`${expense.payee} ${formatMoney(expense.amount)}`}
+            action="刪除"
+            consequence="如果是從師傅請款記進來的，那筆請款會變回待處理。"
+            onDelete={deleteThenReload(run, () => api.deleteExpense(expense.id))}
+          />
         )}
       </div>
       {notice && <PaymentNotice batch={notice} title={`已付給${notice.payee}，傳付款通知讓師傅知道`} doneLabel="先不用" onDone={() => setNotice(null)} />}

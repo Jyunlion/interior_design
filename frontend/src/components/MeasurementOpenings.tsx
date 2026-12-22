@@ -1,3 +1,5 @@
+import UndoNotice from './UndoNotice.tsx'
+import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import type { Ref } from 'react'
 import { maxOpenings, openingLabels, type MeasurementField, type OpeningDraft, type OpeningKind } from '../lib/measurements.ts'
 
@@ -9,12 +11,13 @@ type Props = {
   bind: (key: string, field: MeasurementField) => InputBinding
   onAdd: (kind: OpeningKind) => void
   onChange: (key: string, patch: Partial<OpeningDraft>) => void
-  onRemove: (key: string) => void
+  onReplace: (openings: OpeningDraft[]) => void
 }
 
 const kinds: OpeningKind[] = ['door', 'window']
 
-function MeasurementOpenings({ spaceName, openings, bind, onAdd, onChange, onRemove }: Props) {
+function MeasurementOpenings({ spaceName, openings, bind, onAdd, onChange, onReplace }: Props) {
+  const removal = useUndoableRemoval(openings, onReplace)
   return (
     <div className="measure-openings">
       {openings.map((opening) => {
@@ -33,12 +36,13 @@ function MeasurementOpenings({ spaceName, openings, bind, onAdd, onChange, onRem
               <span>數量</span>
               <input className="input" inputMode="numeric" pattern="[0-9]*" value={opening.count} {...bind(opening.key, 'count')} onChange={(e) => onChange(opening.key, { count: e.target.value })} />
             </label>
-            <button type="button" className="button button--danger-text button--small" aria-label={`刪除${spaceName}的${label}`} onClick={() => onRemove(opening.key)}>
+            <button type="button" className="button button--danger-text button--small" aria-label={`刪除${spaceName}的${label}`} onClick={() => removal.remove(opening, opening.width || opening.height ? `${label} ${opening.width}×${opening.height}` : '')}>
               刪除
             </button>
           </div>
         )
       })}
+      <UndoNotice removal={removal} />
       {openings.length < maxOpenings && (
         <div className="unit-picks" role="group" aria-label={`${spaceName}扣門窗`}>
           {kinds.map((kind) => (

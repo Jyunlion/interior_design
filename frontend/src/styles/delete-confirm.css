@@ -1,0 +1,12 @@
+.delete-confirm {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+
+.delete-confirm p {
+  margin: 0;
+}
+
+.delete-confirm:focus:not(:focus-visible) {
+  outline: none;
+}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SiteLogFormPage from './SiteLogFormPage.tsx'
@@ -251,6 +251,7 @@ describe('SiteLogFormPage phrases', () => {
     await screen.findByRole('button', { name: '刪除常用句：貼磚完成' })
     expect(writes[0]).toEqual({ method: 'POST', url: '/api/site-log-phrases', body: { trade: '泥作', phrase: '貼磚完成' } })
     fireEvent.click(screen.getByRole('button', { name: '刪除常用句：泥作打底' }))
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: '刪除常用句「泥作打底」' })).getByRole('button', { name: '確定刪除' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: '刪除常用句：泥作打底' })).toBeNull())
     expect(writes[1]).toMatchObject({ method: 'DELETE', url: '/api/site-log-phrases/1' })
     fireEvent.click(screen.getByRole('button', { name: '完成' }))

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Appointment, AppointmentInput, Case } from '../../api/types.ts'
 import { appointmentDayLabel, appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText, upcomingAppointments } from '../../lib/appointments.ts'
@@ -126,14 +128,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
                   <button type="button" className="button button--secondary button--small" onClick={() => setEditing({ id: appointment.id, input: toInput(appointment) })}>
                     修改
                   </button>
-                  <button
-                    type="button"
-                    className="button button--danger-text button--small"
-                    aria-label={`刪除行程：${appointment.title}`}
-                    onClick={() => run(() => api.deleteAppointment(appointment.id))}
-                  >
-                    刪除
-                  </button>
+                  <AppointmentDelete appointment={appointment} run={run} />
                 </div>
               </li>
             ),
@@ -152,14 +147,7 @@ function ClientAppointments({ caseData }: { caseData: Case }) {
               <AppointmentSummary appointment={appointment} today={today} />
               <AppointmentReplyActions appointment={appointment} onResolved={() => load()} />
               <div className="appointment__actions">
-                <button
-                  type="button"
-                  className="button button--danger-text button--small"
-                  aria-label={`刪除行程：${appointment.title}`}
-                  onClick={() => run(() => api.deleteAppointment(appointment.id))}
-                >
-                  刪除
-                </button>
+                <AppointmentDelete appointment={appointment} run={run} />
               </div>
             </li>
           ))}
@@ -293,6 +281,18 @@ function AppointmentForm({ today, initial, submitLabel, replyNotice = false, onS
         </button>
       </div>
     </form>
+  )
+}
+
+function AppointmentDelete({ appointment, run }: { appointment: Appointment; run: (action: () => Promise<unknown>) => Promise<boolean> }) {
+  return (
+    <ProposalDelete
+      label={`行程「${appointment.title}」`}
+      action="刪除"
+      actionLabel={`刪除行程：${appointment.title}`}
+      consequence="業主的進度連結也不會再列出。"
+      onDelete={deleteThenReload(run, () => api.deleteAppointment(appointment.id))}
+    />
   )
 }
 

@@ -1,0 +1,19 @@
+import type { CrewAssignment } from '../api/types.ts'
+import { unbrokenMoney } from './format.ts'
+
+type Reported = Pick<CrewAssignment, 'doneAt' | 'claimedPay' | 'laborDays' | 'photoIds' | 'photoItems'>
+
+export function crewDeleteConsequence({ doneAt, claimedPay, laborDays, photoIds, photoItems }: Reported): string {
+  const lost = [
+    doneAt && '完工回報',
+    laborDays?.length && `出工紀錄 ${laborDays.length} 天`,
+    claimedPay && `請款 ${unbrokenMoney(claimedPay)}`,
+  ].filter(Boolean)
+  const itemPhotos = (photoItems ?? []).some((item) => item.photoIds.length > 0)
+  return [
+    `師傅手上的進場連結會失效，他在連結回報的內容也會一起刪除${lost.length > 0 ? `，包括${lost.join('、')}` : ''}。`,
+    claimedPay ? '已經記成支出的不會刪。' : '',
+    itemPhotos ? '拍照清單的照片會留在案件。' : '',
+    photoIds.length > 0 ? '完工照片只留在「完工前後對照」可以選的照片裡。' : '',
+  ].join('')
+}

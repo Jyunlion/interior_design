@@ -1,4 +1,6 @@
+import MoneyField from '../MoneyField.tsx'
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
@@ -20,7 +22,9 @@ import {
 import { agreedPayMessage, applyLastPay, designerPayAckLine, designerPayLine, lastPayHint, type PayField, payTermsOf, payUnconfirmed } from '../../lib/crewPay.ts'
 import { changesSeenText, type CrewNews, crewNewsMessage, crewNewsTitle, datesUnseen, newsAfterSaving, unseenChangeText } from '../../lib/crewChanges.ts'
 import { crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
-import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { formatShortDateTime, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
+import { crewRename } from '../../lib/crewReplacement.ts'
+import { crewDeleteConsequence } from '../../lib/crewDeletion.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
 import { nothingMissingText, readinessOf, withoutDrawingUpdates } from '../../lib/crewReadiness.ts'
@@ -52,6 +56,7 @@ import PhotoListField from './PhotoListField.tsx'
 import StandardsField from './StandardsField.tsx'
 import { useTradeChoice } from './tradeChoice.ts'
 import { usePhotoChoice } from './photoChoice.ts'
+import DeleteConfirm from '../DeleteConfirm.tsx'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import '../../styles/crew-card.css'
@@ -308,8 +313,17 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
   const [payField, setPayField] = useState<PayField>({ text: initialAmount ? String(initialAmount) : '', auto: false })
   const [byDay, setByDay] = useState(Boolean(initial?.dayRate))
   const byDayRef = useRef(byDay)
+  const [payDecided, setPayDecided] = useState(false)
+  const [sameCrew, setSameCrew] = useState(false)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<CrewAssignmentInput>) => setInput((current) => ({ ...current, ...patch }))
+  const previousCrew = initial?.crewName ?? ''
+  const renameTo = (name: string) => crewRename(contacts, previousCrew, name)
+  const phoneOf = (name: string) => (renameTo(name) === 'unknown' && !sameCrew && input.crewPhone === initial?.crewPhone ? '' : input.crewPhone)
+  const rename = renameTo(input.crewName)
+  const replaced = rename === 'unknown' && !sameCrew
+  const crewPhone = phoneOf(input.crewName)
+  const payLeftBehind = replaced && !payDecided && initialAmount ? initialAmount : null
   const conflicts = useBookingConflicts(input, editingId)
   const offWarning = rangeOffDaysText(calendar, input.startsOn, input.endsOn)
   const workDays = workingDaysHint(calendar, input.startsOn, input.endsOn)
@@ -319,8 +333,11 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
   const lastPay = lastPayHint(last, trade, byDay)
   const photos = usePhotoChoice({ lists: photoLists, listedElsewhere, trade, saved: initial && { trade: initial.trade, items: initial.photoItems ?? [] } })
   const standards = useTradeChoice({ trade, suggested: linesForTrade(workStandards, trade, maxStandards), saved: initial && { trade: initial.trade, lines: initial.standards ?? [] } })
-  const pay = payField.text
-  const setPay = (text: string) => setPayField({ text, auto: false })
+  const pay = payLeftBehind === null ? payField.text : ''
+  const setPay = (text: string) => {
+    setPayDecided(true)
+    setPayField({ text, auto: false })
+  }
   const amount = payAmountOf(pay, byDay ? maxDayRate : maxClaimAmount)
 
   function chooseByDay(next: boolean) {
@@ -335,7 +352,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
       return
     }
     setBusy(true)
-    const saved = await onSubmit({ ...input, agreedPay: byDay ? null : amount, dayRate: byDay ? amount : null, photoList: photos.toSave, standards: standards.toSave })
+    const saved = await onSubmit({ ...input, crewPhone, sameCrew: rename !== 'none' && !replaced ? true : undefined, agreedPay: byDay ? null : amount, dayRate: byDay ? amount : null, photoList: photos.toSave, standards: standards.toSave })
     setBusy(false)
     if (saved && !onCancel) {
       setInput({ ...emptyInput(), startsOn: input.startsOn })
@@ -399,7 +416,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
             placeholder="例：阿明"
             list={`${listId}-crews`}
             value={input.crewName}
-            onChange={(e) => set(crewAutofill(crews, input, e.target.value))}
+            onChange={(e) => set(crewAutofill(crews, { ...input, crewPhone: phoneOf(e.target.value) }, e.target.value))}
           />
           <datalist id={`${listId}-crews`}>
             {crewOptions(crews, input.trade).map((crew) => (
@@ -408,6 +425,19 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
           </datalist>
         </label>
       </div>
+      {rename === 'unknown' && (
+        <div className={replaced ? 'notice notice--warning stack' : 'stack'} role="group" aria-label="換師傅">
+          {replaced && (
+            <p>
+              換掉{previousCrew}：他手上的連結會停用，確認過的日期與工錢也重新開始。存好後再把新的連結傳給{input.crewName.trim() || '新的師傅'}。
+            </p>
+          )}
+          <label className="checkbox">
+            <input type="checkbox" checked={sameCrew} onChange={(e) => setSameCrew(e.target.checked)} />
+            同一個人，只是改名字
+          </label>
+        </div>
+      )}
       <div className="grid-2">
         <label className="field">
           <span>進場日</span>
@@ -430,7 +460,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
       </label>
       <label className="field">
         <span>師傅電話（選填）</span>
-        <input className="input" type="tel" value={input.crewPhone} onChange={(e) => set({ crewPhone: e.target.value })} />
+        <input className="input" type="tel" value={crewPhone} onChange={(e) => set({ crewPhone: e.target.value })} />
       </label>
       <div className="chip-row" role="group" aria-label="工錢算法">
         <button type="button" className={`chip-link${byDay ? '' : ' chip-link--active'}`} aria-pressed={!byDay} onClick={() => chooseByDay(false)}>
@@ -440,17 +470,25 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
           點工（每工單價）
         </button>
       </div>
-      <label className="field">
-        <span>{byDay ? '每工單價（選填，NT$）' : '議定工錢（選填，NT$）'}</span>
-        <input className="input" inputMode="numeric" placeholder={byDay ? '例：2800' : '例：65000'} value={pay} onChange={(e) => setPay(e.target.value)} />
+      <MoneyField label={byDay ? '每工單價（選填，NT$）' : '議定工錢（選填，NT$）'} placeholder={byDay ? '例：2800' : '例：65000'} value={pay} onChange={setPay}>
         {lastPay && <span className="hint">{lastPay.text}</span>}
         <span className="hint">
           {byDay
             ? '一人做一天算一工，師傅在進場連結回報出工人數；業主看不到。'
             : '這位師傅看得到，業主看不到。'}
         </span>
-      </label>
+      </MoneyField>
       <MoneyReading text={pay} explained />
+      {payLeftBehind !== null && (
+        <p className="notice notice--action">
+          <span>
+            和{previousCrew}講的 {unbrokenMoney(payLeftBehind)} 沒有帶過來。
+          </span>
+          <button type="button" className="button button--secondary button--small" onClick={() => setPayDecided(true)}>
+            一樣的工錢
+          </button>
+        </p>
+      )}
       <ErrorText message={amount === undefined ? `${byDay ? '每工單價' : '議定工錢'}請填大於 0 的整數，或留空` : ''} />
       <label className="field">
         <span>備註（會一起傳給師傅）</span>
@@ -621,6 +659,7 @@ type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: s
 
 function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards, listedElsewhere, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
   const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
   const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
@@ -695,7 +734,7 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards,
               setEditing(false)
               const changed = newsAfterSaving(assignment, result.value)
               setNews(changed)
-              if (changed || (result.value && !sameDates(assignment, result.value))) {
+              if (changed || (result.value && (!result.value.shareToken || !sameDates(assignment, result.value)))) {
                 setLinkToken('')
                 setReply(null)
               }
@@ -776,10 +815,21 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, workStandards,
           actions={[
             { label: '改期、編輯', onSelect: () => setEditing(true) },
             ...(payable ? [] : [{ label: '記工資', onSelect: () => void navigate(expenseLink(assignment)) }]),
-            { label: '刪除', danger: true, onSelect: () => void run(() => api.deleteCrewAssignment(assignment.id)) },
+            { label: '刪除', danger: true, onSelect: () => setDeleting(true) },
           ]}
         />
       </div>
+      {deleting && (
+        <DeleteConfirm
+          label={`${assignment.trade}${assignment.crewName && `・${assignment.crewName}`} 的排程`}
+          consequence={crewDeleteConsequence(assignment)}
+          onDelete={deleteThenReload(run, () => api.deleteCrewAssignment(assignment.id))}
+          onCancel={() => {
+            setDeleting(false)
+            document.getElementById(scheduleAnchor(assignment.id))?.querySelector<HTMLElement>('.item-menu > button')?.focus()
+          }}
+        />
+      )}
       {assignment.nextTrade && <NextTradeNotify key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {reply && (
         <ShareActions

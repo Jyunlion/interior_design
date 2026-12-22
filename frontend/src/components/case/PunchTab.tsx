@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../../api/client.ts'
 import SignatureImage from '../SignatureImage.tsx'
 import type { Case, CaseClientTodo, PunchDispatch, PunchItem, PunchItemInput } from '../../api/types.ts'
@@ -311,9 +313,12 @@ function PunchRow({ caseId, item, run }: RowProps) {
         <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
           編輯
         </button>
-        <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deletePunchItem(item.id))}>
-          刪除
-        </button>
+        <ProposalDelete
+          label={`缺失「${item.description}」`}
+          action="刪除"
+          consequence={`業主的驗收連結也不會再列出${report ? '，師傅回報的改善紀錄會一起刪除' : ''}。`}
+          onDelete={deleteThenReload(run, () => api.deletePunchItem(item.id))}
+        />
       </div>
     </li>
   )

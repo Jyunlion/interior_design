@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { api, errorMessage } from '../../api/client.ts'
 import type { Case, Deposit, DepositInput } from '../../api/types.ts'
 import { depositExpenseDraft, depositPayees, depositTotals, depositWithheld } from '../../lib/deposits.ts'
@@ -233,9 +235,12 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
           <button type="button" className="button button--quiet button--small" onClick={() => setEditing(true)}>
             編輯
           </button>
-          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteDeposit(deposit.id))}>
-            刪除
-          </button>
+          <ProposalDelete
+            label={`${deposit.payee} ${formatMoney(deposit.amount)}`}
+            action="刪除"
+            consequence={deposit.expenseId ? '已經記成支出的部分不會刪。' : ''}
+            onDelete={deleteThenReload(run, () => api.deleteDeposit(deposit.id))}
+          />
         </div>
       )}
     </li>

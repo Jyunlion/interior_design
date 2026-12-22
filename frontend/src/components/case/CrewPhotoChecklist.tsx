@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { deleteThenReload } from '../../lib/deleteThenReload.ts'
+import ProposalDelete from '../ProposalDelete.tsx'
 import { useLocation } from 'react-router'
 import { api, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewAssignment, CrewPhotoItem } from '../../api/types.ts'
@@ -43,9 +45,7 @@ function ChecklistRow({ caseId, item, run }: RowProps) {
               <a href={photoUrl(id)} target="_blank" rel="noreferrer">
                 <img src={thumbUrl(photoUrl(id))} alt={`${item.name}照片`} loading="lazy" />
               </a>
-              <button type="button" className="button button--small button--danger-text" aria-label={`移除${item.name}照片`} onClick={() => void run(() => api.removePhotoItemPhoto(item.id, id))}>
-                移除
-              </button>
+              <ProposalDelete label={`${item.name}照片`} action="移除" actionLabel={`移除${item.name}照片`} onDelete={deleteThenReload(run, () => api.removePhotoItemPhoto(item.id, id))} />
             </figure>
           ))}
         </div>
