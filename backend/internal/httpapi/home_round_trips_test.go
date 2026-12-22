@@ -20,8 +20,8 @@ const (
 )
 
 var homeRoundTripBudgets = map[string]int{
-	"/api/cases":        7,
-	"/api/overpayments": 5,
+	"/api/cases":        4,
+	"/api/overpayments": 3,
 	"/api/leads/stale":  2,
 }
 
@@ -34,13 +34,13 @@ func (tc *testClient) busyOverpaidHome() {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", tc.overpaidCase()), nil, http.StatusOK, nil)
 }
 
-func (tc *testClient) fewestRoundTrips(path string, budget int) int {
+func (tc *testClient) fewestRoundTrips(counter *queryCounter, path string, budget int) int {
 	tc.t.Helper()
 	fewest := math.MaxInt
 	for range roundTripAttempts {
-		started := time.Now()
+		counter.takeRoundTrips()
 		tc.do(http.MethodGet, path, nil, http.StatusOK, nil)
-		fewest = min(fewest, int(time.Since(started)/simulatedDatabaseRoundTrip))
+		fewest = min(fewest, counter.takeRoundTrips())
 		if fewest <= budget {
 			break
 		}
@@ -69,7 +69,7 @@ func TestHomeSummaryRequestsRunIndependentReadsTogether(t *testing.T) {
 	tc.busyOverpaidHome()
 	counter.latency.Store(int64(simulatedDatabaseRoundTrip))
 	for path, budget := range homeRoundTripBudgets {
-		roundTrips := tc.fewestRoundTrips(path, budget)
+		roundTrips := tc.fewestRoundTrips(counter, path, budget)
 		if roundTrips > budget {
 			t.Errorf("GET %s took %d database round trips, budget %d", path, roundTrips, budget)
 		}
