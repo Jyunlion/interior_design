@@ -75,12 +75,16 @@ type Props = { token: string; photos: CrewPhotoItems; done: boolean; open: boole
 
 function CrewPhotoList({ token, photos, done, open }: Props) {
   const { items } = photos
+  const missing = missingPhotoItems(items).length
+  const [unfolded, setUnfolded] = useState(false)
+  if (open && missing > 0 && !unfolded) {
+    setUnfolded(true)
+  }
   if (items.length === 0) {
     return null
   }
-  const missing = missingPhotoItems(items).length
   return (
-    <ShareFold id={crewPhotoListId} title="封起來前要拍" meta={missing > 0 ? `還差 ${missing} 項` : '都拍好了'} defaultOpen={open && missing > 0} className="no-print">
+    <ShareFold id={crewPhotoListId} title="封起來前要拍" meta={missing > 0 ? `還差 ${missing} 項` : '都拍好了'} open={unfolded} className="no-print">
       <ul className="crew-photo-items">
         {items.map((item) => (
           <PhotoItemRow key={item.id} token={token} item={item} photos={photos} removable={!done} />
