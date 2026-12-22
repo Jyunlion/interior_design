@@ -208,6 +208,13 @@ function StudioPage() {
           </Link>
         </section>
         <section className="stack">
+          <h2 className="section-title">封起來前要拍的照片</h2>
+          <p className="hint">排水電、防水等工班時，依工種帶入要師傅拍的項目。</p>
+          <Link className="button button--secondary button--block" to="/studio/photo-lists">
+            編輯拍照清單
+          </Link>
+        </section>
+        <section className="stack">
           <h2 className="section-title">待辦範本</h2>
           <p className="hint">在案件待辦按「套用範本」一次加入。</p>
           <Link className="button button--secondary button--block" to="/studio/todo-templates">

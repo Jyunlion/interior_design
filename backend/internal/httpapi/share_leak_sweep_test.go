@@ -88,6 +88,9 @@ const (
 	canarySelectionElse leakCanary = "selection of another trade, waiting selection or selection signer"
 	canaryPriceDelta    leakCanary = "selection price difference"
 	canaryPickComment   leakCanary = "client comment on a selection"
+	canaryCrewAPhotos   leakCanary = "crew A concealed photo list"
+	canaryCrewBPhotos   leakCanary = "crew B concealed photo list"
+	canaryPhotosReason  leakCanary = "crew C reason for missing photos"
 )
 
 var commonDeniedKeys = []string{
@@ -130,7 +133,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval"}},
 	store.ShareMeeting:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSettlement:      {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryManualFee}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
-	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAIssue, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck, canaryCrewCHandoff, canaryMaterialNote, canarySelection}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink", "previousHandoffs", "materials", "selections", "issues"}, deniedKeys: []string{"vendor", "todoId", "changeOrderId", "priceDelta", "clientComment"}},
+	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAIssue, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck, canaryCrewCHandoff, canaryMaterialNote, canarySelection, canaryCrewAPhotos}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink", "previousHandoffs", "materials", "selections", "issues", "photoItems"}, deniedKeys: []string{"waived", "photosMissingReason", "vendor", "todoId", "changeOrderId", "priceDelta", "clientComment"}},
 	store.SharePunch:           {},
 	store.ShareCrewStatement:   {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
 	store.ShareCrewSchedule:    {tokenKinds: []store.ShareKind{store.ShareCrew}},
@@ -142,6 +145,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote, canaryCrewAPay, canaryCrewBPay, canaryClientTodo, canaryClientReply,
 			canaryTodoAck, canaryFeedback, canaryHandover, canaryMaterialOrder, canaryMaterialNote,
 			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor, canaryCrewADayRate, canaryCrewCHandoff, canaryCrewCRework, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment,
+			canaryCrewAPhotos, canaryCrewBPhotos, canaryPhotosReason,
 		},
 		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays"},
 		noTokenKeys: true,
@@ -171,6 +175,8 @@ type leakSweepSeed struct {
 	selectionPhoto      int64
 	otherSelectionPhoto int64
 	draftSelectionPhoto int64
+	crewAItemPhoto      int64
+	crewBItemPhoto      int64
 }
 
 func (seed *leakSweepSeed) link(kind store.ShareKind, token string) {
@@ -229,6 +235,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryAgreement: "AGREEMENTCANARY", canaryManualFee: "MANUALFEECANARY",
 			canarySelection: "SELECTIONSPECCANARY", canarySelectionElse: "SELECTIONELSECANARY",
 			canaryPriceDelta: "4682193", canaryPickComment: "PICKCOMMENTCANARY",
+			canaryCrewAPhotos: "CREWAPHOTOLISTCANARY", canaryCrewBPhotos: "CREWBPHOTOLISTCANARY", canaryPhotosReason: "PHOTOSREASONCANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -307,8 +314,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.internalDoc = internal.ID
 
 	var crewA, crewB store.CrewAssignment
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "水電", CrewName: "甲師傅", CrewPhone: value(canaryCrewAPhone), StartsOn: "2026-12-14", EndsOn: "2026-12-18", Note: value(canaryCrewANote), AgreedPay: canaryAmount(value(canaryCrewAPay))}, http.StatusCreated, &crewA)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "木作", CrewName: "乙師傅", CrewPhone: value(canaryCrewBPhone), StartsOn: "2026-12-19", EndsOn: "2026-12-24", Note: value(canaryCrewBNote), AgreedPay: canaryAmount(value(canaryCrewBPay))}, http.StatusCreated, &crewB)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "水電", CrewName: "甲師傅", CrewPhone: value(canaryCrewAPhone), StartsOn: "2026-12-14", EndsOn: "2026-12-18", Note: value(canaryCrewANote), PhotoList: []string{value(canaryCrewAPhotos)}, AgreedPay: canaryAmount(value(canaryCrewAPay))}, http.StatusCreated, &crewA)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "木作", CrewName: "乙師傅", CrewPhone: value(canaryCrewBPhone), StartsOn: "2026-12-19", EndsOn: "2026-12-24", Note: value(canaryCrewBNote), PhotoList: []string{value(canaryCrewBPhotos)}, AgreedPay: canaryAmount(value(canaryCrewBPay))}, http.StatusCreated, &crewB)
 	var linkA, linkB shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewA.ID), nil, http.StatusOK, &linkA)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewB.ID), nil, http.StatusOK, &linkB)
@@ -325,6 +332,8 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	client.do(http.MethodPost, "/api/share/"+linkA.Token+"/crew-issues", store.CrewIssueInput{Name: "甲師傅", Description: value(canaryCrewAIssue), Waiting: true}, http.StatusCreated, &crewAView)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-issues/%d/reply", crewAView.Crew.Issues[0].ID), store.CrewIssueReplyInput{Reply: "照圖面做"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-issues/%d/line-sent", crewAView.Crew.Issues[0].ID), nil, http.StatusOK, nil)
+	seed.crewAItemPhoto = uploadedPhotoID(client, fmt.Sprintf("/api/share/%s/photo-items/%d/photos", linkA.Token, crewA.PhotoItems[0].ID))
+	seed.crewBItemPhoto = uploadedPhotoID(client, fmt.Sprintf("/api/share/%s/photo-items/%d/photos", linkB.Token, crewB.PhotoItems[0].ID))
 	seed.crewBIssuePhoto = uploadedPhotoID(client, "/api/share/"+linkB.Token+"/crew-issue-photos")
 	var crewBView shareView
 	client.do(http.MethodPost, "/api/share/"+linkB.Token+"/crew-issues", store.CrewIssueInput{Name: "乙師傅", Description: value(canaryCrewBIssue), PhotoIDs: []int64{seed.crewBIssuePhoto}}, http.StatusCreated, &crewBView)
@@ -338,13 +347,13 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	client.do(http.MethodPost, "/api/share/"+linkB.Token+"/pay-ack", map[string]any{"name": value(canaryCrewBPayAck), "amount": *canaryAmount(value(canaryCrewBPay))}, http.StatusOK, nil)
 
 	var crewC store.CrewAssignment
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "泥作", CrewName: "丙師傅", StartsOn: "2026-11-25", EndsOn: "2026-12-05", DayRate: canaryAmount(value(canaryCrewCDayRate))}, http.StatusCreated, &crewC)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "泥作", CrewName: "丙師傅", StartsOn: "2026-11-25", EndsOn: "2026-12-05", PhotoList: []string{"試水水位"}, DayRate: canaryAmount(value(canaryCrewCDayRate))}, http.StatusCreated, &crewC)
 	var linkC shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewC.ID), nil, http.StatusOK, &linkC)
 	seed.tokens[linkC.Token] = store.ShareCrew
 	client.do(http.MethodPost, "/api/share/"+linkC.Token+"/labor-days", map[string]any{"name": "丙師傅", "workOn": "2026-12-01", "workers": 2, "note": value(canaryCrewCLabor)}, http.StatusOK, nil)
 	seed.handoffPhoto = uploadedPhotoID(client, "/api/share/"+linkC.Token+"/crew-photos")
-	client.do(http.MethodPost, "/api/share/"+linkC.Token+"/done", map[string]any{"name": "丙師傅", "handoffNote": value(canaryCrewCHandoff), "handoffPhotoIds": []int64{seed.handoffPhoto}}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+linkC.Token+"/done", map[string]any{"name": "丙師傅", "handoffNote": value(canaryCrewCHandoff), "handoffPhotoIds": []int64{seed.handoffPhoto}, "photosMissingReason": value(canaryPhotosReason)}, http.StatusOK, nil)
 	seed.reworkPhoto = tc.uploadPhoto(caseID).ID
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", crewC.ID), store.CrewReworkInput{Note: value(canaryCrewCRework), PhotoIDs: []int64{seed.reworkPhoto}}, http.StatusOK, nil)
 
@@ -520,7 +529,13 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 		fetch(fmt.Sprintf("%s/photos/%d", base, seed.crewBPhoto), http.StatusNotFound)
 		fetch(fmt.Sprintf("%s/photos/%d", base, seed.crewBIssuePhoto), http.StatusNotFound)
 		fetch(fmt.Sprintf("%s/photos/%d", base, seed.crewDonePhoto), http.StatusNotFound)
+		fetch(fmt.Sprintf("%s/photos/%d", base, seed.crewBItemPhoto), http.StatusNotFound)
 	}
+	ownItemStatus := http.StatusNotFound
+	if kind == store.SharePeer || kind == store.ShareCrew {
+		ownItemStatus = http.StatusOK
+	}
+	fetch(fmt.Sprintf("%s/photos/%d", base, seed.crewAItemPhoto), ownItemStatus)
 	pairedStatus := http.StatusNotFound
 	if kind == store.SharePeer || kind == store.ShareProgress {
 		pairedStatus = http.StatusOK

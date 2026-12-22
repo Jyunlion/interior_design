@@ -6,10 +6,13 @@ import { repairCrewMessage } from '../../lib/repairs.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import ConcealedPhotos from './ConcealedPhotos.tsx'
+import { useConcealedPhotos } from './useConcealedPhotos.ts'
 
 function CaseRepairs({ caseData, onChanged }: { caseData: Case; onChanged: () => void }) {
   const [repairs, setRepairs] = useState<RepairRequest[]>([])
   const [error, setError] = useState('')
+  const concealed = useConcealedPhotos(caseData.id)
 
   const load = useCallback(() => {
     api
@@ -38,6 +41,7 @@ function CaseRepairs({ caseData, onChanged }: { caseData: Case; onChanged: () =>
     <div className="stack">
       <h2>業主報修</h2>
       <ErrorText message={error} />
+      <ConcealedPhotos groups={concealed} hint="敲牆前先看管線和防水怎麼做的。" />
       <ul className="group">
         {repairs.map((repair) => (
           <li key={repair.id} className="group__item">
