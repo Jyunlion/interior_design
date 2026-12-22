@@ -65,6 +65,8 @@ type shareProgress struct {
 	HandoverSignedAt *time.Time `json:"handoverSignedAt,omitempty"`
 	AcceptedAt       *time.Time `json:"acceptedAt,omitempty"`
 	AcceptedBy       string     `json:"acceptedBy,omitempty"`
+
+	unseenDecideDays []store.ShownDecideDay
 }
 
 type shareWarranty struct {
@@ -146,6 +148,8 @@ type shareView struct {
 
 	SeparateDesignFee *shareSeparateDesignFee `json:"separateDesignFee,omitempty"`
 	Questions         *shareQuestions         `json:"questions,omitempty"`
+
+	unseenDecideDays []store.ShownDecideDay
 }
 
 type shareCrew struct {
@@ -282,8 +286,11 @@ func (a *api) resolve(w http.ResponseWriter, r *http.Request) (store.ShareLink, 
 func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
 	if hit, ok := a.shareCache.lookup(token); ok {
-		if hit.recordOpen && !a.authenticated(r) && a.recordShareOpen(r.Context(), token) {
-			a.shareCache.openRecorded(token, a.store.Now())
+		if hit.recordOpen && !a.authenticated(r) {
+			a.recordDecideDaysSeen(r.Context(), hit.unseenDecideDays)
+			if a.recordShareOpen(r.Context(), token) {
+				a.shareCache.openRecorded(token, a.store.Now())
+			}
 		}
 		writeShareBody(w, hit.body)
 		return
@@ -309,7 +316,10 @@ func (a *api) getShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body = append(body, '\n')
-	a.shareCache.store(link.Token, body, stamp, openRecordedAt)
+	if !a.authenticated(r) {
+		a.recordDecideDaysSeen(r.Context(), view.unseenDecideDays)
+	}
+	a.shareCache.store(link.Token, body, stamp, openRecordedAt, view.unseenDecideDays...)
 	writeShareBody(w, body)
 }
 
@@ -326,6 +336,12 @@ func (a *api) recordShareOpen(ctx context.Context, token string) bool {
 		slog.Error("record share open", "error", err)
 	}
 	return recorded
+}
+
+func (a *api) recordDecideDaysSeen(ctx context.Context, shown []store.ShownDecideDay) {
+	if err := a.store.RecordDecideDaysSeen(ctx, shown); err != nil {
+		slog.Error("record decide days seen", "error", err)
+	}
 }
 
 func writeShareBody(w http.ResponseWriter, body []byte) {
@@ -392,6 +408,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		err = a.store.Together(ctx,
 			readInto(view.Progress, func(ctx context.Context) (shareProgress, error) { return a.buildProgress(ctx, c) }),
 			readByID(&view.StopNotices, c.ID, a.store.ShareStopNotices))
+		view.unseenDecideDays = view.Progress.unseenDecideDays
 		return view, err
 	case store.ShareAcceptance:
 		items, err := a.store.ListPunchItems(ctx, link.CaseID)
@@ -420,6 +437,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 			return shareView{}, err
 		}
 		view.Selections = store.SelectionsForClient(selections)
+		view.unseenDecideDays = store.UnseenDecideDays(selections)
 		view.SelectionTaxRate, err = a.store.ChangeOrderTaxRate(ctx, link.CaseID)
 		return view, err
 	case store.ShareDocument:
@@ -623,7 +641,11 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if c.AcceptedAt != nil {
 		sharedItems = withoutDeadlines(sharedItems)
 	}
-	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
+	var unseenDecideDays []store.ShownDecideDay
+	if sources.SelectionsShare.Token != "" {
+		unseenDecideDays = store.UnseenDecideDays(selections)
+	}
+	return shareProgress{unseenDecideDays: unseenDecideDays, Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedNeeds(sources.NeedsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: shareDesignDateChanges(design.Steps), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
@@ -655,6 +677,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.SelectionsToRedo = 0
 	summary.SelectionsToPrice = 0
 	summary.SelectionsToOrder = nil
+	summary.SelectionDecisions = nil
 	summary.UnsentShares = 0
 	summary.NeedsToReview = 0
 	summary.PendingCrewClaims = 0

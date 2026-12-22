@@ -1,5 +1,5 @@
 import type { DraftItem } from './items.ts'
-import { parseMoney } from './format.ts'
+import { parseMoney, parseWholeNumber } from './format.ts'
 
 export type PriceAdjustMode = 'percent' | 'amount'
 
@@ -49,11 +49,11 @@ export function adjustPrice(price: number, rule: PriceAdjustRule): { price: numb
 }
 
 export function parseRule(settings: PriceAdjustSettings): { rule: PriceAdjustRule | null; problem: string } {
-  const text = settings.value.trim().replace(/^\+/, '').replace(/%$/, '')
+  const text = settings.value.trim().replace(/^[+＋]/, '').replace(/[%％]$/, '')
   if (!text) {
     return { rule: null, problem: '' }
   }
-  const value = parseMoney(text)
+  const value = settings.mode === 'percent' ? parseWholeNumber(text) : parseMoney(text)
   if (settings.mode === 'percent') {
     if (value === null || value < MIN_PERCENT || value > MAX_PERCENT) {
       return { rule: null, problem: `百分比請填 ${MIN_PERCENT} 到 +${MAX_PERCENT} 之間的整數` }

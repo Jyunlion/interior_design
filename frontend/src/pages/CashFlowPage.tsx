@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { CashFlow, CashFlowItem } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import MoneyReading from '../components/MoneyReading.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -21,6 +22,7 @@ import {
   type CashFlowMode,
   type WeekBalance,
 } from '../lib/cashFlow.ts'
+import { moneyExample } from '../lib/format.ts'
 
 const forecastDays = 60
 
@@ -138,7 +140,7 @@ function CashFlowPage() {
   const [mode, setMode] = useState<CashFlowMode>('all')
   const [openingText, setOpeningText] = useState(loadOpeningBalance)
   const parsedOpening = openingBalanceOf(openingText)
-  const opening = parsedOpening ?? 0
+  const opening = parsedOpening ?? openingBalanceOf(loadOpeningBalance()) ?? 0
 
   useEffect(() => {
     api
@@ -175,7 +177,8 @@ function CashFlowPage() {
               onChange={(e) => changeOpening(e.target.value)}
             />
           </label>
-          <ErrorText message={parsedOpening === null ? '請填整數金額' : ''} />
+          <MoneyReading text={openingText} explained />
+          <ErrorText message={parsedOpening === null ? moneyExample : ''} />
           <p className="hint">只存在這支手機。</p>
           <div className="segmented segmented--4" role="group" aria-label="估計金額">
             {modes.map((m) => (

@@ -49,6 +49,8 @@ type clientTodo struct {
 
 	DismissedReport *store.DismissedTransferReport `json:"dismissedReport,omitempty"`
 
+	Decisions []store.OpenDecision `json:"decisions,omitempty"`
+
 	targetID    int64
 	since       *time.Time
 	remindedAt  *time.Time
@@ -252,7 +254,7 @@ func selectionsTodo(sources clientTodoSources) []clientTodo {
 	if len(groups) == 0 {
 		return nil
 	}
-	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: share.Token, targetID: sources.Case.ID,
+	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Decisions: store.OpenDecisions(sources.Selections), Token: share.Token, targetID: sources.Case.ID,
 		since: sentSince(share.SharedAt, laterOf(oldest, lastReply)), unsent: share.SharedAt == nil, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
 }
 

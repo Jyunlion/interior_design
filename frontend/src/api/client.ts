@@ -174,7 +174,7 @@ import type { Measurement, MeasurementInput } from './types.ts'
 import { clientItemInput, clientItemStatusInput } from './inputs.ts'
 import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
 import { materialOrderInput } from './inputs.ts'
-import { selectionCrewSuppliedInput, selectionLeadDaysInput, selectionOrdersInput } from './inputs.ts'
+import { selectionCrewSuppliedInput, selectionDecideByInput, selectionLeadDaysInput, selectionOrdersInput } from './inputs.ts'
 import type { SelectionLeadDaysInput, SelectionOrders, SelectionOrdersInput } from './types.ts'
 import type { CaseMaterialOrders, MaterialOrder, MaterialOrderInput, OpenMaterialOrders } from './types.ts'
 import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
@@ -612,6 +612,7 @@ export const api = {
   setSelectionsCrewSupplied: (caseId: number, selectionIds: number[], supplied: boolean) =>
     request<void>('PUT', `/cases/${caseId}/selection-crew-supplied`, selectionCrewSuppliedInput({ selectionIds, supplied })),
   setSelectionLeadDays: (id: number, input: SelectionLeadDaysInput) => request<Material>('PUT', `/selections/${id}/lead-days`, selectionLeadDaysInput(input)),
+  setSelectionDecideBy: (id: number, decideBy: string | null) => request<void>('PUT', `/selections/${id}/decide-by`, selectionDecideByInput({ decideBy })),
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>

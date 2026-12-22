@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -65,6 +66,9 @@ func canRemindClient(todo clientTodo, today time.Time) bool {
 	if expiringKinds[todo.Kind] && todo.DueOn != "" && (todo.Overdue || expiresWithinDays(todo.DueOn, today)) {
 		return true
 	}
+	if todo.Kind == todoSelections && todo.since != nil && decisionDue(todo.Decisions, today) {
+		return true
+	}
 	switch {
 	case waitReminderKinds[todo.Kind]:
 		return todo.since != nil && taipeiDaysBetween(*todo.since, today) >= clientWaitReminderDays
@@ -73,6 +77,10 @@ func canRemindClient(todo clientTodo, today time.Time) bool {
 	default:
 		return false
 	}
+}
+
+func decisionDue(decisions []store.OpenDecision, today time.Time) bool {
+	return len(decisions) > 0 && domain.DecisionDue(decisions[0].By, today.Format(time.DateOnly))
 }
 
 func remindedRecently(todo clientTodo, today time.Time) bool {

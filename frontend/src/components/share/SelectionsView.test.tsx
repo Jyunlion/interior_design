@@ -45,6 +45,19 @@ describe('SelectionsView', () => {
     expect(body).toEqual({ name: '林先生', choices: [3, 2], replies: [], seen: ['主臥/地板', '浴室/壁磚'] })
   })
 
+  it('shows the most urgent item first with the day to decide it', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
+    const dated = (id: number, item: string, by: string, changedFrom?: string) => ({ ...selection(id, '客浴', item, '白'), decision: { by, changedFrom } })
+    render(<SelectionsView token="tok" selections={[selection(1, '客浴', '鏡櫃', '白'), dated(2, '門檻', '2027-01-20', '2027-01-18'), dated(3, '地磚', '2027-01-10'), dated(4, '壁磚', '2027-01-04')]} onUpdated={vi.fn()} />)
+    const items = screen.getAllByRole('group')
+    expect(items.map((item) => item.querySelector('legend')?.textContent)).toEqual(['客浴・壁磚 請確認', '客浴・地磚 請確認', '客浴・門檻 請確認', '客浴・鏡櫃 請確認'])
+    expect(items[0]).toHaveTextContent('最好在 1/4（一）前決定，壁磚要先訂貨。現在可能會影響進度，請跟設計師說一聲')
+    expect(items[1]).toHaveTextContent('請在 1/10（日）前決定，地磚要先訂貨')
+    expect(items[2]).toHaveTextContent('日期改了，原本是 1/18（一）')
+    expect(items[3]).not.toHaveTextContent('前決定')
+    vi.useRealTimers()
+  })
+
   function stubConfirm(selections: Selection[] = []) {
     const sent: unknown[] = []
     vi.stubGlobal(
@@ -228,7 +241,8 @@ describe('SelectionsView', () => {
     const calls = stubReplies({ status: 200, body: { kind: 'selections', selections: [selection(1, '客廳', '地板', '超耐磨'), past, fixed] } })
     render(<LiveView initial={[open, past, fixed]} />)
     expect(screen.getAllByRole('button', { name: /收回這個回覆/ })).toHaveLength(1)
-    expect(screen.getByText('沒有「收回」按鈕的項目要更改，請直接跟設計師說。')).toBeTruthy()
+    expect(screen.getAllByText('回覆超過 24 小時，已經不能在這裡收回。要更改請用 LINE 傳訊息給設計師。')).toHaveLength(1)
+    expect(screen.queryByText(/沒有「收回」按鈕/)).toBeNull()
     expect(screen.getByText(/改變主意的話，請直接跟設計師說。/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '收回這個回覆：客廳・地板' }))
     expect(calls).toHaveLength(0)

@@ -1,4 +1,5 @@
 import { formatMoney } from '../lib/format.ts'
+import MoneyReading from './MoneyReading.tsx'
 import { MAX_PERCENT, MIN_PERCENT, tradeLabel, type PriceAdjustMode, type PriceAdjustSettings, type PriceChange } from '../lib/priceAdjust.ts'
 
 const PREVIEW_LIMIT = 30
@@ -68,6 +69,7 @@ export function PriceAdjustForm({ trades, settings, problem, onChange }: FormPro
               : '整數金額，直接加減，不再進位；低於 0 的會變成 0。')}
         </span>
       </label>
+      {settings.mode === 'amount' && <MoneyReading text={settings.value.trim().replace(/^[+＋]/, '')} explained />}
       <label className="checkbox">
         <input type="checkbox" checked={settings.includeCost} onChange={(event) => onChange({ ...settings, includeCost: event.target.checked })} />
         <span>成本單價也一起調</span>

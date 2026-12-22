@@ -203,12 +203,13 @@ export const crewPhotoItemPhotosInput = only<CrewPhotoItemPhotosInput>({ photoId
 export const crewPhotoItemWaivedInput = only<CrewPhotoItemWaivedInput>({ waived: true })
 import type { DrawingViewInput } from './types.ts'
 export const drawingViewInput = only<DrawingViewInput>({ name: true, documentId: true })
-import type { SelectionCrewSuppliedInput, SelectionLeadDaysInput, SelectionOrderInput, SelectionOrdersInput } from './types.ts'
+import type { SelectionCrewSuppliedInput, SelectionDecideByInput, SelectionLeadDaysInput, SelectionOrderInput, SelectionOrdersInput } from './types.ts'
 const selectionOrderInput = only<SelectionOrderInput>({ selectionId: true, vendor: true, note: true })
 const selectionOrdersFields = only<SelectionOrdersInput>({ orders: true, crewSupplied: true })
 export const selectionOrdersInput = (input: SelectionOrdersInput) => selectionOrdersFields({ ...input, orders: input.orders.map(selectionOrderInput) })
 export const selectionCrewSuppliedInput = only<SelectionCrewSuppliedInput>({ selectionIds: true, supplied: true })
 export const selectionLeadDaysInput = only<SelectionLeadDaysInput>({ leadDays: true, vendor: true })
+export const selectionDecideByInput = only<SelectionDecideByInput>({ decideBy: true })
 import type { MilestoneInput } from './types.ts'
 export const milestoneInput = only<MilestoneInput>({ name: true, amount: true, percentMilli: true })
 import type { EstimateInput, EstimateLineInput } from './types.ts'

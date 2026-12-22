@@ -5,10 +5,12 @@ import { formatDateTime, formatShortDateTime } from '../../lib/format.ts'
 import { hasPrice, pickedTotalText, priceDeltaText } from '../../lib/selectionPrice.ts'
 import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { reviewReply, type ItemChange, type ReplyReview } from '../../lib/selectionChanges.ts'
-import { canTakeBack, draftGroups, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, selectionTitle, type SelectionGroup } from '../../lib/selections.ts'
+import { canTakeBack, draftGroups, lastRejection, newestConfirmedFirst, optionLetter, rejectedPlaces, selectionTitle, takeBackBlockedText, type SelectionGroup } from '../../lib/selections.ts'
+import { firstToDecide } from '../../lib/selectionDecisions.ts'
 import { revealHeading, scrollBehavior } from '../../lib/reveal.ts'
 import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
+import DecideBy from './DecideBy.tsx'
 import TakeBackAnswer from './TakeBackAnswer.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -91,6 +93,7 @@ function WaitingItem({ token, group, answer, previous, change, priceMissing, onC
         <legend className="group__title">
           {group.title} <span className="muted">{single ? '請確認' : '請選一個'}</span>
         </legend>
+        {group.options[0].decision && <DecideBy item={group.options[0].item} decision={group.options[0].decision} />}
         {change && (
           <div className="notice notice--warning selection-sent">
             <strong>設計師剛改過這一項</strong>
@@ -204,7 +207,7 @@ function ReplyRefused({ reply }: { reply: ReplyReview }) {
 
 function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number }) {
   const [answers, setAnswers] = useState<Record<string, ItemAnswer>>({})
-  const groups = draftGroups(selections)
+  const groups = firstToDecide(draftGroups(selections))
   const items = answeredItems(groups, answers)
   const picks = items.flatMap(({ picked }) => (picked ? [picked] : []))
   const rejected = items.filter(({ answer }) => answer.none).length
@@ -292,7 +295,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
                     <span className="group__title">{selectionTitle(selection)}</span>
                     <span className="badge badge--warning">設計師再找</span>
                   </div>
-                  <p>您不喜歡之前的選項，設計師找好新的會再請您確認。{!canTakeBack(selection) && '改變主意的話，請直接跟設計師說。'}</p>
+                  <p>您不喜歡之前的選項，設計師找好新的會再請您確認。{!canTakeBack(selection) && !takeBackBlockedText(selection) && '改變主意的話，請直接跟設計師說。'}</p>
                   {selection.clientComment && <p className="selection-comment pre-wrap">您的留言：{selection.clientComment}</p>}
                   <TakeBackAnswer token={token} selection={selection} onTakenBack={(view) => handleTakenBack(selection, view)} />
                 </li>
@@ -321,7 +324,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
           )}
         </div>
       )}
-      {confirmed.some((selection) => !canTakeBack(selection) && !selection.takeBackBlocked) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
+      {confirmed.some((selection) => !canTakeBack(selection) && !takeBackBlockedText(selection)) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
       {groups.length === 0 && confirmed.some((selection) => selection.priceDelta) && (
         <p className="notice">有加減金額的項目，以您簽過名的變更單為準。</p>
       )}

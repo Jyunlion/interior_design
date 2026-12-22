@@ -3,8 +3,9 @@ import { useLocation } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, ClientRefund, ClientRefundMethod, SettlementOverview } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
+import MoneyReading from './MoneyReading.tsx'
 import ShareActions from './ShareActions.tsx'
-import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { formatDate, formatMoney, moneyExample, parseMoney, todayInTaipei } from '../lib/format.ts'
 import { clientRefundsAnchor, refundHowText, refundMessage, refundMethodLabel, refundMethods } from '../lib/settlement.ts'
 import { scrollBehavior } from '../lib/reveal.ts'
 
@@ -28,11 +29,13 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
   const [accountLast5, setAccountLast5] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const value = Number(amount)
-  const amountProblem = value > refundable ? `不能超過 ${formatMoney(refundable)}` : ''
+  const parsed = parseMoney(amount)
+  const value = parsed ?? 0
+  const unreadable = amount.trim() !== '' && (parsed === null || parsed < 0)
+  const amountProblem = unreadable ? moneyExample : value > refundable ? `不能超過 ${formatMoney(refundable)}` : ''
   const account = method === 'transfer' ? accountLast5 : ''
   const accountProblem = account !== '' && account.length !== accountLast5Length ? `要剛好 ${accountLast5Length} 位數字` : ''
-  const valid = Number.isInteger(value) && value > 0 && amountProblem === '' && accountProblem === '' && refundedOn !== ''
+  const valid = value > 0 && amountProblem === '' && accountProblem === '' && refundedOn !== ''
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -57,10 +60,11 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
           inputMode="numeric"
           value={amount}
           aria-invalid={amountProblem !== ''}
-          onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))}
+          onChange={(e) => setAmount(e.target.value)}
         />
         <span className={amountProblem ? 'error-text' : 'hint'}>{amountProblem || `最多 ${formatMoney(refundable)}`}</span>
       </label>
+      <MoneyReading text={amount} explained />
       <label className="field">
         <span>退款日期</span>
         <input className="input" type="date" max={todayInTaipei()} value={refundedOn} onChange={(e) => setRefundedOn(e.target.value)} />

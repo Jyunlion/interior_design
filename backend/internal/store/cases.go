@@ -128,7 +128,8 @@ type CaseSummary struct {
 	PayablesDueAmount int64  `json:"payablesDueAmount,omitempty"`
 	PayablesDueOn     string `json:"payablesDueOn,omitempty"`
 
-	SelectionsToOrder []DueSelectionOrder `json:"selectionsToOrder,omitempty"`
+	SelectionsToOrder  []DueSelectionOrder `json:"selectionsToOrder,omitempty"`
+	SelectionDecisions []OpenDecision      `json:"selectionDecisions,omitempty"`
 
 	DesignStepsDue []DueDesignStep `json:"designStepsDue,omitempty"`
 

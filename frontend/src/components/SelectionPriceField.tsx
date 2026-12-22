@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { needsAmount, priceChoices, untaxedNote, type PriceForm } from '../lib/selectionPrice.ts'
 import type { useFieldError } from '../lib/useFieldError.ts'
 import ErrorText from './ErrorText.tsx'
+import MoneyReading from './MoneyReading.tsx'
 
 type Props = {
   value: PriceForm
@@ -46,6 +47,7 @@ function SelectionPriceField({ value, taxRate, field, onChange }: Props) {
             {...field.control('amount')}
           />
           <ErrorText message={field.message('amount')} id={field.errorId('amount')} />
+          <MoneyReading text={value.amount} explained={field.message('amount') !== ''} />
           <p className="hint">填這一項的總差額{untaxedNote(taxRate)}。業主簽了變更單才算數。</p>
         </>
       )}

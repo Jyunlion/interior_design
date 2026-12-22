@@ -4,6 +4,7 @@ import type { PaymentMilestone, ShareView } from '../../api/types.ts'
 import { unbrokenMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { paymentShortfall, suggestedTransferAmount } from '../../lib/payments.ts'
 import ErrorText from '../ErrorText.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 
 const maxPendingReports = 3
@@ -58,6 +59,7 @@ export function TransferForm({ token, limit: shortfall, suggested, onUpdated, on
           <input className="input" type="date" max={todayInTaipei()} value={transferredOn} onChange={(e) => setTransferredOn(e.target.value)} />
         </label>
       </div>
+      <MoneyReading text={amount} />
       <label className="field">
         <span>您的帳號末五碼（選填）</span>
         <input

@@ -199,11 +199,21 @@ func (s *Store) CreateChangeOrder(ctx context.Context, caseID int64, input Chang
 	return s.loadChangeOrder(ctx, id)
 }
 
-func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOrderInput, now string) (int64, error) {
-	var number, id int64
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(number), 0) + 1 FROM change_orders WHERE case_id = ?`, caseID).Scan(&number); err != nil {
+func nextChangeOrderNumber(ctx context.Context, q scopeQueryer, caseID int64) (int64, error) {
+	var number int64
+	err := q.QueryRowContext(ctx,
+		`SELECT GREATEST(last_shown_change_order_number, (SELECT COALESCE(MAX(number), 0) FROM change_orders WHERE case_id = cases.id)) + 1
+		 FROM cases WHERE id = ?`, caseID).Scan(&number)
+	if err != nil {
 		return 0, fmt.Errorf("next change order number: %w", err)
+	}
+	return number, nil
+}
+
+func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOrderInput, now string) (int64, error) {
+	number, err := nextChangeOrderNumber(ctx, tx, caseID)
+	if err != nil {
+		return 0, err
 	}
 	taxRate, err := changeOrderTaxRate(ctx, tx, caseID)
 	if err != nil {
@@ -211,6 +221,7 @@ func insertChangeOrder(ctx context.Context, tx *Tx, caseID int64, input ChangeOr
 	}
 	subtotal := domain.Total(input.Items)
 	tax := domain.Tax(subtotal, taxRate)
+	var id int64
 	err = tx.QueryRowContext(ctx,
 		`INSERT INTO change_orders (case_id, number, title, reason, status, total, created_at, extra_days, reply_days, tax_rate, tax) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		caseID, number, input.Title, input.Reason, ChangeOrderDraft, subtotal+tax, now, input.ExtraDays, input.ReplyDays, taxRate, tax).Scan(&id)
@@ -287,6 +298,10 @@ func (s *Store) DeleteChangeOrder(ctx context.Context, id int64) error {
 		for _, step := range []deleteStep{
 			{`UPDATE crew_issues SET change_order_id = NULL WHERE change_order_id = ?`, []any{id}},
 			{`UPDATE client_requests SET status = ?, change_order_id = NULL, resolved_at = NULL WHERE change_order_id = ?`, []any{ClientRequestReceived, id}},
+			{`UPDATE cases SET last_shown_change_order_number = GREATEST(last_shown_change_order_number, o.number)
+			  FROM change_orders o
+			  WHERE o.id = ? AND cases.id = o.case_id
+			    AND (o.sent_at IS NOT NULL OR EXISTS (SELECT 1 FROM share_links WHERE kind = ? AND target_id = o.id))`, []any{id, ShareChangeOrder}},
 			{`DELETE FROM change_orders WHERE id = ?`, []any{id}},
 		} {
 			if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {

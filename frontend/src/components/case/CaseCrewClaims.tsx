@@ -15,6 +15,7 @@ import {
 import { claimExpectedPayHint, expectedPayOnError } from '../../lib/expenses.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
 import PaidOnField from '../PaidOnField.tsx'
 import Money from '../Money.tsx'
@@ -75,6 +76,7 @@ function RecordForm({ claim, onDone, onCancel }: { claim: ActionableClaim; onDon
           <input className="input" type="date" value={spentOn} onChange={(e) => setSpentOn(e.target.value)} />
         </label>
       </div>
+      <MoneyReading text={amount} />
       <label className="field">
         <span>付給誰</span>
         <input className="input" value={payee} onChange={(e) => setPayee(e.target.value)} />

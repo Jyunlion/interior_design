@@ -63,6 +63,9 @@ type Selection struct {
 	TakenBackAt   *time.Time `json:"-"`
 
 	TakeBackBlocked TakeBackBlocked `json:"takeBackBlocked,omitempty"`
+
+	Decision     *SelectionDecision `json:"decision,omitempty"`
+	decideSeenOn string
 }
 
 func (s Selection) priceUnsigned() bool {
@@ -78,6 +81,7 @@ func SelectionsForClient(selections []Selection) []Selection {
 		}
 		selection.ChangeOrderID, selection.ChangeOrderNumber, selection.ChangeOrderStatus = nil, 0, ""
 		selection.PriceSettled = false
+		selection.Decision = selection.Decision.forClient()
 		shown[i] = selection
 	}
 	return shown
@@ -110,14 +114,14 @@ func (s *Store) listSelections(ctx context.Context, scope caseScope) (byCase[Sel
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+selectionColumns+` FROM material_selections WHERE `+where+` ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, append(args, SelectionDraft)...)
+		`SELECT `+selectionColumns+selectionDecisionColumns+` FROM material_selections WHERE `+where+` ORDER BY CASE WHEN status = ? THEN 0 ELSE 1 END, id`, append(args, SelectionDraft)...)
 	if err != nil {
 		return nil, fmt.Errorf("list selections: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	selections := byCase[Selection]{}
+	selections, decisions := byCase[Selection]{}, newSelectionDecisions()
 	for rows.Next() {
-		selection, err := scanSelection(rows)
+		selection, err := decisions.scan(rows)
 		if err != nil {
 			return nil, fmt.Errorf("scan selection: %w", err)
 		}
@@ -126,6 +130,9 @@ func (s *Store) listSelections(ctx context.Context, scope caseScope) (byCase[Sel
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate selections: %w", err)
+	}
+	for _, listed := range selections {
+		decisions.addTo(listed)
 	}
 	return selections, nil
 }
@@ -136,16 +143,16 @@ const selectionColumns = `id, case_id, location, item, spec, note, status, confi
 	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), ''), price_settled_at IS NOT NULL,
 	COALESCE(answer_id, 0), taken_back_at`
 
-func scanSelection(row interface{ Scan(...any) error }) (Selection, error) {
+func scanSelection(row rowScanner, also ...any) (Selection, error) {
 	var selection Selection
 	var createdAt string
 	var confirmedAt, rejectedAt, takenBackAt sql.NullString
 	var priceDelta, changeOrderID sql.NullInt64
-	err := row.Scan(&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
+	targets := []any{&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
 		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
 		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus, &selection.PriceSettled,
-		&selection.AnswerID, &takenBackAt)
-	if err != nil {
+		&selection.AnswerID, &takenBackAt}
+	if err := row.Scan(append(targets, also...)...); err != nil {
 		return Selection{}, err
 	}
 	selection.CreatedAt = mustParseTime(createdAt)
@@ -202,8 +209,10 @@ func insertSelection(ctx context.Context, tx *Tx, caseID int64, input SelectionI
 	}
 	var id int64
 	err := tx.QueryRowContext(ctx,
-		`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now, proposalItemID, input.PriceDelta).Scan(&id)
+		`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta, decide_by_set) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+			(SELECT MAX(s.decide_by_set) FROM material_selections s WHERE s.case_id = ? AND s.location = ? AND s.item = ? AND s.status = ?)) RETURNING id`,
+		caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now, proposalItemID, input.PriceDelta,
+		caseID, input.Location, input.Item, SelectionDraft).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert selection: %w", err)
 	}

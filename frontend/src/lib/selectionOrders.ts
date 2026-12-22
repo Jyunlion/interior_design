@@ -5,7 +5,7 @@ import { daysBetween } from './todos.ts'
 export const selectionOrdersAnchor = 'selections-to-order'
 export const maxLeadDays = 365
 
-const soonDays = 3
+export const soonDays = 3
 
 export function selectionOrdersPath(caseId: number): string {
   return `/cases/${caseId}?tab=selections#${selectionOrdersAnchor}`

@@ -36,8 +36,11 @@ func TestAnyChangeAfterTheClientLookedRefusesThatItemOnly(t *testing.T) {
 		change func(selectionCase, store.Selection, store.SelectionInput)
 		want   store.SelectionStatus
 	}{
-		"nothing":  {func(selectionCase, store.Selection, store.SelectionInput) {}, store.SelectionConfirmed},
-		"trade":    {edited(func(input *store.SelectionInput) { input.Trade = "磁磚" }), store.SelectionConfirmed},
+		"nothing": {func(selectionCase, store.Selection, store.SelectionInput) {}, store.SelectionConfirmed},
+		"trade":   {edited(func(input *store.SelectionInput) { input.Trade = "磁磚" }), store.SelectionConfirmed},
+		"decide-by day": {func(sc selectionCase, shown store.Selection, _ store.SelectionInput) {
+			sc.setDecideBy(shown.ID, onDay("2027-01-05"), http.StatusNoContent)
+		}, store.SelectionConfirmed},
 		"spec":     {edited(func(input *store.SelectionInput) { input.Spec = "霧面灰" }), store.SelectionDraft},
 		"note":     {edited(func(input *store.SelectionInput) { input.Note = "正貼" }), store.SelectionDraft},
 		"name":     {edited(func(input *store.SelectionInput) { input.Item = "地磚" }), store.SelectionDraft},

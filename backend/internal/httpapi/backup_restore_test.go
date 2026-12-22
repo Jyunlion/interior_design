@@ -400,6 +400,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 		!anyRowMatches(t, tables["materials"], "lead_days", func(v any) bool { return fmt.Sprint(v) == "14" }) {
 		t.Fatal("seed data must include an order made from a selection, a selection the crew supplies and a material with lead days")
 	}
+	if !anyRowContains(t, tables["material_selections"], "decide_by_set", "2027-01-08") || !anyRowContains(t, tables["material_selections"], "decide_seen_from", "2027-01-05") {
+		t.Fatal("seed data must include a selection whose decide-by day changed after the client saw it")
+	}
 	if !anyRowHas(t, tables["material_orders"], "expense_id") {
 		t.Fatal("seed data must include a material order recorded as an expense")
 	}
@@ -592,6 +595,10 @@ func (tc *testClient) seedAnsweredSelections(caseID int64) {
 	mirror := tc.addSelection(caseID, store.SelectionInput{Location: "客浴", Item: "鏡櫃", Spec: "白色"})
 	tc.confirmSelections(caseID, mirror.ID)
 	tc.anonymous().do(http.MethodPost, fmt.Sprintf("/api/share/%s/selections/%d/take-back", link.Token, mirror.ID), store.SelectionTakeBackInput{Name: "王太太"}, http.StatusOK, nil)
+	for _, day := range []string{"2027-01-05", "2027-01-08"} {
+		tc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d/decide-by", mirror.ID), store.SelectionDecideByInput{DecideBy: &day}, http.StatusNoContent, nil)
+		tc.anonymous().shareView(link.Token)
+	}
 	counter := tc.addSelection(caseID, store.SelectionInput{Location: "廚房", Item: "檯面", Spec: "石英石", PriceDelta: delta(8000)})
 	tc.confirmSelections(caseID, counter.ID)
 	var order store.ChangeOrder

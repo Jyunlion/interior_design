@@ -76,6 +76,43 @@ describe('SelectionsTab', () => {
     expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('地板')
   })
 
+  it('lets the designer change, drop and restore the day to decide an item, once per item', async () => {
+    const draft = (id: number, item: string, decision: Selection['decision']): Selection => ({ ...confirmed, id, item, status: 'draft', confirmedAt: null, confirmedBy: '', decision })
+    const byRule = { by: '2099-01-10', source: 'rule', ruleDay: '2099-01-10', trade: '泥作', crewStartsOn: '2099-01-27' } as const
+    let tile: Selection['decision'] = byRule
+    const sent: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          expect(String(input)).toContain('/selections/2/decide-by')
+          const { decideBy } = JSON.parse(String(init.body)) as { decideBy: string | null }
+          sent.push(decideBy)
+          tile = decideBy === null ? byRule : { ...byRule, by: decideBy, source: decideBy ? 'designer' : 'cleared' }
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [draft(2, '地磚', tile), draft(3, '地磚', tile), draft(4, '地板', { by: '', source: 'rule', trade: '木作' })] : []))
+      }),
+    )
+    render(<SelectionsTab caseData={caseData} />)
+    expect(await screen.findAllByText('請業主 1/10（六）前決定')).toHaveLength(1)
+    expect(screen.getByText('沒有決定期限（還沒排木作進場）')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '改期限：主臥・地磚' }))
+    fireEvent.change(screen.getByLabelText('請業主在哪天前決定'), { target: { value: '2099-01-05' } })
+    fireEvent.click(screen.getByRole('button', { name: '存期限' }))
+    expect(await screen.findByText('請業主 1/5（一）前決定')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '改期限：主臥・地磚' }))
+    fireEvent.click(screen.getByRole('button', { name: '不要期限' }))
+    expect(await screen.findByText('沒有決定期限（您取消了期限）')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '訂期限：主臥・地磚' }))
+    fireEvent.click(screen.getByRole('button', { name: '照排程算（1/10（六））' }))
+    expect(await screen.findByText('請業主 1/10（六）前決定')).toBeInTheDocument()
+    expect(sent).toEqual(['2099-01-05', '', null])
+  })
+
   it('reminds the client on LINE when the selections link has waited 3 days', async () => {
     const draft: Selection = { ...confirmed, id: 3, location: '客浴', item: '地磚', status: 'draft', confirmedAt: null, confirmedBy: '' }
     const posts: string[] = []
