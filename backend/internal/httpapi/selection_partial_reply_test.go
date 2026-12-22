@@ -18,6 +18,7 @@ func TestClientAnswersSomeSelectionsAndLeavesTheRestWaiting(t *testing.T) {
 	matte := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客浴", Item: "壁磚", Spec: "霧面白", Trade: "泥作"})
 	mirror := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客浴", Item: "鏡櫃", Spec: "白色", Trade: "木作"})
 	crewLink := sc.assignmentLink(sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "泥作", StartsOn: "2026-12-04", EndsOn: "2026-12-06"}))
+	sc.markShareSent(sc.link)
 	*sc.clock = sc.clock.Add(24 * time.Hour)
 	sc.login()
 	sc.remindSelections(sc.caseID, http.StatusOK)
