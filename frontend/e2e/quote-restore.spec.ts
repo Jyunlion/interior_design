@@ -34,7 +34,7 @@ test('adding a blank item reuses the untouched first row, and a restored draft o
   await page.getByRole('button', { name: '第 1 項其他動作' }).click()
   await page.getByRole('menuitem', { name: '刪除' }).click()
   await page.getByRole('button', { name: '儲存' }).click()
-  await expect(page.getByText('已儲存')).toBeVisible()
+  await expect(page.getByText(/已儲存 \d\d:\d\d/)).toBeVisible()
   await expect(page.getByRole('button', { name: /未命名/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /客廳造型天花板/ })).toBeVisible()
   expect(designerFailures).toEqual([])

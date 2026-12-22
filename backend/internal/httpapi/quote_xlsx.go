@@ -30,7 +30,7 @@ func (a *api) exportQuoteXLSX(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	payments, err := a.store.ListPayments(ctx, quote.CaseID)
+	payments, err := a.store.ListPaymentsForQuote(ctx, quote)
 	if err != nil {
 		writeStoreError(w, err)
 		return
