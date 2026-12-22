@@ -5196,6 +5196,8 @@ html.share-large .share-page {
   .proposal-photos {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
 .measure-openings {
   display: flex;
   flex-direction: column;
