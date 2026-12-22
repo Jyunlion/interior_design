@@ -1,6 +1,6 @@
 ---
 name: wf-architecture
-description: Define the code architecture - folder structure, module boundaries and dependency direction, data model and database conventions, migrations and API conventions - before building. Researches official and widely accepted sources, starts from the baseline rules below, then writes project-specific rules and decisions to docs/architecture.md. Use in wf-init, and during wf-plan whenever a task adds a module or top-level directory, a table or schema change, an API surface or external service, or changes how parts depend on each other.
+description: Define folder structure, module boundaries, data model, migrations and API conventions from established sources and baseline rules, and record them in docs/architecture.md. Use in wf-init, during wf-plan when a task adds a module, table, schema change, API or external service, or when the owner asks for an architecture review.
 ---
 
 # Architecture
@@ -9,12 +9,12 @@ Goal: code that stays easy to find, change and run in parallel by several agents
 
 ## Steps
 
-1. **Check existing direction.** If `docs/architecture.md` exists, read it, follow it and only extend it (new modules, tables, routes, decisions). If an existing project has none, first document the structure as it actually is, then note where it departs from the baseline. Never restructure existing code as a side effect: a restructure is its own planned refactor item.
+1. **Check existing direction.** If `docs/architecture.md` exists, read it, follow it and only extend it (new modules, tables, routes, decisions): research just the new part, then go to step 5. Steps 2–4 in full, with the sources and template in `references/new-architecture.md`, are for a project that has no such file yet; if it already has code, first document the structure as it actually is, then note where it departs from the baseline.
 2. **Understand the needs.** From the request, code and docs, write down in a few lines: the product's parts (web, API, workers, CLI, desktop, mobile), core domain concepts and how they relate, expected scale (users, data volume, request rate), consistency needs (money, stock, bookings), integrations and external services, deployment target, and data with legal duties (personal data under Taiwan's PDPA 個資法, payments).
-3. **Research before deciding.** Consult at least one source from every row of the sources table that applies, plus the current official docs of the chosen frameworks, libraries and database. Note what applies to this project. If you cannot browse, say so, rely on your knowledge and mark those notes 「未查證」.
+3. **Research before deciding.** Consult at least one source from every row of the sources table that applies, plus the current official docs of the chosen frameworks, libraries and database. Open only the section that answers an open question, and note what applies to this project. If you cannot browse, say so, rely on your knowledge and mark those notes 「未查證」.
 4. **Define the architecture.** Start from the baseline rules, then adapt and extend them with what steps 2–3 found: the folder tree with each directory's responsibility, modules and allowed dependencies, the data model (entities, relations, owning module, key constraints), database and migration conventions, API conventions, config, errors, logging and test layout. Where the project deliberately departs from a baseline rule, write why.
 5. **Decide significant choices explicitly.** For each choice that is costly to reverse (database, module boundaries, sync vs. async processing, auth approach, a new external service), compare at least two options in one line each, pick one, and add it to 決策紀錄. Also record it as a major decision in the briefing.
-6. **Write** `docs/architecture.md` (zh-TW, Taiwan usage) using the template below, and put a short summary plus a link in the plan's 「技術設計」 section, naming the modules, tables and routes the task touches.
+6. **Write** `docs/architecture.md` (zh-TW, Taiwan usage), using the template for a new file, and put a short summary plus a link in the plan's 「技術設計」 section, naming the modules, tables and routes the task touches.
 7. **Build with it.** Follow `docs/architecture.md` while implementing; `wf-review` checks the diff against it. When a task changes the structure, schema or conventions, update the file in the same PR.
 
 ## Baseline rules
@@ -73,69 +73,6 @@ Goal: code that stays easy to find, change and run in parallel by several agents
 ### Tests
 
 - Unit tests next to the code (`_test.go`, `#[cfg(test)]`, colocated React tests); integration tests against a real database (local or containerized), not mocked SQL.
-
-## Sources
-
-| Need | Sources |
-|------|---------|
-| Go layout and style | go.dev "Organizing a Go module", Effective Go, Go Code Review Comments, Google Go Style Guide, Uber Go Style Guide |
-| Rust layout and style | Cargo Book (package layout, workspaces), Rust API Guidelines |
-| React structure | Bulletproof React (project structure), react.dev, Kent C. Dodds "Colocation" |
-| Architecture | Martin Fowler (MonolithFirst, ParallelChange), Three Dots Labs (clean architecture and repository pattern in Go), The Twelve-Factor App (12factor.net), C4 model (c4model.com) |
-| Database design | PostgreSQL docs and wiki "Don't Do This", SQL Style Guide (sqlstyle.guide), Use The Index, Luke (use-the-index-luke.com) |
-| Migrations | Strong Migrations (its PostgreSQL rules apply to any stack), docs of the chosen tool (goose, golang-migrate, Atlas, sqlx) |
-| API design | Google AIP (google.aip.dev), Zalando RESTful API Guidelines, Microsoft REST API Guidelines, RFC 9457, OpenAPI |
-| Security | OWASP ASVS 5.0, OWASP Top 10, OWASP Cheat Sheet Series |
-| Decision records | Architecture Decision Records (Michael Nygard; adr.github.io) |
-
-## `docs/architecture.md` template
-
-```markdown
-# 架構
-
-## 概觀
-<系統由哪些部分組成、怎麼部署、和哪些外部服務互動；必要時附 mermaid 圖（C4 的系統脈絡或容器層級）>
-
-## 參考資料
-| 參考 | 連結 | 採用的做法 |
-|------|------|-----------|
-
-## 資料夾結構
-（目錄樹，每個目錄附一句職責）
-
-## 模組與依賴方向
-| 模組 | 職責 | 可以依賴 | 不可依賴 |
-|------|------|---------|---------|
-
-## 資料模型
-<主要實體、關聯與所屬模組；必要時附 mermaid erDiagram>
-
-## 資料庫規範
-- 資料庫：<選擇與理由>
-- 命名：...
-- 型別：<時間、金額、主鍵>
-- 索引：...
-- Migration：<工具、檔案位置、安全規則>
-
-## API 規範
-- 路由與命名：...
-- 錯誤格式：...
-- 分頁、篩選、排序：...
-- 版本與相容性：...
-
-## 設定、錯誤與日誌
-- ...
-
-## 測試
-- <單元測試與整合測試的位置與做法>
-
-## 本專案的架構規則
-- <依專案內容訂出的規則；偏離基本規則時寫明理由>
-
-## 決策紀錄
-| 日期 | 決策 | 考慮過的選項 | 理由 | 影響 |
-|------|------|-------------|------|------|
-```
 
 ## Rules
 
