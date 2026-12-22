@@ -3,7 +3,7 @@
 - 日期：2026-12-22
 - 狀態：完成
 - 需求：#472；接 [selections-to-orders](2026-12-22-selections-to-orders.md)
-- PR：待補
+- PR：[#540](https://github.com/Jyunlion/interior_design/pull/540)
 
 ## 目標
 
