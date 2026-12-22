@@ -73,3 +73,8 @@
   color: var(--primary);
   font-size: 1.25rem;
 }
+
+.own-drawing__seen {
+  color: var(--ok);
+  font-size: 0.875rem;
+}

@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, CaseSummary, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
@@ -147,6 +147,7 @@ function PermitLine({ caseData }: { caseData: Case }) {
 function CaseDetailPage() {
   const caseId = Number(useParams().caseId)
   const [searchParams, setSearchParams] = useSearchParams()
+  const { hash } = useLocation()
   const { tab, siteView, moneyView, changeView, quoteView } = resolveCaseTab(searchParams.get('tab'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
@@ -399,7 +400,7 @@ function CaseDetailPage() {
             <Suspense fallback={tabLoading}>
               {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
               {siteView === 'selections' && <SelectionsPanel caseData={caseData} onChanged={reload} />}
-              {siteView === 'documents' && <DocumentsTab caseData={caseData} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
+              {siteView === 'documents' && <DocumentsTab caseData={caseData} anchor={hash.slice(1)} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
             </Suspense>
           </>
         )}

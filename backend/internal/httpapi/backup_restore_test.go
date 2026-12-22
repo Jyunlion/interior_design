@@ -201,6 +201,9 @@ func seedEveryBackupTable(tc *testClient) {
 	var planReviews caseDrawingReviews
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/drawing-reviews", caseID), nil, http.StatusOK, &planReviews)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/review/todos", floorPlan.ID), store.DrawingReviewTodosInput{ItemIDs: []int64{planReviews.Reviews[0].Items[0].ID}}, http.StatusOK, nil)
+	secondPlan := tc.uploadDocument(caseID, map[string]string{"groupId": fmt.Sprint(floorPlan.GroupID), "note": "插座右移", "revisionTrades": "水電"}, "application/pdf", "%PDF-1.4 plan v2", http.StatusCreated)
+	electrician := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2027-01-15", EndsOn: "2027-01-16"})
+	client.do(http.MethodPost, "/api/share/"+tc.assignmentLink(electrician)+"/drawing-views", store.DrawingViewInput{Name: "阿明", DocumentID: secondPlan.ID}, http.StatusOK, nil)
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true})
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
 	var schedule []store.CrewAssignment
@@ -423,6 +426,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["document_approvals"], "confirmed_at") || !anyRowHas(t, tables["document_approvals"], "last_reminded_at") {
 		t.Fatal("seed data must include a client-confirmed drawing that was reminded first")
+	}
+	if !anyRowIsTrue(t, tables["case_documents"], "needs_crew_check") || !anyRowContains(t, tables["case_documents"], "revision_trades", "水電") || !anyRowHas(t, tables["crew_drawing_views"], "crew_assignment_id") {
+		t.Fatal("seed data must include a drawing change that a crew confirmed")
 	}
 	if !anyRowContains(t, tables["crew_contacts"], "insurance_note", "國泰產險") || !anyRowContains(t, tables["crew_contacts"], "insurance_updated_by", store.CrewInsuranceByCrew) {
 		t.Fatal("seed data must include crew insurance the crew filled in")

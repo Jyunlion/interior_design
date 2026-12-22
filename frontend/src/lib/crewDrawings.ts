@@ -3,6 +3,8 @@ import { sameTrade } from './tradeKey.ts'
 
 const namedDrawings = 3
 
+export const previewTypes = ['image/jpeg', 'image/png', 'image/webp']
+
 export function includesTrade(trades: string[], trade: string): boolean {
   return trades.some((candidate) => sameTrade(candidate, trade))
 }

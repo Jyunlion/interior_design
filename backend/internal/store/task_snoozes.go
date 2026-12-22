@@ -15,7 +15,7 @@ const (
 	maxSnoozeDays             = 14
 )
 
-var snoozeUntilTomorrowOnly = map[string]bool{"delayRisk": true, "payables": true, "crewReadiness": true, "selectionsToOrder": true, "crewChangeDrafts": true, "crewResults": true}
+var snoozeUntilTomorrowOnly = map[string]bool{"delayRisk": true, "payables": true, "crewReadiness": true, "drawingUpdates": true, "selectionsToOrder": true, "crewChangeDrafts": true, "crewResults": true}
 
 type TaskSnooze struct {
 	TaskKey     string `json:"taskKey"`

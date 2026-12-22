@@ -41,6 +41,9 @@ func (s *Store) SetDocumentTrades(ctx context.Context, id int64, input DocumentT
 		if err := checkDocumentTrades(category, trades); err != nil {
 			return err
 		}
+		if err := retagRevisions(ctx, tx, groupID, trades); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE case_documents SET trades = ? WHERE group_id = ?`, strings.Join(trades, crewListSeparator), groupID); err != nil {
 			return fmt.Errorf("set document trades: %w", err)
 		}
@@ -50,6 +53,62 @@ func (s *Store) SetDocumentTrades(ctx context.Context, id int64, input DocumentT
 		return CaseDocument{}, err
 	}
 	return s.GetDocument(ctx, id)
+}
+
+func tagsWithRevision(tags string, revision []string) (string, error) {
+	if tags == "" {
+		return tags, nil
+	}
+	merged := normalizedTrades(append(splitLines(tags), revision...))
+	return strings.Join(merged, crewListSeparator), checkTradeLimits(merged)
+}
+
+func retagRevisions(ctx context.Context, tx *Tx, groupID int64, tags []string) error {
+	type revision struct {
+		id              int64
+		before, affects []string
+	}
+	revisions := []revision{}
+	err := eachRow(ctx, tx, "drawing revisions to retag",
+		`SELECT id, trades, revision_trades FROM case_documents WHERE group_id = ? AND needs_crew_check FOR UPDATE`, []any{groupID},
+		func(row rowScanner) error {
+			var entry revision
+			var before, affects string
+			if err := row.Scan(&entry.id, &before, &affects); err != nil {
+				return fmt.Errorf("scan drawing revision: %w", err)
+			}
+			entry.before, entry.affects = splitLines(before), splitLines(affects)
+			revisions = append(revisions, entry)
+			return nil
+		})
+	if err != nil {
+		return err
+	}
+	for _, entry := range revisions {
+		affects := retaggedRevision(entry.affects, entry.before, tags)
+		stillAffects := len(affects) > 0 || len(entry.affects) == 0
+		if _, err := tx.ExecContext(ctx, `UPDATE case_documents SET revision_trades = ?, needs_crew_check = ? WHERE id = ?`,
+			strings.Join(affects, crewListSeparator), stillAffects, entry.id); err != nil {
+			return fmt.Errorf("retag drawing revision: %w", err)
+		}
+	}
+	return nil
+}
+
+func retaggedRevision(affects, before, after []string) []string {
+	switch {
+	case len(before) == 0 && len(affects) == 0:
+		return after
+	case len(before) == 0 || len(affects) == 0 || len(after) == 0:
+		return affects
+	}
+	kept := slices.DeleteFunc(slices.Clone(affects), func(trade string) bool { return !taggedForTrade(after, trade) })
+	for _, trade := range after {
+		if !taggedForTrade(before, trade) {
+			kept = append(kept, trade)
+		}
+	}
+	return kept
 }
 
 func (s *Store) CrewDrawingTitles(ctx context.Context, caseID int64, trade string) ([]string, error) {

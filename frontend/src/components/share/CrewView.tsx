@@ -8,7 +8,8 @@ import { offDaysBetween, offDaysText } from '../../lib/workCalendar.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DayRangeText from './DayRangeText.tsx'
-import CrewDrawings, { OwnDrawings } from './CrewDrawings.tsx'
+import CrewDrawingUpdates from './CrewDrawingUpdates.tsx'
+import CrewDrawings, { OwnDrawings, SeenDrawings } from './CrewDrawings.tsx'
 import CrewDone from './CrewDone.tsx'
 import CrewRework, { DoneReviewNotice } from './CrewRework.tsx'
 import { crewReviewState } from '../../lib/crewDoneReview.ts'
@@ -204,8 +205,10 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
       <CrewRework token={token} crew={crew} onUpdated={onUpdated} />
       <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />
       <CrewSignerBar />
+      <CrewDrawingUpdates token={token} crew={crew} onUpdated={onUpdated} />
       <EntryConfirm token={token} crew={crew} onUpdated={onUpdated} />
       <OwnDrawings token={token} crew={crew} />
+      <SeenDrawings crew={crew} />
       <SiteRules crew={crew} />
       <DesignerNote note={crew.note} />
       <CrewPayAck token={token} crew={crew} onUpdated={onUpdated} />

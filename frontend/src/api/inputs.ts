@@ -193,6 +193,8 @@ import type { CrewPhotoItemPhotosInput, CrewPhotoItemWaivedInput, PhotoListInput
 export const photoListInput = only<PhotoListInput>({ trade: true, names: true })
 export const crewPhotoItemPhotosInput = only<CrewPhotoItemPhotosInput>({ photoIds: true })
 export const crewPhotoItemWaivedInput = only<CrewPhotoItemWaivedInput>({ waived: true })
+import type { DrawingViewInput } from './types.ts'
+export const drawingViewInput = only<DrawingViewInput>({ name: true, documentId: true })
 import type { SelectionCrewSuppliedInput, SelectionLeadDaysInput, SelectionOrderInput, SelectionOrdersInput } from './types.ts'
 const selectionOrderInput = only<SelectionOrderInput>({ selectionId: true, vendor: true, note: true })
 const selectionOrdersFields = only<SelectionOrdersInput>({ orders: true, crewSupplied: true })
