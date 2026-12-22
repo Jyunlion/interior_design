@@ -818,7 +818,7 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	case store.ShareChangeOrder:
 		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
 	case store.ShareProgress:
-		return photo.SiteLogID != nil || photo.SelectionID != nil || photo.ClientUpload
+		return photo.SiteLogID != nil || photo.ClientUpload
 	case store.ShareAcceptance:
 		return photo.PunchItemID != nil
 	case store.ShareSelections:

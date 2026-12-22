@@ -526,7 +526,11 @@ func shareLeakBodies(t *testing.T, client *testClient, seed *leakSweepSeed, kind
 	}
 	fetch(fmt.Sprintf("%s/photos/%d", base, seed.selectionPhoto), crewSelectionStatus)
 	fetch(fmt.Sprintf("%s/photos/%d", base, seed.otherSelectionPhoto), clientSelectionStatus)
-	fetch(fmt.Sprintf("%s/photos/%d", base, seed.draftSelectionPhoto), clientSelectionStatus)
+	draftSelectionStatus := clientSelectionStatus
+	if kind == store.ShareProgress {
+		draftSelectionStatus = http.StatusNotFound
+	}
+	fetch(fmt.Sprintf("%s/photos/%d", base, seed.draftSelectionPhoto), draftSelectionStatus)
 	switch kind {
 	case store.ShareDocument, store.ShareDrawingApproval:
 		fetch(base+"/document", http.StatusOK)

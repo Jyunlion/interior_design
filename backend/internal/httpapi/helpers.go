@@ -12,7 +12,10 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-const maxJSONBytes = 1 << 20
+const (
+	maxJSONBytes            = 1 << 20
+	maxRequesterHeaderBytes = 500
+)
 
 type errorResponse struct {
 	Error   string `json:"error"`
@@ -31,6 +34,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "wrong_state", stateMessage(err))
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid", invalidMessage(err))
+	case store.IsUnstorableText(err):
+		writeError(w, http.StatusBadRequest, "invalid", "文字裡有無法儲存的字元，請刪掉後重新輸入")
 	default:
 		if !noteRequestError(w, err) {
 			slog.Error("request failed", "error", err)
@@ -437,7 +442,12 @@ func requester(r *http.Request, name string) store.Requester {
 	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
 		ip = forwarded + ", " + ip
 	}
-	return store.Requester{Name: name, IP: ip, UserAgent: r.UserAgent()}
+	agent := r.UserAgent()
+	return store.Requester{
+		Name:      name,
+		IP:        strings.ToValidUTF8(ip[max(0, len(ip)-maxRequesterHeaderBytes):], ""),
+		UserAgent: strings.ToValidUTF8(agent[:min(len(agent), maxRequesterHeaderBytes)], ""),
+	}
 }
 
 func inlineDisposition(fileName string) string {

@@ -274,7 +274,10 @@ func (s *Store) UpdateMaterial(ctx context.Context, id int64, input MaterialInpu
 func (s *Store) DeleteMaterial(ctx context.Context, id int64) error {
 	var dropped []string
 	err := s.inTx(ctx, func(tx *Tx) error {
-		var err error
+		err := lockMaterials(ctx, tx)
+		if err != nil {
+			return err
+		}
 		if dropped, err = dropMaterialPhotos(ctx, tx, id, nil); err != nil {
 			return err
 		}
