@@ -76,7 +76,6 @@ func TestClientSeesPricesAndConfirmsOnlyTheTotalShown(t *testing.T) {
 	all := []int64{upgrade.ID, cheaper.ID, unstated.ID}
 	sc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d", upgrade.ID), store.SelectionInput{Location: "客廳", Item: "地板", Spec: "海島型", PriceDelta: delta(15000)}, http.StatusOK, nil)
 	sc.answer(http.StatusConflict, confirmRequest{Choices: all, PriceTotal: delta(9000)})
-	sc.answer(http.StatusConflict, confirmRequest{Choices: []int64{upgrade.ID, cheaper.ID}, PriceTotal: delta(12000)})
 	*sc.clock = sc.clock.Add(time.Minute)
 	view := sc.answer(http.StatusOK, confirmRequest{Choices: all, PriceTotal: delta(12000), Replies: []store.SelectionReply{{SelectionID: upgrade.ID, Comment: " 顏色再深一點 "}}})
 	for _, selection := range view.Selections {
@@ -113,7 +112,7 @@ func TestClientLikesNoneAndConfirmsTheRest(t *testing.T) {
 	none := store.SelectionReply{SelectionID: walnut.ID, None: true, Comment: "都太深了"}
 	sc.answer(http.StatusBadRequest, confirmRequest{Choices: []int64{ash.ID}, Replies: []store.SelectionReply{none}})
 	sc.answer(http.StatusBadRequest, confirmRequest{Replies: []store.SelectionReply{none, {SelectionID: ash.ID, Comment: "重複"}}})
-	sc.answer(http.StatusBadRequest, confirmRequest{Replies: []store.SelectionReply{none, {SelectionID: oak.ID, Comment: "已確認的不能回"}}})
+	sc.answer(http.StatusConflict, confirmRequest{Replies: []store.SelectionReply{none, {SelectionID: oak.ID, Comment: "已確認的不能回"}}})
 	sc.answer(http.StatusBadRequest, confirmRequest{Replies: []store.SelectionReply{{SelectionID: walnut.ID, None: true, Comment: strings.Repeat("長", 501)}}})
 	*sc.clock = sc.clock.Add(time.Minute)
 	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{tile.ID}, Replies: []store.SelectionReply{none}, PriceTotal: delta(0)})

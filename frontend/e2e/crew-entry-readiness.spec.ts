@@ -49,6 +49,7 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
     await expect(gaps.getByText('業主還沒確認 1 項選材：浴室 壁磚')).toBeVisible()
     const { client, clientPage, clientFailures } = await openClient(browser)
     await clientPage.goto(link ?? '')
+    await clientPage.getByRole('radio', { name: /就用這個/ }).check()
     await clientPage.getByLabel(/姓名|名字/).first().fill('簡小姐')
     await clientPage.getByRole('button', { name: /確認/ }).last().click()
     await expect(clientPage.getByText(/已確認/).first()).toBeVisible()

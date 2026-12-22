@@ -255,8 +255,9 @@ func selectionsTodo(sources clientTodoSources) []clientTodo {
 		return nil
 	}
 	groups := map[string]bool{}
-	var oldest *time.Time
+	var oldest, lastReply *time.Time
 	for _, selection := range sources.Selections {
+		lastReply = laterOf(laterOf(lastReply, selection.ConfirmedAt), selection.RejectedAt)
 		if selection.Status == store.SelectionDraft {
 			groups[selection.Location+"\x00"+selection.Item] = true
 			if oldest == nil || selection.CreatedAt.Before(*oldest) {
@@ -268,7 +269,7 @@ func selectionsTodo(sources clientTodoSources) []clientTodo {
 		return nil
 	}
 	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: share.Token, targetID: sources.Case.ID,
-		since: sentSince(share.SharedAt, oldest), unsent: share.SharedAt == nil, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
+		since: sentSince(share.SharedAt, laterOf(oldest, lastReply)), unsent: share.SharedAt == nil, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
 }
 
 func sentSince(sentAt, readyAt *time.Time) *time.Time {

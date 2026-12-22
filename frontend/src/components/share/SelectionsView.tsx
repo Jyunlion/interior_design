@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
-import type { Selection } from '../../api/types.ts'
+import type { Selection, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { hasPrice, pickedTotalText, priceDeltaText, sumPrices } from '../../lib/selectionPrice.ts'
-import { answeredItems, itemAnswer, selectionAnswers, submitLabel, type ItemAnswer } from '../../lib/selectionAnswers.ts'
+import { answeredItems, selectionAnswers, submitLabel, unanswered, type ItemAnswer } from '../../lib/selectionAnswers.ts'
 import { draftGroups, lastRejection, optionLetter, rejectedPlaces, selectionTitle, type SelectionGroup } from '../../lib/selections.ts'
+import { scrollBehavior } from '../../lib/reveal.ts'
 import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -95,10 +96,18 @@ function WaitingItem({ token, group, answer, previous, priceMissing, onChange }:
         {group.options.map((option, index) => (
           <Choice key={option.id} name={name} checked={answer.pick === option.id} label={single ? '就用這個' : `選項 ${optionLetter(index)}`} onPick={() => onChange({ ...answer, pick: option.id, none: false })}>
             <SelectionDetails token={token} selection={option} priceMissing={priceMissing} />
+            {option.photoIds.length === 0 && <p className="text-warning selection-no-photo">沒有照片，請先看實品</p>}
           </Choice>
         ))}
         <Choice name={name} checked={answer.none} label={single ? '不喜歡，請設計師再找' : '都不喜歡，請設計師再找'} className="selection-option--none" onPick={() => onChange({ ...answer, pick: undefined, none: true })} />
-        {(answer.none || answer.pick !== undefined) && <CommentField title={group.title} answer={answer} onChange={onChange} />}
+        {(answer.none || answer.pick !== undefined) && (
+          <>
+            <CommentField title={group.title} answer={answer} onChange={onChange} />
+            <button type="button" className="button button--quiet button--small" aria-label={`這項之後再回覆：${group.title}`} onClick={() => onChange(unanswered)}>
+              這項之後再回覆
+            </button>
+          </>
+        )}
       </fieldset>
     </li>
   )
@@ -116,12 +125,40 @@ function PriceTotal({ picks, taxRate }: { picks: Selection[]; taxRate: number })
   )
 }
 
-function submitHint(rejected: number, total: number): string {
-  if (rejected === total) {
+function submitHint(rejected: number, answered: number): string {
+  if (answered > 0 && rejected === answered) {
     return '送出後設計師會看到您的回覆，找好新的選項再請您確認。'
   }
   const confirmed = '確認後師傅會照這些品牌、型號、色號施作；之後要更換，設計師會另外新增一筆請您確認，可能需要追加費用。'
   return rejected > 0 ? `${confirmed}不喜歡的項目，設計師會再找新的給您。` : confirmed
+}
+
+type SentReply = { confirmed: Selection[]; rejected: string[] }
+
+function ReplySent({ reply, waiting }: { reply: SentReply; waiting: string[] }) {
+  return (
+    <div className="notice notice--done selection-sent" role="status">
+      <strong>已送出，設計師會收到通知</strong>
+      {reply.confirmed.length > 0 && (
+        <div>
+          <p>您確認了 {reply.confirmed.length} 項：</p>
+          <ul>
+            {reply.confirmed.map((selection) => (
+              <li key={selection.id}>
+                {selectionTitle(selection)}：{selection.spec}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {reply.rejected.length > 0 && (
+        <p>
+          請設計師再找 {reply.rejected.length} 項：{reply.rejected.join('、')}
+        </p>
+      )}
+      <p>{waiting.length > 0 ? `還有 ${waiting.length} 項等您回覆：${waiting.join('、')}` : '每一項都回覆了，沒有等您確認的選材。'}</p>
+    </div>
+  )
 }
 
 function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdateProps & { selections: Selection[]; taxRate?: number }) {
@@ -130,15 +167,35 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
   const items = answeredItems(groups, answers)
   const picks = items.flatMap(({ picked }) => (picked ? [picked] : []))
   const rejected = items.filter(({ answer }) => answer.none).length
-  const unanswered = groups.length - picks.length - rejected
+  const leftForLater = groups.filter((group) => !items.some((item) => item.group === group)).map((group) => group.title)
   const showsPrice = groups.some((group) => group.options.some(hasPrice))
   const confirmed = selections.filter((s) => s.status === 'confirmed')
   const redoing = rejectedPlaces(selections)
+  const [sent, setSent] = useState<SentReply | null>(null)
+  const top = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (sent) {
+      top.current?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' })
+    }
+  }, [sent])
+
+  function handleSent(view: ShareView) {
+    setSent({ confirmed: picks, rejected: items.flatMap(({ group, answer }) => (answer.none ? [group.title] : [])) })
+    setAnswers({})
+    onUpdated(view)
+  }
 
   return (
-    <section className="stack">
+    <section ref={top} className="stack">
+      {sent && <ReplySent reply={sent} waiting={groups.map((group) => group.title)} />}
       {selections.length === 0 && <p className="muted">目前沒有選材紀錄。</p>}
-      {groups.length > 0 && <p className="muted">共 {groups.length} 項待您確認，請對照樣品或照片看過品牌、型號、色號。</p>}
+      {groups.length > 0 && (
+        <p className="muted">
+          共 {groups.length} 項待您確認，請對照樣品或照片看過品牌、型號、色號。
+          {groups.length > 1 && '可以先回覆看好的幾項，其他的之後再回。'}
+        </p>
+      )}
       {groups.length > 0 && (
         <ul className="group">
           {groups.map((group) => (
@@ -146,7 +203,7 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
               key={group.key}
               token={token}
               group={group}
-              answer={itemAnswer(group, answers[group.key])}
+              answer={answers[group.key] ?? unanswered}
               previous={lastRejection(selections, group)}
               priceMissing={group.options.some(hasPrice)}
               onChange={(answer) => setAnswers((current) => ({ ...current, [group.key]: answer }))}
@@ -191,13 +248,18 @@ function SelectionsView({ token, selections, taxRate = 0, onUpdated }: UpdatePro
       {groups.length === 0 && confirmed.some((selection) => selection.priceDelta) && (
         <p className="notice">有加減金額的項目，以您簽過名的變更單為準。</p>
       )}
+      {items.length > 0 && leftForLater.length > 0 && (
+        <p className="notice">
+          這次會送出 {items.length} 項。還有 {leftForLater.length} 項沒回覆：{leftForLater.join('、')}。沒回覆的會留著，之後再開同一個連結回覆就可以。
+        </p>
+      )}
       {groups.length > 0 && (
         <ConfirmForm
-          label={submitLabel(groups.length, rejected)}
-          hint={submitHint(rejected, groups.length)}
-          blocker={unanswered > 0 ? `還有 ${unanswered} 項還沒選。` : ''}
+          label={submitLabel(groups.length, items.length, rejected)}
+          hint={submitHint(rejected, items.length)}
+          blocker={items.length === 0 ? '還沒選任何一項，請至少回覆一項再送出。' : ''}
           onConfirm={(name) => api.answerSelections(token, name, selectionAnswers(items, sumPrices(picks)))}
-          onUpdated={onUpdated}
+          onUpdated={handleSent}
         />
       )}
     </section>

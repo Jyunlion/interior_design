@@ -48,3 +48,22 @@
 .selection-reply {
   margin-top: 8px;
 }
+
+.selection-no-photo {
+  margin: 4px 0 0;
+}
+
+.selection-sent {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.selection-sent p,
+.selection-sent ul {
+  margin: 0;
+}
+
+.selection-sent ul {
+  padding-left: 1.25em;
+}

@@ -1233,6 +1233,7 @@ describe('SharePage', () => {
     expect(await screen.findByText('選材確認單')).toBeInTheDocument()
     expect(screen.getByText('冠軍 60x60 霧面灰')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林小姐' } })
+    fireEvent.click(screen.getByRole('radio', { name: /就用這個/ }))
     fireEvent.click(screen.getByRole('button', { name: '確認這 1 項選材' }))
     expect(await screen.findByText(/林小姐 於/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /確認這/ })).not.toBeInTheDocument()
