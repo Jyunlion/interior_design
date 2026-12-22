@@ -2,6 +2,7 @@
 
 - 日期：2026-12-22
 - 狀態：完成
+- PR：[#549](https://github.com/Jyunlion/interior_design/pull/549)
 - 來源：使用者測試；接 [client-needs-list](2026-12-22-client-needs-list.md)、[switch-outlet-list](2026-12-22-switch-outlet-list.md)、[crew-content-changes](2026-12-22-crew-content-changes.md)
 
 ## 目標
