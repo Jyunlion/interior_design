@@ -12,13 +12,13 @@ export function materialPath(id: number): string {
   return `${materialsPath}/${id}`
 }
 
-export type MaterialForm = Omit<MaterialInput, 'price'> & { price: string }
+export type MaterialForm = Omit<MaterialInput, 'price' | 'leadDays'> & { price: string; leadDays?: string }
 
-export const emptyMaterialForm: MaterialForm = { trade: '', name: '', spec: '', vendor: '', vendorContact: '', price: '', unit: '', note: '', photoIds: [] }
+export const emptyMaterialForm: MaterialForm = { trade: '', name: '', spec: '', vendor: '', vendorContact: '', price: '', unit: '', note: '', photoIds: [], leadDays: '' }
 
 export function toMaterialForm(material: MaterialInput): MaterialForm {
-  const { trade, name, spec, vendor, vendorContact, price, unit, note, photoIds } = material
-  return { trade, name, spec, vendor, vendorContact, price: price > 0 ? String(price) : '', unit, note, photoIds }
+  const { trade, name, spec, vendor, vendorContact, price, unit, note, photoIds, leadDays } = material
+  return { trade, name, spec, vendor, vendorContact, price: price > 0 ? String(price) : '', unit, note, photoIds, leadDays: leadDays > 0 ? String(leadDays) : '' }
 }
 
 export function nextFromSameVendor(form: MaterialForm): MaterialForm {
@@ -26,16 +26,16 @@ export function nextFromSameVendor(form: MaterialForm): MaterialForm {
 }
 
 export function hasMaterialContent(form: MaterialForm): boolean {
-  return form.photoIds.length > 0 || [form.name, form.spec, form.price, form.note].some((text) => text.trim() !== '')
+  return form.photoIds.length > 0 || [form.name, form.spec, form.price, form.leadDays ?? '', form.note].some((text) => text.trim() !== '')
 }
 
 export function materialTitle(material: Pick<Material, 'name' | 'spec'>): string {
   return [material.name, material.spec].filter(Boolean).join(' ')
 }
 
-export function materialVendorLine(material: Pick<Material, 'vendor' | 'price' | 'unit'>): string {
+export function materialVendorLine(material: Pick<Material, 'vendor' | 'price' | 'unit'> & { leadDays?: number }): string {
   const price = material.price > 0 ? [formatMoney(material.price), material.unit].filter(Boolean).join('／') : ''
-  return [material.vendor, price].filter(Boolean).join('・')
+  return [material.vendor, price, material.leadDays ? `交期 ${material.leadDays} 天` : ''].filter(Boolean).join('・')
 }
 
 export type TradeFilter = { trade: string; count: number }

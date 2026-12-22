@@ -75,6 +75,11 @@ export function lastRejection(selections: Selection[], group: SelectionGroup): S
   return place && wantsOtherOptions({ ...place, waiting: false }) ? place.rejected : undefined
 }
 
+export function orderableSelections(selections: Selection[], linkedId: number | null): Selection[] {
+  const current = new Set([...progressByPlace(selections).values()].flatMap((place) => (place.confirmed && !place.waiting && !wantsOtherOptions(place) ? [place.confirmed.id] : [])))
+  return selections.filter((selection) => current.has(selection.id) || selection.id === linkedId)
+}
+
 export function unbilledDifferences(selections: Selection[]): Selection[] {
   return [...progressByPlace(selections).values()].flatMap((place) =>
     place.confirmed && !place.waiting && !wantsOtherOptions(place) && place.confirmed.priceDelta && !place.confirmed.changeOrderId && !place.confirmed.priceSettled ? [place.confirmed] : [],

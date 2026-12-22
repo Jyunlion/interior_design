@@ -26,6 +26,8 @@ type MaterialOrderInput struct {
 	Trade      string `json:"trade"`
 	OrderedOn  string `json:"orderedOn"`
 	ExpectedOn string `json:"expectedOn"`
+
+	SelectionID *int64 `json:"selectionId"`
 }
 
 type MaterialOrder struct {
@@ -43,6 +45,10 @@ type MaterialOrder struct {
 	ExpenseID     *int64                        `json:"expenseId"`
 	ExpenseAmount int64                         `json:"expenseAmount"`
 	CreatedAt     time.Time                     `json:"createdAt"`
+
+	SelectionID    *int64                      `json:"selectionId"`
+	SelectionState MaterialOrderSelectionState `json:"selectionState,omitempty"`
+	SelectionNow   string                      `json:"selectionNow,omitempty"`
 }
 
 func (o MaterialOrder) has(warning domain.MaterialOrderWarning) bool {
@@ -95,10 +101,16 @@ func (input MaterialOrderInput) normalized(today string) (MaterialOrderInput, er
 	return input, nil
 }
 
-const materialOrderColumns = `mo.id, mo.case_id, mo.item, mo.vendor, mo.note, mo.trade, mo.ordered_on, mo.expected_on, mo.arrived_on,
+const materialOrderOwnColumns = `mo.id, mo.case_id, mo.item, mo.vendor, mo.note, mo.trade, mo.ordered_on, mo.expected_on, mo.arrived_on,
 	COALESCE((SELECT CAST(json_agg(json_build_object('trade', ka.trade, 'startsOn', ka.starts_on)) AS TEXT) FROM crew_assignments ka
 		WHERE ka.case_id = mo.case_id AND mo.trade <> '' AND ka.done_at IS NULL), ''), mo.created_at,
-	mo.expense_id, COALESCE((SELECT e.amount FROM case_expenses e WHERE e.id = mo.expense_id), 0)`
+	mo.expense_id, COALESCE((SELECT e.amount FROM case_expenses e WHERE e.id = mo.expense_id), 0),
+	mo.selection_id, `
+
+const (
+	materialOrderColumns                   = materialOrderOwnColumns + orderedPlaceColumn
+	materialOrderColumnsWithoutClientState = materialOrderOwnColumns + `''`
+)
 
 type openCrewStart struct {
 	Trade    string `json:"trade"`
@@ -113,22 +125,30 @@ func firstCrewStartFor(trade, rawStarts string) (string, error) {
 	if err := json.Unmarshal([]byte(rawStarts), &starts); err != nil {
 		return "", fmt.Errorf("decode open crew starts: %w", err)
 	}
+	return firstStartOf(starts, trade), nil
+}
+
+func firstStartOf(starts []openCrewStart, trade string) string {
 	first := ""
 	for _, start := range starts {
 		if domain.SameTrade(start.Trade, trade) && (first == "" || start.StartsOn < first) {
 			first = start.StartsOn
 		}
 	}
-	return first, nil
+	return first
 }
 
 const materialOrderOrder = ` ORDER BY CASE WHEN mo.arrived_on = '' THEN 0 ELSE 1 END, CASE WHEN mo.expected_on = '' THEN 1 ELSE 0 END,
 	CASE WHEN mo.arrived_on = '' THEN mo.expected_on ELSE '' END, mo.arrived_on DESC, mo.id`
 
 func (s *Store) queryMaterialOrders(ctx context.Context, where string, args ...any) ([]MaterialOrder, error) {
+	return s.selectMaterialOrders(ctx, materialOrderColumns, where, args...)
+}
+
+func (s *Store) selectMaterialOrders(ctx context.Context, columns, where string, args ...any) ([]MaterialOrder, error) {
 	today := s.today()
 	orders := []MaterialOrder{}
-	err := eachRow(ctx, s.db, "material orders", `SELECT `+materialOrderColumns+` FROM material_orders mo WHERE `+where+materialOrderOrder, args,
+	err := eachRow(ctx, s.db, "material orders", `SELECT `+columns+` FROM material_orders mo WHERE `+where+materialOrderOrder, args,
 		func(row rowScanner) error {
 			order, err := scanMaterialOrder(row, today)
 			if err != nil {
@@ -142,15 +162,19 @@ func (s *Store) queryMaterialOrders(ctx context.Context, where string, args ...a
 
 func scanMaterialOrder(row rowScanner, today string, extra ...any) (MaterialOrder, error) {
 	var order MaterialOrder
-	var createdAt, crewStarts string
-	var expenseID sql.NullInt64
+	var createdAt, crewStarts, place string
+	var expenseID, selectionID sql.NullInt64
 	dest := append([]any{&order.ID, &order.CaseID, &order.Item, &order.Vendor, &order.Note, &order.Trade, &order.OrderedOn,
-		&order.ExpectedOn, &order.ArrivedOn, &crewStarts, &createdAt, &expenseID, &order.ExpenseAmount}, extra...)
+		&order.ExpectedOn, &order.ArrivedOn, &crewStarts, &createdAt, &expenseID, &order.ExpenseAmount, &selectionID, &place}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return order, err
 	}
 	order.ExpenseID = nullableID(expenseID)
-	var err error
+	order.SelectionID = nullableID(selectionID)
+	err := order.compareWithSelection(place)
+	if err != nil {
+		return order, err
+	}
 	if order.CrewStartsOn, err = firstCrewStartFor(order.Trade, crewStarts); err != nil {
 		return order, err
 	}
@@ -193,12 +217,13 @@ func (s *Store) CreateMaterialOrder(ctx context.Context, caseID int64, input Mat
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
+		if err := ensureSelectionInCase(ctx, tx, caseID, input.SelectionID); err != nil {
+			return err
+		}
 		now := s.timestamp()
-		if err := tx.QueryRowContext(ctx,
-			`INSERT INTO material_orders (case_id, item, vendor, note, trade, ordered_on, expected_on, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Item, input.Vendor, input.Note, input.Trade, input.OrderedOn, input.ExpectedOn, now, now).Scan(&id); err != nil {
-			return fmt.Errorf("insert material order: %w", err)
+		var err error
+		if id, err = insertMaterialOrder(ctx, tx, caseID, input, now); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, now)
 	})
@@ -206,6 +231,32 @@ func (s *Store) CreateMaterialOrder(ctx context.Context, caseID int64, input Mat
 		return MaterialOrder{}, err
 	}
 	return s.getMaterialOrder(ctx, id)
+}
+
+func insertMaterialOrder(ctx context.Context, tx *Tx, caseID int64, input MaterialOrderInput, now string) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx,
+		`INSERT INTO material_orders (case_id, item, vendor, note, trade, ordered_on, expected_on, selection_id, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.Item, input.Vendor, input.Note, input.Trade, input.OrderedOn, input.ExpectedOn, input.SelectionID, now, now).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert material order: %w", err)
+	}
+	return id, nil
+}
+
+func ensureSelectionInCase(ctx context.Context, tx *Tx, caseID int64, selectionID *int64) error {
+	if selectionID == nil {
+		return nil
+	}
+	var found bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM material_selections WHERE id = ? AND case_id = ?)`, *selectionID, caseID).Scan(&found); err != nil {
+		return fmt.Errorf("find the ordered selection: %w", err)
+	}
+	if !found {
+		return fmt.Errorf("%w: the ordered selection is not in this case", ErrInvalid)
+	}
+	return nil
 }
 
 func (s *Store) UpdateMaterialOrder(ctx context.Context, id int64, input MaterialOrderInput) (MaterialOrder, error) {
@@ -218,10 +269,13 @@ func (s *Store) UpdateMaterialOrder(ctx context.Context, id int64, input Materia
 		return MaterialOrder{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := ensureSelectionInCase(ctx, tx, current.CaseID, input.SelectionID); err != nil {
+			return err
+		}
 		now := s.timestamp()
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE material_orders SET item = ?, vendor = ?, note = ?, trade = ?, ordered_on = ?, expected_on = ?, updated_at = ? WHERE id = ?`,
-			input.Item, input.Vendor, input.Note, input.Trade, input.OrderedOn, input.ExpectedOn, now, id); err != nil {
+			`UPDATE material_orders SET item = ?, vendor = ?, note = ?, trade = ?, ordered_on = ?, expected_on = ?, selection_id = ?, updated_at = ? WHERE id = ?`,
+			input.Item, input.Vendor, input.Note, input.Trade, input.OrderedOn, input.ExpectedOn, input.SelectionID, now, id); err != nil {
 			return fmt.Errorf("update material order: %w", err)
 		}
 		return touchCase(ctx, tx, current.CaseID, now)
@@ -331,12 +385,7 @@ func countMaterialOrderWarnings(orders []MaterialOrder) map[int64]materialOrderC
 	return counts
 }
 
-func (s *Store) withMaterialOrderWarnings(ctx context.Context, scope caseScope, cases []CaseWithSummary) (byCase[MaterialOrder], error) {
-	where, args := scope.filter("mo.case_id")
-	orders, err := s.queryMaterialOrders(ctx, where+` AND mo.arrived_on = '' AND (mo.expected_on <> '' OR mo.trade <> '')`, args...)
-	if err != nil {
-		return nil, err
-	}
+func addMaterialOrderWarnings(cases []CaseWithSummary, orders []MaterialOrder) {
 	counts := countMaterialOrderWarnings(orders)
 	for i := range cases {
 		if cases[i].ArchivedAt != nil {
@@ -346,11 +395,10 @@ func (s *Store) withMaterialOrderWarnings(ctx context.Context, scope caseScope, 
 		cases[i].Summary.MaterialOrdersOverdue = entry.overdue
 		cases[i].Summary.MaterialOrdersLate = entry.late
 	}
-	return groupByCase(orders, func(order MaterialOrder) int64 { return order.CaseID }), nil
 }
 
 func (s *Store) CrewMaterialOrders(ctx context.Context, caseID int64, trade, crewStartsOn string) ([]MaterialOrder, error) {
-	orders, err := s.queryMaterialOrders(ctx, `mo.case_id = ? AND mo.trade <> ''`, caseID)
+	orders, err := s.selectMaterialOrders(ctx, materialOrderColumnsWithoutClientState, `mo.case_id = ? AND mo.trade <> ''`, caseID)
 	if err != nil {
 		return nil, err
 	}

@@ -14,10 +14,11 @@ import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIs
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { homeReadiness, readinessCaseList, readinessCovers, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
+import { dueSelectionTiming, dueSelectionTitle, selectionOrdersPath } from './selectionOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
 import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -40,6 +41,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'crewIssues',
   'drawingUpdates',
   'crewReadiness',
+  'selectionsToOrder',
   'unsentShares',
   'remind',
   'drawings',
@@ -133,6 +135,10 @@ export function designStepsDueCount(summary: CaseSummary): number {
   return summary.designStepsDue?.length ?? 0
 }
 
+export function selectionsToOrderCount(summary: CaseSummary): number {
+  return summary.selectionsToOrder?.length ?? 0
+}
+
 export function crewDoneToConfirmCount(summary: CaseSummary): number {
   return summary.crewDoneToConfirm ?? 0
 }
@@ -177,6 +183,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewInsurance: (c) => `/cases/${c.id}?tab=schedule`,
   crewDone: (c) => `/cases/${c.id}?tab=schedule`,
   designSteps: (c) => `/cases/${c.id}?tab=design-steps`,
+  selectionsToOrder: (c) => selectionOrdersPath(c.id),
 }
 
 export function focusPath(c: Case, focus: TodayFocus): string {
@@ -207,6 +214,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
   crewInsurance: crewInsuranceDueCount,
   crewDone: crewDoneToConfirmCount,
   designSteps: designStepsDueCount,
+  selectionsToOrder: selectionsToOrderCount,
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
@@ -233,6 +241,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   crewInsurance: '師傅意外險快到期',
   crewDone: '師傅完工待確認',
   designSteps: '設計步驟到期',
+  selectionsToOrder: '選材該下訂',
 }
 
 function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix = ''): TodayTask {
@@ -243,7 +252,7 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
 
 const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'unsentShares', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'] as const
 
-const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'designSteps'>, string> = {
+const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'designSteps' | 'selectionsToOrder'>, string> = {
   crewIssuesWaiting: '件',
   crewIssues: '件',
   drawingUpdates: '組',
@@ -298,6 +307,8 @@ export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei())
       return focusLabels.feedback
     case 'designSteps':
       return designStepsText(summary.designStepsDue ?? [])
+    case 'selectionsToOrder':
+      return summary.selectionsToOrder?.length ? `${dueSelectionTitle(summary.selectionsToOrder)}，${dueSelectionTiming(summary.selectionsToOrder, today)}` : ''
     case 'unpaidLabor':
       return `${focusLabels.unpaidLabor} ${unpaidLaborCount(summary)} 位・${formatMoney(summary.unpaidLaborAmount ?? 0)}`
     default:
@@ -371,6 +382,15 @@ function designStepsTask(entries: CaseCount[]): TodayTask {
   return { key: 'designSteps', label: `${focusLabels.designSteps}：${step.name}`, detail: `${formatDay(step.dueOn)}・${c.name}`, to: singleCasePaths.designSteps(c) }
 }
 
+function selectionsToOrderTask(entries: CaseCount[], today: string): TodayTask {
+  if (entries.length > 1) {
+    return caseTask('selectionsToOrder', entries, `${focusLabels.selectionsToOrder} ${total(entries)} 項`)
+  }
+  const [{ c }] = entries
+  const due = c.summary.selectionsToOrder ?? []
+  return { key: 'selectionsToOrder', label: dueSelectionTitle(due), detail: `${c.name}・${dueSelectionTiming(due, today)}`, to: singleCasePaths.selectionsToOrder(c) }
+}
+
 function quietLeads(leads: StaleLead[], cases: Case[]): StaleLead[] {
   const listedElsewhere = new Set(cases.filter((c) => (c.summary.clientRemindsDue ?? 0) > 0 || clientReplyCount(c.summary) > 0 || designStepsDueCount(c.summary) > 0).map((c) => c.id))
   return leads.filter((lead) => lead.kind === 'intake' || !listedElsewhere.has(lead.id))
@@ -442,6 +462,10 @@ export function todayTasks(
     tasks.push({ key: 'crewReadiness', label: `${c.name}・${focusLabels.crewReadiness}`, detail: readinessDetail(crews), to: readinessPath(c.id, crews) })
   } else if (unready.length > 1) {
     tasks.push({ key: 'crewReadiness', label: `${focusLabels.crewReadiness} ${unready.length} 案`, detail: readinessCaseList(unready), focus: 'crewReadiness' })
+  }
+  const toOrder = countsBy(cases, selectionsToOrderCount)
+  if (toOrder.length > 0) {
+    tasks.push(selectionsToOrderTask(toOrder, today))
   }
   const remind = countsBy(cases, remindCount)
   if (remind.length > 0) {

@@ -45,6 +45,7 @@ import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
 import { waitingCrewIssues } from '../lib/crewIssues.ts'
+import { selectionsToOrderCount } from '../lib/todayTasks.ts'
 import { materialOrderAlertCount } from '../lib/materialOrders.ts'
 
 const tabLoading = <p className="muted">載入中…</p>
@@ -389,8 +390,8 @@ function CaseDetailPage() {
                   {v.key === 'selections' && caseData.summary.pendingSelections === 0 && (caseData.summary.clientItemsDue ?? 0) > 0 && (
                     <span className="tabs__dot" aria-label="業主自備品快到期" />
                   )}
-                  {v.key === 'selections' && caseData.summary.pendingSelections === 0 && !caseData.summary.clientItemsDue && materialOrderAlertCount(caseData.summary) > 0 && (
-                    <span className="tabs__dot" aria-label="材料到貨要追" />
+                  {v.key === 'selections' && caseData.summary.pendingSelections === 0 && !caseData.summary.clientItemsDue && (selectionsToOrderCount(caseData.summary) > 0 || materialOrderAlertCount(caseData.summary) > 0) && (
+                    <span className="tabs__dot" aria-label={selectionsToOrderCount(caseData.summary) > 0 ? '選材該下訂' : '材料到貨要追'} />
                   )}
                 </button>
               ))}

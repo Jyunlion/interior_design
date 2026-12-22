@@ -24,3 +24,22 @@ func TestMaterialKeyIgnoresTypingDifferences(t *testing.T) {
 		}
 	}
 }
+
+func TestSameMaterialFindsTheLibraryItemBehindASelection(t *testing.T) {
+	cases := []struct {
+		name, spec, item, itemSpec string
+		want                       bool
+	}{
+		{"地磚", "冠軍 60x60", "地磚", "冠軍60×60", true},
+		{"霧面灰磚", "冠軍 60x60", "浴室地面", "霧面灰磚 冠軍 60x60", true},
+		{"霧面灰", "冠軍 60x60 霧面灰", "浴室地面", "冠軍 60x60 霧面灰", true},
+		{"地磚", "冠軍 60x60", "浴室地面", "冠軍 60x60", false},
+		{"地磚", "", "地磚", "冠軍 60x60", false},
+		{"地磚", "冠軍 60x60", "地磚", "冠軍 30x60", false},
+	}
+	for _, tc := range cases {
+		if got := SameMaterial(tc.name, tc.spec, tc.item, tc.itemSpec); got != tc.want {
+			t.Errorf("SameMaterial(%q, %q, %q, %q) = %v", tc.name, tc.spec, tc.item, tc.itemSpec, got)
+		}
+	}
+}

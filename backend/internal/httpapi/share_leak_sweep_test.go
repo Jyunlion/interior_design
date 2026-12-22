@@ -109,6 +109,7 @@ var commonDeniedKeys = []string{
 	"notes", "clientPhone", "crewPhone",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
 	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "designStepsDue", "unseenDrawings", "revisionTrades", "needsCrewCheck",
+	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied",
 }
 
 var clientLinkKinds = []store.ShareKind{
@@ -208,6 +209,18 @@ func (tc *testClient) seedSelectionFromLibrary(caseID int64, value func(leakCana
 	prefilled := tc.selectionFromMaterial(caseID, material.ID)
 	prefilled.Location = "客浴"
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), prefilled, http.StatusCreated, nil)
+}
+
+func (tc *testClient) seedSelectionOrders(caseID int64, value func(leakCanary) string, ordered, unordered int64) {
+	tc.t.Helper()
+	for _, id := range []int64{ordered, unordered} {
+		tc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d/lead-days", id), store.SelectionLeadDaysInput{LeadDays: 30, Vendor: value(canaryMaterialOrder)}, http.StatusOK, nil)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-orders", caseID), store.SelectionOrdersInput{
+		Orders: []store.SelectionOrderInput{{SelectionID: ordered, Vendor: value(canaryMaterialOrder), Note: "主浴"}}}, http.StatusCreated, nil)
+	if due := tc.listedCases()[caseID].SelectionsToOrder; len(due) == 0 {
+		tc.t.Fatal("the sweep needs a confirmed selection that must be ordered soon")
+	}
 }
 
 func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
@@ -442,6 +455,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	picked := tc.waitingSelections(caseID)
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: value(canarySelectionElse), Choices: picked, PriceTotal: tc.priceTotalOf(caseID, picked), Replies: []store.SelectionReply{{SelectionID: faucet.ID, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{faucet.ID}}, http.StatusOK, nil)
+	unordered := picked[slices.IndexFunc(picked, func(id int64) bool { return id != faucet.ID })]
+	tc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d/trade", unordered), store.SelectionTradeInput{Trade: "水電"}, http.StatusOK, nil)
+	tc.seedSelectionOrders(caseID, value, faucet.ID, unordered)
 	disliked := tc.addSelection(caseID, store.SelectionInput{Location: "主浴", Item: "鏡櫃", Spec: value(canarySelectionElse), Trade: "水電", PriceDelta: canaryAmount(value(canaryPriceDelta))})
 	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "陳小姐", Replies: []store.SelectionReply{{SelectionID: disliked.ID, None: true, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
 	seed.draftSelectionPhoto = addSelection(store.SelectionInput{Location: "客浴", Item: "花灑", Spec: value(canarySelectionElse), Note: value(canarySelectionElse), Trade: "水電"})

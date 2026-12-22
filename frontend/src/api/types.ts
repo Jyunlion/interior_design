@@ -118,6 +118,7 @@ export type CaseSummary = {
   crewResultsToTell?: number[]
   selectionsToRedo?: number
   selectionsToPrice?: number
+  selectionsToOrder?: DueSelectionOrder[]
   unsentShares?: number
   designStepsDue?: DueDesignStep[]
 }
@@ -2879,6 +2880,7 @@ export type MaterialOrderInput = {
   trade: string
   orderedOn: string
   expectedOn: string
+  selectionId: number | null
 }
 
 export type MaterialOrderWarning = 'late_for_crew' | 'overdue'
@@ -2892,7 +2894,35 @@ export type MaterialOrder = MaterialOrderInput & {
   expenseId: number | null
   expenseAmount: number
   createdAt: string
+  selectionState?: 'changed' | 'reopened'
+  selectionNow?: string
 }
+
+export type SelectionToOrder = {
+  selectionId: number
+  location: string
+  item: string
+  spec: string
+  trade: string
+  vendor: string
+  leadDays: number
+  crewStartsOn: string
+  orderBy: string
+  priceUnsigned: boolean
+  previouslyItem: string
+}
+
+export type SelectionOrders = { toOrder: SelectionToOrder[]; crewSupplied: SelectionToOrder[] }
+
+export type DueSelectionOrder = Pick<SelectionToOrder, 'trade' | 'crewStartsOn' | 'orderBy'> & { name: string }
+
+export type SelectionOrderInput = { selectionId: number; vendor: string; note: string }
+
+export type SelectionOrdersInput = { orders: SelectionOrderInput[]; crewSupplied: number[] }
+
+export type SelectionCrewSuppliedInput = { selectionIds: number[]; supplied: boolean }
+
+export type SelectionLeadDaysInput = { leadDays: number; vendor: string }
 
 export type CaseMaterialOrders = { orders: MaterialOrder[]; trades: { trade: string; startsOn: string }[] }
 
@@ -3024,6 +3054,7 @@ export type MaterialInput = {
   unit: string
   note: string
   photoIds: number[]
+  leadDays: number
 }
 
 export type Material = MaterialInput & { id: number; createdAt: string; updatedAt: string }

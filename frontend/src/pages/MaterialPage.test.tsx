@@ -16,6 +16,7 @@ const tile: Material = {
   unit: '坪',
   note: '',
   photoIds: [9],
+  leadDays: 0,
   createdAt: '2026-12-22T00:00:00Z',
   updatedAt: '2026-12-22T00:00:00Z',
 }
@@ -70,11 +71,15 @@ describe('MaterialPage', () => {
     fireEvent.change(screen.getByLabelText('參考價（NT$，選填）'), { target: { value: '約 900' } })
     fireEvent.click(screen.getByRole('button', { name: '存好再加一個' }))
     expect(screen.getByRole('alert').textContent).toContain('整數金額')
-    expect(sent).toEqual([])
     fireEvent.change(screen.getByLabelText('參考價（NT$，選填）'), { target: { value: '1,200' } })
+    fireEvent.change(screen.getByLabelText(/^平常交期/), { target: { value: '兩週' } })
+    fireEvent.click(screen.getByRole('button', { name: '存好再加一個' }))
+    expect(screen.getByRole('alert').textContent).toBe('交期請填 1 到 365 天')
+    expect(sent).toEqual([])
+    fireEvent.change(screen.getByLabelText(/^平常交期/), { target: { value: '14' } })
     fireEvent.click(screen.getByRole('button', { name: '存好再加一個' }))
     expect(await screen.findByText('已存「壁磚」')).toBeTruthy()
-    expect(sent[0]).toMatchObject({ method: 'POST', body: { name: '壁磚', vendor: '小林磁磚', price: 1200, photoIds: [] } })
+    expect(sent[0]).toMatchObject({ method: 'POST', body: { name: '壁磚', vendor: '小林磁磚', price: 1200, photoIds: [], leadDays: 14 } })
     expect((screen.getByLabelText(/^名稱/) as HTMLInputElement).value).toBe('')
     expect((screen.getByLabelText('廠商（選填）') as HTMLInputElement).value).toBe('小林磁磚')
   })

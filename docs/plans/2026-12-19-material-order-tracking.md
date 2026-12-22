@@ -39,7 +39,7 @@
   | POST | `/api/material-orders/{id}/reopen` | 清除到貨日；未到貨 409 |
   | DELETE | `/api/material-orders/{id}` | 204 |
 - 前端：`CaseMaterialOrders.tsx`、`lib/materialOrders.ts`（標籤、警示文字、LINE 文字），`todayTasks.ts` 新 focus `materialOrders`，`attention.ts` 旗標與案件卡去處，`inputs.ts` 加 `materialOrderInput`（`frontend_contract_test.go` 對照）。
-- 考慮過：把警示算在 SQL 裡（少一次查詢，但規則分散在 SQL 與前端）；選材加 `selection_id` 外鍵（只是帶入文字，不需要關聯）。
+- 考慮過：把警示算在 SQL 裡（少一次查詢，但規則分散在 SQL 與前端）。選材的關聯後來由 [確認的選材一鍵下訂](2026-12-22-selections-to-orders.md) 補上。
 
 ## 實作差異
 - 業主進度連結歸零摘要；另一位設計師的唯讀分享（`peer`）沿用單案匯出，看得到材料下訂（與支出、廠商一致），已加進分享外洩掃描。

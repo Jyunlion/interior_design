@@ -8,7 +8,7 @@ export type SnoozedTask = { task: TodayTask; until: string }
 
 const neverSnoozedKeys: readonly string[] = ['crewIssuesWaiting', 'crewChangeDrafts']
 
-const tomorrowOnlyKeys: readonly string[] = ['delayRisk', 'payables', 'crewReadiness', 'crewResults', 'drawingUpdates']
+const tomorrowOnlyKeys: readonly string[] = ['delayRisk', 'payables', 'crewReadiness', 'crewResults', 'drawingUpdates', 'selectionsToOrder']
 
 export function snoozeFingerprint(task: TodayTask): string {
   return `${task.label}|${task.detail}`

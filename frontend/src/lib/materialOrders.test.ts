@@ -28,6 +28,7 @@ const order: MaterialOrder = {
   warnings: ['late_for_crew'],
   expenseId: null,
   expenseAmount: 0,
+  selectionId: null,
   createdAt: '2026-12-15T02:00:00Z',
 }
 
