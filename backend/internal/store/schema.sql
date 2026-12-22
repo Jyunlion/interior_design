@@ -1447,6 +1447,14 @@ FROM change_orders o
 WHERE o.id = s.change_order_id AND o.status = 'draft'
   AND NOT EXISTS (SELECT 1 FROM line_items li WHERE li.owner_kind = 'change_order' AND li.owner_id = o.id AND li.selection_id = s.id);
 ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS agreed BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS studio_work_standards (
+    id         BIGINT PRIMARY KEY CHECK (id = 1),
+    lists      TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS work_standards TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS confirmed_standards TEXT NOT NULL DEFAULT '';
+UPDATE crew_assignments SET confirmed_standards = '[]' WHERE confirmed_at IS NOT NULL AND confirmed_standards = '';
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_by_set TEXT;
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_on TEXT NOT NULL DEFAULT '';
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_from TEXT NOT NULL DEFAULT '';

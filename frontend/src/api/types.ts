@@ -907,6 +907,7 @@ export type ShareCrew = {
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
   photoItems?: ShareCrewPhotoItem[]
+  standards?: ShareCrewStandard[]
   coverHolds?: CoverHold[]
 }
 
@@ -915,6 +916,8 @@ export type CrewDates = { startsOn: string; endsOn: string }
 export type CoverHold = { trade: string; names: string[] }
 
 export type MissingPhotoItem = { id: number; name: string }
+
+export type ShareCrewStandard = { text: string; new: boolean }
 
 export type ShareCrewPhotoItem = {
   id: number
@@ -1115,7 +1118,15 @@ export type CrewAssignmentInput = {
   dayRate?: number | null
   sundayWork: boolean
   photoList?: string[]
+  standards?: string[]
 }
+
+export type WorkStandardListInput = {
+  trade: string
+  lines: string[]
+}
+
+export type WorkStandardList = WorkStandardListInput
 
 export type PhotoListInput = {
   trade: string

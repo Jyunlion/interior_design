@@ -81,11 +81,11 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **概算**：`case_estimates`（每版一列，`lines` 為 JSON，傳出後鎖定）；`estimate_defaults` 跨案，記住設計師自己填過的金額（主鍵 `trade_key, house_type, level`）。
 - **設計階段**：`client_needs`（業主的需求，一項一列）、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（要不要再確認、提醒次數；由寫入時比對最近一版得出）、`design_agreements`（委託單，每版一列；簽名後各期寫進 `payment_milestones`，以 `design_agreement_id` 相連）、`design_steps`（設計時程；`first_due_on` 是業主看過後才改期的原訂日，`client_due_on` 是業主按「知道了」的日期）、`design_proposals`（每版一列，`group_id`＋`version`）→ `design_proposal_options` → `design_proposal_sections` → `design_proposal_items`（指向 `photos`，版本與方案共用同一張照片）。
 - **選材與材料**：`material_selections`（`proposal_item_id` 指回提案、`change_order_id` 指向價差做成的變更單，變更單那一行以 `line_items.selection_id` 指回來，兩邊由 `billSelectionLines` 一起改，`crew_supplied_at` 是師傅自備、`decide_by_set` 是設計師自己訂的決定期限，都記在同位置同項目的每一筆；沒訂的期限由 `store/selection_decisions.go` 從最晚下訂日推算，不存；`answer_id` 把同一次回覆的各選項綁在一起，收回時照它還原）、`selection_take_backs`（業主收回的回覆原文，選材刪除後仍留著）、`client_supplied_items`、`material_orders`（向廠商下訂與到貨；`selection_id` 是對應的選材，業主改選或重選靠它判斷）。
-- **工地**：`site_logs` → `photos`；`crew_assignments`（`known_*` 是師傅知道的日期，改日期一律經過 `moveCrewDates`）→ `crew_issues`（現場問題，可連到轉出的待辦與變更單）、`crew_photo_items`（封起來前要拍的項目，照片以 `photos.crew_photo_item_id` 相連；刪除排程時有照片的項目留在案件，工種與師傅名另存）。
+- **工地**：`site_logs` → `photos`；`crew_assignments`（`known_*` 是師傅知道的日期，改日期一律經過 `moveCrewDates`；`work_standards` 是排程當下的施工要求，`confirmed_standards` 是師傅確認進場時的那一份，兩者比對出新加的）→ `crew_issues`（現場問題，可連到轉出的待辦與變更單）、`crew_photo_items`（封起來前要拍的項目，照片以 `photos.crew_photo_item_id` 相連；刪除排程時有照片的項目留在案件，工種與師傅名另存）。
 - **圖面**：`case_documents` → `document_approvals`（業主簽名確認某一版）、`crew_drawing_views`（師傅按「我看過新版」的紀錄，工種與師傅名另存，刪除排程後仍留著）、`drawing_reviews` → `drawing_review_items`（AI 檢查，每版只留最近一次）。
 - **驗收與完工**：`punch_items`、`before_after_pairs`（前後對照）、`handover_items`（點交）、`client_feedback`（回饋與作品授權）。
 - **跨案**：`catalog_items`、`quote_bundles`、`materials` → `material_photos`（材料庫，`lead_days` 是平常交期；照片和案件的 `photos` 分開，帶入與存回都複製檔案）、`crew_contacts`、`client_intakes`、`task_snoozes`、`stop_notices`（經 `stop_notice_cases` 套到多案，讀取案件時併入可施工日；`stop_notice_sends` 記傳送時間）。
-- **單列設定**：`studio_profile`、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`（JSON，沒有資料列就用內建預設）。
+- **單列設定**：`studio_profile`、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設）。
 - **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。
 
 ## 資料庫規範

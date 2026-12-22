@@ -142,6 +142,7 @@ func sharedAgreements(t *testing.T) map[string]func(*testClient) sharedAgreement
 		},
 		"crew visit dates":  crewLink(later),
 		"crew visit note":   crewLink(func(input *store.CrewAssignmentInput) { input.Note = "全室都要做" }),
+		"crew standards":    crewLink(func(input *store.CrewAssignmentInput) { input.Standards = []string{"插座離地 30 公分"} }),
 		"crew agreed price": crewLink(func(input *store.CrewAssignmentInput) { pay := int64(30000); input.AgreedPay = &pay }),
 		"crew schedule visit": func(tc *testClient) sharedAgreement {
 			id := tc.assign(tc.newCase("林宅"), visit)
