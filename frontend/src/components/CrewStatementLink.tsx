@@ -24,6 +24,7 @@ function openedText(detail: Props['detail']): string {
 function CrewStatementLink({ contactId, name, token, detail, onChanged }: Props) {
   const reply = detail.latestStatementReply
   const changedSinceReply = reply && (reply.paidTotal !== detail.paidTotal || reply.unpaidTotal !== detail.unpaidTotal)
+  const [created, setCreated] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmingRenew, setConfirmingRenew] = useState(false)
   const [error, setError] = useState('')
@@ -43,6 +44,11 @@ function CrewStatementLink({ contactId, name, token, detail, onChanged }: Props)
     } finally {
       setBusy(false)
     }
+  }
+
+  function create() {
+    setCreated(true)
+    void run(() => api.crewStatementLink(contactId))
   }
 
   return (
@@ -74,13 +80,14 @@ function CrewStatementLink({ contactId, name, token, detail, onChanged }: Props)
       )}
       <ErrorText message={error} />
       {!token && !blocked && (
-        <button type="button" className="button button--primary" disabled={busy} onClick={() => run(() => api.crewStatementLink(contactId))}>
+        <button type="button" className="button button--primary" disabled={busy} onClick={create}>
           產生對帳連結
         </button>
       )}
       {token && !blocked && (
         <>
           <ShareActions
+            reveal={created}
             token={token}
             title={`傳對帳單給${name}`}
             message={crewStatementMessage(name, shareUrl(token))}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
@@ -40,25 +40,22 @@ function takePhoto(name: string) {
 describe('CrewPhotoList', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows the count in the entry card before the date is confirmed and opens the list from there', async () => {
+  it('shows the count before the date is confirmed and marks it red only once the work started', async () => {
     stubServer()
     render(<CrewView token="abc" crew={{ ...base, confirmedAt: null, confirmedBy: '' }} address="" onUpdated={() => {}} />)
-    const entry = screen.getByRole('region', { name: '進場資訊' })
-    const count = within(entry).getByRole('button', { name: '封起來前要拍照 2 項' })
-    const list = screen.getByText('還差 2 項').closest('details')
-    expect(list).not.toHaveAttribute('open')
-    fireEvent.click(count)
-    expect(list).toHaveAttribute('open')
+    expect(screen.getByText('還差 2 項')).not.toHaveClass('share-fold__meta--danger')
+    expect(screen.getByText('還差 2 項').closest('details')).not.toHaveAttribute('open')
     takePhoto('給水管走向')
-    expect(await within(entry).findByRole('button', { name: '封起來前要拍照 2 項，還差 1 項' })).toBeInTheDocument()
-    takePhoto('試壓表')
-    await waitFor(() => expect(within(entry).queryByRole('button', { name: /封起來前/ })).toBeNull())
+    expect(await screen.findByText('還差 1 項')).toBeInTheDocument()
+    cleanup()
+    render(<Harness />)
+    expect(screen.getByText('還差 2 項')).toHaveClass('share-fold__meta--danger')
   })
 
   it('tells the covering crew to wait only while photos of the work below are missing', () => {
     const covering = (coverHolds?: ShareCrew['coverHolds']) => <CrewView token="abc" crew={{ ...base, trade: '磁磚', photoItems: [], coverHolds }} address="" onUpdated={() => {}} />
     const { rerender } = render(covering([{ trade: '防水', names: ['防水層與轉角', '試水水位'] }]))
-    expect(screen.getByRole('region', { name: '先別蓋上去，等設計師通知' })).toHaveTextContent('防水還沒拍照：防水層與轉角、試水水位')
+    expect(screen.getByRole('region', { name: '先不要做' })).toHaveTextContent('先別蓋上去，等設計師通知：防水還沒拍照：防水層與轉角、試水水位')
     rerender(covering())
     expect(screen.queryByText('先別蓋上去，等設計師通知')).toBeNull()
   })
@@ -88,7 +85,6 @@ describe('CrewPhotoList', () => {
     const { rerender } = render(view({ ...base, confirmedAt: null, confirmedBy: '' }))
     takePhoto('給水管走向')
     rerender(view(base))
-    expect(screen.getByText('還差 2 項').closest('details')).toHaveAttribute('open')
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     finishUpload(new Response(JSON.stringify({ id: 90 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     expect(await screen.findByText('還差 1 項')).toBeInTheDocument()
@@ -106,6 +102,7 @@ describe('CrewPhotoList', () => {
     expect(calls).toEqual([])
     fireEvent.click(within(ask).getByRole('button', { name: '先去拍' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByText('還差 2 項').closest('details')).toHaveAttribute('open')
     fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
     fireEvent.click(screen.getByRole('button', { name: '已經封起來了' }))
     fireEvent.click(screen.getByRole('button', { name: '確定回報' }))

@@ -9,10 +9,13 @@ import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import FoldLink from './FoldLink.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
+
+const claimsTitleId = 'crew-claims-title'
 
 type ClaimRowProps = UpdateProps & { crew: ShareCrew; claim: ShareCrewClaim; resubmitting: boolean; onResubmit: (id: number | null) => void }
 
@@ -170,7 +173,24 @@ export function ClaimOffer({ token, crew, onUpdated, onDismiss }: UpdateProps & 
   )
 }
 
-export function ReturnedClaimsNotice({ claims }: { claims: ShareCrewClaim[] }) {
+export function ClaimNow({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+  const [filling, setFilling] = useState(false)
+  const claimable = crewClaimable(crew)
+  if (filling) {
+    return (
+      <section className="notice stack" aria-label="現在請款">
+        <ClaimForm token={token} crew={crew} initialAmount={claimable} onUpdated={onUpdated} onClose={() => setFilling(false)} />
+      </section>
+    )
+  }
+  return (
+    <button type="button" className="button button--primary button--large button--block no-print" onClick={() => setFilling(true)}>
+      請款，還可請 {unbrokenMoney(claimable)}
+    </button>
+  )
+}
+
+export function ReturnedClaimsNotice({ claims, main = false }: { claims: ShareCrewClaim[]; main?: boolean }) {
   const returned = openReturnedClaims(claims)
   if (returned.length === 0) {
     return null
@@ -186,9 +206,9 @@ export function ReturnedClaimsNotice({ claims }: { claims: ShareCrewClaim[] }) {
           </li>
         ))}
       </ul>
-      <a className="button button--secondary button--block no-print" href="#crew-claims-title">
+      <FoldLink to={claimsTitleId} className={`button button--block ${main ? 'button--primary button--large' : 'button--secondary'} no-print`}>
         到下面「請款」修改後重送
-      </a>
+      </FoldLink>
     </section>
   )
 }
@@ -208,11 +228,10 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
   }
   return (
     <ShareFold
-      id="crew-claims-title"
+      id={claimsTitleId}
       title="請款"
       meta={summary.text}
       metaTone={summary.returned > 0 ? 'danger' : undefined}
-      defaultOpen={summary.returned > 0}
       className="crew-claims"
     >
       <p className="hint">設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>

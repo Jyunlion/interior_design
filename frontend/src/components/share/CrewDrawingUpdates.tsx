@@ -27,7 +27,7 @@ function VersionTile({ token, title, version, current = false }: VersionProps) {
   )
 }
 
-function DrawingUpdate({ token, update, onUpdated }: UpdateProps & { update: ShareDrawingUpdate }) {
+function DrawingUpdate({ token, update, main, onUpdated }: UpdateProps & { update: ShareDrawingUpdate; main: boolean }) {
   const titleId = `drawing-update-${update.documentId}`
   return (
     <section className="drawing-update" aria-labelledby={titleId}>
@@ -51,6 +51,7 @@ function DrawingUpdate({ token, update, onUpdated }: UpdateProps & { update: Sha
       <ConfirmForm
         label={seenButtonLabel}
         compactName
+        second={!main}
         hint="手機裡存的舊圖請不要再照著做。按下後設計師會知道你看過這一版。"
         onConfirm={(name) => api.confirmDrawingView(token, { name, documentId: update.documentId })}
         onUpdated={onUpdated}
@@ -59,8 +60,8 @@ function DrawingUpdate({ token, update, onUpdated }: UpdateProps & { update: Sha
   )
 }
 
-function CrewDrawingUpdates({ token, crew, onUpdated }: UpdateProps & { crew: Pick<ShareCrew, 'drawingUpdates'> }) {
-  return (crew.drawingUpdates ?? []).map((update) => <DrawingUpdate key={update.documentId} token={token} update={update} onUpdated={onUpdated} />)
+function CrewDrawingUpdates({ token, crew, main = true, onUpdated }: UpdateProps & { crew: Pick<ShareCrew, 'drawingUpdates'>; main?: boolean }) {
+  return (crew.drawingUpdates ?? []).map((update) => <DrawingUpdate key={update.documentId} token={token} update={update} main={main} onUpdated={onUpdated} />)
 }
 
 export default CrewDrawingUpdates

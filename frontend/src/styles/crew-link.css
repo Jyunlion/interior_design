@@ -1,0 +1,102 @@
+.share-page--crew .doc-header {
+  position: relative;
+  gap: 2px;
+  padding: 12px 0 10px;
+}
+
+.share-page--crew .doc-header > .large-text-toggle {
+  position: absolute;
+  top: 4px;
+  right: 0;
+}
+
+.share-page--crew .doc-header > .large-text-toggle + .doc-header__kind {
+  padding-right: 56px;
+}
+
+.share-page--crew .doc-header h1,
+.share-page--crew .doc-header__address {
+  margin: 0;
+}
+
+.crew-hero--settled .crew-hero__dates {
+  font-size: 1.375rem;
+}
+
+.crew-share > .crew-hero {
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+
+.crew-share > .crew-holds {
+  padding-block: 8px;
+}
+
+.crew-holds h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.crew-holds ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-holds li {
+  overflow-wrap: anywhere;
+}
+
+.crew-share .share-fold__title {
+  margin-right: auto;
+}
+
+.crew-share > .share-fold + .share-fold {
+  margin-top: -4px;
+}
+
+.crew-ahead {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.crew-share .site-rules p {
+  margin: 4px 0 0;
+}
+
+.crew-share > form.card:not([aria-label]) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.crew-share > form.card:not([aria-label]) > .button--primary {
+  min-height: 56px;
+  font-size: 1.125rem;
+}
+
+.crew-pay-ack__agreed {
+  color: var(--ok);
+}
+
+.crew-handoff--previous .photo-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.crew-share .drawing-update {
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.crew-share .drawing-update > form.card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.crew-share .drawing-version__preview {
+  height: 80px;
+}

@@ -19,6 +19,7 @@ function openedText(lastOpenedAt: string | null): string {
 }
 
 function CrewScheduleLink({ contactId, name, token, lastOpenedAt, onChanged }: Props) {
+  const [created, setCreated] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmingRenew, setConfirmingRenew] = useState(false)
   const [error, setError] = useState('')
@@ -37,6 +38,11 @@ function CrewScheduleLink({ contactId, name, token, lastOpenedAt, onChanged }: P
     }
   }
 
+  function create() {
+    setCreated(true)
+    void run(() => api.crewScheduleLink(contactId))
+  }
+
   return (
     <section className="card stack" aria-label="師傅我的行程">
       <h2 className="section-title">我的行程連結</h2>
@@ -44,13 +50,14 @@ function CrewScheduleLink({ contactId, name, token, lastOpenedAt, onChanged }: P
       {token && <p className="muted">{openedText(lastOpenedAt)}</p>}
       <ErrorText message={error} />
       {!token && (
-        <button type="button" className="button button--primary" disabled={busy} onClick={() => run(() => api.crewScheduleLink(contactId))}>
+        <button type="button" className="button button--primary" disabled={busy} onClick={create}>
           產生我的行程連結
         </button>
       )}
       {token && (
         <>
           <ShareActions
+            reveal={created}
             token={token}
             title={`傳我的行程給${name}`}
             message={crewScheduleMessage(name, shareUrl(token))}

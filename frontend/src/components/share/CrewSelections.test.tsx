@@ -8,9 +8,9 @@ const wall: ShareCrewSelection = { location: '主浴', item: '壁磚', photoIds:
 
 describe('CrewSelections', () => {
   it('shows what the client confirmed and tells the crew to hold the rest', () => {
-    render(<CrewSelections token="tok" selections={[wall, tile]} done={false} />)
+    render(<CrewSelections token="tok" selections={[wall, tile]} />)
     const section = screen.getByRole('region', { name: '業主選定的材料' })
-    expect(section.querySelector('details')).toHaveAttribute('open')
+    expect(section.querySelector('details')).not.toHaveAttribute('open')
     expect(within(section).getByText('1 項先不要施作')).toBeTruthy()
     const [waiting, confirmed] = within(section).getAllByRole('listitem')
     expect(waiting).toHaveTextContent('主浴・壁磚待確認還在等業主確認，先不要施作')
@@ -19,7 +19,7 @@ describe('CrewSelections', () => {
   })
 
   it('holds a confirmed style whose price difference is not signed yet', () => {
-    render(<CrewSelections token="tok" selections={[{ ...tile, priceUnsigned: true }]} done={false} />)
+    render(<CrewSelections token="tok" selections={[{ ...tile, priceUnsigned: true }]} />)
     expect(screen.getByText('1 項先不要施作')).toBeTruthy()
     const [row] = screen.getAllByRole('listitem')
     expect(row).toHaveTextContent('客浴・地磚價錢還沒簽款式定了，價錢還沒簽，先等設計師通知霧面灰 60x60')
@@ -27,11 +27,10 @@ describe('CrewSelections', () => {
     expect(row).not.toHaveTextContent('NT$')
   })
 
-  it('folds after the work is done and disappears without selections', () => {
-    const { rerender, container } = render(<CrewSelections token="tok" selections={[tile]} done />)
-    expect(container.querySelector('details')).not.toHaveAttribute('open')
+  it('shows the count and disappears without selections', () => {
+    const { rerender, container } = render(<CrewSelections token="tok" selections={[tile]} />)
     expect(screen.getByText('1 項')).toBeTruthy()
-    rerender(<CrewSelections token="tok" selections={[]} done={false} />)
+    rerender(<CrewSelections token="tok" selections={[]} />)
     expect(container).toBeEmptyDOMElement()
   })
 })

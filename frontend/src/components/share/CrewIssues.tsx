@@ -8,6 +8,7 @@ import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import FoldLink from './FoldLink.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -187,10 +188,10 @@ export function CrewIssueEntry({ token, onUpdated }: UpdateProps) {
     <>
       {sent && (
         <p className="notice notice--done" role="status">
-          已送給設計師，回覆會出現在下面的 <a href={`#${issuesTitleId}`}>「現場問題」</a>
+          已送給設計師，回覆會出現在下面的 <FoldLink to={issuesTitleId}>「現場問題」</FoldLink>
         </p>
       )}
-      <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setReporting(true)}>
+      <button type="button" className="button button--secondary button--block no-print" onClick={() => setReporting(true)}>
         回報現場問題
       </button>
     </>
@@ -204,7 +205,7 @@ function CrewIssues({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
     return null
   }
   return (
-    <ShareFold id={issuesTitleId} title="現場問題" meta={crewIssuesMeta(issues)} defaultOpen={!done}>
+    <ShareFold id={issuesTitleId} title="現場問題" meta={crewIssuesMeta(issues)}>
       {issues.length > 0 && (
         <ul className="group">
           {issues.map((issue) => (

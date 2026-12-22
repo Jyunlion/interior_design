@@ -1,0 +1,61 @@
+import type { ShareCrew, ShareCrewIssue, ShareCrewSelection } from '../api/types.ts'
+import { coverHoldText, coverHoldTitle } from './coverHolds.ts'
+import { crewIssueProgressHints, issueLabel } from './crewIssues.ts'
+import { crewMaterialStatus } from './crewMaterials.ts'
+import { neighborState } from './crewNeighbors.ts'
+import { crewReviewState } from './crewDoneReview.ts'
+import { addDays } from './schedule.ts'
+import { selectionTitle } from './selections.ts'
+
+export const crewHoldsTitle = '先不要做'
+
+export type CrewHold = { key: string; what: string; why: string }
+
+const holdingIssues: ShareCrewIssue['progress'][] = ['preparing', 'client_pending', 'client_rejected']
+
+function selectionHold(key: string, held: ShareCrewSelection[], why: string): CrewHold[] {
+  return held.length > 0 ? [{ key, what: held.map(selectionTitle).join('、'), why }] : []
+}
+
+function issueHold(issue: ShareCrewIssue): CrewHold[] {
+  const what = `「${issueLabel(issue.description)}」`
+  if (issue.progress === 'waiting' && issue.waiting) {
+    return [{ key: `issue-${issue.id}`, what, why: '停下來等設計師回覆' }]
+  }
+  return holdingIssues.includes(issue.progress) ? [{ key: `issue-${issue.id}`, what, why: crewIssueProgressHints[issue.progress] ?? '' }] : []
+}
+
+export function unfinishedPrevious(crew: Pick<ShareCrew, 'neighbors' | 'startsOn' | 'doneAt'>, today: string) {
+  const previous = crew.neighbors.find((neighbor) => neighbor.previous)
+  return previous && !crew.doneAt && previous.status !== 'done' && crew.startsOn <= addDays(today, 1) ? previous : undefined
+}
+
+function previousHold(crew: ShareCrew, today: string): CrewHold[] {
+  const previous = unfinishedPrevious(crew, today)
+  return previous ? [{ key: 'previous', what: `前一個工種${previous.trade}${neighborState(previous, today).text}`, why: crew.startsOn > today ? '進場前先 LINE 問設計師' : '先 LINE 問設計師再做' }] : []
+}
+
+function drawingHolds(crew: ShareCrew): CrewHold[] {
+  return (crew.drawingUpdates ?? []).map((update) => ({ key: `drawing-${update.documentId}`, what: update.title, why: '圖面更新了，舊圖不要再照著做' }))
+}
+
+function materialHold(crew: ShareCrew): CrewHold[] {
+  const late = (crew.materials ?? []).filter((material) => material.lateForCrew)
+  return late.length > 0 ? [{ key: 'materials', what: late.map((material) => `${material.item}（${crewMaterialStatus(material)}）`).join('、'), why: '料晚於您進場日，還沒到' }] : []
+}
+
+export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false): CrewHold[] {
+  if (crew.doneAt && crewReviewState(crew) !== 'rework') {
+    return []
+  }
+  const selections = crew.selections ?? []
+  return [
+    ...(crew.coverHolds ?? []).map((hold, index) => ({ key: `cover-${index}`, what: coverHoldTitle, why: coverHoldText(hold) })),
+    ...previousHold(crew, today),
+    ...(drawingsShown ? [] : drawingHolds(crew)),
+    ...(crew.issues ?? []).flatMap(issueHold),
+    ...selectionHold('selections-waiting', selections.filter((selection) => selection.waiting), '還在等業主確認，先不要施作'),
+    ...selectionHold('selections-unsigned', selections.filter((selection) => !selection.waiting && selection.priceUnsigned), '款式定了，價錢還沒簽，先等設計師通知'),
+    ...materialHold(crew),
+  ]
+}
