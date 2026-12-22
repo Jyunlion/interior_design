@@ -11,6 +11,13 @@ export const crewHoldsTitle = '先不要做'
 
 export type CrewHold = { key: string; what: string; why: string }
 
+const holdsWithoutFold = 3
+const holdsAboveFold = 2
+
+export function foldedHolds(holds: CrewHold[]): number {
+  return holds.length > holdsWithoutFold ? holds.length - holdsAboveFold : 0
+}
+
 const holdingIssues: ShareCrewIssue['progress'][] = ['preparing', 'client_pending', 'client_rejected']
 
 function selectionHold(key: string, held: ShareCrewSelection[], why: string): CrewHold[] {

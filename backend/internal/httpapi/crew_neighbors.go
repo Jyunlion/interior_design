@@ -81,6 +81,7 @@ type nextTradeNotice struct {
 	DoneAssignmentID int64                    `json:"doneAssignmentId"`
 	DoneCrewName     string                   `json:"doneCrewName"`
 	PhotosMissing    []store.MissingPhotoItem `json:"photosMissing,omitempty"`
+	CoverHolds       []store.CoverHold        `json:"coverHolds,omitempty"`
 }
 
 func nextTrade(done store.CrewAssignment, schedule []store.CrewAssignment) *nextTradeNotice {
@@ -103,7 +104,7 @@ func nextTrade(done store.CrewAssignment, schedule []store.CrewAssignment) *next
 	return &nextTradeNotice{
 		AssignmentID: next.ID, Trade: next.Trade, CrewName: next.CrewName, StartsOn: next.StartsOn,
 		DoneTrade: done.Trade, DoneOn: done.DoneAt.In(taipei).Format(time.DateOnly),
-		DoneAssignmentID: done.ID, DoneCrewName: done.CrewName, PhotosMissing: done.MissingPhotoItems(),
+		DoneAssignmentID: done.ID, DoneCrewName: done.CrewName, PhotosMissing: done.MissingPhotoItems(), CoverHolds: next.CoverHolds,
 	}
 }
 

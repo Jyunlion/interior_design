@@ -78,6 +78,17 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
     await expect(holdForTiler.getByText('防水還沒拍照：管線根部與地排、門檻收邊')).toBeVisible()
   })
 
+  await test.step('the notice left open follows the photo list without a reload', async () => {
+    const notice = page.getByRole('link', { name: '傳到 LINE' })
+    const text = async () => decodeURIComponent((await notice.getAttribute('href')) ?? '')
+    const mark = async (action: string) => page.getByRole('button', { name: `${action}：門檻收邊` }).click()
+    await page.getByText(/封起來前要拍 1\/3/).click()
+    await mark('不用拍')
+    await expect.poll(text).toContain('防水還沒拍照：管線根部與地排\n')
+    await mark('改回要拍')
+    await expect.poll(text).toContain('防水還沒拍照：管線根部與地排、門檻收邊')
+  })
+
   await test.step('the tiler entry check warns until the designer adds a photo and waives the rest', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule#schedule-${tiler.id}`)
     await page.reload()
@@ -108,7 +119,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
     await expect(page.getByRole('checkbox', { name: /隱蔽工程/ })).toBeChecked()
     await page.getByRole('button', { name: '儲存日誌' }).click()
     await expect(page.getByText('防水：封起來前已拍照（管線根部與地排、防水層與轉角）')).toBeVisible()
-    expect(await photosSeen()).toHaveLength(2)
+    await expect.poll(photosSeen).toHaveLength(2)
   })
 
   expect(failures).toEqual([])

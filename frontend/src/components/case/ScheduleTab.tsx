@@ -716,7 +716,7 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, listedElsewher
           刪除
         </button>
       </div>
-      {assignment.nextTrade && <NextTradeNotify caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
+      {assignment.nextTrade && <NextTradeNotify key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {reply && (
         <ShareActions
           reveal

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, triggerSettingLabel, unmetTriggerText } from './billingTrigger.ts'
+import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, triggerSettingLabel, unmetTriggerText } from './billingTrigger.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -17,6 +17,21 @@ const milestone: PaymentMilestone = {
   shareToken: '',
   adjustments: [],
 }
+
+describe('earlyRequestText', () => {
+  const retention = { ...milestone, retentionMonths: 12, retentionDueOn: '2027-12-01', retentionDue: false }
+
+  it('names the date a held retention can be requested', () => {
+    expect(earlyRequestText(retention, '2026-12-22')).toBe('保留款還沒到期：驗收後 12 個月，2027/12/1 起才可以請款。')
+    expect(earlyRequestText({ ...retention, retentionDueOn: '' }, '2026-12-22')).toBe('保留款還沒到期：驗收後 12 個月才可以請款，這個案子還沒驗收。')
+  })
+
+  it('stays quiet once the retention is due, requested or not a retention', () => {
+    expect(earlyRequestText({ ...retention, retentionDue: true }, '2027-12-01')).toBe('')
+    expect(earlyRequestText({ ...retention, status: 'requested' }, '2026-12-22')).toBe('')
+    expect(earlyRequestText(milestone, '2026-12-22')).toBe('')
+  })
+})
 
 describe('billing trigger labels', () => {
   it('names the trade and the day it finished', () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { CoverHold, NextTradeNotice } from '../api/types.ts'
 import { crewLabel, nextTradeMessage } from '../lib/schedule.ts'
@@ -14,21 +14,42 @@ type Props = {
   onChanged?: () => void
 }
 
+type CheckedHolds = { seen: string; holds: CoverHold[] }
+
 function NextTradeNotify({ caseId, caseName, notice, onChanged }: Props) {
   const [token, setToken] = useState('')
-  const [holds, setHolds] = useState<CoverHold[]>([])
+  const [checked, setChecked] = useState<CheckedHolds | null>(null)
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const { assignmentId } = notice
   const missing = notice.photosMissing ?? []
+  const seen = JSON.stringify([missing, notice.coverHolds ?? []])
+  const holds = checked?.seen === seen ? checked.holds : (notice.coverHolds ?? [])
+
+  useEffect(() => {
+    if (!token) {
+      return
+    }
+    function recheck() {
+      if (document.visibilityState === 'visible') {
+        api
+          .crewAssignmentLink(assignmentId)
+          .then((link) => setChecked({ seen, holds: link.coverHolds ?? [] }))
+          .catch(() => undefined)
+      }
+    }
+    document.addEventListener('visibilitychange', recheck)
+    return () => document.removeEventListener('visibilitychange', recheck)
+  }, [token, assignmentId, seen])
 
   async function createLink() {
     setAsking(false)
     setBusy(true)
     try {
-      const link = await api.crewAssignmentLink(notice.assignmentId)
-      setHolds(link.coverHolds ?? [])
+      const link = await api.crewAssignmentLink(assignmentId)
+      setChecked({ seen, holds: link.coverHolds ?? [] })
       setToken(link.token)
       setError('')
     } catch (failure) {
