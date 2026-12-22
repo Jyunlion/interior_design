@@ -152,7 +152,7 @@ describe('ScheduleTab', () => {
       </MemoryRouter>,
     )
     const picker = await screen.findByLabelText('從師傅通訊錄選')
-    expect(screen.getAllByRole('option', { name: '小林・0933-111-222' })).toHaveLength(2)
+    expect(screen.getAllByRole('option', { name: '小林・木作、油漆・0933-111-222' })).toHaveLength(2)
     fireEvent.change(picker, { target: { value: '3|油漆' } })
     expect((screen.getByLabelText('工種') as HTMLInputElement).value).toBe('油漆')
     expect((screen.getByLabelText('師傅') as HTMLInputElement).value).toBe('小林')

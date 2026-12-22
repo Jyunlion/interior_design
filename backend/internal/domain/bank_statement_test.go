@@ -152,7 +152,7 @@ func TestMatchDepositsPrefersTailThenAmountAndNeverReusesACandidate(t *testing.T
 		{Confidence: DepositAmountTail, Candidate: 1, Alternatives: []int{0}},
 		{Confidence: DepositNoMatch, Candidate: -1, Alternatives: []int{0, 1}},
 		{Confidence: DepositNoMatch, Candidate: -1, Alternatives: []int{}},
-		{Confidence: DepositRecorded, Candidate: -1},
+		{Confidence: DepositRecorded, Candidate: -1, Recorded: new(0)},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("matches = %+v\nwant %+v", got, want)
@@ -169,6 +169,36 @@ func TestMatchDepositsTreatsRecordedPaymentAsUsedOnce(t *testing.T) {
 	got := MatchDeposits(deposits, candidates, recorded)
 	if got[0].Confidence != DepositRecorded || got[1].Confidence != DepositAmountOnly || got[1].Candidate != 0 {
 		t.Fatalf("matches = %+v", got)
+	}
+}
+
+func TestMatchDepositsNamesTheRecordedPaymentItWasMatchedTo(t *testing.T) {
+	records := []RecordedDeposit{
+		{Date: "2026-12-15", Amount: 50000, ClientName: "林美華", CaseName: "信義區住宅"},
+		{Date: "2026-12-15", Amount: 50000, ClientName: "陳大文", CaseName: "大安區住宅"},
+		{Date: "2026-12-15", Amount: 50000, Tail: "12345", ClientName: "王小明", CaseName: "北投區住宅"},
+	}
+	deposit := func(memo, tail string) BankDeposit {
+		return BankDeposit{Date: "2026-12-15", Amount: 50000, Memo: memo, Tail: tail}
+	}
+	tests := []struct {
+		name     string
+		deposits []BankDeposit
+		want     []*int
+	}{
+		{"client name in the memo", []BankDeposit{deposit("跨行轉入 陳大文", "")}, []*int{new(1)}},
+		{"last five digits", []BankDeposit{deposit("跨行轉入", "12345")}, []*int{new(2)}},
+		{"a named line keeps its record from an unnamed one", []BankDeposit{deposit("跨行轉入", ""), deposit("林*華", "")}, []*int{new(1), new(0)}},
+		{"no hint takes the first", []BankDeposit{deposit("跨行轉入", "")}, []*int{new(0)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for i, match := range MatchDeposits(tt.deposits, nil, records) {
+				if match.Confidence != DepositRecorded || !reflect.DeepEqual(match.Recorded, tt.want[i]) {
+					t.Errorf("line %d = %+v, want record %d", i, match, *tt.want[i])
+				}
+			}
+		})
 	}
 }
 

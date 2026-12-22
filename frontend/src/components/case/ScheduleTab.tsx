@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewWorkItem, WorkCalendar } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, WorkCalendar } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -317,7 +317,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, editingId, initial,
               <optgroup key={group.trade} label={group.trade}>
                 {group.contacts.map((contact) => (
                   <option key={`${group.trade}-${contact.id}`} value={`${contact.id}|${group.trade}`}>
-                    {[contact.name, contact.phone].filter(Boolean).join('・')}
+                    {[contact.name, contact.trades.join('、'), contact.phone].filter(Boolean).join('・')}
                   </option>
                 ))}
               </optgroup>
@@ -564,7 +564,7 @@ type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: s
 function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calendar }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
-  const [linkWork, setLinkWork] = useState<CrewWorkItem[]>([])
+  const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
   const [reply, setReply] = useState<RescheduleReply | null>(null)
   const [paySaved, setPaySaved] = useState<SavedAgreedPay | null>(null)
   const [withPay, setWithPay] = useState(false)

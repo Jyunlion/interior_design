@@ -41,12 +41,23 @@ func namedCase(memo string, candidates []DepositCandidate) nameOwner {
 }
 
 func mentionsCandidate(memo string, candidate DepositCandidate) bool {
-	for _, fragment := range append(clientNameFragments(candidate.ClientName), nameFragments(candidate.CaseName)...) {
+	return mentionsPerson(memo, candidate.ClientName) || containsAnyName(memo, nameFragments(candidate.CaseName))
+}
+
+func containsAnyName(memo string, fragments []string) bool {
+	for _, fragment := range fragments {
 		if containsName(memo, fragment) {
 			return true
 		}
 	}
-	for _, part := range nameParts(candidate.ClientName) {
+	return false
+}
+
+func mentionsPerson(memo, name string) bool {
+	if containsAnyName(memo, clientNameFragments(name)) {
+		return true
+	}
+	for _, part := range nameParts(name) {
 		if mentionsMaskedName(memo, []rune(part)) {
 			return true
 		}

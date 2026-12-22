@@ -142,6 +142,9 @@ func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
 	todos = append(todos, settlementTodo(sources)...)
 	todos = append(todos, drawingTodos(sources.Drawings)...)
 	todos = append(todos, clientTasks(today, sources.ClientTasks)...)
+	if sources.Case.AcceptedAt != nil {
+		return todos
+	}
 	return append(todos, clientItemTodos(today, sources.ClientItems)...)
 }
 

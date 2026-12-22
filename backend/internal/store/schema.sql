@@ -1069,3 +1069,5 @@ CREATE TABLE IF NOT EXISTS drawing_review_items (
 );
 CREATE INDEX IF NOT EXISTS drawing_review_items_document ON drawing_review_items (document_id, position);
 CREATE INDEX IF NOT EXISTS drawing_review_items_todo ON drawing_review_items (todo_id) WHERE todo_id IS NOT NULL;
+
+ALTER TABLE case_measurements ADD COLUMN IF NOT EXISTS openings JSONB NOT NULL DEFAULT '[]';

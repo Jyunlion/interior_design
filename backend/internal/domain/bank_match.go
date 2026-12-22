@@ -1,5 +1,7 @@
 package domain
 
+import "strings"
+
 type DepositConfidence string
 
 const (
@@ -22,9 +24,15 @@ type DepositCandidate struct {
 }
 
 type RecordedDeposit struct {
-	Date   string
-	Amount int64
-	Tail   string
+	Date       string
+	Amount     int64
+	Tail       string
+	ClientName string
+	CaseName   string
+}
+
+func (r RecordedDeposit) covers(deposit BankDeposit) bool {
+	return r.Date == deposit.Date && r.Amount == deposit.Amount && tailsAgree(r.Tail, deposit.Tail)
 }
 
 type DepositMatch struct {
@@ -32,6 +40,7 @@ type DepositMatch struct {
 	Candidate    int
 	Alternatives []int
 	NameMatch    bool
+	Recorded     *int
 }
 
 const (
@@ -72,15 +81,31 @@ func MatchDeposits(deposits []BankDeposit, candidates []DepositCandidate, record
 
 func (m *depositMatcher) markRecorded(recorded []RecordedDeposit) {
 	usedRecords := make([]bool, len(recorded))
-	for i, deposit := range m.deposits {
-		for j, record := range recorded {
-			if !usedRecords[j] && record.Date == deposit.Date && record.Amount == deposit.Amount && tailsAgree(record.Tail, deposit.Tail) {
-				usedRecords[j] = true
-				m.matches[i].Confidence = DepositRecorded
-				break
+	for level := fitTail | fitName; level >= 0; level-- {
+		for i, deposit := range m.deposits {
+			if m.matches[i].Confidence == DepositRecorded {
+				continue
+			}
+			for j, record := range recorded {
+				if !usedRecords[j] && record.covers(deposit) && recordFit(deposit, record) == level {
+					usedRecords[j] = true
+					m.matches[i].Confidence, m.matches[i].Recorded = DepositRecorded, &j
+					break
+				}
 			}
 		}
 	}
+}
+
+func recordFit(deposit BankDeposit, record RecordedDeposit) int {
+	score := 0
+	if deposit.Tail != "" && record.Tail == deposit.Tail {
+		score |= fitTail
+	}
+	if mentionsCandidate(strings.ToLower(deposit.Memo), DepositCandidate{ClientName: record.ClientName, CaseName: record.CaseName}) {
+		score |= fitName
+	}
+	return score
 }
 
 func (m *depositMatcher) fit(i, j int) int {

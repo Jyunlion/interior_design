@@ -567,6 +567,18 @@ describe('SharePage', () => {
     expect(await screen.findByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
   })
 
+  it('tells the client what happens after signing acceptance', async () => {
+    const acceptance = { items: [], acceptedAt: '2026-12-20T02:00:00Z', acceptedBy: '王小姐', signed: false, warrantyEndsOn: '2027-12-20' }
+    const view: ShareView = { kind: 'acceptance', case: sentView.case, progressToken: 'prog', acceptance }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
+    renderShare()
+
+    const next = await screen.findByRole('region', { name: '接下來' })
+    expect(next).toHaveTextContent('設計師會用 LINE 傳連結給您')
+    expect(next).toHaveTextContent('保固到 2027/12/20')
+    expect(within(next).getByRole('link', { name: '看保固與報修' })).toHaveAttribute('href', '/s/prog')
+  })
+
   it('shows trades coming on site in the next two weeks on the progress link', async () => {
     const summary = {
       confirmedQuoteTotal: 0,
@@ -638,6 +650,17 @@ describe('SharePage', () => {
     expect(screen.getByRole('heading', { name: '設計費' })).toBeInTheDocument()
     expect(screen.getByText('丈量費')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '水電配置圖' })).toHaveAttribute('href', '/api/share/abc/documents/7')
+
+    cleanup()
+    const accepted: ShareView = {
+      ...view,
+      case: { ...view.case, finishOn: undefined },
+      progress: { ...view.progress!, acceptedAt: '2026-12-14T02:00:00Z' },
+    }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(accepted))))
+    renderShare()
+    expect(await screen.findByText('已於 2026/12/14 驗收')).toBeInTheDocument()
+    expect(screen.queryByText(/預計完工/)).toBeNull()
   })
 
   it('lets the client confirm a meeting note with their name', async () => {

@@ -11,9 +11,9 @@ const report: BankMatchCandidate = { kind: 'report', id: 5, milestoneId: 9, case
 const firstMatch: BankStatementMatch = {
   ignoredLines: 1,
   lines: [
-    { line: 2, date: '2026-12-10', amount: 30000, tail: '12345', text: '2026/12/10 跨行轉入 30,000', confidence: 'amount_tail', suggestion: report, nameMatch: false, alternatives: [] },
-    { line: 3, date: '2026-12-11', amount: 50000, tail: '', text: '2026/12/11 轉帳 50,000', confidence: 'amount', suggestion: older, nameMatch: false, alternatives: [newer] },
-    { line: 4, date: '2026-12-12', amount: 77777, tail: '', text: '2026/12/12 匯入 77,777', confidence: 'none', suggestion: null, nameMatch: false, alternatives: [] },
+    { line: 2, date: '2026-12-10', amount: 30000, tail: '12345', text: '2026/12/10 跨行轉入 30,000', confidence: 'amount_tail', suggestion: report, nameMatch: false, alternatives: [], recorded: null },
+    { line: 3, date: '2026-12-11', amount: 50000, tail: '', text: '2026/12/11 轉帳 50,000', confidence: 'amount', suggestion: older, nameMatch: false, alternatives: [newer], recorded: null },
+    { line: 4, date: '2026-12-12', amount: 77777, tail: '', text: '2026/12/12 匯入 77,777', confidence: 'none', suggestion: null, nameMatch: false, alternatives: [], recorded: null },
   ],
 }
 
@@ -34,8 +34,18 @@ describe('BankReconcilePage', () => {
     vi.unstubAllGlobals()
   })
 
+  it('names the case a same-amount deposit was already recorded on', async () => {
+    const recorded = { caseId: 7, caseName: '信義區住宅', clientName: '林小姐', name: '第 1 期' }
+    vi.stubGlobal('fetch', vi.fn(() => json({ ...firstMatch, lines: [{ ...firstMatch.lines[2], confidence: 'recorded', recorded }] })))
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText('貼上網銀入帳明細'), { target: { value: 'pasted text' } })
+    fireEvent.click(screen.getByRole('button', { name: '開始對帳' }))
+    expect(await screen.findByText('同一天已記過相同金額：信義區住宅・林小姐 第 1 期。')).toBeInTheDocument()
+  })
+
   it('suggests a match per deposit and records only the one the designer taps', async () => {
-    const afterConfirm: BankStatementMatch = { ...firstMatch, lines: firstMatch.lines.map((l) => (l.line === 3 ? { ...l, confidence: 'recorded', suggestion: null, alternatives: [] } : l)) }
+    const afterConfirm: BankStatementMatch = { ...firstMatch, lines: firstMatch.lines.map((l) => (l.line === 3 ? { ...l, confidence: 'recorded', suggestion: null, alternatives: [], recorded: null } : l)) }
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url === '/api/bank-statements/match') {
         return json(fetchMock.mock.calls.filter(([u]) => u === url).length > 1 ? afterConfirm : firstMatch)
@@ -100,7 +110,7 @@ describe('BankReconcilePage', () => {
     const other: BankMatchCandidate = { ...newer, amount: 80000 }
     const partialMatch: BankStatementMatch = {
       ignoredLines: 0,
-      lines: [{ line: 1, date: '2026-12-10', amount: 40000, tail: '12345', text: '2026/12/10 跨行轉入 40,000', confidence: 'partial', suggestion: big, nameMatch: false, alternatives: [other] }],
+      lines: [{ line: 1, date: '2026-12-10', amount: 40000, tail: '12345', text: '2026/12/10 跨行轉入 40,000', confidence: 'partial', suggestion: big, nameMatch: false, alternatives: [other], recorded: null }],
     }
     const fetchMock = vi.fn((url: string) => json(url === '/api/bank-statements/match' ? partialMatch : {}))
     vi.stubGlobal('fetch', fetchMock)
@@ -127,7 +137,7 @@ describe('BankReconcilePage', () => {
     const third: BankMatchCandidate = { ...older, id: 13, milestoneId: 13, caseId: 4, caseName: '王宅', clientName: '王先生' }
     const ambiguousMatch: BankStatementMatch = {
       ignoredLines: 0,
-      lines: [{ line: 1, date: '2026-12-11', amount: 50000, tail: '', text: '2026/12/11 轉帳 50,000', confidence: 'ambiguous', suggestion: null, nameMatch: false, alternatives: [older, newer, third] }],
+      lines: [{ line: 1, date: '2026-12-11', amount: 50000, tail: '', text: '2026/12/11 轉帳 50,000', confidence: 'ambiguous', suggestion: null, nameMatch: false, alternatives: [older, newer, third], recorded: null }],
     }
     const fetchMock = vi.fn((url: string) => json(url === '/api/bank-statements/match' ? ambiguousMatch : {}))
     vi.stubGlobal('fetch', fetchMock)
@@ -157,7 +167,7 @@ describe('BankReconcilePage', () => {
   it('labels a suggestion whose client name is in the statement text', async () => {
     const namedMatch: BankStatementMatch = {
       ignoredLines: 0,
-      lines: [{ line: 1, date: '2026-12-11', amount: 50000, tail: '', text: '2026/12/11 轉帳 50,000 張太太', confidence: 'amount', suggestion: newer, nameMatch: true, alternatives: [older] }],
+      lines: [{ line: 1, date: '2026-12-11', amount: 50000, tail: '', text: '2026/12/11 轉帳 50,000 張太太', confidence: 'amount', suggestion: newer, nameMatch: true, alternatives: [older], recorded: null }],
     }
     vi.stubGlobal('fetch', vi.fn((url: string) => json(url === '/api/bank-statements/match' ? namedMatch : {})))
     renderPage()

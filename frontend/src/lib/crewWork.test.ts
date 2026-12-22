@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CrewWorkItem } from '../api/types.ts'
+import type { CrewMessageItem, CrewWorkItem } from '../api/types.ts'
 import { cancelledQuoteItems, crewChecklist, crewWorkLine, crewWorkProgress } from './crewWork.ts'
 
 function workItem(fields: Partial<CrewWorkItem>): CrewWorkItem {
@@ -42,7 +42,8 @@ describe('crewWorkProgress', () => {
 
 describe('crewWorkLine', () => {
   it('lists the work to do with quantities and no money', () => {
-    expect(crewWorkLine(items)).toBe('施工項目：廚房冷熱水出口 4處、主浴淨水器出水 1處')
+    const work: CrewMessageItem[] = [{ name: '廚房冷熱水出口', unit: '處', quantityMilli: 3000 }, { name: '主浴淨水器出水', unit: '處', quantityMilli: 1000 }]
+    expect(crewWorkLine(work)).toBe('施工項目：廚房冷熱水出口 3處、主浴淨水器出水 1處')
     expect(crewWorkLine([])).toBe('')
   })
 

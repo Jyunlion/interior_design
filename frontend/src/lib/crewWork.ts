@@ -1,4 +1,4 @@
-import type { CrewWorkItem } from '../api/types.ts'
+import type { CrewMessageItem, CrewWorkItem } from '../api/types.ts'
 import { formatQuantity } from './format.ts'
 
 function itemIdentity(item: CrewWorkItem): string {
@@ -49,12 +49,11 @@ export function crewWorkProgress(items: CrewWorkItem[], unfinishedKeys: string[]
 
 export const maxMessageWorkItems = 8
 
-export function crewWorkLine(items: CrewWorkItem[]): string {
-  const toDo = crewToDo(items)
-  if (toDo.length === 0) {
+export function crewWorkLine(items: CrewMessageItem[]): string {
+  if (items.length === 0) {
     return ''
   }
-  const names = toDo.slice(0, maxMessageWorkItems).map((item) => `${item.name.trim()} ${formatQuantity(item.quantityMilli)}${item.unit.trim()}`)
-  const rest = toDo.length > maxMessageWorkItems ? ` 等 ${toDo.length} 項` : ''
+  const names = items.slice(0, maxMessageWorkItems).map((item) => `${item.name} ${formatQuantity(item.quantityMilli)}${item.unit}`)
+  const rest = items.length > maxMessageWorkItems ? ` 等 ${items.length} 項` : ''
   return `施工項目：${names.join('、')}${rest}`
 }

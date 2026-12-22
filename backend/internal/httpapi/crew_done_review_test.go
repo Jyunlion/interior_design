@@ -268,3 +268,44 @@ func TestCrewLinkKeepsTheReworkRequestAfterReworkDoneAndConfirmation(t *testing.
 	}
 	f.client.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", f.token, photo), nil, http.StatusOK, nil)
 }
+
+func TestNextTradeIsNotToldATradeInReworkIsDone(t *testing.T) {
+	t.Parallel()
+	f := crewDoneForReview(t)
+	var plumbing, carpentry store.CrewAssignment
+	f.tc.do(http.MethodPut, fmt.Sprintf("/api/schedule/%d", f.assignment),
+		map[string]any{"trade": "水電", "crewName": "阿明", "startsOn": "2026-12-08", "endsOn": "2026-12-10"}, http.StatusOK, &plumbing)
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", f.caseID),
+		map[string]any{"trade": "木作", "crewName": "小林", "startsOn": "2026-12-12", "endsOn": "2026-12-14"}, http.StatusCreated, &carpentry)
+	var link shareLinkResponse
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", carpentry.ID), nil, http.StatusOK, &link)
+	previous := func() crewNeighborStatus {
+		var view shareView
+		f.client.do(http.MethodGet, "/api/share/"+link.Token, nil, http.StatusOK, &view)
+		return view.Crew.Neighbors[0].Status
+	}
+	notified := func() bool {
+		var entries []caseCrewAssignment
+		f.tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", f.caseID), nil, http.StatusOK, &entries)
+		for _, entry := range entries {
+			if entry.ID == plumbing.ID {
+				return entry.NextTrade != nil
+			}
+		}
+		t.Fatal("plumbing assignment is missing")
+		return false
+	}
+
+	f.reportDone()
+	if previous() != crewNeighborDone || !notified() {
+		t.Fatal("a done trade is shown as done and offers the next trade notice")
+	}
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", f.assignment), store.CrewReworkInput{Note: "補矽利康"}, http.StatusOK, nil)
+	if got := previous(); got != crewNeighborRework || notified() {
+		t.Fatalf("during rework the previous trade is %q and notice offered is %v", got, notified())
+	}
+	f.client.do(http.MethodPost, "/api/share/"+f.token+"/rework-done", map[string]any{"name": "阿明"}, http.StatusOK, nil)
+	if got := previous(); got != crewNeighborDone || !notified() {
+		t.Fatalf("after rework the previous trade is %q and notice offered is %v", got, notified())
+	}
+}

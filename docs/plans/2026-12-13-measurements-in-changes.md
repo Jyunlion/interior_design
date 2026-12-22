@@ -19,6 +19,4 @@
 - `PUT /api/cases/{id}` 是整筆取代，前端用 GET 回來的案件經 `inputs.ts` 新增的 `caseInput` 欄位清單過濾後，只改 `areaPing`（`X/10`，小數一位）送出；`finishOn` 不變，不需要展延原因。`createCase`／`updateCase` 一律走 `caseInput`，`frontend_contract_test.go` 對應 `store.CaseInput`。
 - 合計用畫面上目前有效的空間（含尚未儲存的），與合計文字一致。
 
-## 不做
-
-扣除門窗面積。
+扣門窗面積與一次帶入多項見 [quote-from-measurements](2026-12-22-quote-from-measurements.md)。
