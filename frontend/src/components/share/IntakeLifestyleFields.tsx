@@ -86,7 +86,7 @@ function IntakeLifestyleFields({ lifestyle, onChange, hasPhotos, children }: Pro
             aria-label="風格補充"
             value={lifestyle.styleNote}
             maxLength={maxLifestyleNote}
-            placeholder="風格補充，例：喜歡木頭色，不要太暗"
+            placeholder="例：喜歡木頭色，不要太暗"
             onChange={(event) => set({ styleNote: event.target.value })}
           />
         </ChipGroup>

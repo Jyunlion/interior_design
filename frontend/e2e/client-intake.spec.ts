@@ -56,7 +56,7 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await prospectPage.getByRole('group', { name: '喜歡的風格', exact: true }).getByRole('button', { name: '北歐' }).click()
     await prospectPage.getByRole('group', { name: '不喜歡的風格', exact: true }).getByRole('button', { name: '工業風' }).click()
     await prospectPage.getByLabel('風格補充').fill('不要太暗')
-    await prospectPage.getByLabel('加入喜歡風格的參考照片（最多 6 張）').setInputFiles({ ...photo, name: 'style.png' })
+    await prospectPage.getByLabel('加入風格參考照片（最多 6 張）').setInputFiles({ ...photo, name: 'style.png' })
     await expect(prospectPage.getByRole('img', { name: '參考照片' })).toHaveCount(1)
     await prospectPage.getByRole('button', { name: '送給設計師' }).click()
     await expect(prospectPage.getByText(/已送給設計師/)).toBeVisible()

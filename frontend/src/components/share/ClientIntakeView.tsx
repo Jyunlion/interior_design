@@ -267,7 +267,7 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
           photoIds={referencePhotoIds}
           onChange={(ids) => setReferencePhotoIds(ids.slice(0, maxReferencePhotos))}
           full={referencePhotoIds.length >= maxReferencePhotos}
-          addLabel="加入喜歡風格的參考照片（最多 6 張）"
+          addLabel="加入風格參考照片（最多 6 張）"
           alt="參考照片"
         />
       </IntakeLifestyleFields>

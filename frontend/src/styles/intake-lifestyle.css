@@ -25,3 +25,17 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.intake-lifestyle > summary {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.intake-lifestyle > summary::after {
+  content: '▾';
+  font-size: 1.25rem;
+}
+
+.intake-lifestyle[open] > summary::after {
+  transform: rotate(180deg);
+}
