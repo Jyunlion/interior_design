@@ -20,6 +20,8 @@ type shareViewEntry struct {
 	day            string
 	expires        time.Time
 	openRecordedAt time.Time
+
+	unseenDecideDays []store.ShownDecideDay
 }
 
 type shareViewCache struct {
@@ -39,6 +41,8 @@ type shareViewStamp struct {
 type shareViewHit struct {
 	body       []byte
 	recordOpen bool
+
+	unseenDecideDays []store.ShownDecideDay
 }
 
 func newShareViewCache(version *dataVersion, now func() time.Time, limit int) *shareViewCache {
@@ -68,10 +72,10 @@ func (c *shareViewCache) lookup(token string) (shareViewHit, bool) {
 	}
 	c.order.MoveToFront(element)
 	recordOpen := entry.openRecordedAt.IsZero() || !now.Before(entry.openRecordedAt.Add(store.LinkVisitWindow))
-	return shareViewHit{body: entry.body, recordOpen: recordOpen}, true
+	return shareViewHit{body: entry.body, recordOpen: recordOpen, unseenDecideDays: entry.unseenDecideDays}, true
 }
 
-func (c *shareViewCache) store(token string, body []byte, stamp shareViewStamp, openRecordedAt time.Time) {
+func (c *shareViewCache) store(token string, body []byte, stamp shareViewStamp, openRecordedAt time.Time, unseenDecideDays ...store.ShownDecideDay) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
@@ -81,7 +85,7 @@ func (c *shareViewCache) store(token string, body []byte, stamp shareViewStamp, 
 	if element, ok := c.entries[token]; ok {
 		c.remove(element)
 	}
-	entry := &shareViewEntry{token: token, body: body, version: stamp.version, day: stamp.day, expires: now.Add(shareCacheTTL), openRecordedAt: openRecordedAt}
+	entry := &shareViewEntry{token: token, body: body, version: stamp.version, day: stamp.day, expires: now.Add(shareCacheTTL), openRecordedAt: openRecordedAt, unseenDecideDays: unseenDecideDays}
 	c.entries[token] = c.order.PushFront(entry)
 	for c.order.Len() > c.limit {
 		c.remove(c.order.Back())

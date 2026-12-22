@@ -1447,4 +1447,7 @@ FROM change_orders o
 WHERE o.id = s.change_order_id AND o.status = 'draft'
   AND NOT EXISTS (SELECT 1 FROM line_items li WHERE li.owner_kind = 'change_order' AND li.owner_id = o.id AND li.selection_id = s.id);
 ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS agreed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_by_set TEXT;
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_from TEXT NOT NULL DEFAULT '';
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS last_shown_change_order_number BIGINT NOT NULL DEFAULT 0;

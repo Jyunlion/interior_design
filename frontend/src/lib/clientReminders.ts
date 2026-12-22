@@ -1,9 +1,10 @@
-import type { MeetingNote } from '../api/types.ts'
+import type { MeetingNote, OpenDecision } from '../api/types.ts'
 import { followUpDays } from './attention.ts'
 import { changeAmountText, clientGreeting, type MessageCase } from './clientMessages.ts'
 import { quoteExpiresInDays } from './quoteValidity.ts'
 import { formatDay } from './schedule.ts'
-import { formatMoney } from './format.ts'
+import { formatMoney, todayInTaipei } from './format.ts'
+import { datedDecisions } from './selectionDecisions.ts'
 
 type ReminderQuote = { validUntil: string; expired: boolean }
 
@@ -69,7 +70,16 @@ export function meetingReminderMessage(caseData: MessageCase, note: ReminderMeet
   return `${clientGreeting(caseData)}，之前傳給您 ${formatDay(note.heldOn)}「${note.title}」的會議紀錄，不知道您看過了嗎？內容如果跟您記得的有出入或想補充，都歡迎跟我說；確認沒問題的話麻煩點連結按確認，之後施工就照這份進行，謝謝！\n${link}`
 }
 
-export function selectionsReminderMessage(caseData: MessageCase, count: number, link: string): string {
+export function selectionsReminderMessage(caseData: MessageCase, count: number, link: string, decisions: OpenDecision[] = [], today = todayInTaipei()): string {
+  const dated = datedDecisions(decisions)
+  if (dated.length > 0) {
+    return [
+      `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？${dated.length < count ? '其中這幾項' : ''}要先訂貨，麻煩在這天前決定：`,
+      ...dated.map((decision, index) => `${index + 1}. ${[decision.location, decision.item].filter(Boolean).join(' ')}：${formatDay(decision.by)}${decision.by < today ? '，現在可能會影響進度' : ''}`),
+      '想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！',
+      link,
+    ].join('\n')
+  }
   return `${clientGreeting(caseData)}，之前傳給您的選材還有 ${count} 項等您確認，不知道您看過了嗎？材料需要提早訂貨，早點確認比較不會影響工期；想看實品或調整都歡迎跟我說，沒問題的話可以點連結選好確認，謝謝！\n${link}`
 }
 

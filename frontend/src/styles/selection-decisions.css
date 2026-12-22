@@ -1,0 +1,28 @@
+.decide-by {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.decide-by__day {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.decide-by__change {
+  display: block;
+  color: var(--muted);
+}
+
+.decide-by__list {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0;
+}
+
+.decide-by__list strong {
+  display: block;
+}
+
+.decide-by__edit {
+  flex: none;
+}

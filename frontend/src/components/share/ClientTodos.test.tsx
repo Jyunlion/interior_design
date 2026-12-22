@@ -35,6 +35,24 @@ describe('ClientTodos', () => {
     expect(within(section).getByText('確認會議紀錄').closest('a')).toBeNull()
     expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
   })
+
+  it('lists when each selection should be decided without calling it overdue', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-09T04:00:00Z') })
+    const decisions = [
+      { location: '客浴', item: '地磚', by: '2027-01-08', changedFrom: '2027-01-12' },
+      { location: '主臥', item: '木地板', by: '2027-01-09' },
+      { location: '', item: '窗簾', by: '', changedFrom: '2027-01-20' },
+    ]
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'selections', title: '選材確認', count: 4, overdue: false, token: 's1', decisions }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveTextContent('4 項待選')
+    expect(link).toHaveTextContent('客浴・地磚最好在 1/8（五）前決定，要先訂貨。現在可能會影響進度，請跟設計師說一聲日期改了，原本是 1/12（二）')
+    expect(link).toHaveTextContent('主臥・木地板請在 1/9（六）前決定，要先訂貨')
+    expect(link).toHaveTextContent('窗簾原本請您在 1/20（三）前決定，這個日期取消了')
+    expect(link).not.toHaveTextContent(/逾期|NT\$/)
+    vi.useRealTimers()
+  })
+
   it('points the feedback request to the feedback card without asking for a link', () => {
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'feedback', title: '完工回饋', overdue: false }]} />)
     const link = screen.getByRole('link')

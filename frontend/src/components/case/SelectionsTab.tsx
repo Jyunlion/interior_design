@@ -3,11 +3,13 @@ import { Link } from 'react-router'
 import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseClientTodo, Selection, SelectionInput, SelectionTakeBack } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
-import { selectionsReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { selectionsReminderMessage } from '../../lib/clientReminders.ts'
+import { canRemindTodo } from '../../lib/clientTodoReminders.ts'
+import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
 import { changeOrderOutcome } from '../../lib/crewIssues.ts'
 import { priceDeltaText, readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
+import { dueDecisionText } from '../../lib/selectionDecisions.ts'
 import { draftGroups, openItemsAt, optionLabels, selectionTitle } from '../../lib/selections.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
@@ -20,6 +22,7 @@ import SelectionPriceField from '../SelectionPriceField.tsx'
 import SelectionTradeField from '../SelectionTradeField.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SaveToLibrary from './SaveToLibrary.tsx'
+import SelectionDecideBy from './SelectionDecideBy.tsx'
 import SelectionPriceDraft from './SelectionPriceDraft.tsx'
 import SelectionsToRedo from './SelectionsToRedo.tsx'
 import TakenBackAnswers from './TakenBackAnswers.tsx'
@@ -79,7 +82,10 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
     }
   }
 
-  const drafts = draftGroups(selections).length
+  const today = todayInTaipei()
+  const waitingGroups = draftGroups(selections)
+  const drafts = waitingGroups.length
+  const leading = new Set(waitingGroups.map((group) => group.options[0].id))
   const labels = optionLabels(selections)
   const removed = takeBacks.filter((entry) => entry.selectionId === null)
   const untraded = missingTrades(selections, scheduled)
@@ -127,11 +133,11 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           選材確認連結給業主
         </button>
       )}
-      {waiting?.token && waitedTooLong(waiting.waitingDays) && (
+      {waiting?.token && canRemindTodo(waiting, today) && (
         <ClientWaitReminder
           label="選材確認提醒"
-          waiting={`已等業主 ${waiting.waitingDays} 天，還有 ${waiting.count ?? 0} 項選材沒確認`}
-          message={selectionsReminderMessage(caseData, waiting.count ?? 0, shareUrl(waiting.token))}
+          waiting={[waiting.waitingDays > 0 && `已等業主 ${waiting.waitingDays} 天`, `還有 ${waiting.count ?? 0} 項選材沒確認`, dueDecisionText(waiting.decisions, today)].filter(Boolean).join('，')}
+          message={selectionsReminderMessage(caseData, waiting.count ?? 0, shareUrl(waiting.token), waiting.decisions)}
           lastRemindedAt={waiting.lastRemindedAt}
           remindCount={waiting.remindCount}
           onRemind={() => void recordReminder()}
@@ -184,6 +190,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
               run={run}
               scheduled={scheduled}
               suggest={suggest}
+              leading={leading.has(selection.id)}
               missingTrade={untraded.get(selection.id)}
               takeBacks={takeBacks.filter((entry) => entry.selectionId === selection.id)}
             />
@@ -315,7 +322,7 @@ function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyI
   )
 }
 
-type RowProps = TradeProps & { taxRate: number; missingTrade?: string; takeBacks: SelectionTakeBack[]; caseId: number; selection: Selection; optionLabel?: string; onAddOption: () => void; run: Run }
+type RowProps = TradeProps & { taxRate: number; missingTrade?: string; leading: boolean; takeBacks: SelectionTakeBack[]; caseId: number; selection: Selection; optionLabel?: string; onAddOption: () => void; run: Run }
 
 const statusBadges = {
   draft: { label: '待確認', className: 'badge--warning' },
@@ -353,7 +360,7 @@ function TradeEditor({ selection, scheduled, suggest, run, onClose }: TradeProps
   )
 }
 
-function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, missingTrade, takeBacks }: RowProps) {
+function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, missingTrade, leading, takeBacks }: RowProps) {
   const [editingTrade, setEditingTrade] = useState(false)
   const [editing, setEditing] = useState(false)
   const confirmed = selection.status === 'confirmed'
@@ -446,6 +453,7 @@ function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, ru
           </button>
         </div>
       )}
+      {leading && selection.decision && <SelectionDecideBy title={title} decision={selection.decision} onSave={(day) => run(() => api.setSelectionDecideBy(selection.id, day))} />}
       {draft && (
         <div className="button-row">
           {missingTrade && (
