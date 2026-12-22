@@ -1237,3 +1237,10 @@ CREATE TABLE IF NOT EXISTS studio_logo (
     content BYTEA NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+ALTER TABLE share_links ADD COLUMN IF NOT EXISTS sent_at TEXT DEFAULT '';
+ALTER TABLE share_links ALTER COLUMN sent_at DROP DEFAULT;
+UPDATE share_links SET sent_at = created_at WHERE sent_at = '';
+ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS parked_at TEXT;
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS price_settled_at TEXT;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS result_dismissed_at TEXT;

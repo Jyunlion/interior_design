@@ -291,6 +291,15 @@ function ClientApproval({ caseData, latest, older, findOpen, onChanged }: Approv
     }
   }
 
+  async function recordSent(token: string) {
+    try {
+      await api.recordShareLinkSent(token)
+      onChanged()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
   async function recordReminder() {
     try {
       await api.recordDocumentApprovalReminder(latest.id)
@@ -313,13 +322,14 @@ function ClientApproval({ caseData, latest, older, findOpen, onChanged }: Approv
 
   const shareToken = token || approval?.shareToken || ''
   const previous = lastConfirmed(older)
-  const waitingDays = approval ? daysWaitingSince(approval.requestedAt, todayInTaipei()) : 0
+  const waitingDays = approval?.sentAt ? daysWaitingSince(approval.sentAt, todayInTaipei()) : 0
   return (
     <div className="document-approval stack">
       <ErrorText message={error} />
       {approval ? (
         <p>
-          <span className="badge badge--attention">等業主確認</span> <span className="muted">{openedLabel(findOpen('drawing_approval', latest.id))}</span>
+          <span className="badge badge--attention">{approval.sentAt ? '等業主確認' : '還沒傳給業主'}</span>{' '}
+          {approval.sentAt && <span className="muted">{openedLabel(findOpen('drawing_approval', latest.id))}</span>}
         </p>
       ) : (
         <p className="muted">
@@ -328,7 +338,13 @@ function ClientApproval({ caseData, latest, older, findOpen, onChanged }: Approv
         </p>
       )}
       {shareToken ? (
-        <ShareActions token={shareToken} title="簽名確認連結：傳給業主簽名確認這一版" lineLabel="LINE 傳確認連結" message={drawingApprovalMessage(caseData, latest)} />
+        <ShareActions
+          token={shareToken}
+          title="簽名確認連結：傳給業主簽名確認這一版"
+          lineLabel="LINE 傳確認連結"
+          message={drawingApprovalMessage(caseData, latest)}
+          onShared={() => void recordSent(shareToken)}
+        />
       ) : (
         <button type="button" className="button button--secondary button--block" onClick={request}>
           請業主確認這一版

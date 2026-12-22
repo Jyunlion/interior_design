@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, signOnPad, uniqueSuffix } from './journey.ts'
+import { failedApiCalls, openClient, seedConfirmedQuote, sendToLine, signOnPad, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -21,6 +21,8 @@ test('client signs a drawing version, then the old link is superseded when the d
     await expect(row.getByText('第 1 版').first()).toBeVisible()
     await expect(row.getByText('尚未請業主確認')).toBeVisible()
     await row.getByRole('button', { name: '請業主確認這一版' }).click()
+    await expect(row.getByText('還沒傳給業主')).toBeVisible()
+    await sendToLine(row.getByRole('link', { name: 'LINE 傳確認連結' }))
     await expect(row.getByText('等業主確認')).toBeVisible()
   })
 

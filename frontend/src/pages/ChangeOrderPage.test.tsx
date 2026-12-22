@@ -631,3 +631,74 @@ describe('ChangeOrderPage default unit reminder', () => {
     expect((created?.body as { items: unknown[] } | undefined)?.items[0]).toEqual(expect.objectContaining({ unit: '式', unitPrice: 12000 }))
   })
 })
+
+describe('ChangeOrderPage follow-ups', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    forgetTargetMargin()
+  })
+
+  const issue = {
+    id: 4, caseId: 7, crewAssignmentId: 5, trade: '水電', crewName: '阿明', reporter: '阿明', description: '牆內漏水', waiting: true, status: 'handled', reply: '', todoId: null, todoDone: false,
+    changeOrderId: 9, changeOrderNumber: 1, changeOrderStatus: 'approved', resultUntold: true, createdAt: '2026-12-10T02:00:00Z', handledAt: null, lineSentAt: null, photoIds: [],
+  }
+
+  function openOrder(order: object, summary: object) {
+    const posts: string[] = []
+    let settled = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          posts.push(url)
+          settled = settled || !url.endsWith('/link')
+          return respond(url.endsWith('/link') ? { token: 'crewtoken' } : url.endsWith('/park') ? { ...saved, ...order, parked: true } : { ...issue, resultUntold: false })
+        }
+        if (url.endsWith('/change-orders/9')) {
+          return respond({ ...saved, ...order })
+        }
+        if (url.endsWith('/crew-issues')) {
+          return respond([issue])
+        }
+        return respond(/client-requests|measurements|link-opens|selections/.test(url) ? [] : { id: 7, name: '王宅', clientName: '', summary: settled ? {} : summary })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    return posts
+  }
+
+  it('asks to tell the crew after the client decides and goes away once sent', async () => {
+    const posts = openOrder({ status: 'approved', decidedBy: '王先生', decidedAt: '2026-12-11T02:00:00Z' }, { crewResultsToTell: [9] })
+    const notice = await screen.findByRole('region', { name: '告訴師傅業主的決定' })
+    expect(notice).toHaveTextContent('業主決定好了，還沒告訴阿明')
+    fireEvent.click(within(notice).getByRole('button', { name: 'LINE 告訴師傅' }))
+    const line = await within(notice).findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('業主同意變更了')
+    fireEvent.click(line)
+    await waitFor(() => expect(screen.queryByRole('region', { name: '告訴師傅業主的決定' })).toBeNull())
+    expect(posts).toEqual(['/api/schedule/5/link', '/api/crew-issues/4/line-sent'])
+  })
+
+  it('goes away when the designer says the crew needs no message', async () => {
+    const posts = openOrder({ status: 'rejected' }, { crewResultsToTell: [9] })
+    fireEvent.click(await screen.findByRole('button', { name: '不用通知' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: '告訴師傅業主的決定' })).toBeNull())
+    expect(posts).toEqual(['/api/crew-issues/4/dismiss-result'])
+  })
+
+  it('says a crew is standing still behind the draft and lets the designer drop it', async () => {
+    const posts = openOrder({}, { crewChangeDrafts: [9] })
+    expect(await screen.findByText('師傅停工等這張變更單，還沒傳給業主。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '這張先不傳了' }))
+    await waitFor(() => expect(screen.queryByText('師傅停工等這張變更單，還沒傳給業主。')).toBeNull())
+    expect(posts).toEqual(['/api/change-orders/9/park'])
+  })
+})

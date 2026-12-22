@@ -15,7 +15,7 @@ import { homeReadiness, readinessCaseList, readinessCovers, readinessDetail, rea
 import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewIssues' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'crewIssues' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -29,14 +29,20 @@ type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'lea
 
 export const todayTaskOrder: readonly TaskGroup[] = [
   'crewIssuesWaiting',
+  'crewChangeDrafts',
+  'crewResults',
   'delayRisk',
   'payables',
   'billing',
   'overpayments',
   'crewIssues',
   'crewReadiness',
+  'unsentShares',
   'remind',
   'drawings',
+  'selectionsToRedo',
+  'selectionsToPrice',
+  'changeDrafts',
   'leads',
   'clientItems',
   'materialOrders',
@@ -135,9 +141,19 @@ function clientReplyTab(summary: CaseSummary): string {
   return summary.appointmentRequests ? 'schedule' : openRequestTab(summary)
 }
 
+function changeOrderPath(orderIds: number[] | undefined, fallback: string): string {
+  return orderIds?.length === 1 ? `/change-orders/${orderIds[0]}` : fallback
+}
+
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewIssuesWaiting: (c) => crewIssuesPath(c.id),
   crewIssues: (c) => crewIssuesPath(c.id),
+  crewChangeDrafts: (c) => changeOrderPath(c.summary.crewChangeDrafts, crewIssuesPath(c.id)),
+  crewResults: (c) => changeOrderPath(c.summary.crewResultsToTell, crewIssuesPath(c.id)),
+  unsentShares: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
+  selectionsToRedo: (c) => `/cases/${c.id}?tab=selections`,
+  selectionsToPrice: (c) => `/cases/${c.id}?tab=selections`,
+  changeDrafts: (c) => changeOrderPath(c.summary.changeDrafts, `/cases/${c.id}?tab=changes`),
   delayRisk: (c) => `/cases/${c.id}?tab=schedule#${delayRiskAnchor}`,
   crewReadiness: (c) => readinessPath(c.id, homeReadiness(c.summary)),
   warrantyCheckin: (c) => `/cases/${c.id}#${warrantyCheckinAnchor}`,
@@ -156,6 +172,12 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
 export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
   crewIssuesWaiting: waitingCrewIssues,
   crewIssues: otherOpenCrewIssues,
+  crewChangeDrafts: (summary) => summary.crewChangeDrafts?.length ?? 0,
+  crewResults: (summary) => summary.crewResultsToTell?.length ?? 0,
+  unsentShares: (summary) => summary.unsentShares ?? 0,
+  selectionsToRedo: (summary) => summary.selectionsToRedo ?? 0,
+  selectionsToPrice: (summary) => summary.selectionsToPrice ?? 0,
+  changeDrafts: (summary) => summary.changeDrafts?.length ?? 0,
   delayRisk: delayRiskCount,
   crewReadiness: (summary) => homeReadiness(summary).length,
   warrantyCheckin: warrantyCheckinDueCount,
@@ -174,6 +196,12 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
 export const focusLabels: Record<TodayFocus, string> = {
   crewIssuesWaiting: '師傅停下來等你回覆',
   crewIssues: '師傅回報現場問題',
+  crewChangeDrafts: '草稿還沒傳給業主，師傅停工中',
+  crewResults: '業主已回覆，還沒告訴師傅',
+  unsentShares: '連結做好了，還沒傳給業主',
+  selectionsToRedo: '業主都不喜歡，要補新選項',
+  selectionsToPrice: '業主選的有價差，還沒開變更單',
+  changeDrafts: '變更單草稿還沒傳給業主',
   delayRisk: '可能延誤',
   crewReadiness: '進場前還缺東西',
   warrantyCheckin: '保固快到期',
@@ -194,6 +222,17 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
   const detail = caseNames(cases) + suffix
   return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail, focus: key }
 }
+
+const countedTasks: readonly [TodayFocus, string][] = [
+  ['crewIssuesWaiting', '件'],
+  ['crewChangeDrafts', '張'],
+  ['crewResults', '件'],
+  ['crewIssues', '件'],
+  ['unsentShares', '份'],
+  ['selectionsToRedo', '項'],
+  ['selectionsToPrice', '項'],
+  ['changeDrafts', '張'],
+]
 
 function lateText(dueOn: string | undefined, today: string): string {
   const late = dueOn ? daysBetween(dueOn, today) : 0
@@ -283,10 +322,10 @@ export function todayTasks(
   }
   tasks.push(...stopNoticeTasks(notices, today))
   tasks.push(...resumeTasks(notices))
-  for (const key of ['crewIssuesWaiting', 'crewIssues'] as const) {
-    const reported = countsBy(cases, focusCounts[key])
-    if (reported.length > 0) {
-      tasks.push(caseTask(key, reported, `${focusLabels[key]} ${total(reported)} 件`))
+  for (const [key, unit] of countedTasks) {
+    const counted = countsBy(cases, focusCounts[key])
+    if (counted.length > 0) {
+      tasks.push(caseTask(key, counted, `${focusLabels[key]} ${total(counted)} ${unit}`))
     }
   }
   const delayed = countsBy(cases, delayRiskCount)

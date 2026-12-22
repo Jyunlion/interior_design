@@ -118,6 +118,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/change-orders/{id}/change-order.xlsx":    a.exportChangeOrderXLSX,
 		"POST /api/change-orders/{id}/send":                a.sendChangeOrder,
 		"POST /api/change-orders/{id}/withdraw":            a.withdrawChangeOrder,
+		"POST /api/change-orders/{id}/park":                a.parkChangeOrder,
 		"POST /api/change-orders/{id}/reminded":            a.recordChangeOrderReminder,
 		"GET /api/cases/{id}/payments":                     a.listPayments,
 		"PUT /api/cases/{id}/payments":                     a.replacePayments,
@@ -146,6 +147,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases/{id}/progress-link":               a.progressLink,
 		"GET /api/cases/{id}/client-todos":                 a.listClientTodos,
 		"DELETE /api/share-links/{token}":                  a.revokeShareLink,
+		"POST /api/share-links/{token}/sent":               a.recordShareLinkSent,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -550,6 +552,15 @@ func (a *api) withdrawChangeOrder(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, order, err)
 }
 
+func (a *api) parkChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.ParkChangeOrder(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
+}
+
 func (a *api) listPayments(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -927,6 +938,14 @@ func (a *api) progressLink(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) revokeShareLink(w http.ResponseWriter, r *http.Request) {
 	if err := a.store.RevokeShareLink(r.Context(), r.PathValue("token")); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) recordShareLinkSent(w http.ResponseWriter, r *http.Request) {
+	if err := a.store.RecordShareLinkSent(r.Context(), r.PathValue("token")); err != nil {
 		writeStoreError(w, err)
 		return
 	}

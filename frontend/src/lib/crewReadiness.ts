@@ -96,7 +96,7 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'material':
       return materialText(gap, startsOn, today)
     case 'drawing':
-      return `業主還沒簽圖面：${nameList(names)}`
+      return gap.sent ? `業主還沒簽圖面：${nameList(names)}` : `圖面還沒傳給業主簽：${nameList(names)}`
     case 'rework':
       return `前面的${gap.trade}補做還沒完成`
     case 'unreported':

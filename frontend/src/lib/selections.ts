@@ -77,7 +77,7 @@ export function lastRejection(selections: Selection[], group: SelectionGroup): S
 
 export function unbilledDifferences(selections: Selection[]): Selection[] {
   return [...progressByPlace(selections).values()].flatMap((place) =>
-    place.confirmed && !place.waiting && !wantsOtherOptions(place) && place.confirmed.priceDelta && !place.confirmed.changeOrderId ? [place.confirmed] : [],
+    place.confirmed && !place.waiting && !wantsOtherOptions(place) && place.confirmed.priceDelta && !place.confirmed.changeOrderId && !place.confirmed.priceSettled ? [place.confirmed] : [],
   )
 }
 

@@ -43,8 +43,8 @@ func TestCaseSummaryCountsClientRemindersDue(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", waiting), map[string]any{"heldOn": "2026-11-30", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, &note)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/meetings/%d/send", note.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", waiting), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", waiting), nil, http.StatusOK, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", waiting), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/selections-link", waiting)
+	tc.sentShareLink("/api/cases/%d/acceptance-link", waiting)
 	var fee store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", waiting), store.MilestoneInput{Name: "設計費", Amount: 60000}, http.StatusCreated, &fee)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", fee.ID), nil, http.StatusOK, nil)

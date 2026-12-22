@@ -1,0 +1,59 @@
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+)
+
+type pendingFollowUps struct {
+	CrewDrafts  []int64 `json:"crewDrafts"`
+	OtherDrafts []int64 `json:"otherDrafts"`
+	CrewResults []int64 `json:"crewResults"`
+	ToRedo      int     `json:"toRedo"`
+	ToPrice     int     `json:"toPrice"`
+}
+
+const crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
+	AND i.result_dismissed_at IS NULL AND (i.line_sent_at IS NULL OR i.line_sent_at < o.decided_at))`
+
+const crewStoppedForOrder = `EXISTS (SELECT 1 FROM crew_issues i JOIN crew_assignments ka ON ka.id = i.crew_assignment_id
+	WHERE i.change_order_id = o.id AND i.status = '` + string(CrewIssueHandled) + `' AND i.waiting AND ka.done_at IS NULL)`
+
+const changeOrderHasSource = `(EXISTS (SELECT 1 FROM crew_issues i WHERE i.change_order_id = o.id AND i.status = '` + string(CrewIssueHandled) + `')
+	OR EXISTS (SELECT 1 FROM client_requests cr WHERE cr.change_order_id = o.id)
+	OR EXISTS (SELECT 1 FROM material_selections s WHERE s.change_order_id = o.id))`
+
+const selectionReplacedAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
+	AND (newer.status = '` + string(SelectionDraft) + `'
+		OR (newer.status = '` + string(SelectionConfirmed) + `' AND (newer.confirmed_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))
+		OR (newer.status = '` + string(SelectionRejected) + `' AND (newer.rejected_at, newer.id) > (COALESCE(s.confirmed_at, s.rejected_at), s.id))))`
+
+const pendingFollowUpsColumn = `
+	CASE WHEN archived_at IS NULL THEN json_build_object(
+		'crewDrafts', (SELECT json_agg(o.id ORDER BY o.id) FROM change_orders o WHERE o.case_id = cases.id AND o.status = '` + string(ChangeOrderDraft) + `' AND o.parked_at IS NULL
+			AND ` + crewStoppedForOrder + `),
+		'otherDrafts', (SELECT json_agg(o.id ORDER BY o.id) FROM change_orders o WHERE o.case_id = cases.id AND o.status = '` + string(ChangeOrderDraft) + `' AND o.parked_at IS NULL
+			AND ` + changeOrderHasSource + ` AND NOT ` + crewStoppedForOrder + `),
+		'crewResults', (SELECT json_agg(o.id ORDER BY o.id) FROM crew_issues i JOIN change_orders o ON o.id = i.change_order_id
+			WHERE i.case_id = cases.id AND ` + crewResultUntold + `),
+		'toRedo', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionRejected) + `' AND NOT ` + selectionReplacedAfter + `),
+		'toPrice', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> 0
+			AND s.change_order_id IS NULL AND s.price_settled_at IS NULL AND NOT ` + selectionReplacedAfter + `))
+	END`
+
+func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
+	if !raw.Valid || raw.String == "" {
+		return nil
+	}
+	pending := pendingFollowUps{}
+	if err := json.Unmarshal([]byte(raw.String), &pending); err != nil {
+		return fmt.Errorf("decode pending follow-ups: %w", err)
+	}
+	summary.CrewChangeDrafts = pending.CrewDrafts
+	summary.ChangeDrafts = pending.OtherDrafts
+	summary.CrewResultsToTell = pending.CrewResults
+	summary.SelectionsToRedo = pending.ToRedo
+	summary.SelectionsToPrice = pending.ToPrice
+	return nil
+}

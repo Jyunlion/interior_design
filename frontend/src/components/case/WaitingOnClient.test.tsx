@@ -29,6 +29,13 @@ describe('WaitingOnClient', () => {
     Element.prototype.scrollIntoView = originalScrollIntoView
   })
 
+  it('says a link was never sent instead of blaming the client', async () => {
+    stubTodos([{ kind: 'drawing', title: '平面圖 第 1 版', overdue: false, token: 'd', targetId: 9, waitingDays: 0, unsent: true }])
+    renderCard()
+    expect((await screen.findByText('連結還沒傳給業主')).className).toBe('text-warning')
+    expect(screen.queryByText(/業主還沒開連結/)).toBeNull()
+  })
+
   it('lists what the client still has to do, overdue first, linking to designer screens', async () => {
     const fetchMock = stubTodos([
       { kind: 'quote', title: '報價單 第 2 版', amount: 500000, overdue: false, token: 'q', targetId: 11, since: '2026-12-08T02:00:00Z', waitingDays: 3 },

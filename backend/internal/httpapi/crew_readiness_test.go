@@ -105,7 +105,7 @@ func TestSelectionRemindersAreCountedApartFromOtherReminders(t *testing.T) {
 	tc.login()
 	caseID := tc.newCase("林宅")
 	tc.addSelection(caseID, store.SelectionInput{Item: "壁磚", Spec: "灰", Trade: "泥作"})
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/selections-link", caseID)
 	if summary := tc.listedCases()[caseID]; summary.SelectionRemindsDue != 0 {
 		t.Fatalf("a link sent today needs no reminder: %+v", summary)
 	}

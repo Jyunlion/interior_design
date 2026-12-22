@@ -51,6 +51,7 @@ type clientTodo struct {
 	remindCount int
 	extraDays   int
 	fixedCount  int
+	unsent      bool
 }
 
 type clientTodoSources = store.ClientTodoSources
@@ -213,9 +214,8 @@ func settlementTodo(sources clientTodoSources) []clientTodo {
 func drawingTodos(drawings []store.PendingDocumentApproval) []clientTodo {
 	todos := make([]clientTodo, 0, len(drawings))
 	for _, drawing := range drawings {
-		requestedAt := drawing.RequestedAt
 		todos = append(todos, clientTodo{Kind: todoDrawing, Title: fmt.Sprintf("%s 第 %d 版", drawing.Title, drawing.Version), Token: drawing.ShareToken,
-			targetID: drawing.DocumentID, since: &requestedAt, remindedAt: drawing.LastRemindedAt, remindCount: drawing.RemindCount})
+			targetID: drawing.DocumentID, since: drawing.SentAt, unsent: drawing.SentAt == nil, remindedAt: drawing.LastRemindedAt, remindCount: drawing.RemindCount})
 	}
 	return todos
 }
@@ -273,7 +273,14 @@ func selectionsTodo(sources clientTodoSources) []clientTodo {
 		return nil
 	}
 	return []clientTodo{{Kind: todoSelections, Title: "選材確認", Count: len(groups), Token: share.Token, targetID: sources.Case.ID,
-		since: laterOf(share.SharedAt, oldest), remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
+		since: sentSince(share.SharedAt, oldest), unsent: share.SharedAt == nil, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount}}
+}
+
+func sentSince(sentAt, readyAt *time.Time) *time.Time {
+	if sentAt == nil {
+		return nil
+	}
+	return laterOf(sentAt, readyAt)
 }
 
 func laterOf(a, b *time.Time) *time.Time {
@@ -295,10 +302,10 @@ func acceptanceTodo(sources clientTodoSources) []clientTodo {
 			return nil
 		}
 		fixed++
-		since = laterOf(since, item.FixedAt)
+		since = sentSince(since, item.FixedAt)
 	}
 	return []clientTodo{{Kind: todoAcceptance, Title: "完工驗收簽名", Token: share.Token, targetID: sources.Case.ID,
-		since: since, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount, fixedCount: fixed}}
+		since: since, unsent: share.SharedAt == nil, remindedAt: share.LastRemindedAt, remindCount: share.RemindCount, fixedCount: fixed}}
 }
 
 func (a *api) caseClientTodos(ctx context.Context, caseID int64) ([]clientTodo, error) {

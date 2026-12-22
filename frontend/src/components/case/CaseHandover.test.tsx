@@ -60,14 +60,16 @@ describe('CaseHandover', () => {
   })
 
   it('creates the link once there are items and shows how many the client ticked', async () => {
-    stubApi({ ...empty, items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z'), item(2, '遙控器')] })
+    const requests = stubApi({ ...empty, items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z'), item(2, '遙控器')] })
     renderCard()
     const card = await screen.findByRole('region', { name: '交屋點交' })
     expect(within(card).queryByRole('button', { name: '＋ 大門鑰匙' })).not.toBeInTheDocument()
     fireEvent.click(within(card).getByRole('button', { name: '點交連結給業主' }))
     expect(await within(card).findByText('點交連結')).toBeInTheDocument()
-    expect(within(card).getByText(/業主已勾 1／2 項/)).toBeInTheDocument()
+    expect(within(card).getByText(/業主已勾 1／2 項・連結還沒傳給業主/)).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: '傳到 LINE' }).getAttribute('href')).toContain(encodeURIComponent('・遙控器 ×1'))
+    fireEvent.click(within(card).getByRole('link', { name: '傳到 LINE' }))
+    await vi.waitFor(() => expect(requests.some((r) => r.url === '/api/share-links/tok123/sent')).toBe(true))
   })
 
   it('locks the list after the client signs', async () => {
