@@ -62,3 +62,23 @@ func InstallmentsAfterBilled(installments []MilestoneAmount, billed int64) []Mil
 	}
 	return remaining
 }
+
+type BilledFee struct {
+	Amount    int64
+	Committed int64
+}
+
+func TrimBilledFees(fees []BilledFee, total int64) []int64 {
+	amounts := make([]int64, len(fees))
+	excess := -total
+	for i, fee := range fees {
+		amounts[i] = fee.Amount
+		excess += fee.Amount
+	}
+	for i := len(fees) - 1; i >= 0 && excess > 0; i-- {
+		cut := min(excess, max(fees[i].Amount-fees[i].Committed, 0))
+		amounts[i] -= cut
+		excess -= cut
+	}
+	return amounts
+}

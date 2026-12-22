@@ -225,3 +225,14 @@ export function sentAgreementLabel(agreement: Pick<DesignAgreement, 'status' | '
   }
   return agreement.superseded ? '已換新版' : '已停用'
 }
+
+export function olderAfterDelete(older: Pick<DesignAgreement, 'version' | 'status' | 'sentAt'>[]): string {
+  const [latest] = [...older].filter((agreement) => agreement.sentAt).sort((a, b) => b.version - a.version)
+  if (!latest) {
+    return ''
+  }
+  const name = `第 ${latest.version} 版`
+  return latest.status === 'confirmed'
+    ? `業主簽過的${name}不變，繼續有效。`
+    : `${name}不會自動重新開放簽名；要請業主改簽${name}，刪除後打開它按「重新傳給業主」。`
+}

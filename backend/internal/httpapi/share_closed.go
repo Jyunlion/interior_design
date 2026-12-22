@@ -9,6 +9,8 @@ import (
 
 const unknownLinkMessage = "連結已失效，請向設計師索取新連結"
 
+const reissuedPaymentMessage = "這是舊的請款連結，設計師已重新傳送請款，請打開 LINE 對話裡最新的請款連結。找不到的話，請先問設計師再付款。"
+
 var closedDocumentNames = map[store.ShareKind]string{
 	store.ShareQuote:       "報價",
 	store.ShareChangeOrder: "變更單",
@@ -19,6 +21,8 @@ func closedLinkMessage(link store.ClosedShareLink) string {
 	switch {
 	case !ok:
 		return unknownLinkMessage
+	case link.Resent && !link.Changed:
+		return "這是舊的" + name + "連結，設計師已重新傳送，請打開 LINE 對話裡最新的" + name + "連結。"
 	case link.Resent:
 		return "這是舊的" + name + "連結，設計師已更新並重新傳送，請打開 LINE 對話裡最新的" + name + "連結。"
 	default:
@@ -35,6 +39,10 @@ func (a *api) writeClosedLink(w http.ResponseWriter, r *http.Request) {
 	studio, err := a.crewStudio(r.Context())
 	if err != nil {
 		slog.Error("load studio for closed link", "error", err)
+	}
+	if link.Kind == store.SharePayment && link.Withdrawn && link.Requested {
+		writeJSON(w, http.StatusGone, errorResponse{Error: "payment_reissued", Message: reissuedPaymentMessage, Studio: studio})
+		return
 	}
 	if link.Kind == store.SharePayment && link.Withdrawn {
 		writeJSON(w, http.StatusGone, errorResponse{Error: "payment_withdrawn", Message: "此請款已撤回，目前不需要付款。如有疑問請聯絡設計師。", Studio: studio})

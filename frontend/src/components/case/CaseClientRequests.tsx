@@ -143,7 +143,9 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
   )
 }
 
-function RequestItem({ request, context, onChanged }: { request: ClientRequest; context: RequestContext; onChanged: () => void }) {
+type RequestItemProps = { request: ClientRequest; context: RequestContext; title?: string; onChanged: () => void }
+
+export function RequestItem({ request, context, title = clientRequestTitle(request), onChanged }: RequestItemProps) {
   const navigate = useNavigate()
   const [declining, setDeclining] = useState(false)
   const [replyToken, setReplyToken] = useState('')
@@ -167,7 +169,7 @@ function RequestItem({ request, context, onChanged }: { request: ClientRequest; 
   return (
     <li className="group__item">
       <div className="row">
-        <span className="group__title">{clientRequestTitle(request) || '想調整'}</span>
+        <span className="group__title">{title || '想調整'}</span>
         <StatusBadge status={request.status} label={request.sourceKind && request.status === 'declined' ? '已回覆' : undefined} />
       </div>
       <p className="pre-wrap">{request.description}</p>

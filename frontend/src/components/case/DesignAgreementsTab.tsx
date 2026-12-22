@@ -8,6 +8,7 @@ import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import DocumentQuestions from './DocumentQuestions.tsx'
 
 function statusLine(agreement: DesignAgreement, findOpen: FindOpen): string {
   if (agreement.status === 'confirmed') {
@@ -32,7 +33,7 @@ function statusLabel(agreement: DesignAgreement): string | undefined {
   return agreement.expired ? '已過期' : undefined
 }
 
-function DesignAgreementsTab({ caseData }: { caseData: Case }) {
+function DesignAgreementsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [agreements, setAgreements] = useState<DesignAgreement[] | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -61,6 +62,7 @@ function DesignAgreementsTab({ caseData }: { caseData: Case }) {
     <section className="stack">
       <ErrorText message={error} />
       {agreements?.length === 0 && <p className="empty">還沒有設計委託單。開始畫圖前先傳給業主簽，簽好後設計費各期會自動列進帳務。</p>}
+      {agreements && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="design_agreement" versions={agreements} onChanged={onChanged} />}
       {agreements && agreements.length > 0 && (
         <ul className="group">
           {agreements.map((agreement) => (

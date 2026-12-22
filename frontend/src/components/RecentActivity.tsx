@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.ts'
 import type { Activity, ActivityKind } from '../api/types.ts'
 import { activityActor } from '../lib/activityActor.ts'
+import { askedDocumentTab } from '../lib/clientRequests.ts'
 import { crewIssuesPath } from '../lib/crewIssues.ts'
 import { formatDateTime } from '../lib/format.ts'
 import AppointmentReplyActions from './AppointmentReplyActions.tsx'
@@ -83,7 +84,8 @@ function activityPath(activity: Activity): string {
   if (activity.kind === 'crew_request' || activity.kind === 'crew_claim' || activity.kind === 'client_todo_done') {
     return `/cases/${activity.caseId}`
   }
-  return `/cases/${activity.caseId}?tab=${tabs[activity.kind]}`
+  const tab = (activity.kind === 'client_request' && askedDocumentTab(activity.title)) || tabs[activity.kind]
+  return `/cases/${activity.caseId}?tab=${tab}`
 }
 
 function isWarning(activity: Activity): boolean {
