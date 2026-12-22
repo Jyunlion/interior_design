@@ -33,7 +33,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [client-activity-feed](2026-12-10-client-activity-feed.md) | 首頁「業主最近的回覆」 | #12 |
 | [quote-terms](2026-12-10-quote-terms.md) | 報價單備註與條款 | #13 |
 | [receivables-overview](2026-12-10-receivables-overview.md) | 收款總覽頁（後來擴充成「收支」頁） | #15 |
-| [material-selections](2026-12-10-material-selections.md) | 選材確認 | #43、#44 |
+| [material-selections](2026-12-10-material-selections.md) | 選材確認；分次回覆 | #43、#44、#64、#444 |
 | [case-expenses](2026-12-10-case-expenses.md) | 案件支出與毛利 | #47 |
 | [large-data-benchmark](2026-12-11-large-data-benchmark.md) | 大量資料效能量測與索引 | #178、#181、#264 |
 | [refundable-deposits](2026-12-13-refundable-deposits.md) | 押金（裝修保證金）追蹤與到期提醒 | #191 |
@@ -69,7 +69,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-invoice-report](2026-12-15-crew-invoice-report.md) | 師傅在進場連結回報請款 | #220 |
 | [uninvoiced-payments](2026-12-15-uninvoiced-payments.md) | 工作室開關「我會開立發票」 | #221 |
 | [crew-link-e2e](2026-12-15-crew-link-e2e.md) | 師傅連結端對端測試 | #223 |
-| [client-intake-link](2026-12-15-client-intake-link.md) | 新客需求調查連結 | #219、#224、#414、#428 |
+| [client-intake-link](2026-12-15-client-intake-link.md) | 新客需求調查連結 | #219、#224、#414、#428（附件與預算區間） |
 | [quote-valid-until](2026-12-15-quote-valid-until.md) | 報價送出自動訂有效期限 | #222 |
 | [crew-claims-statement](2026-12-15-crew-claims-statement.md) | 師傅請款併入通訊錄與對帳單 | #225 |
 | [invoice-not-needed](2026-12-15-invoice-not-needed.md) | 收款可標「不用開發票」 | #226 |
@@ -129,7 +129,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [unpaid-claim-reminder](2026-12-15-unpaid-claim-reminder.md) | 師傅請款未付時記帳 7 天後提醒付款 | #280 |
 | [route-code-splitting](2026-12-15-route-code-splitting.md) | 除首頁、案件頁、登入頁外的頁面改為延遲載入 | #287 |
 | [item-name-suggestions](2026-12-15-item-name-suggestions.md) | 打品名時跳出項目庫建議 | #282 |
-| [quote-version-diff](2026-12-15-quote-version-diff.md) | 報價連結與設計師報價頁顯示收合的「和上一版比較」 | #286 |
+| [quote-version-diff](2026-12-15-quote-version-diff.md) | 報價「和上一版比較」；撤回重傳標示更新 | #286、#428 |
 | [schedule-hide-done](2026-12-15-schedule-hide-done.md) | 完工後行程不列與週日規則 | #283 |
 | [share-page-preload](2026-12-16-share-page-preload.md) | `/s/` 分享連結的 HTML 依 Vite manifest 預載分享頁程式檔 | #292 |
 | [default-unit-warning](2026-12-16-default-unit-warning.md) | 送出前提醒仍是預設單位「式」的項目 | #289 |
@@ -194,11 +194,26 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [trim-screen-text](2026-12-22-trim-screen-text.md) | 精簡畫面說明文字 | PR #470 |
 | [quote-from-measurements](2026-12-22-quote-from-measurements.md) | 丈量一次變成多個報價項目、牆面扣門窗 | #410、#425 |
 | [design-proposal-board](2026-12-22-design-proposal-board.md) | 設計提案：業主用連結挑風格 | #412 |
-| [design-service-agreement](2026-12-22-design-service-agreement.md) | 設計委託單：業主簽名後自動列出設計費各期 | #420、#421 |
+| [design-service-agreement](2026-12-22-design-service-agreement.md) | 設計委託單：業主簽名後自動列出設計費各期；刪除、超收處理 | #420、#421、#436 |
 | [crew-confirmed-selections](2026-12-22-crew-confirmed-selections.md) | 師傅連結顯示業主確認過的選材 | #419 |
 | [material-library](2026-12-22-material-library.md) | 材料庫：選材與下訂帶入 | #411 |
 | [proposal-to-selections](2026-12-22-proposal-to-selections.md) | 設計提案轉成選材、從材料庫加入提案 | #413 |
-| [crew-site-issues](2026-12-22-crew-site-issues.md) | 師傅從進場連結回報現場問題，設計師回覆、轉待辦或轉變更單 | #422 |
-| [public-write-hardening-r9](2026-12-22-public-write-hardening-r9.md) | 第九輪公開端點安全與查詢次數檢查 | #423 |
-| [crew-entry-readiness](2026-12-22-crew-entry-readiness.md) | 進場前檢查：7 天內進場的工種還缺什麼，首頁併成一列 | #430 |
-| [design-fee-clarity](2026-12-22-design-fee-clarity.md) | 設計費與報價說清楚、簽名前可提問 | #424、#426 |
+| [crew-site-issues](2026-12-22-crew-site-issues.md) | 師傅從進場連結回報現場問題，設計師回覆、轉待辦或轉變更單 | #422、#441 |
+| [public-write-hardening-r9](2026-12-22-public-write-hardening-r9.md) | 第九輪公開端點安全與查詢次數檢查 | #423、#431 |
+| [crew-entry-readiness](2026-12-22-crew-entry-readiness.md) | 進場前檢查：還沒進場的工種還缺什麼，首頁併成一列 | #430、#441 |
+| [design-fee-clarity](2026-12-22-design-fee-clarity.md) | 設計費與報價說清楚、簽名前可提問 | #424、#426、#436 |
+| [line-link-preview](2026-12-22-line-link-preview.md) | 貼到 LINE 的連結預覽：文件種類與工作室名稱 | #435 |
+| [drawing-trades](2026-12-22-drawing-trades.md) | 圖面標工種，師傅先看到自己的圖 | #434、#441 |
+| [selection-price-difference](2026-12-22-selection-price-difference.md) | 選材寫價差、都不喜歡可留言，價差做成變更單 | #427、#441、#444 |
+| [lead-pipeline](2026-12-22-lead-pipeline.md) | 洽談中的客人：走到哪、停多久、下一步 | #432 |
+| [studio-logo](2026-12-22-studio-logo.md) | 工作室標誌顯示在業主頁、列印與 Excel | #438 |
+| [case-page-lazy-tabs](2026-12-22-case-page-lazy-tabs.md) | 案件頁少用分頁延遲載入 | #439 |
+| [payment-request-clarity](2026-12-22-payment-request-clarity.md) | 請款單列出其他已請款的款、付款期限可改、過期單據先延長 | #442 |
+| [home-pending-followups](2026-12-22-home-pending-followups.md) | 做到一半的事留在首頁直到傳出去 | #440 |
+| [home-load-and-link-hardening-r10](2026-12-22-home-load-and-link-hardening-r10.md) | 首頁與搜尋加速、第九輪後半公開端點檢查 | #448 |
+| [design-fee-credit](2026-12-22-design-fee-credit.md) | 設計費折抵工程款 | #446 |
+| [case-page-alerts](2026-12-22-case-page-alerts.md) | 案件頁提醒收成一張清單 | #443 |
+| [concealed-work-photos](2026-12-22-concealed-work-photos.md) | 隱蔽工程封起來前的照片清單 | #447 |
+| [design-schedule](2026-12-22-design-schedule.md) | 設計時程：開工前各步驟的日期 | #445 |
+| [selections-to-orders](2026-12-22-selections-to-orders.md) | 確認的選材一鍵下訂、最晚下訂日提醒 | #450 |
+| [drawing-revision-notes](2026-12-22-drawing-revision-notes.md) | 圖面改版說明，師傅按「我看過新版」 | #451 |

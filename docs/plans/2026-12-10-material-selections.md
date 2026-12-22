@@ -22,8 +22,8 @@
 | GET/POST | `/api/share/{token}`、`/confirm` | 業主看全部選材，輸入姓名回覆，可以分次（#44、#444） |
 
 ## 規則
-- 價差、都不喜歡與留言見 `2026-12-22-selection-price-difference.md`。
-- 已確認的選材不能修改或刪除（409），只有給師傅看的工種可以改（`2026-12-22-crew-confirmed-selections.md`）；要換就新增一筆；與報價、變更單「確認後不可改」一致。
+- 價差、都不喜歡與留言見 [selection-price-difference](2026-12-22-selection-price-difference.md)。
+- 已確認的選材不能修改或刪除（409），只有給師傅看的工種可以改（[crew-confirmed-selections](2026-12-22-crew-confirmed-selections.md)）；要換就新增一筆；與報價、變更單「確認後不可改」一致。
 - 業主確認時記錄姓名、時間、IP、User-Agent（與其他簽認相同的存證欄位）；確認後計入「已簽認文件」數。
 - 介面放在「工地」分頁，與施工日誌、工班排程並列為「選材」。
 - 案件刪除、整案匯出要包含選材。
