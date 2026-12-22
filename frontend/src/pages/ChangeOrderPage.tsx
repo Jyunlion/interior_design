@@ -290,7 +290,7 @@ function ChangeOrderPage() {
               ))}
             </select>
           </label>
-          {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延並記進工期調整紀錄。</p>}
+          {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
           <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} />
           {draftBillingText && <p className="notice">{draftBillingText}</p>}
           {afterSign && (
@@ -299,7 +299,7 @@ function ChangeOrderPage() {
             </p>
           )}
           <h2>現場照片</h2>
-          <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
+          <p className="hint">業主簽認時看得到。</p>
           {caseId > 0 && (
             <PhotoUploader
               key={uploaderRound}

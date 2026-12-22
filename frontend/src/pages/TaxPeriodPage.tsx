@@ -246,7 +246,7 @@ function RefundsTable({ report }: { report: TaxPeriodReport }) {
           </tr>
         </tfoot>
       </table>
-      <p className="hint">只列有已開發票收款的案件；銷項淨額 = 已開發票收款 − 銷貨退回及折讓。</p>
+      <p className="hint">銷項淨額 = 已開發票收款 − 銷貨退回及折讓。</p>
     </section>
   )
 }

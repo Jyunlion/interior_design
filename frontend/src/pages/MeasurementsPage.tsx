@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { Case } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import HelpFold from '../components/HelpFold.tsx'
 import MeasuredCaseArea from '../components/MeasuredCaseArea.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import {
@@ -186,7 +187,7 @@ function MeasurementsPage() {
                 其他
               </button>
             </div>
-            <p className="hint">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；有填天花高才算牆面積。都取到小數一位。</p>
+            <HelpFold topic="坪數怎麼算">坪＝m² ÷ 3.3058；周長以台尺（30.3 cm）計；有填天花高才算牆面積。都取到小數一位。</HelpFold>
           </div>
           <ErrorText message={error} reveal />
           <ActionBar status={status}>

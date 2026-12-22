@@ -35,7 +35,7 @@ function CrewAliasSuggestions({ contactId, name, suggestions, onChanged }: Props
       <p>
         支出裡有這些付款對象可能是{name}：{suggestions.map((suggestion) => `${suggestion.payee}（${suggestion.count} 筆）`).join('、')}
       </p>
-      <p className="hint">設為別名後，付款對象寫成這個名字的支出也會算進付款紀錄和對帳單。</p>
+      <p className="hint">設為別名後，這些支出會算進他的付款紀錄和對帳單。</p>
       <ErrorText message={error} />
       <ul className="group">
         {suggestions.map((suggestion) => (

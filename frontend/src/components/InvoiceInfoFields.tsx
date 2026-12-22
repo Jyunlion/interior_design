@@ -48,7 +48,7 @@ function InvoiceInfoFields({ value, onChange, types, personPlaceholder }: Props)
               placeholder="例：/ABC1234"
               onChange={(e) => set({ carrier: e.target.value.toUpperCase() })}
             />
-            <span className="hint">沒有載具就留空，發票由設計師另外交給您。</span>
+            <span className="hint">沒有載具就留空。</span>
           </label>
         </>
       )}

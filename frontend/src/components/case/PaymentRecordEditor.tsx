@@ -47,7 +47,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
   return (
     <div className="stack payment-record-editor" aria-label="修改收款紀錄">
       <p className="hint">
-        {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}。金額與收款日已出現在給業主的收據上，這裡只改付款方式與號碼。
+        {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}。金額與收款日已在給業主的收據上，不能改。
       </p>
       <PaymentMethodFields method={method} accountLast5={accountLast5} onMethod={setMethod} onAccountLast5={setAccountLast5} />
       <label className="field">
@@ -59,7 +59,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
         <input type="checkbox" checked={invoiceNotNeeded} onChange={(e) => setInvoiceNotNeeded(e.target.checked)} />
         這筆不用開發票
       </label>
-      <p className="hint">例如代墊款，或已併在另一張發票裡；勾了就不會出現在「還沒開發票」。</p>
+      <p className="hint">例如代墊款，或已併在另一張發票裡。</p>
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消

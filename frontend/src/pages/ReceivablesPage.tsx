@@ -71,7 +71,7 @@ function LedgerExport({ currentMonth, issuesInvoices }: { currentMonth: string; 
           營業稅期別（報 401 參考）
         </Link>
       )}
-      <p className="hint">CSV 列出每一筆收款與支出（含還沒付的），Excel 可直接開啟；月報整理收款、支出、各案毛利與期末應收，可直接列印給記帳士。</p>
+      <p className="hint">CSV 含還沒付的支出。</p>
     </section>
   )
 }
@@ -140,7 +140,7 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
       <div className="figure figure--wide">
         <span className="figure__label">合約還沒請款</span>
         <Money className="figure__value" amount={overview.unbilled} />
-        <span className="muted">進行中案件的合約金額（含已同意的追加減）扣掉已請款的部分</span>
+        <span className="muted">進行中案件還沒請款的合約金額</span>
       </div>
     </section>
   )
@@ -364,7 +364,7 @@ function DepositsDueSection({ total, deposits }: { total: number; deposits: Depo
   return (
     <section className="stack" aria-label="押金待退">
       <h2 className="section-title">
-        押金待退 <Money amount={total} /> <span className="muted">管委會、房東押金，完工後記得拿回來</span>
+        押金待退 <Money amount={total} />
       </h2>
       <ul className="group">
         {deposits.map((d) => (
@@ -400,7 +400,7 @@ function OverpaymentsSection({ open }: { open: OpenOverpayments }) {
   return (
     <section className="stack" aria-label="溢收待退" id={overpaymentsAnchor}>
       <h2 className="section-title">
-        溢收待退 <Money amount={open.total} /> <span className="muted">多收業主的工程款，退了記在結算單</span>
+        溢收待退 <Money amount={open.total} /> <span className="muted">退了記在結算單</span>
       </h2>
       <ul className="group">
         {open.items.map((o) => (
@@ -623,7 +623,7 @@ function ReceivablesPage() {
               <Link className="group__link" to="/money/reconcile">
                 <span className="group__main">
                   <span className="group__title">對帳</span>
-                  <span className="muted">貼上網銀或信用卡明細，入帳依金額與末五碼對到待收款，支出找出還沒記的</span>
+                  <span className="muted">貼上網銀或信用卡明細</span>
                 </span>
                 <span className="chevron" aria-hidden="true">
                   ›
@@ -636,7 +636,7 @@ function ReceivablesPage() {
               <Link className="group__link" to="/money/cash-flow">
                 <span className="group__main">
                   <span className="group__title">未來 60 天現金流</span>
-                  <span className="muted">每週預計收多少、付多少，提早知道哪週會缺錢</span>
+                  <span className="muted">每週預計收付</span>
                 </span>
                 <span className="chevron" aria-hidden="true">
                   ›
@@ -649,7 +649,7 @@ function ReceivablesPage() {
               <Link className="group__link" to="/crews">
                 <span className="group__main">
                   <span className="group__title">師傅通訊錄</span>
-                  <span className="muted">看每位師傅的付款紀錄、傳對帳單</span>
+                  <span className="muted">付款紀錄、對帳單</span>
                 </span>
                 <span className="chevron" aria-hidden="true">
                   ›
@@ -694,7 +694,7 @@ function ReceivablesPage() {
           {(overview.unbilledAdvances ?? []).length > 0 && (
             <section className="stack" aria-label="代墊款還沒請">
               <h2 className="section-title">
-                代墊款還沒請 <span className="muted">幫業主墊的錢，記得請回來</span>
+                代墊款還沒請
               </h2>
               <ul className="group">
                 {(overview.unbilledAdvances ?? []).map((a) => (

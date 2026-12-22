@@ -91,7 +91,7 @@ function SaveBundleSheet({ items, onSaved, onClose }: Props) {
           <input className="input" value={name} maxLength={30} placeholder="例：浴室翻新" onChange={(event) => setName(event.target.value)} autoFocus />
         </label>
         <p className="hint">
-          勾選要存的項目（可點工種一次勾選），數量會當作下次加入時的預設值。{skipped > 0 ? `減項和沒有名稱的項目不會存（${skipped} 項）。` : ''}
+          數量會當作下次加入時的預設值。{skipped > 0 ? `減項和沒有名稱的項目不會存（${skipped} 項）。` : ''}
         </p>
         <div className="unit-picks" role="group" aria-label="快速勾選">
           <button type="button" className="chip-link" onClick={selectAll}>

@@ -62,9 +62,7 @@ function CareGuidesPage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title="保養與使用須知" backTo="/studio" />
-      <p className="hint">
-        業主簽認驗收後，進度連結會列出本案有施作的工種（取自分項保固與排程）的須知。工種名稱可用「/」寫多個關鍵字，例如「泥作/磁磚」，案件工種包含任一個就會顯示。
-      </p>
+      <p className="hint">驗收後，業主的進度連結會列出本案工種的須知。工種可用「/」寫多個關鍵字，例如「泥作/磁磚」。</p>
       {drafts === null ? (
         <>
           <ErrorText message={error} />

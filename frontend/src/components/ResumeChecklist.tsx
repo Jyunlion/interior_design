@@ -80,7 +80,7 @@ function ResumeChecklist({ notice }: Props) {
   return (
     <section className="stack" aria-label="復工清單">
       <h3>復工清單</h3>
-      <p className="hint">{unconfirmed > 0 ? `還有 ${unconfirmed} 位師傅沒確認進場。` : '復工第一週的師傅都確認進場了。'}師傅按連結確認後，這裡會變成「已確認」。</p>
+      <p className="hint">{unconfirmed > 0 ? `還有 ${unconfirmed} 位師傅沒確認進場。` : '復工第一週的師傅都確認進場了。'}</p>
       {notice.resume.cases.length === 0 ? (
         <p className="muted">套用的案件都已驗收或封存，不用安排復工。</p>
       ) : (

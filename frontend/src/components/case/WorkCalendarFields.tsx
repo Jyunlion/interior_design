@@ -92,7 +92,7 @@ function WorkCalendarFields({ value, startOn = '', finishOn = '', holidayThrough
           placeholder="例：平日 08:30–17:30，12:00–13:30 禁止敲打"
           onChange={(e) => onChange({ workHours: e.target.value })}
         />
-        <span className="hint">會顯示在師傅進場連結的工地須知。排程、變更單追加工期和依停工調整完工日都只算可施工日。</span>
+        <span className="hint">師傅的進場連結看得到。</span>
       </label>
     </fieldset>
   )

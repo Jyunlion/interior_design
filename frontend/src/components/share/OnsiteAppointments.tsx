@@ -158,7 +158,7 @@ function RescheduleForm({ appointment, today, name, onName, busy, error, onCance
 
   return (
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label={`想改時間：${appointment.title}`}>
-      <p className="hint">選一個您方便的日期，設計師確認後會再跟您說。</p>
+      <p className="hint">設計師確認後會再跟您說。</p>
       <div className="chip-row" role="group" aria-label="快速選日期">
         {replyDateChips(appointment, today).map((chip) => (
           <button

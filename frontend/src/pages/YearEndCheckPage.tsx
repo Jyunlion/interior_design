@@ -221,7 +221,6 @@ function CheckBody({ check }: { check: YearEndCheck }) {
       />
       <section className="report-section stack" aria-label="支出沒分到案件">
         <SectionTitle title="支出沒分到案件" count={0} />
-        <p className="hint">每筆支出記帳時都要選案件，所以不會有沒分案的支出。</p>
       </section>
       {check.issuesInvoices && (
         <CheckSection

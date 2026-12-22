@@ -84,7 +84,6 @@ function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps
           {handover.signed && <SignatureImage src={shareSignatureUrl(token)} name={handover.signedBy} />}
           {progressToken && (
             <div className="stack no-print">
-              <p className="hint">下一步：回到工程進度，查看保固卡、保養須知，之後有問題也可以從那裡報修。</p>
               <a className="button button--primary" href={`/s/${progressToken}`}>
                 查看保固卡與保養須知
               </a>
@@ -92,7 +91,7 @@ function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps
           )}
         </>
       ) : pending > 0 || syncing ? (
-        <p className="hint">收到一項就勾一項；全部勾完後可以在這裡簽名，作為交屋紀錄。有東西沒收到或數量不對，請直接跟設計師說。</p>
+        <p className="hint">全部勾完後在這裡簽名。有東西沒收到或數量不對，請直接跟設計師說。</p>
       ) : (
         handover.items.length > 0 && (
           <ConfirmForm

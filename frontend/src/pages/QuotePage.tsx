@@ -408,7 +408,7 @@ function QuotePage() {
               markEdited()
             }}
           />
-          <span className="hint">從項目小計扣掉，業主看到的是折讓後的總計，合約金額也以總計為準。</span>
+          <span className="hint">合約金額以折讓後的總計為準。</span>
         </label>
       )}
       {quote.status === 'draft' && (
@@ -427,7 +427,7 @@ function QuotePage() {
               <span className="hint">
                 {' '}
                 營業稅 <Money amount={quoteAmounts(drafts.reduce((sum, d) => sum + draftAmount(d), 0), parseMoney(discount) ?? 0, taxRate).tax} />
-                ，總計、請款分期和之後的變更單都以含稅金額計算。
+                ，請款分期和之後的變更單也含稅。
               </span>
             )}
           </span>

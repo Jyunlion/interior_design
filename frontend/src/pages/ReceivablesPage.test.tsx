@@ -417,7 +417,7 @@ describe('ReceivablesPage', () => {
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-11')
     expect(screen.getByRole('link', { name: '看月報（可列印／存 PDF）' })).toHaveAttribute('href', '/money/report?month=2026-11')
     expect(screen.getByRole('link', { name: /未來 60 天現金流/ })).toHaveAttribute('href', '/money/cash-flow')
-    expect(screen.getByRole('link', { name: /對帳.*依金額與末五碼/ })).toHaveAttribute('href', '/money/reconcile')
+    expect(screen.getByRole('link', { name: /對帳.*貼上網銀/ })).toHaveAttribute('href', '/money/reconcile')
   })
 
   it('marks everything owed to one payee as paid after confirming', async () => {

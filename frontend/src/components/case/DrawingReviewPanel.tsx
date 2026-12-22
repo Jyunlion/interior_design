@@ -174,7 +174,7 @@ function ReviewResult({ caseData, review, onReviewed, onTodosAdded }: ResultProp
           {notice}
         </p>
       )}
-      {review.items.length > 0 && picked.length === 0 && !notice && <p className="muted">勾選要處理的項目，可以加入待辦或整理成 LINE 文字。</p>}
+      {review.items.length > 0 && picked.length === 0 && !notice && <p className="muted">勾選後可以加入待辦或整理成 LINE 文字。</p>}
       {picked.length > 0 && (
         <div className="button-row button-row--split">
           <button type="button" className="button button--primary" disabled={busy || newTodos.length === 0} onClick={addTodos}>

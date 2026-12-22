@@ -31,7 +31,7 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
           </a>
         ) : (
           <>
-            <p className="muted">這份圖面是 PDF，請按下方按鈕開啟看完內容，再回到這頁簽名。</p>
+            <p className="muted">請先開啟 PDF 看完內容，再回到這頁簽名。</p>
             <a className="button button--primary button--block" href={url} target="_blank" rel="noreferrer">
               開啟 PDF 圖面
             </a>

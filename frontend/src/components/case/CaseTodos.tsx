@@ -285,7 +285,7 @@ function TodoForm({ today, onSubmit, onCancel }: FormProps) {
         <input type="checkbox" checked={forClient} onChange={(e) => setForClient(e.target.checked)} />
         <span>給業主：顯示在進度連結「待您處理」，業主可按「我完成了」</span>
       </label>
-      {forClient && <p className="muted">業主會看到這行標題和到期日，請寫成給業主看的話，例：請挑選浴室磁磚花色</p>}
+      {forClient && <p className="muted">業主看得到標題和到期日，例：請挑選浴室磁磚花色</p>}
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消

@@ -92,7 +92,7 @@ describe('BankReconcilePage', () => {
     fireEvent.change(screen.getByLabelText('貼上網銀入帳明細'), { target: { value: 'nothing' } })
     fireEvent.click(screen.getByRole('button', { name: '開始對帳' }))
     expect(await screen.findByText(/沒有找到存入的金額/)).toBeInTheDocument()
-    expect(screen.getByText(/貼上的明細只用來比對，不會存起來/)).toBeInTheDocument()
+    expect(screen.getByText(/明細只用來比對，不會存起來/)).toBeInTheDocument()
   })
 
   it('suggests a partial payment with the remaining balance and records it through the payment path', async () => {

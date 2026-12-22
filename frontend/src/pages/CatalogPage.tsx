@@ -98,7 +98,7 @@ function CatalogPage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title="項目庫" />
-      <p className="hint">報價或變更單送出時，用到的項目會自動存進來，單價更新為最近一次。也可以先建好常用項目，或在行情變動時直接改單價。</p>
+      <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。</p>
       <QuoteBundleManager />
       {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={starterAdded} />}
       <input className="input" type="search" aria-label="搜尋項目庫" placeholder="搜尋工種、項目、品牌" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -137,7 +137,7 @@ function CatalogPage() {
       {loaded && items.length === 0 && !query.trim() && !error && editing.kind !== 'new' && (
         <StarterCatalogButton prominent onAdded={starterAdded} onError={setError} />
       )}
-      {filtering && <p className="hint">報價加入未定價項目時單價會留空，送出前要填；送出後項目庫會記住單價。</p>}
+      {filtering && <p className="hint">未定價項目加入報價後，送出前要填單價。</p>}
       {shown.length > 0 && (
         <ul className="group">
           {shown.map((item) =>

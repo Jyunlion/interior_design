@@ -94,7 +94,7 @@ function CrewLabor({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }
           <button type="submit" className="button button--primary button--large" disabled={busy}>
             {existing ? `${dayLabel}改成 ${workers} 人` : `回報${dayLabel}出工 ${workers} 人`}
           </button>
-          <p className="hint">一人做一天算一工。報錯可以重報同一天；更早的日子請 LINE 設計師改。</p>
+          <p className="hint">一人做一天算一工。報錯可以重報；更早的日子請 LINE 設計師改。</p>
         </form>
       )}
       {labor.days.length > 0 && (

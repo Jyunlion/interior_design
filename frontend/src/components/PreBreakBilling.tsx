@@ -54,7 +54,6 @@ function PreBreakBilling({ notice }: Props) {
   return (
     <section className="stack" aria-label="停工前可以請的款">
       <h3>停工前可以請的款</h3>
-      <p className="hint">請款時機已到，或依排程會在停工前到的工程款。趁停工前請款，過年前把錢收進來。</p>
       <ul className="group">
         {notice.billing.map((item) => {
           const linked = caseOf(item.caseId)

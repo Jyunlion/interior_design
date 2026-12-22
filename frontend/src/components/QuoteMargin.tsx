@@ -6,7 +6,7 @@ function QuoteMargin({ drafts, discount, editable }: { drafts: DraftItem[]; disc
   const margin = draftMargin(drafts, discount)
   const target = useTargetMargin()
   if (margin.cost === 0) {
-    return editable ? <p className="hint">點項目填「成本單價」，這裡會算出預估毛利（只有你看得到）。</p> : null
+    return editable ? <p className="hint">點項目填「成本單價」，算出預估毛利（只有你看得到）。</p> : null
   }
   return (
     <section className="stack" aria-label="預估毛利">

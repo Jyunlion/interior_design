@@ -213,7 +213,7 @@ describe('CaseTodos', () => {
     fireEvent.click(within(section).getByRole('button', { name: '＋ 新增待辦' }))
     fireEvent.change(within(section).getByLabelText('新增待辦'), { target: { value: '請確認櫃體顏色' } })
     fireEvent.click(within(section).getByRole('checkbox', { name: /給業主：顯示在進度連結/ }))
-    expect(within(section).getByText(/業主會看到這行標題和到期日/)).toBeTruthy()
+    expect(within(section).getByText(/業主看得到標題和到期日/)).toBeTruthy()
     fireEvent.click(within(section).getByRole('button', { name: '加入待辦' }))
     await vi.waitFor(() => expect(posts.at(-1)?.body).toEqual({ title: '請確認櫃體顏色', dueOn: '', forClient: true }))
   })

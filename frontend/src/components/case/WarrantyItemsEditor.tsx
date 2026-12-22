@@ -45,9 +45,7 @@ function WarrantyItemsEditor({ items, onChange }: WarrantyItemsEditorProps) {
       <button type="button" className="button button--quiet button--small" onClick={() => onChange([...items, { trade: '', months: '', note: '' }])}>
         ＋ 新增一項
       </button>
-      <p className="hint">
-        沒列到的工程照上面的保固月數。業主的進度連結會逐項列出每個工種的到期日；到期提醒仍以上面的保固月數為準。
-      </p>
+      <p className="hint">沒列到的工程照上面的保固月數，到期提醒也以它為準。</p>
     </div>
   )
 }

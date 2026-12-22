@@ -50,7 +50,7 @@ function QuotesTab({ caseData }: { caseData: Case }) {
           <span className="muted">
             {spaces && spaces.length > 0
               ? `${spaces.length} 個空間・地坪合計 ${formatTenths(totalPingTenths(spaces))} 坪，報價可帶入數量`
-              : '記下各空間長寬高，自動算坪數、周長，報價一鍵帶入'}
+              : '自動算坪數、周長，報價可帶入'}
           </span>
         </span>
         <span aria-hidden="true">›</span>
@@ -142,7 +142,6 @@ function QuoteSourcePicker({ caseId, onPick }: { caseId: number; onPick: PickSou
   }
   return (
     <section className="stack" aria-label="選擇要複製的報價">
-      <p className="hint">複製後是新的草稿，數量和單價都可以再改。</p>
       <ul className="group">
         {sources.map((source) => (
           <li key={source.quoteId}>
@@ -206,7 +205,7 @@ function QuoteScopeChoice({
           </label>
         ))}
       </fieldset>
-      <p className="hint">最終項目會把追加的項目加在後面、減項從原項目扣掉；折讓不帶過來。</p>
+      <p className="hint">追加的項目加在後面、減項從原項目扣掉；折讓不帶過來。</p>
       <button
         type="button"
         className="button button--primary"

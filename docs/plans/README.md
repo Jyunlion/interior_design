@@ -191,3 +191,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [material-arrival-expense](2026-12-20-material-arrival-expense.md) | 材料到貨一鍵記成支出：帶入廠商、品項、工種與到貨日，下訂顯示已記金額 | #394 |
 | [first-day-home](2026-12-20-first-day-home.md) | 新帳號第一天：空首頁「新增第一個案件」主按鈕與三步驟，有報價後消失；第一次備份提醒要有確認的報價或收款才出現 | #398 |
 | [drawing-ai-review](2026-12-22-drawing-ai-review.md) | AI 檢查平面圖與 3D 圖：對照需求、報價與丈量列出確認清單，轉待辦或 LINE 文字 | PR #467 |
+| [trim-screen-text](2026-12-22-trim-screen-text.md) | 依新設計規範精簡約 150 處畫面說明文字，偶爾才查的說明點開才顯示 | PR #470 |

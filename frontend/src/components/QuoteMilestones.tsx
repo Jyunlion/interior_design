@@ -42,11 +42,11 @@ function QuoteMilestones({ caseId, milestones, presetsRef, busy, onPreset }: Pro
               </li>
             ))}
           </ol>
-          <p className="hint">業主打開報價連結就看得到每期多少；報價金額改了，各期照比例跟著調整。</p>
+          <p className="hint">報價金額改了，各期照比例跟著調整。</p>
         </>
       ) : (
         <>
-          <p className="hint">還沒設分期。點常用分期依報價金額排好，尾數算在最後一期，業主打開報價連結就看得到每期多少。</p>
+          <p className="hint">還沒設分期，點常用分期依報價金額排好。</p>
           <div ref={presetsRef} tabIndex={-1} className="chip-row" role="group" aria-label="常用分期">
             {splitPresets.map((preset) => (
               <button key={preset.key} type="button" className="chip-link" disabled={busy} onClick={() => onPreset(preset)}>

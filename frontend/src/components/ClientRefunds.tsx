@@ -129,7 +129,7 @@ function RefundDeleteConfirm({ refund, onDeleted, onCancel }: { refund: ClientRe
       <strong>
         刪除 {formatDate(refund.refundedOn)} 退的 {formatMoney(refund.amount)}？
       </strong>
-      <span className="hint">刪除後結算單會恢復成未退，紀錄留在「已刪除的退款」。</span>
+      <span className="hint">刪除後結算單會恢復成未退。</span>
       <input
         className="input"
         aria-label="刪除原因"
@@ -188,7 +188,7 @@ function RefundInvoiceForm({ refund, invoiceNumbers, onSaved, onCancel }: { refu
           ))}
         </div>
       )}
-      <span className="hint">只有你看得到，不會出現在業主的連結；營業稅期別報表會列出。</span>
+      <span className="hint">只有你看得到。</span>
       <ErrorText message={error} />
       <div className="button-row">
         <button type="submit" className="button button--primary button--small" disabled={saving}>

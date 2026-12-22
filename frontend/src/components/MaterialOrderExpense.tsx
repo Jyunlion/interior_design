@@ -21,7 +21,6 @@ export function MaterialOrderExpenseForm({ order, onRecorded, onCancel }: FormPr
   const [error, setError] = useState('')
   return (
     <div className="stack" role="group" aria-label={`記成支出：${order.item}`}>
-      <p className="hint">進貨款記成這案的支出，會算進成本與毛利。填金額後再存。</p>
       <ExpenseForm
         caseId={order.caseId}
         initial={materialOrderExpenseDraft(order)}

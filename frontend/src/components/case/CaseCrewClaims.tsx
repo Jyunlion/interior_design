@@ -86,7 +86,7 @@ function RecordForm({ claim, onDone, onCancel }: { claim: ActionableClaim; onDon
       </label>
       {paid ? <PaidOnField value={paidOn} onChange={setPaidOn} /> : <ExpectedPayOnField value={expectedPayOn} spentOn={spentOn} onChange={setExpectedPayOn} hint={claimExpectedPayHint} />}
       <p className="hint">
-        會記成「{claim.trade}」{paid ? '已付款' : '未付款'}支出，單據照片一起帶過去。
+        會記成「{claim.trade}」{paid ? '已付款' : '未付款'}支出。
       </p>
       <ErrorText message={error} />
       <div className="button-row">

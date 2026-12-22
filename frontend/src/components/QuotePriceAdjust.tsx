@@ -56,7 +56,7 @@ function QuotePriceAdjust({ drafts, onChange }: Props) {
       {open ? (
         <section className="card stack" aria-label="依工種調價">
           <h2 className="section-title">依工種調價</h2>
-          <p className="hint">只改這份草稿的單價，還沒儲存前都能復原；項目庫不會變。</p>
+          <p className="hint">只改這份草稿，項目庫不會變。</p>
           <PriceAdjustForm trades={trades} settings={settings} problem={problem} onChange={setSettings} />
           {planned && <PriceAdjustPreview changes={planned.changes} />}
           <div className="button-row button-row--split">

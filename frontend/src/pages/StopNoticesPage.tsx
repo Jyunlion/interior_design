@@ -159,7 +159,6 @@ function NoticeCard({ notice, today, onEdit, onDeleted, onRecorded }: { notice: 
       </div>
       {sending && (
         <>
-          <p className="hint">一案一案產生文字，貼到業主或師傅的 LINE 私訊；連結會跟著附上。</p>
           {billing.length > 0 && (
             <label className="checkbox">
               <input type="checkbox" checked={withBilling} onChange={(e) => setWithBilling(e.target.checked)} />
@@ -250,7 +249,7 @@ function NoticeForm({ editing, cases, onCancel, onSaved }: { editing: Editing; c
       </label>
       <fieldset className="fieldset stack" ref={fields.control('caseIds').ref} aria-describedby={fields.control('caseIds')['aria-describedby']}>
         <legend>套用案件</legend>
-        <p className="hint">停工期間會算進這些案件的不施工日，排程與完工日推算會跳過。只列還沒封存、還沒驗收的案件。</p>
+        <p className="hint">停工期間會算成這些案件的不施工日。</p>
         {choices.length === 0 && <p className="muted">目前沒有進行中的案件。</p>}
         {choices.map((c) => (
           <label key={c.id} className="checkbox">
@@ -310,7 +309,7 @@ function StopNoticesPage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title="停工公告" backTo="/studio" />
-      <p className="hint">過年、颱風或社區停工時發一則公告：套用的案件會把這幾天算成不施工日，業主進度連結與師傅連結從開始前 14 天顯示公告，結束後自動消失。</p>
+      <p className="hint">停工期間算成不施工日；業主與師傅連結從開始前 14 天顯示公告。</p>
       {notices === null ? (
         <>
           <ErrorText message={error} />

@@ -121,7 +121,6 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
   return (
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label="完工回報">
       <h2>完工回報</h2>
-      <p className="hint">拍幾張完工照片就好，不用另外 LINE 傳。</p>
       <PhotoUploader
         onPendingChange={setPhotosPending}
         upload={(file) => api.uploadCrewPhoto(token, file)}
@@ -157,7 +156,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Pro
       </label>
       <fieldset className="crew-handoff-field">
         <legend>給下一個工種的話（選填）</legend>
-        <p className="hint">管線位置、注意事項，下一個進場的師傅會在他的連結看到。</p>
+        <p className="hint">下一個進場的師傅看得到。</p>
         <textarea
           className="input"
           rows={3}

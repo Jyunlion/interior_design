@@ -144,7 +144,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, onUpd
       )}
       {canRequest && !writing && (
         <div className="stack no-print">
-          <p className="hint">施工中有疑問、想加插座或改櫃子？寫下來（可附照片）送出，設計師會回覆；需要變更時會開變更單給您確認。</p>
+          <p className="hint">有疑問、想加插座或改櫃子？設計師會回覆，需要變更時會開變更單給您確認。</p>
           <button type="button" className="button button--secondary" onClick={() => setWriting(true)}>
             提問或調整
           </button>

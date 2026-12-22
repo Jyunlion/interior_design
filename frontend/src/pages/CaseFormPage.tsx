@@ -222,7 +222,7 @@ function CaseFormPage() {
     <main className="page page--with-bar">
       <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? `/cases/${id}` : intakeId !== null ? '/intakes' : '/'} />
       <form className="stack" onSubmit={handleSubmit}>
-        {intakeId !== null && <p className="notice">已帶入新客需求調查的姓名、電話、地址、坪數、預算，需求摘要放在備註{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}；建立後對方就不能再修改需求調查。</p>}
+        {intakeId !== null && <p className="notice">已帶入新客需求調查{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}；建立後對方就不能再修改需求調查。</p>}
         <label className="field">
           <span>案件名稱</span>
           <input className="input" value={form.name} placeholder="例：王先生 信義區住宅" onChange={(e) => set('name', e.target.value)} />
@@ -251,7 +251,7 @@ function CaseFormPage() {
             placeholder={'例：平日 9:00–17:00 可施工，假日禁止敲打\n電梯要先跟管理室登記、鋪保護板\n管理室 02-2700-1234，停車請停 B2 訪客位\n大門密碼 1234#'}
             onChange={(e) => set('siteRules', e.target.value)}
           />
-          <span className="hint">只給師傅看：會顯示在師傅的進場連結，也會帶進「傳給師傅」的 LINE 訊息；業主的連結不會出現。</span>
+          <span className="hint">師傅的進場連結和 LINE 訊息看得到，業主看不到。</span>
         </label>
         <WorkCalendarFields value={form} startOn={form.startOn} finishOn={form.finishOn} holidayThroughYear={holidayThroughYear} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
         <label className="field">
@@ -337,11 +337,11 @@ function CaseFormPage() {
             />
             <ErrorText id={fields.errorId('finishReason')} message={fields.message('finishReason')} />
             <span className="hint">
-              {stopSuggestion && finishChangeReason === stopSuggestion ? '已依上次調整後的停工紀錄帶入，可以修改。' : ''}會記在工期調整紀錄，業主的進度連結也看得到。
+              {stopSuggestion && finishChangeReason === stopSuggestion ? '已依上次調整後的停工紀錄帶入，可以修改。' : ''}業主的進度連結也看得到。
             </span>
           </label>
         )}
-        <p className="hint">照合約寫的工期填，業主的進度連結會看到預計完工日；超過還沒驗收會在案件列表提醒。</p>
+        <p className="hint">業主的進度連結看得到預計完工日。</p>
         <label className="checkbox">
           <input type="checkbox" checked={form.needsPermit} onChange={(e) => set('needsPermit', e.target.checked)} />
           需要申請室內裝修許可
@@ -380,7 +380,7 @@ function CaseFormPage() {
                 setError('')
               }}
             />
-            <p className="hint">收款後在收支頁「還沒開發票」一鍵複製開票資料；業主也能在請款連結自己填。</p>
+            <p className="hint">業主也能在請款連結自己填。</p>
           </fieldset>
         )}
         {existing && (
@@ -406,7 +406,7 @@ function CaseFormPage() {
                 <ErrorText id={fields.errorId('months')} message={fields.message('months')} />
               </label>
             </div>
-            <p className="hint">留空時以業主在驗收連結簽認的日期起算；沒走線上驗收的案件可以手動填點交日。到期前 30 天會在案件列表提醒。</p>
+            <p className="hint">留空時以業主在驗收連結簽認的日期起算。</p>
             <WarrantyItemsEditor items={warrantyItems} onChange={setWarrantyItems} />
           </fieldset>
         )}
@@ -422,11 +422,11 @@ function CaseFormPage() {
           <a className="button button--secondary button--block" href={caseExportUrl(existing.id)} download>
             下載案件資料（JSON）
           </a>
-          <p className="hint">包含報價、變更單與簽認紀錄、請款、施工日誌、驗收缺失、排程與丈量尺寸，可自行留存備份（照片不含在內）。</p>
+          <p className="hint">不含照片。</p>
           <a className="button button--secondary button--block" href={casePhotosUrl(existing.id)} download>
             下載案件照片（zip）
           </a>
-          <p className="hint">施工日誌、變更單、驗收缺失與選材的照片，依類別分資料夾、日誌照片以日期命名，完工可以整包交給業主。支出收據不會放進去。</p>
+          <p className="hint">不含支出收據，可以整包交給業主。</p>
         </section>
       )}
       {existing && <PeerShareCard caseId={existing.id} caseName={existing.name} />}

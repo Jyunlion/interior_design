@@ -906,7 +906,7 @@ describe('QuotePage business tax', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('checkbox', { name: /加 5% 營業稅/ }))
     expect(screen.getByText('總計（含稅）')).toBeInTheDocument()
-    expect(screen.getByText(/總計、請款分期和之後的變更單都以含稅金額計算/)).toBeInTheDocument()
+    expect(screen.getByText(/請款分期和之後的變更單也含稅/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('已儲存')).toBeInTheDocument()
     expect(puts).toEqual([expect.objectContaining({ taxRate: 5 })])

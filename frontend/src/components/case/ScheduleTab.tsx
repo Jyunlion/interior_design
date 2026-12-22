@@ -399,8 +399,8 @@ function AssignmentForm({ caseId, calendar, crews, contacts, editingId, initial,
         {lastPay && <span className="hint">{lastPay.text}</span>}
         <span className="hint">
           {byDay
-            ? '一人做一天算一工。師傅每天在進場連結回報出工人數，應付工錢＝工數×單價；業主看不到。'
-            : '只有這位師傅的進場連結看得到，請款時會顯示還可請多少；業主看不到。'}
+            ? '一人做一天算一工，師傅在進場連結回報出工人數；業主看不到。'
+            : '這位師傅看得到，業主看不到。'}
         </span>
       </label>
       <ErrorText message={amount === undefined ? `${byDay ? '每工單價' : '議定工錢'}請填大於 0 的整數，或留空` : ''} />
@@ -752,7 +752,6 @@ function RescheduleRequest({ assignment, calendar, run, onResolved }: Reschedule
           維持原日期
         </button>
       </div>
-      <p className="hint">按下後會產生回覆訊息，一鍵傳 LINE 請師傅再確認。</p>
     </section>
   )
 }

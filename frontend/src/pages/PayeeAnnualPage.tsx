@@ -139,7 +139,7 @@ function PayeeBody({ payees }: { payees: PayeeAnnual }) {
           各付款對象 <span className="muted">點一列看明細</span>
         </h2>
         <PayeeList payees={payees} />
-        <p className="hint no-print">同一位師傅寫法不同而被分成兩列時，到師傅頁加上別名即可合併。</p>
+        <p className="hint no-print">同一位師傅被分成兩列時，到師傅頁加上別名即可合併。</p>
       </section>
       <a className="button button--secondary no-print" href={payeeAnnualExportUrl(payees.year)} download>
         下載付款對象 CSV
@@ -203,7 +203,6 @@ function PayeeAnnualPage() {
             ))}
           </select>
         </label>
-        <p className="hint">每位師傅與廠商今年付了多少、幾筆，方便準備扣繳憑單和二代健保資料。</p>
       </div>
       <ErrorText message={error} />
       {shown && <PayeeBody payees={shown} />}

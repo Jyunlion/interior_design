@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { CashFlow, CashFlowItem } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import HelpFold from '../components/HelpFold.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import {
@@ -162,8 +163,7 @@ function CashFlowPage() {
       {flow && (
         <>
           <p className="hint">
-            未來 {forecastDays} 天（{weekLabel({ start: flow.today, end: flow.until })}）每週預計收付。
-            <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：依案件工期推算的期款、依報價成本推算的師傅工錢。
+            未來 {forecastDays} 天（{weekLabel({ start: flow.today, end: flow.until })}）
           </p>
           <label className="field">
             <span>目前帳上現金（選填）</span>
@@ -176,7 +176,7 @@ function CashFlowPage() {
             />
           </label>
           <ErrorText message={parsedOpening === null ? '請填整數金額' : ''} />
-          <p className="hint">只存在這支手機，用來算每週結餘。</p>
+          <p className="hint">只存在這支手機。</p>
           <div className="segmented segmented--4" role="group" aria-label="估計金額">
             {modes.map((m) => (
               <button
@@ -190,6 +190,9 @@ function CashFlowPage() {
               </button>
             ))}
           </div>
+          <HelpFold topic="確定與估計怎麼算">
+            <strong>確定</strong>：已請款、到期的保留款、記了還沒付的支出；<strong>估計</strong>：依案件工期推算的期款、依報價成本推算的師傅工錢。
+          </HelpFold>
           <section className="figures" aria-label="60 天合計">
             <div className="figure">
               <span className="figure__label">預計收入</span>

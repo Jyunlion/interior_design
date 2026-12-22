@@ -20,7 +20,7 @@ function SettlementStatus({ caseId, overview }: { caseId: number; overview: Sett
   const latest = overview.latest
   const findOpen = useLinkOpens(caseId)
   if (!latest) {
-    return <p className="hint">核對下面的金額後，產生連結傳給業主確認，收尾款就有依據。</p>
+    return <p className="hint">核對金額後，產生連結傳給業主確認。</p>
   }
   switch (settlementState(latest)) {
     case 'confirmed':
@@ -135,7 +135,7 @@ function SettlementPage() {
           )}
           <SettlementStatement settlement={overview.current} refunds={overview.refunds} />
           {caseData && <ClientRefunds caseData={caseData} overview={overview} shareToken={latest?.shareToken ?? ''} onChanged={reloadSettlement} />}
-          <p className="hint">只列報價、已簽認的變更單與收款紀錄，不含成本與毛利。確認後內容會鎖定，之後有變動要再產生新版；退款記在結算單之後，不用重新確認。</p>
+          <p className="hint">不含成本與毛利。確認後內容會鎖定，之後有變動要再產生新版。</p>
         </>
       )}
       {overview?.ready && state !== 'waiting' && state !== 'confirmed' && (

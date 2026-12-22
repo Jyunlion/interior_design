@@ -70,7 +70,7 @@ function CatalogPicker({ onPick, onClose }: Props) {
             {addedCount > 0 ? `完成（${addedCount}）` : '關閉'}
           </button>
         </div>
-        <p className="hint">{addedCount > 0 ? '可以繼續點選加入，選完按「完成」回報價改數量。' : '點選即加入，可以連續選多項。'}</p>
+        <p className="hint">可以連續選多項。</p>
         {notice && (
           <p className="notice" role="status">
             {notice}

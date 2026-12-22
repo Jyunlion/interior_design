@@ -7,7 +7,7 @@ function PaidOnField({ value, onChange }: Props) {
     <label className="field">
       <span>付款日</span>
       <input className="input" type="date" max={todayInTaipei()} value={value} onChange={(e) => onChange(e.target.value)} />
-      <span className="hint">昨天匯的款今天才記，改成實際匯款那天</span>
+      <span className="hint">實際匯款那天</span>
     </label>
   )
 }

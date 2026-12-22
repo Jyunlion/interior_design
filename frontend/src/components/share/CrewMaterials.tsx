@@ -37,7 +37,7 @@ function CrewMaterials({ materials }: { materials: ShareCrewMaterial[] }) {
           </li>
         ))}
       </ul>
-      <p className="hint">設計師訂的料，到貨日有變會更新這裡。料沒到請直接 LINE 設計師。</p>
+      <p className="hint">料沒到請直接 LINE 設計師。</p>
     </ShareFold>
   )
 }
