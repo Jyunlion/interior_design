@@ -207,3 +207,7 @@ export const selectionCrewSuppliedInput = only<SelectionCrewSuppliedInput>({ sel
 export const selectionLeadDaysInput = only<SelectionLeadDaysInput>({ leadDays: true, vendor: true })
 import type { MilestoneInput } from './types.ts'
 export const milestoneInput = only<MilestoneInput>({ name: true, amount: true, percentMilli: true })
+import type { EstimateInput, EstimateLineInput } from './types.ts'
+const estimateLineInput = only<EstimateLineInput>({ name: true, included: true, low: true, high: true, basis: true, cases: true })
+const estimateFields = only<EstimateInput>({ areaMilli: true, houseType: true, level: true, taxRate: true, lines: true, raises: true, lowers: true })
+export const estimateInput = (input: EstimateInput) => estimateFields({ ...input, lines: input.lines.map(estimateLineInput) })

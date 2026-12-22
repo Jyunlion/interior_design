@@ -10,6 +10,8 @@ describe('lead actions', () => {
   it('links every designer step to the screen that does it', () => {
     const screens: [LeadActionKind, string][] = [
       ['measure', '/cases/7/measurements'],
+      ['edit_estimate', '/cases/7/estimate'],
+      ['open_estimate', '/cases/7/estimate'],
       ['start_agreement', '/cases/7?tab=design-agreement'],
       ['edit_agreement', '/design-agreements/5'],
       ['start_proposal', '/cases/7?tab=proposals'],
@@ -49,6 +51,7 @@ describe('lead texts', () => {
       '報價已過期，業主不能簽', '12/25（五） 10:00 丈量', '預算：150-180，最高 NT$ 1,800,000（180 萬）', '上次提醒 12/20・共 2 次',
     ])
     expect(leadDetails(base)).toEqual([])
+    expect(leadDetails({ ...base, budget: 1000000, estimate: { low: 745500, high: 997500 } })).toEqual(['預算：約 NT$ 1,000,000（100 萬）', '概算 NT$\u00a0745,500～997,500'])
   })
 
   it('says how long nothing moved and hides an empty year', () => {

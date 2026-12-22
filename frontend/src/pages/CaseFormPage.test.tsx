@@ -168,6 +168,24 @@ describe('CaseFormPage', () => {
     expect(created?.body).toMatchObject({ clientName: '王美麗', clientPhone: '0912345678', address: '台北市大安區', areaPing: 32.5, budget: 1500000 })
   })
 
+  it('goes on to the estimate when the designer started from there', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ id: 9, photoIds: [], referencePhotoIds: [], contactName: '', label: '', budget: 0, areaPing: 0, spaces: '', houseType: '' }), { headers: { 'Content-Type': 'application/json' } }))),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/new?intake=4&then=estimate']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId/estimate" element={<p>概算頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByText(/已帶入新客需求調查/)
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+    expect(await screen.findByText('概算頁')).toBeInTheDocument()
+  })
+
   it('edits per-trade warranty lines and saves them with the case', async () => {
     const saved: { method: string; url: string; body: unknown }[] = []
     const existing = {

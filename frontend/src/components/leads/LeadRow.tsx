@@ -107,6 +107,11 @@ function LeadRow({ lead, intake, open, onChanged }: Props) {
         <div className="lead-row__actions">
           <LeadActionButton lead={lead} onReminded={() => void recordReminder()} />
           {answered && <FirstMeetingLink intake={answered} />}
+          {answered && (
+            <Link className="button button--secondary button--small" to={`/cases/new?intake=${lead.id}&then=estimate`} aria-label={`建案抓概算：${title}`}>
+              建案抓概算
+            </Link>
+          )}
           <button type="button" className="button button--quiet button--small" aria-label={`暫不進行：${title}`} onClick={() => setPausing(true)}>
             暫不進行
           </button>

@@ -134,12 +134,12 @@ func measure(ctx context.Context, db *sql.DB, dataStore *store.Store, counter *q
 }
 
 type benchTargets struct {
-	caseID, quoteID, crewContactID                        int64
-	progressToken, calendarToken                          string
-	quoteToken, sentQuoteToken, paymentToken, changeToken string
-	crewToken, statementToken, crewScheduleToken          string
-	intakeToken, proposalToken, agreementToken            string
-	selectionsToken, drawingToken                         string
+	caseID, quoteID, crewContactID                            int64
+	progressToken, calendarToken                              string
+	quoteToken, sentQuoteToken, paymentToken, changeToken     string
+	crewToken, statementToken, crewScheduleToken              string
+	intakeToken, proposalToken, agreementToken, estimateToken string
+	selectionsToken, drawingToken                             string
 }
 
 func lookupTargets(ctx context.Context, db *sql.DB, caseID int64) (benchTargets, error) {
@@ -175,6 +175,9 @@ func lookupTargets(ctx context.Context, db *sql.DB, caseID int64) (benchTargets,
 	if targets.agreementToken, err = shareToken("design_agreement", `TRUE`); err != nil {
 		return targets, err
 	}
+	if targets.estimateToken, err = shareToken("estimate", `TRUE`); err != nil {
+		return targets, err
+	}
 	if targets.selectionsToken, err = shareToken("selections", `TRUE`); err != nil {
 		return targets, err
 	}
@@ -199,7 +202,7 @@ func (t benchTargets) expand(path string) string {
 	return strings.NewReplacer("{case}", fmt.Sprint(t.caseID), "{quote}", fmt.Sprint(t.quoteID), "{crew}", fmt.Sprint(t.crewContactID),
 		"{progress}", t.progressToken, "{confirmed quote}", t.quoteToken, "{sent quote}", t.sentQuoteToken, "{payment}", t.paymentToken,
 		"{change order}", t.changeToken, "{crew link}", t.crewToken, "{crew statement}", t.statementToken, "{crew schedule}", t.crewScheduleToken,
-		"{client intake}", t.intakeToken, "{proposal}", t.proposalToken, "{design agreement}", t.agreementToken,
+		"{client intake}", t.intakeToken, "{proposal}", t.proposalToken, "{design agreement}", t.agreementToken, "{estimate}", t.estimateToken,
 		"{selections}", t.selectionsToken, "{drawing approval}", t.drawingToken).Replace(path)
 }
 
@@ -208,7 +211,7 @@ func (t benchTargets) shareLabels() *strings.Replacer {
 		t.calendarToken, "{calendar}", t.progressToken, "{progress}", t.quoteToken, "{confirmed quote}", t.sentQuoteToken, "{sent quote}",
 		t.paymentToken, "{payment}", t.changeToken, "{change order}", t.crewToken, "{crew link}", t.statementToken, "{crew statement}",
 		t.crewScheduleToken, "{crew schedule}", t.intakeToken, "{client intake}",
-		t.proposalToken, "{proposal}", t.agreementToken, "{design agreement}",
+		t.proposalToken, "{proposal}", t.agreementToken, "{design agreement}", t.estimateToken, "{estimate}",
 		t.selectionsToken, "{selections}", t.drawingToken, "{drawing approval}")
 }
 
@@ -253,12 +256,12 @@ func benchPaths(t benchTargets) []string {
 		casePath,
 	}
 	for _, tab := range []string{"quotes", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos", "client-todos",
-		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "design-agreements", "design-steps", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "export"} {
+		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "design-agreements", "estimates", "design-steps", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "export"} {
 		paths = append(paths, casePath+"/"+tab)
 	}
 	paths = append(paths, fmt.Sprintf("/api/quotes/%d", t.quoteID))
 	for _, token := range []string{t.progressToken, t.quoteToken, t.sentQuoteToken, t.paymentToken, t.changeToken, t.crewToken,
-		t.statementToken, t.crewScheduleToken, t.intakeToken, t.proposalToken, t.agreementToken, t.selectionsToken, t.drawingToken} {
+		t.statementToken, t.crewScheduleToken, t.intakeToken, t.proposalToken, t.agreementToken, t.estimateToken, t.selectionsToken, t.drawingToken} {
 		paths = append(paths, "/api/share/"+token)
 	}
 	return paths

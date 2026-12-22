@@ -2,6 +2,7 @@ import type { Lead, LeadActionKind, LeadStep, LeadYear, StaleLead } from '../api
 import { intakeMessage } from './clientIntakes.ts'
 import { intakeReminderMessage, remindedOnText } from './clientReminders.ts'
 import { todoReminderMessage } from './clientTodoReminders.ts'
+import { estimatePath, rangeText } from './estimates.ts'
 import { intakeBudgetText } from './intakeBudget.ts'
 import { quotePath } from './quoteLinks.ts'
 import { formatDay } from './schedule.ts'
@@ -13,6 +14,7 @@ export const leadStepLabels: Record<LeadStep, string> = {
   intake_waiting: '問卷未填',
   intake_submitted: '問卷已填',
   case_created: '已建案',
+  estimate_sent: '概算已傳',
   measured: '已丈量',
   agreement_sent: '設計委託單等簽',
   agreement_signed: '設計委託單已簽',
@@ -30,6 +32,8 @@ const actionLabels: Record<LeadActionKind, string> = {
   remind_intake: 'LINE 提醒填寫',
   create_case: '建立案件',
   measure: '去丈量',
+  edit_estimate: '完成概算',
+  open_estimate: '看概算',
   start_agreement: '開設計委託單',
   edit_agreement: '完成設計委託單',
   open_agreement: '看設計委託單',
@@ -64,6 +68,9 @@ function leadScreen(lead: Lead): string {
       return `/cases/new?intake=${lead.id}`
     case 'measure':
       return `/cases/${lead.id}/measurements`
+    case 'edit_estimate':
+    case 'open_estimate':
+      return estimatePath(lead.id)
     case 'start_agreement':
       return `/cases/${lead.id}?tab=design-agreement`
     case 'edit_agreement':
@@ -109,6 +116,7 @@ export function leadDetails(lead: Lead): string[] {
     lead.expired ? (expiredTexts[lead.step] ?? '') : '',
     nextAppointment ? [formatDay(nextAppointment.startsOn), nextAppointment.startsAt, nextAppointment.title].filter(Boolean).join(' ') : '',
     intakeBudgetText({ budget: lead.budget ?? 0, budgetText: lead.budgetText }),
+    lead.estimate ? `概算 ${rangeText(lead.estimate)}` : '',
     remindedOnText(lead.lastRemindedAt, lead.remindCount),
   ].filter(Boolean)
 }

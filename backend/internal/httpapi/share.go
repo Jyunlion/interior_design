@@ -127,6 +127,7 @@ type shareView struct {
 
 	DrawingApproval *shareDrawingApproval `json:"drawingApproval,omitempty"`
 	DesignAgreement *shareDesignAgreement `json:"designAgreement,omitempty"`
+	Estimate        *shareEstimate        `json:"estimate,omitempty"`
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
@@ -446,6 +447,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 			return view, err
 		}
 		view.Questions, err = a.shareQuestions(ctx, c, link, agreementOpen(view.DesignAgreement.DesignAgreement))
+		return view, err
+	case store.ShareEstimate:
+		view.Estimate, err = a.buildShareEstimate(ctx, link)
 		return view, err
 	case store.ShareCrew:
 		view.Case.ClientName = ""

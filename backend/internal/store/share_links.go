@@ -30,6 +30,7 @@ const (
 	ShareHandover        ShareKind = "handover"
 	ShareProposal        ShareKind = "proposal"
 	ShareDesignAgreement ShareKind = "design_agreement"
+	ShareEstimate        ShareKind = "estimate"
 )
 
 type ShareLink struct {

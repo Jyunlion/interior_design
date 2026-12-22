@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts'
 import { accessibilityChecker } from './accessibility.ts'
 import { logIn } from './designer.ts'
-import { apiCall, designAgreementInput, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, estimateInput, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -80,7 +80,15 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   })
   const { shareToken: agreementToken } = await apiCall<Shared>(page, 'POST', `/design-agreements/${agreement.id}/send`)
 
+  const estimate = await apiCall<Id>(page, 'POST', `/cases/${caseId}/estimates`)
+  await apiCall(page, 'PUT', `/estimates/${estimate.id}`, estimateInput)
+  await test.step('estimate draft', async () => {
+    await designer.open('概算編輯', `/cases/${caseId}/estimate`)
+  })
+  const { shareToken: estimateToken } = await apiCall<Shared>(page, 'POST', `/estimates/${estimate.id}/send`)
+
   await test.step('designer pages', async () => {
+    await designer.open('概算已傳', `/cases/${caseId}/estimate`)
     await designer.open('首頁', '/')
     for (const tab of ['quotes', 'design-agreement', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
       await designer.open(`案件頁 ${tab}`, `/cases/${caseId}?tab=${tab}`)
@@ -108,6 +116,7 @@ test('main designer pages and share pages have no serious or critical WCAG 2.2 A
   await test.step('share pages', async () => {
     await openShared('變更單分享頁', orderToken)
     await openShared('設計委託單分享頁', agreementToken)
+    await openShared('概算分享頁', estimateToken)
     await openShared('請款分享頁', paymentToken)
     await clientPage.getByRole('button', { name: '我已匯款' }).click()
     await shared.check('請款分享頁的匯款回報')

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { api, errorMessage, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
+import { api, errorMessage, estimatesApi, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, CatalogItem, Measurement, Payments, Quote } from '../api/types.ts'
+import type { Case, CatalogItem, Estimate, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -11,11 +11,13 @@ import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineI
 import Money from '../components/Money.tsx'
 import QuoteBudget from '../components/QuoteBudget.tsx'
 import QuoteDesignCredit from '../components/QuoteDesignCredit.tsx'
+import QuoteEstimate from '../components/QuoteEstimate.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
 import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import DesignCreditGateNotice from '../components/DesignCreditGateNotice.tsx'
+import EstimateGateNotice from '../components/EstimateGateNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
@@ -30,6 +32,7 @@ import WithdrawSent from '../components/WithdrawSent.tsx'
 import { quoteMessage } from '../lib/clientMessages.ts'
 import { areaCheckFor, areaCheckNotice, needsAreaCheck, type AreaCheck } from '../lib/areaCheck.ts'
 import { agreedDesignCredit, designCreditStale, doubleCreditWarning } from '../lib/designCredit.ts'
+import { compareWithEstimate, estimateToCompare } from '../lib/estimateCompare.ts'
 import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
@@ -75,6 +78,9 @@ function QuotePage() {
   const [taxRate, setTaxRate] = useState(0)
   const [creditApplied, setCreditApplied] = useState(false)
   const [creditPrompt, setCreditPrompt] = useState(false)
+  const [estimate, setEstimate] = useState<Estimate | null>(null)
+  const [estimatePrompt, setEstimatePrompt] = useState(false)
+  const estimateBox = useRef<HTMLDivElement>(null)
   const [dirty, setDirty] = useState(false)
   const [edited, setEdited] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>({ phase: 'idle' })
@@ -125,6 +131,10 @@ function QuotePage() {
             .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
             .catch(() => undefined)
         }
+        estimatesApi
+          .list(loaded.caseId)
+          .then((listed) => setEstimate(estimateToCompare(listed.estimates ?? [])))
+          .catch(() => undefined)
         if (loaded.status === 'draft' || loaded.status === 'sent') {
           api
             .listPayments(loaded.caseId)
@@ -265,6 +275,37 @@ function QuotePage() {
     guardMilestones()
   }
 
+  function comparedNow() {
+    if (!quote || !estimate) {
+      return null
+    }
+    const draft = quote.status === 'draft'
+    return compareWithEstimate(estimate, {
+      items: draft ? drafts.map((item) => ({ trade: item.trade, amount: draftAmount(item) })) : quote.items,
+      discount: draft ? (parseMoney(discount) ?? 0) : quote.discount,
+      taxRate: draft ? taxRate : (quote.taxRate ?? 0),
+    })
+  }
+
+  function guardEstimate() {
+    if (payments?.splitBase?.basis !== 'contract' && (comparedNow()?.over ?? 0) > 0) {
+      setEstimatePrompt(true)
+      return
+    }
+    guardCredit()
+  }
+
+  function sendDespiteEstimate() {
+    setEstimatePrompt(false)
+    guardCredit()
+  }
+
+  function goSeeEstimate() {
+    setEstimatePrompt(false)
+    estimateBox.current?.querySelector('details')?.setAttribute('open', '')
+    revealField(estimateBox.current)
+  }
+
   function guardCredit() {
     if (quote && agreedDesignCredit(quote) > 0 && !creditApplied) {
       setCreditPrompt(true)
@@ -365,6 +406,7 @@ function QuotePage() {
   const showMilestones = milestones !== null && (quote.status === 'draft' || quote.status === 'sent')
   const agreedCredit = creditApplied ? agreedDesignCredit(quote) : 0
   const amounts = shownAmounts(quote, drafts, discount, taxRate, agreedCredit)
+  const comparison = comparedNow()
   const areaCheckCount = quote.status === 'draft' ? drafts.filter((item) => needsAreaCheck(areaCheck, item)).length : 0
 
   return (
@@ -455,6 +497,11 @@ function QuotePage() {
         note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
         items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
       />
+      {comparison && (
+        <div ref={estimateBox} tabIndex={-1}>
+          <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} />
+        </div>
+      )}
       <QuoteMargin
         drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
         discount={amounts.discount + amounts.designCredit}
@@ -540,6 +587,9 @@ function QuotePage() {
       </a>
       {quote.status === 'draft' && dirty && <p className="hint">Excel 只會有已儲存的內容，先按儲存再下載。</p>}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
+      {quote.status === 'draft' && estimatePrompt && comparison && comparison.over > 0 && (
+        <EstimateGateNotice comparison={comparison} onBack={goSeeEstimate} onSkip={sendDespiteEstimate} />
+      )}
       {quote.status === 'draft' && creditPrompt && (
         <DesignCreditGateNotice agreed={agreedDesignCredit(quote)} onApply={() => changeCredit(true)} onSkip={sendWithoutCredit} />
       )}
@@ -570,7 +620,7 @@ function QuotePage() {
             <button type="button" className="button button--secondary" onClick={() => void saveChanges()} disabled={!dirty || saveState.phase === 'saving'}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={unitGuard.checking} onClick={() => blockUnpriced() || studioGate.guard(guardCredit)}>
+            <button type="button" className="button button--primary" disabled={unitGuard.checking} onClick={() => blockUnpriced() || studioGate.guard(guardEstimate)}>
               送給業主確認
             </button>
           </>

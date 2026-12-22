@@ -6,9 +6,10 @@ type Props = {
   token: string
   message: string
   opened: string
+  statusLabel?: string
 }
 
-function SentShareCard({ token, message, opened }: Props) {
+function SentShareCard({ token, message, opened, statusLabel }: Props) {
   const [copied, setCopied] = useState<boolean | null>(null)
   const url = shareUrl(token)
 
@@ -19,7 +20,7 @@ function SentShareCard({ token, message, opened }: Props) {
   return (
     <section className="sent-card" aria-label="業主連結">
       <p className="sent-card__status">
-        <StatusBadge status="sent" />
+        <StatusBadge status="sent" label={statusLabel} />
         <span className="muted">{opened}</span>
       </p>
       <div className="button-row button-row--split">

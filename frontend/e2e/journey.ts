@@ -87,6 +87,20 @@ export const designAgreementInput = {
   ],
 }
 
+export const estimateInput = {
+  areaMilli: 28500,
+  houseType: 'resale',
+  level: 'standard',
+  taxRate: 5,
+  lines: [
+    { name: '水電', included: true, low: 310000, high: 400000, basis: 'manual', cases: 0 },
+    { name: '木作與系統櫃', included: true, low: 400000, high: 550000, basis: 'manual', cases: 0 },
+    { name: '冷氣', included: false, low: 0, high: 0, basis: '', cases: 0 },
+  ],
+  raises: '更改格局，或廚房、浴室位置\n增加訂製櫃體',
+  lowers: '保留還能用的地板、門片或廚具',
+}
+
 export function taipeiToday(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
 }
