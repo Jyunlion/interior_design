@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../../api/types.ts'
@@ -59,7 +59,7 @@ describe('SiteLogsTab', () => {
       </MemoryRouter>,
     )
     await screen.findByText('補寫拆除')
-    expect(scrolled).toEqual(['site-log-2'])
+    await waitFor(() => expect(scrolled).toEqual(['site-log-2']))
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
@@ -74,7 +74,7 @@ describe('SiteLogsTab', () => {
     )
     fireEvent.click(await screen.findByRole('button', { name: '業主進度連結' }))
     await screen.findByText('業主進度連結', { selector: 'p' })
-    expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' }))
+    await waitFor(() => expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' })))
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
