@@ -203,7 +203,7 @@ func seedEveryBackupTable(tc *testClient) {
 	withheld := tc.addDeposit(caseID, map[string]any{"payee": "房東", "amount": 20000, "paidOn": "2026-11-20", "note": "房東押金"})
 	tc.do(http.MethodPost, fmt.Sprintf("/api/deposits/%d/refund", withheld.ID), map[string]any{"refundedOn": "2026-11-30", "refundedAmount": 18000}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/deposits/%d/expense", withheld.ID), store.ExpenseInput{SpentOn: "2026-11-30", Payee: "房東", Trade: "其他", Amount: 2000, Note: "押金被扣（房東押金）", Paid: true, PaidOn: "2026-11-30"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰", Trade: "泥作"}, http.StatusCreated, nil)
 	var punch store.PunchItem
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, &punch)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", punch.ID), nil, http.StatusOK, nil)

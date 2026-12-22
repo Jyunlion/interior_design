@@ -118,8 +118,8 @@ var seedStatements = []string{
 	        CASE WHEN c.archived_at IS NOT NULL THEN to_char(LEAST(c.start_on::date + 88, :day::date), 'YYYY-MM-DD') || 'T10:00:00Z' END
 	 FROM cases c CROSS JOIN generate_series(1, 5) i`,
 
-	`INSERT INTO material_selections (case_id, location, item, spec, note, status, created_at, confirmed_at, confirmed_by)
-	 SELECT c.id, '主臥', '地板 ' || i, '超耐磨木地板 款式 ' || i, '', 'confirmed',
+	`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, confirmed_at, confirmed_by)
+	 SELECT c.id, '主臥', '地板 ' || i, '超耐磨木地板 款式 ' || i, '', '木作', 'confirmed',
 	        to_char(c.start_on::date - 10, 'YYYY-MM-DD') || 'T10:00:00Z', to_char(c.start_on::date - 8, 'YYYY-MM-DD') || 'T10:00:00Z', c.client_name
 	 FROM cases c CROSS JOIN generate_series(1, 5) i`,
 

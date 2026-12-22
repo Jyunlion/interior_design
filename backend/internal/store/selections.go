@@ -21,7 +21,12 @@ type SelectionInput struct {
 	Item     string  `json:"item"`
 	Spec     string  `json:"spec"`
 	Note     string  `json:"note"`
+	Trade    string  `json:"trade"`
 	PhotoIDs []int64 `json:"photoIds"`
+}
+
+type SelectionTradeInput struct {
+	Trade string `json:"trade"`
 }
 
 type Selection struct {
@@ -31,6 +36,7 @@ type Selection struct {
 	Item        string          `json:"item"`
 	Spec        string          `json:"spec"`
 	Note        string          `json:"note"`
+	Trade       string          `json:"trade"`
 	Status      SelectionStatus `json:"status"`
 	ConfirmedAt *time.Time      `json:"confirmedAt"`
 	ConfirmedBy string          `json:"confirmedBy"`
@@ -43,6 +49,7 @@ func (input SelectionInput) normalized() (SelectionInput, error) {
 	input.Item = strings.TrimSpace(input.Item)
 	input.Spec = strings.TrimSpace(input.Spec)
 	input.Note = strings.TrimSpace(input.Note)
+	input.Trade = strings.TrimSpace(input.Trade)
 	if input.Item == "" || input.Spec == "" {
 		return input, fmt.Errorf("%w: selection item and spec are required", ErrInvalid)
 	}
@@ -84,14 +91,14 @@ func (s *Store) listSelections(ctx context.Context, scope caseScope) (byCase[Sel
 	return selections, nil
 }
 
-const selectionColumns = `id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at`
+const selectionColumns = `id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at, trade`
 
 func scanSelection(row interface{ Scan(...any) error }) (Selection, error) {
 	var selection Selection
 	var createdAt string
 	var confirmedAt sql.NullString
 	err := row.Scan(&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
-		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt)
+		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade)
 	if err != nil {
 		return Selection{}, err
 	}
@@ -124,8 +131,8 @@ func (s *Store) CreateSelection(ctx context.Context, caseID int64, input Selecti
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO material_selections (case_id, location, item, spec, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Location, input.Item, input.Spec, input.Note, SelectionDraft, now).Scan(&id)
+			`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert selection: %w", err)
 		}
@@ -151,8 +158,8 @@ func (s *Store) UpdateSelection(ctx context.Context, id int64, input SelectionIn
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE material_selections SET location = ?, item = ?, spec = ?, note = ? WHERE id = ?`,
-			input.Location, input.Item, input.Spec, input.Note, id); err != nil {
+			`UPDATE material_selections SET location = ?, item = ?, spec = ?, note = ?, trade = ? WHERE id = ?`,
+			input.Location, input.Item, input.Spec, input.Note, input.Trade, id); err != nil {
 			return fmt.Errorf("update selection: %w", err)
 		}
 		if err := detachSelectionPhotos(ctx, tx, id); err != nil {
@@ -160,6 +167,21 @@ func (s *Store) UpdateSelection(ctx context.Context, id int64, input SelectionIn
 		}
 		if err := attachPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerSelection, id); err != nil {
 			return err
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	if err != nil {
+		return Selection{}, err
+	}
+	return s.GetSelection(ctx, id)
+}
+
+func (s *Store) SetSelectionTrade(ctx context.Context, id int64, input SelectionTradeInput) (Selection, error) {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		var caseID int64
+		err := tx.QueryRowContext(ctx, `UPDATE material_selections SET trade = ? WHERE id = ? RETURNING case_id`, strings.TrimSpace(input.Trade), id).Scan(&caseID)
+		if err != nil {
+			return notFoundIfNoRows(err)
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})

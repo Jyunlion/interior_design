@@ -9,8 +9,9 @@ import (
 
 type CrewReminder struct {
 	CrewAssignment
-	ShareToken string            `json:"shareToken"`
-	Work       []CrewMessageItem `json:"work"`
+	ShareToken string             `json:"shareToken"`
+	Work       []CrewMessageItem  `json:"work"`
+	Selections CrewSelectionCount `json:"selections"`
 }
 
 type AppointmentReminder struct {
@@ -70,6 +71,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	var crewTokens, progressTokens map[int64]string
 	var clients map[int64]clientContact
 	var crewWork map[crewWorkKey][]CrewWorkItem
+	var selections byCase[Selection]
 	err = s.concurrently(ctx,
 		func(ctx context.Context) (err error) {
 			crewTokens, err = s.activeShareTokensFor(ctx, ShareCrew, assignmentIDs)
@@ -86,6 +88,10 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 		func(ctx context.Context) (err error) {
 			crewWork, err = s.crewWorkItems(ctx, crewCaseIDs, crewTrades)
 			return err
+		},
+		func(ctx context.Context) (err error) {
+			selections, err = s.selectionsForCases(ctx, crewCaseIDs)
+			return err
 		})
 	if err != nil {
 		return DayReminders{}, err
@@ -93,7 +99,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	reminders := DayReminders{Crews: make([]CrewReminder, 0, len(assignments)), Appointments: make([]AppointmentReminder, 0, len(appointments)), CrewRequests: crewRequests}
 	for _, a := range assignments {
 		work := CrewMessageItems(crewWork[workKeyFor(a.CaseID, a.Trade)])
-		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work})
+		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work, Selections: countCrewSelections(crewSelectionsOf(selections.of(a.CaseID), a.Trade))})
 	}
 	for _, appointment := range appointments {
 		reminders.Appointments = append(reminders.Appointments, AppointmentReminder{

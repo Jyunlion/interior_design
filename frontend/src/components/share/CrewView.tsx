@@ -21,6 +21,7 @@ import CrewSignerBar from './CrewSignerBar.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
 import CrewRequests from './CrewRequests.tsx'
 import CrewMaterials from './CrewMaterials.tsx'
+import CrewSelections from './CrewSelections.tsx'
 import CrewClaims, { ClaimOffer, ReturnedClaimsNotice } from './CrewClaims.tsx'
 import DocumentList from './DocumentList.tsx'
 import PunchFixList from './PunchFixList.tsx'
@@ -201,6 +202,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
       {punchWaiting && punchList}
       <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} claimOffered={claimOffered} onFinished={() => setClaimOffered(true)} onOfferDismiss={() => setClaimOffered(false)} />
       {!punchWaiting && punchList}
+      <CrewSelections token={token} selections={crew.selections ?? []} done={crew.doneAt !== null} />
       <CrewMaterials materials={crew.materials ?? []} />
       <CrewRequests token={token} crew={crew} onUpdated={onUpdated} />
       <CrewClaims token={token} crew={crew} onUpdated={onUpdated} />

@@ -1121,3 +1121,5 @@ CREATE INDEX IF NOT EXISTS design_proposal_items_section ON design_proposal_item
 CREATE INDEX IF NOT EXISTS design_proposal_items_photo ON design_proposal_items (photo_id);
 
 ALTER TABLE case_measurements ADD COLUMN IF NOT EXISTS openings JSONB NOT NULL DEFAULT '[]';
+
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS trade TEXT NOT NULL DEFAULT '';
