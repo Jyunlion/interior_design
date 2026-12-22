@@ -86,6 +86,8 @@ const (
 	canaryManualFee     leakCanary = "manual design fee name"
 	canarySelection     leakCanary = "confirmed selection of crew A's trade"
 	canarySelectionElse leakCanary = "selection of another trade, waiting selection or selection signer"
+	canaryPriceDelta    leakCanary = "selection price difference"
+	canaryPickComment   leakCanary = "client comment on a selection"
 )
 
 var commonDeniedKeys = []string{
@@ -118,17 +120,17 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "separateDesignFee", "questions"}},
 	store.ShareChangeOrder:     {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"billing"}},
 	store.SharePayment:         {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryInvoiceBuyer}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "invoiceInfo"}},
-	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead", "handover", "proposals", "designAgreement"}, deniedKeys: clientCrewKeys},
+	store.ShareProgress:        {visible: []leakCanary{canaryClientName, canaryClientTodo, canaryTodoAck, canaryClientItem, canaryFeedback, canaryHandover, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment}, tokenKinds: clientLinkKinds, shownKeys: []string{"weekAhead", "handover", "proposals", "designAgreement"}, deniedKeys: append([]string{"changeOrderNumber"}, clientCrewKeys...)},
 	store.ShareAcceptance:      {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareHandover:        {visible: []leakCanary{canaryClientName, canaryHandover}, tokenKinds: clientLinkKinds, shownKeys: []string{"handover"}},
 	store.ShareProposal:        {visible: []leakCanary{canaryClientName, canaryProposal}, tokenKinds: clientLinkKinds, shownKeys: []string{"proposal"}},
 	store.ShareDesignAgreement: {visible: []leakCanary{canaryClientName, canaryAgreement}, tokenKinds: clientLinkKinds, shownKeys: []string{"designAgreement", "questions"}, deniedKeys: []string{"manualFees", "latestId"}},
-	store.ShareSelections:      {visible: []leakCanary{canaryClientName, canarySelection, canarySelectionElse}, tokenKinds: clientLinkKinds},
+	store.ShareSelections:      {visible: []leakCanary{canaryClientName, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment}, tokenKinds: clientLinkKinds, shownKeys: []string{"priceDelta", "clientComment"}, deniedKeys: []string{"changeOrderId", "changeOrderNumber"}},
 	store.ShareDocument:        {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval"}},
 	store.ShareMeeting:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSettlement:      {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryManualFee}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
-	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAIssue, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck, canaryCrewCHandoff, canaryMaterialNote, canarySelection}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink", "previousHandoffs", "materials", "selections", "issues"}, deniedKeys: []string{"vendor", "todoId", "changeOrderId"}},
+	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAIssue, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck, canaryCrewCHandoff, canaryMaterialNote, canarySelection}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink", "previousHandoffs", "materials", "selections", "issues"}, deniedKeys: []string{"vendor", "todoId", "changeOrderId", "priceDelta", "clientComment"}},
 	store.SharePunch:           {},
 	store.ShareCrewStatement:   {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
 	store.ShareCrewSchedule:    {tokenKinds: []store.ShareKind{store.ShareCrew}},
@@ -139,7 +141,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryCrewARequest, canaryCrewBRequest, canaryCrewAIssue, canaryCrewBIssue, canaryCrewAClaim, canaryCrewBClaim, canaryCrewAExpense, canaryCrewBExpense, canarySupplier, canarySupplierNote,
 			canaryTodo, canaryMeasurement, canaryInternalDoc, canaryInternalNote, canaryCrewAPay, canaryCrewBPay, canaryClientTodo, canaryClientReply,
 			canaryTodoAck, canaryFeedback, canaryHandover, canaryMaterialOrder, canaryMaterialNote,
-			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor, canaryCrewADayRate, canaryCrewCHandoff, canaryCrewCRework, canaryManualFee, canarySelection, canarySelectionElse,
+			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor, canaryCrewADayRate, canaryCrewCHandoff, canaryCrewCRework, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment,
 		},
 		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays"},
 		noTokenKeys: true,
@@ -226,6 +228,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryProposal:    "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
 			canaryAgreement: "AGREEMENTCANARY", canaryManualFee: "MANUALFEECANARY",
 			canarySelection: "SELECTIONSPECCANARY", canarySelectionElse: "SELECTIONELSECANARY",
+			canaryPriceDelta: "4682193", canaryPickComment: "PICKCOMMENTCANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -288,10 +291,12 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	addSelection := func(selection store.SelectionInput) int64 {
 		photo := tc.uploadPhoto(caseID)
 		selection.PhotoIDs = []int64{photo.ID}
-		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), selection, http.StatusCreated, nil)
+		tc.addSelection(caseID, selection)
 		return photo.ID
 	}
-	seed.selectionPhoto = addSelection(store.SelectionInput{Location: "主浴", Item: "面盆龍頭", Spec: value(canarySelection), Trade: "水電工程"})
+	faucetPhoto := tc.uploadPhoto(caseID)
+	seed.selectionPhoto = faucetPhoto.ID
+	faucet := tc.addSelection(caseID, store.SelectionInput{Location: "主浴", Item: "面盆龍頭", Spec: value(canarySelection), Trade: "水電工程", PhotoIDs: []int64{faucetPhoto.ID}, PriceDelta: canaryAmount(value(canaryPriceDelta))})
 	seed.otherSelectionPhoto = addSelection(store.SelectionInput{Location: "主臥", Item: "木皮", Spec: value(canarySelectionElse), Note: value(canarySelectionElse), Trade: "木作"})
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "10:00", Title: "水電驗收", Place: "現場"}, http.StatusCreated, &appointment)
@@ -407,7 +412,10 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/todos/%d/ack", answered.ID), store.TodoAckInput{Note: value(canaryTodoAck)}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), store.ClientItemInput{Name: "嵌燈", Quantity: 6, SpecNote: value(canaryClientItem), NeededBy: "2026-12-05"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
-	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": value(canarySelectionElse)}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: value(canarySelectionElse), Replies: []store.SelectionReply{{SelectionID: faucet.ID, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{faucet.ID}}, http.StatusOK, nil)
+	disliked := tc.addSelection(caseID, store.SelectionInput{Location: "主浴", Item: "鏡櫃", Spec: value(canarySelectionElse), Trade: "水電", PriceDelta: canaryAmount(value(canaryPriceDelta))})
+	client.do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "陳小姐", Replies: []store.SelectionReply{{SelectionID: disliked.ID, None: true, Comment: value(canaryPickComment)}}}, http.StatusOK, nil)
 	seed.draftSelectionPhoto = addSelection(store.SelectionInput{Location: "客浴", Item: "花灑", Spec: value(canarySelectionElse), Note: value(canarySelectionElse), Trade: "水電"})
 	tc.remindSelections(caseID, http.StatusOK)
 	seed.link(store.ShareSelections, link.Token)

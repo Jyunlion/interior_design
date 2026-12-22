@@ -107,15 +107,18 @@ type shareView struct {
 	Handover      *store.Handover         `json:"handover,omitempty"`
 	ProgressToken string                  `json:"progressToken,omitempty"`
 	Selections    []store.Selection       `json:"selections,omitempty"`
-	Studio        *store.Studio           `json:"studio,omitempty"`
-	Contract      *shareContract          `json:"contract,omitempty"`
-	Document      *store.CaseDocument     `json:"document,omitempty"`
-	Meeting       *store.MeetingNote      `json:"meeting,omitempty"`
-	Proposal      *shareProposal          `json:"proposal,omitempty"`
-	Crew          *shareCrew              `json:"crew,omitempty"`
-	Settlement    *store.SettlementRecord `json:"settlement,omitempty"`
-	Punch         *sharePunch             `json:"punch,omitempty"`
-	Peer          json.RawMessage         `json:"peer,omitempty"`
+
+	SelectionTaxRate int `json:"selectionTaxRate,omitempty"`
+
+	Studio     *store.Studio           `json:"studio,omitempty"`
+	Contract   *shareContract          `json:"contract,omitempty"`
+	Document   *store.CaseDocument     `json:"document,omitempty"`
+	Meeting    *store.MeetingNote      `json:"meeting,omitempty"`
+	Proposal   *shareProposal          `json:"proposal,omitempty"`
+	Crew       *shareCrew              `json:"crew,omitempty"`
+	Settlement *store.SettlementRecord `json:"settlement,omitempty"`
+	Punch      *sharePunch             `json:"punch,omitempty"`
+	Peer       json.RawMessage         `json:"peer,omitempty"`
 
 	DrawingApproval *shareDrawingApproval `json:"drawingApproval,omitempty"`
 	DesignAgreement *shareDesignAgreement `json:"designAgreement,omitempty"`
@@ -223,6 +226,9 @@ type confirmRequest struct {
 	Name      string  `json:"name"`
 	Choices   []int64 `json:"choices"`
 	Signature string  `json:"signature"`
+
+	Replies    []store.SelectionReply `json:"replies"`
+	PriceTotal *int64                 `json:"priceTotal"`
 }
 
 type rejectRequest struct {
@@ -400,7 +406,12 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.ProgressToken = a.store.ActiveShareToken(ctx, store.ShareProgress, link.CaseID)
 		return view, err
 	case store.ShareSelections:
-		view.Selections, err = a.store.ListSelections(ctx, link.CaseID)
+		selections, err := a.store.ListSelections(ctx, link.CaseID)
+		if err != nil {
+			return shareView{}, err
+		}
+		view.Selections = store.SelectionsForClient(selections)
+		view.SelectionTaxRate, err = a.store.ChangeOrderTaxRate(ctx, link.CaseID)
 		return view, err
 	case store.ShareDocument:
 		document, err := a.store.LatestDocument(ctx, link.TargetID)
@@ -707,7 +718,7 @@ func confirmedSelections(selections []store.Selection) []store.Selection {
 			confirmed = append(confirmed, selection)
 		}
 	}
-	return confirmed
+	return store.SelectionsForClient(confirmed)
 }
 
 type progressSchedule struct {
@@ -760,7 +771,7 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 	case store.ShareHandover:
 		err = a.store.SignHandover(r.Context(), link.CaseID, by)
 	case store.ShareSelections:
-		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by, request.Choices)
+		err = a.store.ConfirmSelections(r.Context(), link.CaseID, by, store.SelectionAnswers{Choices: request.Choices, Replies: request.Replies, PriceTotal: request.PriceTotal})
 	case store.ShareMeeting:
 		_, err = a.store.ConfirmMeeting(r.Context(), link.TargetID, by)
 	case store.ShareCrew:

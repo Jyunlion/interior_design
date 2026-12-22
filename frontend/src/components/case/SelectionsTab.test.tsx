@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Selection } from '../../api/types.ts'
 import SelectionsTab from './SelectionsTab.tsx'
@@ -33,7 +33,7 @@ describe('SelectionsTab', () => {
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
-        expect(body).toEqual({ location: '客浴', item: '地磚', spec: '冠軍 60x60 霧面灰', note: '', trade: '泥作', photoIds: [] })
+        expect(body).toEqual({ location: '客浴', item: '地磚', spec: '冠軍 60x60 霧面灰', note: '', trade: '泥作', photoIds: [], priceDelta: null })
         const created: Selection = { ...confirmed, ...body, id: 2, status: 'draft', confirmedAt: null, confirmedBy: '' }
         list = [created, ...list]
         return Promise.resolve(jsonResponse(created, 201))
@@ -245,5 +245,92 @@ describe('SelectionsTab', () => {
     expect(field.value).toBe('')
     fireEvent.change(item, { target: { value: '地磚' } })
     expect(field.value).toBe('')
+  })
+
+  it('asks for the amount before saving an extra price', async () => {
+    const draft: Selection = { ...confirmed, status: 'draft', confirmedAt: null, confirmedBy: '', priceDelta: 0 }
+    const puts = stubCase([draft], [])
+    render(<SelectionsTab caseData={{ ...caseData, summary: { taxRate: 5 } } as Case} />)
+    expect(await screen.findByText('已含在報價')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '編輯' }))
+    expect(screen.getByRole('button', { name: '已含在報價' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '減價' }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('請填差多少錢')
+    expect(puts).toEqual([])
+    fireEvent.change(screen.getByLabelText('減多少（NT$）'), { target: { value: '3,000' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('減 NT$ 3,000')).toBeTruthy()
+    expect(puts).toEqual([{ url: '/api/selections/1', body: expect.objectContaining({ priceDelta: -3000 }) }])
+  })
+
+  it('offers the undecided item at the same location as the group for a second material', async () => {
+    const tile: Selection = { ...confirmed, id: 2, location: '客廳', item: '地板', spec: '拋光磚 60x60', status: 'draft', confirmedAt: null, confirmedBy: '' }
+    const material = { id: 5, trade: '木作', name: '超耐磨木地板', spec: '橡木色', vendor: '', vendorContact: '', price: 0, unit: '', note: '', photoIds: [], createdAt: '', updatedAt: '' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/materials')) {
+          return Promise.resolve(jsonResponse([material]))
+        }
+        if (url.endsWith('/selection-from-material/5')) {
+          return Promise.resolve(jsonResponse({ location: '', item: '超耐磨木地板', spec: '橡木色', note: '', trade: '木作', photoIds: [31], priceDelta: null }))
+        }
+        return Promise.resolve(jsonResponse(/client-todos|schedule/.test(url) ? [] : [tile]))
+      }),
+    )
+    render(<SelectionsTab caseData={caseData} />)
+    await screen.findByText('客廳・地板')
+    fireEvent.click(screen.getByRole('button', { name: '＋ 新增選材' }))
+    fireEvent.click(screen.getByRole('button', { name: '從材料庫帶入' }))
+    fireEvent.click(await within(screen.getByRole('dialog', { name: '從材料庫帶入' })).findByRole('button', { name: /超耐磨木地板/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('group', { name: '是不是同一項的選項' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('位置'), { target: { value: '客廳' } })
+    const question = screen.getByRole('group', { name: '是不是同一項的選項' })
+    fireEvent.click(within(question).getByRole('button', { name: '是「地板」的選項' }))
+    expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('地板')
+    expect((screen.getByLabelText('品牌、型號或色號') as HTMLInputElement).value).toBe('超耐磨木地板 橡木色')
+    expect(screen.getByText('會和「地板」的其他選項放在一起，讓業主挑一個。')).toBeTruthy()
+  })
+
+  it('brings back items the client disliked and starts a new option for them', async () => {
+    stubCase([{ ...confirmed, status: 'rejected', confirmedAt: null, confirmedBy: '', rejectedAt: '2026-12-20T00:00:00Z', rejectedBy: '陳小姐', clientComment: '想要暖一點' }], [])
+    render(<SelectionsTab caseData={caseData} />)
+    const redo = await screen.findByRole('region', { name: '業主都不喜歡的選材' })
+    expect(redo).toHaveTextContent('業主留言：想要暖一點')
+    fireEvent.click(within(redo).getByRole('button', { name: '補新選項：主臥・牆面漆' }))
+    expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('牆面漆')
+  })
+
+  it('turns every unbilled difference into one draft with one tap', async () => {
+    const posts: unknown[] = []
+    const billed = { ...confirmed, id: 3, item: '窗簾', priceDelta: 500, changeOrderId: 8, changeOrderNumber: 1, changeOrderStatus: 'approved' as const }
+    const list = [{ ...confirmed, priceDelta: 12000 }, { ...confirmed, id: 2, item: '地磚', priceDelta: -3000 }, billed]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts.push([String(input), JSON.parse(String(init.body))])
+          return Promise.resolve(jsonResponse({ id: 9 }))
+        }
+        return Promise.resolve(jsonResponse(/client-todos|schedule/.test(String(input)) ? [] : list))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<SelectionsTab caseData={caseData} />} />
+          <Route path="/change-orders/:id" element={<p>變更單草稿頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('region', { name: '選材價差' })
+    expect(card).toHaveTextContent('業主選的有 2 項和報價有價差，合計加 NT$ 9,000')
+    expect(screen.getByRole('link', { name: '變更單 #1：業主已同意' })).toHaveAttribute('href', '/change-orders/8')
+    fireEvent.click(within(card).getByRole('button', { name: '做成變更單草稿' }))
+    expect(await screen.findByText('變更單草稿頁')).toBeTruthy()
+    expect(posts).toEqual([['/api/cases/7/selection-change-order', { selectionIds: [1, 2] }]])
   })
 })

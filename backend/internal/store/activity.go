@@ -15,6 +15,7 @@ const (
 	ActivityChangeOrderRejected ActivityKind = "change_order_rejected"
 	ActivityCaseAccepted        ActivityKind = "case_accepted"
 	ActivitySelectionsConfirmed ActivityKind = "selections_confirmed"
+	ActivitySelectionsRejected  ActivityKind = "selections_rejected"
 	ActivityRepairReported      ActivityKind = "repair_reported"
 	ActivityMeetingConfirmed    ActivityKind = "meeting_confirmed"
 	ActivityCrewDone            ActivityKind = "crew_done"
@@ -60,7 +61,7 @@ type Activity struct {
 
 var clientActivityKinds = map[ActivityKind]bool{
 	ActivityQuoteConfirmed: true, ActivityChangeOrderApproved: true, ActivityChangeOrderRejected: true,
-	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivityRepairReported: true,
+	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true,
@@ -69,6 +70,8 @@ var clientActivityKinds = map[ActivityKind]bool{
 const (
 	activityWindow = 14 * 24 * time.Hour
 	maxActivities  = 20
+
+	selectionComments = `COALESCE(string_agg(DISTINCT CASE WHEN s.client_comment <> '' THEN btrim(s.location || ' ' || s.item) || '：' || s.client_comment END, '；'), '')`
 )
 
 func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
@@ -89,10 +92,15 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM cases c
 		   WHERE c.accepted_at > ? AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, '選材 ' || COUNT(*) || ' 項', s.confirmed_by, s.confirmed_at, '', 0
+		   SELECT CAST(? AS TEXT), c.id, c.name, '選材 ' || COUNT(*) || ' 項', s.confirmed_by, s.confirmed_at, `+selectionComments+`, 0
 		   FROM material_selections s JOIN cases c ON c.id = s.case_id
 		   WHERE s.confirmed_at > ? AND c.archived_at IS NULL
 		   GROUP BY c.id, c.name, s.confirmed_by, s.confirmed_at
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, string_agg(DISTINCT btrim(s.location || ' ' || s.item), '、'), s.rejected_by, s.rejected_at, `+selectionComments+`, 0
+		   FROM material_selections s JOIN cases c ON c.id = s.case_id
+		   WHERE s.rejected_at > ? AND c.archived_at IS NULL
+		   GROUP BY c.id, c.name, s.rejected_by, s.rejected_at
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN r.location = '' THEN '報修' ELSE '報修：' || r.location END,
 		          r.reporter, r.created_at, r.description, 0
@@ -218,6 +226,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ChangeOrderApproved, ActivityChangeOrderApproved, ActivityChangeOrderRejected, since,
 		ActivityCaseAccepted, since,
 		ActivitySelectionsConfirmed, since,
+		ActivitySelectionsRejected, since,
 		ActivityRepairReported, since,
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,

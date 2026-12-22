@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { ApiError, api, errorMessage } from '../../api/client.ts'
 import type { Case, CrewReadiness, ReadinessGap } from '../../api/types.ts'
 import { drawingApprovalReminderMessage, selectionsReminderMessage } from '../../lib/clientReminders.ts'
@@ -16,7 +17,7 @@ import '../../styles/crew-readiness.css'
 
 type Share = { token?: string; title: string; message: string; onShared?: () => Promise<unknown> }
 
-type GapAction = { label: string; prepare: () => Promise<Share> } | { label: string; anchor: string }
+type GapAction = { label: string; prepare: () => Promise<Share> } | { label: string; anchor: string } | { label: string; to: string }
 
 type Props = {
   caseData: Case
@@ -55,6 +56,8 @@ function gapAction(caseData: Case, gap: ReadinessGap): GapAction | null {
   switch (gap.kind) {
     case 'selections':
       return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => selectionsShare(caseData, Boolean(gap.sent)) }
+    case 'selection_options':
+      return { label: '補選項', to: `/cases/${caseData.id}?tab=selections` }
     case 'drawing':
       return { label: 'LINE 提醒業主', prepare: () => drawingShare(caseData, gap) }
     case 'material':
@@ -106,6 +109,11 @@ function GapRow({ caseData, gap, startsOn, onChanged }: { caseData: Case; gap: R
           <a className="button button--quiet button--small" href={`#${action.anchor}`}>
             {action.label}
           </a>
+        )}
+        {action && 'to' in action && (
+          <Link className="button button--quiet button--small" to={action.to}>
+            {action.label}
+          </Link>
         )}
         {action && 'prepare' in action && !share && (
           <button type="button" className="button button--line button--small" disabled={busy} aria-label={`${action.label}：${text}`} onClick={() => void attempt(async () => setShare(await action.prepare()))}>

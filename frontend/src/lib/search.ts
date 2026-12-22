@@ -42,6 +42,7 @@ const selectionStatusLabels: Record<string, string> = {
   draft: '待確認',
   confirmed: '業主已確認',
   declined: '業主沒選',
+  rejected: '業主都不喜歡',
 }
 
 const crewIssueLabels: Record<string, string> = crewIssueStatusLabels

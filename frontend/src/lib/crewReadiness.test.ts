@@ -49,6 +49,12 @@ describe('readiness texts', () => {
     expect(readinessPath(7, [])).toBe('/cases/7?tab=schedule')
   })
 
+  it('asks the designer, not the client, when every option was disliked', () => {
+    const gap: ReadinessGap = { kind: 'selection_options', names: ['客廳 地板'] }
+    expect(readinessGapText(gap, '2026-12-24', today)).toBe('業主都不喜歡 1 項選材，要補新選項：客廳 地板')
+    expect(readinessDetail([crew('2026-12-24', [gap])])).toContain('還缺 1 項選材')
+  })
+
   it('names the thing that is missing', () => {
     const text = (gap: ReadinessGap) => readinessGapText(gap, '2026-12-24', today)
     expect(text({ kind: 'selections', names: ['壁磚', '地磚', '門檻', '填縫'], sent: true })).toBe('業主還沒確認 4 項選材：壁磚、地磚、門檻等')

@@ -15,6 +15,8 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 		"DELETE /api/selections/{id}":              a.deleteSelection,
 		"POST /api/cases/{id}/selections-link":     a.selectionsLink,
 		"POST /api/cases/{id}/selections-reminded": a.recordSelectionsReminder,
+
+		"POST /api/cases/{id}/selection-change-order": a.createSelectionChangeOrder,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -101,4 +103,17 @@ func (a *api) recordSelectionsReminder(w http.ResponseWriter, r *http.Request) {
 	}
 	reminder, err := a.store.RecordSelectionsReminder(r.Context(), id)
 	respond(w, http.StatusOK, reminder, err)
+}
+
+func (a *api) createSelectionChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.SelectionChangeOrderInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	order, err := a.store.CreateSelectionChangeOrder(r.Context(), id, input)
+	respond(w, http.StatusOK, order, err)
 }

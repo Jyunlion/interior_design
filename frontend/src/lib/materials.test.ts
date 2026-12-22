@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Material, MaterialOrderInput, SelectionInput } from '../api/types.ts'
-import { applySelectionPrefill, contactPhone, emptyMaterialForm, filterMaterials, hasMaterialContent, materialOrderFrom, materialTrades, materialVendorLine, nextFromSameVendor, toMaterialForm, tradeChoices } from './materials.ts'
+import { applySelectionPrefill, asOptionOf, contactPhone, emptyMaterialForm, filterMaterials, hasMaterialContent, materialOrderFrom, materialTrades, materialVendorLine, nextFromSameVendor, toMaterialForm, tradeChoices } from './materials.ts'
 
 const tile: Material = {
   id: 1,
@@ -71,6 +71,17 @@ describe('filling a selection', () => {
 
   it('keeps an item name that was typed, so options of one item stay together', () => {
     expect(applySelectionPrefill({ ...blank, item: '浴室地磚' }, first, null).item).toBe('浴室地磚')
+  })
+
+  it('puts the material name into the spec when the item is called something else', () => {
+    expect(applySelectionPrefill({ ...blank, item: '地板' }, second, null).spec).toBe('木地板 橡木')
+    expect(applySelectionPrefill({ ...blank, item: '地板' }, { ...second, spec: '' }, null).spec).toBe('木地板')
+    expect(asOptionOf(applySelectionPrefill(blank, second, null), '地磚', second)).toMatchObject({ item: '地磚', spec: '木地板 橡木', trade: '木作' })
+  })
+
+  it('keeps a spec the designer rewrote after filling', () => {
+    const edited = { ...applySelectionPrefill(blank, second, null), spec: '橡木 自然拼' }
+    expect(asOptionOf(edited, '地板', second).spec).toBe('木地板 橡木 自然拼')
   })
 })
 

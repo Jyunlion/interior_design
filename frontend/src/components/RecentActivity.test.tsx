@@ -270,4 +270,20 @@ describe('RecentActivity', () => {
     expect(await screen.findByText('附 2 張照片')).toBeInTheDocument()
     expect(screen.queryByText(/留言/)).toBeNull()
   })
+
+  it('shows which items the client disliked, with the comment, as something to act on', async () => {
+    const activities: Activity[] = [
+      { kind: 'selections_rejected', caseId: 3, caseName: '王宅', title: '客廳 地板', by: '王太太', at: '2026-12-10T03:00:00Z', detail: '客廳 地板：都太深了', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    const title = await screen.findByText('王太太 都不喜歡 客廳 地板')
+    expect(title).toHaveClass('text-danger')
+    expect(title.closest('a')).toHaveAttribute('href', '/cases/3?tab=selections')
+    expect(screen.getByText('留言：客廳 地板：都太深了')).toBeInTheDocument()
+  })
 })

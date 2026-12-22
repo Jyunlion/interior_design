@@ -55,3 +55,70 @@ test('the tiler sees the confirmed tile once the designer sets the trade, and a 
   expect(clientFailures).toEqual([])
   await client.close()
 })
+
+test('the client sees price differences, dislikes one item, and the designer drafts one change order while the crew sees neither', async ({ page, browser }) => {
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 選材價差 ${uniqueSuffix()}` })
+  const casePath = `/cases/${caseId}`
+  const add = (location: string, item: string, spec: string, trade: string, priceDelta: number | null) =>
+    apiCall(page, 'POST', `${casePath}/selections`, { location, item, spec, note: '', trade, photoIds: [], priceDelta })
+  await add('客廳', '地板', '超耐磨木地板', '木作', 0)
+  await add('客浴', '地磚', '霧面黑', '泥作', null)
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `${casePath}/selections-link`)
+  const crew = await apiCall<{ id: number }>(page, 'POST', `${casePath}/schedule`, { trade: '木作', crewName: '阿木', startsOn: taipeiDaysFromToday(2), endsOn: taipeiDaysFromToday(4) })
+  const crewLink = await apiCall<{ token: string }>(page, 'POST', `/schedule/${crew.id}/link`)
+  const { client, clientPage, clientFailures } = await openClient(browser)
+
+  await test.step('the designer adds a dearer option', async () => {
+    await page.goto(`${casePath}?tab=selections`)
+    await page.getByRole('listitem').filter({ hasText: '客廳・地板' }).getByRole('button', { name: '＋ 加一個選項' }).click()
+    await page.getByLabel('品牌、型號或色號').fill('海島型木地板')
+    await page.getByRole('button', { name: '加價' }).click()
+    await page.getByLabel('加多少（NT$）').fill('12000')
+    await page.getByRole('button', { name: '加入選材' }).click()
+    await expect(page.getByText('加 NT$ 12,000')).toBeVisible()
+  })
+
+  await test.step('the client compares, comments and dislikes the tile', async () => {
+    await clientPage.goto(`/s/${token}`)
+    await expect(clientPage.getByText('已含在報價')).toBeVisible()
+    await clientPage.getByRole('radio', { name: /選項 B/ }).check()
+    await expect(clientPage.getByRole('status')).toContainText('合計加 NT$ 12,000')
+    await clientPage.getByRole('radio', { name: '不喜歡，請設計師再找', exact: true }).check()
+    await clientPage.getByLabel(/想要什麼感覺/).fill('黑色太暗，想要淺色')
+    await clientPage.getByLabel('您的姓名').fill('陳小姐')
+    await clientPage.getByRole('button', { name: '確認 1 項，另外 1 項請設計師再找' }).click()
+    await expect(clientPage.getByRole('list', { name: '設計師再找的選材' })).toContainText('黑色太暗，想要淺色')
+  })
+
+  await test.step('one tap makes one draft that links back', async () => {
+    await page.goto(`${casePath}?tab=selections`)
+    await expect(page.getByRole('region', { name: '業主都不喜歡的選材' })).toContainText('黑色太暗，想要淺色')
+    await page.getByRole('button', { name: '做成變更單草稿' }).click()
+    await expect(page.getByLabel('標題')).toHaveValue('客廳 地板 選材價差')
+    await page.getByRole('link', { name: '客廳・地板' }).click()
+    await expect(page.getByRole('link', { name: '變更單 #1：草稿還沒送出' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '做成變更單草稿' })).toHaveCount(0)
+  })
+
+  await test.step('a new tile waits for the client again', async () => {
+    await page.getByRole('button', { name: '補新選項：客浴・地磚' }).click()
+    await page.getByLabel('品牌、型號或色號').fill('米白洗石子')
+    await page.getByRole('button', { name: '加入選材' }).click()
+    await expect(page.getByText('目前有 1 項待業主確認。')).toBeVisible()
+    await clientPage.reload()
+    await expect(clientPage.getByText(/您上次說：黑色太暗/)).toBeVisible()
+  })
+
+  await test.step('the carpenter sees the floor without price or comment', async () => {
+    await clientPage.goto(`/s/${crewLink.token}`)
+    await expect(clientPage.getByRole('region', { name: '業主選定的材料' })).toContainText('海島型木地板')
+    await expect(clientPage.getByText('12,000')).toHaveCount(0)
+    await expect(clientPage.getByText('黑色太暗')).toHaveCount(0)
+  })
+
+  expect(failures).toEqual([])
+  expect(clientFailures).toEqual([])
+  await client.close()
+})
