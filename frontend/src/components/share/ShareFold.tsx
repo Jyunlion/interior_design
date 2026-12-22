@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { wholeAmounts } from '../../lib/format.ts'
 
 type Props = { id: string; title: string; meta?: string; metaTone?: 'danger'; defaultOpen?: boolean; open?: boolean; className?: string; before?: ReactNode; children: ReactNode }
 
@@ -12,7 +13,7 @@ function ShareFold({ id, title, meta, metaTone, defaultOpen = false, open = fals
           <h2 id={id} className="share-fold__title">
             {title}
           </h2>
-          {meta && <span className={`share-fold__meta${metaTone ? ` share-fold__meta--${metaTone}` : ''}`}>{meta}</span>}
+          {meta && <span className={`share-fold__meta${metaTone ? ` share-fold__meta--${metaTone}` : ''}`}>{wholeAmounts(meta)}</span>}
         </summary>
         <div className="stack share-fold__body">{children}</div>
       </details>
