@@ -1,26 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, CaseSummary, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
-import DocumentsTab from '../components/case/DocumentsTab.tsx'
 import DesignAgreementsTab from '../components/case/DesignAgreementsTab.tsx'
 import ProposalsTab from '../components/case/ProposalsTab.tsx'
 import MeetingsTab from '../components/case/MeetingsTab.tsx'
-import ExpensesTab from '../components/case/ExpensesTab.tsx'
-import DepositsTab from '../components/case/DepositsTab.tsx'
 import PaymentsTab from '../components/case/PaymentsTab.tsx'
-import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
-import ScheduleTab from '../components/case/ScheduleTab.tsx'
-import SelectionsTab from '../components/case/SelectionsTab.tsx'
-import CaseClientItems from '../components/case/CaseClientItems.tsx'
-import CaseMaterialOrders from '../components/case/CaseMaterialOrders.tsx'
-import CaseBeforeAfter from '../components/case/CaseBeforeAfter.tsx'
-import CaseClosingPack from '../components/case/CaseClosingPack.tsx'
-import CaseFeedback from '../components/case/CaseFeedback.tsx'
-import CaseHandover from '../components/case/CaseHandover.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
+import { DepositsTab, DocumentsTab, ExpensesTab, preloadCaseTab, PunchPanel, ScheduleTab, SelectionsPanel } from '../components/case/lazyTabs.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -50,6 +39,7 @@ import { prefetchCasePage } from '../lib/casePrefetch.ts'
 import { waitingCrewIssues } from '../lib/crewIssues.ts'
 import { materialOrderAlertCount } from '../lib/materialOrders.ts'
 
+const tabLoading = <p className="muted">載入中…</p>
 
 function mapUrl(address: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
@@ -166,6 +156,7 @@ function CaseDetailPage() {
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseId])
 
+  useEffect(() => preloadCaseTab(firstView), [firstView])
   useEffect(() => prefetchCasePage(caseId, firstView), [caseId, firstView])
   useEffect(reload, [reload])
 
@@ -331,8 +322,10 @@ function CaseDetailPage() {
               ))}
             </div>
             {moneyView === 'payments' && <PaymentsTab caseData={caseData} onChanged={reload} />}
-            {moneyView === 'expenses' && <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />}
-            {moneyView === 'deposits' && <DepositsTab caseData={caseData} onChanged={reload} />}
+            <Suspense fallback={tabLoading}>
+              {moneyView === 'expenses' && <ExpensesTab caseData={caseData} onChanged={reload} prefill={expensePrefill(searchParams)} />}
+              {moneyView === 'deposits' && <DepositsTab caseData={caseData} onChanged={reload} />}
+            </Suspense>
           </>
         )}
         {tab === 'site' && (
@@ -359,25 +352,17 @@ function CaseDetailPage() {
               ))}
             </div>
             {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
-            {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
-            {siteView === 'selections' && (
-              <>
-                <SelectionsTab caseData={caseData} onChanged={reload} />
-                {!caseData.archivedAt && <CaseClientItems caseData={caseData} onChanged={reload} />}
-                {!caseData.archivedAt && <CaseMaterialOrders caseData={caseData} onChanged={reload} />}
-              </>
-            )}
-            {siteView === 'documents' && <DocumentsTab caseData={caseData} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
+            <Suspense fallback={tabLoading}>
+              {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
+              {siteView === 'selections' && <SelectionsPanel caseData={caseData} onChanged={reload} />}
+              {siteView === 'documents' && <DocumentsTab caseData={caseData} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
+            </Suspense>
           </>
         )}
         {tab === 'punch' && (
-          <>
-            <PunchTab caseData={caseData} onChanged={reload} />
-            <CaseHandover caseData={caseData} />
-            <CaseClosingPack caseData={caseData} />
-            <CaseFeedback caseData={caseData} />
-            <CaseBeforeAfter caseData={caseData} />
-          </>
+          <Suspense fallback={tabLoading}>
+            <PunchPanel caseData={caseData} onChanged={reload} />
+          </Suspense>
         )}
       </div>
     </main>

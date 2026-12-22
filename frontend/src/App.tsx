@@ -7,6 +7,7 @@ import CaseDetailPage from './pages/CaseDetailPage.tsx'
 import CaseListPage from './pages/CaseListPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
+import { lazyCaseTabs } from './components/case/lazyTabs.ts'
 import { lazyPage } from './lib/lazyPage.ts'
 import { ClosingPackPage, SharePage } from './sharePage.ts'
 
@@ -45,7 +46,7 @@ const MaterialOrdersPage = lazyPage(() => import('./pages/MaterialOrdersPage.tsx
 const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, DesignAgreementPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage, MaterialsPage, MaterialPage]
 
 function preloadDesignerPages() {
-  for (const page of designerPages) {
+  for (const page of [...lazyCaseTabs, ...designerPages]) {
     page.preload()
   }
 }

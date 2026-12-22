@@ -54,3 +54,30 @@ test('a share link whose share page chunk is gone after a deploy reloads once an
   expect(loads).toBe(2)
   await client.close()
 })
+
+test('a case tab chunk gone after a deploy reloads once and lands on the tapped tab', async ({ page }) => {
+  const loggedIn = await page.request.post('/api/auth/login', { data: { password: designerPassword } })
+  expect(loggedIn.status()).toBe(200)
+  const created = await page.request.post('/api/cases', { data: { name: `舊版案件分頁 ${uniqueSuffix()}`, clientName: '林小姐' } })
+  expect(created.ok()).toBe(true)
+  const caseId = ((await created.json()) as { id: number }).id
+  let documentRequests = 0
+  await page.route('**/assets/PunchPanel-*.js', async (route) => {
+    if (documentRequests > 1) {
+      await route.continue()
+      return
+    }
+    await route.continue({ url: new URL('/assets/PunchPanel-removed.js', route.request().url()).href })
+  })
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) {
+      documentRequests += 1
+    }
+  })
+
+  await page.goto(`/cases/${caseId}`)
+  await page.getByRole('tab', { name: '驗收' }).click()
+  await expect(page.getByRole('tab', { name: '驗收' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#case-handover-title')).toBeVisible()
+  expect(documentRequests).toBe(2)
+})
