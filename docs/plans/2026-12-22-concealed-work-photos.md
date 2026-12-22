@@ -2,7 +2,7 @@
 
 - 日期：2026-12-22
 - 狀態：完成
-- 需求：#447；接 #430 [crew-entry-readiness](2026-12-22-crew-entry-readiness.md)、#380 [crew-done-confirmation](2026-12-19-crew-done-confirmation.md)
+- 需求：#447、#454（交接給下一個工種前先問）；接 #430 [crew-entry-readiness](2026-12-22-crew-entry-readiness.md)、#380 [crew-done-confirmation](2026-12-19-crew-done-confirmation.md)
 - PR：[#516](https://github.com/Jyunlion/interior_design/pull/516)
 
 ## 目標
@@ -27,6 +27,13 @@
 - 前一組已回報完工、已到預定完成日，或後一組明天（含）前進場，才列「前面的防水還有 2 項沒拍」。還在施工、時間還夠的不催。
 - 設計師補照片或標「不用拍」就消失。
 
+**交接給下一個工種（#454）**
+- 還有照片沒拍時按「確認完工」或「通知下一個工種」，先列出缺哪幾項，可選：請師傅補拍（LINE 文字）、我自己補拍（到這筆的拍照清單）、不用拍了（全部標成不用拍後繼續）、仍要確認完工／仍要通知。沒有缺就不多問；確認完工時還有未改善缺失，接著照原本再問一次。
+- 會蓋住的工種，連結在進場資訊下方顯示「先別蓋上去，等設計師通知」與缺照片的工種、項目；時機與上面的進場前檢查相同，選了「仍要」也照樣顯示，補齊、不用拍、蓋的人回報完工或案件驗收後消失。
+- 給這組師傅的進場、明天提醒、改期回覆、復工與下一個工種通知，LINE 文字都寫「先別蓋上去，等我通知」；下一個工種通知同時把「可以照 M/D 進場」改成「排在 M/D 進場」。
+- 不帶前一組的照片、師傅名字、電話、備註、工錢與沒拍的原因。
+- 進場 LINE 文字多一行「有 N 項要先拍照才能封起來」；師傅連結的進場資訊卡顯示「封起來前要拍照 N 項」，確認日期前就看得到，按了展開原位置的清單。
+
 **之後找得到**
 - 施工日誌分頁與「業主報修」區都有「隱蔽工程照片」，依工種與項目分組；勾了「隱蔽工程」的日誌照片也列在後面。
 - 下載全部照片時放在 `隱蔽工程/<工種>_<項目>_NN.jpg`。
@@ -45,13 +52,16 @@
 ## 重大決策（已照建議處理）
 - 完工回報缺照片時必須有原因，而不是只提醒：日後爭議要知道為什麼沒有照片。點一個 chip 就好。
 - 清單由表單帶入、API 不自動加：設計師存檔前看得到，也不會讓既有案件突然多出要求。
+- 選「仍要通知」不會取消下一組的提醒：設計師知道缺照片，貼磚的人也要知道先別蓋。
+- 所有會蓋住的未完工工種都看得到提醒，不只排最前面的一組：木作與泥作常同時蓋住不同面的管線。
 - 刪除排程保留照片：這些照片是證據，不跟著排程消失。
 
 ## 技術設計
 - 資料表：`crew_photo_items`、`studio_photo_lists`；欄位 `photos.crew_photo_item_id`、`crew_assignments.photo_missing_reason`。
 - API（設計師）：`GET/PUT/DELETE /api/photo-lists`、`GET /api/cases/{id}/concealed-photos`、`POST /api/photo-items/{id}/photos`、`DELETE /api/photo-items/{id}/photos/{photoId}`、`PUT /api/photo-items/{id}/waived`；排程新增與更新多 `photoList`（省略代表不變，`[]` 代表清空）。
 - API（師傅連結）：`POST /api/share/{token}/photo-items/{id}/photos`、`POST …/photos/{photoId}/remove`；`/done` 多 `photosMissingReason`。
-- 前端：`lib/photoLists.ts`、`components/case/{PhotoListField,CrewPhotoChecklist,ConcealedPhotos}.tsx`、`components/share/{CrewPhotoList,CrewMissingPhotos}.tsx`、`pages/PhotoListsPage.tsx`。
+- `coverHolds`（工種與項目名稱）在排程、師傅連結、`POST /api/schedule/{id}/link` 與明日提醒；`nextTrade` 多 `photosMissing`。規則在 `store/cover_holds.go`，與進場前檢查共用 `dueBefore`，不增加查詢次數。
+- 前端：`lib/photoLists.ts`、`components/case/{PhotoListField,CrewPhotoChecklist,ConcealedPhotos}.tsx`、`components/share/{CrewPhotoList,CrewMissingPhotos,CoverHoldNotice}.tsx`、`components/MissingPhotosAsk.tsx`、`pages/PhotoListsPage.tsx`。
 
 ## 風險
 - 工種名稱自由填寫，寫成清單沒有的名字（例如「鑽孔」）不會帶入，也不會提醒。

@@ -118,6 +118,52 @@ describe('CrewDoneReview', () => {
     expect(bodyOf(fetchMock, '/api/schedule/4/done-confirmed')).toEqual({ method: 'PUT', body: { confirmed: true } })
   })
 
+  describe('while photos are missing', () => {
+    const photoItems = [
+      { id: 11, name: '給水管走向', waived: false, photoIds: [3] },
+      { id: 12, name: '試壓表', waived: false, photoIds: [] },
+      { id: 13, name: '弱電箱', waived: false, photoIds: [] },
+    ]
+    const unphotographed = { ...assignment, photoItems }
+
+    function askToConfirm(crew: CrewAssignment = unphotographed) {
+      const fetchMock = stubFetch()
+      render(<CrewDoneReview assignment={crew} run={runNow} />)
+      fireEvent.click(screen.getByRole('button', { name: '確認完工' }))
+      return fetchMock
+    }
+
+    it('names them before confirming, and confirms anyway when asked to', async () => {
+      const fetchMock = askToConfirm()
+      const ask = screen.getByRole('alertdialog', { name: '照片還沒拍齊' })
+      expect(ask).toHaveTextContent('水電還有 2 項沒拍照：試壓表、弱電箱')
+      expect(screen.getByRole('link', { name: '我自己補拍' })).toHaveAttribute('href', '/cases/2?tab=schedule#photo-list-4')
+      expect(fetchMock).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '仍要確認完工' }))
+      expect(await screen.findByText('已確認完工，告訴師傅')).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+    })
+
+    it('writes the LINE text that asks the crew for the photos without confirming', async () => {
+      const fetchMock = askToConfirm()
+      fireEvent.click(screen.getByRole('button', { name: '請師傅補拍' }))
+      const line = decodeURIComponent((await screen.findByRole('link', { name: '傳到 LINE' })).getAttribute('href') ?? '')
+      expect(line).toContain('阿明師傅您好，「林宅」水電還有 2 項沒拍照：試壓表、弱電箱。')
+      expect(line).toContain('/s/crewtoken')
+      expect(bodyOf(fetchMock, '/done-confirmed')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '關閉' }))
+      expect(screen.getByRole('button', { name: '確認完工' })).toBeInTheDocument()
+    })
+
+    it('waives only the missing items and goes on to the open punch items', async () => {
+      const fetchMock = askToConfirm({ ...unphotographed, openPunchItems: 1 })
+      fireEvent.click(screen.getByRole('button', { name: '不用拍了' }))
+      expect(await screen.findByRole('alertdialog', { name: '還有缺失未改善' })).toBeInTheDocument()
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/photo-items/12/waived', '/api/photo-items/13/waived'])
+      expect(bodyOf(fetchMock, '/12/waived')).toEqual({ method: 'PUT', body: { waived: true } })
+    })
+  })
+
   it('undoes a confirmation', async () => {
     const fetchMock = stubFetch()
     render(<CrewDoneReview assignment={{ ...assignment, doneConfirmedAt: '2026-12-21T03:00:00Z' }} run={runNow} />)

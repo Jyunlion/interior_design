@@ -109,7 +109,7 @@ var commonDeniedKeys = []string{
 	"notes", "clientPhone", "crewPhone",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
 	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "designStepsDue", "unseenDrawings", "revisionTrades", "needsCrewCheck",
-	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied",
+	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied", "coverHolds",
 }
 
 var clientLinkKinds = []store.ShareKind{
@@ -158,7 +158,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryCrewAPhotos, canaryCrewBPhotos, canaryPhotosReason,
 			canaryDrawingMemo, canaryRevisionA, canaryRevisionB, canaryRevisionQuiet, canaryDrawingSeenA, canaryDrawingSeenB,
 		},
-		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays", "unseenDrawings", "revisionTrades", "needsCrewCheck"},
+		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays", "unseenDrawings", "revisionTrades", "needsCrewCheck", "coverHolds"},
 		noTokenKeys: true,
 	},
 }

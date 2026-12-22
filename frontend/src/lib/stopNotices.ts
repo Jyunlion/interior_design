@@ -1,5 +1,6 @@
-import type { Case, ShareStopNotice, StopNotice, StopNoticeBilling, StopNoticeCrew, StopNoticeInput, StopNoticeResumeCase, StopNoticeResumeCrew } from '../api/types.ts'
+import type { Case, CoverHold, ShareStopNotice, StopNotice, StopNoticeBilling, StopNoticeCrew, StopNoticeInput, StopNoticeResumeCase, StopNoticeResumeCrew } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
+import { coverHoldLine } from './coverHolds.ts'
 import { formatMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { formatDay, formatDayRange, workCalendarLines } from './schedule.ts'
@@ -131,12 +132,16 @@ export function resumeBannerText(notice: Pick<StopNotice, 'title'>, resumesOn: s
   return `${resumeWord(notice)}：${resumeDay(resumesOn)}起進場`
 }
 
-export function resumeCrewMessage(notice: Pick<StopNotice, 'title'>, entry: Pick<StopNoticeResumeCase, 'name' | 'address' | 'workHours'>, crew: Pick<StopNoticeResumeCrew, 'crewName' | 'entersOn'>): string {
+export function resumeCrewMessage(notice: Pick<StopNotice, 'title'>, entry: Pick<StopNoticeResumeCase, 'name' | 'address' | 'workHours'>, crew: Pick<StopNoticeResumeCrew, 'crewName' | 'entersOn'>, holds: CoverHold[] = []): string {
   const lines = [`${crewGreeting(crew.crewName, '師傅您好')}，「${entry.name}」${resumeWord(notice)}：${resumeDay(crew.entersOn)}起進場。`]
   if (entry.address) {
     lines.push(`地址：${entry.address}`)
   }
   lines.push(...workCalendarLines({ workHours: entry.workHours, offDays: [] }, ''))
+  const holdLine = coverHoldLine(holds)
+  if (holdLine) {
+    lines.push(holdLine)
+  }
   lines.push('請按連結確認進場：')
   return lines.join('\n')
 }
