@@ -40,7 +40,7 @@ backend/
   internal/store    資料存取與用例：每個功能一個檔案，schema.sql 內嵌
   internal/httpapi  路由、輸入解析、權限、分享頁組裝、快取與限流
   internal/linechat LINE 匯出檔解析與每日整理（Gemini／Claude／純文字）
-  internal/drawingreview AI 檢查圖面：提示詞、輸出格式與 Claude 呼叫；testdata 是準確度測試的範例圖
+  internal/drawingreview AI 檢查圖面：提示詞、輸出格式與 Claude 呼叫
   internal/blob     照片儲存介面（本機目錄、GCS、加前綴）
   internal/ical     行事曆 .ics 輸出（日期事件可跳過不施工日，拆成連續可施工日事件）
   internal/quotexlsx 報價單／變更單 Excel（.xlsx）版面輸出（excelize）
@@ -107,7 +107,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - Go 單元測試放在同套件 `_test.go`；資料庫測試用真的 PostgreSQL（`TEST_DATABASE_URL`，`storetest`），沒設就略過。`storetest` 每個測試建立獨立 schema，所以 `internal/httpapi` 的頂層測試一律 `t.Parallel()`（`paralleltest` lint 強制）；只有改動行程全域狀態（如 `slog.SetDefault` 的 `captureLogs`）的測試保持循序，並以 `//nolint:paralleltest` 註明原因。
 - 前端 Vitest 測試與元件、`lib` 放在一起；端對端測試在 `frontend/e2e/`。
-- 真的 AI 呼叫不進一般測試；`drawing-eval.yml` 在 `develop` 上 `drawingreview` 有改時用範例圖跑 `TestLiveSampleDrawings`（要金鑰、會花 API 額度）。
+- 測試不呼叫真的 AI，一律用假伺服器；圖面檢查只在 2026-12-22 實測過一次，之後不再跑。
 - 新的分享種類要加進分享頁資料外洩掃描測試。
 
 ## 本專案的架構規則

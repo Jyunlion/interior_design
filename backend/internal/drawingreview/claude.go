@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -84,6 +85,7 @@ func (c *ClaudeReviewer) send(ctx context.Context, params anthropic.MessageNewPa
 	if err != nil {
 		return Review{}, classify(err)
 	}
+	slog.Info("claude usage", "feature", "drawing review", "model", response.Model, "input_tokens", response.Usage.InputTokens, "output_tokens", response.Usage.OutputTokens)
 	switch response.StopReason {
 	case anthropic.StopReasonRefusal:
 		return Review{}, fmt.Errorf("%w: refused", ErrRejected)
