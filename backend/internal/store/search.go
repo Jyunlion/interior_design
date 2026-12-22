@@ -32,6 +32,8 @@ const (
 	SearchAppointment   SearchKind = "appointment"
 	SearchMeasurement   SearchKind = "measurement"
 	SearchMaterial      SearchKind = "material"
+
+	SearchDesignAgreement SearchKind = "design_agreement"
 )
 
 const (
@@ -140,6 +142,16 @@ var searchSources = []searchSource{
 	{
 		kind: SearchMeeting, from: `meeting_notes m JOIN cases c ON c.id = m.case_id`, id: `m.id`, title: `m.title`, cased: true,
 		body: `concat_ws(E'\n', m.body, m.attendees)`, sortAt: `m.held_on || m.created_at`,
+	},
+	{
+		kind: SearchDesignAgreement, id: `a.id`, title: `'設計委託單 第 ' || a.version || ' 版'`, cased: true,
+		from: `design_agreements a
+		       JOIN (SELECT v.case_id, MAX(v.version) AS latest, MAX(v.version) FILTER (WHERE v.confirmed_at IS NOT NULL) AS confirmed
+		             FROM design_agreements v GROUP BY v.case_id) av ON av.case_id = a.case_id AND a.version IN (av.latest, av.confirmed)
+		       JOIN cases c ON c.id = a.case_id`,
+		body: `concat_ws(E'\n', (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.deliverables::jsonb) line),
+		         (SELECT string_agg(line->>'name', E'\n') FROM jsonb_array_elements(a.installments::jsonb) line), NULLIF(a.confirmed_by, ''))`,
+		sortAt: `a.updated_at`, version: `a.version`, status: `a.status`, amount: `a.total`,
 	},
 	{
 		kind: SearchProposal, id: `p.id`, title: `p.title`, cased: true,

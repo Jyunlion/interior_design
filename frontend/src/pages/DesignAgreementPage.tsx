@@ -5,6 +5,7 @@ import type { Case, DesignAgreement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import DesignAgreementEditor from '../components/DesignAgreementEditor.tsx'
 import DesignAgreementSheet from '../components/DesignAgreementSheet.tsx'
+import DocumentValidity from '../components/DocumentValidity.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
@@ -14,7 +15,8 @@ import StatusBadge from '../components/StatusBadge.tsx'
 import { agreementMessage } from '../lib/designAgreements.ts'
 import { formatDateTime, formatMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
-import { lineShareUrl, messageWithLink } from '../lib/share.ts'
+import { designAgreementReminderMessage } from '../lib/clientReminders.ts'
+import { lineShareUrl, messageWithLink, shareUrl } from '../lib/share.ts'
 
 function DesignAgreementPage() {
   const agreementId = Number(useParams().agreementId)
@@ -81,7 +83,8 @@ function DesignAgreementPage() {
 
   const newerId = agreement.latestId && agreement.latestId !== agreement.id ? agreement.latestId : 0
   const awaiting = status === 'sent' && !agreement.superseded && Boolean(agreement.shareToken)
-  const message = agreementMessage(caseData ?? { name: '', clientName: '' }, agreement)
+  const messageCase = caseData ?? { name: '', clientName: '' }
+  const message = agreementMessage(messageCase, agreement)
   const overBilled = agreement.billedBefore - agreement.total
 
   async function revise() {
@@ -94,6 +97,11 @@ function DesignAgreementPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  function show(updated: DesignAgreement) {
+    setLoaded(updated)
+    setError('')
   }
 
   async function remove() {
@@ -111,6 +119,17 @@ function DesignAgreementPage() {
           <StatusBadge status={status} label={status === 'sent' ? '已換新版' : '業主已簽名'} />
           <span className="muted">{agreement.confirmedAt ? `${agreement.confirmedBy} 於 ${formatDateTime(agreement.confirmedAt)} 簽名` : '業主沒有簽這一版'}</span>
         </p>
+      )}
+      {awaiting && (
+        <DocumentValidity
+          name="委託單"
+          document={agreement}
+          expiredHint="業主現在不能簽這份委託單。內容沒變就延長期限，原本的連結就能再簽。"
+          reminderMessage={designAgreementReminderMessage(messageCase, agreement, shareUrl(agreement.shareToken ?? ''))}
+          onSave={async (validUntil) => show(await api.setDesignAgreementValidUntil(agreementId, validUntil))}
+          onRemind={async () => show(await api.recordDesignAgreementReminder(agreementId))}
+          onError={setError}
+        />
       )}
       <ErrorText message={error} />
       {newerId > 0 && (

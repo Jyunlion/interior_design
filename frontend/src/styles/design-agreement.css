@@ -56,3 +56,10 @@
   grid-column: 1 / -1;
   margin: 0;
 }
+
+.agreement-deadline {
+  display: grid;
+  align-items: end;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}

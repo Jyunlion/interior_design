@@ -367,6 +367,7 @@ export type PaymentMilestone = {
   retentionDueOn?: string
   retentionDue?: boolean
   kind?: MilestoneKind
+  designAgreementId?: number
   advanceItems?: AdvanceItem[]
   trigger?: MilestoneTrigger
   transferReports?: TransferReport[]
@@ -419,7 +420,10 @@ export type Payments = {
   unbilledAdvances: Expense[]
   triggerTrades?: string[]
   splitBase?: MilestoneSplitBase
+  extraRevision?: ExtraRevision
 }
+
+export type ExtraRevision = { number: number; name: string; amount: number; tax: number; includedRevisions: number }
 
 export type SiteLog = {
   id: number
@@ -1492,7 +1496,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'appointment' | 'measurement' | 'proposal' | 'material'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement'
 
 export type SearchHit = {
   id: number
@@ -2004,7 +2008,11 @@ export type ClientIntakeShare = {
   intake: ClientIntakeForm
 }
 
-export type QuoteValidUntilInput = {
+export type ExtraRevisionInput = {
+  number: number
+}
+
+export type ValidUntilInput = {
   validUntil: string
 }
 
@@ -2498,6 +2506,7 @@ export type ExpenseMatchCandidate = {
   paidOn: string
   expectedPayOn: string
   dayGap: number
+  crewName?: string
 }
 
 export type ExpenseMatchLine = {
@@ -2509,6 +2518,7 @@ export type ExpenseMatchLine = {
   status: ExpenseMatchStatus
   recorded: ExpenseMatchCandidate | null
   possible: ExpenseMatchCandidate[]
+  contested?: boolean
 }
 
 export type ExpenseStatementMatch = { lines: ExpenseMatchLine[]; ignoredLines: number }
@@ -2648,6 +2658,7 @@ export type DesignAgreementInput = {
   extraRevisionFee: number
   expectedDays: number
   terms: string
+  validUntil: string
   installments: DesignInstallmentInput[]
 }
 
@@ -2667,6 +2678,7 @@ export type DesignAgreement = Omit<DesignAgreementInput, 'installments'> & {
   confirmedAt: string | null
   confirmedBy: string
   superseded: boolean
+  expired: boolean
   shareToken?: string
   latestId?: number
   manualFees?: { name: string; amount: number }[]

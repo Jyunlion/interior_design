@@ -28,7 +28,7 @@ function hitMeta(group: SearchGroup, hit: SearchHit): string {
   if (group.kind === 'expense') {
     return [hit.caseName, hit.date, formatMoney(hit.amount)].filter(Boolean).join('・')
   }
-  if (group.kind === 'deposit') {
+  if (group.kind === 'deposit' || group.kind === 'design_agreement') {
     return [hit.caseName, hit.date, formatMoney(hit.amount), searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
   if (group.kind === 'crew_request' || group.kind === 'appointment') {

@@ -20,17 +20,15 @@ func (s *Store) AddDesignFee(ctx context.Context, caseID int64, input MilestoneI
 		}
 		var count int
 		if err := tx.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM payment_milestones WHERE case_id = ? AND kind = ?`, caseID, MilestoneDesign).Scan(&count); err != nil {
+			`SELECT COUNT(*) FROM payment_milestones WHERE case_id = ? AND kind = ? AND design_agreement_id IS NULL AND extra_revision_no = 0`, caseID, MilestoneDesign).Scan(&count); err != nil {
 			return fmt.Errorf("count design fees: %w", err)
 		}
 		if count >= maxDesignFees {
 			return fmt.Errorf("%w: too many design fees", ErrInvalid)
 		}
-		err := tx.QueryRowContext(ctx,
-			`INSERT INTO payment_milestones (case_id, position, name, amount, kind) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-			caseID, count, input.Name, input.Amount, MilestoneDesign).Scan(&id)
-		if err != nil {
-			return fmt.Errorf("insert design fee: %w", err)
+		var err error
+		if id, err = insertDesignFee(ctx, tx, caseID, input, 0); err != nil {
+			return err
 		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
@@ -38,4 +36,16 @@ func (s *Store) AddDesignFee(ctx context.Context, caseID int64, input MilestoneI
 		return PaymentMilestone{}, err
 	}
 	return s.GetPayment(ctx, id)
+}
+
+func insertDesignFee(ctx context.Context, tx *Tx, caseID int64, input MilestoneInput, extraRevisionNo int64) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx,
+		`INSERT INTO payment_milestones (case_id, position, name, amount, kind, extra_revision_no)
+		 VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM payment_milestones WHERE case_id = ? AND kind = ?), ?, ?, ?, ?) RETURNING id`,
+		caseID, caseID, MilestoneDesign, input.Name, input.Amount, MilestoneDesign, extraRevisionNo).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert design fee: %w", err)
+	}
+	return id, nil
 }

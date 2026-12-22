@@ -18,7 +18,9 @@ import {
   type DraftDeliverable,
   type DraftInstallment,
 } from '../lib/designAgreements.ts'
-import { formatMoney } from '../lib/format.ts'
+import { formatMoney, todayInTaipei } from '../lib/format.ts'
+import { extendedValidUntil, maxQuoteValidDaysAway } from '../lib/quoteValidity.ts'
+import { addDays } from '../lib/schedule.ts'
 import { BUSINESS_TAX_PERCENT } from '../lib/tax.ts'
 import { useAutosave } from '../lib/useAutosave.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
@@ -36,7 +38,7 @@ const feeModes: { key: DesignFeeMode; label: string }[] = [
   { key: 'lump', label: '總價' },
 ]
 
-type TextField = Exclude<AgreementField, 'deliverables' | 'installments'>
+type TextField = Exclude<AgreementField, 'deliverables' | 'installments' | 'validUntil'>
 
 type Props = {
   agreement: DesignAgreement
@@ -56,6 +58,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
   const save = useCallback((value: DesignAgreementDraft) => api.updateDesignAgreement(agreement.id, toAgreementInput(value)), [agreement.id])
   const { flush, stop, saveState, saveError } = useAutosave(save, draft, edits)
 
+  const today = todayInTaipei()
   const shown = previewAgreement(agreement, draft)
   const left = percentLeft(draft.installments)
   const deliverableChips = draft.deliverables.length < maxDeliverables ? unusedDeliverables(draft.deliverables) : []
@@ -109,7 +112,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
   }
 
   function requestSend() {
-    const problem = agreementProblem(draft)
+    const problem = agreementProblem(draft, today)
     if (problem) {
       setPreview(false)
       field.fail(problem.field, problem.message)
@@ -274,6 +277,26 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
             帳務已有手動加的：{agreement.manualFees?.map((fee) => `${fee.name} ${formatMoney(fee.amount)}`).join('、')}。名稱和金額都跟某一期相同的會當成那一期，其他的照舊另外收。
           </p>
         )}
+
+        <div className="agreement-deadline">
+          <label className="field">
+            <span>有效至（可不填）</span>
+            <input
+              className="input"
+              type="date"
+              min={today}
+              max={addDays(today, maxQuoteValidDaysAway)}
+              value={draft.validUntil}
+              onChange={(event) => change({ validUntil: event.target.value }, 'validUntil')}
+              {...field.control('validUntil')}
+            />
+          </label>
+          <button type="button" className="button button--secondary" onClick={() => change({ validUntil: draft.validUntil ? '' : extendedValidUntil('', today) }, 'validUntil')}>
+            {draft.validUntil ? '清除' : '設為 30 天'}
+          </button>
+        </div>
+        <ErrorText message={field.message('validUntil')} id={field.errorId('validUntil')} />
+        <p className="hint">過了這天業主就不能簽，延長後原本的連結可以再簽。</p>
 
         <label className="field">
           <span>備註與條款（業主會看到）</span>
