@@ -145,7 +145,7 @@ func transferReporter(clientName string) string {
 	if reporter == "" {
 		reporter = defaultTransferReporter
 	}
-	return truncateRunes(reporter, 40)
+	return truncateRunes(reporter, maxSignerNameRunes)
 }
 
 func pendingTransferLoad(ctx context.Context, tx *Tx, milestoneID int64) (int, int64, error) {

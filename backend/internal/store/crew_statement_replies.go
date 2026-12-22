@@ -18,9 +18,8 @@ const (
 )
 
 const (
-	maxCrewStatementNoteRunes   = 300
-	maxCrewStatementReplierRune = 40
-	keptCrewStatementReplies    = 50
+	maxCrewStatementNoteRunes = 300
+	keptCrewStatementReplies  = 50
 )
 
 type CrewStatementReplyInput struct {
@@ -45,13 +44,14 @@ type CrewStatementOpens struct {
 }
 
 func (input CrewStatementReplyInput) normalized() (CrewStatementReplyInput, error) {
-	input.Name = truncateRunes(strings.Join(strings.Fields(input.Name), " "), maxCrewStatementReplierRune)
+	input.Name = strings.Join(strings.Fields(input.Name), " ")
 	input.Note = strings.TrimSpace(input.Note)
 	if input.Status != CrewStatementOK && input.Status != CrewStatementQuestion {
 		return input, fmt.Errorf("%w: statement reply must be ok or question", ErrInvalid)
 	}
-	if input.Name == "" {
-		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	var err error
+	if input.Name, err = signerName(input.Name); err != nil {
+		return input, err
 	}
 	if input.Status == CrewStatementQuestion && input.Note == "" {
 		return input, fmt.Errorf("%w: statement question needs a note", ErrInvalid)

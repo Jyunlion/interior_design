@@ -2,7 +2,7 @@ import { useContext, useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { SharePunchItem, ShareView } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
-import { missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
+import { maxSignerNameLength, missingNameError, SharedSignerFieldContext } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 
@@ -146,7 +146,7 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
       {!shared && (
         <label className="field">
           <span>回報人姓名</span>
-          <input className="input" value={ownName} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          <input className="input" value={ownName} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
         </label>
       )}
       <ErrorText message={error} />

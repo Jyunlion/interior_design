@@ -270,9 +270,9 @@ func (s *Store) SetHandoverItemReceived(ctx context.Context, caseID, id int64, r
 }
 
 func (s *Store) SignHandover(ctx context.Context, caseID int64, by Requester) error {
-	name := strings.TrimSpace(by.Name)
-	if name == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalid)
+	name, err := signerName(by.Name)
+	if err != nil {
+		return err
 	}
 	if by.Signature == "" {
 		return fmt.Errorf("%w: signature is required", ErrInvalid)

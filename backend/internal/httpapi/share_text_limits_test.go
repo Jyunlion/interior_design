@@ -1,0 +1,345 @@
+package httpapi
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"maps"
+	"net/http"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Jyunlion/interior_design/backend/internal/store"
+)
+
+type shareWriteRoute struct{ method, path string }
+
+var shareWriteRoutePattern = regexp.MustCompile(`"(POST|PUT|PATCH|DELETE) (/api/share/\{token\}[^"]*)"`)
+
+func productionSources(t *testing.T) string {
+	t.Helper()
+	sources := os.DirFS(".")
+	files, err := fs.Glob(sources, "*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all strings.Builder
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		source, err := fs.ReadFile(sources, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all.Write(source)
+	}
+	return all.String()
+}
+
+func shareWriteRoutes(t *testing.T) []shareWriteRoute {
+	t.Helper()
+	routes := []shareWriteRoute{}
+	for _, match := range shareWriteRoutePattern.FindAllStringSubmatch(productionSources(t), -1) {
+		routes = append(routes, shareWriteRoute{method: match[1], path: match[2]})
+	}
+	if len(routes) < 10 {
+		t.Fatalf("found only %d share write routes", len(routes))
+	}
+	return routes
+}
+
+func confirmableKindCount(t *testing.T) int {
+	t.Helper()
+	_, body, found := strings.Cut(productionSources(t), "func (a *api) confirmShare(")
+	if !found {
+		t.Fatal("confirmShare is gone; update this test")
+	}
+	body, _, _ = strings.Cut(body, "\n}\n")
+	return strings.Count(body, "case store.Share")
+}
+
+type shareTextForm struct {
+	route   string
+	confirm store.ShareKind
+	token   string
+	id      int64
+	input   any
+	ignored []string
+}
+
+var shareWritesWithoutText = []string{
+	"POST /api/share/{token}/intake-photos",
+	"POST /api/share/{token}/crew-claim-photos",
+	"POST /api/share/{token}/crew-issue-photos",
+	"POST /api/share/{token}/crew-issues/{id}/withdraw",
+	"POST /api/share/{token}/crew-request-photos",
+	"POST /api/share/{token}/crew-photos",
+	"POST /api/share/{token}/punch-items/{id}/photos",
+	"POST /api/share/{token}/handover-items/{id}/received",
+	"POST /api/share/{token}/photos",
+	"POST /api/share/{token}/transfer-photos",
+}
+
+func (tc *testClient) confirmForms() []shareTextForm {
+	tc.t.Helper()
+	signature, _ := signaturePNG(tc.t)
+	form := func(kind store.ShareKind, token string, choices ...int64) shareTextForm {
+		return shareTextForm{route: "POST /api/share/{token}/confirm", confirm: kind, token: token, input: confirmRequest{Name: "王小明", Signature: signature, Choices: choices}}
+	}
+	link := func(path string) string {
+		var response shareLinkResponse
+		tc.do(http.MethodPost, path, nil, http.StatusOK, &response)
+		return response.Token
+	}
+	_, quote := tc.sentQuote("報價宅")
+	order := tc.draftChangeOrder(tc.caseWithConfirmedQuote(100000), "追加層板", 1000, 5000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	handoverCase := tc.newCase("點交宅")
+	tc.handoverItem(handoverCase, store.HandoverItemInput{Name: "大門鑰匙", Quantity: 1})
+	handover := form(store.ShareHandover, tc.handoverLink(handoverCase))
+	var received shareView
+	tc.do(http.MethodGet, "/api/share/"+handover.token, nil, http.StatusOK, &received)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/share/%s/handover-items/%d/received", handover.token, received.Handover.Items[0].ID), map[string]bool{"received": true}, http.StatusOK, nil)
+	caseID := tc.newCase("簽名宅")
+	selection := tc.addSelection(caseID, store.SelectionInput{Item: "地磚", Spec: "霧面灰"})
+	selections := form(store.ShareSelections, link(fmt.Sprintf("/api/cases/%d/selections-link", caseID)), selection.ID)
+	selections.ignored = []string{"signature"}
+	var meeting store.MeetingNote
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", caseID), store.MeetingInput{HeldOn: "2026-11-25", Title: "第一次會議", Body: "確認動線"}, http.StatusCreated, &meeting)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/meetings/%d/send", meeting.ID), nil, http.StatusOK, &meeting)
+	meetingForm := form(store.ShareMeeting, meeting.ShareToken)
+	meetingForm.ignored = []string{"signature"}
+	crew := form(store.ShareCrew, tc.crewLink(caseID, "水電"))
+	crew.ignored = []string{"signature"}
+	_, settlement := tc.pendingSettlementCase()
+	drawing := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
+	return []shareTextForm{
+		form(store.ShareQuote, quote.ShareToken),
+		form(store.ShareChangeOrder, order.ShareToken),
+		form(store.ShareAcceptance, link(fmt.Sprintf("/api/cases/%d/acceptance-link", tc.newCase("驗收宅")))),
+		handover, selections, meetingForm, crew,
+		form(store.ShareSettlement, settlement.ShareToken),
+		form(store.ShareDrawingApproval, tc.requestDrawingApproval(drawing.ID, http.StatusOK)),
+		form(store.ShareDesignAgreement, tc.sentAgreement(caseID, agreementInput()).ShareToken),
+	}
+}
+
+func (tc *testClient) clientForms() []shareTextForm {
+	tc.t.Helper()
+	order := tc.draftChangeOrder(tc.caseWithConfirmedQuote(100000), "追加層板", 1000, 5000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	caseID := tc.newCase("業主宅")
+	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
+	progress := tc.progressToken(caseID)
+	var appointment store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "10:00", Title: "丈量"}, http.StatusCreated, &appointment)
+	var todo store.Todo
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "挑磁磚", ForClient: true}, http.StatusCreated, &todo)
+	var clientItem store.ClientItem
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), store.ClientItemInput{Name: "嵌燈", Quantity: 2}, http.StatusCreated, &clientItem)
+	acceptedCase := tc.newCase("已驗收宅")
+	tc.acceptCase(acceptedCase)
+	accepted := tc.progressToken(acceptedCase)
+	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "林設計", "issuesInvoices": true}, http.StatusOK, nil)
+	_, milestones := tc.requestedMilestoneFor("王先生", 60000)
+	payment := milestones[0].ShareToken
+	return []shareTextForm{
+		{route: "POST /api/share/{token}/reject", token: order.ShareToken, input: rejectRequest{Name: "王小明", Reason: "太貴"}},
+		{route: "POST /api/share/{token}/proposal-reply", token: proposal.ShareToken, input: store.ProposalReplyInput{Name: "王小明", OptionID: proposal.Options[0].ID, Comment: "喜歡"}},
+		{route: "POST /api/share/{token}/appointments/{id}/reply", token: progress, id: appointment.ID,
+			input: store.AppointmentReplyInput{Name: "王小明", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-22", StartsAt: "14:00", Message: "下午比較方便"}},
+		{route: "POST /api/share/{token}/requests", token: progress, input: store.ClientRequestInput{Name: "王小明", Location: "主臥", Description: "想加插座"}},
+		{route: "POST /api/share/{token}/todos/{id}/done", token: progress, id: todo.ID, input: store.ClientTodoDoneInput{Name: "王小明", Reply: "選好了"}},
+		{route: "POST /api/share/{token}/client-items/{id}/status", token: progress, id: clientItem.ID, input: store.ClientItemStatusInput{Status: store.ClientItemBought}},
+		{route: "POST /api/share/{token}/repairs", token: accepted, input: store.RepairInput{Name: "王小明", Location: "客浴", Description: "漏水"}},
+		{route: "POST /api/share/{token}/feedback", token: accepted, input: store.ClientFeedbackInput{Rating: 5, Comment: "很好", DisplayName: "王小姐"}},
+		{route: "POST /api/share/{token}/transfer", token: payment, input: store.TransferReportInput{Amount: 60000, TransferredOn: "2026-12-01", AccountLast5: "12345", Note: "用太太的帳戶匯"}},
+		{route: "PUT /api/share/{token}/invoice-info", token: payment, ignored: []string{"carrier"},
+			input: store.InvoiceInfoInput{BuyerType: store.InvoiceBuyerCompany, BuyerName: "木與光股份有限公司", TaxID: "22099131"}},
+		{route: "PUT /api/share/{token}/intake", token: tc.newIntake("", "").Token, input: intakeAnswers()},
+	}
+}
+
+func (tc *testClient) crewForms() []shareTextForm {
+	tc.t.Helper()
+	caseID := tc.newCase("師傅宅")
+	client := tc.anonymous()
+	crew := func(trade string) string {
+		return tc.assignmentLink(tc.assign(caseID, store.CrewAssignmentInput{Trade: trade, CrewName: "阿明", StartsOn: "2026-11-30", EndsOn: "2026-12-06", AgreedPay: agreedPay(30000)}))
+	}
+	daily := func(trade string) int64 {
+		return tc.assign(caseID, store.CrewAssignmentInput{Trade: trade, CrewName: "阿明", StartsOn: "2026-11-30", EndsOn: "2026-12-06", DayRate: agreedPay(2500)})
+	}
+	contact := tc.newContact(store.CrewContactInput{Name: "阿明"})
+	schedule := tc.scheduleLinkFor(contact.ID)
+	visit := daily("泥作")
+	tc.assignmentLink(visit)
+	var statement shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-contacts/%d/statement-link", contact.ID), nil, http.StatusOK, &statement)
+
+	tc.confirmedQuoteVersion(caseID, item("燈具", "嵌燈", "盞", 1000, 500), item("燈具", "吊燈", "盞", 1000, 900))
+	leftover := crew("燈具")
+	unfinished := client.shareView(leftover).Crew.Work.Items[0].Key
+	client.do(http.MethodPost, "/api/share/"+leftover+"/done", store.CrewDoneInput{Name: "阿明", UnfinishedItemKeys: []string{unfinished}}, http.StatusOK, nil)
+	remaining := client.shareView(leftover).Crew.Unfinished[0].Key
+
+	rework := tc.assign(caseID, store.CrewAssignmentInput{Trade: "油漆", CrewName: "阿明", StartsOn: "2026-11-30", EndsOn: "2026-12-01"})
+	reworkToken := tc.assignmentLink(rework)
+	client.do(http.MethodPost, "/api/share/"+reworkToken+"/done", store.CrewDoneInput{Name: "阿明"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/rework", rework), store.CrewReworkInput{Note: "補漆"}, http.StatusOK, nil)
+	punch := tc.punchItem(caseID, store.PunchItemInput{Description: "牆面刮傷", Trade: "批土"})
+	return []shareTextForm{
+		{route: "POST /api/share/{token}/crew-claims", token: crew("拆除"), input: store.CrewClaimInput{Name: "阿明", Amount: 3000, Description: "追加清運"}},
+		{route: "POST /api/share/{token}/crew-issues", token: crew("水電"), input: store.CrewIssueInput{Name: "阿明", Description: "管線漏水"}},
+		{route: "POST /api/share/{token}/crew-requests", token: crew("木作"), input: store.CrewRequestInput{Name: "阿明", Item: "角料", Quantity: "20 支", NeededOn: "2026-12-05"}},
+		{route: "POST /api/share/{token}/done", token: crew("冷氣"), input: store.CrewDoneInput{Name: "阿明", Note: "已試機", HandoffNote: "排水在左側"}},
+		{route: "POST /api/share/{token}/reschedule", token: crew("鐵件"), input: store.CrewRescheduleInput{Name: "阿明", StartsOn: "2026-12-10", EndsOn: "2026-12-12", Reason: "料還沒到"}},
+		{route: "POST /api/share/{token}/leftover-done", token: leftover, input: store.CrewLeftoverInput{Name: "阿明", Note: "已補裝", ItemKeys: []string{remaining}}},
+		{route: "POST /api/share/{token}/rework-done", token: reworkToken, input: store.CrewReworkDoneInput{Name: "阿明", Note: "已補漆"}},
+		{route: "POST /api/share/{token}/pay-ack", token: crew("玻璃"), input: store.CrewPayAckInput{Name: "阿明", Amount: 30000}},
+		{route: "POST /api/share/{token}/labor-days", token: tc.assignmentLink(daily("粗清")), input: store.CrewLaborReportInput{Name: "阿明", WorkOn: "2026-12-01", Workers: 1, Note: "半天"}},
+		{route: "POST /api/share/{token}/punch-items/{id}/fix", token: tc.dispatchPunch(caseID, "批土").Token, id: punch.ID, input: store.PunchFixInput{Name: "阿明", Note: "已補土"}},
+		{route: "POST /api/share/{token}/insurance", token: schedule, input: store.CrewInsuranceInput{ExpiresOn: "2027-05-01", Note: "富邦產險"}},
+		{route: "POST /api/share/{token}/visits/{id}/confirm", token: schedule, id: visit, input: confirmRequest{Name: "阿明"}, ignored: []string{"signature"}},
+		{route: "POST /api/share/{token}/visits/{id}/labor", token: schedule, id: visit, input: store.CrewScheduleLaborInput{Name: "阿明", Workers: 1}},
+		{route: "POST /api/share/{token}/statement-reply", token: statement.Token, input: statementReply(store.CrewStatementQuestion, "少一筆", "阿明")},
+	}
+}
+
+func stringFields(prefix string, value map[string]any) []string {
+	fields := []string{}
+	for key, child := range value {
+		switch typed := child.(type) {
+		case string:
+			fields = append(fields, prefix+key)
+		case map[string]any:
+			fields = append(fields, stringFields(prefix+key+".", typed)...)
+		}
+	}
+	slices.Sort(fields)
+	return fields
+}
+
+func withField(value map[string]any, field, text string) map[string]any {
+	changed := maps.Clone(value)
+	head, rest, nested := strings.Cut(field, ".")
+	if nested {
+		child, _ := value[head].(map[string]any)
+		changed[head] = withField(child, rest, text)
+		return changed
+	}
+	changed[head] = text
+	return changed
+}
+
+func (form shareTextForm) body(t *testing.T) map[string]any {
+	t.Helper()
+	encoded, err := json.Marshal(form.input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	body := map[string]any{}
+	if err := decoder.Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+type shareTextSender struct {
+	client *testClient
+	sent   int
+}
+
+func (s *shareTextSender) send(t *testing.T, form shareTextForm, body map[string]any) (int, string) {
+	t.Helper()
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	method, path, _ := strings.Cut(form.route, " ")
+	path = strings.NewReplacer("{token}", form.token, "{id}", fmt.Sprint(form.id)).Replace(path)
+	request, err := http.NewRequest(method, s.client.server.URL+path, bytes.NewReader(encoded))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.sent++
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Forwarded-For", fmt.Sprintf("203.0.113.%d", s.sent%250+1))
+	response, err := s.client.client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	var refusal errorResponse
+	if err := json.NewDecoder(response.Body).Decode(&refusal); err != nil {
+		t.Fatal(err)
+	}
+	return response.StatusCode, refusal.Message
+}
+
+func (s *shareTextSender) checkForm(t *testing.T, form shareTextForm) {
+	t.Helper()
+	const beyondEveryLimit, longestName = 2001, 40
+	valid := form.body(t)
+	for _, field := range stringFields("", valid) {
+		if slices.Contains(form.ignored, field) {
+			continue
+		}
+		status, message := s.send(t, form, withField(valid, field, strings.Repeat("長", beyondEveryLimit)))
+		if status != http.StatusBadRequest || message == "" || message == "資料格式錯誤" {
+			t.Errorf("%s %d characters: status %d, message %q; want 400 with its own message", field, beyondEveryLimit, status, message)
+		}
+	}
+	for _, field := range []string{"name", "contactName"} {
+		if _, named := valid[field]; !named {
+			continue
+		}
+		status, message := s.send(t, form, withField(valid, field, strings.Repeat("名", longestName+1)))
+		if status != http.StatusBadRequest || !strings.Contains(message, "40 字") {
+			t.Errorf("%s of %d characters: status %d, message %q", field, longestName+1, status, message)
+		}
+		valid = withField(valid, field, strings.Repeat("名", longestName))
+	}
+	if status, message := s.send(t, form, valid); status != http.StatusOK && status != http.StatusCreated {
+		t.Errorf("the same form within the limits: status %d, message %q", status, message)
+	}
+}
+
+func TestEveryShareWriteLimitsNamesAndFreeText(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	forms := slices.Concat(tc.confirmForms(), tc.clientForms(), tc.crewForms())
+	covered := map[string]bool{}
+	confirms := map[store.ShareKind]bool{}
+	for _, form := range forms {
+		covered[form.route] = true
+		if form.confirm != "" {
+			confirms[form.confirm] = true
+		}
+	}
+	for _, route := range shareWriteRoutes(t) {
+		name := route.method + " " + route.path
+		if covered[name] == slices.Contains(shareWritesWithoutText, name) {
+			t.Errorf("%s must be listed exactly once: as a form with its text fields, or in shareWritesWithoutText", name)
+		}
+	}
+	if want := confirmableKindCount(t); len(confirms) != want {
+		t.Errorf("confirm forms cover %d link kinds, confirmShare handles %d", len(confirms), want)
+	}
+	sender := &shareTextSender{client: tc.anonymous()}
+	for _, form := range forms {
+		name := strings.TrimPrefix(form.route, "POST /api/share/{token}/")
+		if form.confirm != "" {
+			name += " " + string(form.confirm)
+		}
+		t.Run(name, func(t *testing.T) { sender.checkForm(t, form) })
+	}
+}

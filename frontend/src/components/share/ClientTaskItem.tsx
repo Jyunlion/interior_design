@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl } from '../../api/client.ts'
 import type { ClientTodo } from '../../api/types.ts'
 import { formatDay } from '../../lib/schedule.ts'
-import { useSignerName } from '../../lib/signerName.ts'
+import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -55,7 +55,7 @@ function ClientTaskItem({ token, todo, onUpdated }: Props) {
         <form className="stack no-print" onSubmit={handleSubmit}>
           <label className="field">
             <span>您的姓名</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
           </label>
           <label className="field">
             <span>想跟設計師說的話（選填）</span>
