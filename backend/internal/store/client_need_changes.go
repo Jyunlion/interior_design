@@ -49,6 +49,9 @@ func insertNeeds(ctx context.Context, tx *Tx, caseID int64, existing []Need, inp
 		if err != nil {
 			return 0, err
 		}
+		if byClient && input.Priority == NeedFact {
+			return 0, fmt.Errorf("%w: unknown need priority", ErrInvalid)
+		}
 		if slices.ContainsFunc(known, func(need Need) bool {
 			return input.sameAs(need.Space, need.Text) || (input.SourceKey != "" && input.SourceKey == need.SourceKey)
 		}) {
@@ -76,8 +79,9 @@ func (s *Store) UpdateNeed(ctx context.Context, id int64, input NeedInput) (Need
 		if slices.ContainsFunc(before.items, func(need Need) bool { return need.ID != id && input.sameAs(need.Space, need.Text) }) {
 			return fmt.Errorf("%w: this space already lists the same need", ErrInvalid)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE client_needs SET space = ?, text = ?, priority = ?, needs_review = FALSE WHERE id = ?`,
-			input.Space, input.Text, input.Priority, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE client_needs SET space = ?, text = ?, priority = ?, needs_review = FALSE,
+			status = CASE WHEN ? THEN ? ELSE status END, skip_reason = CASE WHEN ? THEN '' ELSE skip_reason END WHERE id = ?`,
+			input.Space, input.Text, input.Priority, input.Priority == NeedFact, NeedOpen, input.Priority == NeedFact, id); err != nil {
 			return fmt.Errorf("update need: %w", err)
 		}
 		return nil
@@ -99,7 +103,10 @@ func (s *Store) SetNeedStatus(ctx context.Context, id int64, input NeedStatusInp
 	default:
 		return NeedList{}, fmt.Errorf("%w: unknown need status", ErrInvalid)
 	}
-	return s.changeNeed(ctx, id, func(tx *Tx, _ clientListState[Need, NeedLine]) error {
+	return s.changeNeed(ctx, id, func(tx *Tx, before clientListState[Need, NeedLine]) error {
+		if before.items[before.index(id)].Priority == NeedFact {
+			return fmt.Errorf("%w: a fact about the home has nothing to plan", ErrWrongState)
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE client_needs SET status = ?, skip_reason = ?, needs_review = FALSE WHERE id = ?`, input.Status, reason, id); err != nil {
 			return fmt.Errorf("set need status: %w", err)
 		}

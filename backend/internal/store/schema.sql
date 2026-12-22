@@ -1503,3 +1503,10 @@ CREATE INDEX IF NOT EXISTS crew_content_views_case ON crew_content_views (case_i
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS space TEXT NOT NULL DEFAULT '';
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS outlet_kind TEXT NOT NULL DEFAULT '';
 ALTER TABLE line_items ADD COLUMN IF NOT EXISTS outlet_count BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS last_shown_change_order_number BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS lead_days INTEGER;
+ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS from_selections BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE change_orders o SET from_selections = TRUE
+WHERE NOT o.from_selections AND o.status = 'draft'
+  AND (EXISTS (SELECT 1 FROM material_selections s WHERE s.change_order_id = o.id)
+    OR EXISTS (SELECT 1 FROM selection_take_backs t WHERE t.change_order_id = o.id));

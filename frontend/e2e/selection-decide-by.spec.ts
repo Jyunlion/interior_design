@@ -78,6 +78,28 @@ test('the client is told when to decide each selection, sees the day move with t
     await expect(clientPage.getByText('您確認了 1 項：')).toBeVisible()
   })
 
+  await test.step('a new item asks how long it takes, and the link says what still has no day', async () => {
+    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByLabel('位置', { exact: true }).fill('主浴')
+    await page.getByLabel('項目', { exact: true }).fill('壁磚')
+    await page.getByLabel('品牌、型號或色號').fill(`花磚 ${suffix}`)
+    await page.getByRole('group', { name: '交期快選' }).getByRole('button', { name: '1 週' }).click()
+    const newDay = dayText(taipeiDaysFromToday(12))
+    await expect(page.getByRole('group', { name: '決定期限' })).toContainText(`請業主 ${newDay}前決定`)
+    await check('new selection with a day to decide')
+    await page.getByRole('button', { name: '加入選材' }).click()
+    await expect(page.getByText(`請業主 ${newDay}前決定`)).toBeVisible()
+
+    await page.getByRole('button', { name: '選材確認連結給業主' }).click()
+    const hint = page.getByRole('group', { name: '還沒訂決定期限' })
+    await expect(hint).toContainText('1 項沒寫哪天前要決定：客浴・鏡櫃')
+    await expect(page.getByRole('link', { name: '傳到 LINE' })).toBeVisible()
+    await check('selections link with an item without a day')
+    await hint.getByRole('button', { name: '訂這天' }).click()
+    await expect(hint).toHaveCount(0)
+    await expect(page.getByText(`請業主 ${dayText(taipeiDaysFromToday(7))}前決定`)).toBeVisible()
+  })
+
   expect(clientFailures).toEqual([])
   expect(failures).toEqual([])
   await client.close()

@@ -793,4 +793,34 @@ describe('ChangeOrderPage follow-ups', () => {
     await waitFor(() => expect(screen.queryByText('師傅停工等這張變更單，還沒傳給業主。')).toBeNull())
     expect(posts).toEqual(['/api/change-orders/9/park'])
   })
+
+  it('cannot send a draft without lines, says why, and offers to delete it at the top', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/change-orders/9')) {
+          return respond({ ...saved, total: 0, items: [] })
+        }
+        return respond(/client-requests|measurements|link-opens|catalog|selection/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('button', { name: '刪除這張空草稿' })).toBeInTheDocument()
+    const send = screen.getByRole('button', { name: '送給業主簽認' })
+    expect(send).toBeDisabled()
+    expect(send).toHaveAccessibleDescription('還沒有項目，加了才能送給業主')
+    expect(screen.getByRole('button', { name: '儲存' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '搬運' } })
+    expect(send).toBeEnabled()
+    expect(screen.queryByText('還沒有項目，加了才能送給業主')).toBeNull()
+    expect(screen.getByRole('button', { name: '刪除這張草稿' })).toBeInTheDocument()
+  })
 })

@@ -690,7 +690,7 @@ describe('LineItemsEditor measurements', () => {
       render(<RoomHarness initial={[{ ...blankItem('木作'), name: '書櫃', space: '書房' }]} needSpaces={['全室', '主臥', '廚房']} />)
       expect(screen.getByRole('button', { name: /書櫃/ })).toHaveTextContent('書房・1 式')
       fireEvent.click(screen.getByRole('button', { name: '新增空白項目' }))
-      expect(picks().getAllByRole('button').map((chip) => chip.textContent)).toEqual(['全室／未分', '書房', '客廳', '主臥', '廚房', '其他'])
+      expect(picks().getAllByRole('button').map((chip) => chip.textContent)).toEqual(['全室／未分', '客廳', '主臥', '廚房', '書房', '其他'])
       expect(picks().getByRole('button', { name: '書房' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.queryByLabelText('空間名稱')).toBeNull()
       fireEvent.click(picks().getByRole('button', { name: '主臥' }))

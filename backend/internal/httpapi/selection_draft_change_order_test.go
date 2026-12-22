@@ -230,3 +230,99 @@ func TestDeletingADraftReopensWhatItCameFrom(t *testing.T) {
 		t.Fatalf("request = %+v", reopened)
 	}
 }
+
+func (sc selectionCase) changeOrders() []store.ChangeOrder {
+	sc.t.Helper()
+	var orders []store.ChangeOrder
+	sc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/change-orders", sc.caseID), nil, http.StatusOK, &orders)
+	return orders
+}
+
+func draftedDifference(t *testing.T) (selectionCase, store.Selection, store.ChangeOrder) {
+	t.Helper()
+	sc := newOrderingCase(t)
+	counter := sc.addSelection(sc.caseID, store.SelectionInput{Location: "廚房", Item: "檯面", Spec: "石英石", PriceDelta: delta(12000)})
+	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{counter.ID}})
+	return sc, counter, sc.toChangeOrder(http.StatusOK, counter.ID)
+}
+
+func (sc selectionCase) takeBackAndChooseAgain(id int64) store.ChangeOrder {
+	sc.t.Helper()
+	*sc.clock = sc.clock.Add(time.Minute)
+	sc.takeBack(id)
+	*sc.clock = sc.clock.Add(time.Minute)
+	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{id}})
+	return sc.toChangeOrder(http.StatusOK, id)
+}
+
+func TestTakingBackTheOnlyLineRemovesADraftNobodyWroteIn(t *testing.T) {
+	t.Parallel()
+	sc, counter, order := draftedDifference(t)
+	*sc.clock = sc.clock.Add(time.Minute)
+	sc.takeBack(counter.ID)
+	if left := sc.changeOrders(); len(left) != 0 {
+		t.Fatalf("empty draft stays: %+v", left)
+	}
+	if summary := sc.caseSummary(); len(summary.ChangeDrafts) != 0 {
+		t.Fatalf("summary = %+v", summary)
+	}
+	if record := sc.takeBacks()[0]; record.ChangeOrderID != nil || record.Spec != "石英石" {
+		t.Fatalf("history = %+v", record)
+	}
+	sc.answer(http.StatusOK, confirmRequest{Choices: []int64{counter.ID}})
+	again := sc.toChangeOrder(http.StatusOK, counter.ID)
+	if orders := sc.changeOrders(); len(orders) != 1 || again.Number != order.Number || again.Total != 12000 {
+		t.Fatalf("orders = %+v", orders)
+	}
+}
+
+func TestADraftTheDesignerWroteInIsKeptAndFilledAgain(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		write      func(sc selectionCase, input *store.ChangeOrderInput)
+		title      string
+		reasonHead string
+	}{
+		"title":      {write: func(_ selectionCase, input *store.ChangeOrderInput) { input.Title = "廚房升級" }, title: "廚房升級"},
+		"reason":     {write: func(_ selectionCase, input *store.ChangeOrderInput) { input.Reason += "\n工期不變" }, title: "廚房 檯面 選材價差", reasonHead: "工期不變\n"},
+		"extra days": {write: func(_ selectionCase, input *store.ChangeOrderInput) { input.ExtraDays = 2 }, title: "廚房 檯面 選材價差"},
+		"reply days": {write: func(_ selectionCase, input *store.ChangeOrderInput) { input.ReplyDays = 3 }, title: "廚房 檯面 選材價差"},
+		"photo": {write: func(sc selectionCase, input *store.ChangeOrderInput) {
+			input.PhotoIDs = []int64{sc.uploadPhoto(sc.caseID).ID}
+		}, title: "廚房 檯面 選材價差"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			sc, counter, order := draftedDifference(t)
+			input := editOf(order)
+			test.write(sc, &input)
+			saved := sc.saveOrder(order, input)
+			again := sc.takeBackAndChooseAgain(counter.ID)
+			if orders := sc.changeOrders(); len(orders) != 1 || again.ID != order.ID {
+				t.Fatalf("orders = %+v", orders)
+			}
+			if again.Title != test.title || again.Reason != test.reasonHead+order.Reason || again.Total != 12000 || len(again.Items) != 1 ||
+				again.ExtraDays != saved.ExtraDays || again.ReplyDays != saved.ReplyDays || !slices.Equal(again.PhotoIDs, saved.PhotoIDs) {
+				t.Fatalf("filled again = %+v", again)
+			}
+		})
+	}
+}
+
+func TestADraftEmptiedByHandIsUsedForTheNextDifference(t *testing.T) {
+	t.Parallel()
+	sc, _, floor, order := pricedPair(t)
+	written := sc.saveOrder(order, store.ChangeOrderInput{Title: order.Title, Reason: order.Reason, PhotoIDs: []int64{}})
+	sc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/park", written.ID), nil, http.StatusOK, nil)
+	again := sc.toChangeOrder(http.StatusOK, floor.ID)
+	if again.ID != order.ID || again.Parked || again.Title != "客廳 地板 選材價差" || strings.Count(again.Reason, "地板") != 1 || strings.Contains(again.Reason, "檯面") || again.Total != 3000 {
+		t.Fatalf("filled again = %+v", again)
+	}
+	own := sc.saveOrder(again, store.ChangeOrderInput{Title: "客廳", PhotoIDs: []int64{}})
+	var ownDraft store.ChangeOrder
+	sc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", sc.caseID), store.ChangeOrderInput{Title: "設計師自己開的", PhotoIDs: []int64{}}, http.StatusCreated, &ownDraft)
+	sc.do(http.MethodDelete, fmt.Sprintf("/api/change-orders/%d", own.ID), nil, http.StatusNoContent, nil)
+	if next := sc.toChangeOrder(http.StatusOK, floor.ID); next.ID == ownDraft.ID || sc.changeOrder(ownDraft.ID).Title != "設計師自己開的" {
+		t.Fatalf("a draft the designer opened was taken: %+v", next)
+	}
+}

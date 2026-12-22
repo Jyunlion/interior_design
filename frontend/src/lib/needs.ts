@@ -10,6 +10,8 @@ export const needPriorities: { key: NeedPriority; label: string }[] = [
   { key: 'budget', label: '有預算再做' },
 ]
 
+export const needKinds: typeof needPriorities = [...needPriorities, { key: 'fact', label: '家裡狀況' }]
+
 export const needStatuses: { key: NeedStatus; label: string }[] = [
   { key: 'open', label: '還沒處理' },
   { key: 'planned', label: '已排進設計' },
@@ -17,7 +19,7 @@ export const needStatuses: { key: NeedStatus; label: string }[] = [
 ]
 
 export function priorityLabel(priority: NeedPriority): string {
-  return needPriorities.find(({ key }) => key === priority)?.label ?? ''
+  return needKinds.find(({ key }) => key === priority)?.label ?? ''
 }
 
 export function needsPath(caseId: number, from: 'proposals' | 'quotes' = 'proposals'): string {
@@ -45,11 +47,16 @@ export function unsettledMusts(needs: Need[]): Need[] {
 }
 
 export function needsProgressText(needs: Need[]): string {
+  const wishes = needs.filter((need) => need.priority !== 'fact')
+  const facts = needs.length - wishes.length
+  if (wishes.length === 0) {
+    return `家裡狀況 ${facts} 項`
+  }
   const musts = needs.filter((need) => need.priority === 'must')
   const open = unsettledMusts(needs).length
-  const settled = needs.filter((need) => need.status !== 'open').length
+  const settled = wishes.filter((need) => need.status !== 'open').length
   const mustText = musts.length === 0 ? '' : open > 0 ? `，「一定要」還有 ${open} 項沒處理` : '，「一定要」都處理了'
-  return `共 ${needs.length} 項，處理了 ${settled} 項${mustText}`
+  return `共 ${wishes.length} 項，處理了 ${settled} 項${mustText}${facts > 0 ? `（另有家裡狀況 ${facts} 項）` : ''}`
 }
 
 export function needLineOf(need: Need): NeedLine {
