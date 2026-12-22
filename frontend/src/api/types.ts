@@ -1475,7 +1475,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'appointment' | 'measurement' | 'proposal'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'appointment' | 'measurement' | 'proposal' | 'material'
 
 export type SearchHit = {
   id: number
@@ -2594,3 +2594,19 @@ export type ShareAgreedProposal = { id: number; title: string; confirmedAt: stri
 export type ProposalReactionInput = { itemId: number; reaction: ProposalReaction }
 
 export type ProposalReplyInput = { name: string; optionId: number; comment: string; reactions: ProposalReactionInput[] }
+
+export type MaterialInput = {
+  trade: string
+  name: string
+  spec: string
+  vendor: string
+  vendorContact: string
+  price: number
+  unit: string
+  note: string
+  photoIds: number[]
+}
+
+export type Material = MaterialInput & { id: number; createdAt: string; updatedAt: string }
+
+export type SavedMaterial = { material: Material; created: boolean }

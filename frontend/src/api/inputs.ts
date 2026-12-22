@@ -157,3 +157,5 @@ const proposalSectionInput = (section: ProposalSectionInput) =>
 const proposalOptionInput = (option: ProposalOptionInput) => proposalOptionFields({ ...option, sections: option.sections.map(proposalSectionInput) })
 export const proposalInput = (input: ProposalInput) => proposalFields({ ...input, options: input.options.map(proposalOptionInput) })
 export const proposalReplyInput = (input: ProposalReplyInput) => proposalReplyFields({ ...input, reactions: input.reactions.map(proposalReactionInput) })
+import type { MaterialInput } from './types.ts'
+export const materialInput = only<MaterialInput>({ trade: true, name: true, spec: true, vendor: true, vendorContact: true, price: true, unit: true, note: true, photoIds: true })

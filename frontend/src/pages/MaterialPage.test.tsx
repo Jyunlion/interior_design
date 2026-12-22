@@ -1,0 +1,102 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Material } from '../api/types.ts'
+import MaterialPage from './MaterialPage.tsx'
+import MaterialsPage from './MaterialsPage.tsx'
+
+const tile: Material = {
+  id: 5,
+  trade: '泥作',
+  name: '地磚',
+  spec: '霧面灰',
+  vendor: '大同建材',
+  vendorContact: '0912-345-678',
+  price: 1800,
+  unit: '坪',
+  note: '',
+  photoIds: [9],
+  createdAt: '2026-12-22T00:00:00Z',
+  updatedAt: '2026-12-22T00:00:00Z',
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function stubApi(list: Material[]) {
+  const sent: { method: string; url: string; body: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (method !== 'GET') {
+        sent.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+        return Promise.resolve(method === 'DELETE' ? jsonResponse(null, 204) : jsonResponse({ ...tile, id: 6 }, 201))
+      }
+      return Promise.resolve(jsonResponse(url.endsWith('/materials') ? list : list[0]))
+    }),
+  )
+  return sent
+}
+
+function open(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/catalog/materials" element={<MaterialsPage />} />
+        <Route path="/catalog/materials/new" element={<MaterialPage />} />
+        <Route path="/catalog/materials/:materialId" element={<MaterialPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('MaterialPage', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('scrollTo', vi.fn())
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('explains missing fields next to them, then saves and keeps the vendor for the next one', async () => {
+    const sent = stubApi([])
+    open('/catalog/materials/new')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(screen.getByRole('alert').textContent).toBe('請填寫材料名稱')
+    fireEvent.change(screen.getByLabelText(/^名稱/), { target: { value: '壁磚' } })
+    fireEvent.change(screen.getByLabelText('廠商（選填）'), { target: { value: '小林磁磚' } })
+    fireEvent.change(screen.getByLabelText('參考價（NT$，選填）'), { target: { value: '約 900' } })
+    fireEvent.click(screen.getByRole('button', { name: '存好再加一個' }))
+    expect(screen.getByRole('alert').textContent).toContain('整數金額')
+    expect(sent).toEqual([])
+    fireEvent.change(screen.getByLabelText('參考價（NT$，選填）'), { target: { value: '1,200' } })
+    fireEvent.click(screen.getByRole('button', { name: '存好再加一個' }))
+    expect(await screen.findByText('已存「壁磚」')).toBeTruthy()
+    expect(sent[0]).toMatchObject({ method: 'POST', body: { name: '壁磚', vendor: '小林磁磚', price: 1200, photoIds: [] } })
+    expect((screen.getByLabelText(/^名稱/) as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('廠商（選填）') as HTMLInputElement).value).toBe('小林磁磚')
+  })
+
+  it('restores an unsaved material after the page reloads', async () => {
+    stubApi([])
+    localStorage.setItem('materialDraft', JSON.stringify({ trade: '', name: '壁磚', spec: '', vendor: '', vendorContact: '', price: '', unit: '', note: '', photoIds: [3], savedAt: '2026-12-22T02:00:00Z' }))
+    open('/catalog/materials/new')
+    expect((screen.getByLabelText(/^名稱/) as HTMLInputElement).value).toBe('壁磚')
+    fireEvent.click(screen.getByRole('button', { name: '清空重寫' }))
+    expect((screen.getByLabelText(/^名稱/) as HTMLInputElement).value).toBe('')
+    await waitFor(() => expect(localStorage.getItem('materialDraft')).toBeNull())
+  })
+
+  it('opens a material from the list, offers a call and deletes after a second tap', async () => {
+    const sent = stubApi([tile])
+    open('/catalog/materials')
+    fireEvent.click(await screen.findByRole('link', { name: /地磚/ }))
+    expect((await screen.findByRole('link', { name: '撥打' })).getAttribute('href')).toBe('tel:0912345678')
+    fireEvent.click(screen.getByRole('button', { name: '從材料庫刪除' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
+    expect(await screen.findByRole('heading', { name: '材料庫' })).toBeTruthy()
+    expect(sent).toEqual([{ method: 'DELETE', url: '/api/materials/5', body: undefined }])
+  })
+})
