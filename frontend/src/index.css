@@ -4961,3 +4961,7 @@ html.share-large .share-page {
   color: var(--primary);
   font-size: 0.875rem;
 }
+
+[id^='site-log-'] {
+  scroll-margin-top: 72px;
+}

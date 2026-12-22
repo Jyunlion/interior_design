@@ -1,4 +1,5 @@
 import type { CrewNeighbor, ShareCrew } from '../../api/types.ts'
+import { crewReviewState } from '../../lib/crewDoneReview.ts'
 import { neighborState, type NeighborState } from '../../lib/crewNeighbors.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
@@ -7,8 +8,9 @@ import ShareFold from './ShareFold.tsx'
 type Row = { key: string; trade: string; startsOn: string; endsOn: string; state: NeighborState; own: boolean; previous: boolean }
 
 function ownStatus(crew: ShareCrew): CrewNeighbor['status'] {
-  if (crew.doneAt) {
-    return 'done'
+  const review = crewReviewState(crew)
+  if (review !== 'none') {
+    return review === 'rework' ? 'rework' : 'done'
   }
   return crew.confirmedAt ? 'confirmed' : 'pending'
 }
