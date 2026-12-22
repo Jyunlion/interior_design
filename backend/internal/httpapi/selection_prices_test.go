@@ -257,6 +257,20 @@ func TestCrewHoldsAPriceDifferenceUntilTheChangeOrderIsSigned(t *testing.T) {
 	assertCrewSelections(t, sc.crewSelections(link), []shareCrewSelection{held, included})
 }
 
+func TestCrewStopsHoldingAPriceDifferenceTheDesignerSettled(t *testing.T) {
+	t.Parallel()
+	sc := newSelectionCase(t)
+	floor := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "海島型", Trade: "木作", PriceDelta: delta(12345)})
+	sc.confirmSelections(sc.caseID)
+	link := sc.assignmentLink(sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-23", EndsOn: "2026-12-26"}))
+	shown := shareCrewSelection{Location: "客廳", Item: "地板", Spec: "海島型", PhotoIDs: []int64{}}
+	for _, settled := range []bool{true, false} {
+		sc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/selection-price-settled", sc.caseID), store.SelectionPriceSettledInput{SelectionIDs: []int64{floor.ID}, Settled: settled}, http.StatusOK, nil)
+		shown.PriceUnsigned = !settled
+		assertCrewSelections(t, sc.crewSelections(link), []shareCrewSelection{shown})
+	}
+}
+
 func TestSupersededPriceDifferenceCannotBecomeAChangeOrder(t *testing.T) {
 	t.Parallel()
 	sc := newSelectionCase(t)

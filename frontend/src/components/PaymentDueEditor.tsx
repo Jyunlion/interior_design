@@ -36,7 +36,7 @@ function PaymentDueEditor({ name, text, dueOn, note, onSave }: Props) {
           <button
             type="button"
             className="button button--quiet button--small"
-            aria-label={`改付款期限：${name}`}
+            aria-label={`改期限：${name}`}
             onClick={() => {
               setPicked(dueOn < today ? today : dueOn)
               setEditing(true)
