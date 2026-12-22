@@ -69,7 +69,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-invoice-report](2026-12-15-crew-invoice-report.md) | 師傅在進場連結回報請款 | #220 |
 | [uninvoiced-payments](2026-12-15-uninvoiced-payments.md) | 工作室開關「我會開立發票」 | #221 |
 | [crew-link-e2e](2026-12-15-crew-link-e2e.md) | 師傅連結端對端測試 | #223 |
-| [client-intake-link](2026-12-15-client-intake-link.md) | 新客需求調查連結 | #219、#224 |
+| [client-intake-link](2026-12-15-client-intake-link.md) | 新客需求調查連結 | #219、#224、#414、#428 |
 | [quote-valid-until](2026-12-15-quote-valid-until.md) | 報價送出自動訂有效期限 | #222 |
 | [crew-claims-statement](2026-12-15-crew-claims-statement.md) | 師傅請款併入通訊錄與對帳單 | #225 |
 | [invoice-not-needed](2026-12-15-invoice-not-needed.md) | 收款可標「不用開發票」 | #226 |
@@ -192,3 +192,13 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [first-day-home](2026-12-20-first-day-home.md) | 新帳號第一天首頁引導 | #398 |
 | [drawing-ai-review](2026-12-22-drawing-ai-review.md) | AI 檢查平面圖與 3D 圖 | PR #467 |
 | [trim-screen-text](2026-12-22-trim-screen-text.md) | 精簡畫面說明文字 | PR #470 |
+| [quote-from-measurements](2026-12-22-quote-from-measurements.md) | 丈量一次變成多個報價項目、牆面扣門窗 | #410、#425 |
+| [design-proposal-board](2026-12-22-design-proposal-board.md) | 設計提案：業主用連結挑風格 | #412 |
+| [design-service-agreement](2026-12-22-design-service-agreement.md) | 設計委託單：業主簽名後自動列出設計費各期 | #420、#421 |
+| [crew-confirmed-selections](2026-12-22-crew-confirmed-selections.md) | 師傅連結顯示業主確認過的選材 | #419 |
+| [material-library](2026-12-22-material-library.md) | 材料庫：選材與下訂帶入 | #411 |
+| [proposal-to-selections](2026-12-22-proposal-to-selections.md) | 設計提案轉成選材、從材料庫加入提案 | #413 |
+| [crew-site-issues](2026-12-22-crew-site-issues.md) | 師傅從進場連結回報現場問題，設計師回覆、轉待辦或轉變更單 | #422 |
+| [public-write-hardening-r9](2026-12-22-public-write-hardening-r9.md) | 第九輪公開端點安全與查詢次數檢查 | #423 |
+| [crew-entry-readiness](2026-12-22-crew-entry-readiness.md) | 進場前檢查：7 天內進場的工種還缺什麼，首頁併成一列 | #430 |
+| [design-fee-clarity](2026-12-22-design-fee-clarity.md) | 設計費與報價說清楚、簽名前可提問 | #424、#426 |
