@@ -22,11 +22,6 @@ type CrewSelectionCount struct {
 	Waiting   int `json:"waiting"`
 }
 
-type selectionPlace struct {
-	location string
-	item     string
-}
-
 func (s *Store) CrewSelections(ctx context.Context, caseID int64, trade string) ([]CrewSelection, error) {
 	selections, err := s.ListSelections(ctx, caseID)
 	if err != nil {
@@ -85,44 +80,26 @@ func countCrewSelections(selections []CrewSelection) CrewSelectionCount {
 
 func crewSelectionsOf(selections []Selection, trade string) []CrewSelection {
 	waiting, confirmed := []CrewSelection{}, []CrewSelection{}
-	drafts := map[selectionPlace]bool{}
+	places := selectionProgressByPlace(selections)
 	listed := map[selectionPlace]bool{}
-	latest := map[selectionPlace]Selection{}
-	places := []selectionPlace{}
 	for _, selection := range selections {
-		place := selectionPlace{location: selection.Location, item: selection.Item}
-		switch selection.Status {
-		case SelectionDraft:
-			drafts[place] = true
-			if !listed[place] && domain.SameTrade(selection.Trade, trade) {
+		place := selection.place()
+		progress := places[place]
+		if listed[place] {
+			continue
+		}
+		if progress.undecided() {
+			open := selection.Status == SelectionDraft || (!progress.hasDraft && selection.Status == SelectionRejected)
+			if open && domain.SameTrade(selection.Trade, trade) {
 				listed[place] = true
 				waiting = append(waiting, CrewSelection{Location: selection.Location, Item: selection.Item, PhotoIDs: []int64{}, Waiting: true})
 			}
-		case SelectionConfirmed:
-			previous, seen := latest[place]
-			if !seen {
-				places = append(places, place)
-			}
-			if !seen || confirmedAfter(selection, previous) {
-				latest[place] = selection
-			}
-		}
-	}
-	for _, place := range places {
-		selection := latest[place]
-		if drafts[place] || !domain.SameTrade(selection.Trade, trade) {
 			continue
 		}
-		confirmed = append(confirmed, CrewSelection{
-			Location: selection.Location, Item: selection.Item, Spec: selection.Spec, Note: selection.Note, PhotoIDs: selection.PhotoIDs,
-		})
+		listed[place] = true
+		if latest := progress.confirmed; latest != nil && domain.SameTrade(latest.Trade, trade) {
+			confirmed = append(confirmed, CrewSelection{Location: latest.Location, Item: latest.Item, Spec: latest.Spec, Note: latest.Note, PhotoIDs: latest.PhotoIDs})
+		}
 	}
 	return append(waiting, confirmed...)
-}
-
-func confirmedAfter(a, b Selection) bool {
-	if a.ConfirmedAt == nil || b.ConfirmedAt == nil || a.ConfirmedAt.Equal(*b.ConfirmedAt) {
-		return a.ID > b.ID
-	}
-	return a.ConfirmedAt.After(*b.ConfirmedAt)
 }

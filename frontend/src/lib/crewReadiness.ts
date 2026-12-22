@@ -35,12 +35,12 @@ export function readinessCovers(summary: CaseSummary, kind: 'selections'): boole
 }
 
 function countOf(gaps: ReadinessGap[], kind: GapKind): number {
-  return gaps.filter((gap) => gap.kind === kind).reduce((sum, gap) => sum + (kind === 'selections' ? (gap.names?.length ?? 0) : 1), 0)
+  return gaps.filter((gap) => gap.kind === kind).reduce((sum, gap) => sum + (kind === 'selections' || kind === 'selection_options' ? (gap.names?.length ?? 0) : 1), 0)
 }
 
 function gapsInShort(gaps: ReadinessGap[]): string {
   const counted: [number, string][] = [
-    [countOf(gaps, 'selections'), '項選材'],
+    [countOf(gaps, 'selections') + countOf(gaps, 'selection_options'), '項選材'],
     [countOf(gaps, 'material'), '項材料'],
     [countOf(gaps, 'drawing'), '份圖面簽名'],
   ]
@@ -91,6 +91,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
   switch (gap.kind) {
     case 'selections':
       return gap.sent ? `業主還沒確認 ${names.length} 項選材：${nameList(names)}` : `${names.length} 項選材還沒傳給業主確認：${nameList(names)}`
+    case 'selection_options':
+      return `業主都不喜歡 ${names.length} 項選材，要補新選項：${nameList(names)}`
     case 'material':
       return materialText(gap, startsOn, today)
     case 'drawing':

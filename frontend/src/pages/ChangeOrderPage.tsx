@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { api, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
-import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } from '../api/types.ts'
+import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement, Selection } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
@@ -27,6 +27,7 @@ import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import { formatDay } from '../lib/schedule.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
+import { selectionsFromChangeOrder, selectionTitle } from '../lib/selections.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
@@ -52,6 +53,7 @@ function ChangeOrderPage() {
   const [caseId, setCaseId] = useState<number>(params.caseId ? Number(params.caseId) : 0)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [clientRequests, setClientRequests] = useState<ClientRequest[]>([])
+  const [selections, setSelections] = useState<Selection[]>([])
   const [spaces, setSpaces] = useState<Measurement[]>([])
   const [startsNew] = useState(() => !params.orderId && lineDraft === null)
   const [restored, setRestored] = useState(() => (startsNew && caseId ? loadLocalChangeOrder(caseId) : null))
@@ -120,6 +122,10 @@ function ChangeOrderPage() {
     if (caseId) {
       api.getCase(caseId).then(setCaseData).catch(() => undefined)
       api.listClientRequests(caseId).then(setClientRequests).catch(() => undefined)
+      api
+        .listSelections(caseId)
+        .then((listed) => setSelections(Array.isArray(listed) ? listed : []))
+        .catch(() => undefined)
       api
         .listMeasurements(caseId)
         .then((listed) => setSpaces(Array.isArray(listed) ? listed : []))
@@ -230,6 +236,7 @@ function ChangeOrderPage() {
   const total = editable ? draftTotal : (order?.total ?? 0)
   const backTo = `/cases/${caseId}?tab=changes`
   const origin = order ? originRequest(clientRequests, order.id) : undefined
+  const pickedSelections = order ? selectionsFromChangeOrder(selections, order.id) : []
   const message = !order
     ? ''
     : origin
@@ -253,6 +260,11 @@ function ChangeOrderPage() {
               {order.status === 'approved' ? '同意' : '退回'}
             </span>
           )}
+        </p>
+      )}
+      {pickedSelections.length > 0 && (
+        <p>
+          來自業主確認的選材：<Link to={`/cases/${caseId}?tab=selections`}>{pickedSelections.map(selectionTitle).join('、')}</Link>
         </p>
       )}
       {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}

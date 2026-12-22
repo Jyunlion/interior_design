@@ -67,7 +67,7 @@ export function tradeChoices(scheduled: string[]): string[] {
 export function missingTrades(selections: Selection[], scheduled: string[]): Map<number, string> {
   const missing = new Map<number, string>()
   for (const selection of selections) {
-    if (selection.trade || selection.status === 'declined') {
+    if (selection.trade || selection.status === 'declined' || selection.status === 'rejected') {
       continue
     }
     const trade = suggestedTrade(selection, selections, scheduled)

@@ -125,7 +125,7 @@ export type DelayRisk = {
 }
 
 export type ReadinessGap = {
-  kind: 'selections' | 'material' | 'drawing' | 'rework' | 'unreported' | 'issue' | 'crew'
+  kind: 'selections' | 'selection_options' | 'material' | 'drawing' | 'rework' | 'unreported' | 'issue' | 'crew'
   id?: number
   trade?: string
   names?: string[]
@@ -744,6 +744,7 @@ export type ShareView = {
     warrantyEndsOn?: string
   }
   selections?: Selection[]
+  selectionTaxRate?: number
   document?: CaseDocument
   meeting?: MeetingNote
   proposal?: ShareProposal
@@ -1097,7 +1098,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   nextTrade: NextTradeNotice | null
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed'
 
 export type Activity = {
   kind: ActivityKind
@@ -1206,15 +1207,28 @@ export type SelectionInput = {
   note: string
   trade: string
   photoIds: number[]
+  priceDelta?: number | null
 }
+
+export type SelectionReplyInput = { selectionId: number; none: boolean; comment: string }
+
+export type SelectionAnswers = { choices: number[]; replies: SelectionReplyInput[]; priceTotal: number }
+
+export type SelectionChangeOrderInput = { selectionIds: number[] }
 
 export type Selection = SelectionInput & {
   id: number
   caseId: number
-  status: 'draft' | 'confirmed' | 'declined'
+  status: 'draft' | 'confirmed' | 'declined' | 'rejected'
   confirmedAt: string | null
   confirmedBy: string
   createdAt: string
+  clientComment?: string
+  rejectedAt?: string | null
+  rejectedBy?: string
+  changeOrderId?: number
+  changeOrderNumber?: number
+  changeOrderStatus?: ChangeOrder['status']
 }
 
 export type ExpenseInput = {

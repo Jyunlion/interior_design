@@ -15,6 +15,7 @@ const verbs: Record<ActivityKind, string> = {
   change_order_rejected: '退回了變更單',
   case_accepted: '簽認了',
   selections_confirmed: '確認了',
+  selections_rejected: '都不喜歡',
   repair_reported: '回報了',
   meeting_confirmed: '確認了',
   crew_done: '回報',
@@ -46,6 +47,7 @@ const tabs: Record<ActivityKind, string> = {
   change_order_rejected: 'changes',
   case_accepted: 'punch',
   selections_confirmed: 'selections',
+  selections_rejected: 'selections',
   repair_reported: 'punch',
   meeting_confirmed: 'meetings',
   crew_done: 'schedule',
@@ -91,6 +93,7 @@ function activityPath(activity: Activity): string {
 function isWarning(activity: Activity): boolean {
   return (
     activity.kind === 'change_order_rejected' ||
+    activity.kind === 'selections_rejected' ||
     activity.kind === 'crew_reschedule' ||
     (activity.kind === 'crew_issue' && activity.detail.startsWith('停下來等你回覆')) ||
     activity.kind === 'appointment_reschedule' ||
@@ -114,6 +117,8 @@ function detailLabel(kind: ActivityKind): string {
     case 'appointment_reschedule':
     case 'client_todo_done':
     case 'proposal_replied':
+    case 'selections_confirmed':
+    case 'selections_rejected':
       return '留言'
     default:
       return '原因'

@@ -1,22 +1,30 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { api, errorMessage, materialsApi, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, CaseClientTodo, Selection, SelectionInput } from '../../api/types.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { selectionsReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { formatDateTime } from '../../lib/format.ts'
-import { applySelectionPrefill } from '../../lib/materials.ts'
-import { draftGroups, optionLabels, selectionTitle } from '../../lib/selections.ts'
+import { applySelectionPrefill, asOptionOf } from '../../lib/materials.ts'
+import { changeOrderOutcome } from '../../lib/crewIssues.ts'
+import { priceDeltaText, readPriceForm, toPriceForm } from '../../lib/selectionPrice.ts'
+import { draftGroups, openItemsAt, optionLabels, selectionTitle } from '../../lib/selections.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
+import { useFieldError } from '../../lib/useFieldError.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MaterialPicker from '../MaterialPicker.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import SelectionPriceField from '../SelectionPriceField.tsx'
 import SelectionTradeField from '../SelectionTradeField.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SaveToLibrary from './SaveToLibrary.tsx'
+import SelectionPriceDraft from './SelectionPriceDraft.tsx'
+import SelectionsToRedo from './SelectionsToRedo.tsx'
+import '../../styles/selections.css'
 
-const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [] }
+const emptyInput: SelectionInput = { location: '', item: '', spec: '', note: '', trade: '', photoIds: [], priceDelta: null }
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -69,6 +77,12 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
   const labels = optionLabels(selections)
   const untraded = missingTrades(selections, scheduled)
   const suggest: Suggest = (place) => suggestedTrade(place, selections, scheduled)
+  const taxRate = caseData.summary?.taxRate ?? 0
+
+  function addOption({ location, item, trade }: Selection) {
+    setAdding({ ...emptyInput, location, item, trade })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   async function recordReminder() {
     try {
@@ -123,11 +137,15 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
           message={selectionsMessage(caseData)}
         />
       )}
+      {!adding && <SelectionsToRedo selections={selections} onAddOption={addOption} />}
+      <SelectionPriceDraft caseId={caseData.id} selections={selections} taxRate={taxRate} quoteConfirmed={(caseData.summary?.contractTotal ?? 0) > 0} />
       {adding ? (
         <SelectionForm
           key={`${adding.location}-${adding.item}`}
           caseId={caseData.id}
           initial={adding}
+          taxRate={taxRate}
+          openItems={(location) => openItemsAt(selections, location)}
           submitLabel="加入選材"
           scheduled={scheduled}
           suggest={suggest}
@@ -152,10 +170,8 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
               caseId={caseData.id}
               selection={selection}
               optionLabel={labels.get(selection.id)}
-              onAddOption={() => {
-                setAdding({ ...emptyInput, location: selection.location, item: selection.item, trade: selection.trade })
-                window.scrollTo({ top: 0, behavior: 'smooth' })
-              }}
+              onAddOption={() => addOption(selection)}
+              taxRate={taxRate}
               run={run}
               scheduled={scheduled}
               suggest={suggest}
@@ -174,29 +190,43 @@ type TradeProps = { scheduled: string[]; suggest: Suggest }
 
 type FormProps = TradeProps & {
   caseId: number
+  taxRate: number
+  openItems?: (location: string) => string[]
   initial?: SelectionInput
   submitLabel: string
   onSubmit: (input: SelectionInput) => Promise<void>
   onCancel: () => void
 }
 
-function SelectionForm({ caseId, initial = emptyInput, submitLabel, scheduled, suggest, onSubmit, onCancel }: FormProps) {
+function SelectionForm({ caseId, taxRate, openItems = () => [], initial = emptyInput, submitLabel, scheduled, suggest, onSubmit, onCancel }: FormProps) {
   const [input, setInput] = useState<SelectionInput>(initial)
   const [tradePicked, setTradePicked] = useState(initial.trade !== '')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
   const [picking, setPicking] = useState(false)
   const [prefill, setPrefill] = useState<SelectionInput | null>(null)
+  const [separateAt, setSeparateAt] = useState('')
+  const [price, setPrice] = useState(() => toPriceForm(initial.priceDelta))
+  const priceField = useFieldError<'amount'>()
   const set = (patch: Partial<SelectionInput>) => setInput((current) => ({ ...current, ...patch }))
 
   const trade = tradePicked ? input.trade : suggest(input)
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    const priced = readPriceForm(price)
+    if ('error' in priced) {
+      priceField.fail('amount', priced.error)
+      return
+    }
     setBusy(true)
-    await onSubmit({ ...input, trade })
+    await onSubmit({ ...input, trade, priceDelta: priced.delta })
     setBusy(false)
   }
+
+  const items = openItems(input.location)
+  const joined = prefill !== null && items.includes(input.item.trim())
+  const askWhichItem = prefill !== null && !joined && items.length > 0 && separateAt !== input.location.trim()
 
   async function fillFrom(materialId: number) {
     const next = await materialsApi.toSelection(caseId, materialId)
@@ -221,6 +251,22 @@ function SelectionForm({ caseId, initial = emptyInput, submitLabel, scheduled, s
             <input className="input" placeholder="例：地磚" value={input.item} onChange={(e) => set({ item: e.target.value })} />
           </label>
         </div>
+        {askWhichItem && (
+          <div className="notice notice--warning stack" role="group" aria-label="是不是同一項的選項">
+            <p>「{input.location.trim()}」已經有還沒定案的選材，這個材料是其中一項的另一個選項嗎？</p>
+            <div className="button-row">
+              {items.map((item) => (
+                <button key={item} type="button" className="button button--primary button--small" onClick={() => setInput((current) => asOptionOf(current, item, prefill))}>
+                  是「{item}」的選項
+                </button>
+              ))}
+              <button type="button" className="button button--secondary button--small" onClick={() => setSeparateAt(input.location.trim())}>
+                不是，另一項
+              </button>
+            </div>
+          </div>
+        )}
+        {joined && <p className="hint">會和「{input.item.trim()}」的其他選項放在一起，讓業主挑一個。</p>}
         <label className="field">
           <span>品牌、型號或色號</span>
           <input className="input" placeholder="例：冠軍 60x60 霧面灰" value={input.spec} onChange={(e) => set({ spec: e.target.value })} />
@@ -229,6 +275,7 @@ function SelectionForm({ caseId, initial = emptyInput, submitLabel, scheduled, s
           <span>備註（選填）</span>
           <input className="input" placeholder="例：貼法 1/3 錯縫、填縫劑淺灰" value={input.note} onChange={(e) => set({ note: e.target.value })} />
         </label>
+        <SelectionPriceField value={price} taxRate={taxRate} field={priceField} onChange={setPrice} />
         <SelectionTradeField
           value={trade}
           scheduled={scheduled}
@@ -252,12 +299,13 @@ function SelectionForm({ caseId, initial = emptyInput, submitLabel, scheduled, s
   )
 }
 
-type RowProps = TradeProps & { missingTrade?: string; caseId: number; selection: Selection; optionLabel?: string; onAddOption: () => void; run: Run }
+type RowProps = TradeProps & { taxRate: number; missingTrade?: string; caseId: number; selection: Selection; optionLabel?: string; onAddOption: () => void; run: Run }
 
 const statusBadges = {
   draft: { label: '待確認', className: 'badge--warning' },
   confirmed: { label: '業主已確認', className: 'badge--paid' },
   declined: { label: '業主沒選', className: '' },
+  rejected: { label: '業主都不喜歡', className: 'badge--rejected' },
 } as const
 
 function TradeEditor({ selection, scheduled, suggest, run, onClose }: TradeProps & { selection: Selection; run: Run; onClose: () => void }) {
@@ -289,11 +337,13 @@ function TradeEditor({ selection, scheduled, suggest, run, onClose }: TradeProps
   )
 }
 
-function SelectionRow({ caseId, selection, optionLabel, onAddOption, run, scheduled, suggest, missingTrade }: RowProps) {
+function SelectionRow({ caseId, taxRate, selection, optionLabel, onAddOption, run, scheduled, suggest, missingTrade }: RowProps) {
   const [editingTrade, setEditingTrade] = useState(false)
   const [editing, setEditing] = useState(false)
   const confirmed = selection.status === 'confirmed'
   const draft = selection.status === 'draft'
+  const rejected = selection.status === 'rejected'
+  const price = priceDeltaText(selection.priceDelta)
   const badge = statusBadges[selection.status]
 
   if (editing) {
@@ -301,6 +351,7 @@ function SelectionRow({ caseId, selection, optionLabel, onAddOption, run, schedu
       <li className="group__item">
         <SelectionForm
           caseId={caseId}
+          taxRate={taxRate}
           initial={selection}
           submitLabel="儲存"
           scheduled={scheduled}
@@ -318,7 +369,7 @@ function SelectionRow({ caseId, selection, optionLabel, onAddOption, run, schedu
 
   const title = selectionTitle(selection)
   return (
-    <li className={`group__item${selection.status === 'declined' ? ' selection--declined' : ''}`}>
+    <li className={`group__item${selection.status === 'declined' || rejected ? ' selection--declined' : ''}`}>
       <div className="row">
         <span className="group__title">
           {title}
@@ -326,7 +377,8 @@ function SelectionRow({ caseId, selection, optionLabel, onAddOption, run, schedu
         </span>
         <span className={`badge ${badge.className}`}>{badge.label}</span>
       </div>
-      <p>{selection.spec}</p>
+      <p className="selection-spec">{selection.spec}</p>
+      {price && <p className="selection-price">{price}</p>}
       {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
       {selection.photoIds.length > 0 && (
         <div className="photo-grid">
@@ -340,6 +392,19 @@ function SelectionRow({ caseId, selection, optionLabel, onAddOption, run, schedu
       {confirmed && selection.confirmedAt && (
         <p className="hint">
           {selection.confirmedBy} 於 {formatDateTime(selection.confirmedAt)} 確認
+        </p>
+      )}
+      {rejected && selection.rejectedAt && (
+        <p className="hint">
+          {selection.rejectedBy} 於 {formatDateTime(selection.rejectedAt)} 回覆
+        </p>
+      )}
+      {selection.clientComment && <p className="selection-comment pre-wrap">業主留言：{selection.clientComment}</p>}
+      {selection.changeOrderId && (
+        <p>
+          <Link to={`/change-orders/${selection.changeOrderId}`}>
+            {changeOrderOutcome({ changeOrderNumber: selection.changeOrderNumber ?? 0, changeOrderStatus: selection.changeOrderStatus ?? '' })}
+          </Link>
         </p>
       )}
       {selection.trade && !editingTrade && <p className="muted">工種：{selection.trade}</p>}
@@ -369,6 +434,13 @@ function SelectionRow({ caseId, selection, optionLabel, onAddOption, run, schedu
           <button type="button" className="button button--quiet button--small" onClick={onAddOption}>
             ＋ 加一個選項
           </button>
+          <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteSelection(selection.id))}>
+            刪除
+          </button>
+        </div>
+      )}
+      {rejected && (
+        <div className="button-row">
           <button type="button" className="button button--danger-text button--small" onClick={() => run(() => api.deleteSelection(selection.id))}>
             刪除
           </button>

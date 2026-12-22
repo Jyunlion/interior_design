@@ -18,7 +18,7 @@ function only<T extends object>(fields: Fields<T>) {
 
 export const catalogInput = only<CatalogInput>({ trade: true, name: true, unit: true, unitPrice: true, brandModel: true, unitCost: true })
 export const punchItemInput = only<PunchItemInput>({ location: true, description: true, trade: true, photoIds: true })
-export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, trade: true, photoIds: true })
+export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, trade: true, photoIds: true, priceDelta: true })
 export const selectionTradeInput = only<SelectionTradeInput>({ trade: true })
 export const documentTradesInput = only<DocumentTradesInput>({ trades: true })
 export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true, reimbursable: true, expectedPayOn: true, invoiceNo: true })
@@ -178,3 +178,6 @@ export const materialInput = only<MaterialInput>({ trade: true, name: true, spec
 import type { CrewIssueInput, CrewIssueReplyInput } from './types.ts'
 export const crewIssueInput = only<CrewIssueInput>({ name: true, description: true, waiting: true, photoIds: true })
 export const crewIssueReplyInput = only<CrewIssueReplyInput>({ reply: true })
+import type { SelectionChangeOrderInput, SelectionReplyInput } from './types.ts'
+export const selectionReplyInput = only<SelectionReplyInput>({ selectionId: true, none: true, comment: true })
+export const selectionChangeOrderInput = only<SelectionChangeOrderInput>({ selectionIds: true })

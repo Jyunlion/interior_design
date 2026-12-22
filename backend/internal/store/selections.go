@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -14,6 +15,7 @@ const (
 	SelectionDraft     SelectionStatus = "draft"
 	SelectionConfirmed SelectionStatus = "confirmed"
 	SelectionDeclined  SelectionStatus = "declined"
+	SelectionRejected  SelectionStatus = "rejected"
 )
 
 type SelectionInput struct {
@@ -23,6 +25,8 @@ type SelectionInput struct {
 	Note     string  `json:"note"`
 	Trade    string  `json:"trade"`
 	PhotoIDs []int64 `json:"photoIds"`
+
+	PriceDelta *int64 `json:"priceDelta"`
 }
 
 type SelectionTradeInput struct {
@@ -42,6 +46,24 @@ type Selection struct {
 	ConfirmedBy string          `json:"confirmedBy"`
 	CreatedAt   time.Time       `json:"createdAt"`
 	PhotoIDs    []int64         `json:"photoIds"`
+
+	PriceDelta    *int64     `json:"priceDelta"`
+	ClientComment string     `json:"clientComment"`
+	RejectedAt    *time.Time `json:"rejectedAt"`
+	RejectedBy    string     `json:"rejectedBy"`
+
+	ChangeOrderID     *int64            `json:"changeOrderId,omitempty"`
+	ChangeOrderNumber int64             `json:"changeOrderNumber,omitempty"`
+	ChangeOrderStatus ChangeOrderStatus `json:"changeOrderStatus,omitempty"`
+}
+
+func SelectionsForClient(selections []Selection) []Selection {
+	shown := make([]Selection, len(selections))
+	for i, selection := range selections {
+		selection.ChangeOrderID, selection.ChangeOrderNumber, selection.ChangeOrderStatus = nil, 0, ""
+		shown[i] = selection
+	}
+	return shown
 }
 
 func (input SelectionInput) normalized() (SelectionInput, error) {
@@ -91,19 +113,31 @@ func (s *Store) listSelections(ctx context.Context, scope caseScope) (byCase[Sel
 	return selections, nil
 }
 
-const selectionColumns = `id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at, trade`
+const selectionColumns = `id, case_id, location, item, spec, note, status, confirmed_at, confirmed_by, created_at, trade,
+	price_delta, client_comment, rejected_at, rejected_by, change_order_id,
+	COALESCE((SELECT o.number FROM change_orders o WHERE o.id = material_selections.change_order_id), 0),
+	COALESCE((SELECT o.status FROM change_orders o WHERE o.id = material_selections.change_order_id), '')`
 
 func scanSelection(row interface{ Scan(...any) error }) (Selection, error) {
 	var selection Selection
 	var createdAt string
-	var confirmedAt sql.NullString
+	var confirmedAt, rejectedAt sql.NullString
+	var priceDelta, changeOrderID sql.NullInt64
 	err := row.Scan(&selection.ID, &selection.CaseID, &selection.Location, &selection.Item, &selection.Spec, &selection.Note,
-		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade)
+		&selection.Status, &confirmedAt, &selection.ConfirmedBy, &createdAt, &selection.Trade,
+		&priceDelta, &selection.ClientComment, &rejectedAt, &selection.RejectedBy, &changeOrderID, &selection.ChangeOrderNumber, &selection.ChangeOrderStatus)
 	if err != nil {
 		return Selection{}, err
 	}
 	selection.CreatedAt = mustParseTime(createdAt)
 	selection.ConfirmedAt = parseTime(confirmedAt)
+	selection.RejectedAt = parseTime(rejectedAt)
+	if priceDelta.Valid {
+		selection.PriceDelta = &priceDelta.Int64
+	}
+	if changeOrderID.Valid {
+		selection.ChangeOrderID = &changeOrderID.Int64
+	}
 	return selection, nil
 }
 
@@ -145,8 +179,8 @@ func (s *Store) CreateSelection(ctx context.Context, caseID int64, input Selecti
 func insertSelection(ctx context.Context, tx *Tx, caseID int64, input SelectionInput, proposalItemID sql.NullInt64, now string) (int64, error) {
 	var id int64
 	err := tx.QueryRowContext(ctx,
-		`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now, proposalItemID).Scan(&id)
+		`INSERT INTO material_selections (case_id, location, item, spec, note, trade, status, created_at, proposal_item_id, price_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		caseID, input.Location, input.Item, input.Spec, input.Note, input.Trade, SelectionDraft, now, proposalItemID, input.PriceDelta).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert selection: %w", err)
 	}
@@ -159,13 +193,13 @@ func (s *Store) UpdateSelection(ctx context.Context, id int64, input SelectionIn
 		return Selection{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
-		caseID, err := draftSelectionCase(ctx, tx, id)
+		caseID, err := unansweredSelectionCase(ctx, tx, id)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE material_selections SET location = ?, item = ?, spec = ?, note = ?, trade = ? WHERE id = ?`,
-			input.Location, input.Item, input.Spec, input.Note, input.Trade, id); err != nil {
+			`UPDATE material_selections SET location = ?, item = ?, spec = ?, note = ?, trade = ?, price_delta = ? WHERE id = ?`,
+			input.Location, input.Item, input.Spec, input.Note, input.Trade, input.PriceDelta, id); err != nil {
 			return fmt.Errorf("update selection: %w", err)
 		}
 		if err := detachSelectionPhotos(ctx, tx, id); err != nil {
@@ -199,7 +233,7 @@ func (s *Store) SetSelectionTrade(ctx context.Context, id int64, input Selection
 
 func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 	return s.inTx(ctx, func(tx *Tx) error {
-		caseID, err := draftSelectionCase(ctx, tx, id)
+		caseID, err := deletableSelectionCase(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -216,129 +250,22 @@ func (s *Store) DeleteSelection(ctx context.Context, id int64) error {
 	})
 }
 
-func (s *Store) ConfirmSelections(ctx context.Context, caseID int64, by Requester, choices []int64) error {
-	name, err := signerName(by.Name)
-	if err != nil {
-		return err
-	}
-	return s.inTx(ctx, func(tx *Tx) error {
-		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
-			return err
-		}
-		drafts, err := draftSelectionOptions(ctx, tx, caseID)
-		if err != nil {
-			return err
-		}
-		if len(drafts) == 0 {
-			return fmt.Errorf("%w: no selections are waiting for confirmation", ErrWrongState)
-		}
-		chosen, declined, err := pickSelectionOptions(drafts, choices)
-		if err != nil {
-			return err
-		}
-		now := s.timestamp()
-		for _, id := range chosen {
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE material_selections SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,
-				SelectionConfirmed, now, name, by.IP, by.UserAgent, id); err != nil {
-				return fmt.Errorf("confirm selection: %w", err)
-			}
-		}
-		for _, id := range declined {
-			if _, err := tx.ExecContext(ctx, `UPDATE material_selections SET status = ? WHERE id = ?`, SelectionDeclined, id); err != nil {
-				return fmt.Errorf("decline selection: %w", err)
-			}
-		}
-		if err := clearSelectionsReminder(ctx, tx, caseID); err != nil {
-			return err
-		}
-		return touchCase(ctx, tx, caseID, now)
-	})
+func unansweredSelectionCase(ctx context.Context, tx *Tx, id int64) (int64, error) {
+	return selectionCaseIn(ctx, tx, id, SelectionDraft)
 }
 
-type selectionOption struct {
-	id    int64
-	group string
+func deletableSelectionCase(ctx context.Context, tx *Tx, id int64) (int64, error) {
+	return selectionCaseIn(ctx, tx, id, SelectionDraft, SelectionRejected)
 }
 
-func draftSelectionOptions(ctx context.Context, tx *Tx, caseID int64) ([]selectionOption, error) {
-	rows, err := tx.QueryContext(ctx,
-		`SELECT id, location, item FROM material_selections WHERE case_id = ? AND status = ? ORDER BY id FOR UPDATE`, caseID, SelectionDraft)
-	if err != nil {
-		return nil, fmt.Errorf("list draft selections: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	options := []selectionOption{}
-	for rows.Next() {
-		var option selectionOption
-		var location, item string
-		if err := rows.Scan(&option.id, &location, &item); err != nil {
-			return nil, fmt.Errorf("scan draft selection: %w", err)
-		}
-		option.group = location + "\x00" + item
-		options = append(options, option)
-	}
-	return options, rows.Err()
-}
-
-func pickSelectionOptions(drafts []selectionOption, choices []int64) (chosen, declined []int64, err error) {
-	picked := map[int64]bool{}
-	for _, id := range choices {
-		picked[id] = true
-	}
-	groups := map[string][]int64{}
-	order := []string{}
-	for _, draft := range drafts {
-		if _, seen := groups[draft.group]; !seen {
-			order = append(order, draft.group)
-		}
-		groups[draft.group] = append(groups[draft.group], draft.id)
-	}
-	used := 0
-	for _, group := range order {
-		ids := groups[group]
-		if len(ids) == 1 {
-			chosen = append(chosen, ids[0])
-			if picked[ids[0]] {
-				used++
-			}
-			continue
-		}
-		var pick int64
-		for _, id := range ids {
-			if picked[id] {
-				if pick != 0 {
-					return nil, nil, fmt.Errorf("%w: choose exactly one option for each item", ErrInvalid)
-				}
-				pick = id
-			}
-		}
-		if pick == 0 {
-			return nil, nil, fmt.Errorf("%w: choose exactly one option for each item", ErrInvalid)
-		}
-		used++
-		for _, id := range ids {
-			if id == pick {
-				chosen = append(chosen, id)
-			} else {
-				declined = append(declined, id)
-			}
-		}
-	}
-	if used != len(picked) {
-		return nil, nil, fmt.Errorf("%w: choose exactly one option for each item", ErrInvalid)
-	}
-	return chosen, declined, nil
-}
-
-func draftSelectionCase(ctx context.Context, tx *Tx, id int64) (int64, error) {
+func selectionCaseIn(ctx context.Context, tx *Tx, id int64, allowed ...SelectionStatus) (int64, error) {
 	var caseID int64
 	var status SelectionStatus
 	err := tx.QueryRowContext(ctx, `SELECT case_id, status FROM material_selections WHERE id = ? FOR UPDATE`, id).Scan(&caseID, &status)
 	if err != nil {
 		return 0, notFoundIfNoRows(err)
 	}
-	if status != SelectionDraft {
+	if !slices.Contains(allowed, status) {
 		return 0, fmt.Errorf("%w: a confirmed selection cannot be changed", ErrWrongState)
 	}
 	return caseID, nil

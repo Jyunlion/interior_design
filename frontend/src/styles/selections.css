@@ -1,0 +1,50 @@
+.selection-spec,
+.selection-price {
+  margin: 0;
+}
+
+.selection-choice > legend {
+  margin-bottom: 8px;
+}
+
+.selection-price {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.selection-comment {
+  padding-left: 10px;
+  border-left: 3px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+.selection-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.selection-list .row {
+  align-items: baseline;
+}
+
+.selection-total {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.selection-total p {
+  margin: 0;
+}
+
+.selection-option--none {
+  padding-bottom: 8px;
+}
+
+.selection-reply {
+  margin-top: 8px;
+}

@@ -244,9 +244,13 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 	return s.loadChangeOrder(ctx, id)
 }
 
-func changeOrderTaxRate(ctx context.Context, tx *Tx, caseID int64) (int, error) {
+func (s *Store) ChangeOrderTaxRate(ctx context.Context, caseID int64) (int, error) {
+	return changeOrderTaxRate(ctx, s.db, caseID)
+}
+
+func changeOrderTaxRate(ctx context.Context, q scopeQueryer, caseID int64) (int, error) {
 	var taxRate int
-	err := tx.QueryRowContext(ctx,
+	err := q.QueryRowContext(ctx,
 		`SELECT tax_rate FROM quotes WHERE case_id = ? ORDER BY status = ? DESC, version DESC LIMIT 1`,
 		caseID, QuoteConfirmed).Scan(&taxRate)
 	if errors.Is(err, sql.ErrNoRows) {

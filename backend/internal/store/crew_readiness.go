@@ -19,6 +19,8 @@ const (
 type ReadinessGapKind string
 
 const (
+	GapSelectionOptions ReadinessGapKind = "selection_options"
+
 	GapSelections ReadinessGapKind = "selections"
 	GapMaterial   ReadinessGapKind = "material"
 	GapDrawing    ReadinessGapKind = "drawing"
@@ -68,6 +70,7 @@ type upcomingSelection struct {
 	Location string `json:"location"`
 	Item     string `json:"item"`
 	Trade    string `json:"trade"`
+	Rejected bool   `json:"rejected"`
 }
 
 type upcomingDrawing struct {
@@ -93,8 +96,10 @@ const upcomingWorkColumn = `
 				ORDER BY ka.starts_on, ka.ends_on, ka.id)
 			FROM crew_assignments ka WHERE ka.case_id = cases.id AND ka.starts_on <= ? AND ka.ends_on >= ?
 				AND (ka.done_at IS NULL OR (ka.rework_requested_at IS NOT NULL AND ka.rework_done_at IS NULL AND ka.done_confirmed_at IS NULL))),
-		'selections', (SELECT json_agg(json_build_object('location', s.location, 'item', s.item, 'trade', s.trade) ORDER BY s.id)
-			FROM material_selections s WHERE s.case_id = cases.id AND s.status = ? AND s.trade <> ''),
+		'selections', (SELECT json_agg(json_build_object('location', s.location, 'item', s.item, 'trade', s.trade, 'rejected', s.status = ?) ORDER BY s.id)
+			FROM material_selections s WHERE s.case_id = cases.id AND s.trade <> '' AND (s.status = ? OR (s.status = ? AND NOT EXISTS (
+				SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
+					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
 		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL),
 		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
@@ -108,7 +113,8 @@ const upcomingWorkColumn = `
 
 func upcomingWorkArgs(today string) []any {
 	until := shiftDate(today, CrewReadinessWithinDays)
-	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays), SelectionDraft, ShareSelections, ShareDrawingApproval,
+	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays),
+		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareDrawingApproval,
 		upcomingIssueSnippetLength, CrewIssueOpen}
 }
 
@@ -159,7 +165,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, today string) []Cr
 }
 
 func selectionGaps(crew upcomingWorkCrew, work upcomingWork) []ReadinessGap {
-	names := []string{}
+	waiting, rejected := []string{}, []string{}
 	seen := map[selectionPlace]bool{}
 	for _, selection := range work.Selections {
 		place := selectionPlace{location: selection.Location, item: selection.Item}
@@ -167,12 +173,21 @@ func selectionGaps(crew upcomingWorkCrew, work upcomingWork) []ReadinessGap {
 			continue
 		}
 		seen[place] = true
-		names = append(names, strings.TrimSpace(selection.Location+" "+selection.Item))
+		name := strings.TrimSpace(selection.Location + " " + selection.Item)
+		if selection.Rejected {
+			rejected = append(rejected, name)
+		} else {
+			waiting = append(waiting, name)
+		}
 	}
-	if len(names) == 0 {
-		return nil
+	gaps := []ReadinessGap{}
+	if len(waiting) > 0 {
+		gaps = append(gaps, ReadinessGap{Kind: GapSelections, Names: waiting, Sent: work.SelectionsSent})
 	}
-	return []ReadinessGap{{Kind: GapSelections, Names: names, Sent: work.SelectionsSent}}
+	if len(rejected) > 0 {
+		gaps = append(gaps, ReadinessGap{Kind: GapSelectionOptions, Names: rejected})
+	}
+	return gaps
 }
 
 func materialGaps(crew upcomingWorkCrew, orders []MaterialOrder, today string) []ReadinessGap {

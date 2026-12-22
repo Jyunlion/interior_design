@@ -69,14 +69,24 @@ export function contactPhone(contact: string): string {
   return contact.match(/\+?[\d][\d\s()-]{6,}\d/)?.[0] ?? ''
 }
 
+function specWithMaterialName(item: string, materialName: string, spec: string): string {
+  const name = materialName.trim()
+  return name === item.trim() || spec.includes(name) ? spec : [name, spec].filter(Boolean).join(' ')
+}
+
+export function asOptionOf(input: SelectionInput, item: string, prefill: SelectionInput): SelectionInput {
+  return { ...input, item, spec: specWithMaterialName(item, prefill.item, input.spec) }
+}
+
 export function applySelectionPrefill(input: SelectionInput, prefill: SelectionInput, previous: SelectionInput | null): SelectionInput {
   const ownItem = input.item.trim() !== '' && input.item !== previous?.item
   const ownTrade = input.trade !== '' && input.trade !== previous?.trade
   const ownPhotos = input.photoIds.filter((id) => !previous?.photoIds.includes(id))
+  const item = ownItem ? input.item : prefill.item
   return {
     ...input,
-    item: ownItem ? input.item : prefill.item,
-    spec: prefill.spec,
+    item,
+    spec: specWithMaterialName(item, prefill.item, prefill.spec),
     trade: ownTrade ? input.trade : prefill.trade,
     photoIds: [...ownPhotos, ...prefill.photoIds],
   }

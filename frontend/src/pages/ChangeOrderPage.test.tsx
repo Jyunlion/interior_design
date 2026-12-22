@@ -59,6 +59,30 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByText(/還沒儲存的變更單/)).toBeTruthy()
   })
 
+  it('links a draft made from selections back to them', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/change-orders/9')) {
+          return respond(saved)
+        }
+        if (url.endsWith('/selections')) {
+          return respond([{ id: 1, location: '客廳', item: '地板', changeOrderId: 9 }, { id: 2, location: '客浴', item: '地磚', changeOrderId: 4 }])
+        }
+        return respond(/client-requests|measurements|link-opens/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: '客廳・地板' })).toHaveAttribute('href', '/cases/7?tab=selections')
+  })
+
   it('previews which billing period the draft total lands in', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input)

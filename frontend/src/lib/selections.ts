@@ -6,13 +6,17 @@ export function selectionTitle(selection: Pick<Selection, 'location' | 'item'>):
   return [selection.location, selection.item].filter(Boolean).join('・')
 }
 
+function placeKey(selection: Pick<Selection, 'location' | 'item'>): string {
+  return `${selection.location}\u0000${selection.item}`
+}
+
 export function draftGroups(selections: Selection[]): SelectionGroup[] {
   const groups = new Map<string, SelectionGroup>()
   for (const selection of selections) {
     if (selection.status !== 'draft') {
       continue
     }
-    const key = `${selection.location}\u0000${selection.item}`
+    const key = placeKey(selection)
     const group = groups.get(key) ?? { key, title: selectionTitle(selection), options: [] }
     group.options.push(selection)
     groups.set(key, group)
@@ -32,4 +36,64 @@ export function optionLabels(selections: Selection[]): Map<number, string> {
     }
   }
   return labels
+}
+
+type PlaceProgress = { waiting: boolean; confirmed?: Selection; rejected?: Selection }
+
+function answeredAfter(a: Selection, aAt: string | null | undefined, b: Selection, bAt: string | null | undefined): boolean {
+  const difference = Date.parse(aAt ?? '') - Date.parse(bAt ?? '')
+  return difference ? difference > 0 : a.id > b.id
+}
+
+function progressByPlace(selections: Selection[]): Map<string, PlaceProgress> {
+  const places = new Map<string, PlaceProgress>()
+  for (const selection of selections) {
+    const key = placeKey(selection)
+    const place = places.get(key) ?? { waiting: false }
+    if (selection.status === 'draft') {
+      place.waiting = true
+    } else if (selection.status === 'confirmed' && (!place.confirmed || answeredAfter(selection, selection.confirmedAt, place.confirmed, place.confirmed.confirmedAt))) {
+      place.confirmed = selection
+    } else if (selection.status === 'rejected' && (!place.rejected || answeredAfter(selection, selection.rejectedAt, place.rejected, place.rejected.rejectedAt))) {
+      place.rejected = selection
+    }
+    places.set(key, place)
+  }
+  return places
+}
+
+function wantsOtherOptions({ waiting, confirmed, rejected }: PlaceProgress): boolean {
+  return !waiting && rejected !== undefined && (!confirmed || answeredAfter(rejected, rejected.rejectedAt, confirmed, confirmed.confirmedAt))
+}
+
+export function rejectedPlaces(selections: Selection[]): Selection[] {
+  return [...progressByPlace(selections).values()].flatMap((place) => (place.rejected && wantsOtherOptions(place) ? [place.rejected] : []))
+}
+
+export function lastRejection(selections: Selection[], group: SelectionGroup): Selection | undefined {
+  const place = progressByPlace(selections).get(group.key)
+  return place && wantsOtherOptions({ ...place, waiting: false }) ? place.rejected : undefined
+}
+
+export function unbilledDifferences(selections: Selection[]): Selection[] {
+  return [...progressByPlace(selections).values()].flatMap((place) =>
+    place.confirmed && !place.waiting && !wantsOtherOptions(place) && place.confirmed.priceDelta && !place.confirmed.changeOrderId ? [place.confirmed] : [],
+  )
+}
+
+export function earlierChangeOrder(selections: Selection[], selection: Selection): number | undefined {
+  return selections.find((other) => other.id !== selection.id && placeKey(other) === placeKey(selection) && other.changeOrderId && other.changeOrderStatus !== 'rejected')?.changeOrderNumber
+}
+
+export function openItemsAt(selections: Selection[], location: string): string[] {
+  const place = location.trim()
+  if (!place) {
+    return []
+  }
+  const open = [...selections.filter((selection) => selection.status === 'draft'), ...rejectedPlaces(selections)]
+  return [...new Set(open.filter((selection) => selection.location === place).map((selection) => selection.item))]
+}
+
+export function selectionsFromChangeOrder(selections: Selection[], orderId: number): Selection[] {
+  return selections.filter((selection) => selection.changeOrderId === orderId)
 }
