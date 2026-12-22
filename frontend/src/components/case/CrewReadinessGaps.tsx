@@ -8,6 +8,7 @@ import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { crewIssuesAnchor } from '../../lib/crewIssues.ts'
 import { readinessGapText, startsSoon } from '../../lib/crewReadiness.ts'
 import { delayRiskAnchor } from '../../lib/delayRisk.ts'
+import { photoListAnchor } from '../../lib/photoLists.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { vendorDeliveryMessage } from '../../lib/materialOrders.ts'
 import { scheduleAnchor } from '../../lib/schedule.ts'
@@ -76,6 +77,8 @@ function gapAction(caseData: Case, gap: ReadinessGap): GapAction | null {
       const listed = caseData.summary.delayRisks?.some((risk) => risk.kind === 'unreported' && risk.assignmentId === gap.id)
       return { label: `看${gap.trade}`, anchor: listed ? delayRiskAnchor : scheduleAnchor(gap.id ?? 0) }
     }
+    case 'photos':
+      return { label: '補照片', anchor: photoListAnchor(gap.id ?? 0) }
     case 'issue':
       return { label: '看問題', anchor: crewIssuesAnchor }
     case 'crew':

@@ -13,7 +13,7 @@ import { clearLocalSiteLog, loadLocalSiteLog, saveLocalSiteLog } from '../lib/lo
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { appendPhrase } from '../lib/phrases.ts'
 import { laborReportsOn, laborReportsText, stopReasonChoices } from '../lib/stopDays.ts'
-import { addCrewReport, addTradeLine, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
+import { addCrewReport, addTradeLine, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsOnDay, crewsWithConcealedPhotos, concealedPhotoIds, concealedPhotosLine } from '../lib/schedule.ts'
 import { siteLogAnchor } from '../lib/siteLogs.ts'
 import { offReason } from '../lib/workCalendar.ts'
 
@@ -100,9 +100,16 @@ function SiteLogFormPage() {
 
   const crews = crewsOnDay(schedule, logDate)
   const reports = crewReportsOn(schedule, logDate)
+  const concealedCrews = crewsWithConcealedPhotos(schedule, logDate)
   const prefillLines = crewPrefillLines(schedule, logDate)
   const dayOffReason = offReason(workCalendar, logDate)
   const laborReports = stopped ? laborReportsOn(schedule, logDate) : []
+
+  function bringConcealedPhotos(crew: CrewAssignment) {
+    setSummary((current) => appendLines(current, [concealedPhotosLine(crew)]))
+    setPhotoIds((current) => [...current, ...concealedPhotoIds(crew).filter((id) => !current.includes(id))])
+    setConcealedWork(true)
+  }
 
   function saveLog(input: SiteLogInput): Promise<SiteLog> {
     if (logId !== null) {
@@ -247,6 +254,18 @@ function SiteLogFormPage() {
                     }}
                   >
                     ＋ {crewLabel(report)}完工{report.photoIds.length > 0 && `・${report.photoIds.length} 張照片`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {concealedCrews.length > 0 && (
+            <div className="stack">
+              <span className="hint">封起來前拍的照片（帶入後，業主進度連結看得到）</span>
+              <div className="chip-row">
+                {concealedCrews.map((crew) => (
+                  <button key={crew.id} type="button" className="chip-link" onClick={() => bringConcealedPhotos(crew)}>
+                    ＋ {crewLabel(crew)}隱蔽工程・{concealedPhotoIds(crew).length} 張照片
                   </button>
                 ))}
               </div>

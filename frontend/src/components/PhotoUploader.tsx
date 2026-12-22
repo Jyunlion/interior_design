@@ -19,6 +19,7 @@ type Props = {
   disabled?: boolean
   full?: boolean
   addLabel?: string
+  inputLabel?: string
   alt?: string
   markup?: boolean
   persistKey?: string
@@ -66,6 +67,7 @@ function PhotoUploader({
   disabled = false,
   full = false,
   addLabel = '加入照片',
+  inputLabel,
   alt = '已上傳照片',
   markup = upload === undefined,
   persistKey,
@@ -273,7 +275,7 @@ function PhotoUploader({
       {!disabled && !full && (
         <label className="button button--secondary">
           {addLabel}
-          <input className="visually-hidden" type="file" accept="image/*" multiple onChange={handleFiles} />
+          <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
         </label>
       )}
       {busy > 0 && (

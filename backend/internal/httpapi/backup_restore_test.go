@@ -93,6 +93,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "油漆", Name: "乳膠漆", Unit: "坪", UnitPrice: 1200, UnitCost: 800}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, "/api/materials", store.MaterialInput{Trade: "泥作", Name: "地磚", Spec: "霧面灰 60x60", Vendor: "大同建材", VendorContact: "02-2222-3333", Price: 1800, Unit: "坪", Note: "交期兩週", PhotoIDs: []int64{uploadedPhotoID(tc, "/api/material-photos")}}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, "/api/quote-bundles", store.QuoteBundleInput{Name: "浴室翻新", Items: bathroomItems()}, http.StatusCreated, nil)
+	tc.do(http.MethodPut, "/api/photo-lists", photoListsRequest{Lists: []store.PhotoListInput{{Trade: "鋁窗", Names: []string{"窗框防水"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, "/api/care-guides", map[string]any{"guides": []map[string]any{{"trade": "冷氣", "tips": []string{"濾網每月清洗"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": "驗收前", "forClient": true, "items": []string{"確認驗收時間"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, "/api/site-log-phrases", map[string]any{"trade": "木作", "phrase": "門片安裝完成"}, http.StatusCreated, nil)
@@ -162,6 +163,14 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-requests", store.CrewRequestInput{Name: "阿明", Item: "需要先清場"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", requestView.Crew.Requests[0].ID), store.CrewRequestHandleInput{Reply: "明天早上送到"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/line-sent", requestView.Crew.Requests[0].ID), nil, http.StatusOK, nil)
+	waterproof := tc.assignWithPhotos(caseID, store.CrewAssignmentInput{Trade: "防水", CrewName: "阿防", StartsOn: "2027-01-10", EndsOn: "2027-01-11"}, "防水層與轉角", "試水水位", "管線根部與地排")
+	waterproofToken := tc.assignmentLink(waterproof.ID)
+	uploadedPhotoID(client, fmt.Sprintf("/api/share/%s/photo-items/%d/photos", waterproofToken, waterproof.PhotoItems[0].ID))
+	tc.do(http.MethodPut, fmt.Sprintf("/api/photo-items/%d/waived", waterproof.PhotoItems[2].ID), store.CrewPhotoItemWaivedInput{Waived: true}, http.StatusOK, nil)
+	client.do(http.MethodPost, "/api/share/"+waterproofToken+"/done", store.CrewDoneInput{Name: "阿防", PhotosMissingReason: "已經貼磚"}, http.StatusOK, nil)
+	removedVisit := tc.assignWithPhotos(caseID, store.CrewAssignmentInput{Trade: "空調", CrewName: "阿涼", StartsOn: "2027-01-12", EndsOn: "2027-01-12"}, "冷媒管走向")
+	tc.do(http.MethodPost, fmt.Sprintf("/api/photo-items/%d/photos", removedVisit.PhotoItems[0].ID), store.CrewPhotoItemPhotosInput{PhotoIDs: []int64{tc.uploadPhoto(caseID).ID}}, http.StatusOK, nil)
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/schedule/%d", removedVisit.ID), nil, http.StatusNoContent, nil)
 	issuePhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-issue-photos")
 	var issueView shareView
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-issues", store.CrewIssueInput{Name: "阿明", Description: "浴室牆內漏水", Waiting: true, PhotoIDs: []int64{issuePhoto}}, http.StatusCreated, &issueView)
@@ -352,6 +361,10 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowIsTrue(t, tables["crew_issues"], "waiting") || !anyRowHas(t, tables["crew_issues"], "todo_id") || !anyRowHas(t, tables["crew_issues"], "change_order_id") || !anyRowHas(t, tables["photos"], "crew_issue_id") {
 		t.Fatal("seed data must include a crew site issue with a photo turned into a todo and a change order")
+	}
+	if !anyRowHas(t, tables["photos"], "crew_photo_item_id") || !anyRowHas(t, tables["crew_photo_items"], "waived_at") || !anyRowContains(t, tables["crew_photo_items"], "kept_trade", "空調") ||
+		!anyRowContains(t, tables["crew_assignments"], "photo_missing_reason", "已經貼磚") || !anyRowHas(t, tables["studio_photo_lists"], "lists") {
+		t.Fatal("seed data must include concealed work photo lists with a photo, a waived item, a reason and an item kept after its schedule was deleted")
 	}
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
 		t.Fatal("seed data must include a crew request reply sent on LINE")

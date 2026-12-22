@@ -132,7 +132,7 @@ export type DelayRisk = {
 }
 
 export type ReadinessGap = {
-  kind: 'selections' | 'selection_options' | 'material' | 'drawing' | 'rework' | 'unreported' | 'issue' | 'crew'
+  kind: 'selections' | 'selection_options' | 'material' | 'drawing' | 'rework' | 'unreported' | 'photos' | 'issue' | 'crew'
   id?: number
   trade?: string
   names?: string[]
@@ -809,6 +809,13 @@ export type ShareCrew = {
   previousHandoffs?: ShareCrewHandoff[]
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
+  photoItems?: ShareCrewPhotoItem[]
+}
+
+export type ShareCrewPhotoItem = {
+  id: number
+  name: string
+  photoIds: number[]
 }
 
 export type ShareCrewMaterial = {
@@ -881,6 +888,7 @@ export type CrewDoneInput = {
   unfinishedItemKeys?: string[]
   handoffNote?: string
   handoffPhotoIds?: number[]
+  photosMissingReason?: string
 }
 
 export type CrewLeftoverInput = {
@@ -1002,6 +1010,34 @@ export type CrewAssignmentInput = {
   agreedPay: number | null
   dayRate?: number | null
   sundayWork: boolean
+  photoList?: string[]
+}
+
+export type PhotoListInput = {
+  trade: string
+  names: string[]
+}
+
+export type PhotoList = PhotoListInput
+
+export type CrewPhotoItem = ShareCrewPhotoItem & { waived: boolean }
+
+export type CrewPhotoItemPhotosInput = {
+  photoIds: number[]
+}
+
+export type CrewPhotoItemWaivedInput = {
+  waived: boolean
+}
+
+export type ConcealedPhotoGroup = {
+  source: 'crew' | 'site_log'
+  id: number
+  trade: string
+  crewName: string
+  name: string
+  takenOn: string
+  photoIds: number[]
 }
 
 export type Crew = {
@@ -1099,6 +1135,8 @@ export type CrewAssignment = CrewAssignmentInput & {
   doneConfirmedAt?: string | null
   rework?: CrewRework | null
   openPunchItems?: number
+  photoItems?: CrewPhotoItem[]
+  photosMissingReason?: string
 }
 
 export type CrewLaborDay = ShareCrewLaborDay & { reportedBy: string; reportedAt: string; correctedAt: string | null }

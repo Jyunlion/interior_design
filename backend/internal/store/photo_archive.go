@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 )
 
 type ArchivePhoto struct {
@@ -16,19 +17,30 @@ func PhotoExtension(contentType string) string {
 	return allowedPhotoTypes[contentType]
 }
 
+func archiveFileName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r < ' ' || strings.ContainsRune(`/\:*?"<>|`, r) {
+			return '-'
+		}
+		return r
+	}, name)
+}
+
 func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchivePhoto, error) {
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.id, p.case_id, p.file_name, p.content_type, p.site_log_id, p.change_order_id, p.punch_item_id, p.selection_id,
-		        COALESCE(l.log_date, ''), COALESCE(o.number, 0), p.is_reference
+		        COALESCE(l.log_date, ''), COALESCE(o.number, 0), p.is_reference, COALESCE(i.name, ''), COALESCE(ca.trade, i.kept_trade, '')
 		 FROM photos p
 		 LEFT JOIN site_logs l ON l.id = p.site_log_id
 		 LEFT JOIN change_orders o ON o.id = p.change_order_id
+		 LEFT JOIN crew_photo_items i ON i.id = p.crew_photo_item_id
+		 LEFT JOIN crew_assignments ca ON ca.id = i.crew_assignment_id
 		 WHERE p.case_id = ? AND p.expense_id IS NULL
-		   AND (p.site_log_id IS NOT NULL OR p.change_order_id IS NOT NULL OR p.punch_item_id IS NOT NULL OR p.selection_id IS NOT NULL
-		        OR EXISTS (SELECT 1 FROM design_proposal_items i WHERE i.photo_id = p.id))
+		   AND (p.site_log_id IS NOT NULL OR p.change_order_id IS NOT NULL OR p.punch_item_id IS NOT NULL OR p.selection_id IS NOT NULL OR i.id IS NOT NULL
+		        OR EXISTS (SELECT 1 FROM design_proposal_items d WHERE d.photo_id = p.id))
 		 ORDER BY COALESCE(l.log_date, ''), p.id`, caseID)
 	if err != nil {
 		return nil, fmt.Errorf("list archive photos: %w", err)
@@ -38,15 +50,17 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 	for rows.Next() {
 		var photo ArchivePhoto
 		var siteLogID, changeOrderID, punchItemID, selectionID sql.NullInt64
-		var logDate string
+		var logDate, itemName, itemTrade string
 		var orderNumber int64
 		var reference bool
-		if err := rows.Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &logDate, &orderNumber, &reference); err != nil {
+		if err := rows.Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &logDate, &orderNumber, &reference, &itemName, &itemTrade); err != nil {
 			return nil, fmt.Errorf("scan archive photo: %w", err)
 		}
 		switch {
 		case reference:
 			photo.Folder, photo.Label = "參考照片", "參考"
+		case itemName != "":
+			photo.Folder, photo.Label = "隱蔽工程", archiveFileName(itemTrade+"_"+itemName)
 		case siteLogID.Valid:
 			photo.Folder, photo.Label = "施工日誌", logDate
 		case changeOrderID.Valid:
