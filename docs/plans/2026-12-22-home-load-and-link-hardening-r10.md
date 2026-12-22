@@ -2,7 +2,7 @@
 
 - 日期：2026-12-22
 - 狀態：完成，待合併
-- PR：
+- PR：[#513](https://github.com/Jyunlion/interior_design/pull/513)
 - 參考：[首頁與案件列表效能](2026-12-19-home-case-list-perf.md)、[第九輪公開端點檢查](2026-12-22-public-write-hardening-r9.md)
 
 ## 量測方式
