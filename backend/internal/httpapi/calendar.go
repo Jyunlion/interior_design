@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -215,6 +216,9 @@ func appointmentEvent(appointment store.Appointment) ical.Event {
 		Description: appointment.Note,
 		Location:    location,
 		StartsOn:    parseDay(appointment.StartsOn),
+	}
+	if appointment.IntakeID != 0 {
+		event.UID, event.Summary = fmt.Sprintf("intake-%d-meeting", appointment.IntakeID), "新客見面｜"+cmp.Or(appointment.CaseName, "未命名的新客")
 	}
 	if at, err := time.ParseInLocation("2006-01-02 15:04", appointment.StartsOn+" "+appointment.StartsAt, domain.Taipei); err == nil {
 		event.StartsAt, event.Duration = at, time.Hour

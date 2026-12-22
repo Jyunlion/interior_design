@@ -174,6 +174,7 @@ function CaseHandover({ caseData }: Props) {
   const startRequest = useLatestRequest()
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${handoverAnchor}`
+  const [linkCreated, setLinkCreated] = useState(false)
   const loaded = data !== null
 
   const load = useCallback(() => {
@@ -219,6 +220,7 @@ function CaseHandover({ caseData }: Props) {
     try {
       const { token } = await api.handoverLink(caseData.id)
       setData((current) => current && { ...current, token })
+      setLinkCreated(true)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -302,6 +304,7 @@ function CaseHandover({ caseData }: Props) {
           {data.items.length > 0 &&
             (data.token ? (
               <ShareActions
+                reveal={linkCreated}
                 token={data.token}
                 title="點交連結"
                 message={handoverMessage(caseData, data.items)}

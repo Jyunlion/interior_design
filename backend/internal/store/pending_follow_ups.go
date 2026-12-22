@@ -12,6 +12,8 @@ type pendingFollowUps struct {
 	CrewResults []int64 `json:"crewResults"`
 	ToRedo      int     `json:"toRedo"`
 	ToPrice     int     `json:"toPrice"`
+
+	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
 }
 
 const crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
@@ -37,6 +39,7 @@ const pendingFollowUpsColumn = `
 			AND ` + changeOrderHasSource + ` AND NOT ` + crewStoppedForOrder + `),
 		'crewResults', (SELECT json_agg(o.id ORDER BY o.id) FROM crew_issues i JOIN change_orders o ON o.id = i.change_order_id
 			WHERE i.case_id = cases.id AND ` + crewResultUntold + `),
+		'outdatedCreditQuotes', (SELECT json_agg(q.id ORDER BY q.id) FROM quotes q WHERE q.case_id = cases.id AND q.status = '` + string(QuoteSent) + `' AND ` + quoteCreditOutdated + `),
 		'toRedo', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionRejected) + `' AND NOT ` + selectionReplacedAfter + `),
 		'toPrice', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> 0
 			AND s.change_order_id IS NULL AND s.price_settled_at IS NULL AND NOT ` + selectionReplacedAfter + `))
@@ -53,6 +56,7 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
 	summary.CrewChangeDrafts = pending.CrewDrafts
 	summary.ChangeDrafts = pending.OtherDrafts
 	summary.CrewResultsToTell = pending.CrewResults
+	summary.OutdatedCreditQuotes = pending.OutdatedCreditQuotes
 	summary.SelectionsToRedo = pending.ToRedo
 	summary.SelectionsToPrice = pending.ToPrice
 	return nil

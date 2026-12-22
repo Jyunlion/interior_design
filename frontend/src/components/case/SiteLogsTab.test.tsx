@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../../api/types.ts'
@@ -59,7 +59,22 @@ describe('SiteLogsTab', () => {
       </MemoryRouter>,
     )
     await screen.findByText('補寫拆除')
-    expect(scrolled).toEqual(['site-log-2'])
+    await waitFor(() => expect(scrolled).toEqual(['site-log-2']))
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  it('brings the progress link it just opened into view', async () => {
+    const revealed = vi.fn()
+    Element.prototype.scrollIntoView = revealed
+    vi.stubGlobal('fetch', vi.fn((_: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(init?.method === 'POST' ? { token: 'tok' } : []))))
+    render(
+      <MemoryRouter>
+        <SiteLogsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '業主進度連結' }))
+    await screen.findByText('業主進度連結', { selector: 'p' })
+    await waitFor(() => expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ block: 'nearest' })))
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 

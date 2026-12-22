@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { intakeApi } from '../api/client.ts'
 import type { ClientIntake } from '../api/types.ts'
-import { awaitingCase, intakeTitle, longestWaiting, recentlyOpenedUnfilled } from '../lib/clientIntakes.ts'
+import { awaitingCase, intakeTitle, longestWaiting, meetingStage, recentlyOpenedUnfilled } from '../lib/clientIntakes.ts'
 import { formatShortDateTime, todayInTaipei } from '../lib/format.ts'
 import FirstMeetingLink from './leads/FirstMeetingLink.tsx'
+import MeetingForm from './leads/MeetingForm.tsx'
+import MeetingNotices from './leads/MeetingNotices.tsx'
 
 function openedText(opened: ClientIntake[]): string {
   if (opened.length === 1) {
@@ -15,32 +17,45 @@ function openedText(opened: ClientIntake[]): string {
 
 function IntakeNotice() {
   const [intakes, setIntakes] = useState<ClientIntake[]>([])
+  const [arranging, setArranging] = useState(false)
   const [now] = useState(() => new Date())
 
-  useEffect(() => {
+  const load = useCallback(() => {
     intakeApi
       .list()
       .then(setIntakes)
       .catch(() => setIntakes([]))
   }, [])
 
-  const waiting = awaitingCase(intakes)
-  const waitedDays = longestWaiting(waiting, todayInTaipei())
+  useEffect(load, [load])
+
+  const today = todayInTaipei()
+  const answered = awaitingCase(intakes)
+  const waiting = answered.filter((intake) => meetingStage(intake, today) === 'none')
+  const waitedDays = longestWaiting(waiting, today)
   const opened = recentlyOpenedUnfilled(intakes, now)
   return (
     <>
+      <MeetingNotices intakes={answered} today={today} onDecided={load} />
       {waiting.length === 1 && (
         <div className="notice stack">
           <p>
             {intakeTitle(waiting[0])} 填好需求調查了
             {waitedDays > 0 && <strong className="text-warning">，已等 {waitedDays} 天</strong>}
           </p>
-          <div className="button-row">
-            <FirstMeetingLink intake={waiting[0]} />
-            <Link className="button button--secondary button--small" to={`/intakes?open=${waiting[0].id}`}>
-              查看
-            </Link>
-          </div>
+          {arranging ? (
+            <MeetingForm intake={waiting[0]} onSaved={() => { setArranging(false); load() }} onCancel={() => setArranging(false)} />
+          ) : (
+            <div className="button-row">
+              <FirstMeetingLink intake={waiting[0]} />
+              <button type="button" className="button button--secondary button--small" onClick={() => setArranging(true)}>
+                約好了
+              </button>
+              <Link className="button button--secondary button--small" to={`/intakes?open=${waiting[0].id}`}>
+                查看
+              </Link>
+            </div>
+          )}
         </div>
       )}
       {waiting.length > 1 && (

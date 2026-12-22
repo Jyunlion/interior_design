@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientIntake } from '../api/types.ts'
@@ -86,5 +86,60 @@ describe('IntakeNotice', () => {
     )
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
+  })
+
+  const answered: ClientIntake = { ...base, status: 'submitted', contactName: '王美麗', submittedAt: '2026-12-10T00:00:00Z', updatedAt: '2026-12-10T00:00:00Z' }
+
+  function renderNotice(path: (method: string, url: string, body: unknown) => unknown) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const result = path(init?.method ?? 'GET', String(input), init?.body ? JSON.parse(String(init.body)) : undefined)
+        return Promise.resolve(result === null ? new Response(null, { status: 204 }) : new Response(JSON.stringify(result), { headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <IntakeNotice />
+      </MemoryRouter>,
+    )
+  }
+
+  it('turns the wait into the meeting once the designer records it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T02:00:00Z') })
+    let current = answered
+    renderNotice((method, _url, body) => {
+      if (method === 'PUT') {
+        expect(body).toEqual({ meetingOn: '2026-12-28', meetingAt: '14:00' })
+        current = { ...current, ...(body as object) }
+        return current
+      }
+      return [current]
+    })
+    expect(await screen.findByText('，已等 12 天')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '約好了' }))
+    fireEvent.change(screen.getByLabelText('見面日期'), { target: { value: '2026-12-28' } })
+    fireEvent.change(screen.getByLabelText('時間（選填）'), { target: { value: '14:00' } })
+    fireEvent.click(screen.getByRole('button', { name: '記下見面時間' }))
+    expect(await screen.findByText('王美麗 12/28（一） 14:00 見面')).toBeInTheDocument()
+    expect(screen.queryByText(/已等/)).toBeNull()
+  })
+
+  it('asks for the next step after the day and stops asking once answered', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T02:00:00Z') })
+    let paused = false
+    renderNotice((method, url) => {
+      if (method === 'POST') {
+        expect(url).toBe('/api/client-intakes/1/pause')
+        paused = true
+        return null
+      }
+      return [{ ...answered, meetingOn: '2026-12-28', pausedAt: paused ? '2026-12-29T02:00:00Z' : null }]
+    })
+    expect(await screen.findByText('王美麗 12/28（一）見面，見過了嗎？選下一步')).toBeInTheDocument()
+    expect(screen.queryByText(/已等/)).toBeNull()
+    expect(screen.getByRole('link', { name: '建立案件' })).toHaveAttribute('href', '/cases/new?intake=1')
+    fireEvent.click(screen.getByRole('button', { name: '暫不進行' }))
+    await waitFor(() => expect(screen.queryByText(/見過了嗎/)).toBeNull())
   })
 })

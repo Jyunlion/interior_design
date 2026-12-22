@@ -9,6 +9,7 @@ import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices
 import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 import { leadsPath, leadTitle } from './leads.ts'
+import { quotePath } from './quoteLinks.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
 import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
@@ -18,7 +19,7 @@ import { dueSelectionTiming, dueSelectionTitle, selectionOrdersPath } from './se
 import { clientRefundsPath } from './settlement.ts'
 import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -42,6 +43,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'drawingUpdates',
   'crewReadiness',
   'selectionsToOrder',
+  'quoteCredit',
   'unsentShares',
   'remind',
   'drawings',
@@ -173,6 +175,7 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   selectionsToRedo: (c) => `/cases/${c.id}?tab=selections`,
   selectionsToPrice: (c) => `/cases/${c.id}?tab=selections`,
   changeDrafts: (c) => changeOrderPath(c.summary.changeDrafts, `/cases/${c.id}?tab=changes`),
+  quoteCredit: (c) => (c.summary.outdatedCreditQuotes?.length === 1 ? quotePath(c.summary.outdatedCreditQuotes[0], c.id) : `/cases/${c.id}?tab=quotes`),
   delayRisk: (c) => `/cases/${c.id}?tab=schedule#${delayRiskAnchor}`,
   crewReadiness: (c) => readinessPath(c.id, homeReadiness(c.summary)),
   warrantyCheckin: (c) => `/cases/${c.id}#${warrantyCheckinAnchor}`,
@@ -204,6 +207,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
   selectionsToRedo: (summary) => summary.selectionsToRedo ?? 0,
   selectionsToPrice: (summary) => summary.selectionsToPrice ?? 0,
   changeDrafts: (summary) => summary.changeDrafts?.length ?? 0,
+  quoteCredit: (summary) => summary.outdatedCreditQuotes?.length ?? 0,
   delayRisk: delayRiskCount,
   crewReadiness: (summary) => homeReadiness(summary).length,
   warrantyCheckin: warrantyCheckinDueCount,
@@ -231,6 +235,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   selectionsToRedo: '業主都不喜歡，要補新選項',
   selectionsToPrice: '業主選的有價差，還沒開變更單',
   changeDrafts: '變更單草稿還沒傳給業主',
+  quoteCredit: '設計費折抵變了，報價要更新才能簽',
   delayRisk: '可能延誤',
   crewReadiness: '進場前還缺東西',
   warrantyCheckin: '保固快到期',
@@ -254,7 +259,7 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
   return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail, focus: key }
 }
 
-const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'unsentShares', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'] as const
+const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'unsentShares', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit'] as const
 
 const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'clientReplies' | 'materialOrders' | 'feedback' | 'designSteps' | 'selectionsToOrder'>, string> = {
   crewIssuesWaiting: '件',
@@ -266,6 +271,7 @@ const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness' | 'wa
   selectionsToRedo: '項',
   selectionsToPrice: '項',
   changeDrafts: '張',
+  quoteCredit: '份',
   drawings: '份',
   crewClaims: '筆',
   unpaidLabor: '位',
