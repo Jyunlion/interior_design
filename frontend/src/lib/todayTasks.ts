@@ -93,7 +93,7 @@ export function remindCount(summary: CaseSummary): number {
 }
 
 export function drawingRemindCount(summary: CaseSummary): number {
-  return readinessCovers(summary, 'drawing') ? 0 : (summary.drawingRemindsDue ?? 0)
+  return Math.max(0, (summary.drawingRemindsDue ?? 0) - (summary.drawingRemindsBlocking ?? 0))
 }
 
 export function materialChaseCount(summary: CaseSummary): number {

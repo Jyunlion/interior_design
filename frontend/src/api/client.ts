@@ -49,6 +49,7 @@ import type {
   ProposalReplyInput,
   ProposalSelection,
   ProposalSelectionsInput,
+  DocumentTradesInput,
   DocumentUpload,
   Photo,
   PunchItem,
@@ -101,7 +102,7 @@ import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
 import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
-import { drawingReviewInput, drawingReviewTodosInput } from './inputs.ts'
+import { documentTradesInput, drawingReviewInput, drawingReviewTodosInput } from './inputs.ts'
 import type { CaseDrawingReviews, DrawingReview, DrawingReviewInput, DrawingReviewTodosInput } from './types.ts'
 import { todoBulkInput, todoTemplateInput, todoTemplateItemInput } from './inputs.ts'
 import { stopNoticeInput, stopNoticeSentInput } from './inputs.ts'
@@ -533,8 +534,10 @@ export const api = {
     if (input.groupId) {
       form.append('groupId', String(input.groupId))
     }
+    input.trades?.forEach((trade) => form.append('trades', trade))
     return request<CaseDocument>('POST', `/cases/${caseId}/documents`, form)
   },
+  setDocumentTrades: (id: number, input: DocumentTradesInput) => request<CaseDocument>('PUT', `/documents/${id}/trades`, documentTradesInput(input)),
   deleteDocument: (id: number) => request<void>('DELETE', `/documents/${id}`),
   listDrawingReviews: (caseId: number) => request<CaseDrawingReviews>('GET', `/cases/${caseId}/drawing-reviews`),
   reviewDrawing: (id: number, input: DrawingReviewInput) => request<DrawingReview>('POST', `/documents/${id}/review`, drawingReviewInput(input)),
@@ -542,7 +545,7 @@ export const api = {
   documentLink: (id: number) => request<{ token: string }>('POST', `/documents/${id}/link`),
   requestDocumentApproval: (id: number) => request<{ token: string }>('POST', `/documents/${id}/approval`),
   recordDocumentApprovalReminder: (id: number) => request<CaseDocument>('POST', `/documents/${id}/approval/reminded`),
-  crewAssignmentLink: (id: number) => request<{ token: string; work: { hasConfirmedQuote: boolean; items: CrewMessageItem[] }; selections?: CrewSelectionCount }>('POST', `/schedule/${id}/link`),
+  crewAssignmentLink: (id: number) => request<{ token: string; work: { hasConfirmedQuote: boolean; items: CrewMessageItem[] }; selections?: CrewSelectionCount; drawings?: string[] }>('POST', `/schedule/${id}/link`),
   listExpenses: (caseId: number) => request<Expense[]>('GET', `/cases/${caseId}/expenses`),
   createExpense: (caseId: number, input: ExpenseInput) => request<Expense>('POST', `/cases/${caseId}/expenses`, expenseInput(input)),
   updateExpense: (id: number, input: ExpenseInput) => request<Expense>('PUT', `/expenses/${id}`, expenseInput(input)),

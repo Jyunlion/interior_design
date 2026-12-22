@@ -30,6 +30,7 @@ type PendingDocumentApproval struct {
 }
 
 func (d CaseDocument) ForClient() CaseDocument {
+	d.Trades = nil
 	if d.Approval != nil {
 		approval := *d.Approval
 		approval.ShareToken = ""

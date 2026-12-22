@@ -23,7 +23,7 @@
 - 期間：今天起到 7 天後進場、還沒回報完工的排程；未封存、未驗收的案件。7 天剛好夠提醒業主兩輪（同一份 3 天才再提醒一次）再留一天追廠商，也和業主進度連結「接下來 7 天」一致；更長會把還早的事變成待辦。
 - 選材：同工種（`SameTrade`）還是草稿的位置＋項目，同一位置多個選項算一項；沒設工種的選材不列（選材分頁本來就提醒補工種）。
 - 材料：同工種還沒到貨，而且沒有到貨日、已逾期、晚於進場日，或明天（含）前就要進場。預計在進場前到、還有時間的不列。
-- 圖面：已請業主簽名、最新版還沒簽的，不分工種，每一組都列（圖面沒有工種欄位）。沒送簽的不猜。
+- 圖面：已請業主簽名、最新版還沒簽的。有標工種的只列在同工種那組，沒標的每一組都列（[drawing-trades](2026-12-22-drawing-trades.md)）。沒送簽的不猜。
 - 前一工種：比這組早開始的排程裡，補做還沒完成的（30 天內），或過了結束日、有師傅連結卻沒回報完工的（14 天內，與可能延誤同條件但不等一個工作天）。還在排定時間內的不算。
 - 現場問題：師傅勾「停下來等」且待處理，回報的那組不晚於這組開始。
 - 師傅確認：還沒按「可以進場」就列；首頁只算已傳連結的（沒用連結的師傅無從確認）。
@@ -37,6 +37,6 @@
 
 ## 技術設計
 - `store/crew_readiness.go`：案件摘要主查詢多一個 JSON 欄位（7 天內有進場才計算），材料沿用同一波的下訂查詢，在 Go 比對工種；`GET /api/cases` 查詢次數維持 24、來回次數不變。
-- `summary` 多 `crewReadiness`、`materialOrdersBlocking`（已列在進場前的材料提醒數）、`selectionRemindsDue`；`clientProgressSummary` 清掉三者。
+- `summary` 多 `crewReadiness`、`materialOrdersBlocking`（已列在進場前的材料提醒數）、`drawingRemindsBlocking`（已列在進場前的圖面提醒數）、`selectionRemindsDue`；`clientProgressSummary` 清掉四者。
 - 前端：`lib/crewReadiness.ts`（文字與首頁取捨）、`components/case/CrewReadinessGaps.tsx`、`lib/todayTasks.ts` 新焦點 `crewReadiness`。
 - 排程列的錨點補上捲動留白並改用 `revealWhenSettled`，從首頁點進來時列標題不再被分頁列蓋住。

@@ -3,7 +3,7 @@ import type { CaseDocument } from '../../api/types.ts'
 import { categoryLabel } from '../../lib/documents.ts'
 import { formatDate } from '../../lib/format.ts'
 
-function DocumentList({ token, documents, heading = '圖面與合約' }: { token: string; documents: CaseDocument[]; heading?: string }) {
+function DocumentList({ token, documents, heading = '圖面與合約', showTrades = false }: { token: string; documents: CaseDocument[]; heading?: string; showTrades?: boolean }) {
   if (documents.length === 0) {
     return null
   }
@@ -21,7 +21,10 @@ function DocumentList({ token, documents, heading = '圖面與合約' }: { token
                 {categoryLabel(document.category)}・第 {document.version} 版
               </span>
             </div>
-            <span className="muted">{formatDate(document.createdAt)} 更新</span>
+            <span className="muted">
+              {showTrades && document.trades && `給${document.trades.join('、')}・`}
+              {formatDate(document.createdAt)} 更新
+            </span>
           </li>
         ))}
       </ul>
