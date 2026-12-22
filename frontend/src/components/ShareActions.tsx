@@ -15,10 +15,12 @@ type Props = {
 }
 
 function ShareActions({ token, message, title = '連結已產生，傳給業主', onRevoke, previewLabel = '預覽業主畫面', onShared, extra, lineLabel = '傳到 LINE', reveal = false }: Props) {
-  const [copied, setCopied] = useState(false)
+  const [copiedMessage, setCopiedMessage] = useState('')
   const panel = useRef<HTMLDivElement>(null)
   const url = token ? shareUrl(token) : ''
   const fullMessage = token ? messageWithLink(message, token) : message
+
+  const copied = copiedMessage === fullMessage
 
   useEffect(() => {
     if (reveal) {
@@ -28,7 +30,7 @@ function ShareActions({ token, message, title = '連結已產生，傳給業主'
 
   async function handleCopy() {
     const done = await copyText(fullMessage)
-    setCopied(done)
+    setCopiedMessage(done ? fullMessage : '')
     if (done) {
       onShared?.()
     }

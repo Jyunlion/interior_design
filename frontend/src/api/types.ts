@@ -1243,6 +1243,7 @@ export type NextTradeNotice = {
   doneAssignmentId?: number
   doneCrewName?: string
   photosMissing?: MissingPhotoItem[]
+  coverHolds?: CoverHold[]
 }
 
 export type CaseCrewAssignment = ScheduledCrew & {

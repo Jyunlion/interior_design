@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -110,20 +111,29 @@ func TestNextTradeNoticeNamesTheMissingPhotos(t *testing.T) {
 	uploadedPhotoID(crew, fmt.Sprintf("/api/share/%s/photo-items/%d/photos", link, waterproof.PhotoItems[0].ID))
 	crew.do(http.MethodPost, "/api/share/"+link+"/done", store.CrewDoneInput{Name: "阿防", PhotosMissingReason: "改天補拍"}, http.StatusOK, nil)
 
-	missing := func() []store.MissingPhotoItem {
+	notice := func() *nextTradeNotice {
 		t.Helper()
 		var activity []activityEntry
 		tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activity)
 		if len(activity) != 1 || activity[0].NextTrade == nil {
 			t.Fatalf("activity = %+v", activity)
 		}
-		return activity[0].NextTrade.PhotosMissing
+		var schedule []caseCrewAssignment
+		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/schedule", caseID), nil, http.StatusOK, &schedule)
+		if !reflect.DeepEqual(schedule[0].NextTrade, activity[0].NextTrade) {
+			t.Fatalf("schedule notice %+v differs from activity notice %+v", schedule[0].NextTrade, activity[0].NextTrade)
+		}
+		return activity[0].NextTrade
 	}
-	if got := missing(); len(got) != 1 || got[0] != (store.MissingPhotoItem{ID: waterproof.PhotoItems[1].ID, Name: "試水水位"}) {
+	before := notice()
+	if got := before.PhotosMissing; len(got) != 1 || got[0] != (store.MissingPhotoItem{ID: waterproof.PhotoItems[1].ID, Name: "試水水位"}) {
 		t.Fatalf("missing = %+v", got)
 	}
+	if got := holdLines(before.CoverHolds); got != "防水：試水水位" {
+		t.Fatalf("holds = %q", got)
+	}
 	tc.do(http.MethodPut, fmt.Sprintf("/api/photo-items/%d/waived", waterproof.PhotoItems[1].ID), store.CrewPhotoItemWaivedInput{Waived: true}, http.StatusOK, nil)
-	if got := missing(); len(got) != 0 {
-		t.Fatalf("missing after waiving = %+v", got)
+	if got := notice(); len(got.PhotosMissing) != 0 || len(got.CoverHolds) != 0 {
+		t.Fatalf("notice after waiving = %+v", got)
 	}
 }
