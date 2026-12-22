@@ -34,6 +34,7 @@ import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDra
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint } from '../lib/quoteLinks.ts'
+import { separateDesignFeeNote } from '../lib/budgetGap.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
 import { renamedStepsText, splitByPercents, stepsForQuoteTrades, type SplitPreset } from '../lib/milestoneSplit.ts'
 import { revealField } from '../lib/reveal.ts'
@@ -198,7 +199,17 @@ function QuotePage() {
     }
   }
 
-  async function send() {
+  async function refreshPayments(caseId: number) {
+    setPayments(await api.listPayments(caseId).catch(() => payments))
+  }
+
+  async function saveChanges() {
+    if (quote && (await save())) {
+      await refreshPayments(quote.caseId)
+    }
+  }
+
+  async function send(caseId: number) {
     if (dirty && !(await save())) {
       return
     }
@@ -208,6 +219,13 @@ function QuotePage() {
     } catch (failure) {
       setError(errorMessage(failure))
     }
+    await refreshPayments(caseId)
+  }
+
+  function sendNow() {
+    if (quote) {
+      void send(quote.caseId)
+    }
   }
 
   function guardMilestones() {
@@ -215,7 +233,7 @@ function QuotePage() {
       setMilestonePrompt(true)
       return
     }
-    void send()
+    sendNow()
   }
 
   function guardUnits() {
@@ -234,7 +252,7 @@ function QuotePage() {
 
   function sendWithoutMilestones() {
     setMilestonePrompt(false)
-    void send()
+    sendNow()
   }
 
   function goSetMilestones() {
@@ -390,6 +408,7 @@ function QuotePage() {
         budgetText={caseData?.budgetQuote?.budgetText}
         total={quote.status === 'draft' ? draftTotal(drafts, discount, taxRate) : quote.total}
         quoteLabel={(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '目前報價（含稅）' : '目前報價'}
+        note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
         items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
       />
       <QuoteMargin
@@ -491,7 +510,7 @@ function QuotePage() {
         </span>
         {quote.status === 'draft' && (
           <>
-            <button type="button" className="button button--secondary" onClick={save} disabled={!dirty || saveState.phase === 'saving'}>
+            <button type="button" className="button button--secondary" onClick={() => void saveChanges()} disabled={!dirty || saveState.phase === 'saving'}>
               儲存
             </button>
             <button type="button" className="button button--primary" disabled={unitGuard.checking} onClick={() => blockUnpriced() || studioGate.guard(guardUnits)}>

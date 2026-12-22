@@ -6,6 +6,17 @@ const labelRunes = 20
 
 export type ClientRequestOutcome = 'drafting' | 'awaiting' | 'approved' | 'rejected'
 
+const sourceNames = { quote: '報價單', design_agreement: '設計委託單' } as const
+
+export function clientRequestSourceName(request: Pick<ClientRequest, 'sourceKind'>): string {
+  return request.sourceKind ? sourceNames[request.sourceKind] : ''
+}
+
+export function clientRequestTitle(request: Pick<ClientRequest, 'location' | 'sourceKind'>): string {
+  const source = clientRequestSourceName(request)
+  return source ? `${source}的問題` : request.location
+}
+
 export function clientRequestLabel(request: Pick<ClientRequest, 'location' | 'description'>): string {
   if (request.location) {
     return request.location
@@ -19,7 +30,12 @@ function greeting(clientName: string): string {
   return clientName ? `${clientName}您好` : '您好'
 }
 
-export function declineReplyMessage(clientName: string, request: Pick<ClientRequest, 'location' | 'description' | 'reply'>): string {
+export function declineReplyMessage(clientName: string, request: Pick<ClientRequest, 'location' | 'description' | 'reply' | 'sourceKind' | 'sourceToken'>): string {
+  const source = clientRequestSourceName(request)
+  if (source) {
+    const place = request.sourceToken ? `${source}連結` : '進度連結'
+    return `${greeting(clientName)}，您問${source}的「${clientRequestLabel(request)}」：${request.reply}\n${place}裡也看得到：`
+  }
   return `${greeting(clientName)}，您提的「${clientRequestLabel(request)}」：${request.reply}\n進度連結裡也看得到：`
 }
 

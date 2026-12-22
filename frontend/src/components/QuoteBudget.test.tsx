@@ -24,14 +24,14 @@ describe('QuoteBudget', () => {
     expect(region()).toHaveAttribute('data-state', 'within')
     expect(region()).toHaveTextContent('業主預算 NT$ 1,300,000')
     expect(region()).toHaveTextContent('目前報價（含稅） NT$ 1,200,000')
-    expect(region()).toHaveTextContent('差額 −NT$ 100,000（在預算內）')
+    expect(region()).toHaveTextContent('還剩 NT$ 100,000')
     expect(screen.queryByText('超出最多的工種')).not.toBeInTheDocument()
   })
 
   it('marks up to 10% over as a warning and lists the largest trades', () => {
     render(<QuoteBudget budget={1_100_000} total={1_200_000} quoteLabel="目前報價" items={items} />)
     expect(region()).toHaveAttribute('data-state', 'slightlyOver')
-    expect(region()).toHaveTextContent('差額 +NT$ 100,000（超出 9.1%）')
+    expect(region()).toHaveTextContent('超出 NT$ 100,000（9.1%）')
     fireEvent.click(screen.getByText('超出最多的工種'))
     const rows = screen.getAllByRole('listitem')
     expect(rows).toHaveLength(3)
@@ -42,7 +42,7 @@ describe('QuoteBudget', () => {
   it('marks more than 10% over as over budget', () => {
     render(<QuoteBudget budget={1_000_000} total={1_200_000} quoteLabel="目前報價" items={items} />)
     expect(region()).toHaveAttribute('data-state', 'over')
-    expect(region()).toHaveTextContent('超出 20%')
+    expect(region()).toHaveTextContent('超出 NT$ 200,000（20%）')
     expect(screen.getByText('超出最多的工種')).toBeInTheDocument()
   })
 
@@ -79,6 +79,13 @@ describe('QuoteBudget', () => {
     expect(region()).not.toHaveTextContent('／')
     expect(region()).toHaveTextContent('業主預算')
     expect(region()).toHaveTextContent('目前報價')
-    expect(region()).toHaveTextContent('差額')
+    expect(region()).toHaveTextContent('超出')
+  })
+
+  it('gives no verdict while nothing is priced yet', () => {
+    render(<QuoteBudget budget={1_500_000} total={0} quoteLabel="目前報價" items={[]} />)
+    expect(region()).toHaveAttribute('data-state', 'unpriced')
+    expect(region()).toHaveTextContent('業主預算 NT$ 1,500,000目前報價 NT$ 0')
+    expect(region()).not.toHaveTextContent(/還剩|超出|在預算內/)
   })
 })

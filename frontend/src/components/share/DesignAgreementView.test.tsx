@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ShareDesignAgreement } from '../../api/types.ts'
+import type { ShareDesignAgreement, ShareQuestions } from '../../api/types.ts'
 import DesignAgreementView from './DesignAgreementView.tsx'
 
 const agreement: ShareDesignAgreement = {
@@ -12,10 +12,10 @@ const agreement: ShareDesignAgreement = {
   confirmedAt: null, confirmedBy: '', superseded: false, latestVersion: 1, latestSigned: false,
 }
 
-function renderView(change: Partial<ShareDesignAgreement> = {}) {
+function renderView(change: Partial<ShareDesignAgreement> = {}, questions?: ShareQuestions) {
   render(
     <MemoryRouter>
-      <DesignAgreementView token="tok" agreement={{ ...agreement, ...change }} onUpdated={() => undefined} />
+      <DesignAgreementView token="tok" agreement={{ ...agreement, ...change }} questions={questions} onUpdated={() => undefined} />
     </MemoryRouter>,
   )
 }
@@ -54,6 +54,25 @@ describe('DesignAgreementView', () => {
     fireEvent.click(signButton()!)
     expect(screen.getByRole('alert')).toHaveTextContent('請在框內簽名')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('lets the client ask before signing and shows the reply', async () => {
+    const answered = { id: 1, caseId: 1, location: '', description: '可以分四期付嗎？', requester: '王太太', status: 'declined' as const, reply: '可以', changeOrderId: null, createdAt: '2026-12-21T01:00:00Z', resolvedAt: '2026-12-21T02:00:00Z', photoIds: [], sourceKind: 'design_agreement' as const }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ kind: 'design_agreement', case: {} }), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderView({}, { canAsk: true, items: [answered] })
+    expect(screen.getByText('設計師回覆：可以')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '先問設計師' }))
+    expect(screen.queryByLabelText('位置（選填）')).toBeNull()
+    fireEvent.change(screen.getByLabelText('想問什麼'), { target: { value: '圖什麼時候好？' } })
+    fireEvent.change(screen.getAllByLabelText('您的姓名')[0], { target: { value: '王太太' } })
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/share/tok/requests', expect.objectContaining({ method: 'POST' })))
+  })
+
+  it('offers no question once it can no longer be signed', () => {
+    renderView({ status: 'confirmed', confirmedAt: '2026-12-22T01:00:00Z', confirmedBy: '林小姐' }, { canAsk: false, items: [] })
+    expect(screen.queryByText('簽名前想問的')).toBeNull()
   })
 
   it('sends an unsigned old version to the new one', () => {

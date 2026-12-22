@@ -4,7 +4,7 @@ import { api, sharePhotoUrl } from '../../api/client.ts'
 import type { ProposalReaction, ShareProposal } from '../../api/types.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { clearLocalProposalReply, loadLocalProposalReply, saveLocalProposalReply } from '../../lib/localDrafts.ts'
-import { chosenOptionName, proposalOptionAnchor, reactionSummary } from '../../lib/proposals.ts'
+import { chosenOptionName, proposalOptionAnchor, reactionSummary, revisionCountText } from '../../lib/proposals.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -76,6 +76,7 @@ function ProposalView({ token, proposal, onUpdated }: Props) {
         <h2>{proposal.title}</h2>
         <span className="badge">第 {proposal.version} 版</span>
       </div>
+      {proposal.revision && <p className="muted">{revisionCountText(proposal.revision)}</p>}
       {superseded && (
         <div className="notice notice--warning stack">
           <p>這是舊版，設計師已傳新版（第 {latestVersion} 版）。</p>

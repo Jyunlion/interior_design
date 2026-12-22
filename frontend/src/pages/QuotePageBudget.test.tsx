@@ -54,7 +54,7 @@ describe('QuotePage budget gap', () => {
     renderQuote(40000)
     const line = await screen.findByRole('region', { name: /業主預算比較/ })
     expect(line).toHaveAttribute('data-state', 'slightlyOver')
-    expect(line).toHaveTextContent('差額 +NT$ 1,000（超出 2.5%）')
+    expect(line).toHaveTextContent('超出 NT$ 1,000（2.5%）')
     expect(screen.getByText('超出最多的工種')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(/優惠折讓/), { target: { value: '2000' } })
@@ -64,7 +64,7 @@ describe('QuotePage budget gap', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /營業稅/ }))
     const taxed = screen.getByRole('region', { name: /業主預算比較/ })
     expect(taxed).toHaveTextContent('目前報價（含稅） NT$ 40,950')
-    expect(taxed).toHaveTextContent('超出 2.4%')
+    expect(taxed).toHaveTextContent('超出 NT$ 950（2.4%）')
   })
 
   it('stays hidden when the case has no budget', async () => {

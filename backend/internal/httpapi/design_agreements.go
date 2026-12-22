@@ -17,6 +17,8 @@ func (a *api) registerDesignAgreements(mux *http.ServeMux) {
 		"PUT /api/design-agreements/{id}":                 a.updateDesignAgreement,
 		"DELETE /api/design-agreements/{id}":              a.deleteDesignAgreement,
 		"POST /api/design-agreements/{id}/send":           a.designAgreementAction(a.store.SendDesignAgreement),
+		"POST /api/design-agreements/{id}/withdraw":       a.designAgreementAction(a.store.WithdrawDesignAgreement),
+		"POST /api/design-agreements/{id}/stop":           a.designAgreementAction(a.store.StopDesignAgreement),
 		"PUT /api/design-agreements/{id}/valid-until":     a.setDesignAgreementValidUntil,
 		"POST /api/cases/{id}/design-fees/extra-revision": a.addExtraRevision,
 		"POST /api/design-agreements/{id}/reminded":       a.designAgreementAction(a.store.RecordDesignAgreementReminder),
@@ -143,6 +145,19 @@ func signedAgreement(agreements []store.DesignAgreementBrief) *shareSignedAgreem
 		}
 	}
 	return nil
+}
+
+type shareSeparateDesignFee struct {
+	Version int   `json:"version"`
+	Total   int64 `json:"total"`
+}
+
+func (a *api) separateDesignFee(ctx context.Context, caseID int64) (*shareSeparateDesignFee, error) {
+	signed, err := a.store.SignedDesignAgreement(ctx, caseID)
+	if err != nil || signed == nil {
+		return nil, err
+	}
+	return &shareSeparateDesignFee{Version: signed.Version, Total: signed.Total}, nil
 }
 
 func designAgreementTodos(today string, agreements []store.DesignAgreementBrief) []clientTodo {

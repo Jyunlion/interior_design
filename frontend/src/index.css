@@ -3539,6 +3539,10 @@ html {
   padding-bottom: calc(var(--bar-height) + 132px + env(safe-area-inset-bottom));
 }
 
+.page--with-bar:has(.action-bar__status:not(:empty) ~ .action-bar__status:not(:empty)) {
+  padding-bottom: calc(var(--bar-height) + 184px + env(safe-area-inset-bottom));
+}
+
 .item-row__name .badge--warning {
   margin-left: 6px;
 }
@@ -4302,6 +4306,10 @@ button.before-after-pick__slot {
   border-left: 4px solid var(--ok);
   border-radius: var(--radius-control);
   font-size: 0.9375rem;
+}
+
+.budget-gap--unpriced {
+  border-left-color: var(--rule);
 }
 
 .budget-gap--slightlyOver {

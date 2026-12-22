@@ -70,7 +70,7 @@ describe('CaseDetailPage', () => {
     await settleEffects()
     expect(line).toHaveAttribute('data-state', 'over')
     expect(line).toHaveTextContent('第 2 版報價（含稅） NT$ 1,150,000')
-    expect(line).toHaveTextContent('差額 +NT$ 150,000（超出 15%）')
+    expect(line).toHaveTextContent('超出 NT$ 150,000（15%）')
     expect(within(line).getByRole('link', { name: /看這版報價/ })).toHaveAttribute('href', '/quotes/8?case=1')
   })
 
@@ -79,7 +79,7 @@ describe('CaseDetailPage', () => {
       ...caseData,
       budget: 1_000_000,
       budgetQuote: { quoteId: 8, version: 2, status: 'confirmed', total: 900_000, taxRate: 0, pendingChangeCount: 2 },
-      summary: { ...caseData.summary, confirmedQuoteTotal: 900_000, approvedChangeTotal: 80_000, contractTotal: 980_000, pendingChangeTotal: 31_500 },
+      summary: { ...caseData.summary, designPaidTotal: 30_000, confirmedQuoteTotal: 900_000, approvedChangeTotal: 80_000, contractTotal: 980_000, pendingChangeTotal: 31_500 },
     }
     vi.stubGlobal(
       'fetch',
@@ -101,8 +101,10 @@ describe('CaseDetailPage', () => {
     await settleEffects()
     expect(line).toHaveAttribute('data-state', 'within')
     expect(line).toHaveTextContent('合約（含已簽變更單） NT$ 980,000')
-    expect(line).toHaveTextContent('差額 −NT$ 20,000（在預算內）')
+    expect(line).toHaveTextContent('還剩 NT$ 20,000')
     expect(line).toHaveTextContent('另有 2 張待簽變更單 +NT$ 31,500')
+    expect(screen.getByRole('img', { name: /^已收工程款 NT\$ 0，合約/ })).toBeInTheDocument()
+    expect(screen.getByText(/另收設計費/)).toHaveTextContent('另收設計費 NT$ 30,000，不計入工程款和預算')
     expect(within(line).queryByRole('link', { name: /看這版報價/ })).not.toBeInTheDocument()
     fireEvent.click(within(line).getByRole('button', { name: /看變更單/ }))
     await settleEffects()

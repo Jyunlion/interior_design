@@ -8,11 +8,13 @@ import DesignAgreementSheet from '../components/DesignAgreementSheet.tsx'
 import DocumentValidity from '../components/DocumentValidity.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import OpenAgreementNotice from '../components/OpenAgreementNotice.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import SignatureImage from '../components/SignatureImage.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import { agreementMessage } from '../lib/designAgreements.ts'
+import WithdrawSent from '../components/WithdrawSent.tsx'
+import { agreementMessage, isOpenAgreement, sentAgreementLabel } from '../lib/designAgreements.ts'
 import { formatDateTime, formatMoney } from '../lib/format.ts'
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { designAgreementReminderMessage } from '../lib/clientReminders.ts'
@@ -25,6 +27,7 @@ function DesignAgreementPage() {
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [older, setOlder] = useState<DesignAgreement[]>([])
   const agreement = loaded?.id === agreementId ? loaded : null
   const findOpen = useLinkOpens(agreement?.caseId ?? 0)
 
@@ -38,6 +41,12 @@ function DesignAgreementPage() {
         }
         setLoaded(found)
         setError('')
+        if (found.status === 'draft' && found.version > 1) {
+          api
+            .listDesignAgreements(found.caseId)
+            .then((versions) => active && setOlder(versions.filter((version) => version.id !== found.id)))
+            .catch(() => undefined)
+        }
         const foundCase = await api.getCase(found.caseId)
         if (active) {
           setCaseData(foundCase)
@@ -67,7 +76,13 @@ function DesignAgreementPage() {
   const backToList = () => navigate(backTo, { replace: true })
   const title = `設計委託單（第 ${version} 版）`
 
+  function show(updated: DesignAgreement) {
+    setLoaded(updated)
+    setError('')
+  }
+
   if (status === 'draft') {
+    const open = older.find(isOpenAgreement)
     return (
       <main className="page page--with-bar">
         <PageHeader title={title} backTo={backTo} />
@@ -75,7 +90,8 @@ function DesignAgreementPage() {
           <StatusBadge status="draft" />
           <span className="muted">{caseData?.name}</span>
         </p>
-        {version > 1 && <p className="hint">業主手上的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
+        {open && <OpenAgreementNotice key={open.id} agreement={open} />}
+        {!open && older.some((other) => other.status === 'confirmed') && <p className="hint">業主簽過的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
         <DesignAgreementEditor key={agreement.id} agreement={agreement} onSent={setLoaded} onDeleted={backToList} />
       </main>
     )
@@ -99,9 +115,12 @@ function DesignAgreementPage() {
     }
   }
 
-  function show(updated: DesignAgreement) {
-    setLoaded(updated)
-    setError('')
+  async function withdraw() {
+    try {
+      show(await api.withdrawDesignAgreement(agreementId))
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
   }
 
   async function remove() {
@@ -116,7 +135,7 @@ function DesignAgreementPage() {
         <SentShareCard token={agreement.shareToken ?? ''} message={message} opened={openedLabel(findOpen('design_agreement', agreement.id))} />
       ) : (
         <p className="row">
-          <StatusBadge status={status} label={status === 'sent' ? '已換新版' : '業主已簽名'} />
+          <StatusBadge status={status} label={sentAgreementLabel(agreement)} />
           <span className="muted">{agreement.confirmedAt ? `${agreement.confirmedBy} 於 ${formatDateTime(agreement.confirmedAt)} 簽名` : '業主沒有簽這一版'}</span>
         </p>
       )}
@@ -132,6 +151,7 @@ function DesignAgreementPage() {
         />
       )}
       <ErrorText message={error} />
+      {awaiting && newerId > 0 && <OpenAgreementNotice agreement={agreement} />}
       {newerId > 0 && (
         <Link className="button button--secondary button--block" to={`/design-agreements/${newerId}`}>
           這份有較新的版本，去看最新版
@@ -145,7 +165,12 @@ function DesignAgreementPage() {
       )}
       <DesignAgreementSheet agreement={agreement} />
       {status === 'confirmed' && <SignatureImage src={signatureUrl('design_agreement', agreement.id)} name={agreement.confirmedBy} />}
-      {status === 'sent' && !newerId && <ProposalDelete label="設計委託單" linkSent onDelete={remove} />}
+      {status === 'sent' && !newerId && (
+        <>
+          <WithdrawSent document="委託單" resendLabel="傳給業主" onWithdraw={() => void withdraw()} />
+          <ProposalDelete label="設計委託單" linkSent onDelete={remove} />
+        </>
+      )}
       {!newerId && (
         <ActionBar>
           <button type="button" className="button button--secondary" disabled={busy} onClick={() => void revise()}>

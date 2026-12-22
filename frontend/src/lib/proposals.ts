@@ -1,4 +1,4 @@
-import type { Proposal, ProposalColor, ProposalInput, ProposalItemInput, ProposalOption, ProposalReaction, ProposalSection } from '../api/types.ts'
+import type { Proposal, ProposalColor, ProposalInput, ProposalItemInput, ProposalOption, ProposalReaction, ProposalRevision, ProposalSection } from '../api/types.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { optionLetter } from './selections.ts'
 
@@ -169,9 +169,13 @@ export function chosenOptionName(proposal: Pick<Proposal, 'options'>): string {
   return proposal.options.find((option) => option.chosen)?.name ?? ''
 }
 
-export function proposalMessage(caseData: MessageCase, proposal: Pick<Proposal, 'title' | 'version' | 'options'>): string {
+export function revisionCountText({ number, included }: ProposalRevision): string {
+  return `第 ${number} 次修改，委託單${included > 0 ? `包含 ${included} 次` : '不含修改'}`
+}
+
+export function proposalMessage(caseData: MessageCase, proposal: Pick<Proposal, 'title' | 'version' | 'options' | 'revision'>): string {
   const count = proposal.options.length
-  const revised = proposal.version > 1 ? '更新好了' : '整理好了'
+  const revised = `${proposal.version > 1 ? '更新好了' : '整理好了'}${proposal.revision ? `（${revisionCountText(proposal.revision)}）` : ''}`
   const ask = count > 1 ? `有 ${count} 個方案，請點連結看看，選一個喜歡的方向` : '請點連結看看這個方向合不合您的喜好'
   return `${clientGreeting(caseData)}，「${caseData.name}」的${proposal.title}${revised}，${ask}，照片也可以直接標喜歡或不要：`
 }

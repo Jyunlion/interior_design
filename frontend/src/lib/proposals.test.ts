@@ -101,6 +101,13 @@ describe('proposals', () => {
     expect(proposalMessage(caseData, proposal({ version: 2, options: [option, option] }))).toContain('更新好了，有 2 個方案，請點連結看看，選一個喜歡的方向')
   })
 
+  it('states the revision count in the LINE text only when there is one', () => {
+    const caseData = { name: '王宅', clientName: '林小姐' }
+    expect(proposalMessage(caseData, proposal({ version: 4, revision: { number: 3, included: 2 } }))).toContain('更新好了（第 3 次修改，委託單包含 2 次），請點連結')
+    expect(proposalMessage(caseData, proposal({ version: 2, revision: { number: 1, included: 0 } }))).toContain('（第 1 次修改，委託單不含修改）')
+    expect(proposalMessage(caseData, proposal({ version: 4 }))).not.toContain('次修改')
+  })
+
   it('groups versions under the newest one', () => {
     const groups = newestVersions([proposal({ id: 1 }), proposal({ id: 3, groupId: 3 }), proposal({ id: 2, version: 2 })])
     expect(groups.map(({ latest, older }) => [latest.id, older.map(({ id }) => id)])).toEqual([[2, [1]], [3, []]])

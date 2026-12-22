@@ -9,6 +9,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import ProposalBoard from '../components/ProposalBoard.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import ProposalEditor from '../components/ProposalEditor.tsx'
+import ProposalRevisionNotice from '../components/ProposalRevisionNotice.tsx'
 import ProposalPreviousReply from '../components/ProposalPreviousReply.tsx'
 import ProposalSelections from '../components/ProposalSelections.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
@@ -66,6 +67,11 @@ function ProposalPage() {
   const backToList = () => navigate(backTo, { replace: true })
   const title = `設計提案（第 ${proposal.version} 版）`
 
+  async function reloadRevision() {
+    const { revision } = await api.getProposal(proposalId).catch(() => ({ revision: proposal?.revision }))
+    setLoaded((current) => current && { ...current, revision })
+  }
+
   if (proposal.status === 'draft') {
     return (
       <main className="page page--with-bar">
@@ -75,6 +81,7 @@ function ProposalPage() {
           <span className="muted">{caseData?.name}</span>
         </p>
         {proposal.version > 1 && <p className="hint">業主手上的舊版不會變，按「傳給業主」後舊連結才會請業主看這一版。</p>}
+        <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} onBilled={reloadRevision} />
         <ProposalEditor key={proposal.id} proposal={proposal} onSent={setLoaded} onDeleted={backToList}>
           {proposal.version > 1 && <ProposalPreviousReply proposal={proposal} />}
           <CaseNeeds notes={caseData?.notes} />
@@ -125,6 +132,7 @@ function ProposalPage() {
         </div>
       )}
       {proposal.status === 'confirmed' && !proposal.superseded && <ProposalSelections key={proposal.id} proposal={proposal} />}
+      {!newerId && <ProposalRevisionNotice key={`revision-${proposal.id}`} proposal={proposal} onBilled={reloadRevision} />}
       <ErrorText message={error} />
       {newerId > 0 && (
         <Link className="button button--secondary button--block" to={`/proposals/${newerId}`}>

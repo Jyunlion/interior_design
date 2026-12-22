@@ -1,0 +1,67 @@
+import { expect, test } from './fixtures.ts'
+import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { apiCall, designAgreementInput, failedApiCalls, openClient, uniqueSuffix } from './journey.ts'
+
+test('a client question leads to a withdrawn, edited and resent agreement', async ({ page, browser }) => {
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 提問委託 ${uniqueSuffix()}`, clientName: '何小姐', clientPhone: '', address: '', startOn: '' })
+  const { id } = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/design-agreements`)
+  await apiCall(page, 'PUT', `/design-agreements/${id}`, designAgreementInput)
+  const { shareToken } = await apiCall<{ shareToken: string }>(page, 'POST', `/design-agreements/${id}/send`)
+  const { client, clientPage, clientFailures } = await openClient(browser)
+
+  await clientPage.goto(`/s/${shareToken}`)
+  await clientPage.getByRole('button', { name: '先問設計師' }).click()
+  await clientPage.getByLabel('想問什麼').fill('付款可以分四期嗎？')
+  await clientPage.getByLabel('您的姓名').first().fill('何小姐')
+  await clientPage.getByRole('button', { name: '送給設計師' }).click()
+  await expect(clientPage.getByText('設計師已收到，會再跟您確認。')).toBeVisible()
+
+  await page.goto(`/cases/${caseId}?tab=changes`)
+  await expect(page.getByText('設計委託單的問題')).toBeVisible()
+  await page.getByRole('button', { name: '回覆業主' }).click()
+  await page.getByLabel('回覆業主（會顯示在設計委託單連結）').fill('可以，我改好再傳給您')
+  await page.getByRole('button', { name: '送出回覆' }).click()
+  await expect(page.getByText('把回覆傳給業主')).toBeVisible()
+  await clientPage.reload()
+  await expect(clientPage.getByText('設計師回覆：可以，我改好再傳給您')).toBeVisible()
+
+  await page.goto(`/design-agreements/${id}`)
+  await page.getByRole('button', { name: '撤回修改' }).click()
+  await page.getByRole('button', { name: '確定撤回' }).click()
+  await page.getByLabel('每坪單價').fill('3000')
+  await page.getByRole('button', { name: '傳給業主' }).click()
+  await skipStudioGateIfShown(page, page.getByRole('region', { name: '業主連結' }))
+  const resent = (await page.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')) ?? ''
+  expect(clientFailures).toEqual([])
+  await clientPage.goto(`/s/${shareToken}`)
+  await expect(clientPage.getByText(/連結已失效/)).toBeVisible()
+  await clientPage.goto(new URL(resent, page.url()).pathname)
+  await expect(clientPage.getByText('NT$ 89,775').first()).toBeVisible()
+  await expect(clientPage.getByText('設計師回覆：可以，我改好再傳給您')).toBeVisible()
+  await client.close()
+  expect(designerFailures).toEqual([])
+})
+
+test('a repriced quote shows the new installments without a reload', async ({ page }) => {
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 改價分期 ${uniqueSuffix()}`, clientName: '何小姐', clientPhone: '', address: '', startOn: '' })
+  const { id } = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/quotes`)
+  const item = { trade: '木作', name: '系統櫃', unit: '組', quantityMilli: 1000, unitPrice: 100000, brandModel: '', note: '' }
+  await apiCall(page, 'PUT', `/quotes/${id}`, { items: [item], terms: '', discount: 0, taxRate: 5 })
+  await page.goto(`/quotes/${id}`)
+  const split = page.getByRole('region', { name: '付款分期' })
+  await split.getByRole('button', { name: /30\/30\/30\/10/ }).click()
+  await expect(split.getByText('NT$ 31,500')).toHaveCount(3)
+  await page.getByRole('button', { name: '送給業主確認' }).click()
+  await skipStudioGateIfShown(page, page.getByRole('region', { name: '業主連結' }))
+  await page.getByRole('button', { name: '撤回修改' }).click()
+  await page.getByRole('button', { name: '確定撤回' }).click()
+  await page.getByRole('button', { name: /系統櫃/ }).first().click()
+  await page.getByLabel(/^單價/).fill('200000')
+  await page.getByRole('button', { name: '送給業主確認' }).click()
+  await skipStudioGateIfShown(page, page.getByRole('region', { name: '業主連結' }))
+  await expect(split.getByText('NT$ 63,000')).toHaveCount(3)
+  await expect(split.getByText('NT$ 21,000')).toHaveCount(1)
+})

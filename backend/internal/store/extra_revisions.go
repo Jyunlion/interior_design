@@ -21,23 +21,69 @@ type ExtraRevision struct {
 	IncludedRevisions int64  `json:"includedRevisions"`
 }
 
-func nextExtraRevision(ctx context.Context, q queryer, caseID int64) (*ExtraRevision, error) {
-	var next *ExtraRevision
+type revisionTerms struct {
+	included int64
+	fee      int64
+	taxRate  int
+	billed   int64
+}
+
+func signedRevisionTerms(ctx context.Context, q queryer, caseID int64) (*revisionTerms, error) {
+	var signed *revisionTerms
 	err := eachRow(ctx, q, "extra revision",
 		`SELECT a.extra_revision_fee, a.tax_rate, a.included_revisions,
-		   (SELECT COALESCE(MAX(m.extra_revision_no), 0) + 1 FROM payment_milestones m WHERE m.case_id = a.case_id)
+		   (SELECT COALESCE(MAX(m.extra_revision_no), 0) FROM payment_milestones m WHERE m.case_id = a.case_id)
 		 FROM design_agreements a WHERE a.case_id = ? AND a.confirmed_at IS NOT NULL ORDER BY a.version DESC LIMIT 1`, []any{caseID},
 		func(row rowScanner) error {
-			var fee, included, number int64
-			var taxRate int
-			if err := row.Scan(&fee, &taxRate, &included, &number); err != nil || fee <= 0 {
-				return err
-			}
-			tax := domain.Tax(fee, taxRate)
-			next = &ExtraRevision{Number: number, Name: fmt.Sprintf("超過次數的修改費（第 %d 次）", number), Amount: fee + tax, Tax: tax, IncludedRevisions: included}
-			return nil
+			signed = &revisionTerms{}
+			return row.Scan(&signed.fee, &signed.taxRate, &signed.included, &signed.billed)
 		})
-	return next, err
+	return signed, err
+}
+
+func (terms revisionTerms) nextExtra() *ExtraRevision {
+	if terms.fee <= 0 {
+		return nil
+	}
+	number, tax := terms.billed+1, domain.Tax(terms.fee, terms.taxRate)
+	return &ExtraRevision{Number: number, Name: fmt.Sprintf("超過次數的修改費（第 %d 次）", number), Amount: terms.fee + tax, Tax: tax, IncludedRevisions: terms.included}
+}
+
+func nextExtraRevision(ctx context.Context, q queryer, caseID int64) (*ExtraRevision, error) {
+	terms, err := signedRevisionTerms(ctx, q, caseID)
+	if err != nil || terms == nil {
+		return nil, err
+	}
+	return terms.nextExtra(), nil
+}
+
+type ProposalRevision struct {
+	Number   int64          `json:"number"`
+	Included int64          `json:"included"`
+	Billed   int64          `json:"billed,omitempty"`
+	Extra    *ExtraRevision `json:"extra,omitempty"`
+}
+
+func (revision *ProposalRevision) forClient() *ProposalRevision {
+	if revision == nil {
+		return nil
+	}
+	return &ProposalRevision{Number: revision.Number, Included: revision.Included}
+}
+
+func (s *Store) proposalRevision(ctx context.Context, proposal Proposal) (*ProposalRevision, error) {
+	if proposal.Version <= 1 {
+		return nil, nil
+	}
+	terms, err := signedRevisionTerms(ctx, s.db, proposal.CaseID)
+	if err != nil || terms == nil {
+		return nil, err
+	}
+	revision := &ProposalRevision{Number: int64(proposal.Version) - 1, Included: terms.included}
+	if revision.Number > revision.Included {
+		revision.Billed, revision.Extra = terms.billed, terms.nextExtra()
+	}
+	return revision, nil
 }
 
 func (s *Store) NextExtraRevision(ctx context.Context, caseID int64) (*ExtraRevision, error) {

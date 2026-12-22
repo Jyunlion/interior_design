@@ -1,12 +1,14 @@
 import { api, shareSignatureUrl } from '../../api/client.ts'
-import type { Quote, ShareInstallments } from '../../api/types.ts'
+import type { Quote, ShareInstallments, ShareView } from '../../api/types.ts'
 import ItemsTable from '../ItemsTable.tsx'
+import Money from '../Money.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import QuoteTerms from '../QuoteTerms.tsx'
 import QuoteVersionDiff from '../QuoteVersionDiff.tsx'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatValidUntil } from '../../lib/quoteValidity.ts'
+import ClientRequestSection from './ClientRequestSection.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
 import QuoteNextSteps from './QuoteNextSteps.tsx'
@@ -18,9 +20,11 @@ type QuoteViewProps = UpdateProps & {
   readOnly?: boolean
   installments?: ShareInstallments
   startOn?: string
+  designFee?: ShareView['separateDesignFee']
+  questions?: ShareView['questions']
 }
 
-function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments, startOn }: QuoteViewProps) {
+function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments, startOn, designFee, questions }: QuoteViewProps) {
   return (
     <section className="stack">
       <p className="row">
@@ -38,8 +42,10 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
       )}
       {quote.versionDiff && <QuoteVersionDiff diff={quote.versionDiff} />}
       <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} tax={quote.tax} />
+      {designFee && <p className="notice">設計費已另外簽設計委託單（<Money amount={designFee.total} />），不包含在這份報價裡。</p>}
       {quote.terms && <QuoteTerms terms={quote.terms} />}
       {installments && <InstallmentSchedule plan={installments} />}
+      {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
       {quote.status === 'sent' && !quote.expired && !readOnly && (
         <ConfirmForm
           label="我確認這份報價"

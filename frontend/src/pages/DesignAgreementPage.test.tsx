@@ -15,7 +15,7 @@ type Call = { method: string; url: string; body?: DesignAgreementInput }
 
 const calls: Call[] = []
 
-function serve(agreement: DesignAgreement) {
+function serve(agreement: DesignAgreement, versions: DesignAgreement[] = []) {
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
@@ -25,6 +25,8 @@ function serve(agreement: DesignAgreement) {
     const sent = { ...agreement, status: 'sent', sentAt: '2026-12-22T01:00:00Z', shareToken: 'tok' }
     const answers: [boolean, unknown][] = [
       [url.endsWith('/send'), sent],
+      [url.endsWith('/withdraw'), { ...agreement, status: 'draft', sentAt: null, shareToken: undefined }],
+      [url.endsWith('/cases/1/design-agreements'), versions],
       [url.endsWith('/valid-until'), { ...agreement, validUntil: '2027-01-21', expired: false }],
       [url.includes('/design-agreements/'), agreement],
       [url.endsWith('/cases/1'), { id: 1, name: '王宅', clientName: '林小姐' }],
@@ -118,6 +120,47 @@ describe('DesignAgreementPage', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  const sent: DesignAgreement = { ...draft, id: 4, status: 'sent', total: 50000, sentAt: '2026-12-21T01:00:00Z', shareToken: 'old' }
+
+  it('takes a sent agreement back to a draft after asking', async () => {
+    serve({ ...sent, id: 5 })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '撤回修改' }))
+    expect(screen.getByRole('alertdialog', { name: '撤回委託單' })).toHaveTextContent('業主手上的連結會失效')
+    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    expect(await screen.findByRole('button', { name: '傳給業主' })).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.url)).toEqual(['/api/design-agreements/5/withdraw'])
+  })
+
+  it('warns that the old version is still signable while drafting and stops it in one tap', async () => {
+    const second = { ...draft, version: 2 }
+    serve(second, [second, sent])
+    renderPage()
+    expect(await screen.findByText('業主現在仍能簽第 1 版，新版還沒傳。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '停用第 1 版' }))
+    expect(await screen.findByText(/第 1 版已停用/)).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.url)).toEqual(['/api/design-agreements/4/stop'])
+  })
+
+  it('does not warn when the older version is signed or already stopped', async () => {
+    const second = { ...draft, version: 2 }
+    serve(second, [second, { ...sent, shareToken: undefined }, { ...sent, id: 3, status: 'confirmed', confirmedAt: '2026-12-21T02:00:00Z' }])
+    renderPage()
+    expect(await screen.findByText(/業主簽過的舊版不會變/)).toBeInTheDocument()
+    expect(screen.queryByText(/業主現在仍能簽/)).toBeNull()
+  })
+
+  it('asks to fill in the blank left in the sample terms before sending', async () => {
+    serve({ ...draft, unitPrice: 3500, terms: '5. 如果中途停止委託，已完成的部分怎麼計費、圖面怎麼交付：＿＿＿＿' })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '傳給業主' }))
+    expect(screen.getByLabelText(/備註與條款/)).toHaveAccessibleDescription(/還有「＿＿＿＿」沒填/)
+    expect(sends()).toHaveLength(0)
+    fireEvent.change(screen.getByLabelText(/備註與條款/), { target: { value: '5. 已完成的部分依交付項目計費' } })
+    fireEvent.click(screen.getByRole('button', { name: '傳給業主' }))
+    await waitFor(() => expect(sends()).toHaveLength(1))
   })
 
   it('deletes a draft without saving it again', async () => {

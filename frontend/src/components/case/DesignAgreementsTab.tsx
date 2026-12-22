@@ -13,6 +13,9 @@ function statusLine(agreement: DesignAgreement, findOpen: FindOpen): string {
   if (agreement.status === 'confirmed') {
     return `${agreement.confirmedBy} ${formatDateTime(agreement.confirmedAt)} 簽名`
   }
+  if (agreement.status === 'sent' && !agreement.superseded && !agreement.shareToken) {
+    return '業主沒有簽這一版'
+  }
   return agreement.status === 'sent' ? openedLabel(findOpen('design_agreement', agreement.id)) : `${formatDate(agreement.updatedAt)} 修改`
 }
 
@@ -22,6 +25,9 @@ function statusLabel(agreement: DesignAgreement): string | undefined {
   }
   if (agreement.superseded) {
     return '已換新版'
+  }
+  if (agreement.status === 'sent' && !agreement.shareToken) {
+    return '已停用'
   }
   return agreement.expired ? '已過期' : undefined
 }

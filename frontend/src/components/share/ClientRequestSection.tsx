@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest, ShareView } from '../../api/types.ts'
-import { clientRequestOutcome } from '../../lib/clientRequests.ts'
+import { clientRequestOutcome, clientRequestTitle } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
 import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -22,10 +22,13 @@ type ClientRequestSectionProps = {
   requests: ClientRequest[]
   changeOrders: ChangeOrder[]
   canRequest: boolean
+  beforeSigning?: boolean
   onUpdated: (view: ShareView) => void
 }
 
-function RequestForm({ token, onUpdated, onCancel }: { token: string; onUpdated: (view: ShareView) => void; onCancel: () => void }) {
+type RequestFormProps = { token: string; beforeSigning: boolean; onUpdated: (view: ShareView) => void; onCancel: () => void }
+
+function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormProps) {
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
   const [name, setName, rememberName] = useSignerName()
@@ -37,7 +40,7 @@ function RequestForm({ token, onUpdated, onCancel }: { token: string; onUpdated:
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!description.trim()) {
-      setError('請寫下想問或想調整的地方')
+      setError(beforeSigning ? '請寫下想問的問題' : '請寫下想問或想調整的地方')
       return
     }
     if (!name.trim()) {
@@ -57,34 +60,38 @@ function RequestForm({ token, onUpdated, onCancel }: { token: string; onUpdated:
 
   return (
     <form className="stack card no-print" onSubmit={handleSubmit}>
+      {!beforeSigning && (
+        <label className="field">
+          <span>位置（選填）</span>
+          <input className="input" value={location} maxLength={50} onChange={(e) => setLocation(e.target.value)} placeholder="例如：主臥" />
+        </label>
+      )}
       <label className="field">
-        <span>位置（選填）</span>
-        <input className="input" value={location} maxLength={50} onChange={(e) => setLocation(e.target.value)} placeholder="例如：主臥" />
-      </label>
-      <label className="field">
-        <span>想問或想調整什麼</span>
+        <span>{beforeSigning ? '想問什麼' : '想問或想調整什麼'}</span>
         <textarea
           className="input"
           rows={4}
           value={description}
           maxLength={maxDescription}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder={'例如：床頭兩側想各加一組插座\n或：浴室磁磚大概什麼時候貼？有問題都可以問'}
+          placeholder={beforeSigning ? '例如：付款可以分四期嗎？' : '例如：床頭兩側想各加一組插座\n或：浴室磁磚大概什麼時候貼？有問題都可以問'}
         />
       </label>
       <span className="hint">
         {description.length}/{maxDescription} 字
       </span>
-      <PhotoUploader
-        onPendingChange={setPhotosPending}
-        upload={(file) => api.uploadSharePhoto(token, file)}
-        srcFor={(id) => sharePhotoUrl(token, id)}
-        photoIds={photoIds}
-        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-        disabled={photoIds.length >= maxPhotos}
-        addLabel="拍照或選照片（最多 5 張）"
-        alt="想調整的位置照片"
-      />
+      {!beforeSigning && (
+        <PhotoUploader
+          onPendingChange={setPhotosPending}
+          upload={(file) => api.uploadSharePhoto(token, file)}
+          srcFor={(id) => sharePhotoUrl(token, id)}
+          photoIds={photoIds}
+          onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
+          disabled={photoIds.length >= maxPhotos}
+          addLabel="拍照或選照片（最多 5 張）"
+          alt="想調整的位置照片"
+        />
+      )}
       <label className="field">
         <span>您的姓名</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
@@ -124,17 +131,18 @@ function RequestOutcome({ request, changeOrders }: { request: ClientRequest; cha
   return <p className="muted">設計師已收到，會再跟您確認。</p>
 }
 
-function ClientRequestSection({ token, requests, changeOrders, canRequest, onUpdated }: ClientRequestSectionProps) {
+function ClientRequestSection({ token, requests, changeOrders, canRequest, beforeSigning = false, onUpdated }: ClientRequestSectionProps) {
   const [writing, setWriting] = useState(false)
   if (!canRequest && requests.length === 0) {
     return null
   }
   return (
     <>
-      <h2>有問題或想調整</h2>
+      <h2>{beforeSigning ? '簽名前想問的' : '有問題或想調整'}</h2>
       {canRequest && writing && (
         <RequestForm
           token={token}
+          beforeSigning={beforeSigning}
           onCancel={() => setWriting(false)}
           onUpdated={(view) => {
             setWriting(false)
@@ -144,9 +152,11 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, onUpd
       )}
       {canRequest && !writing && (
         <div className="stack no-print">
-          <p className="hint">有疑問、想加插座或改櫃子？設計師會回覆，需要變更時會開變更單給您確認。</p>
+          <p className="hint">
+            {beforeSigning ? '看完有疑問可以先問，設計師的回覆會顯示在這個連結。' : '有疑問、想加插座或改櫃子？設計師會回覆，需要變更時會開變更單給您確認。'}
+          </p>
           <button type="button" className="button button--secondary" onClick={() => setWriting(true)}>
-            提問或調整
+            {beforeSigning ? '先問設計師' : '提問或調整'}
           </button>
         </div>
       )}
@@ -155,7 +165,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, onUpd
           {requests.map((request) => (
             <li key={request.id} className="group__item">
               <div className="row">
-                <span className="group__title">{request.location || '提問或調整'}</span>
+                <span className="group__title">{beforeSigning ? '您的問題' : clientRequestTitle(request) || '提問或調整'}</span>
                 <StatusBadge status={request.status === 'declined' ? 'replied' : request.status} />
               </div>
               <p className="pre-wrap">{request.description}</p>

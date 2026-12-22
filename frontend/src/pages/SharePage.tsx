@@ -158,7 +158,7 @@ function SharedDocument({ token }: { token: string }) {
           {(view.kind === 'quote' || view.kind === 'progress') && period && <p className="muted">{period}</p>}
         </header>
         <StopNoticeBanners notices={view.stopNotices} caseName={view.case.name} />
-        {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} onUpdated={setView} />}
+        {view.kind === 'quote' && view.quote && <QuoteView token={token} quote={view.quote} installments={view.installments} startOn={view.case.startOn} designFee={view.separateDesignFee} questions={view.questions} onUpdated={setView} />}
         {view.kind === 'change_order' && view.changeOrder && (
           <ChangeOrderView token={token} order={view.changeOrder} contract={view.contract} finishOn={view.case.finishOn} calendar={view.case.workCalendar} onUpdated={setView} />
         )}
@@ -170,7 +170,7 @@ function SharedDocument({ token }: { token: string }) {
         {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} progressToken={view.progressToken} onUpdated={setView} />}
         {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}
         {view.kind === 'proposal' && view.proposal && <ProposalView key={token} token={token} proposal={view.proposal} onUpdated={setView} />}
-        {view.kind === 'design_agreement' && view.designAgreement && <DesignAgreementView token={token} agreement={view.designAgreement} onUpdated={setView} />}
+        {view.kind === 'design_agreement' && view.designAgreement && <DesignAgreementView token={token} agreement={view.designAgreement} questions={view.questions} onUpdated={setView} />}
         {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
         {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}
         {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} onUpdated={setView} />}
