@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../api/client.ts'
-import type { Case, OpenOverpayment, Payable, StopNotice, TaskSnooze } from '../api/types.ts'
+import { api, leadApi } from '../api/client.ts'
+import type { Case, OpenOverpayment, Payable, StaleLead, StopNotice, TaskSnooze } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { formatSnoozeDate, snoozeFingerprint, snoozeOptions, splitSnoozed } from '../lib/taskSnooze.ts'
 import { todayTasks, type TodayFocus, type TodayTask } from '../lib/todayTasks.ts'
@@ -57,6 +57,7 @@ function TodayTasks({ cases, focus, onFocus }: Props) {
   const [due, setDue] = useState<Payable[]>([])
   const [notices, setNotices] = useState<StopNotice[]>([])
   const [overpayments, setOverpayments] = useState<OpenOverpayment[]>([])
+  const [staleLeads, setStaleLeads] = useState<StaleLead[]>([])
   const [snoozes, setSnoozes] = useState<TaskSnooze[]>([])
   const [showSnoozed, setShowSnoozed] = useState(false)
   const [snoozeFailed, setSnoozeFailed] = useState(false)
@@ -74,6 +75,10 @@ function TodayTasks({ cases, focus, onFocus }: Props) {
       .listOpenOverpayments()
       .then((open) => setOverpayments(Array.isArray(open?.items) ? open.items : []))
       .catch(() => setOverpayments([]))
+    leadApi
+      .stale()
+      .then((list) => setStaleLeads(Array.isArray(list) ? list : []))
+      .catch(() => setStaleLeads([]))
     api
       .listTaskSnoozes()
       .then((list) => setSnoozes(Array.isArray(list) ? list : []))
@@ -81,7 +86,7 @@ function TodayTasks({ cases, focus, onFocus }: Props) {
   }, [])
 
   const today = todayInTaipei()
-  const tasks = todayTasks(cases, due, today, notices, overpayments)
+  const tasks = todayTasks(cases, due, today, notices, overpayments, staleLeads)
   if (tasks.length === 0) {
     return null
   }

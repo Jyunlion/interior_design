@@ -195,6 +195,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerSettlements(mux)
 	a.registerSearch(mux)
 	a.registerClientIntakes(mux)
+	a.registerLeads(mux)
 	a.registerStopNotices(mux)
 }
 

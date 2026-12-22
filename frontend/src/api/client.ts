@@ -141,6 +141,8 @@ import { crewStatementReplyInput } from './inputs.ts'
 import { caseInput } from './inputs.ts'
 import type { ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare } from './types.ts'
 import { clientIntakeCreateInput, clientIntakeInput } from './inputs.ts'
+import { leadPauseInput } from './inputs.ts'
+import type { LeadBoard, LeadKind, StaleLead } from './types.ts'
 import type { TransferBatchResult, TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
 import { paymentInput } from './inputs.ts'
@@ -845,6 +847,18 @@ export function appointmentCalendarUrl(token: string, id: number): string {
 
 export function sharePhotoUrl(token: string, id: number): string {
   return `/api/share/${encodeURIComponent(token)}/photos/${id}`
+}
+
+const leadPaths: Record<LeadKind, { path: string; resume: string }> = {
+  intake: { path: '/client-intakes', resume: 'resume' },
+  case: { path: '/cases', resume: 'unarchive' },
+}
+
+export const leadApi = {
+  board: () => request<LeadBoard>('GET', '/leads'),
+  stale: () => request<StaleLead[]>('GET', '/leads/stale'),
+  pause: (kind: LeadKind, id: number, reason: string) => request<void>('POST', `${leadPaths[kind].path}/${id}/pause`, leadPauseInput({ reason })),
+  resume: (kind: LeadKind, id: number) => request<void>('POST', `${leadPaths[kind].path}/${id}/${leadPaths[kind].resume}`),
 }
 
 export const intakeApi = {

@@ -66,6 +66,12 @@ describe('CaseLifecycle', () => {
     expect(screen.queryByRole('button', { name: '永久刪除' })).not.toBeInTheDocument()
   })
 
+  it('shows why an archived lead was not going ahead', () => {
+    render(<CaseLifecycle caseData={{ ...archivedCase, archiveReason: '預算不夠' }} onChanged={vi.fn()} onDeleted={vi.fn()} />)
+
+    expect(screen.getByText('暫不進行的原因：預算不夠')).toBeInTheDocument()
+  })
+
   it('requires typing the confirm word before deleting and warns about signed documents', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })))
     vi.stubGlobal('fetch', fetchMock)

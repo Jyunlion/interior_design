@@ -12,7 +12,7 @@ var homePagePaths = []string{
 	"/api/auth/me", "/api/studio", "/api/todos/due", "/api/client-intakes",
 	"/api/appointments?from=2026-12-01&to=2026-12-01", "/api/schedule?from=2026-12-01&to=2026-12-01",
 	"/api/day-reminders?day=2026-12-02", "/api/backup-status", "/api/activity", "/api/cases",
-	"/api/payables/due", "/api/stop-notices", "/api/overpayments",
+	"/api/payables/due", "/api/stop-notices", "/api/overpayments", "/api/leads/stale",
 }
 
 func (tc *testClient) busyHomeCase(name string) {

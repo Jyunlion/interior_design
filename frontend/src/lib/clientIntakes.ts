@@ -1,4 +1,5 @@
 import type { CaseInput, ClientIntake, ClientIntakeAnswers, IntakeHouseType } from '../api/types.ts'
+import { formatShortDateTime } from './format.ts'
 import { intakeBudgetText, normalizedNumberText } from './intakeBudget.ts'
 import { lifestyleSummary } from './intakeLifestyle.ts'
 
@@ -72,8 +73,18 @@ export function caseDraftFromIntake(intake: ClientIntake): Partial<CaseInput> {
   }
 }
 
+export function intakeTime(intake: ClientIntake): string {
+  if (intake.updatedAt) {
+    return `${formatShortDateTime(intake.updatedAt)} 填寫`
+  }
+  if (intake.lastOpenedAt) {
+    return `${formatShortDateTime(intake.lastOpenedAt)} 看過，對方還沒填`
+  }
+  return `${formatShortDateTime(intake.createdAt)} 產生，對方還沒填`
+}
+
 export function awaitingCase(intakes: ClientIntake[]): ClientIntake[] {
-  return intakes.filter((intake) => intake.status === 'submitted')
+  return intakes.filter((intake) => intake.status === 'submitted' && !intake.pausedAt)
 }
 
 export const openedNoticeDays = 7
@@ -88,5 +99,5 @@ export function intakeStatus(intake: ClientIntake): { text: string; badge: strin
 
 export function recentlyOpenedUnfilled(intakes: ClientIntake[], now: Date): ClientIntake[] {
   const since = now.getTime() - openedNoticeDays * 24 * 60 * 60 * 1000
-  return intakes.filter((intake) => openedUnfilled(intake) && new Date(intake.lastOpenedAt ?? 0).getTime() >= since)
+  return intakes.filter((intake) => openedUnfilled(intake) && !intake.pausedAt && new Date(intake.lastOpenedAt ?? 0).getTime() >= since)
 }

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { createIntakeLink, leadRow, logIn } from './designer.ts'
 import { failedApiCalls, openClient, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const photo = {
@@ -17,17 +17,13 @@ test('prospect fills the intake link with a photo and the designer turns it into
   await logIn(page)
 
   const intakeLink = await test.step('designer creates an intake link', async () => {
-    await page.goto('/intakes')
-    await expect(page.getByRole('heading', { name: '新客需求調查' })).toBeVisible()
-    const form = page.getByRole('form', { name: '產生需求調查連結' })
-    await form.getByLabel('稱呼（選填，會出現在對方畫面）').fill(label)
-    await form.getByLabel('備註（選填，只有你看得到）').fill('朋友介紹')
-    await form.getByRole('button', { name: '產生需求調查連結' }).click()
-    const item = page.getByRole('listitem').filter({ hasText: label })
-    await expect(item.getByText('備註：朋友介紹')).toBeVisible()
-    const href = await item.getByRole('link', { name: '預覽對方畫面' }).getAttribute('href')
-    expect(href).toMatch(/\/s\/[\w-]+$/)
-    return new URL(href ?? '', page.url()).pathname
+    const link = await createIntakeLink(page, label, '朋友介紹')
+    const row = leadRow(page, label)
+    await expect(row.getByText('等對方')).toBeVisible()
+    await expect(row.getByText('問卷未填・今天有動靜')).toBeVisible()
+    await row.getByText('看連結').click()
+    await expect(row.getByText('備註：朋友介紹')).toBeVisible()
+    return link
   })
 
   const { client: prospect, clientPage: prospectPage, clientFailures: prospectFailures } = await openClient(browser)
@@ -74,8 +70,14 @@ test('prospect fills the intake link with a photo and the designer turns it into
     const notice = page.locator('.notice').filter({ hasText: '填好需求調查了' })
     await expect(notice).toBeVisible()
     await notice.getByRole('link', { name: '查看' }).click()
-    await expect(page).toHaveURL(/\/intakes$/)
-    const item = page.getByRole('listitem').filter({ hasText: contactName })
+    await expect(page).toHaveURL(/\/intakes/)
+    const item = leadRow(page, contactName)
+    await expect(item.getByText('換你處理')).toBeVisible()
+    await expect(item.getByText('問卷已填・今天有動靜')).toBeVisible()
+    await expect(item.getByText('預算：約 NT$ 1,800,000（180 萬）').first()).toBeVisible()
+    if (!(await item.locator('details').first().evaluate((details) => (details as HTMLDetailsElement).open))) {
+      await item.getByText('看填寫的需求與連結').click()
+    }
     await expect(item.getByText('0922-111-333，' + address)).toBeVisible()
     await expect(item.getByRole('img', { name: '現況照片' })).toHaveCount(1)
     await expect(item.getByRole('img', { name: '參考照片' })).toHaveCount(1)
@@ -102,6 +104,23 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await expect(log.getByRole('img', { name: `${taipeiToday()} 施工照片` })).toHaveCount(1)
     const references = page.getByRole('listitem').filter({ hasText: '新客需求調查附的喜歡風格參考照片（1 張）' })
     await expect(references.getByRole('img', { name: `${taipeiToday()} 施工照片` })).toHaveCount(1)
+  })
+
+  await test.step('the case takes over the row, can be set aside with a reason and comes back', async () => {
+    await page.goto('/intakes')
+    const row = leadRow(page, caseName)
+    await expect(leadRow(page, contactName)).toHaveCount(1)
+    await expect(row.getByText('已建案・今天有動靜')).toBeVisible()
+    await expect(row.getByRole('link', { name: '去丈量' })).toHaveAttribute('href', `/cases/${caseId}/measurements`)
+    await row.getByRole('button', { name: `暫不進行：${caseName}` }).click()
+    await row.getByLabel('原因（選填，只有你看得到）').fill('預算不夠')
+    await row.getByRole('button', { name: '確定暫不進行' }).click()
+    await expect(row).toHaveCount(0)
+    await page.getByText(/^暫不進行 \d+ 位$/).click()
+    const paused = page.getByRole('list', { name: '暫不進行的客人' }).getByRole('listitem').filter({ hasText: caseName })
+    await expect(paused.getByText(/封存・預算不夠$/)).toBeVisible()
+    await paused.getByRole('button', { name: `恢復洽談：${caseName}` }).click()
+    await expect(row.getByText('已建案・今天有動靜')).toBeVisible()
   })
 
   await test.step('prospect link is locked after the case is created', async () => {

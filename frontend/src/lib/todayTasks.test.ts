@@ -332,3 +332,25 @@ describe('todayTasks overpayments', () => {
     expect(todayTasks([], [], '2026-12-20', [], [])).toEqual([])
   })
 })
+
+describe('todayTasks quiet leads', () => {
+  const stale = [
+    { kind: 'intake' as const, id: 7, name: '' },
+    { kind: 'case' as const, id: 7, name: '林宅' },
+    { kind: 'case' as const, id: 8, name: '陳宅' },
+  ]
+
+  it('adds one row for every lead nobody touched for over seven days', () => {
+    expect(todayTasks([makeCase(7, '林宅', {}), makeCase(8, '陳宅', {})], [], '2026-12-22', [], [], stale)).toEqual([
+      { key: 'leads', label: '3 位洽談中的客人超過 7 天沒動', detail: '未命名的新客、林宅 等 3 位', to: '/intakes' },
+    ])
+  })
+
+  it('leaves out cases already listed as a client reminder or reply', () => {
+    const cases = [makeCase(7, '林宅', { clientRemindsDue: 1 }), makeCase(8, '陳宅', { openClientRequests: 1 })]
+    expect(todayTasks(cases, [], '2026-12-22', [], [], stale).map((task) => [task.key, task.label])).toEqual([
+      ['remind', '該提醒業主 1 案'], ['leads', '1 位洽談中的客人超過 7 天沒動'], ['clientReplies', '業主回覆待看 1 件'],
+    ])
+    expect(todayTasks(cases, [], '2026-12-22', [], [], stale.slice(1)).some((task) => task.key === 'leads')).toBe(false)
+  })
+})

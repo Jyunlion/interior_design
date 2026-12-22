@@ -1,0 +1,114 @@
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { errorMessage, intakeApi, leadApi } from '../../api/client.ts'
+import type { ClientIntake, Lead } from '../../api/types.ts'
+import { recordTodoReminder } from '../../lib/clientTodoReminders.ts'
+import { leadAction, leadDetails, leadIdleText, leadStepLabels, leadTitle } from '../../lib/leads.ts'
+import { lineShareUrl } from '../../lib/share.ts'
+import ErrorText from '../ErrorText.tsx'
+import IntakeDetails from './IntakeDetails.tsx'
+
+type Props = { lead: Lead; intake?: ClientIntake; open: boolean; onChanged: () => void }
+
+function LeadActionButton({ lead, onReminded }: { lead: Lead; onReminded: () => void }) {
+  const action = leadAction(lead)
+  if ('to' in action) {
+    return (
+      <Link className={`button button--small ${lead.waitingFor === 'designer' ? 'button--primary' : 'button--secondary'}`} to={action.to}>
+        {action.label}
+      </Link>
+    )
+  }
+  return (
+    <a className="button button--line button--small" href={lineShareUrl(action.message)} target="_blank" rel="noreferrer" onClick={action.records ? onReminded : undefined}>
+      {action.label}
+    </a>
+  )
+}
+
+function PauseForm({ lead, onPaused, onCancel }: { lead: Lead; onPaused: () => void; onCancel: () => void }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await leadApi.pause(lead.kind, lead.id, reason.trim())
+      onPaused()
+    } catch (failure) {
+      setError(errorMessage(failure))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="stack lead-row__pause" onSubmit={handleSubmit} aria-label={`暫不進行：${leadTitle(lead)}`}>
+      <label className="field">
+        <span>原因（選填，只有你看得到）</span>
+        <input className="input" value={reason} maxLength={100} placeholder="例：預算不夠、先緩一緩" onChange={(e) => setReason(e.target.value)} />
+      </label>
+      {lead.kind === 'case' && <p className="hint">案件會移到「已封存案件」，隨時可以恢復。</p>}
+      <ErrorText message={error} />
+      <div className="button-row">
+        <button type="submit" className="button button--secondary button--small" disabled={busy}>
+          確定暫不進行
+        </button>
+        <button type="button" className="button button--quiet button--small" onClick={onCancel}>
+          取消
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function LeadRow({ lead, intake, open, onChanged }: Props) {
+  const [pausing, setPausing] = useState(false)
+  const [error, setError] = useState('')
+  const title = leadTitle(lead)
+  const details = leadDetails(lead)
+
+  async function recordReminder() {
+    try {
+      await (lead.reminder ? recordTodoReminder(lead.id, lead.reminder) : intakeApi.recordReminder(lead.id))
+      setError('')
+      onChanged()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  return (
+    <li className={`group__item lead-row lead-row--${lead.waitingFor}`}>
+      <div className="lead-row__head">
+        {lead.kind === 'case' ? (
+          <Link className="group__title lead-row__name" to={`/cases/${lead.id}`}>
+            {title}
+          </Link>
+        ) : (
+          <span className="group__title lead-row__name">{title}</span>
+        )}
+        <span className={`badge${lead.waitingFor === 'designer' ? ' badge--attention' : ''}`}>{lead.waitingFor === 'designer' ? '換你處理' : '等對方'}</span>
+      </div>
+      <span>
+        {leadStepLabels[lead.step]}・<span className={lead.stale ? 'text-warning lead-row__stale' : undefined}>{leadIdleText(lead)}</span>
+      </span>
+      {details.length > 0 && <span className="muted">{details.join('・')}</span>}
+      <ErrorText message={error} />
+      {pausing ? (
+        <PauseForm lead={lead} onPaused={onChanged} onCancel={() => setPausing(false)} />
+      ) : (
+        <div className="lead-row__actions">
+          <LeadActionButton lead={lead} onReminded={() => void recordReminder()} />
+          <button type="button" className="button button--quiet button--small" aria-label={`暫不進行：${title}`} onClick={() => setPausing(true)}>
+            暫不進行
+          </button>
+        </div>
+      )}
+      {intake && <IntakeDetails intake={intake} open={open} onChanged={onChanged} />}
+    </li>
+  )
+}
+
+export default LeadRow

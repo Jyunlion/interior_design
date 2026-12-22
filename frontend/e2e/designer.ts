@@ -19,3 +19,26 @@ export async function skipStudioGateIfShown(page: Page, done: Locator) {
   }
   await expect(done).toBeVisible()
 }
+
+export async function createIntakeLink(page: Page, label: string, note = ''): Promise<string> {
+  await page.goto('/intakes')
+  await expect(page.getByRole('heading', { name: '洽談中的客人' })).toBeVisible()
+  const form = page.getByRole('form', { name: '產生需求調查連結' })
+  const start = page.getByRole('button', { name: '傳需求調查給新客' })
+  await expect(start.or(form)).toBeVisible()
+  if (await start.isVisible()) {
+    await start.click()
+  }
+  await form.getByLabel('稱呼（選填，會出現在對方畫面）').fill(label)
+  await form.getByLabel('備註（選填，只有你看得到）').fill(note)
+  await form.getByRole('button', { name: '產生需求調查連結' }).click()
+  const created = page.getByRole('region', { name: '需求調查連結已產生' })
+  const href = await created.getByRole('link', { name: '預覽對方畫面' }).getAttribute('href')
+  expect(href).toMatch(/\/s\/[\w-]+$/)
+  await created.getByRole('button', { name: '完成' }).click()
+  return new URL(href ?? '', page.url()).pathname
+}
+
+export function leadRow(page: Page, name: string): Locator {
+  return page.getByRole('list', { name: '洽談中的客人' }).getByRole('listitem').filter({ hasText: name })
+}
