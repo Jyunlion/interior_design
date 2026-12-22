@@ -16,31 +16,35 @@ import {
   vendorDeliveryMessage,
 } from '../../lib/materialOrders.ts'
 import { scrollBehavior } from '../../lib/reveal.ts'
+import { ordersToSend, vendorOrderMessage, type VendorGroup } from '../../lib/selectionOrders.ts'
+import { orderableSelections } from '../../lib/selections.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import MaterialPicker from '../MaterialPicker.tsx'
+import OrderSelectionNote from '../OrderSelectionNote.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../MaterialOrderExpense.tsx'
+import '../../styles/selection-orders.css'
 
 type Trades = CaseMaterialOrdersData['trades']
 type Editing = { id: number | null; input: MaterialOrderInput }
 
 function emptyInput(today: string): MaterialOrderInput {
-  return { item: '', vendor: '', note: '', trade: '', orderedOn: today, expectedOn: '' }
+  return { item: '', vendor: '', note: '', trade: '', orderedOn: today, expectedOn: '', selectionId: null }
 }
 
 function toInput(order: MaterialOrder): MaterialOrderInput {
-  const { item, vendor, note, trade, orderedOn, expectedOn } = order
-  return { item, vendor, note, trade, orderedOn, expectedOn }
+  const { item, vendor, note, trade, orderedOn, expectedOn, selectionId } = order
+  return { item, vendor, note, trade, orderedOn, expectedOn, selectionId }
 }
 
-function useConfirmedSelections(caseId: number): Selection[] {
+function useOrderableSelections(caseId: number, linkedId: number | null): Selection[] {
   const [selections, setSelections] = useState<Selection[]>([])
   useEffect(() => {
     api
       .listSelections(caseId)
-      .then((list) => setSelections(Array.isArray(list) ? list.filter((s) => s.status === 'confirmed') : []))
+      .then((list) => setSelections(Array.isArray(list) ? orderableSelections(list, linkedId) : []))
       .catch(() => setSelections([]))
-  }, [caseId])
+  }, [caseId, linkedId])
   return selections
 }
 
@@ -59,7 +63,7 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [picking, setPicking] = useState(false)
   const listId = useId()
-  const selections = useConfirmedSelections(caseId)
+  const selections = useOrderableSelections(caseId, editing.input.selectionId)
 
   function set<K extends keyof MaterialOrderInput>(key: K, value: MaterialOrderInput[K]) {
     setInput((current) => ({ ...current, [key]: value }))
@@ -68,9 +72,10 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   function fillFromSelection(id: string) {
     const selection = selections.find((s) => String(s.id) === id)
     if (!selection) {
+      set('selectionId', null)
       return
     }
-    setInput((current) => ({ ...current, item: selectionOrderItem(selection), note: current.note || selection.location }))
+    setInput((current) => ({ ...current, selectionId: selection.id, item: selectionOrderItem(selection), note: current.note || selection.location }))
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -89,11 +94,11 @@ function MaterialOrderForm({ caseId, editing, trades, onSave, onDelete, onCancel
   return (
     <>
       <form className="material-order-form stack" onSubmit={handleSubmit}>
-        {editing.id === null && selections.length > 0 && (
+        {selections.length > 0 && (
           <label className="field">
-            <span>從已確認選材帶入（選填）</span>
-            <select className="input" value="" onChange={(e) => fillFromSelection(e.target.value)}>
-              <option value="">選一項選材…</option>
+            <span>{editing.id === null ? '從已確認選材帶入（選填）' : '對應的選材（選填，換了會改品項）'}</span>
+            <select className="input" value={input.selectionId ?? ''} onChange={(e) => fillFromSelection(e.target.value)}>
+              <option value="">{editing.id === null ? '選一項選材…' : '沒有對應'}</option>
               {selections.map((s) => (
                 <option key={s.id} value={s.id}>
                   {[s.location, s.item, s.spec].filter(Boolean).join('・')}
@@ -204,6 +209,7 @@ function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen
           {line}
         </span>
       ))}
+      <OrderSelectionNote order={order} />
       <MaterialOrderExpenseBadge order={order} />
       {expensing ? (
         <MaterialOrderExpenseForm order={order} onRecorded={onExpenseRecorded} onCancel={() => onExpense(false)} />
@@ -237,7 +243,27 @@ function OrderRow({ caseData, order, today, busy, expensing, onArrived, onReopen
   )
 }
 
-function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged: () => void }) {
+function VendorSend({ groups, address }: { groups: VendorGroup<MaterialOrder>[]; address: string }) {
+  return (
+    <div className="notice stack" role="group" aria-label="傳給廠商下訂">
+      <strong>今天建的下訂，傳給廠商</strong>
+      <ul className="vendor-send">
+        {groups.map(({ vendor, orders }) => (
+          <li key={vendor} className="row">
+            <span>
+              {vendor || '沒填廠商'} <span className="muted">{orders.length} 項</span>
+            </span>
+            <a className="button button--line button--small" aria-label={`LINE 下訂：${vendor || '沒填廠商'}`} href={lineShareUrl(vendorOrderMessage(vendor, orders, address))} target="_blank" rel="noreferrer">
+              LINE 下訂
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function CaseMaterialOrders({ caseData, refresh = 0, onChanged }: { caseData: Case; refresh?: number; onChanged: () => void }) {
   const [data, setData] = useState<CaseMaterialOrdersData | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [error, setError] = useState('')
@@ -264,7 +290,7 @@ function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged
       .catch((failure) => setError(errorMessage(failure)))
   }, [caseData.id])
 
-  useEffect(load, [load])
+  useEffect(load, [load, refresh])
 
   async function run(action: () => Promise<unknown>) {
     try {
@@ -290,6 +316,7 @@ function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged
   const open = data.orders.filter((order) => !materialOrderArrived(order))
   const warning = materialOrdersWarningSummary(open)
   const editingId = editing?.id ?? null
+  const toSend = ordersToSend(data.orders, today)
   return (
     <section ref={section} id={materialOrdersAnchor} className="material-orders stack" aria-labelledby="material-orders-heading">
       <div className="row">
@@ -308,6 +335,7 @@ function CaseMaterialOrders({ caseData, onChanged }: { caseData: Case; onChanged
           {warning}，記得問廠商。
         </p>
       )}
+      {toSend.length > 0 && <VendorSend groups={toSend} address={caseData.address} />}
       {editing && editingId === null && (
         <MaterialOrderForm
           caseId={caseData.id}

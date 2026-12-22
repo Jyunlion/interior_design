@@ -105,7 +105,8 @@ import { quoteBundleInput, quoteBundleNameInput } from './inputs.ts'
 import { milestoneTriggerInput } from './inputs.ts'
 import type { MilestoneTriggerInput } from './types.ts'
 import { careGuideInput } from './inputs.ts'
-import { documentTradesInput, drawingReviewInput, drawingReviewTodosInput } from './inputs.ts'
+import { documentTradesInput, drawingReviewInput, drawingReviewTodosInput, drawingViewInput } from './inputs.ts'
+import type { CaseDrawingViews, DrawingViewInput } from './types.ts'
 import type { CaseDrawingReviews, DrawingReview, DrawingReviewInput, DrawingReviewTodosInput } from './types.ts'
 import { todoBulkInput, todoTemplateInput, todoTemplateItemInput } from './inputs.ts'
 import { stopNoticeInput, stopNoticeSentInput } from './inputs.ts'
@@ -166,6 +167,8 @@ import type { Measurement, MeasurementInput } from './types.ts'
 import { clientItemInput, clientItemStatusInput } from './inputs.ts'
 import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
 import { materialOrderInput } from './inputs.ts'
+import { selectionCrewSuppliedInput, selectionLeadDaysInput, selectionOrdersInput } from './inputs.ts'
+import type { SelectionLeadDaysInput, SelectionOrders, SelectionOrdersInput } from './types.ts'
 import type { CaseMaterialOrders, MaterialOrder, MaterialOrderInput, OpenMaterialOrders } from './types.ts'
 import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
 import { clientFeedbackInput } from './inputs.ts'
@@ -553,9 +556,14 @@ export const api = {
       form.append('groupId', String(input.groupId))
     }
     input.trades?.forEach((trade) => form.append('trades', trade))
+    input.revisionTrades?.forEach((trade) => form.append('revisionTrades', trade))
+    if (input.affectsCrews !== undefined) {
+      form.append('affectsCrews', String(input.affectsCrews))
+    }
     return request<CaseDocument>('POST', `/cases/${caseId}/documents`, form)
   },
   setDocumentTrades: (id: number, input: DocumentTradesInput) => request<CaseDocument>('PUT', `/documents/${id}/trades`, documentTradesInput(input)),
+  listDrawingViews: (caseId: number) => request<CaseDrawingViews>('GET', `/cases/${caseId}/drawing-views`),
   deleteDocument: (id: number) => request<void>('DELETE', `/documents/${id}`),
   listDrawingReviews: (caseId: number) => request<CaseDrawingReviews>('GET', `/cases/${caseId}/drawing-reviews`),
   reviewDrawing: (id: number, input: DrawingReviewInput) => request<DrawingReview>('POST', `/documents/${id}/review`, drawingReviewInput(input)),
@@ -587,6 +595,11 @@ export const api = {
     request<ChangeOrder>('POST', `/cases/${caseId}/selection-change-order`, selectionChangeOrderInput({ selectionIds })),
   settleSelectionPrices: (caseId: number, selectionIds: number[], settled: boolean) =>
     request<Selection[]>('PUT', `/cases/${caseId}/selection-price-settled`, selectionPriceSettledInput({ selectionIds, settled })),
+  listSelectionOrders: (caseId: number) => request<SelectionOrders>('GET', `/cases/${caseId}/selection-orders`),
+  createSelectionOrders: (caseId: number, input: SelectionOrdersInput) => request<{ orders: MaterialOrder[] }>('POST', `/cases/${caseId}/selection-orders`, selectionOrdersInput(input)),
+  setSelectionsCrewSupplied: (caseId: number, selectionIds: number[], supplied: boolean) =>
+    request<void>('PUT', `/cases/${caseId}/selection-crew-supplied`, selectionCrewSuppliedInput({ selectionIds, supplied })),
+  setSelectionLeadDays: (id: number, input: SelectionLeadDaysInput) => request<Material>('PUT', `/selections/${id}/lead-days`, selectionLeadDaysInput(input)),
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>
@@ -708,6 +721,7 @@ export const api = {
   getShareClosing: (token: string) => request<ShareClosing>('GET', `/share/${encodeURIComponent(token)}/closing`),
   confirmShare: (token: string, name: string, extra: { signature?: string } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
+  confirmDrawingView: (token: string, input: DrawingViewInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/drawing-views`, drawingViewInput(input)),
   answerSelections: (token: string, name: string, answers: SelectionAnswers) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...answers, replies: answers.replies.map(selectionReplyInput) }),
   uploadSharePhoto: (token: string, file: File) => {

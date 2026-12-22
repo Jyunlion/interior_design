@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, CaseSummary, Warranty } from '../api/types.ts'
 import ChangeOrdersTab from '../components/case/ChangeOrdersTab.tsx'
@@ -45,6 +45,7 @@ import { revealTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
 import { waitingCrewIssues } from '../lib/crewIssues.ts'
+import { selectionsToOrderCount } from '../lib/todayTasks.ts'
 import { materialOrderAlertCount } from '../lib/materialOrders.ts'
 
 const tabLoading = <p className="muted">載入中…</p>
@@ -146,6 +147,7 @@ function PermitLine({ caseData }: { caseData: Case }) {
 function CaseDetailPage() {
   const caseId = Number(useParams().caseId)
   const [searchParams, setSearchParams] = useSearchParams()
+  const { hash } = useLocation()
   const { tab, siteView, moneyView, changeView, quoteView } = resolveCaseTab(searchParams.get('tab'))
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
@@ -388,8 +390,8 @@ function CaseDetailPage() {
                   {v.key === 'selections' && caseData.summary.pendingSelections === 0 && (caseData.summary.clientItemsDue ?? 0) > 0 && (
                     <span className="tabs__dot" aria-label="業主自備品快到期" />
                   )}
-                  {v.key === 'selections' && caseData.summary.pendingSelections === 0 && !caseData.summary.clientItemsDue && materialOrderAlertCount(caseData.summary) > 0 && (
-                    <span className="tabs__dot" aria-label="材料到貨要追" />
+                  {v.key === 'selections' && caseData.summary.pendingSelections === 0 && !caseData.summary.clientItemsDue && (selectionsToOrderCount(caseData.summary) > 0 || materialOrderAlertCount(caseData.summary) > 0) && (
+                    <span className="tabs__dot" aria-label={selectionsToOrderCount(caseData.summary) > 0 ? '選材該下訂' : '材料到貨要追'} />
                   )}
                 </button>
               ))}
@@ -398,7 +400,7 @@ function CaseDetailPage() {
             <Suspense fallback={tabLoading}>
               {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
               {siteView === 'selections' && <SelectionsPanel caseData={caseData} onChanged={reload} />}
-              {siteView === 'documents' && <DocumentsTab caseData={caseData} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
+              {siteView === 'documents' && <DocumentsTab caseData={caseData} anchor={hash.slice(1)} onChanged={reload} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
             </Suspense>
           </>
         )}

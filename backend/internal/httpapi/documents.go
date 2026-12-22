@@ -19,12 +19,15 @@ func (a *api) registerDocuments(mux *http.ServeMux) {
 		"PUT /api/documents/{id}/trades": a.setDocumentTrades,
 		"POST /api/documents/{id}/link":  a.documentLink,
 
+		"GET /api/cases/{id}/drawing-views": a.listDrawingViews,
+
 		"POST /api/documents/{id}/approval":          a.requestDocumentApproval,
 		"POST /api/documents/{id}/approval/reminded": a.recordDocumentApprovalReminder,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
 	}
+	mux.HandleFunc("POST /api/share/{token}/drawing-views", a.limitShareWrite(a.confirmDrawingView))
 	mux.HandleFunc("GET /api/share/{token}/document", a.getShareDocumentFile)
 	mux.HandleFunc("GET /api/share/{token}/documents/{id}", a.getShareProgressDocument)
 }
@@ -59,6 +62,9 @@ func (a *api) uploadDocument(w http.ResponseWriter, r *http.Request) {
 		ClientVisible: r.FormValue("clientVisible") != "false",
 		ContentType:   header.Header.Get("Content-Type"),
 		Trades:        r.MultipartForm.Value["trades"],
+
+		RevisionTrades: r.MultipartForm.Value["revisionTrades"],
+		AffectsCrews:   r.FormValue("affectsCrews") != "false",
 	}
 	document, err := a.store.SaveDocument(r.Context(), id, input, file)
 	respond(w, http.StatusCreated, document, err)
@@ -139,7 +145,7 @@ func (a *api) getShareProgressDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	document, err := a.store.GetDocument(r.Context(), id)
-	if err != nil || document.CaseID != link.CaseID || !document.Latest || !documentVisible(link.Kind, document) {
+	if err != nil || document.CaseID != link.CaseID || !documentVisible(link.Kind, document) || (!document.Latest && !a.comparableDrawing(r.Context(), link, document)) {
 		writeError(w, http.StatusNotFound, "not_found", "找不到檔案")
 		return
 	}
@@ -225,5 +231,9 @@ func (a *api) buildDrawingApproval(ctx context.Context, link store.ShareLink) (*
 	if err != nil {
 		return nil, err
 	}
-	return &shareDrawingApproval{Document: document.ForClient(), LatestVersion: latest.Version, Superseded: !document.Latest}, nil
+	shown := document.ForClient()
+	if shown.PreviousApproval, err = a.store.PreviousDocumentApproval(ctx, document); err != nil {
+		return nil, err
+	}
+	return &shareDrawingApproval{Document: shown, LatestVersion: latest.Version, Superseded: !document.Latest}, nil
 }

@@ -6,6 +6,7 @@ import { finishOverdueDays } from './plannedDates.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
 import { crewClaimsAnchor } from './crewClaims.ts'
 import { formatDay } from './schedule.ts'
+import { unseenCrewCount } from './drawingUpdates.ts'
 import { overpaymentLabel } from './settlement.ts'
 import type { TodayFocus } from './todayTasks.ts'
 
@@ -103,11 +104,17 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (otherOpenCrewIssues(summary) > 0) {
     flags.push({ label: `師傅回報現場問題 ${otherOpenCrewIssues(summary)} 件`, tone: 'attention', like: 'crewIssues' })
   }
+  if (unseenCrewCount(summary) > 0) {
+    flags.push({ label: `圖面更新，師傅還沒看過 ${unseenCrewCount(summary)} 組`, tone: 'attention', like: 'drawingUpdates' })
+  }
   if (summary.openCrewRequests) {
     flags.push({ label: `師傅要的東西 ${summary.openCrewRequests} 項`, tone: 'attention' })
   }
   if (summary.clientItemsDue) {
     flags.push({ label: `業主自備品 ${summary.clientItemsDue} 項快到期`, tone: 'attention', like: 'clientItems' })
+  }
+  if (summary.selectionsToOrder?.length) {
+    flags.push({ label: `選材該下訂 ${summary.selectionsToOrder.length} 項`, tone: 'attention', like: 'selectionsToOrder' })
   }
   if (summary.materialOrdersOverdue) {
     flags.push({ label: `材料逾期未到 ${summary.materialOrdersOverdue} 項`, tone: 'attention', like: 'materialOrders' })
@@ -208,6 +215,7 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: waitingClientAnchor, when: (s) => Boolean(s.clientRemindsDue) },
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
   { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests || s.openCrewIssues) },
+  { tab: 'documents', when: (s) => Boolean(s.unseenDrawings?.length) },
   { tab: crewRequestsAnchor, when: (s) => Boolean(s.openCrewRequests) },
   { tab: 'selections', when: (s) => Boolean(s.clientItemsDue || s.selectionsToRedo || s.selectionsToPrice) },
   { tab: 'selections', when: (s) => Boolean(s.materialOrdersOverdue || s.materialOrdersLate) },

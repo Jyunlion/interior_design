@@ -18,6 +18,11 @@ func (a *api) registerSelections(mux *http.ServeMux) {
 
 		"POST /api/cases/{id}/selection-change-order": a.createSelectionChangeOrder,
 		"PUT /api/cases/{id}/selection-price-settled": a.setSelectionPricesSettled,
+
+		"GET /api/cases/{id}/selection-orders":        a.listSelectionOrders,
+		"POST /api/cases/{id}/selection-orders":       a.createSelectionOrders,
+		"PUT /api/cases/{id}/selection-crew-supplied": a.setSelectionsCrewSupplied,
+		"PUT /api/selections/{id}/lead-days":          a.setSelectionLeadDays,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))

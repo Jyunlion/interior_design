@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { api, documentFileUrl, errorMessage, signatureUrl } from '../../api/client.ts'
-import type { Case, CaseDocument, DocumentCategory, DrawingReview } from '../../api/types.ts'
+import type { Case, CaseDocument, CaseDrawingViews, DocumentCategory, DrawingReview } from '../../api/types.ts'
 import { daysWaitingSince, drawingApprovalReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import {
   categoryLabel,
@@ -17,6 +17,8 @@ import {
 import { formatDate, todayInTaipei } from '../../lib/format.ts'
 import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
 import { tagsFrom, tradesOf } from '../../lib/drawingTrades.ts'
+import { drawingAnchor, isDrawingAnchor, revisionNote } from '../../lib/drawingUpdates.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
 import { openTrades } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
@@ -24,18 +26,26 @@ import DrawingTradesField from '../DrawingTradesField.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
+import DrawingCrewViews from './DrawingCrewViews.tsx'
 import DrawingReviewPanel from './DrawingReviewPanel.tsx'
+import { RevisionKindChips, RevisionTradesField } from './RevisionFields.tsx'
 
 const acceptTypes = 'application/pdf,image/jpeg,image/png,image/webp'
 
-type UploadTarget = { groupId?: number; title: string; category: DocumentCategory; clientVisible: boolean }
+type UploadTarget = { groupId?: number; title: string; category: DocumentCategory; clientVisible: boolean; trades?: string[] }
 
-function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; onTodosAdded?: () => void }) {
+type Props = { caseData: Case; anchor?: string; onTodosAdded?: () => void; onChanged?: () => void }
+
+const noCrewViews: CaseDrawingViews = { crews: [], views: [] }
+
+function DocumentsTab({ caseData, anchor = '', onTodosAdded = () => {}, onChanged }: Props) {
   const [documents, setDocuments] = useState<CaseDocument[]>([])
   const [loaded, setLoaded] = useState(false)
   const [target, setTarget] = useState<UploadTarget | null>(null)
   const [reviews, setReviews] = useState<DrawingReview[] | null>(null)
   const [scheduled, setScheduled] = useState<string[]>([])
+  const [crewViews, setCrewViews] = useState<CaseDrawingViews>(noCrewViews)
+  const [uploaded, setUploaded] = useState('')
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseData.id)
 
@@ -47,9 +57,26 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
         setLoaded(true)
       })
       .catch((failure) => setError(errorMessage(failure)))
+    api
+      .listDrawingViews(caseData.id)
+      .then((result) => setCrewViews({ crews: result.crews ?? [], views: result.views ?? [] }))
+      .catch((failure) => setError(errorMessage(failure)))
   }, [caseData.id])
 
   useEffect(load, [load])
+
+  const revealId = uploaded || (isDrawingAnchor(anchor) ? anchor : '')
+  useEffect(() => {
+    const row = loaded && !target && revealId ? document.getElementById(revealId) : null
+    if (row) {
+      return revealWhenSettled(row)
+    }
+  }, [loaded, target, revealId])
+
+  function reloadAll() {
+    load()
+    onChanged?.()
+  }
 
   useEffect(() => {
     api
@@ -77,7 +104,7 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
     try {
       await api.deleteDocument(document.id)
       setError('')
-      load()
+      reloadAll()
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -94,9 +121,10 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
           target={target}
           scheduled={scheduled}
           onCancel={() => setTarget(null)}
-          onUploaded={() => {
+          onUploaded={(groupId) => {
             setTarget(null)
-            load()
+            setUploaded(drawingAnchor(groupId))
+            reloadAll()
           }}
         />
       ) : (
@@ -121,8 +149,12 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
                   <DrawingReviewPanel key={latest.id} caseData={caseData} document={latest} review={reviews.find((review) => review.documentId === latest.id)} onReviewed={keepReview} onTodosAdded={onTodosAdded} />
                 )
               }
-              onChanged={load}
-              onNewVersion={() => setTarget({ groupId: latest.groupId, title: latest.title, category: latest.category, clientVisible: latest.clientVisible })}
+              crewViews={crewViews}
+              onChanged={reloadAll}
+              onNewVersion={() => {
+                setUploaded('')
+                setTarget(newVersionOf(latest))
+              }}
               onDelete={remove}
             />
           ))}
@@ -132,6 +164,11 @@ function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; o
   )
 }
 
+function newVersionOf(latest: CaseDocument): UploadTarget {
+  const { groupId, title, category, clientVisible, trades = [], revisionTrades = [] } = latest
+  return { groupId, title, category, clientVisible, trades: trades.length > 0 ? trades : revisionTrades }
+}
+
 type RowProps = {
   caseData: Case
   latest: CaseDocument
@@ -139,15 +176,17 @@ type RowProps = {
   findOpen: FindOpen
   scheduled: string[]
   reviewPanel: ReactNode
+  crewViews: CaseDrawingViews
   onChanged: () => void
   onNewVersion: () => void
   onDelete: (document: CaseDocument) => void
 }
 
-function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel, onChanged, onNewVersion, onDelete }: RowProps) {
+function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel, crewViews, onChanged, onNewVersion, onDelete }: RowProps) {
   const [linkToken, setLinkToken] = useState('')
   const [editingTrades, setEditingTrades] = useState(false)
   const trades = latest.trades ?? []
+  const viewedByCrew = new Set(crewViews.views.map((view) => view.documentId))
   const [error, setError] = useState('')
 
   async function handleLink() {
@@ -160,7 +199,7 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
   }
 
   return (
-    <li className="group__item">
+    <li id={drawingAnchor(latest.groupId)} className="group__item">
       <div className="row">
         <a className="group__title document-link" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
           {latest.title}
@@ -204,6 +243,7 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
         />
       )}
       {linkToken && <ShareActions token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} />}
+      {latest.category === 'drawing' && <DrawingCrewViews caseData={caseData} latest={latest} crewViews={crewViews} />}
       {reviewPanel}
       <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} onChanged={onChanged} />
       <details>
@@ -217,6 +257,8 @@ function DocumentRow({ caseData, latest, older, findOpen, scheduled, reviewPanel
                 </a>
                 {version.approval?.confirmedAt ? (
                   <span className="muted">業主已確認</span>
+                ) : viewedByCrew.has(version.id) ? (
+                  <span className="muted">師傅已看過，留作紀錄</span>
                 ) : (
                   <button type="button" className="button button--danger-text button--small" onClick={() => onDelete(version)}>
                     刪除
@@ -369,7 +411,7 @@ type FormProps = {
   target: UploadTarget
   scheduled: string[]
   onCancel: () => void
-  onUploaded: () => void
+  onUploaded: (groupId: number) => void
 }
 
 function UploadForm({ caseId, target, scheduled, onCancel, onUploaded }: FormProps) {
@@ -378,11 +420,15 @@ function UploadForm({ caseId, target, scheduled, onCancel, onUploaded }: FormPro
   const [category, setCategory] = useState<DocumentCategory>(target.category)
   const [clientVisible, setClientVisible] = useState(target.clientVisible)
   const [note, setNote] = useState('')
-  const [tags, setTags] = useState(() => tagsFrom())
+  const [kinds, setKinds] = useState<string[]>([])
+  const [affectsCrews, setAffectsCrews] = useState(true)
+  const [tags, setTags] = useState(() => tagsFrom(target.trades))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const newVersion = target.groupId !== undefined
   const taggable = !newVersion && category === 'drawing'
+  const revised = newVersion && category === 'drawing'
+  const known = useMemo(() => [...scheduled, ...(target.trades ?? [])], [scheduled, target.trades])
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -391,8 +437,16 @@ function UploadForm({ caseId, target, scheduled, onCancel, onUploaded }: FormPro
     }
     setBusy(true)
     try {
-      await api.uploadDocument(caseId, file, { title: title.trim(), category, note: note.trim(), groupId: target.groupId, clientVisible, trades: taggable ? tradesOf(tags) : [] })
-      onUploaded()
+      const saved = await api.uploadDocument(caseId, file, {
+        title: title.trim(),
+        category,
+        note: revised ? revisionNote(kinds, note) : note.trim(),
+        groupId: target.groupId,
+        clientVisible,
+        ...(taggable && { trades: tradesOf(tags) }),
+        ...(revised && { affectsCrews, revisionTrades: affectsCrews ? tradesOf(tags) : [] }),
+      })
+      onUploaded(saved.groupId)
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
@@ -436,10 +490,13 @@ function UploadForm({ caseId, target, scheduled, onCancel, onUploaded }: FormPro
           {taggable && <DrawingTradesField value={tags} known={scheduled} onChange={setTags} />}
         </>
       )}
+      {revised && <RevisionKindChips value={kinds} onChange={setKinds} />}
       <label className="field">
         <span>{newVersion ? '這版改了什麼' : '備註'}</span>
         <textarea className="input" rows={2} placeholder={newVersion ? '例：廚房插座移到右側' : ''} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
+      {revised && <p className="hint">可以不填。師傅{clientVisible ? '和業主' : ''}看得到這段文字，內部的話請不要寫在這裡。</p>}
+      {revised && <RevisionTradesField tags={tags} known={known} affectsCrews={affectsCrews} onTagsChange={setTags} onAffectsCrewsChange={setAffectsCrews} />}
       <label className="checkbox">
         <input type="checkbox" checked={clientVisible} onChange={(e) => setClientVisible(e.target.checked)} />
         業主可在進度連結看到

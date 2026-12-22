@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api/client.ts'
 import type { MaterialOrder, OpenMaterialOrder } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../components/MaterialOrderExpense.tsx'
+import OrderSelectionNote from '../components/OrderSelectionNote.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import {
@@ -64,6 +65,7 @@ function OpenOrderRow({ order, latest, today, arrived, busy, onArrived, onUndo, 
             {line}
           </span>
         ))}
+      <OrderSelectionNote order={order} />
       <MaterialOrderExpenseBadge order={latest} />
       {expensing ? (
         <MaterialOrderExpenseForm

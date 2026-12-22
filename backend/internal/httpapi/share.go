@@ -158,6 +158,8 @@ type shareCrew struct {
 	Unfinished   []store.CrewUnfinishedItem   `json:"unfinished"`
 	PhotoIDs     []int64                      `json:"photoIds"`
 	Drawings     []store.CaseDocument         `json:"drawings"`
+	Updates      []shareDrawingUpdate         `json:"drawingUpdates"`
+	DrawingViews []shareDrawingView           `json:"drawingViews"`
 	Reschedule   *store.CrewRescheduleRequest `json:"reschedule"`
 	Neighbors    []shareCrewNeighbor          `json:"neighbors"`
 	Work         store.CrewWork               `json:"work"`
@@ -490,6 +492,10 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 	if err != nil {
 		return nil, err
 	}
+	drawingStatuses, err := a.store.CrewDrawingStatusesFor(ctx, assignment)
+	if err != nil {
+		return nil, err
+	}
 	schedule, err := a.store.ListCaseSchedule(ctx, assignment.CaseID)
 	if err != nil {
 		return nil, err
@@ -530,6 +536,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink) (*shareCrew, 
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn, SundayWork: assignment.SundayWork,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy,
 		DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, Drawings: drawings,
+		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Claims: claims, Statement: statement, Pay: crewPay(assignment), Labor: crewLabor(assignment),
 		Handoff: ownHandoff(assignment), Handoffs: previousHandoffs(assignment, schedule), PhotoItems: shareCrewPhotoItems(assignment), CrewDoneReview: assignment.CrewDoneReview,
@@ -683,6 +690,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.CrewResultsToTell = nil
 	summary.SelectionsToRedo = 0
 	summary.SelectionsToPrice = 0
+	summary.SelectionsToOrder = nil
 	summary.UnsentShares = 0
 	summary.PendingCrewClaims = 0
 	summary.OverdueCrewReports = 0
@@ -711,6 +719,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.CrewInsuranceContactIDs = nil
 	summary.DelayRisks = nil
 	summary.CrewReadiness = nil
+	summary.UnseenDrawings = nil
 	summary.CrewDoneToConfirm = 0
 	summary.DesignStepsDue = nil
 	return summary
