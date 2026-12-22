@@ -2,12 +2,15 @@ package httpapi
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"html"
 	"net/http"
 	"os"
 	"path"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -27,40 +30,44 @@ type shareIndexEntry struct {
 	modTime time.Time
 	size    int64
 	body    []byte
-	gzipped []byte
 }
 
 func (s *staticSite) serveShareIndex(w http.ResponseWriter, r *http.Request, info os.FileInfo) {
-	entry, ok := s.loadShareIndex(info)
+	index, ok := s.loadShareIndex(info)
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
+	meta := s.shareMetas(r.Context(), strings.TrimPrefix(r.URL.Path, sharePathPrefix))
+	body := withShareMeta(index, meta.tags(requestOrigin(r)+"/"+sharePreviewImage))
+	etag := fmt.Sprintf("%x", sha256.Sum256(body))[:32]
 	header := w.Header()
+	header.Set("X-Robots-Tag", "noindex")
 	header.Add("Vary", "Accept-Encoding")
-	body := entry.body
-	if entry.gzipped != nil && acceptsGzip(r.Header.Get("Accept-Encoding")) {
-		header.Set("Content-Encoding", "gzip")
-		body = entry.gzipped
+	if acceptsGzip(r.Header.Get("Accept-Encoding")) {
+		if gzipped := compressGzip(body); gzipped != nil {
+			header.Set("Content-Encoding", "gzip")
+			body, etag = gzipped, etag+"-gzip"
+		}
 	}
-	http.ServeContent(w, r, spaIndex, info.ModTime(), bytes.NewReader(body))
+	header.Set("ETag", `"`+etag+`"`)
+	http.ServeContent(w, r, spaIndex, time.Time{}, bytes.NewReader(body))
 }
 
-func (s *staticSite) loadShareIndex(info os.FileInfo) (shareIndexEntry, bool) {
+func (s *staticSite) loadShareIndex(info os.FileInfo) ([]byte, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cached := s.shareIndex
 	if cached.body != nil && cached.modTime.Equal(info.ModTime()) && cached.size == info.Size() {
-		return cached, true
+		return cached.body, true
 	}
 	raw, err := s.root.ReadFile(spaIndex)
 	if err != nil {
-		return shareIndexEntry{}, false
+		return nil, false
 	}
 	body := withPreloadLinks(raw, s.sharePageAssets())
-	entry := shareIndexEntry{modTime: info.ModTime(), size: info.Size(), body: body, gzipped: compressGzip(body)}
-	s.shareIndex = entry
-	return entry, true
+	s.shareIndex = shareIndexEntry{modTime: info.ModTime(), size: info.Size(), body: body}
+	return body, true
 }
 
 func (s *staticSite) sharePageAssets() []string {

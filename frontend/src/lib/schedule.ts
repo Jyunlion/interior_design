@@ -1,4 +1,5 @@
 import type { CrewAssignment, CrewMessageItem, CrewSelectionCount, NextTradeNotice, OffDay } from '../api/types.ts'
+import { crewDrawingLine } from './crewDrawings.ts'
 import { crewSelectionLine } from './crewSelections.ts'
 import { crewWorkLine } from './crewWork.ts'
 import { payTermsOf, payTermsText } from './crewPay.ts'
@@ -24,7 +25,7 @@ export function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewMessageItem[] = [], withPay = false, selections?: CrewSelectionCount): string {
+export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewMessageItem[] = [], withPay = false, selections?: CrewSelectionCount, drawings: string[] = []): string {
   const greeting = crewGreeting(assignment.crewName, '師傅您好')
   const lines = [
     `${greeting}，「${assignment.caseName}」${tradeHeading(assignment.trade)}，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
@@ -50,6 +51,10 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   const selectionLine = crewSelectionLine(selections)
   if (link && selectionLine) {
     lines.push(selectionLine)
+  }
+  const drawingLine = crewDrawingLine(drawings)
+  if (link && drawingLine) {
+    lines.push(drawingLine)
   }
   if (link) {
     lines.push(`施工圖和確認進場：${link}`)

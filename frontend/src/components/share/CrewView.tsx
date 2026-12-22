@@ -8,6 +8,7 @@ import { offDaysBetween, offDaysText } from '../../lib/workCalendar.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DayRangeText from './DayRangeText.tsx'
+import CrewDrawings from './CrewDrawings.tsx'
 import CrewDone from './CrewDone.tsx'
 import CrewRework, { DoneReviewNotice } from './CrewRework.tsx'
 import { crewReviewState } from '../../lib/crewDoneReview.ts'
@@ -24,9 +25,7 @@ import CrewRequests from './CrewRequests.tsx'
 import CrewMaterials from './CrewMaterials.tsx'
 import CrewSelections from './CrewSelections.tsx'
 import CrewClaims, { ClaimOffer, ReturnedClaimsNotice } from './CrewClaims.tsx'
-import DocumentList from './DocumentList.tsx'
 import PunchFixList from './PunchFixList.tsx'
-import ShareFold from './ShareFold.tsx'
 import SiteMapLink from './SiteMapLink.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
@@ -209,13 +208,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
       <CrewRequests token={token} crew={crew} onUpdated={onUpdated} />
       <CrewClaims token={token} crew={crew} onUpdated={onUpdated} />
       <CrewWork trade={crew.trade} work={crew.work} done={crew.doneAt ? { unfinishedKeys: crew.unfinished.map((item) => item.key) } : undefined} />
-      {crew.drawings.length > 0 ? (
-        <ShareFold id="crew-drawings-title" title="施工圖（最新版）" meta={`${crew.drawings.length} 份`}>
-          <DocumentList token={token} documents={crew.drawings} heading="" />
-        </ShareFold>
-      ) : (
-        <p className="hint">設計師還沒放上施工圖，需要的話請直接 LINE 詢問。</p>
-      )}
+      <CrewDrawings token={token} crew={crew} />
       <CrewNeighbors crew={crew} />
     </section>
   )

@@ -1217,3 +1217,4 @@ UPDATE site_logs SET from_intake = true WHERE NOT from_intake AND summary ~ '^æ–
 ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS budget_text TEXT NOT NULL DEFAULT '';
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS withdrawn_content TEXT NOT NULL DEFAULT '';
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS content_changed_at TEXT;
+ALTER TABLE case_documents ADD COLUMN IF NOT EXISTS trades TEXT NOT NULL DEFAULT '';

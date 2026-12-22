@@ -577,6 +577,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
   const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
+  const [linkDrawings, setLinkDrawings] = useState<string[]>([])
   const [reply, setReply] = useState<RescheduleReply | null>(null)
   const [paySaved, setPaySaved] = useState<SavedAgreedPay | null>(null)
   const [withPay, setWithPay] = useState(false)
@@ -589,6 +590,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
       const link = await api.crewAssignmentLink(assignment.id)
       setLinkWork(link.work.items)
       setLinkSelections(link.selections)
+      setLinkDrawings(link.drawings ?? [])
       setLinkToken(link.token)
     })
   }
@@ -700,7 +702,7 @@ function AssignmentRow({ assignment, crews, contacts, past, run, findOpen, calen
           token={linkToken}
           title="連結已產生，傳給師傅"
           previewLabel="預覽師傅畫面"
-          message={crewMessage(assignment, shareUrl(linkToken), linkWork, withPay, linkSelections)}
+          message={crewMessage(assignment, shareUrl(linkToken), linkWork, withPay, linkSelections, linkDrawings)}
           extra={payTermsOf(assignment) ? (
             <label className="checkbox">
               <input type="checkbox" checked={withPay} onChange={(e) => setWithPay(e.target.checked)} />

@@ -98,6 +98,7 @@ export type CaseSummary = {
   refundedTotal?: number
   overpaymentDue?: number
   drawingRemindsDue?: number
+  drawingRemindsBlocking?: number
   selectionRemindsDue?: number
   feedbackDue?: number
   invoiceReady?: number
@@ -588,7 +589,10 @@ export type CaseDocument = {
   createdAt: string
   latest: boolean
   approval?: DocumentApproval | null
+  trades?: string[]
 }
+
+export type DocumentTradesInput = { trades: string[] }
 
 export type DocumentApproval = {
   requestedAt: string
@@ -638,6 +642,7 @@ export type DocumentUpload = {
   note: string
   groupId?: number
   clientVisible: boolean
+  trades?: string[]
 }
 
 export type ShareKind = 'quote' | 'change_order' | 'payment' | 'progress' | 'acceptance' | 'selections' | 'document' | 'meeting' | 'crew' | 'settlement' | 'punch' | 'peer' | 'drawing_approval' | 'handover' | 'proposal' | 'design_agreement'
@@ -1936,7 +1941,7 @@ export type MeasurementInput = {
 
 export type Measurement = MeasurementInput
 
-export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[]; selections?: CrewSelectionCount }
+export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[]; selections?: CrewSelectionCount; drawings?: string[] }
 
 export type AppointmentReminder = Appointment & { clientName: string; clientPhone: string; caseAddress: string; progressToken: string }
 

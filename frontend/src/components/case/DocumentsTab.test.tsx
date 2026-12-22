@@ -61,6 +61,35 @@ describe('DocumentsTab', () => {
     expect(screen.getByText('舊版本（1）與刪除')).toBeInTheDocument()
   })
 
+  it('tags a drawing with several trades, including one typed by hand', async () => {
+    let document = { ...doc(1, 1), latest: true, trades: ['水電工程'] }
+    const saved: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT' && String(input).endsWith('/documents/1/trades')) {
+          const body = JSON.parse(String(init.body)) as { trades: string[] }
+          saved.push(body)
+          document = { ...document, ...body }
+          return Promise.resolve(jsonResponse(document))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/schedule') ? [{ trade: '弱電', doneAt: null }] : [document]))
+      }),
+    )
+    render(<DocumentsTab caseData={caseData} />)
+
+    expect(await screen.findByText('給水電工程看')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '改工種' }))
+    fireEvent.click(await screen.findByRole('button', { name: '弱電' }))
+    expect(screen.getByRole('button', { name: '水電工程' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '水電工程' }))
+    fireEvent.change(screen.getByLabelText('給哪些工種看（選填，可複選）'), { target: { value: '空調' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存工種' }))
+
+    expect(await screen.findByText('給弱電、空調看')).toBeInTheDocument()
+    expect(saved).toEqual([{ trades: ['弱電', '空調'] }])
+  })
+
   it('names a new upload after the picked file', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
     render(<DocumentsTab caseData={caseData} />)

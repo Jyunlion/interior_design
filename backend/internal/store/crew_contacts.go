@@ -147,6 +147,14 @@ func normalizedTrades(trades []string) []string {
 	return result
 }
 
+func checkTradeLimits(trades []string) error {
+	tooLong := func(trade string) bool { return utf8.RuneCountInString(trade) > maxCrewTradeRunes }
+	if len(trades) > maxCrewContactTrades || slices.ContainsFunc(trades, tooLong) {
+		return fmt.Errorf("%w: too many crew trades", ErrInvalid)
+	}
+	return nil
+}
+
 func (input CrewContactInput) normalized() (CrewContactInput, error) {
 	input.Name = crewNameText(input.Name)
 	input.Phone = strings.TrimSpace(input.Phone)
@@ -165,13 +173,8 @@ func (input CrewContactInput) normalized() (CrewContactInput, error) {
 			return input, fmt.Errorf("%w: too many crew aliases", ErrInvalid)
 		}
 	}
-	if len(input.Trades) > maxCrewContactTrades {
-		return input, fmt.Errorf("%w: too many crew trades", ErrInvalid)
-	}
-	for _, trade := range input.Trades {
-		if utf8.RuneCountInString(trade) > maxCrewTradeRunes {
-			return input, fmt.Errorf("%w: too many crew trades", ErrInvalid)
-		}
+	if err := checkTradeLimits(input.Trades); err != nil {
+		return input, err
 	}
 	if utf8.RuneCountInString(input.Name) > maxCrewNameRunes || utf8.RuneCountInString(input.Phone) > maxCrewPhoneRunes ||
 		utf8.RuneCountInString(input.LineID) > maxCrewLineIDRunes || utf8.RuneCountInString(input.Note) > maxCrewContactNote {
