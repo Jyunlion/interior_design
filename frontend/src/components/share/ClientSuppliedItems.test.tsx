@@ -41,6 +41,12 @@ describe('ClientSuppliedItems', () => {
     expect(JSON.parse(String(init.body))).toEqual({ status: 'delivered' })
   })
 
+  it('drops the delivery deadline wording after acceptance', () => {
+    render(<ClientSuppliedItems token="t" accepted items={[{ ...base, neededBy: '', dueSoon: false }]} onUpdated={() => undefined} />)
+    expect(screen.getByText('嵌燈 ×12')).toBeInTheDocument()
+    expect(screen.queryByText(/期限|前送到/)).toBeNull()
+  })
+
   it('keeps the order stable by needed-by date then id, whatever the status', () => {
     const items = [
       { ...base, id: 3, name: '無日期', neededBy: '' },

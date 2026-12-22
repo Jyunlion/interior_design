@@ -4982,4 +4982,6 @@ html.share-large .share-page {
 
 .report-table-scroll {
   overflow-x: auto;
+[id^='site-log-'] {
+  scroll-margin-top: 72px;
 }

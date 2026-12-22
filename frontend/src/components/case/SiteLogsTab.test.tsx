@@ -32,6 +32,24 @@ describe('SiteLogsTab', () => {
     expect(screen.queryByRole('link', { name: '下載全部照片（zip）' })).toBeNull()
   })
 
+  it('scrolls to the log that was just saved', async () => {
+    const log = { id: 1, caseId: 7, logDate: '2026-12-21', summary: '泥作打底', concealedWork: false, photoIds: [], createdAt: '' }
+    const logs = [log, { ...log, id: 2, logDate: '2026-12-01', summary: '補寫拆除' }]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? logs : []))))
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.id)
+    }
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=logs#site-log-2']}>
+        <SiteLogsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    await screen.findByText('補寫拆除')
+    expect(scrolled).toEqual(['site-log-2'])
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
   it('offers all photos as a zip once logs have photos', async () => {
     const log = { id: 1, caseId: 7, logDate: todayInTaipei(), summary: '泥作打底', concealedWork: false, photoIds: [3], createdAt: '' }
     vi.stubGlobal(
