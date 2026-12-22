@@ -156,7 +156,9 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **師傅連結（`.share-page--crew`）**
 - 順序與主要動作只定義在 `lib/crewFocus.ts`（[crew-link-priority](plans/2026-12-22-crew-link-priority.md)）：進場資訊 →「先不要做」（`CrewHolds`）→ 這個階段唯一的綠色大按鈕 → 今天施工要看的 → 其餘收合並寫項數。新增內容先選一個位置，不另開區塊；收合時要讓師傅知道的寫在標題右側，要處理的用紅字。
 - 設計師改了師傅看過的內容（[crew-content-changes](plans/2026-12-22-crew-content-changes.md)）：師傅看 `CrewContentUpdate`（回報完工後才改的移到最上面），設計師看排程列的 `CrewNewsNotice`、完工後的 `CrewDoneChangeNotice`。再多一種會改的內容，加進這幾處，不另開提示。
-- 提示字 15px；單據與完工照片 3:4 不裁切（`.photo-grid--whole`）；對帳單未付合計放最上面大字。
+- 提示字 15px；單據與完工照片 3:4 不裁切（`.photo-grid--whole`）；對帳單未付合計放最上面大字，下面一行寫待核對幾筆、共多少。
+- 回報完工或補做後捲到頁面最上面的狀態；補做時改過的內容寫在同一個「設計師請您補做」框裡，不另開一框。
+- 「我的行程」最上面是完工後還有事要處理的案件，一行寫完要做什麼；只剩可以請款的、最近完工的各收在一個摺疊區。
 
 **業主與師傅連結共用**
 - 頁面開著時內容被改（`ContentChangedNotice`）：同意的按鈕收到 409 `content_changed` 就用 `useReloadWhenChanged` 換成新內容，最上方黃框說明剛才沒有送出並把焦點移過去；打過的姓名與簽名留著，不自動重送。

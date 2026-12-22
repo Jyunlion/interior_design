@@ -24,6 +24,10 @@
   gap: 8px;
 }
 
+.crew-rework__changes p {
+  margin: 0;
+}
+
 .crew-changes ul,
 .crew-rework__changes ul {
   display: grid;
