@@ -1,7 +1,7 @@
 # 設計委託單
 
 - 日期：2026-12-22
-- 狀態：完成，待合併
+- 狀態：完成，待合併（[PR #491](https://github.com/Jyunlion/interior_design/pull/491)）
 - 需求：#420
 
 ## 目標
