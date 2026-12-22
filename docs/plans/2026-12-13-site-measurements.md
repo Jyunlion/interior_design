@@ -1,6 +1,6 @@
 # 現場丈量與帶入報價數量（自主開發 #192）
 
-狀態：完成
+狀態：完成（門窗扣除、多空間加總與一次加入多項見 [quote-from-measurements](2026-12-22-quote-from-measurements.md)）
 
 ## 目的
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -77,12 +78,12 @@ func TestMeasurementsInCaseExportButNotShareLinksOrQuoteCopies(t *testing.T) {
 	tc.login()
 	source := tc.caseWithArea("舊案", 30)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", source), map[string]any{"items": []map[string]any{
-		{"name": "書房丈量專用", "lengthCm": 330, "widthCm": 300, "heightCm": 260, "note": "窗台內縮"},
+		{"name": "書房丈量專用", "lengthCm": 330, "widthCm": 300, "heightCm": 260, "note": "窗台內縮", "openings": []map[string]any{{"kind": "window", "widthCm": 137, "heightCm": 120, "count": 1}}},
 	}}, http.StatusOK, nil)
 
 	var export caseExport
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/export", source), nil, http.StatusOK, &export)
-	if len(export.Measurements) != 1 || export.Measurements[0].Name != "書房丈量專用" || export.Measurements[0].HeightCm != 260 {
+	if len(export.Measurements) != 1 || export.Measurements[0].Name != "書房丈量專用" || export.Measurements[0].HeightCm != 260 || len(export.Measurements[0].Openings) != 1 || export.Measurements[0].Openings[0].WidthCm != 137 {
 		t.Fatalf("export measurements: %+v", export.Measurements)
 	}
 
@@ -92,7 +93,7 @@ func TestMeasurementsInCaseExportButNotShareLinksOrQuoteCopies(t *testing.T) {
 	for _, token := range []string{progress.Token, quote.ShareToken} {
 		var raw json.RawMessage
 		tc.anonymous().do(http.MethodGet, "/api/share/"+token, nil, http.StatusOK, &raw)
-		if strings.Contains(string(raw), "書房丈量專用") || strings.Contains(string(raw), "lengthCm") {
+		if strings.Contains(string(raw), "書房丈量專用") || strings.Contains(string(raw), "lengthCm") || strings.Contains(string(raw), "openings") {
 			t.Fatalf("share link leaks measurements: %s", raw)
 		}
 	}
@@ -103,5 +104,47 @@ func TestMeasurementsInCaseExportButNotShareLinksOrQuoteCopies(t *testing.T) {
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/measurements", target), nil, http.StatusOK, &copied)
 	if len(copied) != 0 {
 		t.Fatalf("quote copy copied measurements: %+v", copied)
+	}
+}
+
+func TestMeasurementOpenings(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	path := fmt.Sprintf("/api/cases/%d/measurements", tc.newCase("門窗"))
+	room := func(openings ...map[string]any) map[string]any {
+		return map[string]any{"items": []map[string]any{{"name": "客廳", "lengthCm": 520, "widthCm": 410, "heightCm": 280, "openings": openings}}}
+	}
+	opening := func(kind string, width, height, count any) map[string]any {
+		return map[string]any{"kind": kind, "widthCm": width, "heightCm": height, "count": count}
+	}
+
+	var items []store.Measurement
+	tc.do(http.MethodPut, path, map[string]any{"items": []map[string]any{{"name": "舊格式", "lengthCm": 300, "widthCm": 200}}}, http.StatusOK, &items)
+	if len(items) != 1 || items[0].Openings == nil || len(items[0].Openings) != 0 {
+		t.Fatalf("measurement without openings: %+v", items)
+	}
+
+	tc.do(http.MethodPut, path, room(opening("door", 90, 210, 1), opening("window", 180, 120, 2)), http.StatusOK, nil)
+	tc.do(http.MethodGet, path, nil, http.StatusOK, &items)
+	want := []store.MeasurementOpeningInput{{Kind: "door", WidthCm: 90, HeightCm: 210, Count: 1}, {Kind: "window", WidthCm: 180, HeightCm: 120, Count: 2}}
+	if len(items) != 1 || !slices.Equal(items[0].Openings, want) {
+		t.Fatalf("saved openings: %+v", items)
+	}
+
+	for _, bad := range []map[string]any{
+		opening("arch", 90, 210, 1), opening("door", 0, 210, 1), opening("door", 10001, 210, 1), opening("door", 90, 0, 1),
+		opening("door", 90, 1001, 1), opening("door", 90, 210, 0), opening("door", 90, 210, 100), opening("door", 90.5, 210, 1),
+	} {
+		tc.do(http.MethodPut, path, room(bad), http.StatusBadRequest, nil)
+	}
+	tooMany := make([]map[string]any, 21)
+	for i := range tooMany {
+		tooMany[i] = opening("window", 60, 60, 1)
+	}
+	tc.do(http.MethodPut, path, room(tooMany...), http.StatusBadRequest, nil)
+	tc.do(http.MethodGet, path, nil, http.StatusOK, &items)
+	if len(items) != 1 || !slices.Equal(items[0].Openings, want) {
+		t.Fatalf("invalid writes changed openings: %+v", items)
 	}
 }

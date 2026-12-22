@@ -1,4 +1,4 @@
-import type { Measurement, MeasurementInput } from '../api/types.ts'
+import type { Measurement, MeasurementInput, MeasurementOpeningInput } from '../api/types.ts'
 
 export const spaceNames = ['客廳', '餐廳', '主臥', '次臥', '廚房', '浴室', '陽台', '玄關'] as const
 
@@ -6,6 +6,20 @@ const cm2PerPing = 33058
 const cmPerChi = 30.3
 const maxSideCm = 10000
 const maxHeightCm = 1000
+const maxOpeningCount = 99
+export const maxOpenings = 20
+
+export type OpeningKind = MeasurementOpeningInput['kind']
+
+export const openingLabels: Record<OpeningKind, string> = { door: '門', window: '窗' }
+
+export type OpeningDraft = {
+  key: string
+  kind: OpeningKind
+  width: string
+  height: string
+  count: string
+}
 
 export type MeasurementDraft = {
   key: string
@@ -14,6 +28,7 @@ export type MeasurementDraft = {
   width: string
   height: string
   note: string
+  openings: OpeningDraft[]
 }
 
 export type MeasurementMetrics = {
@@ -22,6 +37,8 @@ export type MeasurementMetrics = {
   perimeterTenths: number
   wallTenths: number | null
   wallPingTenths: number | null
+  openingTenths: number
+  openingsExceedWall: boolean
 }
 
 export type MeasurementKind = 'ping' | 'perimeter' | 'area' | 'wall' | 'wallPing'
@@ -48,33 +65,117 @@ export function formatTenths(value: number): string {
   return (value / 10).toFixed(1)
 }
 
-export function measurementMetrics(m: Pick<Measurement, 'lengthCm' | 'widthCm' | 'heightCm'>): MeasurementMetrics {
-  const areaCm2 = m.lengthCm * m.widthCm
-  const perimeterCm = 2 * (m.lengthCm + m.widthCm)
-  const wallCm2 = perimeterCm * m.heightCm
+type SpaceSizes = Pick<Measurement, 'lengthCm' | 'widthCm' | 'heightCm' | 'openings'>
+
+function floorCm2(m: SpaceSizes): number {
+  return m.lengthCm * m.widthCm
+}
+
+function perimeterCm(m: SpaceSizes): number {
+  return 2 * (m.lengthCm + m.widthCm)
+}
+
+function openingsCm2(m: SpaceSizes): number {
+  return (m.openings ?? []).reduce((sum, opening) => sum + opening.widthCm * opening.heightCm * opening.count, 0)
+}
+
+function wallCm2(m: SpaceSizes): number | null {
+  return m.heightCm > 0 ? Math.max(0, perimeterCm(m) * m.heightCm - openingsCm2(m)) : null
+}
+
+type Conversion = { raw: (m: SpaceSizes) => number | null; divisor: number }
+
+const conversions: Record<MeasurementKind, Conversion> = {
+  ping: { raw: floorCm2, divisor: cm2PerPing },
+  area: { raw: floorCm2, divisor: 10000 },
+  perimeter: { raw: perimeterCm, divisor: cmPerChi },
+  wall: { raw: wallCm2, divisor: 10000 },
+  wallPing: { raw: wallCm2, divisor: cm2PerPing },
+}
+
+export type MeasuredSum = {
+  tenths: number
+  parts: { name: string; tenths: number }[]
+  withoutHeight: string[]
+}
+
+export function sumMeasurements(spaces: Measurement[], kind: MeasurementKind): MeasuredSum {
+  const { raw, divisor } = conversions[kind]
+  const parts: MeasuredSum['parts'] = []
+  const withoutHeight: string[] = []
+  let total = 0
+  for (const space of spaces) {
+    const value = raw(space)
+    if (value === null) {
+      withoutHeight.push(space.name)
+      continue
+    }
+    total += value
+    parts.push({ name: space.name, tenths: tenths(value / divisor) })
+  }
+  return { tenths: tenths(total / divisor), parts, withoutHeight }
+}
+
+export function sumFormula(sum: MeasuredSum, unit: string): string {
+  const total = `${formatTenths(sum.tenths)} ${unit}`
+  if (sum.parts.length < 2) {
+    return `${sum.parts.map((part) => `${part.name}：`).join('')}${total}`
+  }
+  const shown = sum.parts.reduce((running, part) => running + part.tenths, 0)
+  const rounded = shown === sum.tenths ? '' : '（先加總再取到小數一位）'
+  return `${sum.parts.map((part) => `${part.name}：${formatTenths(part.tenths)}`).join('＋')}＝${total}${rounded}`
+}
+
+export function withoutHeightText(sum: MeasuredSum): string {
+  return sum.withoutHeight.length > 0 ? `${sum.withoutHeight.join('、')}沒填天花高，沒算進去` : ''
+}
+
+export function measurementMetrics(m: SpaceSizes): MeasurementMetrics {
+  const wall = wallCm2(m)
   return {
-    pingTenths: tenths(areaCm2 / cm2PerPing),
-    areaTenths: tenths(areaCm2 / 10000),
-    perimeterTenths: tenths(perimeterCm / cmPerChi),
-    wallTenths: m.heightCm > 0 ? tenths(wallCm2 / 10000) : null,
-    wallPingTenths: m.heightCm > 0 ? tenths(wallCm2 / cm2PerPing) : null,
+    pingTenths: tenths(floorCm2(m) / cm2PerPing),
+    areaTenths: tenths(floorCm2(m) / 10000),
+    perimeterTenths: tenths(perimeterCm(m) / cmPerChi),
+    wallTenths: wall === null ? null : tenths(wall / 10000),
+    wallPingTenths: wall === null ? null : tenths(wall / cm2PerPing),
+    openingTenths: tenths(openingsCm2(m) / 10000),
+    openingsExceedWall: wall !== null && openingsCm2(m) > perimeterCm(m) * m.heightCm,
   }
 }
 
 export function metricsText(metrics: MeasurementMetrics): string {
   const parts = [`${formatTenths(metrics.pingTenths)} 坪`, `${formatTenths(metrics.areaTenths)} m²`, `周長 ${formatTenths(metrics.perimeterTenths)} 尺`]
   if (metrics.wallTenths !== null) {
-    parts.push(`牆面 ${formatTenths(metrics.wallTenths)} m²`)
+    const deducted = metrics.openingTenths > 0 ? `（已扣門窗 ${formatTenths(metrics.openingTenths)}）` : ''
+    parts.push(`牆面 ${formatTenths(metrics.wallTenths)} m²${deducted}`)
   }
   return parts.join('・')
 }
 
+export function openingsProblem(m: SpaceSizes): string {
+  if (openingsCm2(m) === 0) {
+    return ''
+  }
+  if (m.heightCm === 0) {
+    return '填了天花高才會算牆面、扣門窗'
+  }
+  return measurementMetrics(m).openingsExceedWall ? '門窗加起來比牆面大，請檢查尺寸' : ''
+}
+
 export function totalPingTenths(items: Measurement[]): number {
-  return tenths(items.reduce((sum, m) => sum + m.lengthCm * m.widthCm, 0) / cm2PerPing)
+  return tenths(items.reduce((sum, m) => sum + floorCm2(m), 0) / cm2PerPing)
 }
 
 export function blankMeasurement(name = ''): MeasurementDraft {
-  return { key: newKey(), name, length: '', width: '', height: '', note: '' }
+  return { key: newKey(), name, length: '', width: '', height: '', note: '', openings: [] }
+}
+
+const usualDoor = { width: '90', height: '210' }
+
+export function newOpening(drafts: MeasurementDraft[], kind: OpeningKind): OpeningDraft {
+  const previous = drafts.flatMap((draft) => draft.openings).findLast((opening) => opening.kind === kind && opening.width.trim() && opening.height.trim())
+  const { width, height } = previous ?? (kind === 'door' ? usualDoor : { width: '', height: '' })
+  return { key: newKey(), kind, width, height, count: '1' }
 }
 
 export function nextSpaceName(drafts: Pick<MeasurementDraft, 'name'>[], base: string): string {
@@ -97,12 +198,26 @@ export function measurementDrafts(items: Measurement[]): MeasurementDraft[] {
     width: String(m.widthCm),
     height: m.heightCm > 0 ? String(m.heightCm) : '',
     note: m.note,
+    openings: (m.openings ?? []).map((opening) => ({
+      key: newKey(),
+      kind: opening.kind,
+      width: String(opening.widthCm),
+      height: String(opening.heightCm),
+      count: String(opening.count),
+    })),
   }))
 }
 
 function centimeters(text: string): number | null {
   const trimmed = text.trim()
   return /^\d+$/.test(trimmed) ? Number(trimmed) : null
+}
+
+function draftOpening(draft: OpeningDraft): MeasurementOpeningInput | null {
+  const widthCm = centimeters(draft.width)
+  const heightCm = centimeters(draft.height)
+  const count = centimeters(draft.count)
+  return widthCm && heightCm && count ? { kind: draft.kind, widthCm, heightCm, count } : null
 }
 
 export function draftMeasurement(draft: MeasurementDraft): MeasurementInput | null {
@@ -112,18 +227,38 @@ export function draftMeasurement(draft: MeasurementDraft): MeasurementInput | nu
   if (lengthCm === null || widthCm === null || heightCm === null || lengthCm < 1 || widthCm < 1) {
     return null
   }
-  return { name: draft.name.trim(), lengthCm, widthCm, heightCm, note: draft.note.trim() }
+  const openings = draft.openings.map(draftOpening).filter((opening) => opening !== null)
+  return { name: draft.name.trim(), lengthCm, widthCm, heightCm, note: draft.note.trim(), ...(openings.length > 0 ? { openings } : {}) }
 }
 
-export type MeasurementField = 'name' | 'length' | 'width' | 'height'
+export type MeasurementField = 'name' | 'length' | 'width' | 'height' | 'count'
 
 export type ParsedMeasurements = { items: MeasurementInput[] } | { error: string; key: string; field: MeasurementField }
+
+function isBlankOpening(opening: OpeningDraft): boolean {
+  return !opening.width.trim() && !opening.height.trim()
+}
+
+function openingError(label: string, opening: OpeningDraft): { error: string; key: string; field: MeasurementField } | null {
+  const checks = [
+    { field: 'width', name: '寬', limit: maxSideCm, unit: '公分' },
+    { field: 'height', name: '高', limit: maxHeightCm, unit: '公分' },
+    { field: 'count', name: '數量', limit: maxOpeningCount, unit: '' },
+  ] as const
+  for (const { field, name, limit, unit } of checks) {
+    const value = centimeters(opening[field])
+    if (value === null || value < 1 || value > limit) {
+      return { error: `${label}的${openingLabels[opening.kind]}${name}請填 1 到 ${limit} 的整數${unit}`, key: opening.key, field }
+    }
+  }
+  return null
+}
 
 export function parseMeasurements(drafts: MeasurementDraft[]): ParsedMeasurements {
   const items: MeasurementInput[] = []
   for (const draft of drafts) {
     const name = draft.name.trim()
-    if (!name && !draft.length.trim() && !draft.width.trim() && !draft.height.trim() && !draft.note.trim()) {
+    if (!name && !draft.length.trim() && !draft.width.trim() && !draft.height.trim() && !draft.note.trim() && draft.openings.every(isBlankOpening)) {
       continue
     }
     const label = name ? `「${name}」` : '這個空間'
@@ -142,7 +277,14 @@ export function parseMeasurements(drafts: MeasurementDraft[]): ParsedMeasurement
         return { error: `${label}的天花高請填 0 到 ${maxHeightCm} 的整數公分，沒量可以空白`, key: draft.key, field: 'height' }
       }
     }
-    const item = draftMeasurement(draft)
+    const openings = draft.openings.filter((opening) => !isBlankOpening(opening))
+    for (const opening of openings) {
+      const problem = openingError(label, opening)
+      if (problem) {
+        return problem
+      }
+    }
+    const item = draftMeasurement({ ...draft, openings })
     if (item) {
       items.push(item)
     }
@@ -152,26 +294,28 @@ export function parseMeasurements(drafts: MeasurementDraft[]): ParsedMeasurement
 
 const unitKinds: Record<string, MeasurementKind> = { 坪: 'ping', 尺: 'perimeter', 'm²': 'area', m2: 'area', 平方公尺: 'area' }
 
-export function quantityOptions(m: Measurement, unit: string): QuantityOption[] {
-  const metrics = measurementMetrics(m)
-  const all: QuantityOption[] = [
-    { kind: 'ping', label: '地坪', unit: '坪', quantityMilli: metrics.pingTenths * 100 },
-    { kind: 'perimeter', label: '周長', unit: '尺', quantityMilli: metrics.perimeterTenths * 100 },
-    { kind: 'area', label: '面積', unit: 'm²', quantityMilli: metrics.areaTenths * 100 },
-  ]
-  if (metrics.wallTenths !== null) {
-    all.push({ kind: 'wall', label: '牆面', unit: 'm²', quantityMilli: metrics.wallTenths * 100 })
-  }
-  if (metrics.wallPingTenths !== null) {
-    all.push({ kind: 'wallPing', label: '牆面', unit: '坪', quantityMilli: metrics.wallPingTenths * 100 })
-  }
-  const matched = unitKinds[unit.trim()]
-  if (!matched) {
-    return all
-  }
-  return all.filter((option) => option.kind === matched || (matched === 'area' && option.kind === 'wall') || (matched === 'ping' && option.kind === 'wallPing'))
+export function unitKind(unit: string): MeasurementKind | null {
+  const key = unit.trim()
+  return Object.hasOwn(unitKinds, key) ? unitKinds[key] : null
+}
+
+const quantityKinds: Omit<QuantityOption, 'quantityMilli'>[] = [
+  { kind: 'ping', label: '地坪', unit: '坪' },
+  { kind: 'perimeter', label: '周長', unit: '尺' },
+  { kind: 'area', label: '面積', unit: 'm²' },
+  { kind: 'wall', label: '牆面', unit: 'm²' },
+  { kind: 'wallPing', label: '牆面', unit: '坪' },
+]
+
+export function quantityOptions(spaces: Measurement[], unit: string): QuantityOption[] {
+  const matched = unitKind(unit)
+  return quantityKinds
+    .filter(({ kind }) => !matched || kind === matched || (matched === 'area' && kind === 'wall') || (matched === 'ping' && kind === 'wallPing'))
+    .map((option) => ({ option, sum: sumMeasurements(spaces, option.kind) }))
+    .filter(({ sum }) => sum.parts.length > 0)
+    .map(({ option, sum }) => ({ ...option, quantityMilli: sum.tenths * 100 }))
 }
 
 export function pickedUnit(currentUnit: string, option: QuantityOption): string {
-  return unitKinds[currentUnit.trim()] ? currentUnit : option.unit
+  return unitKind(currentUnit) ? currentUnit : option.unit
 }

@@ -4961,3 +4961,113 @@ html.share-large .share-page {
   color: var(--primary);
   font-size: 0.875rem;
 }
+
+.measure-openings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.measure-opening {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.measure-opening .input {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-opening .button {
+  min-height: 48px;
+  padding: 0 4px;
+}
+
+.measure-pick__option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.measure-pick__options,
+.space-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.space-chips__all {
+  border-style: dashed;
+}
+
+.measured-sheet__mode {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+
+.measured-sheet__group {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.measured-sheet__heading {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.measured-work {
+  padding: 4px 16px;
+}
+
+.measured-work__pick {
+  align-items: center;
+  min-height: 56px;
+}
+
+.measured-work__pick input {
+  flex-shrink: 0;
+}
+
+.measured-work__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0 12px 32px;
+}
+
+.measured-work__detail .unit-picks {
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+
+.measured-work__formula {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.measured-work__conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--tape-soft);
+  border-left: 4px solid var(--tape);
+}
+
+.measured-sheet__footer {
+  position: sticky;
+  bottom: calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto -16px calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  padding: 10px 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}
