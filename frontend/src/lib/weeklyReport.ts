@@ -83,6 +83,8 @@ export function todoLine(todo: ClientTodo): string {
       return `・設計提案 ${todo.title}，請選方案`
     case 'needs':
       return '・需求清單，請看有沒有漏掉並確認'
+    case 'outlets':
+      return '・開關插座表，請看數量和高度並確認'
     case 'design_agreement':
       return `・${todo.title}${amount}，請簽名`
     case 'acceptance':

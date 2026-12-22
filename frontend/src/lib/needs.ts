@@ -1,11 +1,8 @@
 import type { Need, NeedInput, NeedLine, NeedPriority, NeedStatus } from '../api/types.ts'
+import { foldText, listChanges, listPath, wholeHome } from './clientList.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
-import { spaceNames } from './measurements.ts'
 
-export const wholeHome = '全室'
 export const maxNeedText = 200
-export const maxNeedSpace = 20
-export const maxClientAdditions = 20
 
 export const needPriorities: { key: NeedPriority; label: string }[] = [
   { key: 'must', label: '一定要' },
@@ -24,7 +21,7 @@ export function priorityLabel(priority: NeedPriority): string {
 }
 
 export function needsPath(caseId: number, from: 'proposals' | 'quotes' = 'proposals'): string {
-  return `/cases/${caseId}/needs${from === 'quotes' ? '?from=quotes' : ''}`
+  return `${listPath('needs', caseId)}${from === 'quotes' ? '?from=quotes' : ''}`
 }
 
 type Placed = Pick<NeedLine, 'space' | 'text'>
@@ -34,23 +31,11 @@ export function needTitle({ space, text }: Placed): string {
 }
 
 export function foldNeed({ space, text }: Placed): string {
-  return `${space}\n${text}`.replace(/[^\S\n]+/g, '').toLowerCase()
+  return `${foldText(space)}\n${foldText(text)}`
 }
 
 export function alreadyListed(listed: Placed[], input: Placed): boolean {
   return listed.some((need) => foldNeed(need) === foldNeed({ space: input.space.trim() || wholeHome, text: input.text }))
-}
-
-export function groupBySpace<T extends Placed>(lines: T[]): { space: string; lines: T[] }[] {
-  const groups = new Map<string, T[]>()
-  for (const line of lines) {
-    groups.set(line.space, [...(groups.get(line.space) ?? []), line])
-  }
-  return [...groups].map(([space, grouped]) => ({ space, lines: grouped }))
-}
-
-export function spaceChoices(used: string[], rooms: string[] = []): string[] {
-  return [...new Set([...used, ...rooms, ...spaceNames, wholeHome])]
 }
 
 export const blankNeed: NeedInput = { space: wholeHome, text: '', priority: 'want', sourceKey: '' }
@@ -90,12 +75,7 @@ function lineChanges(before: NeedLine, after: NeedLine): string[] {
 }
 
 export function needChanges(before: NeedLine[], after: NeedLine[]): string[] {
-  const changed = after.flatMap((line) => {
-    const previous = before.find(({ id }) => id === line.id)
-    return previous ? lineChanges(previous, line) : [`新增「${needTitle(line)}」`]
-  })
-  const removed = before.filter(({ id }) => !after.some((line) => line.id === id)).map((line) => `拿掉「${needTitle(line)}」`)
-  return [...changed, ...removed]
+  return listChanges(before, after, needTitle, lineChanges)
 }
 
 export function needsMessage(caseData: MessageCase, again: boolean): string {

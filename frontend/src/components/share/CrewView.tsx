@@ -27,6 +27,7 @@ import CrewLabor from './CrewLabor.tsx'
 import CrewPayAck from './CrewPayAck.tsx'
 import CrewPhotoList from './CrewPhotoList.tsx'
 import { missingPhotoItems } from '../../lib/photoLists.ts'
+import CrewOutlets from './CrewOutlets.tsx'
 import CrewStandards from './CrewStandards.tsx'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
@@ -263,6 +264,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
         <SeenDrawings crew={crew} />
       </>
     ),
+    outlets: <CrewOutlets token={token} outlets={crew.outlets} onUpdated={onUpdated} />,
     punch: punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} folded={focus !== 'punch'} />,
     selections: <CrewSelections token={token} selections={crew.selections ?? []} />,
     work: <CrewWork trade={crew.trade} work={crew.work} done={done ? { unfinishedKeys: crew.unfinished.map((item) => item.key) } : undefined} />,
@@ -283,7 +285,7 @@ function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew:
   return (
     <section className="stack crew-share">
       <CrewSummary crew={crew} address={address} settled={done || started} navigates={!beenThere && !(focus === 'go' && tomorrow)} />
-      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew) }).map((block) => (
+      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew), nameKnown, claim: afterDoneClaim(crew), outletsChanged: Boolean(crew.outlets?.previous) }).map((block) => (
         <Fragment key={block}>{blocks[block]}</Fragment>
       ))}
     </section>

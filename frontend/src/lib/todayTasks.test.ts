@@ -53,6 +53,16 @@ describe('todayTasks readiness before a crew starts', () => {
     ])
   })
 
+  it('does not ask twice about an outlet list the electrician waits for', () => {
+    const reminders = { clientRemindsDue: 1, outletRemindsDue: 1 }
+    expect(todayTasks([makeCase(7, '林宅', { ...unready('2026-12-24', [{ kind: 'outlets', sent: true }]), ...reminders })], [], '2026-12-21').map(({ key }) => key)).toEqual(['crewReadiness'])
+    expect(todayTasks([makeCase(7, '林宅', reminders)], [], '2026-12-21').map(({ key }) => key)).toEqual(['remind'])
+  })
+
+  it('opens the outlet list the client added to', () => {
+    expect(todayTasks([makeCase(7, '林宅', { outletsToReview: 2 })], [], '2026-12-21')[0].to).toBe('/cases/7/outlets')
+  })
+
   it('still lists a waiting drawing that no upcoming crew needs', () => {
     const tasks = todayTasks([makeCase(7, '林宅', { ...unready('2026-12-24', [drawing]), clientRemindsDue: 2, drawingRemindsDue: 2, drawingRemindsBlocking: 1 })], [], '2026-12-21')
     expect(tasks.map(({ key, label }) => [key, label])).toContainEqual(['drawings', '圖面等業主確認 1 份'])

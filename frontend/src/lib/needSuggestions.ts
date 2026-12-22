@@ -1,6 +1,7 @@
 import type { IntakeLifestyle, NeedInput, NeedList, NeedPriority } from '../api/types.ts'
 import { cookingOptions, householdOptions, keepOptions, petOptions, storageOptions, styleOptions, type IntakeOption } from './intakeLifestyle.ts'
-import { alreadyListed, maxNeedText, wholeHome } from './needs.ts'
+import { wholeHome } from './clientList.ts'
+import { alreadyListed, maxNeedText } from './needs.ts'
 import { spaceNames } from './measurements.ts'
 
 const moreSpaces = ['書房', '更衣室', '小孩房', '長輩房', '客房', '主浴', '客浴', '工作陽台', '儲藏室']

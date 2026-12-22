@@ -29,6 +29,7 @@ const (
 
 	todoDesignAgreement clientTodoKind = "design_agreement"
 	todoNeeds           clientTodoKind = "needs"
+	todoOutlets         clientTodoKind = "outlets"
 )
 
 type clientTodo struct {
@@ -90,7 +91,7 @@ func (a *api) readClientShares(ctx context.Context, caseID int64, sources *clien
 	sources.Handover = shares.Handover
 	sources.Proposals = shares.Proposals
 	sources.DesignAgreements = shares.DesignAgreements
-	sources.NeedsShare = shares.NeedsShare
+	sources.NeedsShare, sources.OutletsShare = shares.NeedsShare, shares.OutletsShare
 	if sources.Case.AcceptedAt != nil || shares.AcceptanceShare.Token == "" {
 		return nil
 	}
@@ -126,7 +127,8 @@ func quoteTodos(today string, quotes []store.Quote) []clientTodo {
 }
 
 func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
-	todos := append(designAgreementTodos(today, sources.DesignAgreements), needsTodo(sources)...)
+	todos := append(designAgreementTodos(today, sources.DesignAgreements), listTodo(todoNeeds, "依空間整理的需求", sources.NeedsShare, sources.Case.ID)...)
+	todos = append(todos, listTodo(todoOutlets, "開關插座的位置和數量", sources.OutletsShare, sources.Case.ID)...)
 	todos = append(todos, proposalTodos(sources.Proposals)...)
 	todos = append(todos, quoteTodos(today, sources.Quotes)...)
 	for i := len(sources.ChangeOrders) - 1; i >= 0; i-- {

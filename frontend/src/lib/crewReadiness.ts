@@ -26,7 +26,7 @@ export function nothingMissingText(caseData: ReadyCase, assignments: ReadyCrew[]
   const ahead = assignments.filter((crew) => !crew.doneAt && crew.startsOn >= today)
   const soon = ahead.filter((crew) => startsSoon(crew.startsOn, today))
   const ready = (crews: ReadyCrew[]) => crews.length > 0 && crews.every((crew) => crew.confirmedAt && !readinessOf(caseData.summary, crew.id))
-  const checked = '師傅都確認了，沒有查到還缺的選材、材料、圖面或照片。'
+  const checked = '師傅都確認了，沒有查到還缺的選材、材料、圖面、開關插座表或照片。'
   if (ready(ahead)) {
     return `還沒進場的 ${ahead.length} 組：${checked}`
   }
@@ -61,7 +61,7 @@ function listedReadiness(summary: CaseSummary, asksToConfirm: (crew: CrewReadine
     .filter((crew) => crew.gaps.length > 0)
 }
 
-export function readinessCovers(summary: CaseSummary, kind: 'selections'): boolean {
+export function readinessCovers(summary: CaseSummary, kind: 'selections' | 'outlets'): boolean {
   return (summary.crewReadiness ?? []).some((crew) => crew.gaps.some((gap) => gap.kind === kind))
 }
 
@@ -80,6 +80,7 @@ function gapsInShort(gaps: ReadinessGap[]): string {
     ...gaps.filter((gap) => gap.kind === 'rework').map((gap) => `${gap.trade}補做`),
     ...gaps.filter((gap) => gap.kind === 'unreported').map((gap) => `${gap.trade}完工`),
     ...gaps.filter((gap) => gap.kind === 'photos').map((gap) => `${gap.trade}照片`),
+    ...(countOf(gaps, 'outlets') > 0 ? ['開關插座表確認'] : []),
     ...(countOf(gaps, 'crew') > 0 ? ['師傅確認'] : []),
   ].join('、')
 }
@@ -129,6 +130,8 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
       return materialText(gap, startsOn, today)
     case 'drawing':
       return gap.sent ? `業主還沒簽圖面：${nameList(names)}` : `圖面還沒傳給業主簽：${nameList(names)}`
+    case 'outlets':
+      return gap.sent ? '業主還沒確認開關插座表' : '開關插座表還沒傳給業主確認'
     case 'rework':
       return `前面的${gap.trade}補做還沒完成`
     case 'unreported':

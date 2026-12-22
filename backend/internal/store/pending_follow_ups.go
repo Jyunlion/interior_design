@@ -7,12 +7,13 @@ import (
 )
 
 type pendingFollowUps struct {
-	CrewDrafts  []int64 `json:"crewDrafts"`
-	OtherDrafts []int64 `json:"otherDrafts"`
-	CrewResults []int64 `json:"crewResults"`
-	ToRedo      int     `json:"toRedo"`
-	ToPrice     int     `json:"toPrice"`
-	NeedsReview int     `json:"needsReview"`
+	CrewDrafts    []int64 `json:"crewDrafts"`
+	OtherDrafts   []int64 `json:"otherDrafts"`
+	CrewResults   []int64 `json:"crewResults"`
+	ToRedo        int     `json:"toRedo"`
+	ToPrice       int     `json:"toPrice"`
+	NeedsReview   int     `json:"needsReview"`
+	OutletsReview int     `json:"outletsReview"`
 
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
 }
@@ -44,7 +45,8 @@ const pendingFollowUpsColumn = `
 		'toRedo', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionRejected) + `' AND NOT ` + selectionReplacedAfter + `),
 		'toPrice', (SELECT COUNT(*) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> 0
 			AND s.change_order_id IS NULL AND s.price_settled_at IS NULL AND NOT ` + selectionReplacedAfter + `),
-		'needsReview', (SELECT COUNT(*) FROM client_needs n WHERE n.case_id = cases.id AND n.needs_review))
+		'needsReview', (SELECT COUNT(*) FROM client_needs n WHERE n.case_id = cases.id AND n.needs_review),
+		'outletsReview', (SELECT COUNT(*) FROM case_outlets o WHERE o.case_id = cases.id AND o.needs_review))
 	END`
 
 func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
@@ -62,5 +64,6 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString) error {
 	summary.SelectionsToRedo = pending.ToRedo
 	summary.SelectionsToPrice = pending.ToPrice
 	summary.NeedsToReview = pending.NeedsReview
+	summary.OutletsToReview = pending.OutletsReview
 	return nil
 }

@@ -25,13 +25,14 @@ func (s *Store) RecordShareOpen(ctx context.Context, token string) (bool, error)
 		 WHERE token = ? AND revoked_at IS NULL
 		   AND (last_opened_at IS NULL OR last_opened_at <= ?
 		     OR (kind = ? AND EXISTS (SELECT 1 FROM payment_milestones p WHERE p.id = share_links.target_id AND p.paid_recorded_at >= share_links.last_opened_at))
-		     OR (kind = ? AND EXISTS (SELECT 1 FROM crew_assignments a WHERE a.id = share_links.target_id AND a.dates_seen_at IS NULL)))
+		     OR (kind = ? AND EXISTS (SELECT 1 FROM crew_assignments a WHERE a.id = share_links.target_id AND a.dates_seen_at IS NULL))
+		     OR (kind = ? AND EXISTS (SELECT 1 FROM crew_assignments a WHERE a.id = share_links.target_id AND `+outletsUnseenByCrew+`)))
 		   RETURNING kind, target_id
 		 ), seen AS (
 		   UPDATE crew_assignments a SET dates_seen_at = ? FROM opened WHERE opened.kind = ? AND opened.target_id = a.id AND a.dates_seen_at IS NULL
-		 )
+		 ), outlets_seen AS (`+recordFirstOutletView+`)
 		 SELECT COUNT(*) FROM opened`,
-		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, stamp, ShareCrew).Scan(&opened)
+		stamp, stamp, stamp, token, formatTime(now.Add(-LinkVisitWindow)), SharePayment, ShareCrew, ShareCrew, stamp, ShareCrew, stamp).Scan(&opened)
 	if err != nil {
 		return false, fmt.Errorf("record share open: %w", err)
 	}

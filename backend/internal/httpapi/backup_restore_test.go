@@ -252,6 +252,8 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.signAgreement(agreement.ShareToken, http.StatusOK)
 	tc.sentEstimate(caseID, estimateInput(manualLine("水電", 310_000, 400_000)))
 	tc.seedConfirmedNeeds(caseID)
+	tc.seedConfirmedOutlets(caseID)
+	client.shareView(tc.assignmentLink(electrician))
 	tc.creditedDraft("折抵備份", creditPercent(50), 200000)
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
 	tc.proposalAction(proposal.ID, "reminded", http.StatusOK)
@@ -461,6 +463,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowContains(t, tables["client_needs"], "skip_reason", "預算先留給廚房") || !anyRowIsTrue(t, tables["client_needs"], "added_by_client") || !anyRowContains(t, tables["client_need_confirmations"], "confirmed_by", "王太太") {
 		t.Fatal("seed data must include a needs list the client added to and confirmed, with one need left out")
+	}
+	if !anyRowIsTrue(t, tables["case_outlets"], "added_by_client") || !anyRowHas(t, tables["case_outlets"], "height_cm") || !anyRowHas(t, tables["crew_outlet_views"], "seen_at") {
+		t.Fatal("seed data must include outlets with a height, one the client asked for, and the list the electrician opened")
 	}
 	if !anyRowHas(t, tables["case_estimates"], "sent_at") || !anyRowContains(t, tables["estimate_defaults"], "trade", "水電") {
 		t.Fatal("seed data must include a sent estimate and a remembered default")

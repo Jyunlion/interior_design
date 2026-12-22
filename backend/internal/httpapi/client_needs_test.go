@@ -151,7 +151,7 @@ func TestClientConfirmsNeedsWithNotesAndAdditions(t *testing.T) {
 	}
 
 	confirmed := tc.confirmNeeds(token, store.NeedsReply{Seen: before.Needs.Seen,
-		Notes: []store.NeedNoteInput{{ID: before.Needs.Lines[0].ID, Note: " 要放吸塵器 "}, {ID: before.Needs.Lines[1].ID}},
+		Notes: []store.ListNoteInput{{ID: before.Needs.Lines[0].ID, Note: " 要放吸塵器 "}, {ID: before.Needs.Lines[1].ID}},
 		Added: []store.NeedAddition{{Space: "陽台", Text: "曬衣桿", Priority: store.NeedMust}, {Space: "客廳", Text: "大收納櫃", Priority: store.NeedMust}},
 	}, http.StatusOK)
 	if confirmed.Awaiting || confirmed.Confirmed == nil || confirmed.Confirmed.Version != 1 || confirmed.Confirmed.ConfirmedBy != "王太太" ||
@@ -245,8 +245,8 @@ func TestConfirmingNeedsChecksTheRequest(t *testing.T) {
 	}
 	tc.confirmNeeds(token, store.NeedsReply{Added: tooMany}, http.StatusBadRequest)
 	tc.confirmNeeds(token, store.NeedsReply{Added: []store.NeedAddition{{Space: "客廳", Text: strings.Repeat("長", 201), Priority: store.NeedMust}}}, http.StatusBadRequest)
-	tc.confirmNeeds(token, store.NeedsReply{Notes: []store.NeedNoteInput{{ID: shown.Lines[0].ID, Note: strings.Repeat("長", 201)}}}, http.StatusBadRequest)
-	tc.confirmNeeds(token, store.NeedsReply{Notes: []store.NeedNoteInput{{ID: 999999, Note: "別案的需求"}}}, http.StatusConflict)
+	tc.confirmNeeds(token, store.NeedsReply{Notes: []store.ListNoteInput{{ID: shown.Lines[0].ID, Note: strings.Repeat("長", 201)}}}, http.StatusBadRequest)
+	tc.confirmNeeds(token, store.NeedsReply{Notes: []store.ListNoteInput{{ID: 999999, Note: "別案的需求"}}}, http.StatusConflict)
 	tc.do(http.MethodPost, "/api/share/"+tc.progressToken(caseID)+"/needs-confirm", confirmNeedsRequest{Name: "王太太", NeedsReply: store.NeedsReply{Seen: shown.Seen}}, http.StatusBadRequest, nil)
 	client.do(http.MethodPost, "/api/share/"+token+"/confirm", confirmRequest{Name: "王太太"}, http.StatusBadRequest, nil)
 	if list := tc.needs(caseID); len(list.Confirmations) != 0 || len(list.Needs) != 1 {

@@ -1,6 +1,7 @@
-import { useId, useState, type Ref } from 'react'
+import { useId, type Ref } from 'react'
 import type { NeedAdditionInput } from '../api/types.ts'
-import { maxNeedSpace, maxNeedText, needPriorities, wholeHome } from '../lib/needs.ts'
+import { maxNeedText, needPriorities } from '../lib/needs.ts'
+import SpacePicker from './SpacePicker.tsx'
 import '../styles/needs.css'
 
 type Props = {
@@ -13,46 +14,11 @@ type Props = {
 }
 
 function NeedFields({ value, spaces, textLabel, placeholder, textRef, onChange }: Props) {
-  const [custom, setCustom] = useState(!spaces.includes(value.space))
   const titleId = useId()
-
-  function pickSpace(space: string) {
-    setCustom(false)
-    onChange({ ...value, space })
-  }
 
   return (
     <>
-      <div className="chip-row need-spaces" role="group" aria-label="空間">
-        {spaces.map((space) => (
-          <button
-            key={space}
-            type="button"
-            className={`chip-link${!custom && value.space === space ? ' chip-link--active' : ''}`}
-            aria-pressed={!custom && value.space === space}
-            onClick={() => pickSpace(space)}
-          >
-            {space}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={`chip-link${custom ? ' chip-link--active' : ''}`}
-          aria-pressed={custom}
-          onClick={() => {
-            setCustom(true)
-            onChange({ ...value, space: '' })
-          }}
-        >
-          其他空間
-        </button>
-      </div>
-      {custom && (
-        <label className="field">
-          <span>空間名稱</span>
-          <input className="input" maxLength={maxNeedSpace} value={value.space} placeholder={`例：書房，沒填就是${wholeHome}`} onChange={(e) => onChange({ ...value, space: e.target.value })} />
-        </label>
-      )}
+      <SpacePicker value={value.space} spaces={spaces} onChange={(space) => onChange({ ...value, space })} />
       <label className="field">
         <span>{textLabel}</span>
         <input ref={textRef} className="input" maxLength={maxNeedText} value={value.text} placeholder={placeholder} enterKeyHint="done" onChange={(e) => onChange({ ...value, text: e.target.value })} />

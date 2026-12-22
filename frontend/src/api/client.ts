@@ -94,8 +94,8 @@ import type {
 import { isRetryableStatus, networkErrorMessage } from '../lib/network.ts'
 import { rememberSignedIn } from '../lib/sessionHint.ts'
 import { crewInsuranceInput } from './inputs.ts'
-import { confirmNeedsInput, needInput, needsInput, needStatusInput } from './inputs.ts'
-import type { ConfirmNeedsInput, NeedInput, NeedList, NeedStatusInput } from './types.ts'
+import { confirmNeedsInput, confirmOutletsInput, crewOutletsSeenInput, needInput, needsInput, needStatusInput, outletInput, outletsInput } from './inputs.ts'
+import type { ConfirmNeedsInput, ConfirmOutletsInput, NeedInput, NeedList, NeedStatusInput, OutletInput, OutletList, OutletSource } from './types.ts'
 import { designDatesSeenInput, designStepInput, designStepsDoneInput, designStepSkipInput, designStepsStartInput, designStepUpdateInput } from './inputs.ts'
 import type { DesignSchedule, DesignStepInput, DesignStepUpdateInput, SeenDesignDate } from './types.ts'
 import type { StopNotice, StopNoticeInput, StopNoticeSentInput } from './types.ts'
@@ -998,6 +998,19 @@ export const needsApi = {
   markReviewed: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/reviewed`),
   recordReminder: (caseId: number) => request<NeedList>('POST', `/cases/${caseId}/needs/reminded`),
   confirm: (token: string, input: ConfirmNeedsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/needs-confirm`, confirmNeedsInput(input)),
+}
+
+export const outletsApi = {
+  list: (caseId: number) => request<OutletList>('GET', `/cases/${caseId}/outlets`),
+  add: (caseId: number, outlets: OutletInput[]) => request<OutletList>('POST', `/cases/${caseId}/outlets`, outletsInput({ outlets })),
+  update: (id: number, input: OutletInput) => request<OutletList>('PUT', `/outlets/${id}`, outletInput(input)),
+  remove: (id: number) => request<OutletList>('DELETE', `/outlets/${id}`),
+  sources: (caseId: number) => request<OutletSource[]>('GET', `/cases/${caseId}/outlets/sources`),
+  share: (caseId: number) => request<OutletList>('POST', `/cases/${caseId}/outlets/share`),
+  markReviewed: (caseId: number) => request<OutletList>('POST', `/cases/${caseId}/outlets/reviewed`),
+  recordReminder: (caseId: number) => request<OutletList>('POST', `/cases/${caseId}/outlets/reminded`),
+  confirm: (token: string, input: ConfirmOutletsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/outlets-confirm`, confirmOutletsInput(input)),
+  crewSeen: (token: string, seen: string) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/outlets-seen`, crewOutletsSeenInput({ seen })),
 }
 
 export const designStepsApi = {

@@ -42,6 +42,7 @@ const (
 	ActivityDesignAgreementSigned ActivityKind = "design_agreement_signed"
 	ActivitySelectionTakenBack    ActivityKind = "selection_taken_back"
 	ActivityNeedsConfirmed        ActivityKind = "needs_confirmed"
+	ActivityOutletsConfirmed      ActivityKind = "outlets_confirmed"
 )
 
 type Activity struct {
@@ -66,7 +67,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
 	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
-	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true,
+	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true,
 }
 
 const (
@@ -232,6 +233,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   SELECT CAST(? AS TEXT), c.id, c.name, '需求清單第 ' || nc.version || ' 版', nc.confirmed_by, nc.confirmed_at, '', nc.id
 		   FROM client_need_confirmations nc JOIN cases c ON c.id = nc.case_id
 		   WHERE nc.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '開關插座表第 ' || oc.version || ' 版', oc.confirmed_by, oc.confirmed_at, '', oc.id
+		   FROM case_outlet_confirmations oc JOIN cases c ON c.id = oc.case_id
+		   WHERE oc.confirmed_at > ? AND c.archived_at IS NULL
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -264,6 +269,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityDesignAgreementSigned, since,
 		ActivitySelectionTakenBack, SelectionRejected, since,
 		ActivityNeedsConfirmed, since,
+		ActivityOutletsConfirmed, since,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 type ClientTodoSources struct {
@@ -27,7 +28,8 @@ type ClientTodoSources struct {
 	Proposals       []ProposalBrief
 
 	DesignAgreements []DesignAgreementBrief
-	NeedsShare       NeedsShare
+	NeedsShare       ListShare
+	OutletsShare     ListShare
 }
 
 func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (map[int64]*ClientTodoSources, error) {
@@ -186,33 +188,28 @@ func (s *Store) batchCaseShareTokens(ctx context.Context, ids []int64, sources m
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id),
 		   (SELECT COUNT(*) FROM handover_items hi WHERE hi.case_id = c.id AND hi.received_at IS NULL),
 		   `+clientProposalBriefs+`, `+clientDesignAgreementBriefs+`,
-		   need.token, need.sent_at, COALESCE(nl.awaiting, FALSE), nl.changed_at, nl.reminded_at, COALESCE(nl.remind_count, 0), COALESCE(nc.version, 0), nc.confirmed_at
+		   `+listShareColumns("need")+`, `+listShareColumns("outlet")+`
 		 FROM cases c
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) sel ON true
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) acc ON true
 		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) hand ON true
-		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) need ON true
-		 LEFT JOIN case_need_lists nl ON nl.case_id = c.id
-		 LEFT JOIN LATERAL (SELECT version, confirmed_at FROM client_need_confirmations WHERE case_id = c.id ORDER BY version DESC LIMIT 1) nc ON true
+		 `+needList.shareJoins("need")+outletList.shareJoins("outlet")+`
 		 WHERE c.id = ANY(?)`,
-		[]any{ShareSelections, ShareAcceptance, ShareHandover, ShareNeeds, ids},
+		[]any{ShareSelections, ShareAcceptance, ShareHandover, ShareNeeds, ShareOutlets, ids},
 		func(row rowScanner) error {
 			var caseID int64
 			var selToken, selAt, selReminded, accToken, accAt, accReminded sql.NullString
 			var handToken, handAt, handReminded, handSigned sql.NullString
 			var proposals, agreements string
-			var needs NeedsShare
-			var needToken, needAt, needChanged, needReminded, needConfirmed sql.NullString
+			var needs, outlets listShareScan
 			var selCount, accCount, handCount, handItems, handPending int
-			if err := row.Scan(&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount,
-				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending, &proposals, &agreements,
-				&needToken, &needAt, &needs.Awaiting, &needChanged, &needReminded, &needs.RemindCount, &needs.ConfirmedVersion, &needConfirmed); err != nil {
+			targets := []any{&caseID, &selToken, &selAt, &selReminded, &selCount, &accToken, &accAt, &accReminded, &accCount,
+				&handToken, &handAt, &handReminded, &handCount, &handSigned, &handItems, &handPending, &proposals, &agreements}
+			if err := row.Scan(slices.Concat(targets, needs.targets(), outlets.targets())...); err != nil {
 				return err
 			}
 			source := sources[caseID]
-			needs.Token, needs.SharedAt, needs.ChangedAt = needToken.String, parseTime(needAt), parseTime(needChanged)
-			needs.LastRemindedAt, needs.ConfirmedAt = parseTime(needReminded), parseTime(needConfirmed)
-			source.NeedsShare = needs
+			source.NeedsShare, source.OutletsShare = needs.share(), outlets.share()
 			source.SelectionsShare = SelectionsShare{Token: selToken.String, SharedAt: parseTime(selAt),
 				SelectionsReminder: SelectionsReminder{LastRemindedAt: parseTime(selReminded), RemindCount: selCount}}
 			source.AcceptanceShare = AcceptanceShare{Token: accToken.String, SharedAt: parseTime(accAt),

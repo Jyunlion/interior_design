@@ -159,6 +159,12 @@
   min-width: 0;
 }
 
+.need-import--inset {
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
 .need-import legend {
   padding: 0;
   font-weight: 700;

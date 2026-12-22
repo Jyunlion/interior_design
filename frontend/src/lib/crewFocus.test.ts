@@ -58,6 +58,12 @@ describe('crewLayout', () => {
     expect(layout).toEqual(expect.arrayContaining(['signer', 'handoffs', 'rules', 'standards', 'photos', 'pay', 'claims', 'issues', 'requests', 'neighbors', 'calendar', 'reschedule', 'finish']))
   })
 
+  it('brings a changed outlet list up after the main action, and leaves it with the drawings otherwise', () => {
+    expect(crewLayout('finish', { ...options, started: true, outletsChanged: true }).slice(2, 7)).toEqual(['laborToday', 'finish', 'issueEntry', 'issues', 'outlets'])
+    const usual = crewLayout('go', options)
+    expect(usual[usual.indexOf('drawings') + 1]).toBe('outlets')
+  })
+
   it('asks for the name before the action only when it is unknown', () => {
     expect(crewLayout('confirm', { ...options, nameKnown: false }).slice(2, 4)).toEqual(['signer', 'confirm'])
     expect(crewLayout('confirm', options).slice(2, 5)).toEqual(['confirm', 'reschedule', 'signer'])

@@ -39,6 +39,7 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 
 	todoDesignAgreement: store.ShareDesignAgreement,
 	todoNeeds:           store.ShareNeeds,
+	todoOutlets:         store.ShareOutlets,
 }
 
 type linkOpenKey struct {
@@ -119,6 +120,7 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 		cases[i].Summary.DrawingRemindsDue = len(reminds.drawings)
 		cases[i].Summary.DrawingRemindsDueIDs = reminds.drawings
 		cases[i].Summary.SelectionRemindsDue = reminds.selections
+		cases[i].Summary.OutletRemindsDue = reminds.outlets
 		cases[i].Summary.SelectionDecisions = sentDecisions(todos)
 		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
 	}
@@ -142,6 +144,8 @@ func noteUnsentShares(summary *store.CaseSummary, todos []clientTodo) {
 			summary.UnsentDrawingIDs = append(summary.UnsentDrawingIDs, todo.targetID)
 		case todo.Kind == todoSelections:
 			summary.SelectionsUnsent = true
+		case todo.Kind == todoOutlets:
+			summary.OutletsUnsent = true
 		default:
 			summary.OtherUnsentShares++
 		}

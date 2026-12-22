@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -25,6 +26,7 @@ const (
 
 	GapSelections    ReadinessGapKind = "selections"
 	GapMaterial      ReadinessGapKind = "material"
+	GapOutlets       ReadinessGapKind = "outlets"
 	GapDrawing       ReadinessGapKind = "drawing"
 	GapDrawingUpdate ReadinessGapKind = "drawing_update"
 	GapRework        ReadinessGapKind = "rework"
@@ -55,6 +57,7 @@ type upcomingWork struct {
 	Crews          []upcomingWorkCrew  `json:"crews"`
 	Selections     []upcomingSelection `json:"selections"`
 	SelectionsSent bool                `json:"selectionsSent"`
+	Outlets        *upcomingOutlets    `json:"outlets"`
 	Drawings       []upcomingDrawing   `json:"drawings"`
 	Issues         []upcomingIssue     `json:"issues"`
 	PhotosWaiting  []photosWaiting     `json:"photosWaiting"`
@@ -76,6 +79,10 @@ type upcomingSelection struct {
 	Item     string `json:"item"`
 	Trade    string `json:"trade"`
 	Rejected bool   `json:"rejected"`
+}
+
+type upcomingOutlets struct {
+	Sent bool `json:"sent"`
 }
 
 type upcomingDrawing struct {
@@ -116,6 +123,8 @@ var upcomingWorkColumn = `
 				SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
 					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
 		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL),
+		'outlets', (SELECT json_build_object('sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL))
+			FROM case_outlet_lists ol WHERE ol.case_id = cases.id AND ol.awaiting),
 		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades,
 				'sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL)) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
@@ -137,7 +146,7 @@ func crewReadinessUntil(scope caseScope, today string) string {
 
 func upcomingWorkArgs(today, until string) []any {
 	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays),
-		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareDrawingApproval, ShareDrawingApproval,
+		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareOutlets, ShareDrawingApproval, ShareDrawingApproval,
 		upcomingIssueSnippetLength, CrewIssueOpen}
 }
 
@@ -155,7 +164,7 @@ func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
 func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today, until string) {
 	soon := shiftDate(today, CrewReadinessWithinDays)
 	for i := range cases {
-		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent)
+		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent) + boolToInt(cases[i].Summary.OutletsUnsent)
 		if cases[i].upcoming == nil {
 			continue
 		}
@@ -186,6 +195,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 		}
 		gaps := []ReadinessGap{}
 		gaps = append(gaps, selectionGaps(crew, work)...)
+		gaps = append(gaps, outletGaps(crew, work.Outlets)...)
 		gaps = append(gaps, materialGaps(crew, orders, today)...)
 		gaps = append(gaps, drawingGaps(crew, work.Drawings)...)
 		gaps = append(gaps, drawingUpdateGaps(crew.ID, drawings)...)
@@ -226,6 +236,13 @@ func selectionGaps(crew upcomingWorkCrew, work upcomingWork) []ReadinessGap {
 		gaps = append(gaps, ReadinessGap{Kind: GapSelectionOptions, Names: rejected})
 	}
 	return gaps
+}
+
+func outletGaps(crew upcomingWorkCrew, waiting *upcomingOutlets) []ReadinessGap {
+	if waiting == nil || !domain.SameTrade(crew.Trade, electricalTrade) {
+		return nil
+	}
+	return []ReadinessGap{{Kind: GapOutlets, Sent: waiting.Sent}}
 }
 
 func materialGaps(crew upcomingWorkCrew, orders []MaterialOrder, today string) []ReadinessGap {
@@ -302,7 +319,16 @@ func (summary *CaseSummary) leaveOutFollowUpsIn(readiness []CrewReadiness) {
 	if summary.SelectionsUnsent && len(gapNames(readiness, GapSelections)) > 0 {
 		summary.UnsentShares--
 	}
+	if summary.OutletsUnsent && hasGap(readiness, GapOutlets) {
+		summary.UnsentShares--
+	}
 	summary.SelectionsToRedo = max(summary.SelectionsToRedo-len(gapNames(readiness, GapSelectionOptions)), 0)
+}
+
+func hasGap(readiness []CrewReadiness, kind ReadinessGapKind) bool {
+	return slices.ContainsFunc(readiness, func(crew CrewReadiness) bool {
+		return slices.ContainsFunc(crew.Gaps, func(gap ReadinessGap) bool { return gap.Kind == kind })
+	})
 }
 
 func gapNames(readiness []CrewReadiness, kind ReadinessGapKind) map[string]bool {

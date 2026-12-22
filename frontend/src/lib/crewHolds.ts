@@ -46,6 +46,10 @@ function drawingHolds(crew: ShareCrew): CrewHold[] {
   return (crew.drawingUpdates ?? []).map((update) => ({ key: `drawing-${update.documentId}`, what: update.title, why: '圖面更新了，舊圖不要再照著做' }))
 }
 
+function outletHold({ outlets }: ShareCrew): CrewHold[] {
+  return outlets && outlets.lines.length > 0 && !outlets.confirmedAt ? [{ key: 'outlets', what: '開關插座', why: '還在等業主確認，數量和高度可能會改' }] : []
+}
+
 function materialHold(crew: ShareCrew): CrewHold[] {
   const late = (crew.materials ?? []).filter((material) => material.lateForCrew)
   return late.length > 0 ? [{ key: 'materials', what: late.map((material) => `${material.item}（${crewMaterialStatus(material)}）`).join('、'), why: '料晚於您進場日，還沒到' }] : []
@@ -63,6 +67,7 @@ export function crewHolds(crew: ShareCrew, today: string, drawingsShown = false)
     ...(crew.issues ?? []).flatMap(issueHold),
     ...selectionHold('selections-waiting', selections.filter((selection) => selection.waiting), '還在等業主確認，先不要施作'),
     ...selectionHold('selections-unsigned', selections.filter((selection) => !selection.waiting && selection.priceUnsigned), '款式定了，價錢還沒簽，先等設計師通知'),
+    ...outletHold(crew),
     ...materialHold(crew),
   ]
 }

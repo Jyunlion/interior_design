@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Need, NeedLine } from '../api/types.ts'
-import { alreadyListed, groupBySpace, needChanges, needsMessage, needsProgressText, spaceChoices, unsettledMusts } from './needs.ts'
+import { groupBySpace, spaceChoices } from './clientList.ts'
+import { alreadyListed, needChanges, needsMessage, needsProgressText, unsettledMusts } from './needs.ts'
 
 const line = (id: number, change: Partial<NeedLine> = {}): NeedLine => ({ id, space: '客廳', text: '大收納櫃', priority: 'must', note: '', addedByClient: false, skipReason: '', ...change })
 

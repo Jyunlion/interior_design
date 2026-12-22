@@ -26,6 +26,7 @@ export type CrewBlock =
   | 'rules'
   | 'standards'
   | 'drawings'
+  | 'outlets'
   | 'punch'
   | 'selections'
   | 'work'
@@ -133,6 +134,7 @@ const usualOrder: CrewBlock[] = [
   'rules',
   'standards',
   'drawings',
+  'outlets',
   'punch',
   'selections',
   'work',
@@ -158,14 +160,15 @@ const usualOrder: CrewBlock[] = [
 
 const nothingToSign: CrewFocus[] = ['go', 'wait']
 
-type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null }
+type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null; outletsChanged?: boolean }
 
-function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim }: LayoutOptions): CrewBlock[] {
+function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim, outletsChanged }: LayoutOptions): CrewBlock[] {
   const claims: CrewBlock[] = claim && !focusBlocks[focus].includes(claim) ? [claim] : []
   const working: CrewBlock[] = focus === 'drawing' && started ? ['finish', 'issueEntry', 'issues'] : []
   const planning: CrewBlock[] = focus === 'go' && !tomorrow ? ['calendar'] : []
   const money: CrewBlock[] = payPending && focus !== 'pay' ? ['pay'] : []
-  return [...focusBlocks[focus], ...claims, ...working, ...planning, ...money]
+  const outlets: CrewBlock[] = outletsChanged ? ['outlets'] : []
+  return [...focusBlocks[focus], ...outlets, ...claims, ...working, ...planning, ...money]
 }
 
 export function crewLayout(focus: CrewFocus, options: LayoutOptions): CrewBlock[] {

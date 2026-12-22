@@ -52,6 +52,13 @@ describe('crewHolds', () => {
     expect(lines(updated, true)).toEqual([])
   })
 
+  it('holds outlets until the client confirms the list', () => {
+    const outlets = { lines: [{ id: 1, space: '廚房', kind: '雙插', quantity: 1, heightCm: 110, purpose: '', note: '' }], confirmedAt: null, previous: null, seen: 'v1' }
+    expect(lines({ ...crew, outlets })).toEqual(['開關插座：還在等業主確認，數量和高度可能會改'])
+    expect(lines({ ...crew, outlets: { ...outlets, confirmedAt: at } })).toEqual([])
+    expect(lines({ ...crew, outlets: { ...outlets, lines: [] } })).toEqual([])
+  })
+
   it('warns about the previous trade from the day before entry', () => {
     expect(lines({ ...crew, startsOn: '2026-12-16', neighbors: [previous] })).toEqual(['前一個工種防水補做中，還沒完工：進場前先 LINE 問設計師'])
     expect(lines({ ...crew, startsOn: '2026-12-17', neighbors: [previous] })).toEqual([])
