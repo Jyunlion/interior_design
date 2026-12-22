@@ -3,7 +3,7 @@
 - 日期：2026-12-22
 - 狀態：完成
 - 來源：自主開發 #474；接 [trade-work-standards](2026-12-22-trade-work-standards.md)、[switch-outlet-list](2026-12-22-switch-outlet-list.md)、[crew-date-change](2026-12-22-crew-date-change.md)、[drawing-revision-notes](2026-12-22-drawing-revision-notes.md)
-- PR：
+- PR：[#545](https://github.com/Jyunlion/interior_design/pull/545)
 
 ## 目標
 師傅看過或確認過連結後，設計師改施工要求、設計師交代或開關插座，兩邊都不會知道：設計師沒有被提醒要通知，也看不到師傅看過了沒；拿掉的條目沒人說；師傅在「我的行程」按確認，「新」標示就消失，其實沒看過內容。
