@@ -529,7 +529,7 @@ function DesignFees({ caseData, fees, findOpen, requesting, onRequest, onChanged
           </button>
         )}
       </div>
-      {fees.length === 0 && !adding && <p className="hint">丈量費、設計費不算進工程合約。</p>}
+      {fees.length === 0 && !adding && <p className="hint">丈量費、設計費不算進工程合約。設計費可以先傳<Link to={`/cases/${caseData.id}?tab=design-agreement`}>設計委託單</Link>給業主簽，簽好會自動列出各期。</p>}
       {adding && (
         <form className="card stack" onSubmit={handleAdd}>
           <div className="grid-2">

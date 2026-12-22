@@ -27,6 +27,7 @@ const actions: Record<ClientTodoKind, string> = {
   feedback: '留下完工回饋',
   handover: '交屋點交簽收',
   proposal: '看設計提案、選方案',
+  design_agreement: '簽設計委託單',
 }
 
 const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, feedback: clientFeedbackAnchor }

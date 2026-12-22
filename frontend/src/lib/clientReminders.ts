@@ -96,3 +96,7 @@ export function drawingApprovalReminderMessage(caseData: MessageCase, label: str
 export function proposalReminderMessage(caseData: MessageCase, label: string, link: string): string {
   return `${clientGreeting(caseData)}，之前傳給您的設計提案「${label}」，不知道您看過了嗎？風格定下來就能開始抓報價，照片可以直接標喜歡或不要；還在考慮或想看別的方向都歡迎跟我說，謝謝！\n${link}`
 }
+
+export function designAgreementReminderMessage(caseData: MessageCase, total: number, link: string): string {
+  return `${clientGreeting(caseData)}，之前傳給您的設計委託單（設計費共 ${formatMoney(total)}），不知道您看過了嗎？服務內容或付款方式想調整都歡迎跟我說；沒問題的話麻煩在連結上簽名，簽好就開始設計，謝謝！\n${link}`
+}

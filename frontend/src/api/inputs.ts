@@ -160,5 +160,11 @@ const proposalSectionInput = (section: ProposalSectionInput) =>
 const proposalOptionInput = (option: ProposalOptionInput) => proposalOptionFields({ ...option, sections: option.sections.map(proposalSectionInput) })
 export const proposalInput = (input: ProposalInput) => proposalFields({ ...input, options: input.options.map(proposalOptionInput) })
 export const proposalReplyInput = (input: ProposalReplyInput) => proposalReplyFields({ ...input, reactions: input.reactions.map(proposalReactionInput) })
+import type { DesignAgreementInput, DesignDeliverable, DesignInstallmentInput } from './types.ts'
+const designDeliverable = only<DesignDeliverable>({ name: true, count: true, unit: true })
+const designInstallmentInput = only<DesignInstallmentInput>({ name: true, percent: true })
+const designAgreementFields = only<DesignAgreementInput>({ feeMode: true, areaMilli: true, unitPrice: true, lumpSum: true, taxRate: true, deliverables: true, includedRevisions: true, extraRevisionFee: true, expectedDays: true, terms: true, installments: true })
+export const designAgreementInput = (input: DesignAgreementInput) =>
+  designAgreementFields({ ...input, deliverables: input.deliverables.map(designDeliverable), installments: input.installments.map(designInstallmentInput) })
 import type { MaterialInput } from './types.ts'
 export const materialInput = only<MaterialInput>({ trade: true, name: true, spec: true, vendor: true, vendorContact: true, price: true, unit: true, note: true, photoIds: true })

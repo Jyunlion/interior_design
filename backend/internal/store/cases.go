@@ -343,6 +343,7 @@ var caseSummaryColumns = `
 	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END +
 	CASE WHEN handover_signed_at IS NOT NULL THEN 1 ELSE 0 END +
 	(SELECT COUNT(*) FROM meeting_notes mn WHERE mn.case_id = cases.id AND mn.confirmed_at IS NOT NULL) +
+	(SELECT COUNT(*) FROM design_agreements da WHERE da.case_id = cases.id AND da.confirmed_at IS NOT NULL) +
 	(SELECT COUNT(*) FROM design_proposals dp WHERE dp.case_id = cases.id AND dp.confirmed_at IS NOT NULL) +
 	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),

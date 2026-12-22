@@ -8,6 +8,7 @@ import HandoverView from '../components/share/HandoverView.tsx'
 import DocumentView from '../components/share/DocumentView.tsx'
 import DrawingApprovalView from '../components/share/DrawingApprovalView.tsx'
 import ProposalView from '../components/share/ProposalView.tsx'
+import DesignAgreementView from '../components/share/DesignAgreementView.tsx'
 import MeetingView from '../components/share/MeetingView.tsx'
 import CrewView from '../components/share/CrewView.tsx'
 import CrewScheduleView from '../components/share/CrewScheduleView.tsx'
@@ -44,6 +45,7 @@ const kindLabels: Record<ShareView['kind'], string> = {
   drawing_approval: '圖面確認',
   handover: '交屋點交清單',
   proposal: '設計提案',
+  design_agreement: '設計委託單',
 }
 
 function printWithFoldsOpen() {
@@ -53,8 +55,7 @@ function printWithFoldsOpen() {
   window.print()
 }
 
-function SharePage() {
-  const token = useParams().token ?? ''
+function SharedDocument({ token }: { token: string }) {
   const [view, setView] = useState<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare | null>(null)
   const [error, setError] = useState('')
 
@@ -160,6 +161,7 @@ function SharePage() {
         {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} progressToken={view.progressToken} onUpdated={setView} />}
         {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}
         {view.kind === 'proposal' && view.proposal && <ProposalView key={token} token={token} proposal={view.proposal} onUpdated={setView} />}
+        {view.kind === 'design_agreement' && view.designAgreement && <DesignAgreementView token={token} agreement={view.designAgreement} onUpdated={setView} />}
         {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
         {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}
         {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} onUpdated={setView} />}
@@ -176,6 +178,11 @@ function SharePage() {
       </main>
     </SignerNameContext.Provider>
   )
+}
+
+function SharePage() {
+  const token = useParams().token ?? ''
+  return <SharedDocument key={token} token={token} />
 }
 
 export default SharePage

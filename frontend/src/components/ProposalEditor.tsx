@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { api, errorMessage, photoUrl } from '../api/client.ts'
 import type { Proposal } from '../api/types.ts'
-import { autosaveStatusText, createAutosaver } from '../lib/autosave.ts'
+import { autosaveStatusText } from '../lib/autosave.ts'
 import {
   blankOption,
   blankSection,
@@ -18,7 +18,7 @@ import {
   type DraftSection,
   type ProposalDraft,
 } from '../lib/proposals.ts'
-import type { SaveState } from '../lib/saveStatus.ts'
+import { useAutosave } from '../lib/useAutosave.ts'
 import ActionBar from './ActionBar.tsx'
 import ErrorText from './ErrorText.tsx'
 import ProposalBoard from './ProposalBoard.tsx'
@@ -40,44 +40,11 @@ function ProposalEditor({ proposal, onSent, onDeleted }: Props) {
   const [pending, setPending] = useState<Record<number, number>>({})
   const [removed, setRemoved] = useState<Removed | null>(null)
   const [preview, setPreview] = useState(false)
-  const [saveState, setSaveState] = useState<SaveState>({ phase: 'idle' })
-  const [saveError, setSaveError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const autosaver = useMemo(
-    () =>
-      createAutosaver<ProposalDraft>({
-        save: (value) => api.updateProposal(proposal.id, toProposalInput(value)),
-        onState: (state, failure) => {
-          setSaveState(state)
-          setSaveError(failure === undefined ? '' : errorMessage(failure))
-        },
-      }),
-    [proposal.id],
-  )
-
-  useEffect(() => {
-    if (edits > 0) {
-      autosaver.queue(draft)
-    }
-  }, [autosaver, draft, edits])
-
-  useEffect(() => {
-    const flushSoon = () => void autosaver.flush()
-    const flushWhenHidden = () => {
-      if (document.visibilityState === 'hidden') {
-        flushSoon()
-      }
-    }
-    document.addEventListener('visibilitychange', flushWhenHidden)
-    window.addEventListener('online', flushSoon)
-    return () => {
-      document.removeEventListener('visibilitychange', flushWhenHidden)
-      window.removeEventListener('online', flushSoon)
-      flushSoon()
-    }
-  }, [autosaver])
+  const save = useCallback((value: ProposalDraft) => api.updateProposal(proposal.id, toProposalInput(value)), [proposal.id])
+  const { flush, stop, saveState, saveError } = useAutosave(save, draft, edits)
 
   const change = useCallback((update: (current: ProposalDraft) => ProposalDraft) => {
     setDraft(update)
@@ -136,7 +103,7 @@ function ProposalEditor({ proposal, onSent, onDeleted }: Props) {
     }
     setBusy(true)
     try {
-      if (await autosaver.flush()) {
+      if (await flush()) {
         onSent(await api.sendProposal(proposal.id))
       }
     } catch (failure) {
@@ -147,7 +114,7 @@ function ProposalEditor({ proposal, onSent, onDeleted }: Props) {
   }
 
   async function remove() {
-    autosaver.stop()
+    stop()
     await api.deleteProposal(proposal.id)
     onDeleted()
   }

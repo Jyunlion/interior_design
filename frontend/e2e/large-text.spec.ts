@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段一百二十三巷四十五弄六號十二樓之三'
 const widths = [360, 390]
@@ -43,7 +43,11 @@ test('share pages stay inside the screen with large text on at 360 and 390', asy
   const contact = await apiCall<{ id: number }>(page, 'POST', '/crew-contacts', { name: `阿川${suffix}`, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
   const schedule = await apiCall<{ token: string }>(page, 'POST', `/crew-contacts/${contact.id}/schedule-link`)
 
-  const links = { 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
+  const agreement = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/design-agreements`)
+  await apiCall(page, 'PUT', `/design-agreements/${agreement.id}`, designAgreementInput)
+  const sentAgreement = await apiCall<{ shareToken: string }>(page, 'POST', `/design-agreements/${agreement.id}/send`)
+
+  const links = { 進度: progress.token, 報價確認: quoteToken, 變更單簽認: sentOrder.shareToken, 設計委託單: sentAgreement.shareToken, 師傅連結: crew.token, 我的行程: schedule.token }
   const { client, clientPage } = await openClient(browser)
 
   for (const [name, token] of Object.entries(links)) {

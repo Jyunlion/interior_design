@@ -40,6 +40,23 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"unknown design fee mode":                                 "設計費要選「每坪單價」或「總價」",
+	"design fee is out of range":                              "坪數或金額超出範圍，請檢查有沒有多打 0",
+	"design agreement count is out of range":                  "數量、次數與天數請填 0 到 999",
+	"design agreement line is too long":                       "名稱最多 40 字，單位最多 10 字",
+	"too many design agreement lines":                         "交付項目最多 15 項，付款最多 8 期",
+	"installment percent is out of range":                     "每期比例要在 0 到 100% 之間",
+	"design fee must be positive":                             "請先填設計費，再傳給業主",
+	"list at least one deliverable":                           "請至少列一項交付項目",
+	"every deliverable needs a name and a count":              "每一項交付項目都要有名稱和數量，用不到的請刪除",
+	"every installment needs a name and a positive amount":    "每一期都要有名稱，金額也要大於 0",
+	"installments must add up to 100 percent":                 "各期比例加起來要剛好 100%",
+	"a sent design agreement cannot be edited":                "已傳給業主的委託單不能直接修改，請改成新版本",
+	"design agreement is already signed":                      "這份委託單已經簽過了",
+	"a newer design agreement version exists":                 "這份委託單已有較新的版本，請到最新版操作",
+	"a newer design agreement version has been sent":          "設計師已經傳了新版委託單，請重新整理後看新版",
+	"a signed design agreement cannot be deleted":             "業主已簽名的委託單不能刪除",
+	"only an unsigned design agreement can be reminded":       "只有已傳給業主、還沒簽名的委託單可以提醒",
 	"proposal title is required":                              "請填寫提案名稱",
 	"a proposal needs 1 to 5 options":                         "一份提案要有 1 到 5 個方案",
 	"proposal text is too long":                               "文字太長：名稱最多 60 字、規格 200 字、說明 1000 字、內部備註 2000 字",

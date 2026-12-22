@@ -5,6 +5,9 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView, quo
   if (tab === 'quotes' && quoteView === 'proposals') {
     api.listProposals(caseId)
     api.listLinkOpens(caseId)
+  } else if (tab === 'quotes' && quoteView === 'design-agreement') {
+    api.listDesignAgreements(caseId)
+    api.listLinkOpens(caseId)
   } else if (tab === 'quotes') {
     api.listQuotes(caseId)
     api.listMeasurements(caseId)

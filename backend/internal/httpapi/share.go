@@ -54,6 +54,8 @@ type shareProgress struct {
 
 	Proposals []shareAgreedProposal `json:"proposals,omitempty"`
 
+	DesignAgreement *shareSignedAgreement `json:"designAgreement,omitempty"`
+
 	HandoverSignedAt *time.Time `json:"handoverSignedAt,omitempty"`
 	AcceptedAt       *time.Time `json:"acceptedAt,omitempty"`
 	AcceptedBy       string     `json:"acceptedBy,omitempty"`
@@ -116,6 +118,7 @@ type shareView struct {
 	Peer          json.RawMessage         `json:"peer,omitempty"`
 
 	DrawingApproval *shareDrawingApproval `json:"drawingApproval,omitempty"`
+	DesignAgreement *shareDesignAgreement `json:"designAgreement,omitempty"`
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
@@ -406,6 +409,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	case store.ShareProposal:
 		view.Proposal, err = a.buildShareProposal(ctx, link)
 		return view, err
+	case store.ShareDesignAgreement:
+		view.DesignAgreement, err = a.buildShareDesignAgreement(ctx, link)
+		return view, err
 	case store.ShareCrew:
 		view.Case.ClientName = ""
 		view.Crew, err = a.buildCrew(ctx, link)
@@ -611,7 +617,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	}
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), DesignAgreement: signedAgreement(sources.DesignAgreements), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
@@ -743,6 +749,8 @@ func (a *api) confirmShare(w http.ResponseWriter, r *http.Request) {
 		err = a.store.ConfirmSettlement(r.Context(), link.TargetID, by)
 	case store.ShareDrawingApproval:
 		err = a.store.ConfirmDocumentApproval(r.Context(), link.TargetID, by)
+	case store.ShareDesignAgreement:
+		err = a.store.SignDesignAgreement(r.Context(), link.TargetID, by)
 	default:
 		writeError(w, http.StatusBadRequest, "not_confirmable", "這個連結不需要確認")
 		return

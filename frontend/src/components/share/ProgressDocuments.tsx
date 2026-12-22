@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { shareProgressSignatureUrl } from '../../api/client.ts'
-import type { ChangeOrder, Quote, ShareAgreedProposal, ShareView, WorkCalendar } from '../../api/types.ts'
+import type { ChangeOrder, Quote, ShareAgreedProposal, ShareSignedDesignAgreement, ShareView, WorkCalendar } from '../../api/types.ts'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { changeAmountText } from '../../lib/clientMessages.ts'
@@ -20,20 +20,38 @@ function contractFor(order: ChangeOrder, summary: Progress['summary']): ShareVie
 }
 
 type DocumentListProps = {
+  designAgreement?: ShareSignedDesignAgreement
   proposals?: ShareAgreedProposal[]
   quote: Quote | null
   changeOrders: ChangeOrder[]
   onOpen: (document: OpenedDocument) => void
 }
 
-export function ClientDocumentList({ proposals = [], quote, changeOrders, onOpen }: DocumentListProps) {
-  if (proposals.length === 0 && !quote && changeOrders.length === 0) {
+export function ClientDocumentList({ designAgreement, proposals = [], quote, changeOrders, onOpen }: DocumentListProps) {
+  const hasDesign = proposals.length > 0 || Boolean(designAgreement)
+  if (!hasDesign && !quote && changeOrders.length === 0) {
     return null
   }
   return (
     <>
-      <h2 id={clientDocumentListId}>{proposals.length > 0 ? '設計、報價與變更紀錄' : '報價與變更紀錄'}</h2>
+      <h2 id={clientDocumentListId}>{hasDesign ? '設計、報價與變更紀錄' : '報價與變更紀錄'}</h2>
       <ul className="group">
+        {designAgreement && (
+          <li>
+            <Link className="group__link" to={`/s/${designAgreement.token}`}>
+              <span className="group__main">
+                <span className="group__title">設計委託單（第 {designAgreement.version} 版）</span>
+                <span className="muted">{formatDate(designAgreement.confirmedAt)} 簽名</span>
+              </span>
+              <span className="client-doc__aside">
+                <Money amount={designAgreement.total} />
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </span>
+            </Link>
+          </li>
+        )}
         {proposals.map((proposal) => (
           <li key={`proposal-${proposal.id}`}>
             <Link className="group__link" to={`/s/${proposal.token}`}>

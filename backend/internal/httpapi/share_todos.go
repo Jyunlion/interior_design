@@ -26,6 +26,8 @@ const (
 	todoTask        clientTodoKind = "task"
 	todoClientItem  clientTodoKind = "client_item"
 	todoProposal    clientTodoKind = "proposal"
+
+	todoDesignAgreement clientTodoKind = "design_agreement"
 )
 
 type clientTodo struct {
@@ -67,6 +69,7 @@ func (a *api) clientTodos(ctx context.Context, caseID int64, sources *clientTodo
 	sources.SelectionsShare = shares.SelectionsShare
 	sources.Handover = shares.Handover
 	sources.Proposals = shares.Proposals
+	sources.DesignAgreements = shares.DesignAgreements
 	if sources.SelectionsShare.Token != "" && sources.Selections == nil {
 		if sources.Selections, err = a.store.ListSelections(ctx, caseID); err != nil {
 			return nil, err
@@ -124,7 +127,7 @@ func proposalTodos(proposals []store.ProposalBrief) []clientTodo {
 }
 
 func buildClientTodos(today string, sources clientTodoSources) []clientTodo {
-	todos := proposalTodos(sources.Proposals)
+	todos := append(designAgreementTodos(sources.DesignAgreements), proposalTodos(sources.Proposals)...)
 	for _, quote := range sources.Quotes {
 		if quote.Status == store.QuoteSent {
 			todos = append(todos, clientTodo{Kind: todoQuote, Title: fmt.Sprintf("報價單 第 %d 版", quote.Version), Amount: quote.Total, Token: quote.ShareToken,

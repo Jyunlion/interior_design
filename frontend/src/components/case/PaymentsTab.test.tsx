@@ -1,10 +1,15 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render as renderPlain, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Case, Expense, PaymentMilestone } from '../../api/types.ts'
 import { forgetIssuesInvoices, rememberIssuesInvoices } from '../../lib/receiptNo.ts'
 import { skipGate } from '../../lib/studioProfile.ts'
 import { MemoryRouter } from 'react-router'
 import PaymentsTab from './PaymentsTab.tsx'
+
+function render(tab: ReactElement) {
+  return renderPlain(tab, { wrapper: MemoryRouter })
+}
 
 const caseData = { id: 4, name: '王宅', clientName: '王小姐', summary: { contractTotal: 100000, paidTotal: 0 } } as Case
 
@@ -171,7 +176,7 @@ describe('PaymentsTab milestone editor', () => {
         )
       }),
     )
-    render(
+    renderPlain(
       <MemoryRouter>
         <PaymentsTab caseData={caseData} onChanged={() => undefined} />
       </MemoryRouter>,
@@ -1182,7 +1187,7 @@ describe('PaymentsTab studio profile reminder', () => {
 
   it('warns once about missing contact and bank account before the first request, then sends on skip', async () => {
     const posts = stubWithStudio(emptyStudio)
-    render(
+    renderPlain(
       <MemoryRouter>
         <PaymentsTab caseData={caseData} onChanged={() => undefined} />
       </MemoryRouter>,
@@ -1203,7 +1208,7 @@ describe('PaymentsTab studio profile reminder', () => {
 
   it('asks only about the bank account when contact is filled', async () => {
     stubWithStudio({ ...emptyStudio, name: '木與光', phone: '0912345678' })
-    render(
+    renderPlain(
       <MemoryRouter>
         <PaymentsTab caseData={caseData} onChanged={() => undefined} />
       </MemoryRouter>,

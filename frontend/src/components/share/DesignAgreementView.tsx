@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { api, shareSignatureUrl } from '../../api/client.ts'
+import type { ShareDesignAgreement } from '../../api/types.ts'
+import { formatDate, formatDateTime, formatMoney } from '../../lib/format.ts'
+import { revealMessage } from '../../lib/reveal.ts'
+import DesignAgreementSheet from '../DesignAgreementSheet.tsx'
+import SignatureImage from '../SignatureImage.tsx'
+import StatusBadge from '../StatusBadge.tsx'
+import ConfirmForm from './ConfirmForm.tsx'
+import type { UpdateProps } from './updateProps.ts'
+
+type Props = UpdateProps & { agreement: ShareDesignAgreement }
+
+function supersededText({ status, latestVersion, latestSigned }: ShareDesignAgreement): string {
+  if (latestSigned) {
+    return `這是舊版，設計委託已改用第 ${latestVersion} 版。`
+  }
+  return status === 'confirmed'
+    ? `設計師傳了第 ${latestVersion} 版，等您簽名；簽名前仍以這一版為準。`
+    : `這是舊版，設計師已傳第 ${latestVersion} 版，請簽新版。`
+}
+
+function DesignAgreementView({ token, agreement, onUpdated }: Props) {
+  const { status, superseded, latestVersion, latestToken, confirmedBy, billedBefore } = agreement
+  const [submitted, setSubmitted] = useState(false)
+  const signed = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (submitted) {
+      revealMessage(signed.current)
+    }
+  }, [submitted])
+
+  async function sign(name: string, signature: string) {
+    const view = await api.confirmShare(token, name, { signature })
+    setSubmitted(true)
+    return view
+  }
+
+  return (
+    <section className="stack">
+      <p className="row">
+        <span>
+          第 {agreement.version} 版・{formatDate(agreement.sentAt ?? agreement.createdAt)}
+        </span>
+        <StatusBadge status={status} label={status === 'confirmed' ? '已簽名' : superseded ? '已換新版' : '等您簽名'} />
+      </p>
+      {superseded && (
+        <div className="notice notice--warning stack">
+          <p>{supersededText(agreement)}</p>
+          {latestToken && (
+            <Link className="button button--primary button--block no-print" to={`/s/${latestToken}`}>
+              看第 {latestVersion} 版
+            </Link>
+          )}
+        </div>
+      )}
+      {status === 'confirmed' && (
+        <div ref={signed} className="notice notice--done stack" role="status">
+          <p>
+            {confirmedBy} 已於 {formatDateTime(agreement.confirmedAt)} 簽名
+          </p>
+          <p>各期設計費請款時，設計師會另外傳請款連結給您。</p>
+        </div>
+      )}
+      <DesignAgreementSheet agreement={agreement} />
+      {billedBefore > 0 && <p className="notice">前一版已請款 {formatMoney(billedBefore)}，會先從各期扣掉，不會重複請款。</p>}
+      {status === 'sent' && !superseded && (
+        <ConfirmForm
+          label="我同意並委託設計"
+          hint="簽名後內容會鎖定；之後要調整，設計師會傳新版請您確認。"
+          requireSignature
+          onConfirm={sign}
+          onUpdated={onUpdated}
+        />
+      )}
+      {status === 'confirmed' && <SignatureImage src={shareSignatureUrl(token)} name={confirmedBy} />}
+    </section>
+  )
+}
+
+export default DesignAgreementView

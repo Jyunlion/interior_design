@@ -43,7 +43,7 @@ func (s *Store) BackupStatus(ctx context.Context) (BackupStatus, error) {
 	err := s.db.QueryRowContext(ctx,
 		`SELECT (SELECT exported_at FROM backup_log WHERE id = 1), (SELECT MAX(created_at) FROM auto_backups), (SELECT MAX(updated_at) FROM cases),
 		        (SELECT failed_at FROM auto_backup_failures WHERE id = 1), (SELECT error FROM auto_backup_failures WHERE id = 1),
-		        EXISTS (SELECT 1 FROM quotes WHERE confirmed_at IS NOT NULL) OR EXISTS (SELECT 1 FROM milestone_payments)`).
+		        EXISTS (SELECT 1 FROM quotes WHERE confirmed_at IS NOT NULL) OR EXISTS (SELECT 1 FROM design_agreements WHERE confirmed_at IS NOT NULL) OR EXISTS (SELECT 1 FROM milestone_payments)`).
 		Scan(&lastExport, &lastAuto, &lastChange, &failedAt, &failure, &worthBackingUp)
 	if err != nil {
 		return BackupStatus{}, fmt.Errorf("backup status: %w", err)

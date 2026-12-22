@@ -27,6 +27,7 @@ var tableLabels = map[string]string{
 	"quotes":                     "報價單",
 	"line_items":                 "報價／追加減項目",
 	"change_orders":              "追加減單",
+	"design_agreements":          "設計委託單",
 	"payment_milestones":         "付款節點",
 	"milestone_payments":         "收款紀錄",
 	"deleted_milestone_payments": "已刪除的收款",
