@@ -135,6 +135,9 @@ func (s *Store) ResolveCrewReschedule(ctx context.Context, id int64, accept bool
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		now := s.timestamp()
+		if err := moveCrewDates(ctx, tx, id, CrewDates{StartsOn: current.Reschedule.StartsOn, EndsOn: current.Reschedule.EndsOn}, now); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx,
 			`UPDATE crew_assignments SET starts_on = reschedule_starts_on, ends_on = reschedule_ends_on,
 			 reschedule_requested_at = NULL, confirmed_at = NULL, confirmed_by = ''

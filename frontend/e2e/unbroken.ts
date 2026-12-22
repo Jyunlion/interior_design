@@ -48,3 +48,27 @@ export async function collidingText(page: Page): Promise<string[]> {
     return problems
   })
 }
+
+export async function textUnderToggle(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const toggle = document.querySelector('.large-text-toggle')?.getBoundingClientRect()
+    const header = document.querySelector('.doc-header')
+    if (!toggle || !header) {
+      return ['the page has no header with a text size button']
+    }
+    const covered: string[] = []
+    const walker = document.createTreeWalker(header, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement?.closest('.large-text-toggle')) {
+        continue
+      }
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const hit = [...range.getClientRects()].some((rect) => Math.min(rect.right, toggle.right) - Math.max(rect.left, toggle.left) > 0 && Math.min(rect.bottom, toggle.bottom) - Math.max(rect.top, toggle.top) > 0)
+      if (hit) {
+        covered.push(node.textContent ?? '')
+      }
+    }
+    return covered
+  })
+}

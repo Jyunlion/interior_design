@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ShareCrew } from '../api/types.ts'
-import { crewFocus, crewLayout, doneWaitText, type CrewFocus } from './crewFocus.ts'
+import { afterDoneClaim, crewFocus, crewLayout, doneWaitText, type CrewFocus } from './crewFocus.ts'
 
 const today = '2026-12-15'
 const at = '2026-12-10T02:00:00Z'
@@ -40,7 +40,8 @@ describe('crewFocus', () => {
   })
 
   it('says what a finished crew is waiting for', () => {
-    expect(doneWaitText(done)).toBe('等設計師確認，現在不用做什麼')
+    expect(doneWaitText(done)).toBe('等設計師確認，現在可以先請款')
+    expect(doneWaitText({ ...done, pay: null })).toBe('等設計師確認，現在不用做什麼')
     expect(doneWaitText({ ...done, doneConfirmedAt: at, claims: [{ ...claim, status: 'recorded' }] })).toBe('請款已送出，等設計師付款')
     expect(doneWaitText({ ...done, doneConfirmedAt: at, claims: [{ ...claim, status: 'paid' }] })).toBe('')
   })
@@ -61,6 +62,22 @@ describe('crewLayout', () => {
     expect(crewLayout('confirm', { ...options, nameKnown: false }).slice(2, 4)).toEqual(['signer', 'confirm'])
     expect(crewLayout('confirm', options).slice(2, 5)).toEqual(['confirm', 'reschedule', 'signer'])
     expect(crewLayout('go', options).at(-1)).toBe('signer')
+  })
+
+  it('keeps the claim right after the most important task once done', () => {
+    const doneStages: CrewFocus[] = ['rework', 'leftover', 'punch', 'photos', 'claim', 'wait']
+    for (const focus of doneStages) {
+      expect(crewLayout(focus, { ...options, claim: 'claimNow' })[3]).toBe('claimNow')
+      expect(crewLayout(focus, { ...options, claim: 'returned' })[3]).toBe('returned')
+    }
+    expect(crewLayout('returned', { ...options, claim: 'returned' }).slice(2, 4)).toEqual(['returned', 'claims'])
+  })
+
+  it('offers a claim after completion only while something is left, and a returned one first', () => {
+    expect(afterDoneClaim(crew)).toBeNull()
+    expect(afterDoneClaim(done)).toBe('claimNow')
+    expect(afterDoneClaim({ ...done, pay: { agreed: 60000, claimed: 60000, ack } })).toBeNull()
+    expect(afterDoneClaim({ ...done, claims: [claim] })).toBe('returned')
   })
 
   it('keeps pay that still needs a yes right after the action', () => {

@@ -885,6 +885,7 @@ export type ShareCrew = {
   drawingUpdates?: ShareDrawingUpdate[]
   drawingViews?: ShareDrawingView[]
   reschedule: CrewRescheduleRequest | null
+  dateChange?: CrewDates
   neighbors: CrewNeighbor[]
   work: CrewWork
   punchItems?: SharePunchItem[]
@@ -903,6 +904,8 @@ export type ShareCrew = {
   photoItems?: ShareCrewPhotoItem[]
   coverHolds?: CoverHold[]
 }
+
+export type CrewDates = { startsOn: string; endsOn: string }
 
 export type CoverHold = { trade: string; names: string[] }
 
@@ -1222,6 +1225,8 @@ export type CrewAssignment = CrewAssignmentInput & {
   unfinished: CrewUnfinishedItem[]
   photoIds: number[]
   reschedule: CrewRescheduleRequest | null
+  dateChange?: CrewDates
+  datesSeenAt?: string | null
   claimedPay: number
   payAck?: CrewPayAck | null
   laborDays?: CrewLaborDay[]
@@ -1929,6 +1934,7 @@ export type CrewScheduleVisit = {
   endsOn: string
   confirmed: boolean
   rescheduling: boolean
+  dateChange?: CrewDates
   crewToken: string
   labor?: CrewScheduleLabor
   workHours?: string

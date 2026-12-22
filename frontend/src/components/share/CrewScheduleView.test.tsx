@@ -75,6 +75,13 @@ describe('CrewScheduleView', () => {
     expect(plain).not.toHaveTextContent('不能施工')
   })
 
+  it('names the earlier date and asks to confirm again only where the crew can', () => {
+    const moved = { ...visit, dateChange: { startsOn: '2026-12-01', endsOn: '2026-12-03' } }
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [moved, { ...moved, id: 8, caseName: '王宅', rescheduling: true }] }} onUpdated={() => {}} />)
+    expect(within(screen.getByRole('listitem', { name: '林宅 泥作' })).getByText('日期改了：原本 12/1～12/3，改成 11/28～12/3，請重新確認')).toBeInTheDocument()
+    expect(within(screen.getByRole('listitem', { name: '王宅 泥作' })).getByText('日期改了：原本 12/1～12/3，改成 11/28～12/3')).toBeInTheDocument()
+  })
+
   it('keeps the confirm button on visits without a labor report', () => {
     render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [visit] }} onUpdated={() => {}} />)
     expect(screen.getByRole('button', { name: '確認會到' })).toBeInTheDocument()

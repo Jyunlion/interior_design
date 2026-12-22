@@ -57,6 +57,22 @@ describe('CrewView finish and claim', () => {
     expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
   })
 
+  it('keeps the claim in reach after reopening, second to the photos that are still missing', () => {
+    render(<CrewView token="abc" crew={{ ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明', photoItems: [{ id: 1, name: '水管', photoIds: [] }] }} address="" onUpdated={vi.fn()} />)
+    const claimNow = screen.getByRole('button', { name: /請款，還可請 NT\$\s45,000/ })
+    expect(claimNow).toHaveClass('button--secondary')
+    expect(claimNow.closest('details')).toBeNull()
+    expect(claimNow.compareDocumentPosition(screen.getByText(/已於 .* 回報完工/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.querySelectorAll('.crew-share .button--primary').length).toBeLessThanOrEqual(1)
+  })
+
+  it('tells what the date was until the crew confirms the new one', () => {
+    const { rerender } = render(<CrewView token="abc" crew={{ ...base, confirmedAt: null, startsOn: '2026-12-22', endsOn: '2026-12-22', dateChange: { startsOn: '2026-12-28', endsOn: '2026-12-28' } }} address="" onUpdated={vi.fn()} />)
+    expect(screen.getByText('日期改了：原本 12/28，改成 12/22，請重新確認')).toBeInTheDocument()
+    rerender(<CrewView token="abc" crew={{ ...base, startsOn: '2026-12-22', endsOn: '2026-12-22' }} address="" onUpdated={vi.fn()} />)
+    expect(screen.queryByText(/日期改了/)).toBeNull()
+  })
+
   it('asks to confirm before reporting done ahead of the start date', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-13T02:00:00Z'))

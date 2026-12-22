@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, crewScheduleCalendarUrl, errorMessage } from '../../api/client.ts'
 import type { CrewInsuranceInput, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import { webcalUrl } from '../../lib/calendarFeed.ts'
+import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import DayRangeText from './DayRangeText.tsx'
@@ -101,6 +102,7 @@ function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCa
         <span className={`badge badge--${status.badge}`}>{status.text}</span>
       </p>
       <p className="crew-hero__dates"><DayRangeText startsOn={visit.startsOn} endsOn={visit.endsOn} /></p>
+      {visit.dateChange && <p className="crew-date-change">{crewDateChangeText(visit.dateChange, visit, canConfirm(visit))}</p>}
       <VisitCalendar visit={visit} />
       {visit.address && (
         <p className="crew-schedule__address">

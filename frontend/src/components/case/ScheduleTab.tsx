@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
-import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewLastPay, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, PhotoList, WorkCalendar } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAgreedPaySaved, CrewAssignment, CrewAssignmentInput, CrewContact, CrewContactInput, CrewDates, CrewLastPay, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, PhotoList, WorkCalendar } from '../../api/types.ts'
 import {
   type Booking,
   bookingConflicts,
@@ -18,6 +18,7 @@ import {
   unlistedCrews,
 } from '../../lib/crews.ts'
 import { applyLastPay, designerPayAckLine, designerPayLine, hasAgreedPay, lastPayHint, type PayField, type PayTerms, payTermsChanged, payTermsOf, type SavedAgreedPay } from '../../lib/crewPay.ts'
+import { crewDateChangeMessage, crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
 import { formatShortDateTime, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { maxClaimAmount } from '../../lib/crewClaims.ts'
 import { maxDayRate } from '../../lib/crewLabor.ts'
@@ -582,6 +583,10 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
     return `${assignment.confirmedBy} ${formatShortDateTime(assignment.confirmedAt)} 確認可以進場`
   }
   const open = findOpen('crew', assignment.id)
+  const datesSeen = crewDatesSeenLabel(assignment, Boolean(open))
+  if (datesSeen) {
+    return datesSeen
+  }
   return open ? `${openedLabel(open, '師傅')}，還沒確認進場` : ''
 }
 
@@ -597,6 +602,15 @@ function statusClass(assignment: CrewAssignment, past: boolean): string {
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
+type DateNotice = { assignment: CrewAssignment; before: CrewDates; token: string }
+
+function savedDateNotice(before: CrewAssignment, saved: CrewAgreedPaySaved | undefined): DateNotice | null {
+  if (!saved || saved.doneAt || sameDates(before, saved) || !saved.shareToken || (before.crewName && before.crewName !== saved.crewName)) {
+    return null
+  }
+  return { assignment: saved, before: saved.dateChange ?? before, token: saved.shareToken }
+}
+
 function AssignmentRow({ assignment, crews, contacts, photoLists, listedElsewhere, past, run, findOpen, calendar, caseData, readiness, onReminded }: RowProps) {
   const [editing, setEditing] = useState(false)
   const [linkToken, setLinkToken] = useState('')
@@ -604,15 +618,25 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, listedElsewher
   const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
   const [linkDrawings, setLinkDrawings] = useState<string[]>([])
   const [reply, setReply] = useState<RescheduleReply | null>(null)
+  const [dateNotice, setDateNotice] = useState<DateNotice | null>(null)
   const [paySaved, setPaySaved] = useState<SavedAgreedPay | null>(null)
   const [withPay, setWithPay] = useState(false)
   const status = crewStatus(assignment, findOpen, past)
   const askedInReadiness = Boolean(readiness?.gaps.some((gap) => gap.kind === 'crew'))
-  const canSendToCrew = !past && !linkToken && !reply
+  const canSendToCrew = !past && !linkToken && !reply && !dateNotice
+
+  function showReply(resolved: RescheduleReply) {
+    setDateNotice(null)
+    setReply(resolved)
+  }
 
   function sendToCrew() {
     void run(async () => {
       const link = await api.crewAssignmentLink(assignment.id)
+      if (assignment.dateChange) {
+        setDateNotice({ assignment, before: assignment.dateChange, token: link.token })
+        return
+      }
       setLinkWork(link.work.items)
       setLinkSelections(link.selections)
       setLinkDrawings(link.drawings ?? [])
@@ -638,6 +662,11 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, listedElsewher
             if (result.ok) {
               setEditing(false)
               setPaySaved(savedPay(payTermsOf(assignment), input, result.value))
+              if (result.value && !sameDates(assignment, result.value)) {
+                setLinkToken('')
+                setReply(null)
+                setDateNotice(savedDateNotice(assignment, result.value))
+              }
             }
             return result.ok
           }}
@@ -675,7 +704,7 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, listedElsewher
       {assignment.agreedPay === null && !assignment.dayRate && (
         <CrewPayQuickEdit crew={assignment} who={crewWho(assignment)} onSaved={() => run(() => Promise.resolve())} />
       )}
-      {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={setReply} />}
+      {assignment.reschedule && <RescheduleRequest assignment={assignment} calendar={calendar} run={run} onResolved={showReply} />}
       {status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>}
       <UnfinishedWork
         items={assignment.unfinished}
@@ -724,6 +753,15 @@ function AssignmentRow({ assignment, crews, contacts, photoLists, listedElsewher
           title={reply.accepted ? '已改日期，回覆師傅' : '已維持原日期，回覆師傅'}
           previewLabel="預覽師傅畫面"
           message={rescheduleReply(reply.assignment, reply.accepted, shareUrl(reply.token))}
+        />
+      )}
+      {dateNotice && (
+        <ShareActions
+          reveal
+          token={dateNotice.token}
+          title="日期改了，告訴師傅"
+          previewLabel="預覽師傅畫面"
+          message={crewDateChangeMessage(dateNotice.assignment, dateNotice.before, shareUrl(dateNotice.token))}
         />
       )}
       {linkToken && !reply && (
