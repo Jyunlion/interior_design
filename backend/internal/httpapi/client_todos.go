@@ -176,7 +176,7 @@ func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error)
 	if err != nil {
 		return caseDetail{}, err
 	}
-	stage, err := a.designerCaseStage(ctx, c.Case)
+	stage, err := a.designerCaseStage(ctx, c.Case, c.Summary.ConfirmedQuoteTotal > 0)
 	if err != nil {
 		return caseDetail{}, err
 	}

@@ -1,5 +1,6 @@
 import type { OpenDecision, SelectionDecision } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
+import { monthDay } from '../../lib/moneyLineState.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { selectionTitle } from '../../lib/selections.ts'
 import '../../styles/selection-decisions.css'
@@ -43,13 +44,36 @@ function DecideBy({ item, decision }: { item: string; decision: Decision }) {
   )
 }
 
+function LaterDecision({ decision: { by, changedFrom } }: { decision: Decision }) {
+  if (!by) {
+    return changedFrom ? (
+      <>
+        <Day day={changedFrom} />
+        的期限取消了
+      </>
+    ) : null
+  }
+  return (
+    <>
+      <Day day={by} />前
+      {changedFrom && (
+        <span className="muted decide-by__day">（原本 {monthDay(changedFrom)}）</span>
+      )}
+    </>
+  )
+}
+
 export function OpenDecisions({ decisions }: { decisions: OpenDecision[] }) {
+  const [first, ...later] = decisions
   return (
     <span className="decide-by__list">
-      {decisions.map((decision) => (
+      <span className="decide-by">
+        <strong>{selectionTitle(first)}</strong>
+        <DecideText decision={first} reason="要先訂貨" />
+      </span>
+      {later.map((decision) => (
         <span key={selectionTitle(decision)} className="decide-by">
-          <strong>{selectionTitle(decision)}</strong>
-          <DecideText decision={decision} reason="要先訂貨" />
+          {selectionTitle(decision)}：<LaterDecision decision={decision} />
         </span>
       ))}
     </span>

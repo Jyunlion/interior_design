@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 type Milestone = { id: number; shareToken: string }
 
@@ -50,6 +50,7 @@ test('early request asks first, a changed due date and the other requested payme
     await expect(clientPage.getByText(/^設計師已把付款期限從 .+改成 .+。$/)).toBeVisible()
     const progress = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
     await clientPage.goto(`/s/${progress.token}`)
+    await openFold(clientPage, '款項')
     await expect(clientPage.getByRole('region', { name: '這次要付' })).toContainText('NT$ 985,166')
     await expect(clientPage.getByRole('region', { name: '這次要付' })).toContainText('原訂')
   })

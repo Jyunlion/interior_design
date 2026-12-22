@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { RepairRequest, ShareView } from '../../api/types.ts'
-import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
+import { useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { formatDate } from '../../lib/format.ts'
+import SignerNameField from './SignerNameField.tsx'
 
 type RepairSectionProps = {
   token: string
@@ -20,7 +21,8 @@ type RepairSectionProps = {
 function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: (view: ShareView) => void; onCancel: () => void }) {
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
-  const [name, setName, rememberName] = useSignerName()
+  const signer = useSignerField()
+  const { name } = signer
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -38,7 +40,7 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
     }
     setBusy(true)
     try {
-      rememberName(name)
+      signer.remember(name)
       onUpdated(
         await api.reportRepair(token, {
           location: location.trim(),
@@ -80,10 +82,7 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
         addLabel="拍照或選照片（最多 5 張）"
         alt="報修照片"
       />
-      <label className="field">
-        <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
-      </label>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
       <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>
         送出報修
@@ -95,12 +94,43 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
   )
 }
 
+function RepairList({ token, repairs }: { token: string; repairs: RepairRequest[] }) {
+  return (
+    <ul className="group">
+      {repairs.map((repair) => (
+        <li key={repair.id} className="group__item">
+          <div className="row">
+            <span className="group__title">{repair.location || '報修'}</span>
+            <StatusBadge status={repair.status === 'open' ? 'received' : repair.status} />
+          </div>
+          <p className="pre-wrap">{repair.description}</p>
+          <span className="muted">
+            {repair.reporter} {formatDate(repair.createdAt)} 回報
+            {repair.handledAt && `，${formatDate(repair.handledAt)} 處理完成`}
+          </span>
+          {repair.photoIds.length > 0 && (
+            <div className="photo-grid">
+              {repair.photoIds.map((id) => (
+                <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+                  <img src={thumbUrl(sharePhotoUrl(token, id))} alt="報修照片" loading="lazy" />
+                </a>
+              ))}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function RepairSection({ token, repairs, canRepair, reporting, promptElsewhere = false, onReportingChange: setReporting, onUpdated }: RepairSectionProps) {
   const showForm = canRepair && reporting
   const showPrompt = canRepair && !reporting && !promptElsewhere
   if (!showForm && !showPrompt && repairs.length === 0) {
     return null
   }
+  const open = repairs.filter((repair) => repair.status === 'open')
+  const handled = repairs.filter((repair) => repair.status !== 'open')
   return (
     <>
       <h2 id="repair-section">保固報修</h2>
@@ -122,31 +152,12 @@ function RepairSection({ token, repairs, canRepair, reporting, promptElsewhere =
           </button>
         </div>
       )}
-      {repairs.length > 0 && (
-        <ul className="group">
-          {repairs.map((repair) => (
-            <li key={repair.id} className="group__item">
-              <div className="row">
-                <span className="group__title">{repair.location || '報修'}</span>
-                <StatusBadge status={repair.status === 'open' ? 'received' : repair.status} />
-              </div>
-              <p className="pre-wrap">{repair.description}</p>
-              <span className="muted">
-                {repair.reporter} {formatDate(repair.createdAt)} 回報
-                {repair.handledAt && `，${formatDate(repair.handledAt)} 處理完成`}
-              </span>
-              {repair.photoIds.length > 0 && (
-                <div className="photo-grid">
-                  {repair.photoIds.map((id) => (
-                    <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt="報修照片" loading="lazy" />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+      {open.length > 0 && <RepairList token={token} repairs={open} />}
+      {handled.length > 0 && (
+        <details className="client-fold__list">
+          <summary>已處理 {handled.length} 件</summary>
+          <RepairList token={token} repairs={handled} />
+        </details>
       )}
     </>
   )

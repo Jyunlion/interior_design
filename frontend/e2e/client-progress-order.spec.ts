@@ -1,0 +1,135 @@
+import type { Page } from '@playwright/test'
+import { accessibilityChecker } from './accessibility.ts'
+import { logIn } from './designer.ts'
+import { expect, test } from './fixtures.ts'
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+
+const items = [{ trade: '木作', name: '系統櫃', unit: '式', quantity: 1, unitPrice: 300000 }]
+
+async function addVisit(page: Page, caseId: number, title: string, days: number) {
+  await apiCall(page, 'POST', `/cases/${caseId}/appointments`, { startsOn: taipeiDaysFromToday(days), startsAt: '14:00', title, place: '', note: '', agreed: false })
+}
+
+test('a busy client sees the most urgent things first and everything else folded', async ({ page, browser }) => {
+  const caseName = `E2E 業主頁順序 ${uniqueSuffix()}`
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, caseName, items)
+  const task = (title: string, dueOn: string) => apiCall(page, 'POST', `/cases/${caseId}/todos`, { title, dueOn, forClient: true })
+  await task('找大樓管委會蓋章', '')
+  await task('選門把', taipeiDaysFromToday(20))
+  await task('給鑰匙', taipeiDaysFromToday(5))
+  await task('確認冷氣位置', '')
+  await addVisit(page, caseId, '丈量', 1)
+  await addVisit(page, caseId, '看磁磚', 3)
+  await addVisit(page, caseId, '看木皮', 12)
+  for (const [day, summary] of [[-2, '拆除完成'], [-1, '水電放樣'], [0, '今天配管']] as const) {
+    await apiCall(page, 'POST', `/cases/${caseId}/site-logs`, { logDate: taipeiDaysFromToday(day), summary, concealedWork: false, photoIds: [] })
+  }
+  await apiCall(page, 'POST', `/cases/${caseId}/client-items`, { name: '嵌燈', quantity: 6, specNote: '', neededBy: '', trade: '' })
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
+  const { client, clientPage, clientFailures } = await openClient(browser)
+  await clientPage.setViewportSize({ width: 360, height: 640 })
+  const todos = clientPage.getByRole('region', { name: /待您處理/ })
+  const shown = todos.locator('.client-todos__list > li:visible')
+
+  await test.step('the list is on the first screen, by date, four at a time', async () => {
+    await clientPage.goto(`/s/${token}`)
+    await expect(todos.getByRole('heading', { name: '待您處理 7' })).toBeInViewport()
+    await expect(shown).toHaveCount(4)
+    await expect(shown.nth(0)).toContainText('丈量')
+    await expect(shown.nth(0)).toBeInViewport()
+    await expect(shown.nth(1)).toContainText('看磁磚')
+    await expect(shown.nth(2)).toContainText('給鑰匙')
+    await expect(shown.nth(3)).toContainText('找大樓管委會蓋章')
+    const headings = await clientPage.getByRole('heading', { level: 2 }).allTextContents()
+    expect(headings[0]).toContain('待您處理')
+    await todos.getByRole('button', { name: '還有 3 件' }).click()
+    await expect(shown).toHaveCount(7)
+    await expect(shown.last()).toContainText('選門把')
+  })
+
+  await test.step('the name is asked once and each answer is confirmed', async () => {
+    await expect(clientPage.getByLabel('您的姓名')).toHaveCount(1)
+    await shown.nth(0).getByRole('button', { name: '可以到' }).click()
+    await expect(clientPage.getByLabel('您的姓名')).toBeFocused()
+    await clientPage.getByLabel('您的姓名').fill('林美華')
+    await shown.nth(0).getByRole('button', { name: '可以到' }).click()
+    await expect(todos.getByRole('status')).toContainText('丈量，您可以到')
+    await expect(clientPage.getByLabel('您的姓名')).toHaveCount(0)
+    await shown.nth(0).getByRole('button', { name: '可以到' }).click()
+    await expect(todos.getByRole('status')).toContainText('看磁磚，您可以到')
+    await shown.filter({ hasText: '給鑰匙' }).getByRole('button', { name: '我完成了' }).click()
+    await todos.getByRole('button', { name: '送出，我完成了' }).click()
+    await expect(todos.getByRole('heading', { name: '待您處理 4' })).toBeVisible()
+    await todos.getByText('已完成 1 件').click()
+    await expect(todos.getByText('給鑰匙', { exact: true })).toBeVisible()
+  })
+
+  await test.step('answered visits, older logs and the rest open with one tap', async () => {
+    await openFold(clientPage, '需要您到場')
+    await expect(clientPage.getByRole('region', { name: '需要您到場' }).getByText('已回覆可以到')).toHaveCount(2)
+    await expect(clientPage.getByText('今天配管')).toBeVisible()
+    await expect(clientPage.getByText('拆除完成')).toBeHidden()
+    await clientPage.getByText('更早的日誌 2 篇').click()
+    await expect(clientPage.getByText('拆除完成')).toBeVisible()
+    await accessibilityChecker(clientPage).check('業主進度頁')
+  })
+
+  await test.step('a section address opens its fold, and closing a document returns to the open list', async () => {
+    await expect(clientPage.getByRole('button', { name: '我買好了' })).toBeHidden()
+    await clientPage.goto('about:blank')
+    await clientPage.goto(`/s/${token}#client-items`)
+    await expect(clientPage.getByRole('button', { name: '我買好了' })).toBeInViewport()
+    await clientPage.evaluate(() => { window.location.hash = 'client-documents' })
+    await clientPage.getByRole('button', { name: /報價單（第 1 版）/ }).click()
+    await clientPage.getByRole('button', { name: '‹ 回到施工進度' }).click()
+    await expect(clientPage.getByRole('button', { name: /報價單（第 1 版）/ })).toBeInViewport()
+  })
+
+  await test.step('printing shows what was folded', async () => {
+    await clientPage.goto('about:blank')
+    await clientPage.goto(`/s/${token}`)
+    await expect(clientPage.getByText('拆除完成')).toBeHidden()
+    await clientPage.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
+    await clientPage.emulateMedia({ media: 'print' })
+    await expect(clientPage.getByText('拆除完成')).toBeVisible()
+    await expect(clientPage.getByRole('button', { name: /報價單（第 1 版）/ })).toBeVisible()
+  })
+
+  await client.close()
+  expect(designerFailures).toEqual([])
+  expect(clientFailures).toEqual([])
+})
+
+test('the completion percentage waits for the signature and the designer, on both pages', async ({ page, browser }) => {
+  const caseName = `E2E 完成比例 ${uniqueSuffix()}`
+  await logIn(page)
+  const { caseId, shareToken } = await seedSentQuote(page, caseName, items)
+  const crew = (trade: string, from: number, to: number) =>
+    apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, { trade, crewName: '阿明', crewPhone: '', startsOn: taipeiDaysFromToday(from), endsOn: taipeiDaysFromToday(to), note: '', sundayWork: true })
+  const demolition = await crew('拆除', -3, -1)
+  await crew('水電', 0, 0)
+  const crewLink = await apiCall<{ token: string }>(page, 'POST', `/schedule/${demolition.id}/link`)
+  await apiCall(page, 'POST', `/share/${crewLink.token}/done`, { name: '阿明', note: '' })
+  const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
+  const { client, clientPage } = await openClient(browser)
+  const stage = clientPage.getByRole('region', { name: '工程階段' })
+
+  await clientPage.goto(`/s/${token}`)
+  await expect(clientPage.getByRole('region', { name: /待您處理/ }).getByRole('link', { name: /確認報價/ })).toBeVisible()
+  await expect(stage).toContainText('拆除已回報完工，設計師確認後才算完成')
+  await expect(stage).not.toContainText('%')
+
+  await apiCall(page, 'POST', `/share/${shareToken}/confirm`, { name: '林美華' })
+  await clientPage.reload()
+  await expect(stage).not.toContainText('%')
+
+  await apiCall(page, 'PUT', `/schedule/${demolition.id}/done-confirmed`, { confirmed: true })
+  await clientPage.reload()
+  await expect(stage).toContainText('約完成 75%')
+  await expect(stage).not.toContainText('設計師確認後')
+  await page.goto(`/cases/${caseId}`)
+  await expect(page.locator('.case-head__stage')).toContainText('約 75%')
+  await client.close()
+})

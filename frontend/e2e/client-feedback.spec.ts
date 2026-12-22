@@ -34,6 +34,7 @@ test('client leaves completion feedback after acceptance and the designer sees t
     await clientPage.goto(`/s/${progress.token}`)
     const card = clientPage.getByRole('region', { name: '完工回饋' })
     await expect(card).toBeVisible()
+    await clientPage.getByRole('region', { name: /待您處理/ }).getByRole('link', { name: /留下完工回饋/ }).click()
     const submit = card.getByRole('button', { name: '送出回饋' })
     await expect(submit).toBeDisabled()
     await card.getByRole('button', { name: '4 星' }).click()

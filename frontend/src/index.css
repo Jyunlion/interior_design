@@ -3419,10 +3419,6 @@ html {
   opacity: 0.7;
 }
 
-.onsite__item {
-  border-left: 4px solid var(--tape);
-}
-
 .onsite__when {
   display: flex;
   align-items: center;
@@ -4538,12 +4534,17 @@ button.before-after-pick__slot {
   margin: 0;
 }
 
+.week-ahead__days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .week-ahead__day {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  min-height: 44px;
-  padding: 10px 16px;
+  padding: 8px 0;
 }
 
 .week-ahead__date {

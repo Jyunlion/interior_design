@@ -1,0 +1,176 @@
+import { useState, type FormEvent } from 'react'
+import { api, errorMessage } from '../../api/client.ts'
+import type { AppointmentReplyStatus, ShareAppointment } from '../../api/types.ts'
+import { appointmentWhen, maxReplyMessageLength, replyDateChips, replyStatusText } from '../../lib/appointments.ts'
+import { missingNameError, useSignerField, type SignerField } from '../../lib/signerName.ts'
+import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
+import ErrorText from '../ErrorText.tsx'
+import SignerNameField from './SignerNameField.tsx'
+import type { UpdateProps } from './updateProps.ts'
+
+type ControlProps = UpdateProps & { appointment: ShareAppointment; today: string; onSent?: (text: string) => void }
+
+function sentReplyText(appointment: ShareAppointment, status: AppointmentReplyStatus): string {
+  const visit = `${appointmentWhen(appointment)} ${appointment.title}`
+  return status === 'ok' ? `已告訴設計師：${visit}，您可以到。` : `已告訴設計師您想改時間：${visit}。設計師確認後會跟您說。`
+}
+
+function AppointmentReplyControl({ token, appointment, today, onUpdated, onSent }: ControlProps) {
+  const signer = useSignerField()
+  const { name } = signer
+  const reloadWhenChanged = useReloadWhenChanged()
+  const [changing, setChanging] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const reply = appointment.reply
+  const agreed = appointment.agreed && !reply
+
+  async function send(status: AppointmentReplyStatus, startsOn = '', startsAt = '', message = ''): Promise<boolean> {
+    if (!name.trim()) {
+      setError(missingNameError(signer))
+      return false
+    }
+    setBusy(true)
+    try {
+      signer.remember(name)
+      const view = await api.replyAppointment(token, appointment.id, { name: name.trim(), status, startsOn, startsAt, message, seen: seenContent(appointment.fingerprint) })
+      onSent?.(sentReplyText(appointment, status))
+      onUpdated(view)
+      setError('')
+      return true
+    } catch (failure) {
+      setError((await reloadWhenChanged(failure)) ? '' : errorMessage(failure))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (changing) {
+    return (
+      <RescheduleForm
+        appointment={appointment}
+        today={today}
+        signer={signer}
+        busy={busy}
+        error={error}
+        onCancel={() => {
+          setChanging(false)
+          setError('')
+        }}
+        onSubmit={async (startsOn, startsAt, message) => {
+          if (await send('reschedule', startsOn, startsAt, message)) {
+            setChanging(false)
+          }
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="stack onsite__reply no-print">
+      {reply && (
+        <p className={`onsite__status onsite__status--${reply.status}`} role="status">
+          {replyStatusText(reply)}
+          {reply.message && <span className="muted">「{reply.message}」</span>}
+          {reply.status === 'reschedule' && <span className="muted">設計師確認後會跟您說</span>}
+        </p>
+      )}
+      {agreed && (
+        <p className="onsite__status onsite__status--ok" role="status">
+          已經約好這個時間
+        </p>
+      )}
+      <div className="button-row button-row--split">
+        {reply?.status !== 'ok' && !agreed && (
+          <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => send('ok')}>
+            可以到
+          </button>
+        )}
+        <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => setChanging(true)}>
+          {reply?.status === 'reschedule' ? '改提其他時間' : '想改時間'}
+        </button>
+      </div>
+      <ErrorText message={error} />
+    </div>
+  )
+}
+
+type FormProps = {
+  appointment: ShareAppointment
+  today: string
+  signer: SignerField
+  busy: boolean
+  error: string
+  onCancel: () => void
+  onSubmit: (startsOn: string, startsAt: string, message: string) => Promise<void>
+}
+
+function RescheduleForm({ appointment, today, signer, busy, error, onCancel, onSubmit }: FormProps) {
+  const previous = appointment.reply?.status === 'reschedule' ? appointment.reply : null
+  const [startsOn, setStartsOn] = useState(previous?.startsOn ?? '')
+  const [startsAt, setStartsAt] = useState(previous?.startsAt ?? '')
+  const [message, setMessage] = useState(previous?.message ?? '')
+  const [missing, setMissing] = useState('')
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!startsOn) {
+      setMissing('請選擇想改的日期')
+      return
+    }
+    setMissing('')
+    await onSubmit(startsOn, startsAt, message.trim())
+  }
+
+  return (
+    <form className="stack card no-print" onSubmit={handleSubmit} aria-label={`想改時間：${appointment.title}`}>
+      <p className="hint">設計師確認後會再跟您說。</p>
+      <div className="chip-row" role="group" aria-label="快速選日期">
+        {replyDateChips(appointment, today).map((chip) => (
+          <button
+            key={chip.label}
+            type="button"
+            className={`chip-link${startsOn === chip.value ? ' chip-link--active' : ''}`}
+            aria-pressed={startsOn === chip.value}
+            onClick={() => setStartsOn(chip.value)}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+      <div className="grid-2">
+        <label className="field">
+          <span>想改的日期</span>
+          <input className="input" type="date" min={today} value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>時間（選填）</span>
+          <input className="input" type="time" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+        </label>
+      </div>
+      <label className="field">
+        <span>想說的話（選填）</span>
+        <input
+          className="input"
+          maxLength={maxReplyMessageLength}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder="例：那天要上班，週末比較方便"
+        />
+      </label>
+      <SignerNameField field={signer} />
+      <ErrorText message={missing || error} />
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onCancel}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy}>
+          送出想改的時間
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export default AppointmentReplyControl

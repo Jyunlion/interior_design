@@ -3,10 +3,12 @@ import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ChangeOrder, ClientRequest, ShareView } from '../../api/types.ts'
 import { clientRequestOutcome, clientRequestTitle } from '../../lib/clientRequests.ts'
 import { formatDate } from '../../lib/format.ts'
-import { maxSignerNameLength, useSignerName } from '../../lib/signerName.ts'
+import { useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import ShareFold from './ShareFold.tsx'
+import SignerNameField from './SignerNameField.tsx'
 
 const outcomeText = {
   awaiting: '等您簽認',
@@ -31,7 +33,8 @@ type RequestFormProps = { token: string; beforeSigning: boolean; onUpdated: (vie
 function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormProps) {
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
-  const [name, setName, rememberName] = useSignerName()
+  const signer = useSignerField()
+  const { name } = signer
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -49,7 +52,7 @@ function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormP
     }
     setBusy(true)
     try {
-      rememberName(name)
+      signer.remember(name)
       onUpdated(await api.submitClientRequest(token, { location: location.trim(), description: description.trim(), name: name.trim(), photoIds }))
     } catch (failure) {
       setError(errorMessage(failure))
@@ -92,10 +95,7 @@ function RequestForm({ token, beforeSigning, onUpdated, onCancel }: RequestFormP
           alt="想調整的位置照片"
         />
       )}
-      <label className="field">
-        <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxSignerNameLength} autoComplete="name" />
-      </label>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
       <button type="submit" className="button button--primary" disabled={busy || photosPending > 0}>
         送給設計師
@@ -136,9 +136,8 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, befor
   if (!canRequest && requests.length === 0) {
     return null
   }
-  return (
+  const body = (
     <>
-      <h2>{beforeSigning ? '簽名前想問的' : '有問題或想調整'}</h2>
       {canRequest && writing && (
         <RequestForm
           token={token}
@@ -187,6 +186,19 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, befor
         </ul>
       )}
     </>
+  )
+  if (beforeSigning) {
+    return (
+      <>
+        <h2>簽名前想問的</h2>
+        {body}
+      </>
+    )
+  }
+  return (
+    <ShareFold id="client-requests-title" title="有問題或想調整" meta={requests.length > 0 ? `問過 ${requests.length} 件` : '可以在這裡問'}>
+      {body}
+    </ShareFold>
   )
 }
 

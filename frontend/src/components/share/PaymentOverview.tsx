@@ -1,9 +1,10 @@
 import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
-import { todayInTaipei, wholeAmounts } from '../../lib/format.ts'
+import { formatMoney, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
 import { agreedBreakdowns, agreedLine, deadlineText, fullDate, fullyReported, lineState, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
 import { changeOrderNotes, dismissedReportBrief, installmentLabel, transferPendingText } from '../../lib/payments.ts'
 import { refundedLine } from '../../lib/refundLines.ts'
 import Money from '../Money.tsx'
+import ShareFold from './ShareFold.tsx'
 
 function reportedPending(lines: ShareMoneyLine[]): number {
   return lines.filter(fullyReported).reduce((sum, line) => sum + (line.reportedAmount || outstanding(line)), 0)
@@ -212,6 +213,12 @@ function OtherSection({ id, title, section, note, today }: { id: string; title: 
   )
 }
 
+function moneySummary(money: ShareMoney): string {
+  const others = money.designFees.remaining + money.advances.remaining
+  const remaining = others + (money.contractReady ? money.construction.remaining : 0)
+  return remaining > 0 ? `尚未付 ${formatMoney(remaining)}` : ''
+}
+
 const noTokens: ReadonlySet<string> = new Set()
 
 type PaymentOverviewProps = { money: ShareMoney; today?: string; listedTokens?: ReadonlySet<string> }
@@ -222,14 +229,13 @@ function PaymentOverview({ money, today = todayInTaipei(), listedTokens = noToke
     return null
   }
   return (
-    <section className="card stack money-card" aria-labelledby="money-card-title">
-      <h2 id="money-card-title">款項</h2>
+    <ShareFold id="money-card-title" title="款項" meta={moneySummary(money)} className="money-card">
       <DueNow money={money} listedTokens={listedTokens} />
       <Construction money={money} today={today} />
       <OtherSection id="money-design" title="設計費" section={money.designFees} note="另計，不含在工程款內。" today={today} />
       <OtherSection id="money-advances" title="代墊款" section={money.advances} note="設計師代您先付的費用，明細請看各請款單。" today={today} />
       <p className="hint">金額以設計師開立的請款單與收據為準，有疑問請直接詢問設計師。</p>
-    </section>
+    </ShareFold>
   )
 }
 

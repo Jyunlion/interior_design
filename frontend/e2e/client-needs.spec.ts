@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { createIntakeLink, leadRow, logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, sendToLine, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, sendToLine, uniqueSuffix } from './journey.ts'
 
 type NeedList = { needs: { id: number; text: string }[] }
 
@@ -128,6 +128,7 @@ test('what the client asked for becomes a list they confirm, and unsettled musts
   await test.step('the progress link lists the confirmed version', async () => {
     const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
     await clientPage.goto(`/s/${token}`)
+    await openFold(clientPage, '設計、報價與變更紀錄')
     await clientPage.getByRole('link', { name: /需求清單 第 2 版/ }).click()
     await expect(clientPage.getByText('嵌入式洗碗機')).toBeVisible()
   })

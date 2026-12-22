@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { openFold } from './openFold.ts'
 
 export type OpenedDocument = { kind: 'quote' } | { kind: 'change'; id: number }
 
@@ -41,7 +42,7 @@ export function useOpenedDocument(): [OpenedDocument | null, (document: OpenedDo
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
     }
     setOpened(null)
-    requestAnimationFrame(() => document.getElementById(clientDocumentListId)?.scrollIntoView?.({ block: 'start' }))
+    requestAnimationFrame(() => openFold(clientDocumentListId))
   }, [])
 
   return [opened, open, close]

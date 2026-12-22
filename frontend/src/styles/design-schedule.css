@@ -94,20 +94,7 @@
 }
 
 .design-progress {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   border-left: 4px solid var(--primary);
-}
-
-.design-progress h2 {
-  margin: 0;
-  color: var(--muted);
-}
-
-.design-progress__headline {
-  font-size: 1.125rem;
-  font-weight: 700;
 }
 
 .design-progress__steps {
@@ -177,20 +164,6 @@
   color: var(--ink);
 }
 
-.design-progress__need {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 48px;
-  padding: 8px 12px;
-  border-radius: var(--radius-control);
-  background: var(--tape-soft);
-  color: var(--ink);
-  font-weight: 700;
-  text-decoration: none;
-}
-
 .design-step__seen {
   font-size: 0.875rem;
 }
@@ -219,22 +192,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.design-open h2 {
-  margin: 0;
-}
-
-.design-open > ul {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.design-open > ul > li {
+.design-open > li {
   display: flex;
   flex-direction: column;
 }

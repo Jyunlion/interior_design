@@ -43,7 +43,7 @@ describe('PaymentOverview', () => {
 
     const due = screen.getByRole('region', { name: '這次要付' })
     expect(card.querySelector('.money-due')).toBe(due)
-    expect(card.firstElementChild?.nextElementSibling).toBe(due)
+    expect(card.querySelector('.share-fold__body')?.firstElementChild).toBe(due)
     expect(due.querySelector('.money-due__amount')).toHaveTextContent(formatMoney(340000))
     expect(within(due).getByText('共 3 筆，合計')).toBeInTheDocument()
     expect(within(due).queryByText(/請在 .* 前付款/)).not.toBeInTheDocument()

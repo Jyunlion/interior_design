@@ -122,3 +122,10 @@ export async function answerSelections(page: Page, token: string, name: string, 
   const { selections } = (await response.json()) as { selections: { fingerprint?: string }[] }
   await apiCall(page, 'POST', `/share/${token}/confirm`, { name, choices, seen: selections.flatMap(({ fingerprint }) => fingerprint ?? []) })
 }
+
+export async function openFold(page: Page, title: string | RegExp) {
+  const fold = page.locator('details').filter({ has: page.getByRole('heading', { name: title }) })
+  await expect(fold).not.toHaveAttribute('open')
+  await fold.locator('summary').first().click()
+  await expect(fold).toHaveAttribute('open')
+}

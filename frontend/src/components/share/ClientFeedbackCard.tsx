@@ -13,6 +13,7 @@ import {
   stars,
 } from '../../lib/clientFeedback.ts'
 import ErrorText from '../ErrorText.tsx'
+import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
 type Props = UpdateProps & { feedback: ShareFeedback | null | undefined }
@@ -148,8 +149,7 @@ function ClientFeedbackCard({ token, feedback, onUpdated }: Props) {
     onUpdated(view)
   }
   return (
-    <section id={clientFeedbackAnchor} className="card stack client-feedback" aria-labelledby="client-feedback-title">
-      <h2 id="client-feedback-title">完工回饋</h2>
+    <ShareFold id={clientFeedbackAnchor} title="完工回饋" meta={feedback.submitted ? ratingText(feedback.rating) : '還沒留'} className="client-feedback">
       {!feedback.submitted && (
         <>
           <p className="muted">謝謝您完成驗收！請留下評分和想說的話。</p>
@@ -165,7 +165,7 @@ function ClientFeedbackCard({ token, feedback, onUpdated }: Props) {
           <SubmittedFeedback feedback={feedback} onEdit={() => setEditing(true)} />
         </>
       )}
-    </section>
+    </ShareFold>
   )
 }
 

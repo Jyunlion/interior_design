@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, designAgreementInput, failedApiCalls, openClient, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, failedApiCalls, openClient, openFold, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const installments = [
   { name: '設計簽約', percent: 30 },
@@ -59,6 +59,7 @@ test('client signs the design agreement, installments become design fees once, a
     await expect(clientPage.getByRole('img', { name: '何小姐 的簽名' })).toBeVisible()
     await expect(clientPage.getByRole('button', { name: '我同意並委託設計' })).toHaveCount(0)
     await clientPage.goto(`/s/${progressToken}`)
+    await openFold(clientPage, '設計、報價與變更紀錄')
     await expect(clientPage.getByRole('link', { name: /設計委託單（第 1 版）/ })).toBeVisible()
   })
 

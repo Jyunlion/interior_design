@@ -1,17 +1,12 @@
-import type { DesignDateChange, ShareDesignStep } from '../../api/types.ts'
+import type { ShareDesignStep } from '../../api/types.ts'
 import { clientStepDate } from '../../lib/designSchedule.ts'
-import DesignDateChanges from './DesignDateChanges.tsx'
-import type { UpdateProps } from './updateProps.ts'
+import ShareFold from './ShareFold.tsx'
 import '../../styles/design-schedule.css'
 
-type Props = UpdateProps & { steps: ShareDesignStep[]; changes: DesignDateChange[]; today: string }
-
-function OpenDesignSteps({ token, steps, changes, today, onUpdated }: Props) {
+function OpenDesignSteps({ steps, today }: { steps: ShareDesignStep[]; today: string }) {
   return (
-    <section className="card design-open" aria-labelledby="design-open-title">
-      <h2 id="design-open-title">還在進行的設計</h2>
-      <DesignDateChanges token={token} changes={changes} onUpdated={onUpdated} />
-      <ul>
+    <ShareFold id="design-open-title" title="還在進行的設計" meta={`${steps.length} 項`}>
+      <ul className="design-open">
         {steps.map((step, index) => (
           <li key={`${index}-${step.name}`}>
             <span className="design-open__name">{step.name}</span>
@@ -19,7 +14,7 @@ function OpenDesignSteps({ token, steps, changes, today, onUpdated }: Props) {
           </li>
         ))}
       </ul>
-    </section>
+    </ShareFold>
   )
 }
 
