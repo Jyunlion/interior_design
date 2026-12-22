@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SiteLogFormPage from './SiteLogFormPage.tsx'
 
@@ -14,10 +14,15 @@ function renderEditPage() {
     <MemoryRouter initialEntries={['/cases/7/site-logs/5/edit']}>
       <Routes>
         <Route path="/cases/:caseId/site-logs/:logId/edit" element={<SiteLogFormPage />} />
-        <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        <Route path="/cases/:caseId" element={<CasePage />} />
       </Routes>
     </MemoryRouter>,
   )
+}
+
+function CasePage() {
+  const { search, hash } = useLocation()
+  return <p>{`案件頁 ${search}${hash}`}</p>
 }
 
 describe('SiteLogFormPage editing', () => {
@@ -39,7 +44,7 @@ describe('SiteLogFormPage editing', () => {
     expect(screen.getByRole('heading', { name: '編輯施工日誌' })).toBeTruthy()
     fireEvent.change(summary, { target: { value: '浴室防水' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
-    await screen.findByText('案件頁')
+    await screen.findByText('案件頁 ?tab=logs#site-log-5')
   })
 
   it('deletes only after a second confirmation', async () => {
@@ -54,7 +59,7 @@ describe('SiteLogFormPage editing', () => {
     fireEvent.click(await screen.findByRole('button', { name: '刪除這篇日誌' }))
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
-    await screen.findByText('案件頁')
+    await screen.findByText(/^案件頁/)
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(true))
   })
 })
@@ -70,7 +75,7 @@ describe('SiteLogFormPage new log draft', () => {
       <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
         <Routes>
           <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
-          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+          <Route path="/cases/:caseId" element={<CasePage />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -92,7 +97,7 @@ describe('SiteLogFormPage new log draft', () => {
     expect(screen.getByDisplayValue('木工封板')).toBeTruthy()
     expect(screen.getByText(/還沒儲存的內容/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
-    await screen.findByText('案件頁')
+    await screen.findByText('案件頁 ?tab=logs#site-log-6')
     expect(localStorage.getItem('siteLogDraft:7')).toBeNull()
   })
 
@@ -129,7 +134,7 @@ describe('SiteLogFormPage new log draft', () => {
       <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
         <Routes>
           <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
-          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+          <Route path="/cases/:caseId" element={<CasePage />} />
         </Routes>
       </MemoryRouter>,
     )
@@ -137,7 +142,7 @@ describe('SiteLogFormPage new log draft', () => {
     fireEvent.click(await screen.findByRole('button', { name: '＋ 水電（阿明）完工・2 張照片' }))
     expect(screen.getByLabelText('今日施工內容')).toHaveValue('水電：管線已試壓')
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
-    await screen.findByText('案件頁')
+    await screen.findByText(/^案件頁/)
     expect(bodies[0]).toMatchObject({ logDate: '2026-12-08', summary: '水電：管線已試壓', photoIds: [41, 42] })
     localStorage.clear()
   })
@@ -272,7 +277,7 @@ describe('SiteLogFormPage phrases', () => {
     fireEvent.click(screen.getByRole('button', { name: '天候（下雨／颱風）' }))
     expect(screen.getByRole('button', { name: '天候（下雨／颱風）' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
-    await screen.findByText('案件頁')
+    await screen.findByText(/^案件頁/)
     expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather' }])
   })
 
@@ -304,7 +309,7 @@ describe('SiteLogFormPage phrases', () => {
     fireEvent.change(date, { target: { value: '2026-12-08' } })
     fireEvent.click(screen.getByRole('button', { name: '天候（下雨／颱風）' }))
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
-    await screen.findByText('案件頁')
+    await screen.findByText(/^案件頁/)
     expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather' }])
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { api, casePhotosUrl, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ClientTodo, CrewAssignment, SiteLog } from '../../api/types.ts'
 import { progressMessage } from '../../lib/clientMessages.ts'
@@ -7,6 +7,8 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { lineShareUrl, shareUrl } from '../../lib/share.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
+import { revealWhenSettled } from '../../lib/reveal.ts'
+import { isSiteLogHash, siteLogAnchor } from '../../lib/siteLogs.ts'
 import { weeklyReport } from '../../lib/weeklyReport.ts'
 import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -39,6 +41,13 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
       .then(setClientTodos)
       .catch(() => undefined)
   }, [caseData.id])
+
+  const { hash } = useLocation()
+  const loaded = logs.length > 0
+  useEffect(() => {
+    const written = loaded && isSiteLogHash(hash) ? document.getElementById(hash.slice(1)) : null
+    return written ? revealWhenSettled(written) : undefined
+  }, [loaded, hash])
 
   async function handleProgressLink() {
     try {
@@ -113,7 +122,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
       {logs.length > 0 && (
         <ul className="group">
           {logs.map((log) => (
-            <li key={log.id} className="group__item">
+            <li key={log.id} id={siteLogAnchor(log.id)} className="group__item">
               <div className="row">
                 <span>
                   <strong>{formatPlanDay(log.logDate)}</strong>{' '}

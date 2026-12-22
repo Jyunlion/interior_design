@@ -9,8 +9,8 @@ import (
 
 type CrewReminder struct {
 	CrewAssignment
-	ShareToken string         `json:"shareToken"`
-	Work       []CrewWorkItem `json:"work"`
+	ShareToken string            `json:"shareToken"`
+	Work       []CrewMessageItem `json:"work"`
 }
 
 type AppointmentReminder struct {
@@ -92,10 +92,7 @@ func (s *Store) DayReminders(ctx context.Context, day string) (DayReminders, err
 	}
 	reminders := DayReminders{Crews: make([]CrewReminder, 0, len(assignments)), Appointments: make([]AppointmentReminder, 0, len(appointments)), CrewRequests: crewRequests}
 	for _, a := range assignments {
-		work := crewWork[workKeyFor(a.CaseID, a.Trade)]
-		if work == nil {
-			work = []CrewWorkItem{}
-		}
+		work := CrewMessageItems(crewWork[workKeyFor(a.CaseID, a.Trade)])
 		reminders.Crews = append(reminders.Crews, CrewReminder{CrewAssignment: a, ShareToken: crewTokens[a.ID], Work: work})
 	}
 	for _, appointment := range appointments {

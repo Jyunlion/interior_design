@@ -169,12 +169,17 @@ func (a *api) crewAssignmentLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	work, err := a.store.CrewWorkForTrade(r.Context(), assignment.CaseID, assignment.Trade)
-	respond(w, http.StatusOK, crewLinkResponse{Token: token, Work: work}, err)
+	respond(w, http.StatusOK, crewLinkResponse{Token: token, Work: crewMessageWork{HasConfirmedQuote: work.HasConfirmedQuote, Items: store.CrewMessageItems(work.Items)}}, err)
 }
 
 type crewLinkResponse struct {
-	Token string         `json:"token"`
-	Work  store.CrewWork `json:"work"`
+	Token string          `json:"token"`
+	Work  crewMessageWork `json:"work"`
+}
+
+type crewMessageWork struct {
+	HasConfirmedQuote bool                    `json:"hasConfirmedQuote"`
+	Items             []store.CrewMessageItem `json:"items"`
 }
 
 func (a *api) resolveCrewReschedule(accept bool) http.HandlerFunc {
