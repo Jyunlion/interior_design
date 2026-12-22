@@ -3,11 +3,12 @@ import { normalizedName } from './catalogSuggestions.ts'
 import { formatQuantity } from './format.ts'
 import { appendReplacingBlanks, blankItem, fromCatalog, type DraftItem } from './items.ts'
 import { sumMeasurements, unitKind, type MeasuredSum, type MeasurementKind } from './measurements.ts'
+import { roomsNamedIn } from './roomNames.ts'
 import { sameTrade } from './tradeKey.ts'
 
-export type MeasureBasis = 'floor' | 'ceiling' | 'wall' | 'perimeter'
+export type MeasureBasis = 'floor' | 'ceiling' | 'wall' | 'floorWall' | 'perimeter'
 
-export const basisLabels: Record<MeasureBasis, string> = { floor: '地坪', ceiling: '天花', wall: '牆面', perimeter: '周長' }
+export const basisLabels: Record<MeasureBasis, string> = { floor: '地坪', ceiling: '天花', wall: '牆面', floorWall: '地坪＋牆面', perimeter: '周長' }
 
 export type MeasuredWork = {
   key: string
@@ -20,7 +21,7 @@ export type MeasuredWork = {
 
 export type ConflictChoice = 'update' | 'add' | 'skip'
 
-export type WorkSetting = { basis: MeasureBasis | null; choice?: ConflictChoice }
+export type WorkSetting = { basis: MeasureBasis | null; rooms?: number[]; choice?: ConflictChoice }
 
 type MeasuredLine = { room: string; quantity: string }
 
@@ -54,6 +55,8 @@ const commonWorks: Omit<MeasuredWork, 'key' | 'catalogItem'>[] = [
 
 const roomEdgePattern = /踢腳|線板|收邊/
 const partitionPattern = /隔間|砌/
+const floorWallPattern = /地(坪|面|板|磚)?[、及和與跟／/＋+\s]*(壁|牆)|(壁|牆)(面|磚)?[、及和與跟／/＋+\s]*地/
+const ceilingPattern = /天|平頂/
 const areaPatterns: [MeasureBasis, RegExp][] = [
   ['ceiling', /天花|平頂/],
   ['wall', /牆|壁/],
@@ -66,6 +69,9 @@ function guessBasis(name: string, kind: MeasurementKind): MeasureBasis | null {
   }
   if (partitionPattern.test(name)) {
     return null
+  }
+  if (floorWallPattern.test(name)) {
+    return ceilingPattern.test(name) ? null : 'floorWall'
   }
   const matched = areaPatterns.filter(([, pattern]) => pattern.test(name))
   return matched.length === 1 ? matched[0][0] : null
@@ -89,7 +95,7 @@ export function measuredWorks(catalog: CatalogItem[]): MeasuredWork[] {
 export type WorkGroup = { label: string; works: MeasuredWork[] }
 
 export function groupWorks(works: MeasuredWork[]): WorkGroup[] {
-  const order: (MeasureBasis | null)[] = ['floor', 'ceiling', 'wall', 'perimeter', null]
+  const order: (MeasureBasis | null)[] = ['floor', 'ceiling', 'wall', 'floorWall', 'perimeter', null]
   return order
     .map((basis) => ({ label: basis ? basisLabels[basis] : '其他', works: works.filter((work) => work.basis === basis) }))
     .filter((group) => group.works.length > 0)
@@ -101,7 +107,12 @@ export function matchesWork(work: MeasuredWork, query: string): boolean {
 }
 
 export function basisChoices(work: MeasuredWork): MeasureBasis[] {
-  return unitKind(work.unit) === 'perimeter' ? ['perimeter'] : ['floor', 'ceiling', 'wall']
+  return unitKind(work.unit) === 'perimeter' ? ['perimeter'] : ['floor', 'ceiling', 'wall', 'floorWall']
+}
+
+export function defaultSetting(work: MeasuredWork, spaces: Measurement[]): WorkSetting {
+  const rooms = roomsNamedIn(work.name, spaces)
+  return rooms ? { basis: work.basis, rooms } : { basis: work.basis }
 }
 
 function kindFor(basis: MeasureBasis, unit: string): MeasurementKind {
@@ -111,6 +122,9 @@ function kindFor(basis: MeasureBasis, unit: string): MeasurementKind {
   const squareMeters = unitKind(unit) === 'area'
   if (basis === 'wall') {
     return squareMeters ? 'wall' : 'wallPing'
+  }
+  if (basis === 'floorWall') {
+    return squareMeters ? 'floorWall' : 'floorWallPing'
   }
   return squareMeters ? 'area' : 'ping'
 }
@@ -151,15 +165,19 @@ function measuredLines(sum: MeasuredSum, mode: LineMode): MeasuredLine[] {
   return lines.filter((line) => line.tenths > 0).map((line) => ({ room: line.name, quantity: formatQuantity(line.tenths * 100) }))
 }
 
-function planProblem(work: MeasuredWork, basis: MeasureBasis | null, lines: MeasuredLine[]): string {
+function planProblem(work: MeasuredWork, basis: MeasureBasis | null, spaces: Measurement[], lines: MeasuredLine[]): string {
+  if (spaces.length === 0) {
+    return `「${work.name}」還沒選空間`
+  }
   if (!basis) {
-    return `「${work.name}」還沒選用地坪、天花還是牆面算`
+    return `「${work.name}」還沒選用哪種面積算`
   }
   return lines.length === 0 ? `「${work.name}」算出來是 0，請檢查丈量或取消勾選` : ''
 }
 
 export function planWork(work: MeasuredWork, setting: WorkSetting, spaces: Measurement[], allSpaces: Measurement[], mode: LineMode, drafts: DraftItem[]): WorkPlan {
-  const sum = setting.basis ? sumMeasurements(spaces, kindFor(setting.basis, work.unit)) : null
+  const measured = setting.rooms ? setting.rooms.map((index) => allSpaces[index]) : spaces
+  const sum = setting.basis ? sumMeasurements(measured, kindFor(setting.basis, work.unit)) : null
   const lines = sum ? measuredLines(sum, mode) : []
   const existing = drafts.filter((item) => isSameWork(work, item))
   const roomNames = new Set(allSpaces.map((space) => space.name))
@@ -168,7 +186,7 @@ export function planWork(work: MeasuredWork, setting: WorkSetting, spaces: Measu
   const choices: ConflictChoice[] = existing.length === 0 ? ['add'] : replacement ? ['update', 'add', 'skip'] : ['add', 'skip']
   const fallback = existing.length === 0 ? 'add' : replacement ? 'update' : 'skip'
   const choice = setting.choice && choices.includes(setting.choice) ? setting.choice : fallback
-  const problem = setting.choice === 'skip' ? '' : planProblem(work, setting.basis, lines)
+  const problem = setting.choice === 'skip' ? '' : planProblem(work, setting.basis, measured, lines)
   return { work, sum, lines, existing, existingText, replacement: replacement ?? { updates: new Map(), additions: [] }, choices, choice, problem }
 }
 

@@ -1,8 +1,11 @@
-import { basisChoices, basisLabels, type ConflictChoice, type LineMode, type MeasuredWork, type WorkPlan, type WorkSetting } from '../lib/measuredLines.ts'
+import type { Measurement } from '../api/types.ts'
+import { basisChoices, basisLabels, defaultSetting, type ConflictChoice, type LineMode, type MeasuredWork, type WorkPlan, type WorkSetting } from '../lib/measuredLines.ts'
 import { formatTenths, sumFormula, withoutHeightText, type MeasuredSum } from '../lib/measurements.ts'
+import SpaceChips from './SpaceChips.tsx'
 
 type Props = {
   work: MeasuredWork
+  spaces: Measurement[]
   price: string
   mode: LineMode
   setting: WorkSetting | null
@@ -24,14 +27,14 @@ function choiceLabel(choice: ConflictChoice, plan: WorkPlan, mode: LineMode): st
   return choice === 'add' ? '另外加' : '不加'
 }
 
-function MeasuredWorkRow({ work, price, mode, setting, plan, onChange }: Props) {
+function MeasuredWorkRow({ work, spaces, price, mode, setting, plan, onChange }: Props) {
   const bases = basisChoices(work)
   const formula = plan?.sum ? formulaFor(plan.sum, work.unit, mode) : ''
   const missing = plan?.sum ? withoutHeightText(plan.sum) : ''
   return (
     <li className="measured-work">
       <label className="checkbox measured-work__pick">
-        <input type="checkbox" checked={setting !== null} onChange={(event) => onChange(event.target.checked ? { basis: work.basis } : null)} />
+        <input type="checkbox" checked={setting !== null} onChange={(event) => onChange(event.target.checked ? defaultSetting(work, spaces) : null)} />
         <span className="group__main">
           <span className="group__title">{work.name}</span>
           <span className="muted">{[work.trade, work.catalogItem?.brandModel, price || '未定價'].filter(Boolean).join('・')}</span>
@@ -39,6 +42,12 @@ function MeasuredWorkRow({ work, price, mode, setting, plan, onChange }: Props) 
       </label>
       {setting && plan && (
         <div className="measured-work__detail">
+          {setting.rooms && (
+            <>
+              <p className="hint">{setting.rooms.length > 0 ? '這一項只算選起來的空間' : '丈量沒有和名稱對得上的空間，請選要算哪幾間'}</p>
+              <SpaceChips spaces={spaces} picked={setting.rooms} label={`${work.name}算哪些空間`} onChange={(rooms) => onChange({ ...setting, rooms })} />
+            </>
+          )}
           {bases.length > 1 && (
             <div className="unit-picks" role="group" aria-label={`${work.name}用哪個面積算`}>
               {bases.map((basis) => (

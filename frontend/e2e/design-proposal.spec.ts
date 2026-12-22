@@ -94,6 +94,9 @@ test('designer sends a design proposal, the client picks an option, and that ver
   await test.step('a new draft leaves the old link alone until it is sent', async () => {
     await page.getByRole('button', { name: '改成第 2 版' }).click()
     await expect(page.getByRole('heading', { name: '設計提案（第 2 版）' })).toBeVisible()
+    await expect(page.getByText('留言：窗簾想要亞麻')).toBeVisible()
+    await expect(page.getByRole('list', { name: '不要' }).getByRole('img')).toHaveCount(1)
+    await expect(page.getByRole('list', { name: '喜歡' }).getByRole('img', { name: '布沙發' })).toBeVisible()
     await clientPage.goto(oldPath)
     await expect(clientPage.getByText(/選了「方案 B 深色」/)).toBeVisible()
     await expect(clientPage.getByText(/這是舊版/)).toHaveCount(0)

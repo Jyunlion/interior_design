@@ -1,0 +1,64 @@
+import { useEffect, useState } from 'react'
+import { api, photoUrl, thumbUrl } from '../api/client.ts'
+import type { Proposal } from '../api/types.ts'
+import { formatShortDateTime } from '../lib/format.ts'
+import { chosenOptionName, previousReply, repliedPhotos, type RepliedPhoto } from '../lib/proposals.ts'
+import '../styles/proposal-previous-reply.css'
+import ErrorText from './ErrorText.tsx'
+
+function ReplyPhotos({ label, photos }: { label: string; photos: RepliedPhoto[] }) {
+  if (photos.length === 0) {
+    return null
+  }
+  return (
+    <div className="previous-reply__group">
+      <strong>
+        {label} {photos.length} 張
+      </strong>
+      <ul className="previous-reply__photos" aria-label={label}>
+        {photos.map((photo, index) => (
+          <li key={index}>
+            <a href={photoUrl(photo.photoId)} target="_blank" rel="noreferrer">
+              <img src={thumbUrl(photoUrl(photo.photoId))} alt={photo.title || `${photo.place}照片`} loading="lazy" />
+            </a>
+            {photo.title && <span>{photo.title}</span>}
+            <span className="muted">{photo.place}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ProposalPreviousReply({ proposal }: { proposal: Proposal }) {
+  const [reply, setReply] = useState<Proposal | null>(null)
+  const [failed, setFailed] = useState(false)
+  const { caseId, groupId, version } = proposal
+
+  useEffect(() => {
+    api
+      .listProposals(caseId)
+      .then((proposals) => setReply(previousReply(proposals, { groupId, version })))
+      .catch(() => setFailed(true))
+  }, [caseId, groupId, version])
+
+  if (failed) {
+    return <ErrorText message="業主對舊版的回覆載入失敗，重新整理再試一次" />
+  }
+  if (!reply) {
+    return null
+  }
+  return (
+    <details className="card previous-reply" open>
+      <summary>業主對第 {reply.version} 版的回覆</summary>
+      <p>
+        選了「<strong>{chosenOptionName(reply)}</strong>」 <span className="muted">{formatShortDateTime(reply.confirmedAt)}</span>
+      </p>
+      {reply.comment && <p className="pre-wrap">留言：{reply.comment}</p>}
+      <ReplyPhotos label="不要" photos={repliedPhotos(reply.options, 'dislike')} />
+      <ReplyPhotos label="喜歡" photos={repliedPhotos(reply.options, 'like')} />
+    </details>
+  )
+}
+
+export default ProposalPreviousReply

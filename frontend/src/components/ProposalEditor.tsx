@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { api, errorMessage, photoUrl } from '../api/client.ts'
 import type { Proposal } from '../api/types.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
@@ -29,11 +29,12 @@ type Props = {
   proposal: Proposal
   onSent: (proposal: Proposal) => void
   onDeleted: () => void
+  children?: ReactNode
 }
 
 type Removed = { label: string; options: DraftOption[] }
 
-function ProposalEditor({ proposal, onSent, onDeleted }: Props) {
+function ProposalEditor({ proposal, onSent, onDeleted, children }: Props) {
   const [draft, setDraft] = useState(() => toProposalDraft(proposal))
   const [edits, setEdits] = useState(0)
   const [activeKey, setActiveKey] = useState(draft.options[0]?.key ?? 0)
@@ -129,6 +130,7 @@ function ProposalEditor({ proposal, onSent, onDeleted }: Props) {
         </>
       )}
       <div className="stack" hidden={preview}>
+        {children}
         <label className="field">
           <span>提案名稱</span>
           <input className="input" maxLength={60} value={draft.title} onChange={(e) => change((current) => ({ ...current, title: e.target.value }))} />

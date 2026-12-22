@@ -41,7 +41,7 @@ export type MeasurementMetrics = {
   openingsExceedWall: boolean
 }
 
-export type MeasurementKind = 'ping' | 'perimeter' | 'area' | 'wall' | 'wallPing'
+export type MeasurementKind = 'ping' | 'perimeter' | 'area' | 'wall' | 'wallPing' | 'floorWall' | 'floorWallPing'
 
 export type QuantityOption = {
   kind: MeasurementKind
@@ -83,6 +83,11 @@ function wallCm2(m: SpaceSizes): number | null {
   return m.heightCm > 0 ? Math.max(0, perimeterCm(m) * m.heightCm - openingsCm2(m)) : null
 }
 
+function floorWallCm2(m: SpaceSizes): number | null {
+  const wall = wallCm2(m)
+  return wall === null ? null : floorCm2(m) + wall
+}
+
 type Conversion = { raw: (m: SpaceSizes) => number | null; divisor: number }
 
 const conversions: Record<MeasurementKind, Conversion> = {
@@ -91,6 +96,8 @@ const conversions: Record<MeasurementKind, Conversion> = {
   perimeter: { raw: perimeterCm, divisor: cmPerChi },
   wall: { raw: wallCm2, divisor: 10000 },
   wallPing: { raw: wallCm2, divisor: cm2PerPing },
+  floorWall: { raw: floorWallCm2, divisor: 10000 },
+  floorWallPing: { raw: floorWallCm2, divisor: cm2PerPing },
 }
 
 export type MeasuredSum = {
@@ -290,6 +297,25 @@ export function parseMeasurements(drafts: MeasurementDraft[]): ParsedMeasurement
     }
   }
   return { items }
+}
+
+export function measurementsBasis(items: Measurement[]): string {
+  return JSON.stringify(
+    items.map((m) => [m.name, m.lengthCm, m.widthCm, m.heightCm, m.note, (m.openings ?? []).map((opening) => [opening.kind, opening.widthCm, opening.heightCm, opening.count])]),
+  )
+}
+
+export function matchesSaved(drafts: MeasurementDraft[], saved: Measurement[]): boolean {
+  const parsed = parseMeasurements(drafts)
+  return 'items' in parsed && measurementsBasis(parsed.items) === measurementsBasis(saved)
+}
+
+export function draftSpacesText(drafts: MeasurementDraft[]): string {
+  const spaces = drafts.map((draft) => {
+    const measured = draftMeasurement(draft)
+    return `${draft.name.trim() || '未命名空間'}${measured ? ` ${formatTenths(measurementMetrics(measured).pingTenths)} 坪` : '（還沒填完）'}`
+  })
+  return spaces.join('、') || '沒有空間'
 }
 
 const unitKinds: Record<string, MeasurementKind> = { 坪: 'ping', 尺: 'perimeter', 'm²': 'area', m2: 'area', 平方公尺: 'area' }

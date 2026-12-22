@@ -79,6 +79,23 @@ describe('MaterialPage', () => {
     expect((screen.getByLabelText('廠商（選填）') as HTMLInputElement).value).toBe('小林磁磚')
   })
 
+  it('keeps the unit and trade when the already picked chip is tapped again', async () => {
+    const sent = stubApi([])
+    open('/catalog/materials/new')
+    fireEvent.click(screen.getByRole('button', { name: '坪' }))
+    fireEvent.click(screen.getByRole('button', { name: '泥作' }))
+    fireEvent.change(screen.getByLabelText(/^名稱/), { target: { value: '壁磚' } })
+    fireEvent.click(screen.getByRole('button', { name: '存好再加一個' }))
+    await screen.findByText('已存「壁磚」')
+    fireEvent.click(screen.getByRole('button', { name: '坪' }))
+    fireEvent.click(screen.getByRole('button', { name: '泥作' }))
+    expect(screen.getByRole('button', { name: '坪' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText(/^名稱/), { target: { value: '地磚' } })
+    fireEvent.click(screen.getByRole('button', { name: '存好再加一個' }))
+    await screen.findByText('已存「地磚」')
+    expect(sent[1]).toMatchObject({ body: { name: '地磚', unit: '坪', trade: '泥作' } })
+  })
+
   it('restores an unsaved material after the page reloads', async () => {
     stubApi([])
     localStorage.setItem('materialDraft', JSON.stringify({ trade: '', name: '壁磚', spec: '', vendor: '', vendorContact: '', price: '', unit: '', note: '', photoIds: [3], savedAt: '2026-12-22T02:00:00Z' }))
