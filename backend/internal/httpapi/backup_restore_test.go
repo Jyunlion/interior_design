@@ -386,6 +386,10 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowContains(t, tables["material_orders"], "vendor", "大同建材") || !anyRowMatches(t, tables["material_orders"], "arrived_on", func(v any) bool { return v != "" }) {
 		t.Fatal("seed data must include an arrived material order")
 	}
+	if !anyRowHas(t, tables["material_orders"], "selection_id") || !anyRowHas(t, tables["material_selections"], "crew_supplied_at") ||
+		!anyRowMatches(t, tables["materials"], "lead_days", func(v any) bool { return fmt.Sprint(v) == "14" }) {
+		t.Fatal("seed data must include an order made from a selection, a selection the crew supplies and a material with lead days")
+	}
 	if !anyRowHas(t, tables["material_orders"], "expense_id") {
 		t.Fatal("seed data must include a material order recorded as an expense")
 	}
@@ -555,13 +559,17 @@ func (tc *testClient) seedAnsweredSelections(caseID int64) {
 	tc.t.Helper()
 	upgrade := tc.addSelection(caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "海島型", Trade: "木作", PriceDelta: delta(12000)})
 	curtain := tc.addSelection(caseID, store.SelectionInput{Location: "主臥", Item: "窗簾", Spec: "米色"})
+	paint := tc.addSelection(caseID, store.SelectionInput{Location: "主臥", Item: "乳膠漆", Spec: "百合白", Trade: "油漆"})
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
 	tc.markShareSent(link.Token)
-	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "王太太", Choices: []int64{upgrade.ID}, PriceTotal: delta(12000), Replies: []store.SelectionReply{{SelectionID: curtain.ID, None: true, Comment: "想要遮光"}}}, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "王太太", Choices: []int64{upgrade.ID, paint.ID}, PriceTotal: delta(12000), Replies: []store.SelectionReply{{SelectionID: curtain.ID, None: true, Comment: "想要遮光"}}}, http.StatusOK, nil)
 	var order store.ChangeOrder
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{upgrade.ID}}, http.StatusOK, &order)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/park", order.ID), nil, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d/lead-days", upgrade.ID), store.SelectionLeadDaysInput{LeadDays: 14, Vendor: "大同建材"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-orders", caseID), store.SelectionOrdersInput{
+		Orders: []store.SelectionOrderInput{{SelectionID: upgrade.ID, Vendor: "大同建材", Note: "客廳"}}, CrewSupplied: []int64{paint.ID}}, http.StatusCreated, nil)
 }
 
 func (tc *testClient) seedChangedDesignStep(caseID int64, progressToken string) {

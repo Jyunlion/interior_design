@@ -33,6 +33,7 @@ type MaterialInput struct {
 	Unit          string  `json:"unit"`
 	Note          string  `json:"note"`
 	PhotoIDs      []int64 `json:"photoIds"`
+	LeadDays      int     `json:"leadDays"`
 }
 
 type Material struct {
@@ -71,19 +72,21 @@ func (input MaterialInput) normalized() (MaterialInput, error) {
 		return input, fmt.Errorf("%w: material name is required", ErrInvalid)
 	case input.Price < 0:
 		return input, fmt.Errorf("%w: material price must not be negative", ErrInvalid)
+	case input.LeadDays < 0 || input.LeadDays > maxMaterialLeadDays:
+		return input, fmt.Errorf("%w: material lead days are out of range", ErrInvalid)
 	case len(input.PhotoIDs) > MaxMaterialPhotos:
 		return input, fmt.Errorf("%w: too many material photos", ErrInvalid)
 	}
 	return input, nil
 }
 
-const materialColumns = `id, trade, name, spec, vendor, vendor_contact, price, unit, note, created_at, updated_at`
+const materialColumns = `id, trade, name, spec, vendor, vendor_contact, price, unit, note, created_at, updated_at, lead_days`
 
 func scanMaterial(row rowScanner) (Material, error) {
 	var material Material
 	var createdAt, updatedAt string
 	err := row.Scan(&material.ID, &material.Trade, &material.Name, &material.Spec, &material.Vendor, &material.VendorContact,
-		&material.Price, &material.Unit, &material.Note, &createdAt, &updatedAt)
+		&material.Price, &material.Unit, &material.Note, &createdAt, &updatedAt, &material.LeadDays)
 	if err != nil {
 		return Material{}, err
 	}
@@ -199,9 +202,9 @@ func (s *Store) CreateMaterial(ctx context.Context, input MaterialInput) (Materi
 func insertMaterial(ctx context.Context, tx *Tx, input MaterialInput, now string) (int64, error) {
 	var id int64
 	err := tx.QueryRowContext(ctx,
-		`INSERT INTO materials (trade, name, spec, vendor, vendor_contact, price, unit, note, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		input.Trade, input.Name, input.Spec, input.Vendor, input.VendorContact, input.Price, input.Unit, input.Note, now, now).Scan(&id)
+		`INSERT INTO materials (trade, name, spec, vendor, vendor_contact, price, unit, note, lead_days, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		input.Trade, input.Name, input.Spec, input.Vendor, input.VendorContact, input.Price, input.Unit, input.Note, input.LeadDays, now, now).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert material: %w", err)
 	}
@@ -251,8 +254,8 @@ func (s *Store) UpdateMaterial(ctx context.Context, id int64, input MaterialInpu
 			return err
 		}
 		result, err := tx.ExecContext(ctx,
-			`UPDATE materials SET trade = ?, name = ?, spec = ?, vendor = ?, vendor_contact = ?, price = ?, unit = ?, note = ?, updated_at = ? WHERE id = ?`,
-			input.Trade, input.Name, input.Spec, input.Vendor, input.VendorContact, input.Price, input.Unit, input.Note, s.timestamp(), id)
+			`UPDATE materials SET trade = ?, name = ?, spec = ?, vendor = ?, vendor_contact = ?, price = ?, unit = ?, note = ?, lead_days = ?, updated_at = ? WHERE id = ?`,
+			input.Trade, input.Name, input.Spec, input.Vendor, input.VendorContact, input.Price, input.Unit, input.Note, input.LeadDays, s.timestamp(), id)
 		if err != nil {
 			return fmt.Errorf("update material: %w", err)
 		}

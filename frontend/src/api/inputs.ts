@@ -145,7 +145,7 @@ export const crewDoneConfirmInput = only<CrewDoneConfirmInput>({ confirmed: true
 export const crewReworkInput = only<CrewReworkInput>({ note: true, photoIds: true })
 export const crewReworkDoneInput = only<CrewReworkDoneInput>({ name: true, note: true, photoIds: true })
 import type { MaterialOrderInput } from './types.ts'
-export const materialOrderInput = only<MaterialOrderInput>({ item: true, vendor: true, note: true, trade: true, orderedOn: true, expectedOn: true })
+export const materialOrderInput = only<MaterialOrderInput>({ item: true, vendor: true, note: true, trade: true, orderedOn: true, expectedOn: true, selectionId: true })
 import type { TodoTemplateItemInput } from './types.ts'
 export const todoTemplateItemInput = only<TodoTemplateItemInput>({ title: true, anchor: true, daysBefore: true })
 import type { ClientRefundInvoiceInput } from './types.ts'
@@ -176,7 +176,7 @@ const designAgreementFields = only<DesignAgreementInput>({ feeMode: true, areaMi
 export const designAgreementInput = (input: DesignAgreementInput) =>
   designAgreementFields({ ...input, deliverables: input.deliverables.map(designDeliverable), installments: input.installments.map(designInstallmentInput) })
 import type { MaterialInput } from './types.ts'
-export const materialInput = only<MaterialInput>({ trade: true, name: true, spec: true, vendor: true, vendorContact: true, price: true, unit: true, note: true, photoIds: true })
+export const materialInput = only<MaterialInput>({ trade: true, name: true, spec: true, vendor: true, vendorContact: true, price: true, unit: true, note: true, photoIds: true, leadDays: true })
 import type { CrewIssueInput, CrewIssueReplyInput } from './types.ts'
 export const crewIssueInput = only<CrewIssueInput>({ name: true, description: true, waiting: true, photoIds: true })
 export const crewIssueReplyInput = only<CrewIssueReplyInput>({ reply: true })
@@ -193,3 +193,9 @@ import type { CrewPhotoItemPhotosInput, CrewPhotoItemWaivedInput, PhotoListInput
 export const photoListInput = only<PhotoListInput>({ trade: true, names: true })
 export const crewPhotoItemPhotosInput = only<CrewPhotoItemPhotosInput>({ photoIds: true })
 export const crewPhotoItemWaivedInput = only<CrewPhotoItemWaivedInput>({ waived: true })
+import type { SelectionCrewSuppliedInput, SelectionLeadDaysInput, SelectionOrderInput, SelectionOrdersInput } from './types.ts'
+const selectionOrderInput = only<SelectionOrderInput>({ selectionId: true, vendor: true, note: true })
+const selectionOrdersFields = only<SelectionOrdersInput>({ orders: true, crewSupplied: true })
+export const selectionOrdersInput = (input: SelectionOrdersInput) => selectionOrdersFields({ ...input, orders: input.orders.map(selectionOrderInput) })
+export const selectionCrewSuppliedInput = only<SelectionCrewSuppliedInput>({ selectionIds: true, supplied: true })
+export const selectionLeadDaysInput = only<SelectionLeadDaysInput>({ leadDays: true, vendor: true })

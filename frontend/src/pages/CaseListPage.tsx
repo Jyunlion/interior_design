@@ -98,6 +98,7 @@ const focusEmpty: Record<TodayFocus, string> = {
   crewInsurance: '目前沒有意外險快到期的排程師傅。',
   crewDone: '目前沒有等確認的師傅完工回報。',
   designSteps: '目前沒有快到期的設計步驟。',
+  selectionsToOrder: '目前沒有這幾天要下訂的選材。',
 }
 
 function CaseListPage() {

@@ -166,6 +166,8 @@ import type { Measurement, MeasurementInput } from './types.ts'
 import { clientItemInput, clientItemStatusInput } from './inputs.ts'
 import type { CaseClientItems, ClientItem, ClientItemInput, ClientItemStatus } from './types.ts'
 import { materialOrderInput } from './inputs.ts'
+import { selectionCrewSuppliedInput, selectionLeadDaysInput, selectionOrdersInput } from './inputs.ts'
+import type { SelectionLeadDaysInput, SelectionOrders, SelectionOrdersInput } from './types.ts'
 import type { CaseMaterialOrders, MaterialOrder, MaterialOrderInput, OpenMaterialOrders } from './types.ts'
 import { beforeAfterOrderInput, beforeAfterPairInput } from './inputs.ts'
 import { clientFeedbackInput } from './inputs.ts'
@@ -587,6 +589,11 @@ export const api = {
     request<ChangeOrder>('POST', `/cases/${caseId}/selection-change-order`, selectionChangeOrderInput({ selectionIds })),
   settleSelectionPrices: (caseId: number, selectionIds: number[], settled: boolean) =>
     request<Selection[]>('PUT', `/cases/${caseId}/selection-price-settled`, selectionPriceSettledInput({ selectionIds, settled })),
+  listSelectionOrders: (caseId: number) => request<SelectionOrders>('GET', `/cases/${caseId}/selection-orders`),
+  createSelectionOrders: (caseId: number, input: SelectionOrdersInput) => request<{ orders: MaterialOrder[] }>('POST', `/cases/${caseId}/selection-orders`, selectionOrdersInput(input)),
+  setSelectionsCrewSupplied: (caseId: number, selectionIds: number[], supplied: boolean) =>
+    request<void>('PUT', `/cases/${caseId}/selection-crew-supplied`, selectionCrewSuppliedInput({ selectionIds, supplied })),
+  setSelectionLeadDays: (id: number, input: SelectionLeadDaysInput) => request<Material>('PUT', `/selections/${id}/lead-days`, selectionLeadDaysInput(input)),
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>

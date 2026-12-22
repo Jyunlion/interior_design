@@ -6,7 +6,8 @@ import { crewClaimsAnchor } from './crewClaims.ts'
 import { crewRequestsAnchor, requestSummary } from './crewRequests.ts'
 import { formatMoney } from './format.ts'
 import { permitNotice } from './permit.ts'
-import { addDays } from './schedule.ts'
+import { addDays, formatDay } from './schedule.ts'
+import { dueSelectionTitle } from './selectionOrders.ts'
 import { clientRefundsPath, overpaymentLabel } from './settlement.ts'
 import { focusCounts, focusLabels, focusPath, type TodayFocus } from './todayTasks.ts'
 import { caseTodosAnchor } from './todos.ts'
@@ -85,12 +86,32 @@ function designStepAlerts({ summary }: Case): CaseAlert[] {
   }))
 }
 
+function selectionOrderAlert(caseData: Case): CaseAlert[] {
+  const due = caseData.summary.selectionsToOrder ?? []
+  if (due.length === 0) {
+    return []
+  }
+  const [{ orderBy, trade, crewStartsOn }] = due
+  return [
+    {
+      key: 'selectionsToOrder',
+      title: dueSelectionTitle(due),
+      note: orderBy ? '最晚下訂日' : '還沒填交期',
+      opens: { to: focusPath(caseData, 'selectionsToOrder') },
+      like: 'selectionsToOrder',
+      dueOn: orderBy || undefined,
+      timing: orderBy ? undefined : `${trade} ${formatDay(crewStartsOn)}進場`,
+    },
+  ]
+}
+
 const summaryAlertSources: readonly ((caseData: Case) => CaseAlert[])[] = [
   standstillAlerts,
   moneyAlerts,
   permitAlert,
   changeTotalAlert,
   designStepAlerts,
+  selectionOrderAlert,
   (caseData) => warrantyAlerts(caseData.warranty),
 ]
 

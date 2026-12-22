@@ -29,3 +29,26 @@ func TestMaterialOrderWarnings(t *testing.T) {
 		})
 	}
 }
+
+func TestLatestOrderDayAndWhenItIsDue(t *testing.T) {
+	cases := []struct {
+		name         string
+		crewStartsOn string
+		leadDays     int
+		orderBy      string
+		due          bool
+	}{
+		{"no crew scheduled", "", 14, "", false},
+		{"four days left", "2026-12-30", 7, "2026-12-23", false},
+		{"three days left", "2026-12-29", 7, "2026-12-22", true},
+		{"already late", "2026-12-20", 14, "2026-12-06", true},
+		{"no lead time and the crew starts in a week", "2026-12-26", 0, "", true},
+		{"no lead time and the crew starts later", "2026-12-27", 0, "", false},
+	}
+	for _, tc := range cases {
+		orderBy := LatestOrderDay(tc.crewStartsOn, tc.leadDays)
+		if due := OrderDue(tc.crewStartsOn, orderBy, "2026-12-19"); orderBy != tc.orderBy || due != tc.due {
+			t.Errorf("%s: order by %q, due %v", tc.name, orderBy, due)
+		}
+	}
+}

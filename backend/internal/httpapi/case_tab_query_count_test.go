@@ -21,7 +21,17 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 		fmt.Sprintf("/api/cases/%d/proposals", caseID),
 		fmt.Sprintf("/api/cases/%d/design-agreements", caseID),
 		fmt.Sprintf("/api/cases/%d/design-steps", caseID),
+		fmt.Sprintf("/api/cases/%d/selection-orders", caseID),
+		fmt.Sprintf("/api/cases/%d/material-orders", caseID),
 	}
+	orderSelection := func(spec string) {
+		selection := tc.addSelection(caseID, store.SelectionInput{Location: spec, Item: "地磚", Spec: spec, Trade: "泥作"})
+		tc.confirmSelections(caseID, selection.ID)
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-orders", caseID), store.SelectionOrdersInput{Orders: []store.SelectionOrderInput{{SelectionID: selection.ID}}}, http.StatusCreated, nil)
+	}
+	orderSelection("霧面灰")
+	tc.addSelection(caseID, store.SelectionInput{Item: "壁磚", Spec: "白", Trade: "泥作"})
+	tc.confirmSelections(caseID)
 	photo := tc.uploadPhoto(caseID).ID
 	board := proposalInput(proposalOption("木質", photo), proposalOption("純白", photo))
 	tc.sentProposal(caseID, board)
@@ -48,6 +58,9 @@ func TestCaseTabQueryCountsDoNotGrowWithRows(t *testing.T) {
 		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-steps", caseID), store.DesignStepInput{Name: "平面配置", DueOn: dueOn}, http.StatusCreated, nil)
 	}
 
+	orderSelection("米白")
+	tc.addSelection(caseID, store.SelectionInput{Item: "門檻", Spec: "黑", Trade: "泥作"})
+	tc.confirmSelections(caseID)
 	for _, path := range paths {
 		if many := queriesOf(path); many != few[path] {
 			t.Fatalf("GET %s ran %d queries with few rows and %d with more", path, few[path], many)

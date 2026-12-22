@@ -20,6 +20,7 @@ const base: OpenMaterialOrder = {
   warnings: ['overdue'],
   expenseId: null,
   expenseAmount: 0,
+  selectionId: null,
   createdAt: '2026-12-10T02:00:00Z',
 }
 
