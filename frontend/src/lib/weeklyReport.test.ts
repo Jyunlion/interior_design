@@ -17,6 +17,12 @@ describe('logsThisWeek', () => {
     const logs = [log(3, '2026-12-10', 'c'), log(1, '2026-12-03', 'old'), log(2, '2026-12-04', 'a')]
     expect(logsThisWeek(logs, today).map((l) => l.id)).toEqual([2, 3])
   })
+
+  it('leaves out photos copied from the client intake', () => {
+    const copied = { ...log(1, '2026-12-09', '新客需求調查附的現況照片（2 張）'), fromIntake: true }
+    expect(logsThisWeek([copied], today)).toEqual([])
+    expect(weeklyReport({ name: '王宅', clientName: '' }, [copied], [], today)).toContain('・本週沒有施工')
+  })
 })
 
 describe('comingUp', () => {

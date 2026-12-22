@@ -163,6 +163,7 @@ export type BudgetQuote = {
   total: number
   taxRate: number
   pendingChangeCount?: number
+  budgetText?: string
 }
 
 export type CatalogInput = {
@@ -205,6 +206,7 @@ export type Quote = {
   lastRemindedAt?: string
   remindCount?: number
   versionDiff?: QuoteVersionDiff
+  resentAt?: string
 }
 
 export type QuoteDiffItem = {
@@ -455,6 +457,7 @@ export type SiteLog = {
   concealedWork: boolean
   photoIds: number[]
   stopReason?: StopReason | ''
+  fromIntake?: boolean
   createdAt: string
 }
 
@@ -2017,6 +2020,7 @@ export type ClientIntakeAnswers = {
   address: string
   areaPing: number
   budget: number
+  budgetText?: string
   houseType: IntakeHouseType
   spaces: string
   finishBy: string

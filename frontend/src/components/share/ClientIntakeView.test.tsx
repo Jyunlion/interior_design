@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ClientIntakeForm } from '../../api/types.ts'
+import type { ClientIntakeForm, ClientIntakeInput } from '../../api/types.ts'
 import { emptyLifestyle } from '../../lib/intakeLifestyle.ts'
 import ClientIntakeView from './ClientIntakeView.tsx'
 
@@ -62,6 +62,7 @@ describe('ClientIntakeView', () => {
       address: '',
       areaPing: 28,
       budget: 1500000,
+      budgetText: '',
       houseType: 'old',
       spaces: '',
       finishBy: '',
@@ -112,25 +113,44 @@ describe('ClientIntakeView', () => {
     expect(screen.getByLabelText(/參考照片（最多 6 張）/)).toBeInTheDocument()
   })
 
+  it('sends a typed budget range as the number to compare plus the words', async () => {
+    const bodies: ClientIntakeInput[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        bodies.push(JSON.parse(String(init.body)) as ClientIntakeInput)
+        return new Response(JSON.stringify({ kind: 'client_intake', intake: blank }), { status: 200 })
+      }),
+    )
+    render(<ClientIntakeView token="tok" intake={{ ...blank, budget: 1500000, budgetText: '120~150萬' }} onUpdated={vi.fn()} />)
+    const budget = screen.getByLabelText(/裝修預算（萬元）/)
+    expect(budget).toHaveValue('120~150萬')
+    expect(screen.getByText('最高 NT$ 1,500,000')).toBeInTheDocument()
+    fireEvent.change(budget, { target: { value: '一百多萬' } })
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ budget: 1000000, budgetText: '一百多萬' })
+  })
+
   it('shows every invalid field at once beside the field', () => {
     const fetchSpy = vi.fn()
     vi.stubGlobal('fetch', fetchSpy)
     render(<ClientIntakeView token="tok" intake={{ ...blank, label: '' }} onUpdated={vi.fn()} />)
     const name = screen.getByLabelText('怎麼稱呼您')
     const area = screen.getByLabelText('室內坪數')
-    const budget = screen.getByLabelText('裝修預算（萬元）')
+    const budget = screen.getByLabelText(/裝修預算（萬元）/)
     fireEvent.change(area, { target: { value: '三十坪' } })
-    fireEvent.change(budget, { target: { value: '一百萬' } })
+    fireEvent.change(budget, { target: { value: '2000000萬' } })
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
 
     expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
       '請填寫怎麼稱呼您',
       '坪數請填數字，例如 28 或 28.5 坪',
-      '預算請填數字，例如 120 萬或 1,200,000',
+      '這個金額太大了，請檢查有沒有多打 0',
     ])
     expect(name).toHaveAttribute('aria-invalid', 'true')
     expect(area).toHaveAttribute('aria-invalid', 'true')
-    expect(budget).toHaveAttribute('aria-describedby', screen.getByText(/預算請填數字/).id)
+    expect(budget).toHaveAttribute('aria-describedby', screen.getByText(/這個金額太大了/).id)
     expect(fetchSpy).not.toHaveBeenCalled()
 
     fireEvent.change(area, { target: { value: '28.5 坪' } })

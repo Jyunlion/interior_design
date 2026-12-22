@@ -48,6 +48,7 @@ type Photo struct {
 	CrewHandoffID           *int64 `json:"-"`
 	CrewReworkID            *int64 `json:"-"`
 	CrewIssueAssignmentID   *int64 `json:"-"`
+	FromIntake              bool   `json:"-"`
 
 	fileName string
 }
@@ -194,9 +195,10 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, case_id, file_name, content_type, site_log_id, change_order_id, punch_item_id, selection_id, expense_id, repair_request_id,
 		        crew_assignment_id, client_upload, transfer_milestone_id, punch_fix_item_id,
-		        crew_request_id, crew_request_assignment_id, crew_claim_id, crew_claim_assignment_id, crew_handoff_assignment_id, crew_rework_assignment_id, crew_issue_assignment_id FROM photos WHERE id = ?`, id).
+		        crew_request_id, crew_request_assignment_id, crew_claim_id, crew_claim_assignment_id, crew_handoff_assignment_id, crew_rework_assignment_id, crew_issue_assignment_id,
+		        COALESCE((SELECT l.from_intake FROM site_logs l WHERE l.id = photos.site_log_id), false) FROM photos WHERE id = ?`, id).
 		Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &expenseID, &repairID,
-			&crewID, &photo.ClientUpload, &transferMilestoneID, &punchFixID, &crewRequestID, &crewRequestAssignmentID, &crewClaimID, &crewClaimAssignmentID, &crewHandoffID, &crewReworkID, &crewIssueAssignmentID)
+			&crewID, &photo.ClientUpload, &transferMilestoneID, &punchFixID, &crewRequestID, &crewRequestAssignmentID, &crewClaimID, &crewClaimAssignmentID, &crewHandoffID, &crewReworkID, &crewIssueAssignmentID, &photo.FromIntake)
 	if err != nil {
 		return Photo{}, notFoundIfNoRows(err)
 	}

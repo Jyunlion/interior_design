@@ -78,6 +78,7 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
     }
   }
 
+  const hasProgressLogs = logs.some((log) => !log.fromIntake)
   const linkToken = progressToken || reportToken
   const reportUrl = linkToken ? shareUrl(linkToken) : undefined
   const needsReportLink = clientTodos.length > 0 && !linkToken
@@ -103,12 +104,12 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
           onRevoke={handleRevoke}
         />
       )}
-      {logs.length > 0 && needsReportLink && (
+      {hasProgressLogs && needsReportLink && (
         <button type="button" className="button button--line button--block" onClick={handlePrepareReport}>
           準備本週進度（含待您處理 {clientTodos.length} 項）
         </button>
       )}
-      {logs.length > 0 && !needsReportLink && (
+      {hasProgressLogs && !needsReportLink && (
         <a
           className="button button--line button--block"
           href={lineShareUrl(weeklyReport(caseData, logs, assignments, todayInTaipei(), { todos: clientTodos, progressUrl: reportUrl }))}
@@ -127,7 +128,8 @@ function SiteLogsTab({ caseData }: { caseData: Case }) {
                 <span>
                   <strong>{formatPlanDay(log.logDate)}</strong>{' '}
                   {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}{' '}
-                  {log.stopReason && <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>}
+                  {log.stopReason && <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>}{' '}
+                  {log.fromIntake && <span className="badge">需求調查附件，不列入業主看的進度</span>}
                 </span>
                 <Link
                   className="button button--quiet button--small"

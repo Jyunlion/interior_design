@@ -21,6 +21,7 @@ function gapText(gap: BudgetGap): string {
 
 type Props = {
   budget: number | undefined
+  budgetText?: string
   total: number
   quoteLabel: string
   items?: { trade: string; amount: number }[]
@@ -28,7 +29,7 @@ type Props = {
   action?: ReactNode
 }
 
-function QuoteBudget({ budget, total, quoteLabel, items, note, action }: Props) {
+function QuoteBudget({ budget, budgetText, total, quoteLabel, items, note, action }: Props) {
   const gap = budgetGap(budget, total)
   if (!gap) {
     return null
@@ -47,6 +48,7 @@ function QuoteBudget({ budget, total, quoteLabel, items, note, action }: Props) 
           差額 <strong className="budget-gap__diff">{gapText(gap)}</strong>
         </span>
       </p>
+      {budgetText && <p className="muted budget-gap__note">業主在需求調查填「{budgetText}」</p>}
       {note && <p className="muted budget-gap__note">{note}</p>}
       {trades.length > 0 && (
         <details className="budget-gap__trades">

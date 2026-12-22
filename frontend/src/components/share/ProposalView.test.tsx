@@ -93,6 +93,8 @@ describe('ProposalView', () => {
     renderView({ status: 'confirmed', confirmedAt: '2026-12-21T02:00:00Z', confirmedBy: '林小姐', comment: '就這個', options: [chosen, option(2, '方案 B')] })
     expect(screen.getByText(/林小姐 已於 .+ 選了「方案 A」/)).toBeInTheDocument()
     expect(screen.getByText('留言：就這個')).toBeInTheDocument()
+    expect(screen.getByText('您選這個')).toBeInTheDocument()
+    expect(screen.queryByText(/業主/)).not.toBeInTheDocument()
     expect(screen.getByText('喜歡')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '送出我的選擇' })).not.toBeInTheDocument()
   })

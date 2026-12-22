@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { shareProgressSignatureUrl } from '../../api/client.ts'
 import type { ChangeOrder, Quote, ShareAgreedProposal, ShareSignedDesignAgreement, ShareView, WorkCalendar } from '../../api/types.ts'
 import Money from '../Money.tsx'
-import StatusBadge from '../StatusBadge.tsx'
+import ClientStatusBadge from './ClientStatusBadge.tsx'
 import { changeAmountText } from '../../lib/clientMessages.ts'
 import { formatDate } from '../../lib/format.ts'
 import { clientDocumentListId, type OpenedDocument } from '../../lib/clientDocuments.ts'
@@ -89,7 +89,7 @@ export function ClientDocumentList({ designAgreement, proposals = [], quote, cha
                   #{order.number} {order.title}
                 </span>
                 <span>
-                  <StatusBadge status={order.status} />
+                  <ClientStatusBadge status={order.status} />
                 </span>
               </span>
               <span className="client-doc__aside">

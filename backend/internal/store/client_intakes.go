@@ -46,11 +46,12 @@ const (
 	maxIntakePhoneRunes     = 30
 	maxIntakeAddressRunes   = 200
 	maxIntakeSpacesRunes    = 1000
+	maxIntakeBudgetRunes    = 40
 	maxIntakeAreaPing       = 10000
 	maxIntakeBudget         = 1_000_000_000
 	clientIntakeListLimit   = 200
-	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count, lifestyle`
-	clientIntakeFormColumns = `id, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, submitted_at, converted_at, lifestyle`
+	clientIntakeColumns     = `id, token, label, note, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, created_at, submitted_at, updated_at, disabled_at, case_id, converted_at, last_opened_at, open_count, last_reminded_at, remind_count, lifestyle, budget_text`
+	clientIntakeFormColumns = `id, label, contact_name, phone, address, area_ping, budget, house_type, spaces, finish_by, submitted_at, converted_at, lifestyle, budget_text`
 )
 
 var intakeMonth = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
@@ -66,6 +67,7 @@ type ClientIntakeAnswers struct {
 	Address     string          `json:"address"`
 	AreaPing    float64         `json:"areaPing"`
 	Budget      int64           `json:"budget"`
+	BudgetText  string          `json:"budgetText"`
 	HouseType   IntakeHouseType `json:"houseType"`
 	Spaces      string          `json:"spaces"`
 	FinishBy    string          `json:"finishBy"`
@@ -131,11 +133,13 @@ func (input ClientIntakeInput) normalized() (ClientIntakeInput, error) {
 	input.Address = strings.TrimSpace(input.Address)
 	input.Spaces = strings.TrimSpace(input.Spaces)
 	input.FinishBy = strings.TrimSpace(input.FinishBy)
+	input.BudgetText = strings.TrimSpace(input.BudgetText)
 	switch {
 	case input.ContactName == "":
 		return input, fmt.Errorf("%w: intake contact name is required", ErrInvalid)
 	case utf8.RuneCountInString(input.ContactName) > maxIntakeNameRunes || utf8.RuneCountInString(input.Phone) > maxIntakePhoneRunes ||
-		utf8.RuneCountInString(input.Address) > maxIntakeAddressRunes || utf8.RuneCountInString(input.Spaces) > maxIntakeSpacesRunes:
+		utf8.RuneCountInString(input.Address) > maxIntakeAddressRunes || utf8.RuneCountInString(input.Spaces) > maxIntakeSpacesRunes ||
+		utf8.RuneCountInString(input.BudgetText) > maxIntakeBudgetRunes:
 		return input, fmt.Errorf("%w: intake answer is too long", ErrInvalid)
 	case input.AreaPing < 0 || input.AreaPing > maxIntakeAreaPing:
 		return input, fmt.Errorf("%w: intake area is out of range", ErrInvalid)
@@ -178,7 +182,7 @@ func scanClientIntake(row interface{ Scan(...any) error }) (ClientIntake, error)
 	var lifestyle []byte
 	err := row.Scan(&intake.ID, &intake.Token, &intake.Label, &intake.Note, &intake.ContactName, &intake.Phone, &intake.Address,
 		&intake.AreaPing, &intake.Budget, &intake.HouseType, &intake.Spaces, &intake.FinishBy,
-		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt, &intake.RemindCount, &lifestyle)
+		&createdAt, &submittedAt, &updatedAt, &disabledAt, &caseID, &convertedAt, &lastOpenedAt, &intake.OpenCount, &remindedAt, &intake.RemindCount, &lifestyle, &intake.BudgetText)
 	if err != nil {
 		return ClientIntake{}, err
 	}
@@ -353,7 +357,7 @@ func (s *Store) ClientIntakeFormByToken(ctx context.Context, token string) (Clie
 	var lifestyle []byte
 	err := s.db.QueryRowContext(ctx, `SELECT `+clientIntakeFormColumns+` FROM client_intakes WHERE token = ? AND disabled_at IS NULL`, token).
 		Scan(&id, &form.Label, &form.ContactName, &form.Phone, &form.Address, &form.AreaPing, &form.Budget, &form.HouseType, &form.Spaces, &form.FinishBy,
-			&submittedAt, &convertedAt, &lifestyle)
+			&submittedAt, &convertedAt, &lifestyle, &form.BudgetText)
 	if err != nil {
 		return ClientIntakeForm{}, notFoundIfNoRows(err)
 	}
@@ -397,9 +401,9 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
-			`UPDATE client_intakes SET contact_name = ?, phone = ?, address = ?, area_ping = ?, budget = ?, house_type = ?, spaces = ?, finish_by = ?, lifestyle = ?,
+			`UPDATE client_intakes SET contact_name = ?, phone = ?, address = ?, area_ping = ?, budget = ?, house_type = ?, spaces = ?, finish_by = ?, lifestyle = ?, budget_text = ?,
 			        submitted_at = COALESCE(submitted_at, ?), updated_at = ? WHERE id = ?`,
-			input.ContactName, input.Phone, input.Address, input.AreaPing, input.Budget, input.HouseType, input.Spaces, input.FinishBy, string(lifestyle), now, now, id)
+			input.ContactName, input.Phone, input.Address, input.AreaPing, input.Budget, input.HouseType, input.Spaces, input.FinishBy, string(lifestyle), input.BudgetText, now, now, id)
 		if err != nil {
 			return fmt.Errorf("update client intake: %w", err)
 		}
