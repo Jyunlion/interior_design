@@ -132,6 +132,8 @@ import type { CrewRequest, CrewRequestInput } from './types.ts'
 import { crewIssueInput, crewIssueReplyInput } from './inputs.ts'
 import type { CrewIssue, CrewIssueInput } from './types.ts'
 import { crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, photoListInput } from './inputs.ts'
+import { workStandardListInput } from './inputs.ts'
+import type { WorkStandardList, WorkStandardListInput } from './types.ts'
 import type { ConcealedPhotoGroup, CrewPhotoItem, PhotoList, PhotoListInput } from './types.ts'
 import { crewClaimBatchRecordInput, crewClaimInput, crewClaimRecordInput, crewClaimReturnInput } from './inputs.ts'
 import type { CrewClaim, CrewClaimBatchRecordInput, CrewClaimInput, CrewClaimRecordInput } from './types.ts'
@@ -418,6 +420,9 @@ export const api = {
   listCareGuides: () => request<CareGuide[]>('GET', '/care-guides'),
   replaceCareGuides: (guides: CareGuideInput[]) => request<CareGuide[]>('PUT', '/care-guides', { guides: guides.map(careGuideInput) }),
   resetCareGuides: () => request<CareGuide[]>('DELETE', '/care-guides'),
+  listWorkStandards: () => request<WorkStandardList[]>('GET', '/work-standards'),
+  replaceWorkStandards: (lists: WorkStandardListInput[]) => request<WorkStandardList[]>('PUT', '/work-standards', { lists: lists.map(workStandardListInput) }),
+  resetWorkStandards: () => request<WorkStandardList[]>('DELETE', '/work-standards'),
   listPhotoLists: () => request<PhotoList[]>('GET', '/photo-lists'),
   replacePhotoLists: (lists: PhotoListInput[]) => request<PhotoList[]>('PUT', '/photo-lists', { lists: lists.map(photoListInput) }),
   resetPhotoLists: () => request<PhotoList[]>('DELETE', '/photo-lists'),

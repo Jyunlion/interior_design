@@ -104,6 +104,9 @@ const (
 	canaryRevisionQuiet leakCanary = "drawing change that affects no crew"
 	canaryDrawingSeenA  leakCanary = "crew A drawing confirmation name"
 	canaryDrawingSeenB  leakCanary = "crew B drawing confirmation name"
+	canaryStandardA     leakCanary = "crew A work standard"
+	canaryStandardB     leakCanary = "crew B work standard"
+	canaryStandardList  leakCanary = "studio work standard list"
 )
 
 var commonDeniedKeys = []string{
@@ -149,7 +152,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval"}},
 	store.ShareMeeting:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
 	store.ShareSettlement:      {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryManualFee}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
-	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAIssue, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck, canaryCrewCHandoff, canaryMaterialNote, canarySelection, canaryCrewAPhotos, canaryRevisionA, canaryDrawingSeenA}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink", "previousHandoffs", "materials", "selections", "issues", "photoItems", "drawingUpdates", "drawingViews"}, deniedKeys: []string{"approval", "previousApproval", "waived", "photosMissingReason", "vendor", "todoId", "changeOrderId", "priceDelta", "clientComment"}},
+	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewARequest, canaryCrewAIssue, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck, canaryCrewCHandoff, canaryMaterialNote, canarySelection, canaryCrewAPhotos, canaryRevisionA, canaryDrawingSeenA, canaryStandardA}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"statementLink", "previousHandoffs", "materials", "selections", "issues", "photoItems", "standards", "drawingUpdates", "drawingViews"}, deniedKeys: []string{"approval", "previousApproval", "waived", "photosMissingReason", "vendor", "todoId", "changeOrderId", "priceDelta", "clientComment"}},
 	store.SharePunch:           {},
 	store.ShareCrewStatement:   {visible: []leakCanary{canaryCrewAExpense, canaryCrewAClaim}},
 	store.ShareCrewSchedule:    {tokenKinds: []store.ShareKind{store.ShareCrew}},
@@ -162,7 +165,7 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 			canaryTodoAck, canaryFeedback, canaryHandover, canaryMaterialOrder, canaryMaterialNote,
 			canaryCrewAPayAck, canaryCrewBPayAck, canaryCrewCDayRate, canaryCrewCLabor, canaryCrewADayRate, canaryCrewCHandoff, canaryCrewCRework, canaryManualFee, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment,
 			canaryCrewAPhotos, canaryCrewBPhotos, canaryPhotosReason,
-			canaryDrawingMemo, canaryRevisionA, canaryRevisionB, canaryRevisionQuiet, canaryDrawingSeenA, canaryDrawingSeenB,
+			canaryDrawingMemo, canaryRevisionA, canaryRevisionB, canaryRevisionQuiet, canaryDrawingSeenA, canaryDrawingSeenB, canaryStandardA, canaryStandardB,
 		},
 		allowedKeys: []string{"unitCost", "expenses", "expenseTotal", "expenseId", "expenseIds", "notes", "clientPhone", "crewPhone", "lastRemindedAt", "remindCount", "lineSentAt", "areaCheck", "payAck", "laborDays", "unseenDrawings", "revisionTrades", "needsCrewCheck", "coverHolds"},
 		noTokenKeys: true,
@@ -272,6 +275,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryCrewAPhotos: "CREWAPHOTOLISTCANARY", canaryCrewBPhotos: "CREWBPHOTOLISTCANARY", canaryPhotosReason: "PHOTOSREASONCANARY",
 			canaryDrawingMemo: "DRAWINGMEMOCANARY", canaryRevisionA: "REVISIONACANARY", canaryRevisionB: "REVISIONBCANARY", canaryRevisionQuiet: "REVISIONQUIETCANARY",
 			canaryDrawingSeenA: "DRAWINGSEENACANARY", canaryDrawingSeenB: "DRAWINGSEENBCANARY",
+			canaryStandardA: "STANDARDACANARY", canaryStandardB: "STANDARDBCANARY", canaryStandardList: "STANDARDLISTCANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -350,9 +354,10 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	internal := tc.uploadDocument(caseID, map[string]string{"title": value(canaryInternalDoc), "category": "contract", "note": value(canaryInternalNote), "clientVisible": "false"}, "application/pdf", "%PDF-1.4 internal", http.StatusCreated)
 	seed.internalDoc = internal.ID
 
+	tc.do(http.MethodPut, "/api/work-standards", workStandardsRequest{Lists: []store.WorkStandardListInput{{Trade: "水電", Lines: []string{value(canaryStandardList)}}}}, http.StatusOK, nil)
 	var crewA, crewB store.CrewAssignment
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "水電", CrewName: "甲師傅", CrewPhone: value(canaryCrewAPhone), StartsOn: "2026-12-14", EndsOn: "2026-12-18", Note: value(canaryCrewANote), PhotoList: []string{value(canaryCrewAPhotos)}, AgreedPay: canaryAmount(value(canaryCrewAPay))}, http.StatusCreated, &crewA)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "木作", CrewName: "乙師傅", CrewPhone: value(canaryCrewBPhone), StartsOn: "2026-12-19", EndsOn: "2026-12-24", Note: value(canaryCrewBNote), PhotoList: []string{value(canaryCrewBPhotos)}, AgreedPay: canaryAmount(value(canaryCrewBPay))}, http.StatusCreated, &crewB)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "水電", CrewName: "甲師傅", CrewPhone: value(canaryCrewAPhone), StartsOn: "2026-12-14", EndsOn: "2026-12-18", Note: value(canaryCrewANote), PhotoList: []string{value(canaryCrewAPhotos)}, Standards: []string{value(canaryStandardA)}, AgreedPay: canaryAmount(value(canaryCrewAPay))}, http.StatusCreated, &crewA)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), store.CrewAssignmentInput{Trade: "木作", CrewName: "乙師傅", CrewPhone: value(canaryCrewBPhone), StartsOn: "2026-12-19", EndsOn: "2026-12-24", Note: value(canaryCrewBNote), PhotoList: []string{value(canaryCrewBPhotos)}, Standards: []string{value(canaryStandardB)}, AgreedPay: canaryAmount(value(canaryCrewBPay))}, http.StatusCreated, &crewB)
 	var linkA, linkB shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewA.ID), nil, http.StatusOK, &linkA)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", crewB.ID), nil, http.StatusOK, &linkB)

@@ -26,6 +26,7 @@ type CrewAssignmentInput struct {
 	SundayWork bool   `json:"sundayWork"`
 
 	PhotoList []string `json:"photoList,omitzero"`
+	Standards []string `json:"standards,omitzero"`
 }
 
 type CrewAssignment struct {
@@ -62,6 +63,8 @@ type CrewAssignment struct {
 	handoffHiddenAt *time.Time
 	rework          crewReworkScan
 	photosWaiting   []photosWaiting
+
+	confirmedStandards []string
 }
 
 type CrewHandoff struct {
@@ -81,7 +84,7 @@ var crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a
 	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
 	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned'),
 	c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, ` + crewStopNoticeOffColumn + `, a.handoff_note, a.handoff_hidden_at,
-	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn
+	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, a.work_standards, a.confirmed_standards, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn
 
 const maxScheduleRangeDays = 62
 
@@ -96,6 +99,12 @@ func (input CrewAssignmentInput) normalized() (CrewAssignmentInput, error) {
 	if input.PhotoList != nil {
 		var err error
 		if input.PhotoList, err = normalizePhotoNames(input.PhotoList); err != nil {
+			return input, err
+		}
+	}
+	if input.Standards != nil {
+		var err error
+		if input.Standards, err = normalizeStandards(input.Standards); err != nil {
 			return input, err
 		}
 	}
@@ -139,13 +148,13 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var payAckedPerDay bool
 	var calendar crewCalendarScan
 	var handoffHiddenAt, doneConfirmedAt sql.NullString
-	var openPunchTrades, photoItems, photosWaiting string
+	var openPunchTrades, photoItems, photosWaiting, standards, confirmedStandards string
 	var dates crewDateChangeScan
 	targets := []any{&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
 		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay,
 		&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &a.WorkHours, &calendar.noticeOff, &a.handoffNote, &handoffHiddenAt,
-		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason}
+		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &standards, &confirmedStandards}
 	targets = append(targets, dates.targets()...)
 	err := row.Scan(append(targets, &openPunchTrades, &photoItems, &photosWaiting)...)
 	a.OffDays = calendar.offDays(a.StartsOn, a.EndsOn, a.SundayWork)
@@ -163,6 +172,9 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	}
 	if err == nil {
 		a.photosWaiting, err = decodePhotosWaiting(photosWaiting)
+	}
+	if err == nil {
+		err = a.setStandards(standards, confirmedStandards)
 	}
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
@@ -299,9 +311,9 @@ func (s *Store) CreateCrewAssignment(ctx context.Context, caseID int64, input Cr
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO crew_assignments (case_id, trade, crew_name, crew_phone, starts_on, ends_on, note, agreed_pay, day_rate, sunday_work, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork, now).Scan(&id)
+			`INSERT INTO crew_assignments (case_id, trade, crew_name, crew_phone, starts_on, ends_on, note, agreed_pay, day_rate, sunday_work, work_standards, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, '[]'), ?) RETURNING id`,
+			caseID, input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork, encodedStandards(input.Standards), now).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert crew assignment: %w", err)
 		}
@@ -331,12 +343,12 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 		}
 		var caseID int64
 		err := tx.QueryRowContext(ctx,
-			`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, agreed_pay = ?, day_rate = ?, sunday_work = ?,
+			`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, agreed_pay = ?, day_rate = ?, sunday_work = ?, work_standards = COALESCE(?, work_standards),
 		 confirmed_at = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_at END,
 		 confirmed_by = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_by ELSE '' END,
 		 reschedule_requested_at = CASE WHEN starts_on = ? AND ends_on = ? THEN reschedule_requested_at END
 		 WHERE id = ? RETURNING case_id`,
-			input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork,
+			input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork, encodedStandards(input.Standards),
 			input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, id).Scan(&caseID)
 		if err != nil {
 			return notFoundIfNoRows(err)

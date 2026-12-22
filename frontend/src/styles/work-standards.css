@@ -1,0 +1,79 @@
+.standards-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.standards-field legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.standards-field .checkbox {
+  min-height: 44px;
+}
+
+.standards-field .checkbox input {
+  flex-shrink: 0;
+}
+
+.standards-field .checkbox span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.standards-field__add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.standards-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.75em;
+  overflow-wrap: anywhere;
+}
+
+.standards-list .badge {
+  margin-right: 6px;
+}
+
+.standards-added {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.crew-standards {
+  display: grid;
+  gap: 6px;
+}
+
+.crew-standards h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.standards-reminder > summary {
+  display: block;
+  min-height: 44px;
+  padding: 11px 0;
+  line-height: 22px;
+  list-style: none;
+}
+
+.standards-reminder > summary::after {
+  content: ' ▾';
+  color: var(--primary);
+}
+
+.standards-reminder[open] > summary::after {
+  content: ' ▴';
+}

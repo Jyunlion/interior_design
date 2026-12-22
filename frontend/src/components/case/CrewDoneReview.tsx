@@ -17,6 +17,7 @@ import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import MissingPhotosAsk from '../MissingPhotosAsk.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
+import StandardsReminder from './StandardsReminder.tsx'
 import ReworkRequestFold from '../ReworkRequestFold.tsx'
 import ShareActions from '../ShareActions.tsx'
 
@@ -214,6 +215,7 @@ function CrewDoneReview({ assignment, run }: Props) {
         </>
       )}
       {pastRequest && <ReworkRequestFold label="當時請師傅補做" rework={pastRequest} photoSrc={photoUrl} />}
+      {state !== 'confirmed' && <StandardsReminder standards={assignment.standards} />}
       {askingPhotos && state !== 'confirmed' && (
         <MissingPhotosAsk
           crew={assignment}

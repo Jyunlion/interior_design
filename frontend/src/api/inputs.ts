@@ -23,7 +23,7 @@ export const selectionInput = only<SelectionInput>({ location: true, item: true,
 export const selectionTradeInput = only<SelectionTradeInput>({ trade: true })
 export const documentTradesInput = only<DocumentTradesInput>({ trades: true })
 export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true, reimbursable: true, expectedPayOn: true, invoiceNo: true })
-export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true, photoList: true })
+export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true, photoList: true, standards: true })
 export const todoInput = only<TodoInput>({ title: true, dueOn: true, forClient: true })
 export const repairInput = only<RepairInput>({ location: true, description: true, name: true, photoIds: true })
 export const crewDoneInput = only<CrewDoneInput>({ name: true, note: true, photoIds: true, unfinishedItemKeys: true, handoffNote: true, handoffPhotoIds: true, photosMissingReason: true })
@@ -196,6 +196,8 @@ const seenDesignDate = only<SeenDesignDate>({ stepId: true, dueOn: true })
 const designDatesSeenFields = only<DesignDatesSeenInput>({ dates: true })
 export const designDatesSeenInput = (input: DesignDatesSeenInput) => designDatesSeenFields({ dates: input.dates.map(seenDesignDate) })
 import type { CrewPhotoItemPhotosInput, CrewPhotoItemWaivedInput, PhotoListInput } from './types.ts'
+import type { WorkStandardListInput } from './types.ts'
+export const workStandardListInput = only<WorkStandardListInput>({ trade: true, lines: true })
 export const photoListInput = only<PhotoListInput>({ trade: true, names: true })
 export const crewPhotoItemPhotosInput = only<CrewPhotoItemPhotosInput>({ photoIds: true })
 export const crewPhotoItemWaivedInput = only<CrewPhotoItemWaivedInput>({ waived: true })

@@ -8,6 +8,7 @@ import { todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 import { tradeHeading } from './items.ts'
 import { missingPhotoItems } from './photoLists.ts'
+import { crewStandardsLine } from './workStandards.ts'
 import { offDaysText } from './workCalendar.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -61,6 +62,10 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   const drawingLine = crewDrawingLine(drawings)
   if (link && drawingLine) {
     lines.push(drawingLine)
+  }
+  const standardsLine = crewStandardsLine(assignment)
+  if (link && standardsLine) {
+    lines.push(standardsLine)
   }
   const toPhotograph = missingPhotoItems(assignment.photoItems ?? []).length
   if (link && toPhotograph > 0) {

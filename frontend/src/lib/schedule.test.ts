@@ -183,6 +183,14 @@ describe('next trade notice', () => {
     expect(crewMessage({ ...assignment, photoItems: [] }, 'L')).not.toContain('拍照')
   })
 
+  it('says how many standards are in the link only when there is a link and at least one', () => {
+    const standards = ['磁磚留縫 2 mm', '先排磚']
+    expect(crewMessage({ ...assignment, standards }, 'L')).toContain('\n施工要求 2 條在連結裡。\n')
+    expect(crewMessage({ ...assignment, standards })).not.toContain('施工要求')
+    expect(crewMessage({ ...assignment, standards: [] }, 'L')).not.toContain('施工要求')
+    expect(crewMessage(assignment, 'L')).not.toContain('施工要求')
+  })
+
   it('stops listing a crew after the completion day and skips the case off days inside the schedule', () => {
     const offDays = [
       { date: '2026-12-25', reason: '行憲紀念日' },
