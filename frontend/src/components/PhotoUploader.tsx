@@ -17,6 +17,7 @@ type Props = {
   onUploaded?: (photoId: number) => void
   onPendingChange?: (pending: number) => void
   disabled?: boolean
+  full?: boolean
   addLabel?: string
   alt?: string
   markup?: boolean
@@ -63,6 +64,7 @@ function PhotoUploader({
   onUploaded,
   onPendingChange,
   disabled = false,
+  full = false,
   addLabel = '加入照片',
   alt = '已上傳照片',
   markup = upload === undefined,
@@ -268,7 +270,7 @@ function PhotoUploader({
           </figure>
         ))}
       </div>
-      {!disabled && (
+      {!disabled && !full && (
         <label className="button button--secondary">
           {addLabel}
           <input className="visually-hidden" type="file" accept="image/*" multiple onChange={handleFiles} />

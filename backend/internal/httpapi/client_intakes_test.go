@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -23,9 +24,19 @@ func intakeAnswers(photoIDs ...int64) store.ClientIntakeInput {
 		ClientIntakeAnswers: store.ClientIntakeAnswers{
 			ContactName: "王小姐", Phone: "0912345678", Address: "台北市大安區復興南路 1 號", AreaPing: 32.5,
 			Budget: 1500000, HouseType: store.IntakeHouseResale, Spaces: "三房兩廳，主臥要更衣室", FinishBy: "2027-06",
+			Lifestyle: store.IntakeLifestyle{
+				Adults: 2, Children: 1, Elders: 1, Pets: []string{"cat"}, Cooking: "daily", Storage: []string{"clothes", "hidden"},
+				KeepItems: []string{"piano"}, KeepNote: "餐桌想留著", StylesLiked: []string{"nordic", "cream"}, StylesDisliked: []string{"industrial"}, StyleNote: "不要太暗",
+			},
 		},
-		PhotoIDs: photoIDs,
+		IntakePhotoGroups: store.IntakePhotoGroups{PhotoIDs: photoIDs},
 	}
+}
+
+func intakeAnswersWithReference(photoID, referenceID int64) store.ClientIntakeInput {
+	input := intakeAnswers(photoID)
+	input.ReferencePhotoIDs = []int64{referenceID}
+	return input
 }
 
 func TestClientIntakeFlowFromLinkToCase(t *testing.T) {
@@ -129,6 +140,18 @@ func TestClientIntakeValidatesAnswers(t *testing.T) {
 		"budget":         func(input *store.ClientIntakeInput) { input.Budget = -5 },
 		"foreign photo":  func(input *store.ClientIntakeInput) { input.PhotoIDs = []int64{424242} },
 		"too many photo": func(input *store.ClientIntakeInput) { input.PhotoIDs = make([]int64, store.MaxIntakePhotos+1) },
+		"too many references": func(input *store.ClientIntakeInput) {
+			input.ReferencePhotoIDs = make([]int64, store.MaxIntakeReferencePhotos+1)
+		},
+		"foreign reference": func(input *store.ClientIntakeInput) { input.ReferencePhotoIDs = []int64{424242} },
+		"household":         func(input *store.ClientIntakeInput) { input.Lifestyle.Children = -1 },
+		"crowded household": func(input *store.ClientIntakeInput) { input.Lifestyle.Adults = 21 },
+		"cooking":           func(input *store.ClientIntakeInput) { input.Lifestyle.Cooking = "never" },
+		"pet":               func(input *store.ClientIntakeInput) { input.Lifestyle.Pets = []string{"dragon"} },
+		"repeated style":    func(input *store.ClientIntakeInput) { input.Lifestyle.StylesLiked = []string{"nordic", "nordic"} },
+		"long style note": func(input *store.ClientIntakeInput) {
+			input.Lifestyle.StyleNote = strings.Repeat("字", 301)
+		},
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -276,5 +299,73 @@ func TestSubmittedIntakeShowsInRecentActivity(t *testing.T) {
 	client.do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
 	if found := intakeActivities(); len(found) != 1 || found[0].Title != "修改了需求調查" || !found[0].At.Equal(*tc.clock) {
 		t.Fatalf("updated intake activity = %+v", found)
+	}
+}
+
+func TestClientIntakeKeepsLifestyleAndReferencePhotosApart(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	intake := tc.newIntake("王小姐", "")
+	client := tc.anonymous()
+	path := "/api/share/" + intake.Token
+	condition, reference := uploadedPhotoID(client, path+"/intake-photos"), uploadedPhotoID(client, path+"/intake-photos")
+
+	client.do(http.MethodPut, path+"/intake", store.ClientIntakeInput{
+		ClientIntakeAnswers: store.ClientIntakeAnswers{ContactName: "王小姐"},
+		IntakePhotoGroups:   store.IntakePhotoGroups{PhotoIDs: []int64{condition}, ReferencePhotoIDs: []int64{condition}},
+	}, http.StatusBadRequest, nil)
+
+	answers := intakeAnswersWithReference(condition, reference)
+	var view clientIntakeView
+	client.do(http.MethodPut, path+"/intake", answers, http.StatusOK, &view)
+	for name, got := range map[string]store.ClientIntakeInput{
+		"client":   {ClientIntakeAnswers: view.Intake.ClientIntakeAnswers, IntakePhotoGroups: view.Intake.IntakePhotoGroups},
+		"designer": {ClientIntakeAnswers: tc.intake(intake.ID).ClientIntakeAnswers, IntakePhotoGroups: tc.intake(intake.ID).IntakePhotoGroups},
+	} {
+		if !reflect.DeepEqual(got, answers) {
+			t.Errorf("%s sees %+v, want %+v", name, got, answers)
+		}
+	}
+
+	var created store.Case
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-intakes/%d/case", intake.ID), store.CaseInput{Name: "王宅"}, http.StatusCreated, &created)
+	var logs []store.SiteLog
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/site-logs", created.ID), nil, http.StatusOK, &logs)
+	photosBySummary := map[string][]int64{}
+	for _, log := range logs {
+		photosBySummary[log.Summary] = log.PhotoIDs
+	}
+	conditions, references := photosBySummary[store.IntakePhotoLogSummary(1)], photosBySummary[store.IntakeReferenceLogSummary(1)]
+	if len(logs) != 2 || len(conditions) != 1 || len(references) != 1 || conditions[0] == references[0] {
+		t.Fatalf("site logs = %+v", logs)
+	}
+
+	pairable, err := tc.store.ListPairablePhotos(t.Context(), created.ID)
+	if err != nil || len(pairable) != 1 || pairable[0].ID != conditions[0] {
+		t.Errorf("pairable photos = %+v, err = %v", pairable, err)
+	}
+	archive, err := tc.store.ListArchivePhotos(t.Context(), created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	folders := map[int64]string{}
+	for _, photo := range archive {
+		folders[photo.ID] = photo.Folder
+	}
+	if folders[references[0]] != "參考照片" || folders[conditions[0]] != "施工日誌" {
+		t.Errorf("archive folders = %v", folders)
+	}
+}
+
+func TestIntakeSubmittedBeforeLifestyleQuestionsStaysReadable(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	intake := tc.newIntake("", "")
+	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", map[string]any{"contactName": "王小姐", "photoIds": []int64{}}, http.StatusOK, nil)
+	want := store.IntakeLifestyle{Pets: []string{}, Storage: []string{}, KeepItems: []string{}, StylesLiked: []string{}, StylesDisliked: []string{}}
+	if got := tc.intake(intake.ID); !reflect.DeepEqual(got.Lifestyle, want) || got.ReferencePhotoIDs == nil {
+		t.Errorf("intake = %+v", got)
 	}
 }

@@ -51,6 +51,7 @@ const (
 	canaryBankAccount   leakCanary = "bank account"
 	canaryOtherCase     leakCanary = "other case"
 	canaryOtherCaseNote leakCanary = "other case expense"
+	canaryIntakeStyle   leakCanary = "other prospect style note"
 	canaryIntakeNote    leakCanary = "client intake designer note"
 	canaryCrewAPay      leakCanary = "crew A agreed pay"
 	canaryCrewBPay      leakCanary = "crew B agreed pay"
@@ -177,8 +178,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryInternalDoc: "INTERNALDOCCANARY", canaryInternalNote: "INTERNALDOCNOTECANARY",
 			canarySignature: strings.TrimPrefix(sigDataURL, "data:image/png;base64,"), canaryBankAccount: "BANKACCOUNTCANARY",
 			canaryOtherCase: "OTHERCASECANARY", canaryOtherCaseNote: "OTHERCASEEXPCANARY",
-			canaryIntakeNote: "INTAKENOTECANARY",
-			canaryCrewAPay:   "314159", canaryCrewBPay: "161803",
+			canaryIntakeStyle: "INTAKESTYLECANARY",
+			canaryIntakeNote:  "INTAKENOTECANARY",
+			canaryCrewAPay:    "314159", canaryCrewBPay: "161803",
 			canaryClientTodo: "ASSIGNEDTASKCANARY", canaryClientReply: "CLIENTREPLYCANARY",
 			canaryTodoAck:     "TODOACKCANARY",
 			canaryCrewAPayAck: "PAYACKACANARY", canaryCrewBPayAck: "PAYACKBCANARY",
@@ -390,6 +392,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	seed.link(store.ShareClientIntake, intake.Token)
 	otherIntake := tc.newIntake("李先生", value(canaryIntakeNote))
 	seed.tokens[otherIntake.Token] = store.ShareClientIntake
+	otherAnswers := intakeAnswers()
+	otherAnswers.Lifestyle.StyleNote = value(canaryIntakeStyle)
+	client.do(http.MethodPut, "/api/share/"+otherIntake.Token+"/intake", otherAnswers, http.StatusOK, nil)
 
 	other := tc.newCase(value(canaryOtherCase))
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/invoice-info", other), store.InvoiceInfoInput{BuyerType: store.InvoiceBuyerPersonal, BuyerName: value(canaryOtherInvoice)}, http.StatusOK, nil)

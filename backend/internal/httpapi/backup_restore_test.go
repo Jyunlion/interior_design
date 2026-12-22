@@ -110,7 +110,8 @@ func seedEveryBackupTable(tc *testClient) {
 	intake := tc.newIntake("王小姐", "朋友介紹")
 	var intakePhoto map[string]int64
 	tc.anonymous().uploadPhotoTo("/api/share/"+intake.Token+"/intake-photos", http.StatusCreated, &intakePhoto)
-	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(intakePhoto["id"]), http.StatusOK, nil)
+	intakeReference := uploadedPhotoID(tc.anonymous(), "/api/share/"+intake.Token+"/intake-photos")
+	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswersWithReference(intakePhoto["id"], intakeReference), http.StatusOK, nil)
 
 	client := tc.anonymous()
 	caseID := tc.newCase("林宅")

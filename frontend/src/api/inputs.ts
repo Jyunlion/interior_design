@@ -76,9 +76,11 @@ import type { CrewClaimInput, CrewClaimRecordInput, CrewClaimReturnInput } from 
 export const crewClaimInput = only<CrewClaimInput>({ name: true, amount: true, description: true, photoIds: true, resubmittedFrom: true })
 export const crewClaimRecordInput = only<CrewClaimRecordInput>({ amount: true, spentOn: true, payee: true, note: true, paid: true, paidOn: true, expectedPayOn: true })
 export const crewClaimReturnInput = only<CrewClaimReturnInput>({ reason: true })
-import type { ClientIntakeCreateInput, ClientIntakeInput } from './types.ts'
+import type { ClientIntakeCreateInput, ClientIntakeInput, IntakeLifestyle } from './types.ts'
 export const clientIntakeCreateInput = only<ClientIntakeCreateInput>({ label: true, note: true })
-export const clientIntakeInput = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, houseType: true, spaces: true, finishBy: true, photoIds: true })
+const intakeLifestyle = only<IntakeLifestyle>({ adults: true, children: true, elders: true, pets: true, cooking: true, storage: true, keepItems: true, keepNote: true, stylesLiked: true, stylesDisliked: true, styleNote: true })
+const clientIntakeFields = only<ClientIntakeInput>({ contactName: true, phone: true, address: true, areaPing: true, budget: true, houseType: true, spaces: true, finishBy: true, lifestyle: true, photoIds: true, referencePhotoIds: true })
+export const clientIntakeInput = (input: ClientIntakeInput) => clientIntakeFields({ ...input, lifestyle: intakeLifestyle(input.lifestyle) })
 import type { QuoteValidUntilInput } from './types.ts'
 export const quoteValidUntilInput = only<QuoteValidUntilInput>({ validUntil: true })
 import type { CrewNameDismissalInput } from './types.ts'
