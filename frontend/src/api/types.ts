@@ -7,6 +7,7 @@ export type LineItem = {
   brandModel: string
   note: string
   unitCost?: number
+  selectionId?: number
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -1387,6 +1388,8 @@ export type SelectionTakeBack = {
   answeredBy: string
   takenBackAt: string
   takenBackBy: string
+  changeOrderId?: number | null
+  changeOrderNumber?: number
 }
 
 export type SelectionChangeOrderInput = { selectionIds: number[] }
@@ -1409,6 +1412,7 @@ export type Selection = SelectionInput & {
   priceSettled?: boolean
   fingerprint?: string
   takeBackUntil?: string
+  takeBackBlocked?: 'change_order' | 'arranged'
 }
 
 export type ExpenseInput = {

@@ -54,7 +54,7 @@ test('an edit while the page is open refuses only that item, and a mistaken tap 
     await clientPage.reload()
     await expect(clientPage.getByRole('list', { name: '已確認的選材' })).toContainText('客廳・地板')
     await expect(clientPage.getByRole('button', { name: /收回這個回覆/ })).toHaveCount(0)
-    await expect(clientPage.getByText('沒有「收回」按鈕的項目要更改，請直接跟設計師說。')).toBeVisible()
+    await expect(clientPage.getByText('設計師已經照這個選擇往下安排，所以不能在這裡收回。要更改請直接跟設計師說。')).toBeVisible()
   })
 
   expect([...failures, ...clientFailures]).toEqual([])

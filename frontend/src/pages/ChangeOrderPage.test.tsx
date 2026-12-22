@@ -83,6 +83,67 @@ describe('ChangeOrderPage new order draft', () => {
     expect(await screen.findByRole('link', { name: '客廳・地板' })).toHaveAttribute('href', '/cases/7?tab=selections')
   })
 
+  it('keeps the link when the price line is renamed, and releases it when the line is removed', async () => {
+    const line = (selectionId: number, name: string, unitPrice: number) => ({ trade: '', name, unit: '式', quantityMilli: 1000, unitPrice, brandModel: '', note: '', selectionId, amount: unitPrice })
+    const order = { ...saved, total: 15000, items: [line(1, '廚房 檯面 選材價差', 12000), line(2, '客廳 地板 選材價差', 3000)] }
+    const puts: { items: { name: string; selectionId?: number }[] }[] = []
+    let deleted = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/change-orders/9')) {
+          if (init?.method === 'DELETE') {
+            deleted += 1
+            return Promise.resolve(new Response(null, { status: 204 }))
+          }
+          if (init?.method === 'PUT') {
+            puts.push(JSON.parse(String(init.body)))
+            return respond({ ...order, items: puts.at(-1)!.items.map((item) => ({ ...item, amount: 0 })) })
+          }
+          return respond(order)
+        }
+        if (url.endsWith('/selections')) {
+          const billed = puts.at(-1)?.items.map((item) => item.selectionId) ?? [1, 2]
+          return respond([{ id: 1, location: '廚房', item: '檯面' }, { id: 2, location: '客廳', item: '地板' }].map((s) => ({ ...s, changeOrderId: billed.includes(s.id) ? 9 : undefined })))
+        }
+        if (url.endsWith('/selection-take-backs')) {
+          return respond([{ id: 1, changeOrderId: 9, location: '客浴', item: '龍頭' }, { id: 2, changeOrderId: 3, location: '主臥', item: '窗簾' }])
+        }
+        return respond(/client-requests|measurements|link-opens|catalog/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: '廚房・檯面、客廳・地板' })).toBeTruthy()
+    expect(await screen.findByText(/業主收回了「客浴・龍頭」的確認/)).not.toHaveTextContent('窗簾')
+    fireEvent.click(screen.getByRole('button', { name: /廚房 檯面 選材價差/ }))
+    fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '石英石檯面' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存')).toBeTruthy()
+    expect(puts[0].items.map(({ name, selectionId }) => [name, selectionId])).toEqual([['石英石檯面', 1], ['客廳 地板 選材價差', 2]])
+
+    fireEvent.click(screen.getByRole('button', { name: '第 1 項其他動作' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /刪除/ }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存，拿掉的價差已放回選材頁')).toBeTruthy()
+    expect(await screen.findByRole('link', { name: '客廳・地板' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '刪除這張草稿' }))
+    const asked = screen.getByRole('alertdialog', { name: '刪除變更單 #1' })
+    expect(asked).toHaveTextContent('「客廳・地板」的價差會放回選材頁')
+    expect(deleted).toBe(0)
+    fireEvent.click(within(asked).getByRole('button', { name: '確定刪除' }))
+    expect(await screen.findByText('案件頁')).toBeTruthy()
+    expect(deleted).toBe(1)
+  })
+
   it('previews which billing period the draft total lands in', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input)

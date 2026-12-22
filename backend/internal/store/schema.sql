@@ -1420,4 +1420,20 @@ CREATE TABLE IF NOT EXISTS client_need_confirmations (
 ALTER TABLE share_links ADD COLUMN IF NOT EXISTS content_baseline TEXT NOT NULL DEFAULT '';
 ALTER TABLE crew_contacts ADD COLUMN IF NOT EXISTS statement_baseline TEXT NOT NULL DEFAULT '';
 ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS content_changed_at TEXT;
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS selection_id BIGINT REFERENCES material_selections(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS line_items_selection ON line_items (selection_id) WHERE selection_id IS NOT NULL;
+ALTER TABLE selection_take_backs ADD COLUMN IF NOT EXISTS change_order_id BIGINT REFERENCES change_orders(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS selection_take_backs_change_order ON selection_take_backs (change_order_id) WHERE change_order_id IS NOT NULL;
+UPDATE line_items li SET selection_id = s.id
+FROM material_selections s
+WHERE li.owner_kind = 'change_order' AND li.owner_id = s.change_order_id
+  AND NOT EXISTS (SELECT 1 FROM line_items linked WHERE linked.selection_id = s.id)
+  AND li.id = (SELECT line.id FROM line_items line
+               WHERE line.owner_kind = 'change_order' AND line.owner_id = s.change_order_id AND line.selection_id IS NULL
+                 AND (line.name = BTRIM(s.location || ' ' || s.item) || ' 選材價差' OR line.brand_model = s.spec)
+               ORDER BY line.name = BTRIM(s.location || ' ' || s.item) || ' 選材價差' DESC, line.position LIMIT 1);
+UPDATE material_selections s SET change_order_id = NULL
+FROM change_orders o
+WHERE o.id = s.change_order_id AND o.status = 'draft'
+  AND NOT EXISTS (SELECT 1 FROM line_items li WHERE li.owner_kind = 'change_order' AND li.owner_id = o.id AND li.selection_id = s.id);
 ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS agreed BOOLEAN NOT NULL DEFAULT FALSE;

@@ -55,7 +55,7 @@ func (a *api) exportChangeOrderXLSX(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	order.Items = store.WithoutCosts(order.Items)
+	order.Items = store.ItemsForClient(order.Items)
 	document := changeOrderDocument(order, c, studio)
 	writeXLSX(w, document, fmt.Sprintf("變更單-%s-%d.xlsx", fileNamePart(c.Name), order.Number), fmt.Sprintf("change-order-%d.xlsx", order.ID))
 }
