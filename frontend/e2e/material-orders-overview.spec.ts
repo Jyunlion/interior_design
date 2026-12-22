@@ -16,7 +16,7 @@ test('designer reviews unarrived materials across two cases, filters by vendor a
   await test.step('seed two cases with orders from two vendors', async () => {
     const first = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: overdueCase })
     const second = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: lateCase })
-    await apiCall(page, 'POST', `/cases/${second.id}/schedule`, { trade: '泥作', startsOn: taipeiDaysFromToday(2), endsOn: taipeiDaysFromToday(4) })
+    await apiCall(page, 'POST', `/cases/${second.id}/schedule`, { trade: '泥作', startsOn: taipeiDaysFromToday(20), endsOn: taipeiDaysFromToday(22) })
     await apiCall(page, 'POST', `/cases/${first.id}/material-orders`, {
       item: overdueItem,
       vendor: overdueVendor,
@@ -31,7 +31,7 @@ test('designer reviews unarrived materials across two cases, filters by vendor a
       note: '',
       trade: '泥作',
       orderedOn: taipeiDaysFromToday(-1),
-      expectedOn: taipeiDaysFromToday(3),
+      expectedOn: taipeiDaysFromToday(21),
     })
   })
 
