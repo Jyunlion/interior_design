@@ -3628,7 +3628,8 @@ html {
 
 #waiting-client,
 #case-todos,
-#crew-issues {
+#crew-issues,
+[id^='schedule-'] {
   scroll-margin-top: calc(var(--header-height) + 8px);
 }
 

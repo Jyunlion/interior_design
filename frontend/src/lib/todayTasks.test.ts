@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Case, CaseSummary, Payable, StopNotice } from '../api/types.ts'
+import type { Case, CaseSummary, Payable, ReadinessGap, StopNotice } from '../api/types.ts'
 import { todayTaskOrder, todayTasks } from './todayTasks.ts'
 
 function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case {
@@ -33,6 +33,42 @@ describe('todayTasks warranty check-in', () => {
   it('groups several cases into one focus task', () => {
     expect(todayTasks([expiring(7, '林宅', 12), expiring(8, '陳宅', 3)], [])).toEqual([
       { key: 'warrantyCheckin', label: '保固快到期 2 案', detail: '林宅、陳宅', focus: 'warrantyCheckin' },
+    ])
+  })
+})
+
+describe('todayTasks readiness before a crew starts', () => {
+  const unready = (startsOn: string, gaps: ReadinessGap[]) => ({ crewReadiness: [{ assignmentId: 41, trade: '泥作', startsOn, gaps }] })
+  const selections: ReadinessGap = { kind: 'selections', names: ['壁磚'], sent: true }
+  const drawing: ReadinessGap = { kind: 'drawing', id: 2, names: ['平面圖 第 1 版'] }
+  const material: ReadinessGap = { kind: 'material', id: 3, names: ['地磚'], dueOn: '2026-12-26' }
+
+  it('gathers everything a crew lacks into one row instead of repeating it in the reminder, drawing and material rows', () => {
+    const one = [
+      makeCase(7, '林宅', { ...unready('2026-12-24', [selections, material, drawing]), clientRemindsDue: 2, drawingRemindsDue: 1, selectionRemindsDue: 1, materialOrdersLate: 1, materialOrdersBlocking: 1 }),
+      makeCase(8, '陳宅', {}),
+    ]
+    expect(todayTasks(one, [], '2026-12-21')).toEqual([
+      { key: 'crewReadiness', label: '林宅・進場前還缺東西', detail: '泥作 12/24（四）進場，還缺 1 項選材、1 項材料、1 份圖面簽名', to: '/cases/7?tab=schedule#schedule-41' },
+    ])
+  })
+
+  it('keeps reminders and material orders that no upcoming crew waits for', () => {
+    const one = [makeCase(7, '林宅', { ...unready('2026-12-24', [selections]), clientRemindsDue: 3, drawingRemindsDue: 1, selectionRemindsDue: 1, materialOrdersOverdue: 2, materialOrdersBlocking: 1 })]
+    expect(todayTasks(one, [], '2026-12-21').map((task) => [task.key, task.label])).toEqual([
+      ['crewReadiness', '林宅・進場前還缺東西'], ['remind', '該提醒業主 1 案'], ['drawings', '圖面等業主確認 1 份'], ['materialOrders', '材料到貨要追 1 項'],
+    ])
+  })
+
+  it('still opens the overview when the material orders of two cases need chasing', () => {
+    const two = [makeCase(7, '林宅', { ...unready('2026-12-24', [material]), materialOrdersLate: 1, materialOrdersBlocking: 1 }), makeCase(8, '陳宅', { materialOrdersOverdue: 1 })]
+    expect(todayTasks(two, [], '2026-12-21').at(-1)).toEqual({ key: 'materialOrders', label: '材料到貨要追 1 項', detail: '陳宅', to: '/materials' })
+  })
+
+  it('uses one filter row for several cases, soonest first', () => {
+    const two = [makeCase(7, '林宅', unready('2026-12-26', [drawing])), makeCase(8, '陳宅', unready('2026-12-23', [selections]))]
+    expect(todayTasks(two, [], '2026-12-21')).toEqual([
+      { key: 'crewReadiness', label: '進場前還缺東西 2 案', detail: '陳宅 泥作 12/23（三）、林宅 泥作 12/26（六）', focus: 'crewReadiness' },
     ])
   })
 })
@@ -244,6 +280,7 @@ describe('todayTasks order', () => {
 
   it('defines the order once with happening problems first and preparation last', () => {
     expect(todayTaskOrder.slice(0, 4)).toEqual(['crewIssuesWaiting', 'delayRisk', 'payables', 'billing'])
+    expect(todayTaskOrder.slice(4, 8)).toEqual(['overpayments', 'crewIssues', 'crewReadiness', 'remind'])
     expect(todayTaskOrder.slice(-6)).toEqual(['stopNotice', 'resume', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady'])
   })
 })

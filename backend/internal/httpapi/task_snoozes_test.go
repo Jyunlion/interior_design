@@ -49,7 +49,7 @@ func TestTaskSnoozesLimitRiskyTasksToTomorrow(t *testing.T) {
 	tc.login()
 	today := tc.clock.In(domain.Taipei)
 	day := func(offset int) string { return today.AddDate(0, 0, offset).Format(time.DateOnly) }
-	for _, key := range []string{"delayRisk", "payables"} {
+	for _, key := range []string{"delayRisk", "payables", "crewReadiness"} {
 		tc.do(http.MethodPut, "/api/task-snoozes", store.TaskSnoozeInput{TaskKey: key, Fingerprint: "x", Until: day(1)}, http.StatusNoContent, nil)
 		tc.do(http.MethodPut, "/api/task-snoozes", store.TaskSnoozeInput{TaskKey: key, Fingerprint: "y", Until: day(2)}, http.StatusBadRequest, nil)
 	}
