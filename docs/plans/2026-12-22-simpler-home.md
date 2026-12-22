@@ -1,18 +1,16 @@
-# 首頁精簡：先看今天最急的幾件（需求 #477）
+# 首頁精簡：先看今天最急的幾件
 
 - 日期：2026-12-22
 - 狀態：完成
-- PR：https://github.com/Jyunlion/interior_design/pull/550
-- 接續：[home-today-list](2026-12-15-home-today-list.md)、[case-alerts-complete](2026-12-22-case-alerts-complete.md)、[home-task-snooze](2026-12-19-home-task-snooze.md)
+- 需求：#477；接 [home-today-list](2026-12-15-home-today-list.md)、[case-alerts-complete](2026-12-22-case-alerts-complete.md)、[home-task-snooze](2026-12-19-home-task-snooze.md)
+- PR：[#550](https://github.com/Jyunlion/interior_design/pull/550)
 
 ## 目標
 使用者測試只有 4 個進行中的案件，首頁「今天要做的事」就有 15 列，多半只寫「某某等 3 案」；下面「需要處理」每案再說一次，「最近的回覆」又說一次，同一筆師傅請款出現在四個地方。案件頁還一處寫 11 件、一處寫 12 件。
 
-設計師在工地單手打開首頁，10 秒內要知道今天先做哪三件事。
+設計師在工地單手打開首頁，10 秒內要知道今天先做哪三件事。結果（12 案，4 案進行中）：390 寬 4,726 → 2,744px，360 寬 4,798 → 2,844px。
 
-## 範圍
-- 包含：首頁提醒分成「先處理」與四組、案件卡只留數字、最近回覆不重複還列著的事、件數統一。
-- 不包含：案件頁版面（只改件數的算法）、通知、資料表。
+不做：案件頁版面（只改件數的算法）、通知、資料表。
 
 ## 規則
 - **一件事只出現一次**：先看它是不是先處理，不是就進一個組。案件卡只寫數字，最近回覆藏起首頁還列著的那幾筆（處理完就回到最近回覆）。
@@ -36,17 +34,6 @@
 - `components/TodayTasks.tsx`、`components/HomeTaskRow.tsx`；樣式在 `styles/today-tasks.css`。
 - `lib/todayTasks.ts` 補上原本只在案件卡出現的種類；`lib/recentActivity.ts` 的 `withoutListed` 藏起還列著的回覆。
 - 後端：案件摘要多 `nextCrewRequest`（最早要的那項叫料，業主看不到）；`/api/day-reminders` 不再回傳叫料；只能延到明天的清單多 5 種。
-- 沒有資料表變更。
-
-## 驗證方式
-- `homeTasks.test.ts`：每一種提醒各有一個樣本，缺一種就失敗；今明到期、多案排序、件數一致。
-- `TodayTasks.test.tsx`、`CaseListPage.test.tsx`、`recentActivity.test.ts`、`WaitingOnClient.test.tsx`；`e2e/case-alerts-complete.spec.ts` 比對首頁、案件卡與案件頁的件數。
-- 大量資料（12 案，4 案進行中）的首頁高度：
-
-| 寬度 | 改版前 | 改版後 | 縮短 |
-|---|---|---|---|
-| 390 | 4726px | 2744px | 41.9% |
-| 360 | 4798px | 2844px | 40.7% |
 
 ## 風險
 - 一列的「稍後」會延後所有案件的同一種提醒；內容變了（例如多一案）會自動回來。

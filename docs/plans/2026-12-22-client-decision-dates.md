@@ -9,12 +9,9 @@
 
 設計師看得到已確認選材的最晚下訂日，還沒決定的業主卻從來不知道期限。讓業主知道每一項哪天前要決定、為什麼，日期跟著排程走。
 
-## 範圍
+不做：師傅端、其他文件、行事曆訂閱（.ics）、扣掉假日的交期。
 
-- 做：待選項目的決定期限、設計師改期或取消、業主選材頁與進度連結顯示、日期變動時寫出原本哪天、提早提醒設計師、LINE 提醒寫出項目與日期。
-- 不做：師傅端、其他文件、行事曆訂閱（.ics）、扣掉假日的交期。
-
-## 業務規則
+## 規則
 
 1. 決定期限＝最晚下訂日往前 3 天，和「選材該下訂」開始提醒的天數是同一個常數（`domain.OrderSoonDays`），所以業主最後一天才決定，設計師仍有 3 天下訂。最晚下訂日直接用原本的規則（`orderingWork.toOrder`），前端不另算。
 2. 跟原規則一樣算日曆天，不避開週日與假日：交期 14 天、泥作 1/27 進場 → 1/13 前要訂 → 1/10 前決定。
@@ -48,7 +45,3 @@
 | POST | `/api/cases/{id}/selections` | 多收選填的 `decideBy`、`leadDays` |
 
 選材多 `decision`（業主端只有 `by`、`changedFrom`），選材待辦多 `decisions`，案件摘要多 `selectionDecisions`（業主端清掉）。
-
-## 驗證方式
-
-`material_order_test.go`（手算日期，含跨年、春節、閏日、交期 0）、`selection_decisions_test.go`、`selection_change_guard_test.go`、`selectionDecisions.test.ts`；e2e `selection-decide-by`。

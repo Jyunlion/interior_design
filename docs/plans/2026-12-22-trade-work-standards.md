@@ -1,8 +1,8 @@
-# 各工種的施工要求：存一次，排程帶入，師傅逐條看（需求 #470）
+# 各工種的施工要求：存一次，排程帶入，師傅逐條看
 
 - 日期：2026-12-22
 - 狀態：完成
-- 來源：自主開發 #470
+- 需求：#470
 - PR：[#538](https://github.com/Jyunlion/interior_design/pull/538)
 
 ## 目標
@@ -26,9 +26,3 @@
 - 資料表 `studio_work_standards`；欄位 `crew_assignments.work_standards`。
 - API：`GET/PUT/DELETE /api/work-standards`；排程輸入多 `standards`（不送就不變）；師傅連結多 `standards: [{ text, new }]`。
 - 前端：`lib/{tradeLists,workStandards}.ts`、`components/TradeLinesEditor.tsx`（與拍照清單共用的編輯頁）、`components/case/{StandardsField,StandardsReminder}.tsx`、`components/case/tradeChoice.ts`（與拍照清單共用）、`components/share/CrewStandards.tsx`。
-
-## 文件整理
-- README、`design.md`、`architecture.md`、師傅連結重排計畫各補一句。
-
-## 驗證方式
-- `work_standards_test.go`、還原與分享外洩掃描、`stale_page_confirm_test.go`；前端單元測試；e2e `work-standards`。

@@ -1,9 +1,9 @@
-# 清單改到一半不給業主看，完工後又改要提醒補做（需求 #479）
+# 清單改到一半不給業主看，完工後又改要提醒補做
 
 - 日期：2026-12-22
 - 狀態：完成
+- 需求：#479（使用者測試）；接 [client-needs-list](2026-12-22-client-needs-list.md)、[switch-outlet-list](2026-12-22-switch-outlet-list.md)、[crew-content-changes](2026-12-22-crew-content-changes.md)
 - PR：[#549](https://github.com/Jyunlion/interior_design/pull/549)
-- 來源：使用者測試；接 [client-needs-list](2026-12-22-client-needs-list.md)、[switch-outlet-list](2026-12-22-switch-outlet-list.md)、[crew-content-changes](2026-12-22-crew-content-changes.md)
 
 ## 目標
 
@@ -49,11 +49,7 @@
 - API：清單多 `unsent`、`sentLines`（只給設計師）；分享頁多 `unsent`（預覽）；師傅連結多 `outlets.revising`、`contentUpdate.afterDone`；排程多 `doneChange`。
 - 有修改的清單頁不放進分享頁快取，避免預覽與業主看到的混用。
 
-## 驗證方式
-
-- 後端 `client_list_sent_test.go`、`client_list_backfill_test.go`、`crew_content_test.go`、還原與外洩掃描；前端 `OutletsPage`、`OutletsView`、`CrewOutlets`、`CrewDoneReview`、`crewHolds`、`crewFocus`、`crewChanges`；e2e `outlet-list`、`client-needs`。
-
-## 已知限制
+## 風險
 
 - 選材同一組的選項分幾次加時，業主可能先看到不完整的一組；已回覆的不受影響。
 - 複製文字就算傳了，設計師複製後沒貼出去，業主打開連結仍會看到新版。

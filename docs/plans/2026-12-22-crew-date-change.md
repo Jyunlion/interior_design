@@ -29,8 +29,5 @@
 - API：排程多 `dateChange`、`datesSeenAt`；進場連結與我的行程多 `dateChange`（只有日期）。
 - 師傅各頁頁首的字放大鈕改為靠右浮動，標題自動繞開；`e2e/large-text.spec.ts` 檢查所有分享頁頁首文字不在按鈕底下。
 
-## 驗證方式
-- `crew_date_change_test.go`、`crew_date_backfill_test.go`、`crewDateChange.test.ts`、`crewFocus.test.ts`、`CrewClaims`／`ScheduleTab` 測試；e2e `crew-date-change`、`large-text`。
-
-## 已知限制
+## 風險
 - 先只改師傅名字、之後才改日期，系統當成同一位師傅。

@@ -61,7 +61,7 @@
 - API（設計師）：`GET/PUT/DELETE /api/photo-lists`、`GET /api/cases/{id}/concealed-photos`、`POST /api/photo-items/{id}/photos`、`DELETE /api/photo-items/{id}/photos/{photoId}`、`PUT /api/photo-items/{id}/waived`；排程新增與更新多 `photoList`（省略代表不變，`[]` 代表清空）。
 - API（師傅連結）：`POST /api/share/{token}/photo-items/{id}/photos`、`POST …/photos/{photoId}/remove`；`/done` 多 `photosMissingReason`。
 - `coverHolds`（工種與項目名稱）在排程、師傅連結、`POST /api/schedule/{id}/link` 與明日提醒；`nextTrade` 多 `photosMissing` 與下一組的 `coverHolds`。規則在 `store/cover_holds.go`，與進場前檢查共用 `dueBefore`，不增加查詢次數。
-- 前端：`lib/photoLists.ts`、`components/case/{PhotoListField,CrewPhotoChecklist,ConcealedPhotos}.tsx`、`components/share/{CrewPhotoList,CrewMissingPhotos,CoverHoldNotice}.tsx`、`components/MissingPhotosAsk.tsx`、`pages/PhotoListsPage.tsx`。
+- 前端：`lib/photoLists.ts`、`components/case/{PhotoListField,CrewPhotoChecklist,ConcealedPhotos}.tsx`、`components/share/{CrewPhotoList,CrewMissingPhotos,CrewHolds}.tsx`、`components/MissingPhotosAsk.tsx`、`pages/PhotoListsPage.tsx`。
 
 ## 風險
 - 工種名稱自由填寫，寫成清單沒有的名字（例如「鑽孔」）不會帶入，也不會提醒。

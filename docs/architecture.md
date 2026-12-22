@@ -1,6 +1,6 @@
 # 架構
 
-依程式碼整理現況（2026-12-22 核對），並標出與 `wf-architecture` 基本規則不同的地方。新功能照這份做；要改結構另開重構項目，不混在功能 PR 裡。
+依程式碼整理的現況（2026-12-22 核對）。新功能照這份做；要改結構另開重構項目，不混在功能 PR 裡。
 
 ## 概觀
 
@@ -34,7 +34,7 @@ flowchart LR
 backend/
   cmd/server      正式程式進入點：讀環境變數、組裝 store／blob／httpapi
   cmd/restore     從備份 JSON 還原（說明見 deploy.md）
-  cmd/seedbig     本機大量資料量測、依序來回次數、SQL 追蹤（含每句耗時）與首頁同時載入量測（`-home -db-latency 10ms` 模擬遠端資料庫；CI 不跑）
+  cmd/seedbig     本機大量資料量測、SQL 追蹤與首頁同時載入（`-home -db-latency 10ms` 模擬遠端資料庫；CI 不跑）
   cmd/snapshot    抓取各 API 回應前後比對，用在重構前後確認行為不變
   internal/domain   純商業規則：金額、稅、付款節點、請款時機、結算、保固、報價差異、可施工日與國定假日（不碰資料庫與 HTTP）
   internal/store    資料存取與用例：每個功能一個檔案，schema.sql 內嵌
@@ -77,11 +77,11 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 89 張表，完整定義看 `backend/internal/store/schema.sql`。以案件（`cases`）為中心：
 
-- **報價與金流**：`quotes`（版本）→ `line_items`（`space` 是空間，空字串等於全室／未分，存檔時由 `domain.ItemSpace` 統一；`outlet_kind`、`outlet_count` 記報價那一筆來自開關插座表的哪一種、當時幾處，用來提醒表改過）、`change_orders`（編號由 `nextChangeOrderNumber` 給；刪掉傳過的單時，`cases.last_shown_change_order_number` 記住它的編號）、`payment_milestones`／`milestone_payments`、`case_expenses`、`settlements`、`client_refunds`／`deleted_client_refunds`（溢收退款與刪除稽核）。
+- **報價與金流**：`quotes`（版本）→ `line_items`（`space` 空字串等於全室／未分，存檔時由 `domain.ItemSpace` 統一；`outlet_kind`、`outlet_count` 記來自開關插座表的哪一種、當時幾處）、`change_orders`（編號由 `nextChangeOrderNumber` 給；刪掉傳過的單時，`cases.last_shown_change_order_number` 記住它的編號）、`payment_milestones`／`milestone_payments`、`case_expenses`、`settlements`、`client_refunds`／`deleted_client_refunds`（溢收退款與刪除稽核）。
 - **概算**：`case_estimates`（每版一列，`lines` 為 JSON，傳出後鎖定）；`estimate_defaults` 跨案，記住設計師自己填過的金額（主鍵 `trade_key, house_type, level`）。
-- **設計階段**：`client_needs`（業主的需求，一項一列）、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好）、`case_outlets`、`case_outlet_confirmations`、`case_outlet_lists`（開關插座表，同一套確認流程，共用 `store/client_lists.go`）、`design_agreements`（委託單，每版一列；簽名後各期寫進 `payment_milestones`，以 `design_agreement_id` 相連）、`design_steps`（設計時程；`first_due_on` 是業主看過後才改期的原訂日，`client_due_on` 是業主按「知道了」的日期）、`design_proposals`（每版一列，`group_id`＋`version`）→ `design_proposal_options` → `design_proposal_sections` → `design_proposal_items`（指向 `photos`，版本與方案共用同一張照片）。
-- **選材與材料**：`material_selections`（`proposal_item_id` 指回提案、`change_order_id` 指向價差做成的變更單，變更單那一行以 `line_items.selection_id` 指回來，兩邊由 `billSelectionLines` 一起改，`crew_supplied_at` 是師傅自備、`decide_by_set` 是設計師自己訂的決定期限、`lead_days` 是設計師說的交期（0＝現貨，材料庫有填以材料庫為準），前兩個都記在同位置同項目的每一筆；沒訂的期限由 `store/selection_decisions.go` 從最晚下訂日推算，不存；`answer_id` 把同一次回覆的各選項綁在一起，收回時照它還原）、`selection_take_backs`（業主收回的回覆原文，選材刪除後仍留著）、`client_supplied_items`、`material_orders`（向廠商下訂與到貨；`selection_id` 是對應的選材，業主改選或重選靠它判斷）。
-- **工地**：`site_logs` → `photos`；`crew_assignments`（`known_*` 是師傅知道的日期，改日期一律經過 `moveCrewDates`；`work_standards` 是排程當下的施工要求）→ `crew_content_views`（師傅看過的設計師交代、施工要求與開關插座：`shown` 是進場連結上次顯示的，拿來告訴設計師師傅看過了沒；`known` 是師傅按「知道改了哪裡」時的，拿來在連結上標出改了哪裡；`done` 是回報完工時看過的，拿來提醒完工後又改了什麼。內容只由 `store/crew_content.go` 的一段 SQL 組成，要多追蹤一種內容就加在那裡）、`crew_issues`（現場問題，可連到轉出的待辦與變更單）、`crew_photo_items`（封起來前要拍的項目，照片以 `photos.crew_photo_item_id` 相連；刪除排程時有照片的項目留在案件，工種與師傅名另存）。
+- **設計階段**：需求清單 `client_needs`、`client_need_confirmations`（業主確認的每一版全文）、`case_need_lists`（`sent_lines` 是上次傳給業主的全文，業主與師傅只看這一份；`unsent` 是有修改還沒傳，`awaiting` 是傳過的等業主確認，都在寫入時算好）；開關插座表 `case_outlets`、`case_outlet_confirmations`、`case_outlet_lists`（同一套確認流程，共用 `store/client_lists.go`）、`design_agreements`（委託單，每版一列；簽名後各期寫進 `payment_milestones`，以 `design_agreement_id` 相連）、`design_steps`（設計時程；`first_due_on` 是業主看過後才改期的原訂日，`client_due_on` 是業主按「知道了」的日期）、`design_proposals`（每版一列，`group_id`＋`version`）→ `design_proposal_options` → `design_proposal_sections` → `design_proposal_items`（指向 `photos`，版本與方案共用同一張照片）。
+- **選材與材料**：`material_selections`（一個選項一列。`change_order_id` 指向價差做成的變更單，那一行以 `line_items.selection_id` 指回來，兩邊由 `billSelectionLines` 一起改；`crew_supplied_at`（師傅自備）與 `decide_by_set`（設計師訂的決定期限）記在同位置同項目的每一筆；沒訂的期限由 `store/selection_decisions.go` 從最晚下訂日推算，不存；`answer_id` 把同一次回覆的各選項綁在一起，收回時照它還原）、`selection_take_backs`（業主收回的回覆原文，選材刪除後仍留著）、`client_supplied_items`、`material_orders`（向廠商下訂與到貨；`selection_id` 是對應的選材，業主改選或重選靠它判斷）。
+- **工地**：`site_logs` → `photos`；`crew_assignments`（`known_*` 是師傅知道的日期，改日期一律經過 `moveCrewDates`；`work_standards` 是排程當下的施工要求）→ `crew_content_views`（師傅看過的設計師交代、施工要求與開關插座：`shown` 是進場連結上次顯示的，`known` 是師傅按「知道改了哪裡」時的，`done` 是回報完工時看過的。內容只由 `store/crew_content.go` 的一段 SQL 組成，要多追蹤一種內容就加在那裡）、`crew_issues`（現場問題，可連到轉出的待辦與變更單）、`crew_photo_items`（封起來前要拍的項目，照片以 `photos.crew_photo_item_id` 相連；刪除排程時有照片的項目留在案件，工種與師傅名另存）。
 - **圖面**：`case_documents` → `document_approvals`（業主簽名確認某一版）、`crew_drawing_views`（師傅按「我看過新版」的紀錄，工種與師傅名另存，刪除排程後仍留著）、`drawing_reviews` → `drawing_review_items`（AI 檢查，每版只留最近一次）。
 - **驗收與完工**：`punch_items`、`before_after_pairs`（前後對照）、`handover_items`（點交）、`client_feedback`（回饋與作品授權）。
 - **跨案**：`catalog_items`、`quote_bundles`、`materials` → `material_photos`（材料庫，`lead_days` 是平常交期；照片和案件的 `photos` 分開，帶入與存回都複製檔案）、`crew_contacts`、`client_intakes`、`task_snoozes`、`stop_notices`（經 `stop_notice_cases` 套到多案，讀取案件時併入可施工日；`stop_notice_sends` 記傳送時間）。
@@ -94,8 +94,8 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 命名：`snake_case`、複數表名、`id` 主鍵、外鍵 `<entity>_id`、`created_at`／`updated_at`。
 - 型別：主鍵 `BIGINT GENERATED BY DEFAULT AS IDENTITY`（單列設定表用 `id = 1` 檢查）；金額一律 `BIGINT` 整數新台幣；坪數 `DOUBLE PRECISION`；時間存 `TEXT`（UTC RFC 3339，由 `store` 統一格式化）；新的布林欄位用 `BOOLEAN`。
 - 索引：依實際查詢加（多為 `case_id`），用 `seedbig -trace` 確認沒有 N+1。以 `EXISTS (… WHERE x_id = o.id)` 反查的欄位也要有索引，否則每個案件都會掃整張表。每列都跑一次的子查詢要找「還沒有照片」這類缺少的資料時，用 `(SELECT id … LIMIT 1) IS NULL`；`NOT EXISTS` 可能被規劃成每列掃完整個索引。
-- 連線與延遲：正式站到 Neon 每次查詢約多 10 ms 來回，查詢次數比單句快慢更要緊。連線池 10 條（閒置也保留 10 條，避免每次重連）；同一請求裡互不相依的讀取用 `Store.concurrently` 一起跑，全站搜尋（`concurrentlyUpTo`）與 `httpapi` 組公開連結頁、業主待辦的讀取（`Store.Together`＋`share_reads.go`，最長的一串排最前面）一次最多 5 個步驟，不占滿連線池，在 `ReadSnapshot` 交易內自動改成逐一執行；`httpapi` 要補的摘要欄位用 `CaseEnricher` 跟 store 的摘要同一波跑，不要等列表回來再查。並行的步驟只能寫各自的欄位，不要整個複製共用的結構（`for _, c := range cases` 也算複製，`-race` 會抓到）。查詢與來回次數上限測試：首頁（案件列表、溢收、洽談中的客人、近況、行程）與案件的需求、開關插座、設計時程、叫料、業主自備分頁在 `home_round_trips_test.go`，單一案件頁在 `case_summary_test.go`，公開連結第一次開啟在 `share_round_trips_test.go`，請款、業主待辦與進度連結在 `share_payments_query_count_test.go`；加摘要欄位超標時先併進現有查詢或同一波。
-- JIT：`schema.sql` 末尾把資料庫預設 `jit` 關掉；案件摘要查詢的估計成本約 130 案就超過 JIT 門檻，編譯一次就要 100 ms 以上，這種小資料量查詢用不到。
+- 連線與延遲：正式站到 Neon 每次查詢約多 10 ms 來回，查詢次數比單句快慢更要緊。連線池 10 條（閒置也保留 10 條，避免每次重連）；同一請求裡互不相依的讀取用 `Store.concurrently` 一起跑，全站搜尋（`concurrentlyUpTo`）與 `httpapi` 組公開連結頁、業主待辦的讀取（`Store.Together`＋`share_reads.go`，最長的一串排最前面）一次最多 5 個步驟，不占滿連線池，在 `ReadSnapshot` 交易內自動改成逐一執行；`httpapi` 要補的摘要欄位用 `CaseEnricher` 跟 store 的摘要同一波跑，不要等列表回來再查。並行的步驟只能寫各自的欄位，不要整個複製共用的結構（`for _, c := range cases` 也算複製，`-race` 會抓到）。查詢與來回次數上限寫在 `home_round_trips_test.go`、`case_summary_test.go`、`share_round_trips_test.go`、`share_payments_query_count_test.go`；加摘要欄位超標時先併進現有查詢或同一波。
+- JIT：`schema.sql` 把資料庫預設 `jit` 關掉；案件摘要約 130 案就超過 JIT 門檻，編譯一次要 100 ms 以上，用不到。
 - 同一請求重複讀同一案件：唯讀路徑用 `store.WithLoadedCase`（案件）與 `store.WithCaseReads`（分享代碼、照片擁有者、報價／變更單項目各查一次，可並行使用）；寫入路徑不要設定。公開連結的 `LinkFingerprint` 一定先讀完再讀內容，不能一起跑：先讀內容的話，中途改過的內容會被當成業主看過。
 - Schema 變更：在 `schema.sql` 末尾追加冪等語句（`CREATE TABLE IF NOT EXISTS`、`ALTER TABLE … ADD COLUMN IF NOT EXISTS`），伺服器啟動時整份執行；已上線的語句不改，只追加。新欄位要可為 NULL 或有常數預設值，舊版程式還在跑時也能用。
 - 新資料表自動納入備份（`backup_tables.go` 只列不備份的表：登入、自動備份紀錄）；要在還原測試補種子資料。
@@ -123,7 +123,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 - Go 單元測試放在同套件 `_test.go`；資料庫測試用真的 PostgreSQL（`TEST_DATABASE_URL`，`storetest`），沒設就略過。`storetest.Open` 每個測試從已套用 `schema.sql` 的範本資料庫複製一個獨立資料庫（範本名稱帶 schema 雜湊，schema 改了會自動重建；測試帳號需要 `CREATEDB`），測舊資料遷移才用 `storetest.SchemaURL` 的空 schema；所以 `internal/httpapi` 的頂層測試一律 `t.Parallel()`（`paralleltest` lint 強制）；只有改動行程全域狀態（如 `slog.SetDefault` 的 `captureLogs`）的測試保持循序，並以 `//nolint:paralleltest` 註明原因。
 - 前端 Vitest 測試與元件、`lib` 放在一起；端對端測試在 `frontend/e2e/`。
-- 測試不呼叫真的 AI，一律用假伺服器；圖面檢查只在 2026-12-22 實測過一次，之後不再跑。
+- 測試不呼叫真的 AI，一律用假伺服器。
 - 新的分享種類要加進分享頁資料外洩掃描測試。
 
 ## 本專案的架構規則
@@ -149,7 +149,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 | 2026-12-10 | Cloud Run + Neon + GCS | Fly.io、Render、Railway、GCE e2-micro | 全部免費額度、美國區 | 最多 1 個 instance |
 | 2026-12-10 | LINE 對話用匯出檔匯入 + 每日 AI 整理 | LINE 官方帳號 webhook | 私人聊天讀不到、不用加好友 | 官方帳號留在提案 |
 | 2026-12-10 | AI 摘要優先用 Gemini 免費額度 | 只用 Claude API | 擁有者要免費 | 內容可能被 Google 使用（擁有者已接受） |
-| 2026-12-18 | 記錄現況架構，不做結構重構 | 依功能重排套件、導入 goose | 沒有實際痛點，重構風險高 | 偏離處列在上方 |
+| 2026-12-18 | 不做結構重構 | 依功能重排套件、導入 goose | 沒有實際痛點，重構風險高 | 偏離處列在上方 |
 | 2026-12-19 | 報價單 Excel 在後端用 excelize（BSD-3）產生，獨立 `quotexlsx` 套件 | 前端 SheetJS、CSV | 不加前端 bundle、可設格式與列印設定；輸入結構沒有成本欄位 | 新增 Go 依賴 excelize v2 |
 | 2026-12-22 | 圖面檢查只走 Claude（Opus 5.6，擁有者指定），獨立 `drawingreview` 套件 | 沿用 LINE 整理的 Gemini 優先順序、併進 `linechat` | 業主圖面不進 Gemini 免費層；兩個功能的模型與提示詞各自調整 | 測試站也要帶 `ANTHROPIC_API_KEY` |
 | 2026-12-22 | 工作室標誌存在資料庫（`studio_logo`，縮到 512px 以內），用公開的 `/api/studio-logo/{version}` 提供 | 跟照片一樣放 `blob.Store` | 只有一張小圖；完整備份與還原自動包含，照片清理碰不到；版本是隨機 token，換圖就換網址，可以永久快取 | 每日備份檔大一點；其他圖片仍走 `blob.Store` |
