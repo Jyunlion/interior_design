@@ -1,0 +1,43 @@
+.previous-reply > * + * {
+  margin-top: 10px;
+}
+
+.previous-reply > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -8px 0;
+  font-weight: 700;
+}
+
+.previous-reply__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.previous-reply__photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.previous-reply__photos li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.previous-reply__photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--rule);
+}

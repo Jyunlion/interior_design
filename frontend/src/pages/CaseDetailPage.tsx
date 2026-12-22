@@ -25,6 +25,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CaseBudget from '../components/CaseBudget.tsx'
+import CaseNeeds from '../components/CaseNeeds.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
 import CaseStopDays from '../components/case/CaseStopDays.tsx'
 import CaseCrewRequests from '../components/case/CaseCrewRequests.tsx'
@@ -240,6 +241,7 @@ function CaseDetailPage() {
         {caseData.warranty && <WarrantyLine caseData={caseData} warranty={caseData.warranty} onSent={reload} />}
         {caseData.needsPermit && <PermitLine caseData={caseData} />}
       </section>
+      <CaseNeeds notes={caseData.notes} />
       {!caseData.archivedAt && <SettlementPrompt caseData={caseData} />}
       {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
       {!caseData.archivedAt && <CaseTodos key={`todos-${todosVersion}`} caseId={caseData.id} startOn={caseData.startOn} finishOn={caseData.finishOn} onChanged={reload} />}

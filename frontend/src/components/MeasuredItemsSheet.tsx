@@ -57,7 +57,7 @@ function MeasuredItemsSheet({ spaces, items, onApply, onClose }: Props) {
   }
 
   function apply() {
-    if (pickedSpaces.length === 0) {
+    if (pickedSpaces.length === 0 && plans.every((plan) => !settings[plan.work.key].rooms)) {
       setError('先選空間')
       return
     }
@@ -122,6 +122,7 @@ function MeasuredItemsSheet({ spaces, items, onApply, onClose }: Props) {
                 <MeasuredWorkRow
                   key={work.key}
                   work={work}
+                  spaces={spaces}
                   price={priceText(work)}
                   mode={mode}
                   setting={settings[work.key] ?? null}

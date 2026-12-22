@@ -1,4 +1,4 @@
-import type { Proposal, ProposalColor, ProposalInput, ProposalItemInput, ProposalOption, ProposalSection } from '../api/types.ts'
+import type { Proposal, ProposalColor, ProposalInput, ProposalItemInput, ProposalOption, ProposalReaction, ProposalSection } from '../api/types.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { optionLetter } from './selections.ts'
 
@@ -142,6 +142,23 @@ export function reactionSummary(options: ProposalOption[]): string {
   const liked = reactions.filter((reaction) => reaction === 'like').length
   const disliked = reactions.filter((reaction) => reaction === 'dislike').length
   return [liked > 0 && `喜歡 ${liked} 張`, disliked > 0 && `不要 ${disliked} 張`].filter(Boolean).join('、')
+}
+
+export type RepliedPhoto = { photoId: number; title: string; place: string }
+
+export function repliedPhotos(options: ProposalOption[], reaction: ProposalReaction): RepliedPhoto[] {
+  return options.flatMap((option) =>
+    option.sections.flatMap((section) =>
+      section.items
+        .filter((item) => item.reaction === reaction)
+        .map((item) => ({ photoId: item.photoId, title: item.title, place: [options.length > 1 && option.name, section.name].filter(Boolean).join('・') })),
+    ),
+  )
+}
+
+export function previousReply(proposals: Proposal[], draft: Pick<Proposal, 'groupId' | 'version'>): Proposal | null {
+  const replied = proposals.filter((other) => other.groupId === draft.groupId && other.version < draft.version && other.confirmedAt)
+  return replied.toSorted((a, b) => b.version - a.version)[0] ?? null
 }
 
 export function proposalOptionAnchor(option: Pick<ProposalOption, 'id'>): string {

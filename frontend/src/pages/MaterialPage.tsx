@@ -176,7 +176,7 @@ function MaterialPage() {
                 type="button"
                 className={`chip-link${sameTrade(form.trade, trade) ? ' chip-link--active' : ''}`}
                 aria-pressed={sameTrade(form.trade, trade)}
-                onClick={() => set({ trade: sameTrade(form.trade, trade) ? '' : trade })}
+                onClick={() => set({ trade })}
               >
                 {trade}
               </button>
@@ -233,7 +233,7 @@ function MaterialPage() {
                 type="button"
                 className={`chip-link${form.unit === unit ? ' chip-link--active' : ''}`}
                 aria-pressed={form.unit === unit}
-                onClick={() => set({ unit: form.unit === unit ? '' : unit })}
+                onClick={() => set({ unit })}
               >
                 {unit}
               </button>

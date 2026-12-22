@@ -148,4 +148,34 @@ describe('ProposalPage', () => {
     expect(await screen.findByRole('link', { name: /去看最新版/ })).toHaveAttribute('href', '/proposals/9')
     await waitFor(() => expect(screen.queryByRole('button', { name: '改成第 2 版' })).not.toBeInTheDocument())
   })
+
+  it('shows the reply to the last answered version and the client needs while drafting the next one', async () => {
+    const section = draft.options[0].sections[0]
+    const replied: Proposal = {
+      ...draft, id: 4, status: 'confirmed', confirmedAt: '2026-12-21T01:00:00Z', confirmedBy: '林小姐', comment: '沙發想要淺一點',
+      options: [
+        { ...draft.options[0], chosen: true, sections: [{ ...section, items: [{ id: 7, photoId: 30, title: '布沙發', spec: '', reaction: 'dislike' }, { id: 8, photoId: 31, title: '', spec: '', reaction: 'like' }, { id: 9, photoId: 32, title: '吊燈', spec: '', reaction: '' }] }] },
+      ],
+    }
+    const second: Proposal = { ...draft, version: 3 }
+    const unrelated: Proposal = { ...replied, id: 3, groupId: 9, comment: '別份提案的留言' }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const body = url.endsWith('/cases/1/proposals') ? [second, { ...draft, id: 6, version: 2, status: 'sent' }, replied, unrelated] : url.includes('/proposals/') ? second : url.endsWith('/cases/1') ? { id: 1, name: '王宅', clientName: '林小姐', notes: '新客需求調查\n不喜歡的風格：工業風' } : []
+      return new Response(JSON.stringify(body), { status: 200 })
+    }))
+    renderPage()
+    const reply = (await screen.findByText('業主對第 1 版的回覆')).closest('details')
+    if (!reply) {
+      throw new Error('reply is not a fold')
+    }
+    expect(reply).toHaveAttribute('open')
+    expect(reply).toHaveTextContent('選了「方案 A」')
+    expect(within(reply).getByText('留言：沙發想要淺一點')).toBeInTheDocument()
+    expect(within(within(reply).getByRole('list', { name: '不要' })).getByRole('img', { name: '布沙發' })).toBeInTheDocument()
+    expect(within(within(reply).getByRole('list', { name: '喜歡' })).getAllByRole('img')).toHaveLength(1)
+    expect(screen.queryByText(/別份提案/)).toBeNull()
+    const needs = (await screen.findByText('業主需求與備註')).closest('details')
+    expect(needs).not.toHaveAttribute('open')
+    expect(needs).toHaveTextContent('不喜歡的風格：工業風')
+  })
 })
