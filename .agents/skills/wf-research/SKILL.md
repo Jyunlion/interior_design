@@ -48,7 +48,7 @@ Goal: a steady, sourced stream of product ideas that Autopilot and the owner can
 
 ## Weekly schedule
 
-Set this up when the owner asks for weekly research or when Autopilot starts. If your environment can create recurring scheduled tasks (e.g. Claude Code cloud), make sure exactly one weekly task exists for this repository that sends 「執行每週研究」. Record its name and id under a 「排程」 line at the top of `docs/research-updates.md`. If your environment cannot schedule, write 「排程：無」 there and tell the owner the research only runs when asked.
+Set this up when the owner asks for weekly research or when Autopilot starts. If your environment can create recurring scheduled tasks (e.g. Claude Code cloud), make sure exactly one weekly task exists for this repository that sends 「執行每週研究」. Record its name and id under 排程 in `docs/autopilot.md`, or, if the project has no such file, on a 「排程」 line at the top of `docs/research-updates.md`. If your environment cannot schedule, write 「無」 there and tell the owner the research only runs when asked.
 
 ## Rules
 

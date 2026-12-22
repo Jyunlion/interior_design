@@ -1,11 +1,11 @@
 ---
 name: wf-release
-description: Release develop to production through a temporary release/YYYY-MM-DD branch and a PR into main that the owner merges, then sync main back into develop. Use only when the owner asks to go live (「上線」「發布」) or an Autopilot stop asks for a release.
+description: Release develop to production through a temporary release/YYYY-MM-DD branch and a PR into main, merged by the owner or as the Project section of AGENTS.md allows, then sync main back into develop. Use only when the owner asks to go live (「上線」「發布」) or an Autopilot stop asks for a release.
 ---
 
 # Release
 
-Goal: the owner reviews one release PR with everything that is going live, merges it themselves, and `develop` stays in sync with `main` afterwards.
+Goal: the owner reviews one release PR with everything that is going live, merges it themselves (or has approved the merge in advance, see step 6), and `develop` stays in sync with `main` afterwards.
 
 ## Steps
 
@@ -30,8 +30,8 @@ Goal: the owner reviews one release PR with everything that is going live, merge
 
    List the changes from `git log --no-merges --first-parent origin/main..origin/develop` (PRs are squash-merged, so each is one ordinary commit) or the merged PRs into `develop` since the last release.
 5. **Get CI green** — wait for the full CI on the PR. If it fails, fix it with a normal branch into `develop` (`wf-ship`), then merge the latest `origin/develop` into the release branch and push. Never force-push.
-6. **Hand over** — tell the owner in zh-TW that the release PR is ready, with its link and anything under 「上線前需要你執行或核准」. Never merge it yourself.
-7. **After the owner merges** (when you next see the PR merged, e.g. on a later task or Autopilot resume):
+6. **Hand over** — tell the owner in zh-TW that the release PR is ready, with its link and anything under 「上線前需要你執行或核准」. Never merge it yourself, unless the Project section of `AGENTS.md` says the owner's go-live message approves the merge; then, once CI is green and nothing the owner must do first is left, merge it with a merge commit and go on to step 7.
+7. **After the merge** (when you next see the PR merged, e.g. on a later task or Autopilot resume):
    - `git fetch --prune`, merge `origin/main` into a local `develop` (fast-forward when possible), and push `develop`.
    - Delete the release branch locally and on the remote if it still exists.
    - Report the release as done in zh-TW.
@@ -40,4 +40,4 @@ Goal: the owner reviews one release PR with everything that is going live, merge
 
 - At most one open release PR at a time.
 - Never use `develop` as the head of a PR into `main`: merging such a PR can delete `develop` when GitHub's automatic branch deletion is on.
-- Never merge into `main`, never force-push.
+- Never merge into `main` except as step 6 allows. Never force-push.

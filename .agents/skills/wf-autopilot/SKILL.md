@@ -29,7 +29,7 @@ Only 「開始自主開發」 starts a run. If the owner just mentions 「自主
 On 「繼續自主開發」 (from the owner or a scheduled task), read `docs/autopilot.md` first:
 
 - File missing, or 狀態 is 已結束: reply in one zh-TW line that no autopilot run is active and do nothing else. A scheduled resume must never restart a finished run.
-- 狀態 is 等待上線: check the release PR. If it is merged, finish `wf-release` step 7, then end the run (see Stop). If not, reply in one line that you are waiting for the owner to merge it, with its link, and do nothing else.
+- 狀態 is 等待上線: check the release PR. If it is merged, finish `wf-release` step 7, then end the run (see Stop). If not, and `wf-release` step 6 lets you merge it, do that and finish; otherwise reply in one line that you are waiting for the owner to merge it, with its link, and do nothing else.
 - 狀態 is 執行中: run Start steps 3 and 5, check the branch and PR of every 「進行中」 item, and continue the work loop.
 - A new 「開始自主開發」 after 已結束 starts a new run: set 狀態 back to 執行中.
 
@@ -71,7 +71,7 @@ Owner messages during a run are input, not stops: a new request or direction bec
   1. Start nothing new.
   2. Finish every in-progress item through merge into `develop` (close the batch as usual). If one has a large remainder, cut it to the smallest subset that works and passes checks, and put the rest back as a new item. If no working subset exists, push its branch, leave it unmerged and note it.
   3. Wrap-up: `wf-docs` (B) across what this run touched, and a full `wf-explain` briefing covering every item of this run (重大決策（已照建議處理）, 需要你執行或核准, 提案（未實作）, then each feature's flow and business logic). Save it under 執行摘要 in `docs/autopilot.md` and post it in chat.
-  4. If the message asks to go live (e.g. 「先上線結束」「上線後結束」): run the pre-release `wf-usertest` round and fix any blocking finding, then run `wf-release`, set 狀態 to 等待上線, keep the auto-resume schedule, report the release PR link and stop. The run ends on a later resume once the owner has merged it.
+  4. If the message asks to go live (e.g. 「先上線結束」「上線後結束」): run the pre-release `wf-usertest` round and fix any blocking finding, then run `wf-release`, set 狀態 to 等待上線, keep the auto-resume schedule, report the release PR link and stop. The run ends once the PR is merged, on a later resume if the owner merges it.
   5. Otherwise end the run now.
 - **Ending the run** — set 狀態 to 已結束 and push `docs/autopilot.md`; delete the auto-resume scheduled task (keep weekly research); if you cannot delete it, tell the owner its name. Report in zh-TW and stop.
 - **Immediate stop** — 「立刻停止」「馬上停」: commit work in progress on each branch (`wip:`), push without merging, then end the run as above with a 3-line report.
@@ -79,5 +79,5 @@ Owner messages during a run are input, not stops: a new request or direction bec
 
 ## Rules
 
-- Never merge into `main`; going live is always the owner's merge of a `wf-release` PR.
+- Never merge into `main` except as `wf-release` step 6 allows; going live always goes through a `wf-release` PR.
 - `docs/autopilot.md` is the only memory that survives a restart or a usage or context limit: keep it current at every batch start and close, and complete enough to resume from.
