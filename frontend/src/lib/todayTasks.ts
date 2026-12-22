@@ -64,6 +64,10 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'invoiceReady',
 ]
 
+export function todayTaskRowId(focus: TodayFocus): string {
+  return `today-task-${focus}`
+}
+
 function taskGroup(key: TodayTask['key']): TaskGroup {
   if (key.startsWith('stopNotice-')) {
     return 'stopNotice'

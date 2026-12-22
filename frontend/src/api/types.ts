@@ -120,6 +120,9 @@ export type CaseSummary = {
   selectionsToPrice?: number
   selectionsToOrder?: DueSelectionOrder[]
   unsentShares?: number
+  payablesDue?: number
+  payablesDueAmount?: number
+  payablesDueOn?: string
   designStepsDue?: DueDesignStep[]
 }
 
@@ -425,7 +428,7 @@ export type PaymentMilestone = {
   remindCount?: number
 }
 
-export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted' | 'quote_confirmed'
+export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted' | 'quote_confirmed' | 'agreement_signed'
 
 export type TradeTriggerKind = 'trade_start' | 'trade_done'
 
@@ -1335,7 +1338,7 @@ export type BillingReadyMilestone = {
   name: string
   amount: number
   metOn: string
-  triggerKind: TradeTriggerKind | 'accepted' | 'quote_confirmed'
+  triggerKind: TradeTriggerKind | 'accepted' | 'quote_confirmed' | 'agreement_signed'
   trade?: string
 }
 

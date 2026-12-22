@@ -723,6 +723,9 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.UnseenDrawings = nil
 	summary.CrewDoneToConfirm = 0
 	summary.DesignStepsDue = nil
+	summary.PayablesDue = 0
+	summary.PayablesDueAmount = 0
+	summary.PayablesDueOn = ""
 	return summary
 }
 

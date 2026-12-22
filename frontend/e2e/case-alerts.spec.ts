@@ -5,7 +5,7 @@ import { apiCall, failedApiCalls, seedConfirmedQuote, taipeiDaysFromToday, taipe
 
 test.use({ viewport: { width: 360, height: 640 } })
 
-test('a case with many alerts keeps its tabs within about one screen, leads with what is most urgent and loses nothing', async ({ page }) => {
+test('a case with many alerts keeps its tabs within about one screen, leads with what is most urgent, keeps tomorrow’s crew in sight and loses nothing', async ({ page }) => {
   const suffix = uniqueSuffix()
   const caseName = `E2E 提醒很多 ${suffix}`
   const crewName = `阿忙${suffix}`
@@ -36,8 +36,8 @@ test('a case with many alerts keeps its tabs within about one screen, leads with
 
   await test.step('money and the waiting crew stay in sight, the most overdue item comes before them', async () => {
     await page.goto(`/cases/${caseId}`)
-    await expect(alerts.getByRole('button', { name: /^還有 5 件/ })).toBeVisible()
-    await expect(titles).toHaveText(['師傅停下來等你回覆 1 件', '待辦：問磁磚花色', '師傅請款 2 筆', '等業主付款 1 筆'])
+    await expect(alerts.getByRole('button', { name: /^還有 4 件/ })).toBeVisible()
+    await expect(titles).toHaveText(['師傅停下來等你回覆 1 件', '待辦：問磁磚花色', 'PVC 管（2 支）', '師傅請款 2 筆', '等業主付款 1 筆'])
     await page.waitForLoadState('networkidle')
     const top = await page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().top + window.scrollY)
     expect(top).toBeLessThan(700)
@@ -45,9 +45,9 @@ test('a case with many alerts keeps its tabs within about one screen, leads with
   })
 
   await test.step('one tap shows the rest by date, and a row opens where it is handled', async () => {
-    await alerts.getByRole('button', { name: /^還有 5 件/ }).click()
+    await alerts.getByRole('button', { name: /^還有 4 件/ }).click()
     await expect(titles).toHaveText([
-      '師傅停下來等你回覆 1 件', '待辦：問磁磚花色', '師傅請款 2 筆', '待辦：約管委會', 'PVC 管（2 支）', '等業主簽變更單', '待辦：訂燈具', '矽利康（2 支）', '等業主付款 1 筆',
+      '師傅停下來等你回覆 1 件', '待辦：問磁磚花色', 'PVC 管（2 支）', '師傅請款 2 筆', '待辦：約管委會', '等業主簽變更單', '待辦：訂燈具', '矽利康（2 支）', '等業主付款 1 筆',
     ])
     await alerts.getByRole('button', { name: /^PVC 管/ }).click()
     const requests = page.getByRole('region', { name: '師傅要的東西' })

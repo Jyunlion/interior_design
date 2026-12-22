@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Case, CaseSummary, CrewDrawingStatus, UnseenDrawing } from '../api/types.ts'
 import { caseFlags, caseCardPath } from './attention.ts'
-import { caseSummaryAlerts } from './caseAlertSources.ts'
+import { caseSummaryAlerts } from './caseSummaryAlerts.ts'
 import { homeReadiness } from './crewReadiness.ts'
 import { crewDrawingStatusText, crewsNotSeen, drawingUpdateMessage, previousApprovalText, revisionNote } from './drawingUpdates.ts'
 import { snoozeOptions } from './taskSnooze.ts'
