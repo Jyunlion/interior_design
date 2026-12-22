@@ -54,7 +54,7 @@ func (s *Store) MatchExpenseStatement(ctx context.Context, input BankStatementIn
 	}
 	pool := make([]domain.ExpenseCandidate, len(candidates))
 	for i, c := range candidates {
-		pool[i] = domain.ExpenseCandidate{Amount: c.Amount, Paid: c.Paid, SpentOn: c.SpentOn, PaidOn: c.PaidOn, ExpectedPayOn: c.ExpectedPayOn}
+		pool[i] = domain.ExpenseCandidate{Payee: c.Payee, Amount: c.Amount, Paid: c.Paid, SpentOn: c.SpentOn, PaidOn: c.PaidOn, ExpectedPayOn: c.ExpectedPayOn}
 	}
 	pick := func(option domain.ExpenseOption) ExpenseMatchCandidate {
 		candidate := candidates[option.Candidate]

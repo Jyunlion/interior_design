@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 func FinalScope(quoteItems []LineItem, changeOrders [][]LineItem) []LineItem {
 	items := append([]LineItem{}, quoteItems...)
 	for _, changes := range changeOrders {
@@ -30,4 +32,27 @@ func deductScope(items []LineItem, deduction LineItem) []LineItem {
 
 func sameScopeItem(a, b LineItem) bool {
 	return a.Trade == b.Trade && a.Name == b.Name && a.Unit == b.Unit && a.BrandModel == b.BrandModel
+}
+
+func CombinedScope(quoteItems []LineItem, changeOrders [][]LineItem) []LineItem {
+	scope := combineSameItems(quoteItems)
+	for _, changes := range changeOrders {
+		for _, change := range changes {
+			scope = combineSameItems(FinalScope(scope, [][]LineItem{{change}}))
+		}
+	}
+	return scope
+}
+
+func combineSameItems(items []LineItem) []LineItem {
+	combined := make([]LineItem, 0, len(items))
+	for _, item := range items {
+		index := slices.IndexFunc(combined, func(other LineItem) bool { return sameScopeItem(other, item) })
+		if index < 0 {
+			combined = append(combined, item)
+			continue
+		}
+		combined[index].QuantityMilli += item.QuantityMilli
+	}
+	return combined
 }

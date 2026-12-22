@@ -62,7 +62,7 @@ describe('WaitingOnClient', () => {
     expect(within(links[0]).getByText('回覆期限 12/4（五）・已逾期').className).toBe('text-danger')
     expect(within(links[0]).getByText('已等 10 天・業主 12/2 14:30 看過')).toBeTruthy()
     expect(within(links[1]).getByText('已等 3 天・業主還沒開連結').className).toBe('text-warning')
-    expect(within(links[2]).getByText('今天送出・業主還沒開連結')).toBeTruthy()
+    expect(within(links[2]).getByText('今天請款・業主還沒開連結')).toBeTruthy()
     expect(within(links[3]).getByText('2 項待選')).toBeTruthy()
     expect(within(links[6]).getByText('確認結算單')).toBeTruthy()
     expect(within(section).getByText('7')).toBeTruthy()

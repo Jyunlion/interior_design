@@ -659,7 +659,7 @@ export type ShareView = {
   invoiceInfoEnabled?: boolean
   invoiceInfo?: InvoiceInfoInput | null
   peer?: PeerCase
-  case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string; workCalendar?: WorkCalendar }
+  case: { name: string; address: string; clientName: string; startOn?: string; finishOn?: string; acceptedAt?: string; workCalendar?: WorkCalendar }
   stopNotices?: ShareStopNotice[]
   quote?: Quote
   changeOrder?: ChangeOrder
@@ -702,6 +702,7 @@ export type ShareView = {
     acceptedAt: string | null
     acceptedBy: string
     signed: boolean
+    warrantyEndsOn?: string
   }
   selections?: Selection[]
   document?: CaseDocument
@@ -790,11 +791,13 @@ export type CrewWorkItem = {
   approvedOn: string
 }
 
+export type CrewMessageItem = Pick<CrewWorkItem, 'name' | 'unit' | 'quantityMilli'>
+
 export type CrewNeighbor = {
   trade: string
   startsOn: string
   endsOn: string
-  status: 'done' | 'confirmed' | 'pending'
+  status: 'done' | 'rework' | 'confirmed' | 'pending'
   previous: boolean
 }
 
@@ -1833,7 +1836,7 @@ export type MeasurementInput = {
 
 export type Measurement = MeasurementInput
 
-export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewWorkItem[] }
+export type CrewReminder = CrewAssignment & { shareToken: string; work: CrewMessageItem[] }
 
 export type AppointmentReminder = Appointment & { clientName: string; clientPhone: string; caseAddress: string; progressToken: string }
 
@@ -2428,6 +2431,8 @@ export type BankMatchCandidate = {
 
 export type DepositConfidence = 'recorded' | 'amount_tail' | 'amount' | 'partial' | 'none' | 'ambiguous'
 
+export type RecordedPayment = { caseId: number; caseName: string; clientName: string; name: string }
+
 export type BankMatchLine = {
   line: number
   date: string
@@ -2438,6 +2443,7 @@ export type BankMatchLine = {
   suggestion: BankMatchCandidate | null
   nameMatch: boolean
   alternatives: BankMatchCandidate[]
+  recorded: RecordedPayment | null
 }
 
 export type BankStatementMatch = { lines: BankMatchLine[]; ignoredLines: number }

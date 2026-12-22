@@ -2,6 +2,7 @@ package domain
 
 import (
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -17,6 +18,7 @@ const (
 )
 
 type ExpenseCandidate struct {
+	Payee         string
 	Amount        int64
 	Paid          bool
 	SpentOn       string
@@ -56,14 +58,45 @@ func (c ExpenseCandidate) payableGap(date string) (int, bool) {
 	return DayGap(date, due)
 }
 
+func (c ExpenseCandidate) optionGap(date string) (int, bool) {
+	if !c.Paid {
+		return c.payableGap(date)
+	}
+	gap, ok := c.recordedGap(date)
+	return gap, ok && gap <= ExpensePossibleWindowDays
+}
+
+type payeeMentions struct {
+	named [][]bool
+	any   []bool
+}
+
+func findPayeeMentions(withdrawals []BankWithdrawal, candidates []ExpenseCandidate) payeeMentions {
+	mentions := payeeMentions{named: make([][]bool, len(withdrawals)), any: make([]bool, len(withdrawals))}
+	for i, w := range withdrawals {
+		mentions.named[i] = make([]bool, len(candidates))
+		memo := strings.ToLower(w.Memo)
+		for j, c := range candidates {
+			if c.Amount != w.Amount {
+				continue
+			}
+			if _, ok := c.optionGap(w.Date); ok && mentionsPerson(memo, c.Payee) {
+				mentions.named[i][j], mentions.any[i] = true, true
+			}
+		}
+	}
+	return mentions
+}
+
 func MatchWithdrawals(withdrawals []BankWithdrawal, candidates []ExpenseCandidate) []WithdrawalMatch {
 	matches := make([]WithdrawalMatch, len(withdrawals))
 	used := make([]bool, len(candidates))
+	mentions := findPayeeMentions(withdrawals, candidates)
 	type pair struct{ line, candidate, gap int }
 	pairs := []pair{}
 	for i, w := range withdrawals {
 		for j, c := range candidates {
-			if !c.Paid || c.Amount != w.Amount {
+			if !c.Paid || c.Amount != w.Amount || (mentions.any[i] && !mentions.named[i][j]) {
 				continue
 			}
 			if gap, ok := c.recordedGap(w.Date); ok && gap <= ExpenseRecordedWindowDays {
@@ -71,7 +104,12 @@ func MatchWithdrawals(withdrawals []BankWithdrawal, candidates []ExpenseCandidat
 			}
 		}
 	}
-	sort.SliceStable(pairs, func(a, b int) bool { return pairs[a].gap < pairs[b].gap })
+	sort.SliceStable(pairs, func(a, b int) bool {
+		if namedA, namedB := mentions.any[pairs[a].line], mentions.any[pairs[b].line]; namedA != namedB {
+			return namedA
+		}
+		return pairs[a].gap < pairs[b].gap
+	})
 	for _, p := range pairs {
 		if matches[p.line].Recorded != nil || used[p.candidate] {
 			continue
@@ -88,16 +126,17 @@ func MatchWithdrawals(withdrawals []BankWithdrawal, candidates []ExpenseCandidat
 			if used[j] || c.Amount != w.Amount {
 				continue
 			}
-			gap, ok := c.payableGap(w.Date)
-			if c.Paid {
-				gap, ok = c.recordedGap(w.Date)
-				ok = ok && gap <= ExpensePossibleWindowDays
-			}
-			if ok {
+			if gap, ok := c.optionGap(w.Date); ok {
 				possible = append(possible, ExpenseOption{Candidate: j, DayGap: gap})
 			}
 		}
-		sort.SliceStable(possible, func(a, b int) bool { return possible[a].DayGap < possible[b].DayGap })
+		named := mentions.named[i]
+		sort.SliceStable(possible, func(a, b int) bool {
+			if namedA, namedB := named[possible[a].Candidate], named[possible[b].Candidate]; namedA != namedB {
+				return namedA
+			}
+			return possible[a].DayGap < possible[b].DayGap
+		})
 		matches[i] = WithdrawalMatch{Status: ExpenseMissing, Possible: possible}
 		if len(possible) > 0 {
 			matches[i].Status = ExpensePossible

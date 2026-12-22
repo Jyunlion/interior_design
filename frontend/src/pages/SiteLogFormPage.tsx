@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { CrewAssignment, StopReason, WorkCalendar } from '../api/types.ts'
+import type { CrewAssignment, SiteLog, SiteLogInput, StopReason, WorkCalendar } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -14,6 +14,7 @@ import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { appendPhrase } from '../lib/phrases.ts'
 import { laborReportsOn, laborReportsText, stopReasonChoices } from '../lib/stopDays.ts'
 import { addCrewReport, addTradeLine, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsOnDay } from '../lib/schedule.ts'
+import { siteLogAnchor } from '../lib/siteLogs.ts'
 import { offReason } from '../lib/workCalendar.ts'
 
 function SiteLogFormPage() {
@@ -103,6 +104,13 @@ function SiteLogFormPage() {
   const dayOffReason = offReason(workCalendar, logDate)
   const laborReports = stopped ? laborReportsOn(schedule, logDate) : []
 
+  function saveLog(input: SiteLogInput): Promise<SiteLog> {
+    if (logId !== null) {
+      return api.updateSiteLog(logId, input)
+    }
+    return draft ? api.saveDigestAsSiteLog(draft.digestId, input) : api.createSiteLog(caseId, input)
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (concealedWork && photoIds.length === 0) {
@@ -115,17 +123,13 @@ function SiteLogFormPage() {
     }
     setBusy(true)
     try {
-      const input = { logDate, summary, concealedWork, photoIds, stopReason: stopped ? stopReason : '' }
-      if (logId !== null) {
-        await api.updateSiteLog(logId, input)
-      } else if (draft) {
-        await api.saveDigestAsSiteLog(draft.digestId, input)
-      } else {
-        await api.createSiteLog(caseId, input)
+      const input: SiteLogInput = { logDate, summary, concealedWork, photoIds, stopReason: stopped ? stopReason : '' }
+      const saved = await saveLog(input)
+      if (keepsLocalDraft) {
         clearLocalSiteLog(caseId)
         void clearPendingPhotos(`siteLog:${caseId}`)
       }
-      navigate(backTo, { replace: true })
+      navigate(`${backTo}#${siteLogAnchor(saved.id)}`, { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {

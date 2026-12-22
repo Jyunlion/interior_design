@@ -63,3 +63,18 @@ func TestFinalScope(t *testing.T) {
 		t.Fatalf("input was modified: %+v", quote)
 	}
 }
+
+func TestCombinedScopeListsEachItemOnceWithItsFinalQuantity(t *testing.T) {
+	quote := []LineItem{scopeItem("水電", "插座", 3000), scopeItem("水電", "開關", 2000), scopeItem("水電", "插座", 2000)}
+	changes := [][]LineItem{
+		{scopeItem("水電", "插座", 2000), scopeItem("水電", "暖風機", 1000)},
+		{scopeItem("水電", "插座", -6000), scopeItem("水電", "開關", -2000)},
+	}
+	want := []LineItem{scopeItem("水電", "插座", 1000), scopeItem("水電", "暖風機", 1000)}
+	if got := CombinedScope(quote, changes); !reflect.DeepEqual(got, want) {
+		t.Fatalf("CombinedScope() = %+v, want %+v", got, want)
+	}
+	if quote[0].QuantityMilli != 3000 || len(quote) != 3 {
+		t.Fatalf("input was modified: %+v", quote)
+	}
+}

@@ -6,7 +6,7 @@ import { formatDay } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
-type Props = UpdateProps & { items: ShareClientItem[] }
+type Props = UpdateProps & { items: ShareClientItem[]; accepted?: boolean }
 
 function deadlineClass(item: ShareClientItem): string {
   if (item.overdue) {
@@ -72,7 +72,7 @@ function ClientItemRow({ token, item, onUpdated }: UpdateProps & { item: ShareCl
   )
 }
 
-function ClientSuppliedItems({ token, items, onUpdated }: Props) {
+function ClientSuppliedItems({ token, items, accepted = false, onUpdated }: Props) {
   if (items.length === 0) {
     return null
   }
@@ -82,7 +82,7 @@ function ClientSuppliedItems({ token, items, onUpdated }: Props) {
       <h2 id="client-items-title">
         您自備的物品 {open > 0 && <span className="muted">還有 {open} 項沒送到</span>}
       </h2>
-      <p className="muted">請在期限前送到工地，以免師傅等料停工。</p>
+      {!accepted && <p className="muted">請在期限前送到工地，以免師傅等料停工。</p>}
       <ul className="group">
         {stableOrder(items).map((item) => (
           <ClientItemRow key={item.id} token={token} item={item} onUpdated={onUpdated} />

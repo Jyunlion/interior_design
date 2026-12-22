@@ -100,6 +100,17 @@ describe('CaseClientItems', () => {
     expect(within(section).getByText(/業主 .* 回報已買/)).toBeInTheDocument()
   })
 
+  it('stops reminding the client about delivery after acceptance', async () => {
+    stubApi([item({ neededBy: addDays(todayInTaipei(), -2) })], 'tok123')
+    render(
+      <MemoryRouter>
+        <CaseClientItems caseData={{ ...caseData, acceptedAt: '2026-12-10T02:00:00Z' }} onChanged={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('1 項未送到')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
+  })
+
   it('says how many days an undelivered item is overdue', async () => {
     const today = todayInTaipei()
     stubApi([item({ id: 1, name: '冰箱', quantity: 1, neededBy: addDays(today, -2), trade: '木作' }), item({ id: 2, name: '吊燈', quantity: 1, neededBy: addDays(today, 1) })], 'tok123')
