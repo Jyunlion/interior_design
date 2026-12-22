@@ -177,7 +177,7 @@ import type { DeletedCatalogResult, StarterCatalogResult } from './types.ts'
 import type { CatalogPriceAdjustInput, CatalogPriceAdjustResult } from './types.ts'
 import { catalogPriceAdjustInput } from './inputs.ts'
 import type { SelectionAnswers, SelectionsReminder } from './types.ts'
-import { selectionChangeOrderInput, selectionReplyInput } from './inputs.ts'
+import { selectionChangeOrderInput, selectionPriceSettledInput, selectionReplyInput } from './inputs.ts'
 import { catalogInput, crewAliasInput, crewAssignmentInput, crewContactInput, crewDoneInput, crewRescheduleInput, designAgreementInput, expenseInput, meetingInput, proposalInput, proposalReplyInput, proposalSelectionsInput, punchItemInput, repairInput, retentionInput, selectionInput, selectionTradeInput, siteLogPhraseInput, todoInput, warrantyItemInput } from './inputs.ts'
 
 export class ApiError extends Error {
@@ -388,6 +388,7 @@ export const api = {
     ),
   updateChangeOrder: (id: number, input: ChangeOrderInput) => request<ChangeOrder>('PUT', `/change-orders/${id}`, input),
   sendChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/send`),
+  parkChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/park`),
   withdrawChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/withdraw`),
   recordChangeOrderReminder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/reminded`),
 
@@ -466,6 +467,7 @@ export const api = {
   convertCrewIssueToTodo: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/todo`),
   convertCrewIssueToChangeOrder: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/change-order`),
   dismissCrewIssue: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/dismiss`),
+  dismissCrewIssueResult: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/dismiss-result`),
   recordCrewIssueLineSent: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/line-sent`),
   listCrewClaims: (caseId: number) => request<CrewClaim[]>('GET', `/cases/${caseId}/crew-claims`),
   recordCrewClaim: (id: number, input: CrewClaimRecordInput) => request<CrewClaim>('POST', `/crew-claims/${id}/record`, crewClaimRecordInput(input)),
@@ -571,6 +573,8 @@ export const api = {
   deleteSelection: (id: number) => request<void>('DELETE', `/selections/${id}`),
   selectionChangeOrder: (caseId: number, selectionIds: number[]) =>
     request<ChangeOrder>('POST', `/cases/${caseId}/selection-change-order`, selectionChangeOrderInput({ selectionIds })),
+  settleSelectionPrices: (caseId: number, selectionIds: number[], settled: boolean) =>
+    request<Selection[]>('PUT', `/cases/${caseId}/selection-price-settled`, selectionPriceSettledInput({ selectionIds, settled })),
   selectionsLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/selections-link`),
   recordSelectionsReminder: (caseId: number) => request<SelectionsReminder>('POST', `/cases/${caseId}/selections-reminded`),
   listSchedule: (from: string, to: string) =>
@@ -685,6 +689,7 @@ export const api = {
   createClientRefund: (caseId: number, input: ClientRefundInput) => request<ClientRefund>('POST', `/cases/${caseId}/refunds`, clientRefundInput(input)),
   updateClientRefundInvoice: (id: number, input: ClientRefundInvoiceInput) => request<ClientRefund>('PATCH', `/refunds/${id}`, clientRefundInvoiceInput(input)),
   deleteClientRefund: (id: number, reason: string) => request<void>('POST', `/refunds/${id}/delete`, clientRefundDeleteInput({ reason })),
+  recordShareLinkSent: (token: string) => request<void>('POST', `/share-links/${encodeURIComponent(token)}/sent`),
   revokeShareLink: (token: string) => request<void>('DELETE', `/share-links/${encodeURIComponent(token)}`),
 
   getShare: (token: string) => request<ShareView | CrewStatementShare | CrewScheduleShare | ClientIntakeShare>('GET', `/share/${encodeURIComponent(token)}`),

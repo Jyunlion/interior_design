@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ApiError, api, errorMessage } from '../../api/client.ts'
 import type { Case, CrewReadiness, ReadinessGap } from '../../api/types.ts'
 import { drawingApprovalReminderMessage, selectionsReminderMessage } from '../../lib/clientReminders.ts'
+import { drawingApprovalMessage } from '../../lib/documents.ts'
 import { selectionsMessage } from '../../lib/clientMessages.ts'
 import { crewIssuesAnchor } from '../../lib/crewIssues.ts'
 import { readinessGapText, startsSoon } from '../../lib/crewReadiness.ts'
@@ -30,7 +31,7 @@ type Props = {
 async function selectionsShare(caseData: Case, sent: boolean): Promise<Share> {
   const { token } = await api.selectionsLink(caseData.id)
   if (!sent) {
-    return { token, title: '選材確認連結', message: selectionsMessage(caseData) }
+    return { token, title: '選材確認連結', message: selectionsMessage(caseData), onShared: () => api.recordShareLinkSent(token) }
   }
   const message = selectionsReminderMessage(caseData, caseData.summary.pendingSelections, shareUrl(token))
   return { token, title: '提醒業主確認選材', message, onShared: () => api.recordSelectionsReminder(caseData.id) }
@@ -39,6 +40,13 @@ async function selectionsShare(caseData: Case, sent: boolean): Promise<Share> {
 async function drawingShare(caseData: Case, gap: ReadinessGap): Promise<Share> {
   const documentId = gap.id ?? 0
   const { token } = await api.requestDocumentApproval(documentId)
+  if (!gap.sent) {
+    const latest = (await api.listDocuments(caseData.id)).find((document) => document.id === documentId)
+    if (!latest) {
+      throw new ApiError(404, 'not_found', '這份圖面已經刪除，請重新整理')
+    }
+    return { token, title: '請業主簽圖面', message: drawingApprovalMessage(caseData, latest), onShared: () => api.recordShareLinkSent(token) }
+  }
   const message = drawingApprovalReminderMessage(caseData, gap.names?.[0] ?? '圖面', shareUrl(token))
   return { token, title: '提醒業主簽圖面', message, onShared: () => api.recordDocumentApprovalReminder(documentId) }
 }
@@ -59,7 +67,7 @@ function gapAction(caseData: Case, gap: ReadinessGap): GapAction | null {
     case 'selection_options':
       return { label: '補選項', to: `/cases/${caseData.id}?tab=selections` }
     case 'drawing':
-      return { label: 'LINE 提醒業主', prepare: () => drawingShare(caseData, gap) }
+      return { label: gap.sent ? 'LINE 提醒業主' : 'LINE 傳給業主', prepare: () => drawingShare(caseData, gap) }
     case 'material':
       return { label: 'LINE 問廠商', prepare: () => vendorShare(caseData, gap) }
     case 'rework':

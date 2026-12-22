@@ -98,11 +98,27 @@ describe('CaseCrewIssues', () => {
     const calls = stubApi([open], { changeOrderId: 21, changeOrderNumber: 2, changeOrderStatus: 'draft' })
     renderIssues()
     fireEvent.click(await screen.findByRole('button', { name: '轉成變更單草稿' }))
-    expect(await screen.findByText('變更單 #2：草稿還沒送出')).toBeInTheDocument()
+    expect(await screen.findByText('變更單 #2：草稿還沒傳給業主')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '看變更單' })).toHaveAttribute('href', '/change-orders/21')
     expect(calls[0].url).toBe('/api/crew-issues/4/change-order')
     fireEvent.click(await screen.findByRole('button', { name: '完成' }))
     expect(screen.queryByRole('button', { name: '轉成變更單草稿' })).toBeNull()
+  })
+
+  it('keeps an unsent draft and an untold decision out of the collapsed list', async () => {
+    const draft: CrewIssue = { ...open, status: 'handled', changeOrderId: 21, changeOrderNumber: 2, changeOrderStatus: 'draft' }
+    const untold: CrewIssue = { ...draft, id: 5, description: '插座位置', changeOrderId: 22, changeOrderStatus: 'approved', resultUntold: true }
+    const told: CrewIssue = { ...untold, id: 6, resultUntold: false }
+    const parked: CrewIssue = { ...draft, id: 7, changeOrderParked: true }
+    const calls = stubApi([draft, untold, told, parked], { ...untold, resultUntold: false })
+    renderIssues()
+    expect(await screen.findByText('（2 件待處理）')).toBeInTheDocument()
+    expect(screen.getByText('草稿還沒傳')).toBeInTheDocument()
+    expect(screen.getByText('還沒告訴師傅')).toBeInTheDocument()
+    expect(screen.getByText('已處理 2 件')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '不用通知' }))
+    expect(await screen.findByText('（1 件待處理）')).toBeInTheDocument()
+    expect(calls[0].url).toBe('/api/crew-issues/5/dismiss-result')
   })
 
   it('refreshes the case todos after turning a report into one', async () => {

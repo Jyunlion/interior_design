@@ -307,6 +307,38 @@ describe('SelectionsTab', () => {
     expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('牆面漆')
   })
 
+  it('settles a difference that needs no change order and can undo it', async () => {
+    const puts: unknown[] = []
+    let list: Selection[] = [{ ...confirmed, priceDelta: 12000 }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as { settled: boolean }
+          puts.push([String(input), body])
+          list = [{ ...list[0], priceSettled: body.settled }]
+        }
+        return Promise.resolve(jsonResponse(/client-todos|schedule/.test(String(input)) ? [] : list))
+      }),
+    )
+    const onChanged = vi.fn()
+    render(
+      <MemoryRouter>
+        <SelectionsTab caseData={caseData} onChanged={onChanged} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '不用另開變更單' }))
+    expect(await screen.findByText('價差不另開變更單')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: '選材價差' })).toBeNull()
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: /^改成要開/ }))
+    expect(await screen.findByRole('region', { name: '選材價差' })).toBeTruthy()
+    expect(puts).toEqual([
+      ['/api/cases/7/selection-price-settled', { selectionIds: [1], settled: true }],
+      ['/api/cases/7/selection-price-settled', { selectionIds: [1], settled: false }],
+    ])
+  })
+
   it('turns every unbilled difference into one draft with one tap', async () => {
     const posts: unknown[] = []
     const billed = { ...confirmed, id: 3, item: '窗簾', priceDelta: 500, changeOrderId: 8, changeOrderNumber: 1, changeOrderStatus: 'approved' as const }

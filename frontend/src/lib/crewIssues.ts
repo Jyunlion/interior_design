@@ -27,13 +27,15 @@ export const crewIssueProgressLabels: Record<CrewIssueProgress, CrewIssueLabel> 
   replied: { text: '設計師已回覆', badge: 'handled' },
   arranging: { text: '設計師安排處理', badge: 'handled' },
   dismissed: { text: '不用處理', badge: 'handled' },
-  client_pending: { text: '跟業主確認中', badge: 'open' },
+  preparing: { text: '設計師準備變更單', badge: 'open' },
+  client_pending: { text: '等業主決定', badge: 'open' },
   client_approved: { text: '業主同意變更', badge: 'handled' },
   client_rejected: { text: '業主沒同意變更', badge: 'overdue' },
 }
 
 export const crewIssueProgressHints: Partial<Record<CrewIssueProgress, string>> = {
-  client_pending: '業主同意前先不要做這一項。',
+  preparing: '還沒問業主，這一項先不要做。',
+  client_pending: '變更單已經給業主，業主同意前先不要做這一項。',
   client_approved: '可以照變更後的內容做。',
   client_rejected: '怎麼做請先問設計師。',
 }
@@ -51,7 +53,23 @@ export const crewIssueStatusLabels: Record<CrewIssueStatus, string> = {
   withdrawn: '師傅已撤回',
 }
 
-export function crewIssueBadge(issue: Pick<CrewIssue, 'status' | 'waiting'>): CrewIssueLabel {
+type FollowUpState = Pick<CrewIssue, 'status' | 'changeOrderStatus' | 'changeOrderParked' | 'resultUntold'>
+
+function draftUnsent(issue: FollowUpState): boolean {
+  return issue.status === 'handled' && issue.changeOrderStatus === 'draft' && !issue.changeOrderParked
+}
+
+export function needsFollowUp(issue: FollowUpState): boolean {
+  return issue.status === 'open' || draftUnsent(issue) || Boolean(issue.resultUntold)
+}
+
+export function crewIssueBadge(issue: FollowUpState & Pick<CrewIssue, 'waiting'>): CrewIssueLabel {
+  if (draftUnsent(issue)) {
+    return { text: '草稿還沒傳', badge: issue.waiting ? 'overdue' : 'open' }
+  }
+  if (issue.resultUntold) {
+    return { text: '還沒告訴師傅', badge: 'open' }
+  }
   if (issue.status === 'open') {
     return issue.waiting ? { text: '停下來等你', badge: 'overdue' } : { text: crewIssueStatusLabels.open, badge: 'open' }
   }
@@ -67,7 +85,7 @@ export function crewIssuesMeta(issues: Pick<ShareCrewIssue, 'progress'>[]): stri
 }
 
 export function changeOrderOutcome(issue: Pick<CrewIssue, 'changeOrderNumber' | 'changeOrderStatus'>): string {
-  const outcomes: Record<string, string> = { draft: '草稿還沒送出', sent: '等業主簽認', approved: '業主已同意', rejected: '業主已退回' }
+  const outcomes: Record<string, string> = { draft: '草稿還沒傳給業主', sent: '等業主簽認', approved: '業主已同意', rejected: '業主已退回' }
   return `變更單 #${issue.changeOrderNumber}：${outcomes[issue.changeOrderStatus] ?? ''}`
 }
 
@@ -86,7 +104,10 @@ function answer(issue: CrewIssue): string {
   if (issue.reply) {
     return issue.reply
   }
-  if (issue.changeOrderId) {
+  if (issue.changeOrderStatus === 'draft' && !issue.changeOrderParked) {
+    return '我先準備變更單給業主看，業主同意前先不要做這一項。'
+  }
+  if (issue.changeOrderStatus === 'sent') {
     return '我先跟業主確認，業主同意前先不要做這一項。'
   }
   return issue.status === 'dismissed' ? '我看過了，不用另外處理。' : '我來安排處理，好了再跟您說。'

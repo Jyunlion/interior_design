@@ -93,18 +93,19 @@ var documentColumns = `id, case_id, group_id, title, category, version, file_nam
 	version = (SELECT MAX(version) FROM case_documents latest WHERE latest.group_id = case_documents.group_id),
 	document_approvals.requested_at, document_approvals.confirmed_at, COALESCE(document_approvals.confirmed_by, ''),
 	document_approvals.last_reminded_at, COALESCE(document_approvals.remind_count, 0), ` + signedExpr(SignDrawing, "case_documents") + `,
-	COALESCE((SELECT l.token FROM share_links l WHERE l.kind = '` + string(ShareDrawingApproval) + `' AND l.target_id = case_documents.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), '')`
+	COALESCE((SELECT l.token FROM share_links l WHERE l.kind = '` + string(ShareDrawingApproval) + `' AND l.target_id = case_documents.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1), ''),
+	(SELECT l.sent_at FROM share_links l WHERE l.kind = '` + string(ShareDrawingApproval) + `' AND l.target_id = case_documents.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1)`
 
 const documentFrom = ` FROM case_documents LEFT JOIN document_approvals ON document_approvals.document_id = case_documents.id`
 
 func scanDocument(row interface{ Scan(...any) error }) (CaseDocument, error) {
 	var document CaseDocument
 	var createdAt, trades string
-	var requestedAt, confirmedAt, remindedAt sql.NullString
+	var requestedAt, confirmedAt, remindedAt, sentAt sql.NullString
 	var approval DocumentApproval
 	err := row.Scan(&document.ID, &document.CaseID, &document.GroupID, &document.Title, &document.Category, &document.Version,
 		&document.fileName, &document.ContentType, &document.Size, &document.Note, &document.ClientVisible, &createdAt, &trades, &document.Latest,
-		&requestedAt, &confirmedAt, &approval.ConfirmedBy, &remindedAt, &approval.RemindCount, &approval.Signed, &approval.ShareToken)
+		&requestedAt, &confirmedAt, &approval.ConfirmedBy, &remindedAt, &approval.RemindCount, &approval.Signed, &approval.ShareToken, &sentAt)
 	if err != nil {
 		return CaseDocument{}, err
 	}
@@ -114,6 +115,7 @@ func scanDocument(row interface{ Scan(...any) error }) (CaseDocument, error) {
 		approval.RequestedAt = mustParseTime(requestedAt.String)
 		approval.ConfirmedAt = parseTime(confirmedAt)
 		approval.LastRemindedAt = parseTime(remindedAt)
+		approval.SentAt = parseTime(sentAt)
 		document.Approval = &approval
 	}
 	return document, nil

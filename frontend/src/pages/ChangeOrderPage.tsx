@@ -5,6 +5,7 @@ import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement, Selection } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
+import CrewResultNotice from '../components/CrewResultNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
@@ -133,6 +134,10 @@ function ChangeOrderPage() {
     }
   }, [caseId])
 
+  function refreshCase() {
+    api.getCase(caseId).then(setCaseData).catch(() => undefined)
+  }
+
   function blockUnpriced(): boolean {
     const unpriced = unpricedItems(drafts)
     if (unpriced.length === 0) {
@@ -177,6 +182,9 @@ function ChangeOrderPage() {
       setOrder(saved)
       setError('')
       setNotice('已儲存')
+      if (order?.parked) {
+        refreshCase()
+      }
       if (orderId === null) {
         createdHere.current = saved.id
         setOrderId(saved.id)
@@ -211,12 +219,32 @@ function ChangeOrderPage() {
     setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, 0) : item)))
   }
 
+  function settleCrewResult() {
+    refreshCase()
+    setNotice('已記下，首頁不再提醒')
+  }
+
+  async function park() {
+    if (!order) {
+      return
+    }
+    try {
+      setOrder(await api.parkChangeOrder(order.id))
+      refreshCase()
+      setError('')
+      setNotice('首頁不再提醒這張，再按儲存或送出就會恢復')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
   async function withdraw() {
     if (!order) {
       return
     }
     try {
       setOrder(await api.withdrawChangeOrder(order.id))
+      refreshCase()
       setNotice('已撤回，舊連結已失效')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -242,6 +270,9 @@ function ChangeOrderPage() {
     : origin
       ? convertedRequestMessage(caseData?.clientName ?? '', origin, order)
       : changeOrderMessage(caseData ?? { name: '', clientName: '' }, order)
+  const stopsCrew = order !== null && Boolean(caseData?.summary?.crewChangeDrafts?.includes(order.id))
+  const remindedAtHome = order?.status === 'draft' && (stopsCrew || Boolean(caseData?.summary?.changeDrafts?.includes(order.id)))
+  const crewResultUntold = order !== null && Boolean(caseData?.summary?.crewResultsToTell?.includes(order.id))
   const awaitingClient = order?.status === 'sent' && order.shareToken !== ''
 
   return (
@@ -261,6 +292,15 @@ function ChangeOrderPage() {
             </span>
           )}
         </p>
+      )}
+      {order && crewResultUntold && <CrewResultNotice caseId={caseId} orderId={order.id} onSettled={settleCrewResult} />}
+      {remindedAtHome && (
+        <div className="notice notice--warning notice--action">
+          <span>{stopsCrew ? '師傅停工等這張變更單，還沒傳給業主。' : '這張草稿還沒傳給業主。'}</span>
+          <button type="button" className="button button--quiet button--small" onClick={() => void park()}>
+            這張先不傳了
+          </button>
+        </div>
       )}
       {pickedSelections.length > 0 && (
         <p>

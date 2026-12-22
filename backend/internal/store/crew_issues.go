@@ -60,6 +60,8 @@ type CrewIssue struct {
 	ChangeOrderID     *int64            `json:"changeOrderId"`
 	ChangeOrderNumber int64             `json:"changeOrderNumber"`
 	ChangeOrderStatus ChangeOrderStatus `json:"changeOrderStatus"`
+	ChangeOrderParked bool              `json:"changeOrderParked,omitempty"`
+	ResultUntold      bool              `json:"resultUntold,omitempty"`
 	CreatedAt         time.Time         `json:"createdAt"`
 	HandledAt         *time.Time        `json:"handledAt"`
 	LineSentAt        *time.Time        `json:"lineSentAt"`
@@ -69,7 +71,7 @@ type CrewIssue struct {
 }
 
 const crewIssueColumns = `i.id, i.case_id, i.crew_assignment_id, a.trade, a.crew_name, i.description, i.waiting, i.reporter, i.status, i.reply,
-	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.decided_at, i.created_at, i.handled_at, i.line_sent_at`
+	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.parked_at IS NOT NULL, COALESCE(` + crewResultUntold + `, false), o.decided_at, i.created_at, i.handled_at, i.line_sent_at`
 
 const crewIssueFrom = ` FROM crew_issues i JOIN crew_assignments a ON a.id = i.crew_assignment_id
 	LEFT JOIN case_todos t ON t.id = i.todo_id LEFT JOIN change_orders o ON o.id = i.change_order_id`
@@ -98,7 +100,7 @@ func scanCrewIssue(row rowScanner) (CrewIssue, error) {
 	var createdAt string
 	var decidedAt, handledAt, lineSentAt sql.NullString
 	if err := row.Scan(&issue.ID, &issue.CaseID, &issue.CrewAssignmentID, &issue.Trade, &issue.CrewName, &issue.Description, &issue.Waiting, &issue.Reporter,
-		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &decidedAt, &createdAt, &handledAt, &lineSentAt); err != nil {
+		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &issue.ChangeOrderParked, &issue.ResultUntold, &decidedAt, &createdAt, &handledAt, &lineSentAt); err != nil {
 		return CrewIssue{}, err
 	}
 	if todoID.Valid {
@@ -380,4 +382,16 @@ func (s *Store) RecordCrewIssueLineSent(ctx context.Context, id int64) (CrewIssu
 		return CrewIssue{}, ErrNotFound
 	}
 	return s.GetCrewIssue(ctx, id)
+}
+
+func (s *Store) DismissCrewIssueResult(ctx context.Context, id int64) (CrewIssue, error) {
+	return s.updateCrewIssue(ctx, id, func(tx *Tx, issue CrewIssue, now string) error {
+		if issue.ChangeOrderStatus != ChangeOrderApproved && issue.ChangeOrderStatus != ChangeOrderRejected {
+			return fmt.Errorf("%w: the change order is not decided yet", ErrWrongState)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE crew_issues SET result_dismissed_at = COALESCE(result_dismissed_at, ?) WHERE id = ?`, now, id); err != nil {
+			return fmt.Errorf("dismiss crew issue result: %w", err)
+		}
+		return nil
+	})
 }

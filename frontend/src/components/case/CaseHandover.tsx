@@ -218,7 +218,7 @@ function CaseHandover({ caseData }: Props) {
   async function createLink() {
     try {
       const { token } = await api.handoverLink(caseData.id)
-      setData((current) => current && { ...current, token, sharedAt: current.sharedAt ?? new Date().toISOString() })
+      setData((current) => current && { ...current, token })
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -260,9 +260,9 @@ function CaseHandover({ caseData }: Props) {
         <p className="hint">列出要交給業主的鑰匙、遙控器、保固書與剩料，業主逐項勾選並簽名；簽收後就不能再改。另見<Link to={`/cases/${caseData.id}/edit`}>保固卡設定</Link>與<Link to="/care-guides">保養須知</Link>。</p>
       )}
       {!locked && data.token && data.items.length > 0 && (
-        <p className={pending > 0 ? 'muted' : 'text-warning'}>
+        <p className={pending > 0 && data.sharedAt ? 'muted' : 'text-warning'}>
           業主已勾 {received}／{data.items.length} 項{pending === 0 && '，等業主簽名'}・
-          {data.openedAt ? `業主 ${formatShortDateTime(data.openedAt)} 看過` : '業主還沒開連結'}
+          {data.openedAt ? `業主 ${formatShortDateTime(data.openedAt)} 看過` : data.sharedAt ? '業主還沒開連結' : '連結還沒傳給業主'}
         </p>
       )}
       {!locked && data.token && data.items.length > 0 && waitedTooLong(waitingDays) && (
@@ -301,7 +301,12 @@ function CaseHandover({ caseData }: Props) {
           <HandoverForm caseId={caseData.id} submitLabel="加入點交清單" onSubmit={(input) => run(() => api.createHandoverItem(caseData.id, input))} />
           {data.items.length > 0 &&
             (data.token ? (
-              <ShareActions token={data.token} title="點交連結" message={handoverMessage(caseData, data.items)} />
+              <ShareActions
+                token={data.token}
+                title="點交連結"
+                message={handoverMessage(caseData, data.items)}
+                onShared={() => void run(() => api.recordShareLinkSent(data.token))}
+              />
             ) : (
               <button type="button" className="button button--secondary" onClick={() => void createLink()}>
                 點交連結給業主

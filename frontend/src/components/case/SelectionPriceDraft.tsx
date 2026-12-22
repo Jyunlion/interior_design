@@ -6,9 +6,9 @@ import { priceDeltaText, signedMoney, sumPrices, untaxedNote } from '../../lib/s
 import { earlierChangeOrder, selectionTitle, unbilledDifferences } from '../../lib/selections.ts'
 import ErrorText from '../ErrorText.tsx'
 
-type Props = { caseId: number; selections: Selection[]; taxRate: number; quoteConfirmed: boolean }
+type Props = { caseId: number; selections: Selection[]; taxRate: number; quoteConfirmed: boolean; run: (action: () => Promise<unknown>) => Promise<boolean> }
 
-function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, priced }: Props & { priced: Selection[] }) {
+function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, run, priced }: Props & { priced: Selection[] }) {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -26,6 +26,18 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, priced }: Pro
       setError(errorMessage(failure))
       setBusy(false)
     }
+  }
+
+  async function settle() {
+    setBusy(true)
+    await run(() =>
+      api.settleSelectionPrices(
+        caseId,
+        priced.map((selection) => selection.id),
+        true,
+      ),
+    )
+    setBusy(false)
   }
 
   return (
@@ -53,7 +65,10 @@ function PriceDraft({ caseId, selections, taxRate, quoteConfirmed, priced }: Pro
       <button type="button" className="button button--primary" disabled={busy} onClick={() => void createDraft()}>
         做成變更單草稿
       </button>
-      <p className="hint">只會存成草稿，你看過再傳給業主簽。{!quoteConfirmed && '報價還沒確認的話，也可以直接改報價。'}</p>
+      <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle()}>
+        不用另開變更單
+      </button>
+      <p className="hint">只會存成草稿，你看過再傳給業主簽。{!quoteConfirmed && '報價還沒確認的話，也可以直接改報價。'}價差已經算進報價或不收的話，按「不用另開變更單」，首頁就不再提醒。</p>
     </section>
   )
 }

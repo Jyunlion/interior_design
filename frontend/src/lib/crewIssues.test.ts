@@ -32,7 +32,8 @@ describe('crewIssueMessage', () => {
   })
 
   it.each([
-    [{ status: 'handled', changeOrderId: 3, changeOrderStatus: 'draft' }, '業主同意前先不要做這一項'],
+    [{ status: 'handled', changeOrderId: 3, changeOrderStatus: 'draft' }, '我先準備變更單給業主看，業主同意前先不要做這一項'],
+    [{ status: 'handled', changeOrderId: 3, changeOrderStatus: 'sent' }, '我先跟業主確認，業主同意前先不要做這一項'],
     [{ status: 'handled', changeOrderId: 3, changeOrderStatus: 'approved', reply: '等業主' }, '業主同意變更了'],
     [{ status: 'handled', changeOrderId: 3, changeOrderStatus: 'rejected' }, '業主沒同意變更'],
     [{ status: 'handled', todoId: 5 }, '我來安排處理'],

@@ -98,7 +98,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
     await page.getByRole('button', { name: '做成變更單草稿' }).click()
     await expect(page.getByLabel('標題')).toHaveValue('客廳 地板 選材價差')
     await page.getByRole('link', { name: '客廳・地板' }).click()
-    await expect(page.getByRole('link', { name: '變更單 #1：草稿還沒送出' })).toBeVisible()
+    await expect(page.getByRole('link', { name: '變更單 #1：草稿還沒傳給業主' })).toBeVisible()
     await expect(page.getByRole('button', { name: '做成變更單草稿' })).toHaveCount(0)
   })
 

@@ -291,8 +291,9 @@ describe('todayTasks order', () => {
   })
 
   it('defines the order once with happening problems first and preparation last', () => {
-    expect(todayTaskOrder.slice(0, 4)).toEqual(['crewIssuesWaiting', 'delayRisk', 'payables', 'billing'])
-    expect(todayTaskOrder.slice(4, 8)).toEqual(['overpayments', 'crewIssues', 'crewReadiness', 'remind'])
+    expect(todayTaskOrder.slice(0, 6)).toEqual(['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'delayRisk', 'payables', 'billing'])
+    expect(todayTaskOrder.slice(6, 10)).toEqual(['overpayments', 'crewIssues', 'crewReadiness', 'unsentShares'])
+    expect(todayTaskOrder.slice(10, 15)).toEqual(['remind', 'drawings', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts'])
     expect(todayTaskOrder.slice(-6)).toEqual(['stopNotice', 'resume', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady'])
   })
 })
@@ -309,6 +310,29 @@ describe('todayTasks crew site issues', () => {
   it('filters the case list when several cases have a waiting crew', () => {
     const cases = [makeCase(7, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1 }), makeCase(8, '陳宅', { openCrewIssues: 1, waitingCrewIssues: 1 })]
     expect(todayTasks(cases, [], '2026-12-19')).toEqual([expect.objectContaining({ key: 'crewIssuesWaiting', focus: 'crewIssuesWaiting' })])
+  })
+})
+
+describe('todayTasks unfinished next steps', () => {
+  it('keeps one row per kind and links one case straight to the document', () => {
+    const summary = { crewChangeDrafts: [21], crewResultsToTell: [22], changeDrafts: [23], selectionsToRedo: 2, selectionsToPrice: 1, unsentShares: 3 }
+    expect(todayTasks([makeCase(7, '林宅', summary)], [], '2026-12-19')).toEqual([
+      { key: 'crewChangeDrafts', label: '草稿還沒傳給業主，師傅停工中 1 張', detail: '林宅', to: '/change-orders/21' },
+      { key: 'crewResults', label: '業主已回覆，還沒告訴師傅 1 件', detail: '林宅', to: '/change-orders/22' },
+      { key: 'unsentShares', label: '連結做好了，還沒傳給業主 3 份', detail: '林宅', to: '/cases/7#waiting-client' },
+      { key: 'selectionsToRedo', label: '業主都不喜歡，要補新選項 2 項', detail: '林宅', to: '/cases/7?tab=selections' },
+      { key: 'selectionsToPrice', label: '業主選的有價差，還沒開變更單 1 項', detail: '林宅', to: '/cases/7?tab=selections' },
+      { key: 'changeDrafts', label: '變更單草稿還沒傳給業主 1 張', detail: '林宅', to: '/change-orders/23' },
+    ])
+  })
+
+  it('opens the list when one case has several drafts and filters the cases when several have one', () => {
+    const [stopped, others] = todayTasks([makeCase(7, '林宅', { crewChangeDrafts: [21, 22], changeDrafts: [23, 24] })], [], '2026-12-19')
+    expect(stopped.to).toBe('/cases/7?tab=schedule#crew-issues')
+    expect(others.to).toBe('/cases/7?tab=changes')
+    expect(todayTasks([makeCase(7, '林宅', { changeDrafts: [23] }), makeCase(8, '陳宅', { changeDrafts: [30] })], [], '2026-12-19')).toEqual([
+      { key: 'changeDrafts', label: '變更單草稿還沒傳給業主 2 張', detail: '林宅、陳宅', focus: 'changeDrafts' },
+    ])
   })
 })
 

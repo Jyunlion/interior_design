@@ -104,8 +104,7 @@ func TestSelectionsReminderWaitsFromLinkAndClearsWhenDone(t *testing.T) {
 
 	*tc.clock = tc.clock.Add(5 * 24 * time.Hour)
 	tc.login()
-	var link shareLinkResponse
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
+	link := tc.sentShareLink("/api/cases/%d/selections-link", caseID)
 	sharedAt := *tc.clock
 	*tc.clock = tc.clock.Add(4 * 24 * time.Hour)
 	tc.login()
@@ -134,6 +133,7 @@ func TestSelectionsReminderWaitsFromLinkAndClearsWhenDone(t *testing.T) {
 	tc.remindSelections(caseID, http.StatusConflict)
 
 	later := addSelection("馬桶")
+	tc.markShareSent(link.Token)
 	*tc.clock = tc.clock.Add(24 * time.Hour)
 	tc.login()
 	todo = todoOfKind(t, tc.designerTodos(caseID), todoSelections)

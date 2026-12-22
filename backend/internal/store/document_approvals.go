@@ -13,17 +13,18 @@ type DocumentApproval struct {
 	ConfirmedBy string     `json:"confirmedBy"`
 	Signed      bool       `json:"signed"`
 	ShareToken  string     `json:"shareToken,omitempty"`
+	SentAt      *time.Time `json:"sentAt,omitempty"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
 }
 
 type PendingDocumentApproval struct {
-	DocumentID  int64
-	Title       string
-	Version     int64
-	RequestedAt time.Time
-	ShareToken  string
+	DocumentID int64
+	Title      string
+	Version    int64
+	ShareToken string
+	SentAt     *time.Time
 
 	LastRemindedAt *time.Time
 	RemindCount    int
@@ -34,6 +35,7 @@ func (d CaseDocument) ForClient() CaseDocument {
 	if d.Approval != nil {
 		approval := *d.Approval
 		approval.ShareToken = ""
+		approval.SentAt = nil
 		approval.LastRemindedAt = nil
 		approval.RemindCount = 0
 		d.Approval = &approval
@@ -138,10 +140,10 @@ func (s *Store) RecordDocumentApprovalReminder(ctx context.Context, id int64) (C
 func (s *Store) PendingDocumentApprovals(ctx context.Context, caseIDs []int64) (map[int64][]PendingDocumentApproval, error) {
 	pending := map[int64][]PendingDocumentApproval{}
 	err := eachRow(ctx, s.db, "pending document approvals",
-		`SELECT d.case_id, d.id, d.title, d.version, a.requested_at, a.last_reminded_at, a.remind_count, l.token
+		`SELECT d.case_id, d.id, d.title, d.version, a.last_reminded_at, a.remind_count, l.token, l.sent_at
 		 FROM document_approvals a
 		 JOIN case_documents d ON d.id = a.document_id
-		 JOIN LATERAL (SELECT token FROM share_links WHERE kind = ? AND target_id = d.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) l ON true
+		 JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = d.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) l ON true
 		 WHERE d.case_id = ANY(?) AND a.confirmed_at IS NULL
 		   AND d.version = (SELECT MAX(version) FROM case_documents newest WHERE newest.group_id = d.group_id)
 		 ORDER BY d.case_id, a.requested_at, d.id`,
@@ -149,12 +151,11 @@ func (s *Store) PendingDocumentApprovals(ctx context.Context, caseIDs []int64) (
 		func(row rowScanner) error {
 			var caseID int64
 			var entry PendingDocumentApproval
-			var requestedAt string
-			var remindedAt sql.NullString
-			if err := row.Scan(&caseID, &entry.DocumentID, &entry.Title, &entry.Version, &requestedAt, &remindedAt, &entry.RemindCount, &entry.ShareToken); err != nil {
+			var remindedAt, sentAt sql.NullString
+			if err := row.Scan(&caseID, &entry.DocumentID, &entry.Title, &entry.Version, &remindedAt, &entry.RemindCount, &entry.ShareToken, &sentAt); err != nil {
 				return err
 			}
-			entry.RequestedAt = mustParseTime(requestedAt)
+			entry.SentAt = parseTime(sentAt)
 			entry.LastRemindedAt = parseTime(remindedAt)
 			pending[caseID] = append(pending[caseID], entry)
 			return nil

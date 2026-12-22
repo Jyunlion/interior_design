@@ -119,7 +119,13 @@ describe('CrewIssues', () => {
 
   it('tells the crew to hold while the client decides', () => {
     renderIssues([{ ...waiting, progress: 'client_pending' }])
-    expect(screen.getByText('跟業主確認中')).toBeInTheDocument()
-    expect(screen.getByText('業主同意前先不要做這一項。')).toBeInTheDocument()
+    expect(screen.getByText('等業主決定')).toBeInTheDocument()
+    expect(screen.getByText('變更單已經給業主，業主同意前先不要做這一項。')).toBeInTheDocument()
+  })
+
+  it('does not claim the client was asked while the designer is still preparing', () => {
+    renderIssues([{ ...waiting, progress: 'preparing' }])
+    expect(screen.getByText('設計師準備變更單')).toBeInTheDocument()
+    expect(screen.getByText('還沒問業主，這一項先不要做。')).toBeInTheDocument()
   })
 })

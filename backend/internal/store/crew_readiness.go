@@ -79,6 +79,7 @@ type upcomingDrawing struct {
 	Title   string `json:"title"`
 	Version int64  `json:"version"`
 	Trades  string `json:"trades"`
+	Sent    bool   `json:"sent"`
 }
 
 type upcomingIssue struct {
@@ -101,8 +102,9 @@ const upcomingWorkColumn = `
 			FROM material_selections s WHERE s.case_id = cases.id AND s.trade <> '' AND (s.status = ? OR (s.status = ? AND NOT EXISTS (
 				SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
 					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
-		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL),
-		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades) ORDER BY da.requested_at, d.id)
+		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL),
+		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades,
+				'sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL)) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
 			WHERE d.case_id = cases.id AND da.confirmed_at IS NULL
 				AND d.version = (SELECT MAX(version) FROM case_documents newest WHERE newest.group_id = d.group_id)
@@ -121,7 +123,7 @@ func crewReadinessUntil(scope caseScope, today string) string {
 
 func upcomingWorkArgs(today, until string) []any {
 	return []any{today, until, ShareCrew, until, shiftDate(today, -precedingTradeWithinDays),
-		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareDrawingApproval,
+		SelectionRejected, SelectionDraft, SelectionRejected, SelectionDraft, SelectionConfirmed, ShareSelections, ShareDrawingApproval, ShareDrawingApproval,
 		upcomingIssueSnippetLength, CrewIssueOpen}
 }
 
@@ -139,6 +141,7 @@ func parseUpcomingWork(raw sql.NullString) (*upcomingWork, error) {
 func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder], today, until string) {
 	soon := shiftDate(today, CrewReadinessWithinDays)
 	for i := range cases {
+		cases[i].Summary.UnsentShares = len(cases[i].Summary.UnsentDrawingIDs) + cases[i].Summary.OtherUnsentShares + boolToInt(cases[i].Summary.SelectionsUnsent)
 		if cases[i].upcoming == nil {
 			continue
 		}
@@ -147,6 +150,7 @@ func addCrewReadiness(cases []CaseWithSummary, openOrders byCase[MaterialOrder],
 		shownOnHome := startingBy(cases[i].Summary.CrewReadiness, soon)
 		cases[i].Summary.MaterialOrdersBlocking = countBlockingWarnings(shownOnHome, orders)
 		cases[i].Summary.DrawingRemindsBlocking = countBlockingDrawings(shownOnHome, cases[i].Summary.DrawingRemindsDueIDs)
+		cases[i].Summary.leaveOutFollowUpsIn(shownOnHome)
 	}
 }
 
@@ -228,7 +232,7 @@ func drawingGaps(crew upcomingWorkCrew, drawings []upcomingDrawing) []ReadinessG
 		if drawing.Trades != "" && !taggedForTrade(splitLines(drawing.Trades), crew.Trade) {
 			continue
 		}
-		gaps = append(gaps, ReadinessGap{Kind: GapDrawing, ID: drawing.ID, Names: []string{fmt.Sprintf("%s 第 %d 版", drawing.Title, drawing.Version)}})
+		gaps = append(gaps, ReadinessGap{Kind: GapDrawing, ID: drawing.ID, Names: []string{fmt.Sprintf("%s 第 %d 版", drawing.Title, drawing.Version)}, Sent: drawing.Sent})
 	}
 	return gaps
 }
@@ -258,6 +262,29 @@ func issueGaps(crew upcomingWorkCrew, issues []upcomingIssue) []ReadinessGap {
 		}
 	}
 	return gaps
+}
+
+func (summary *CaseSummary) leaveOutFollowUpsIn(readiness []CrewReadiness) {
+	summary.UnsentShares -= countBlockingDrawings(readiness, summary.UnsentDrawingIDs)
+	if summary.SelectionsUnsent && len(gapNames(readiness, GapSelections)) > 0 {
+		summary.UnsentShares--
+	}
+	summary.SelectionsToRedo = max(summary.SelectionsToRedo-len(gapNames(readiness, GapSelectionOptions)), 0)
+}
+
+func gapNames(readiness []CrewReadiness, kind ReadinessGapKind) map[string]bool {
+	names := map[string]bool{}
+	for _, crew := range readiness {
+		for _, gap := range crew.Gaps {
+			if gap.Kind != kind {
+				continue
+			}
+			for _, name := range gap.Names {
+				names[name] = true
+			}
+		}
+	}
+	return names
 }
 
 func gapIDs(readiness []CrewReadiness, kind ReadinessGapKind) map[int64]bool {

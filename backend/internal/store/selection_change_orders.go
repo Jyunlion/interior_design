@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
@@ -16,6 +17,35 @@ const (
 
 type SelectionChangeOrderInput struct {
 	SelectionIDs []int64 `json:"selectionIds"`
+}
+
+type SelectionPriceSettledInput struct {
+	SelectionIDs []int64 `json:"selectionIds"`
+	Settled      bool    `json:"settled"`
+}
+
+func (s *Store) SetSelectionPricesSettled(ctx context.Context, caseID int64, input SelectionPriceSettledInput) ([]Selection, error) {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
+			return err
+		}
+		now := s.timestamp()
+		settledAt := sql.NullString{String: now, Valid: input.Settled}
+		result, err := tx.ExecContext(ctx,
+			`UPDATE material_selections SET price_settled_at = ? WHERE id = ANY(?) AND case_id = ? AND status = ? AND price_delta <> 0 AND change_order_id IS NULL`,
+			settledAt, input.SelectionIDs, caseID, SelectionConfirmed)
+		if err != nil {
+			return fmt.Errorf("settle selection prices: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 || int(affected) != len(input.SelectionIDs) {
+			return fmt.Errorf("%w: only a confirmed price difference without a change order can be settled", ErrWrongState)
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.ListSelections(ctx, caseID)
 }
 
 func (s *Store) CreateSelectionChangeOrder(ctx context.Context, caseID int64, input SelectionChangeOrderInput) (ChangeOrder, error) {

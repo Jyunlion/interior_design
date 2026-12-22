@@ -126,7 +126,7 @@ func TestCrewIssueReportValidatesInputAndPhotoOwnership(t *testing.T) {
 	}
 	env.crew.do(http.MethodPost, fmt.Sprintf("/api/share/%s/crew-issues/%d/withdraw", other, reported.ID), nil, http.StatusNotFound, nil)
 	env.crew.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/crew-issues", env.caseID), nil, http.StatusUnauthorized, nil)
-	for _, action := range []string{"reply", "todo", "change-order", "dismiss", "line-sent"} {
+	for _, action := range []string{"reply", "todo", "change-order", "dismiss", "line-sent", "dismiss-result"} {
 		env.crew.do(http.MethodPost, fmt.Sprintf("/api/crew-issues/%d/%s", reported.ID, action), map[string]string{"reply": "好"}, http.StatusUnauthorized, nil)
 		env.act(999999, action, map[string]string{"reply": "好"}, http.StatusNotFound)
 	}
@@ -303,7 +303,7 @@ func TestCrewIssueReachesTheClientOnlyThroughTheSentChangeOrder(t *testing.T) {
 		t.Fatalf("the report lost its photos: %+v", converted)
 	}
 	hidden("draft")
-	if seen := env.seenByCrew(issue.ID); seen.Progress != crewIssueClientPending {
+	if seen := env.seenByCrew(issue.ID); seen.Progress != crewIssuePreparing {
 		t.Fatalf("draft as seen by crew: %+v", seen)
 	}
 
@@ -312,6 +312,9 @@ func TestCrewIssueReachesTheClientOnlyThroughTheSentChangeOrder(t *testing.T) {
 	env.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
 	if !strings.Contains(clientSees(), "牆內舊管漏水") {
 		t.Fatal("client should see the sent change order")
+	}
+	if seen := env.seenByCrew(issue.ID); seen.Progress != crewIssueClientPending {
+		t.Fatalf("sent as seen by crew: %+v", seen)
 	}
 	env.crew.do(http.MethodGet, photoPath, nil, http.StatusOK, nil)
 	env.crew.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", order.ShareToken, photo), nil, http.StatusOK, nil)
