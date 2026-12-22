@@ -46,7 +46,7 @@ function dueText(todo: ClientTodo): string {
     return `請於 ${formatDay(todo.dueOn)}前送到工地`
   }
   const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
-  return `${label} ${formatDay(todo.dueOn)}`
+  return `${label} ${formatDay(todo.dueOn)}${todo.dueChangedFrom ? `，原訂 ${formatDay(todo.dueChangedFrom)}` : ''}`
 }
 
 function detail(todo: ClientTodo): string {

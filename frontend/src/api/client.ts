@@ -146,7 +146,7 @@ import { leadPauseInput } from './inputs.ts'
 import type { LeadBoard, LeadKind, StaleLead } from './types.ts'
 import type { TransferBatchResult, TransferReportInput } from './types.ts'
 import type { CrewStatementReplyInput } from './types.ts'
-import { paymentInput } from './inputs.ts'
+import { paymentDueInput, paymentInput } from './inputs.ts'
 import type { PaymentInput } from './types.ts'
 import { paymentRecordDeleteInput, paymentRecordUpdateInput } from './inputs.ts'
 import { markExpensesPaidInput } from './inputs.ts'
@@ -419,7 +419,8 @@ export const api = {
   listMeasurements: (caseId: number) => request<Measurement[]>('GET', `/cases/${caseId}/measurements`),
   replaceMeasurements: (caseId: number, items: MeasurementInput[]) =>
     request<Measurement[]>('PUT', `/cases/${caseId}/measurements`, { items: items.map((item) => measurementInput({ ...item, openings: item.openings?.map(measurementOpeningInput) })) }),
-  requestPayment: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/request`),
+  requestPayment: (id: number, dueOn = '') => request<PaymentMilestone>('POST', `/payments/${id}/request`, paymentDueInput({ dueOn })),
+  setPaymentDue: (id: number, dueOn: string) => request<PaymentMilestone>('PUT', `/payments/${id}/due-on`, paymentDueInput({ dueOn })),
   withdrawPaymentRequest: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/withdraw`),
   recordPaymentReminder: (id: number) => request<PaymentMilestone>('POST', `/payments/${id}/reminded`),
   markPaid: (id: number, input: PaymentInput) => request<PaymentMilestone>('POST', `/payments/${id}/paid`, paymentInput(input)),

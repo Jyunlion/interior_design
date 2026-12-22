@@ -80,6 +80,7 @@ type CaseSummary struct {
 	ClientTodos          int     `json:"clientTodos,omitempty"`
 	OverdueClientTodos   int     `json:"overdueClientTodos,omitempty"`
 	ClientRemindsDue     int     `json:"clientRemindsDue,omitempty"`
+	ClientRemindsExpired int     `json:"clientRemindsExpired,omitempty"`
 	OpenClientRequests   int     `json:"openClientRequests,omitempty"`
 
 	OpenQuoteQuestions     int `json:"openQuoteQuestions,omitempty"`
@@ -361,7 +362,8 @@ var caseSummaryColumns = `
 	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
 	COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
 	COALESCE((SELECT SUM(paid_amount) FROM payment_milestones m WHERE m.case_id = cases.id AND m.kind = 'construction'), 0),
-	(SELECT COUNT(*) FROM payment_milestones m WHERE m.case_id = cases.id AND m.paid_at IS NULL AND m.requested_at < ?),
+	(SELECT COUNT(*) FROM payment_milestones m WHERE m.case_id = cases.id AND m.paid_at IS NULL AND m.requested_at IS NOT NULL
+		AND CASE WHEN m.due_on <> '' THEN m.due_on < ? ELSE m.requested_at < ? END),
 	(SELECT COUNT(*) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?) +
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status IN (?, ?)) +
 	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END +
@@ -474,7 +476,7 @@ func (s *Store) ClientCaseSummary(ctx context.Context, caseID int64) (CaseSummar
 func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope caseScope, where string, args ...any) ([]CaseWithSummary, error) {
 	today := now.In(domain.Taipei).Format(time.DateOnly)
 	overdueBefore := formatTime(domain.PaymentOverdueRequestedBefore(now))
-	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
+	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, today, overdueBefore,
 		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
 		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, QuoteSent, ChangeOrderSent,
 		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, ClientRequestReceived, ShareQuote, ClientRequestReceived, ShareDesignAgreement, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, CrewIssueOpen, CrewIssueOpen, AppointmentReplyReschedule, CrewClaimPending,

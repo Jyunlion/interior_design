@@ -123,6 +123,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/payments":                     a.listPayments,
 		"PUT /api/cases/{id}/payments":                     a.replacePayments,
 		"POST /api/payments/{id}/request":                  a.requestPayment,
+		"PUT /api/payments/{id}/due-on":                    a.setPaymentDue,
 		"POST /api/payments/{id}/withdraw":                 a.withdrawPaymentRequest,
 		"POST /api/payments/{id}/reminded":                 a.recordPaymentReminder,
 		"POST /api/cases/{id}/design-fees":                 a.addDesignFee,
@@ -684,7 +685,24 @@ func (a *api) requestPayment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	milestone, err := a.store.RequestPayment(r.Context(), id)
+	var input store.PaymentDueInput
+	if r.ContentLength != 0 && !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.RequestPayment(r.Context(), id, input)
+	respond(w, http.StatusOK, milestone, err)
+}
+
+func (a *api) setPaymentDue(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.PaymentDueInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	milestone, err := a.store.SetPaymentDue(r.Context(), id, input)
 	respond(w, http.StatusOK, milestone, err)
 }
 

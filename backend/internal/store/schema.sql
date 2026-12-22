@@ -1237,6 +1237,8 @@ CREATE TABLE IF NOT EXISTS studio_logo (
     content BYTEA NOT NULL,
     updated_at TEXT NOT NULL
 );
+ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS due_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE payment_milestones ADD COLUMN IF NOT EXISTS first_due_on TEXT NOT NULL DEFAULT '';
 
 ALTER TABLE share_links ADD COLUMN IF NOT EXISTS sent_at TEXT DEFAULT '';
 ALTER TABLE share_links ALTER COLUMN sent_at DROP DEFAULT;

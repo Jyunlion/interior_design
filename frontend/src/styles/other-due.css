@@ -1,0 +1,32 @@
+.other-due {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.other-due h3,
+.other-due p {
+  margin: 0;
+}
+
+.other-due .other-due__line {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.other-due__line .money {
+  flex: none;
+}
+
+.other-due__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.other-due__total .money {
+  font-size: 1.25rem;
+  font-weight: 700;
+}

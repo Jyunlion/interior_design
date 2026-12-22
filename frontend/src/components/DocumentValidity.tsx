@@ -22,12 +22,14 @@ function DocumentValidity({ name, document, expiredHint, reminderMessage, onSave
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState(validUntil || extendedValidUntil('', today))
   const [saving, setSaving] = useState(false)
+  const [extendedNow, setExtendedNow] = useState(false)
 
   async function save(date: string) {
     setSaving(true)
     try {
       await onSave(date)
       setPicking(false)
+      setExtendedNow(expired || extendedNow)
     } catch (failure) {
       onError(errorMessage(failure))
     } finally {
@@ -43,7 +45,12 @@ function DocumentValidity({ name, document, expiredHint, reminderMessage, onSave
     }
   }
 
-  const remind = expiryNeedsReminder(document, today)
+  const remind = extendedNow || expiryNeedsReminder(document, today)
+  const reminder = remind && (
+    <a className={`button button--small ${expired ? 'button--secondary' : 'button--line'}`} href={lineShareUrl(reminderMessage)} target="_blank" rel="noreferrer" onClick={() => void recordReminder()}>
+      LINE 提醒業主
+    </a>
+  )
 
   return (
     <section className={`quote-validity notice${expired ? ' notice--warning' : ''}`} aria-label={`${name}有效期限`}>
@@ -58,12 +65,13 @@ function DocumentValidity({ name, document, expiredHint, reminderMessage, onSave
         {expired && <span className="badge badge--overdue">已過期</span>}
       </p>
       {expired && <p className="hint">{expiredHint}</p>}
+      {extendedNow && !expired && (
+        <p className="hint" role="status">
+          期限已延長，原本的連結又能簽了，傳 LINE 讓業主知道。
+        </p>
+      )}
       <div className="button-row">
-        {remind && (
-          <a className="button button--line button--small" href={lineShareUrl(reminderMessage)} target="_blank" rel="noreferrer" onClick={() => void recordReminder()}>
-            LINE 提醒業主
-          </a>
-        )}
+        {!expired && reminder}
         <button
           type="button"
           className={`button button--small ${expired ? 'button--primary' : 'button--secondary'}`}
@@ -75,6 +83,7 @@ function DocumentValidity({ name, document, expiredHint, reminderMessage, onSave
         <button type="button" className="button button--secondary button--small" disabled={saving} onClick={() => setPicking(!picking)}>
           選日期
         </button>
+        {expired && reminder}
       </div>
       {remind && document.lastRemindedAt && <p className="muted">{remindedOnText(document.lastRemindedAt, document.remindCount)}</p>}
       {picking && (

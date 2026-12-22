@@ -138,9 +138,13 @@ func TestSentQuoteCanBeFollowedUpBeforeItExpiresAndTurnsToTheDesignerAfter(t *te
 		t.Fatalf("quote follow-up = %+v", followUp)
 	}
 	tc.passDays(60)
-	expired := tc.wantLead("林宅", leadQuoteSent, leadWaitsForDesigner, leadRemindClient)
-	if !expired.Expired || !expired.Reminder.Overdue {
-		t.Fatalf("expired quote lead = %+v", expired)
+	expired := tc.wantLead("林宅", leadQuoteSent, leadWaitsForDesigner, leadOpenQuote)
+	if !expired.Expired || expired.Reminder != nil || expired.Action.TargetID != quote.ID {
+		t.Fatalf("an expired quote is extended before the client is reminded: %+v", expired)
+	}
+	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d/valid-until", quote.ID), store.ValidUntilInput{ValidUntil: tc.clock.AddDate(0, 0, 30).Format(time.DateOnly)}, http.StatusOK, nil)
+	if extended := tc.wantLead("林宅", leadQuoteSent, leadWaitsForClient, leadRemindClient); extended.Expired || extended.Reminder.Overdue {
+		t.Fatalf("extended quote lead = %+v", extended)
 	}
 }
 

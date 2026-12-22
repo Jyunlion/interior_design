@@ -13,6 +13,7 @@ type shareMoneyLine struct {
 	Amount         int64                `json:"amount"`
 	Status         domain.PaymentStatus `json:"status"`
 	DueOn          string               `json:"dueOn,omitempty"`
+	DueChangedFrom string               `json:"dueChangedFrom,omitempty"`
 	PaidOn         string               `json:"paidOn,omitempty"`
 	PaidAmount     int64                `json:"paidAmount,omitempty"`
 	WaivedAmount   int64                `json:"waivedAmount,omitempty"`
@@ -163,7 +164,8 @@ func moneyLines(milestones []store.PaymentMilestone) []shareMoneyLine {
 			line.WaivedAmount = milestone.WaivedAmount
 			line.ReceiptNo = milestone.ReceiptNo
 		case domain.PaymentRequested, domain.PaymentPartial, domain.PaymentOverdue:
-			line.DueOn = paymentDueOn(milestone)
+			line.DueOn = milestone.DueOn
+			line.DueChangedFrom = milestone.DueChangedFrom
 			line.Token = milestone.ShareToken
 			line.TransferReported = len(milestone.TransferReports) > 0
 			line.ReportedAmount = pendingReportedAmount(milestone)
