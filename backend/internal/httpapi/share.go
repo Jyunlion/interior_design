@@ -50,6 +50,8 @@ type shareProgress struct {
 	BeforeAfter   []shareBeforeAfterPair   `json:"beforeAfter"`
 	Feedback      *shareFeedback           `json:"feedback"`
 
+	Proposals []shareAgreedProposal `json:"proposals,omitempty"`
+
 	HandoverSignedAt *time.Time `json:"handoverSignedAt,omitempty"`
 	AcceptedAt       *time.Time `json:"acceptedAt,omitempty"`
 	AcceptedBy       string     `json:"acceptedBy,omitempty"`
@@ -105,6 +107,7 @@ type shareView struct {
 	Contract      *shareContract          `json:"contract,omitempty"`
 	Document      *store.CaseDocument     `json:"document,omitempty"`
 	Meeting       *store.MeetingNote      `json:"meeting,omitempty"`
+	Proposal      *shareProposal          `json:"proposal,omitempty"`
 	Crew          *shareCrew              `json:"crew,omitempty"`
 	Settlement    *store.SettlementRecord `json:"settlement,omitempty"`
 	Punch         *sharePunch             `json:"punch,omitempty"`
@@ -219,6 +222,7 @@ func (a *api) registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/share/{token}", a.getShare)
 	mux.HandleFunc("POST /api/share/{token}/confirm", a.limitShareWrite(a.confirmShare))
 	mux.HandleFunc("POST /api/share/{token}/reject", a.limitShareWrite(a.rejectShare))
+	mux.HandleFunc("POST /api/share/{token}/proposal-reply", a.limitShareWrite(a.replyShareProposal))
 	mux.HandleFunc("GET /api/share/{token}/photos/{id}", a.getSharePhoto)
 	mux.HandleFunc("GET /api/share/{token}/closing", a.getShareClosing)
 	mux.HandleFunc("GET /api/share/{token}/signature", a.getShareSignature)
@@ -384,6 +388,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		note.ShareToken = ""
 		view.Meeting = &note
 		return view, err
+	case store.ShareProposal:
+		view.Proposal, err = a.buildShareProposal(ctx, link)
+		return view, err
 	case store.ShareCrew:
 		view.Case.ClientName = ""
 		view.Crew, err = a.buildCrew(ctx, link)
@@ -544,7 +551,8 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if err != nil {
 		return shareProgress{}, err
 	}
-	todos, err := a.clientTodos(ctx, caseID, clientTodoSources{Quotes: quotes, Selections: allSelections, ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c, ClientTasks: openTasks, ClientItems: clientItems})
+	sources := clientTodoSources{Quotes: quotes, Selections: allSelections, ChangeOrders: visible, Payments: payments, DesignFees: designFees, Advances: advances, Case: c, ClientTasks: openTasks, ClientItems: clientItems}
+	todos, err := a.clientTodos(ctx, caseID, &sources)
 	if err != nil {
 		return shareProgress{}, err
 	}
@@ -580,7 +588,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	todos = withFeedbackTodo(todos, feedback)
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter, Feedback: feedback, HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {

@@ -27,7 +27,8 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 		 LEFT JOIN site_logs l ON l.id = p.site_log_id
 		 LEFT JOIN change_orders o ON o.id = p.change_order_id
 		 WHERE p.case_id = ? AND p.expense_id IS NULL
-		   AND (p.site_log_id IS NOT NULL OR p.change_order_id IS NOT NULL OR p.punch_item_id IS NOT NULL OR p.selection_id IS NOT NULL)
+		   AND (p.site_log_id IS NOT NULL OR p.change_order_id IS NOT NULL OR p.punch_item_id IS NOT NULL OR p.selection_id IS NOT NULL
+		        OR EXISTS (SELECT 1 FROM design_proposal_items i WHERE i.photo_id = p.id))
 		 ORDER BY COALESCE(l.log_date, ''), p.id`, caseID)
 	if err != nil {
 		return nil, fmt.Errorf("list archive photos: %w", err)
@@ -49,8 +50,10 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 			photo.Folder, photo.Label = "變更單", fmt.Sprintf("變更單%d", orderNumber)
 		case punchItemID.Valid:
 			photo.Folder, photo.Label = "驗收缺失", "缺失"
-		default:
+		case selectionID.Valid:
 			photo.Folder, photo.Label = "選材", "選材"
+		default:
+			photo.Folder, photo.Label = "設計提案", "提案"
 		}
 		photos = append(photos, photo)
 	}
