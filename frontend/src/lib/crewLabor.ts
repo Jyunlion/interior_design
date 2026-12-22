@@ -1,0 +1,69 @@
+import type { ShareCrewLabor, ShareCrewLaborDay } from '../api/types.ts'
+import { formatMoney, parseMoney } from './format.ts'
+import { monthDay } from './moneyLineState.ts'
+import { addDays } from './schedule.ts'
+
+export const maxLaborWorkers = 20
+export const maxDayRate = 100_000
+export const laborReportDays = 7
+export const maxLaborNote = 100
+
+export type LaborTotals = { days: number; workerDays: number; payable: number }
+
+export function laborTotals(dayRate: number, days: ShareCrewLaborDay[]): LaborTotals {
+  const workerDays = days.reduce((sum, day) => sum + day.workers, 0)
+  return { days: days.length, workerDays, payable: workerDays * dayRate }
+}
+
+export function laborPayDue(dayRate: number, days: ShareCrewLaborDay[], claimed: number): { workerDays: number; payable: number; due: number } {
+  const { workerDays, payable } = laborTotals(dayRate, days)
+  return { workerDays, payable, due: Math.max(0, payable - claimed) }
+}
+
+export function crewLaborLine(labor: ShareCrewLabor): string {
+  const totals = laborTotals(labor.dayRate, labor.days)
+  const rest = Math.max(0, totals.payable - labor.claimed)
+  return `已出工 ${totals.workerDays} 工、應計 ${formatMoney(totals.payable)}、已請 ${formatMoney(labor.claimed)}、還可請 ${formatMoney(rest)}`
+}
+
+export function claimOverLabor(labor: ShareCrewLabor | null | undefined, amount: number | null): string {
+  if (!labor || amount === null) {
+    return ''
+  }
+  const rest = Math.max(0, laborTotals(labor.dayRate, labor.days).payable - labor.claimed)
+  return amount > rest ? `這筆比出工應計還可請的 ${formatMoney(rest)} 多，確定的話照樣送出，設計師會再跟您核對。` : ''
+}
+
+export function designerLaborLine(dayRate: number, days: ShareCrewLaborDay[], claimed: number): { text: string; over: boolean } {
+  const totals = laborTotals(dayRate, days)
+  const over = claimed > totals.payable
+  const parts = [`點工 每工 ${formatMoney(dayRate)}`, `出工 ${totals.days} 天・共 ${totals.workerDays} 工`, `應付 ${formatMoney(totals.payable)}`, `師傅已請 ${formatMoney(claimed)}`]
+  if (over) {
+    parts.push(`超過 ${formatMoney(claimed - totals.payable)}`)
+  }
+  return { text: parts.join('・'), over }
+}
+
+export function laborReportDates(today: string, startsOn: string): string[] {
+  return Array.from({ length: laborReportDays + 1 }, (_, index) => addDays(today, -index)).filter((day) => day >= startsOn)
+}
+
+export function laborDayLabel(workOn: string, today: string): string {
+  if (workOn === today) {
+    return '今天'
+  }
+  if (workOn === addDays(today, -1)) {
+    return '昨天'
+  }
+  return monthDay(workOn)
+}
+
+export function parseWorkers(text: string): number | null {
+  const value = Number(text.trim())
+  return Number.isInteger(value) && value >= 1 && value <= maxLaborWorkers ? value : null
+}
+
+export function parseDayRate(text: string): number | null {
+  const amount = parseMoney(text)
+  return amount !== null && amount > 0 && amount <= maxDayRate ? amount : null
+}

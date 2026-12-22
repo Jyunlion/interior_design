@@ -1,0 +1,281 @@
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router'
+import { api, errorMessage } from '../../api/client.ts'
+import type { Case, CaseClientItems as CaseClientItemsData, ClientItem, ClientItemInput, ClientItemStatus } from '../../api/types.ts'
+import {
+  clientItemDeadlineText,
+  clientItemDueSoon,
+  clientItemsDueSummary,
+  clientItemOverdue,
+  clientItemsAnchor,
+  clientItemsReminder,
+  clientItemStatusLabels,
+  quantityText,
+  suggestedLeadDays,
+  suggestedNeededBy,
+} from '../../lib/clientItems.ts'
+import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
+import { formatDay } from '../../lib/schedule.ts'
+import { scrollBehavior } from '../../lib/reveal.ts'
+import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
+import ErrorText from '../ErrorText.tsx'
+import { sameTrade } from '../../lib/tradeKey.ts'
+
+const statuses: ClientItemStatus[] = ['pending', 'bought', 'delivered']
+const badgeClasses: Record<ClientItemStatus, string> = { pending: 'badge--attention', bought: 'badge--requested', delivered: 'badge--confirmed' }
+
+type Trades = CaseClientItemsData['trades']
+type Editing = { id: number | null; input: ClientItemInput }
+
+const emptyInput: ClientItemInput = { name: '', quantity: 1, specNote: '', neededBy: '', trade: '', status: 'pending' }
+
+function toInput(item: ClientItem): ClientItemInput {
+  const { name, quantity, specNote, neededBy, trade, status } = item
+  return { name, quantity, specNote, neededBy, trade, status }
+}
+
+function statusNote(item: ClientItem): string {
+  if (item.statusBy !== 'client' || !item.statusAt) {
+    return ''
+  }
+  return `業主 ${formatShortDateTime(item.statusAt)} 回報${clientItemStatusLabels[item.status]}`
+}
+
+type FormProps = { editing: Editing; trades: Trades; onSave: (input: ClientItemInput) => Promise<void>; onDelete?: () => Promise<void>; onCancel: () => void }
+
+function ClientItemForm({ editing, trades, onSave, onDelete, onCancel }: FormProps) {
+  const [input, setInput] = useState(editing.input)
+  const [busy, setBusy] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const listId = useId()
+  const tradeStart = trades.find((t) => sameTrade(t.trade, input.trade))
+  const suggestion = tradeStart ? suggestedNeededBy(tradeStart.startsOn) : ''
+
+  function set<K extends keyof ClientItemInput>(key: K, value: ClientItemInput[K]) {
+    setInput((current) => ({ ...current, [key]: value }))
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    await onSave({ ...input, quantity: Math.max(1, Math.trunc(input.quantity) || 1) })
+    setBusy(false)
+  }
+
+  async function remove() {
+    setBusy(true)
+    await onDelete?.()
+    setBusy(false)
+  }
+
+  return (
+    <form className="client-item-form stack" onSubmit={handleSubmit}>
+      <label className="field">
+        <span>品名</span>
+        <input className="input" value={input.name} maxLength={100} required placeholder="例：嵌燈、冰箱、馬桶" onChange={(e) => set('name', e.target.value)} />
+      </label>
+      <label className="field">
+        <span>數量</span>
+        <input className="input" type="number" inputMode="numeric" min={1} max={9999} value={input.quantity} onChange={(e) => set('quantity', Number(e.target.value))} />
+      </label>
+      <label className="field">
+        <span>規格提醒（選填，業主看得到）</span>
+        <input className="input" value={input.specNote} maxLength={200} placeholder="例：嵌燈開孔 9.5 cm" onChange={(e) => set('specNote', e.target.value)} />
+      </label>
+      <label className="field">
+        <span>配合工種（選填）</span>
+        <input className="input" list={`${listId}-trades`} value={input.trade} maxLength={30} placeholder="例：水電" onChange={(e) => set('trade', e.target.value)} />
+        <datalist id={`${listId}-trades`}>
+          {trades.map((t) => (
+            <option key={t.trade} value={t.trade} />
+          ))}
+        </datalist>
+      </label>
+      <label className="field">
+        <span>需送到工地日期（選填）</span>
+        <input className="input" type="date" value={input.neededBy} onChange={(e) => set('neededBy', e.target.value)} />
+      </label>
+      {tradeStart && suggestion !== input.neededBy && (
+        <button type="button" className="button button--secondary button--small" onClick={() => set('neededBy', suggestion)}>
+          帶入 {tradeStart.trade} 進場前 {suggestedLeadDays} 天（{formatDay(suggestion)}）
+        </button>
+      )}
+      <div className="segmented" role="group" aria-label="狀態">
+        {statuses.map((status) => (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={input.status === status}
+            className={`segmented__option${input.status === status ? ' segmented__option--active' : ''}`}
+            onClick={() => set('status', status)}
+          >
+            {clientItemStatusLabels[status]}
+          </button>
+        ))}
+      </div>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
+          取消
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy}>
+          儲存
+        </button>
+      </div>
+      {onDelete &&
+        (confirmingDelete ? (
+          <button type="button" className="button button--danger-text button--small" disabled={busy} onClick={() => void remove()}>
+            確定刪除「{editing.input.name}」
+          </button>
+        ) : (
+          <button type="button" className="button button--danger-text button--small" onClick={() => setConfirmingDelete(true)}>
+            刪除
+          </button>
+        ))}
+    </form>
+  )
+}
+
+function ItemRow({ item, today, onEdit }: { item: ClientItem; today: string; onEdit: () => void }) {
+  const note = statusNote(item)
+  const delivered = item.status === 'delivered'
+  const deadlineClass = clientItemOverdue(item, today) ? 'text-danger' : clientItemDueSoon(item, today) ? 'text-warning' : 'muted'
+  return (
+    <li className="group__item client-item stack">
+      <div className="row">
+        <span className="group__title">
+          {item.name}
+          {quantityText(item.quantity)}
+        </span>
+        <span className={`badge ${badgeClasses[item.status]}`}>{clientItemStatusLabels[item.status]}</span>
+      </div>
+      {item.specNote && <span>規格：{item.specNote}</span>}
+      {(item.neededBy || item.trade) && (
+        <span className={delivered ? 'muted' : deadlineClass}>
+          {[delivered ? item.neededBy && `${formatDay(item.neededBy)}前送到` : clientItemDeadlineText(item, today), item.trade && `${item.trade}進場用`].filter(Boolean).join('・')}
+        </span>
+      )}
+      {note && <span className="muted">{note}</span>}
+      <button type="button" className="button button--quiet button--small" aria-label={`編輯：${item.name}`} onClick={onEdit}>
+        編輯
+      </button>
+    </li>
+  )
+}
+
+function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: () => void }) {
+  const [data, setData] = useState<CaseClientItemsData | null>(null)
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [error, setError] = useState('')
+  const today = todayInTaipei()
+  const section = useRef<HTMLElement>(null)
+  const targeted = useLocation().hash === `#${clientItemsAnchor}`
+  const loaded = data !== null
+
+  useEffect(() => {
+    if (targeted && loaded) {
+      section.current?.scrollIntoView?.({ block: 'start', behavior: scrollBehavior() })
+    }
+  }, [targeted, loaded])
+
+  const load = useCallback(() => {
+    api
+      .listClientItems(caseData.id)
+      .then((loaded) => {
+        setData(loaded)
+        setError('')
+      })
+      .catch((failure) => setError(errorMessage(failure)))
+  }, [caseData.id])
+
+  useEffect(load, [load])
+
+  async function run(action: () => Promise<unknown>) {
+    try {
+      await action()
+      setEditing(null)
+      setError('')
+      load()
+      onChanged()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function ensureProgressLink() {
+    try {
+      const { token } = await api.progressLink(caseData.id)
+      setData((current) => (current ? { ...current, progressToken: token } : current))
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  if (!data) {
+    return <ErrorText message={error} />
+  }
+  const due = data.items.filter((item) => clientItemDueSoon(item, today))
+  const open = data.items.filter((item) => item.status !== 'delivered').length
+  const editingId = editing?.id ?? null
+  return (
+    <section ref={section} id={clientItemsAnchor} className="client-items stack" aria-labelledby="client-items-heading">
+      <div className="row">
+        <h2 id="client-items-heading" className="section-title">
+          業主自備品{open > 0 && <span className="muted"> {open} 項未送到</span>}
+        </h2>
+        {!editing && (
+          <button type="button" className="button button--quiet button--small" onClick={() => setEditing({ id: null, input: emptyInput })}>
+            ＋ 新增自備品
+          </button>
+        )}
+      </div>
+      {data.items.length === 0 && !editing && <p className="hint">燈具、家電、衛浴等業主自己買的東西；業主會在進度連結看到期限。</p>}
+      {due.length > 0 && (
+        <div className="notice notice--warning stack" role="status">
+          {clientItemsDueSummary(due, today).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          {data.progressToken ? (
+            <a
+              className="button button--line button--small"
+              href={lineShareUrl(messageWithLink(clientItemsReminder(caseData, due, today), data.progressToken))}
+              target="_blank"
+              rel="noreferrer"
+            >
+              LINE 提醒業主
+            </a>
+          ) : (
+            <button type="button" className="button button--secondary button--small" onClick={() => void ensureProgressLink()}>
+              產生進度連結以提醒業主
+            </button>
+          )}
+        </div>
+      )}
+      {editing && editingId === null && (
+        <ClientItemForm editing={editing} trades={data.trades} onSave={(input) => run(() => api.createClientItem(caseData.id, input))} onCancel={() => setEditing(null)} />
+      )}
+      {data.items.length > 0 && (
+        <ul className="group">
+          {data.items.map((item) =>
+            editingId === item.id && editing ? (
+              <li key={item.id} className="group__item">
+                <ClientItemForm
+                  editing={editing}
+                  trades={data.trades}
+                  onSave={(input) => run(() => api.updateClientItem(item.id, input))}
+                  onDelete={() => run(() => api.deleteClientItem(item.id))}
+                  onCancel={() => setEditing(null)}
+                />
+              </li>
+            ) : (
+              <ItemRow key={item.id} item={item} today={today} onEdit={() => setEditing({ id: item.id, input: toInput(item) })} />
+            ),
+          )}
+        </ul>
+      )}
+      <ErrorText message={error} />
+    </section>
+  )
+}
+
+export default CaseClientItems

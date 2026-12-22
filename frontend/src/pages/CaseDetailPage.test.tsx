@@ -49,6 +49,87 @@ describe('CaseDetailPage', () => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
+  it('compares the client budget with the latest quote and links to it', async () => {
+    const budgeted = { ...caseData, budget: 1_000_000, budgetQuote: { quoteId: 8, version: 2, status: 'sent', total: 1_150_000, taxRate: 5 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? budgeted : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const line = await screen.findByRole('region', { name: /業主預算比較/ })
+    await settleEffects()
+    expect(line).toHaveAttribute('data-state', 'over')
+    expect(line).toHaveTextContent('第 2 版報價（含稅） NT$ 1,150,000')
+    expect(line).toHaveTextContent('差額 +NT$ 150,000（超出 15%）')
+    expect(within(line).getByRole('link', { name: /看這版報價/ })).toHaveAttribute('href', '/quotes/8?case=1')
+  })
+
+  it('compares the budget with the contract including signed change orders once a quote is confirmed', async () => {
+    const contracted = {
+      ...caseData,
+      budget: 1_000_000,
+      budgetQuote: { quoteId: 8, version: 2, status: 'confirmed', total: 900_000, taxRate: 0, pendingChangeCount: 2 },
+      summary: { ...caseData.summary, confirmedQuoteTotal: 900_000, approvedChangeTotal: 80_000, contractTotal: 980_000, pendingChangeTotal: 31_500 },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? contracted : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    HTMLElement.prototype.scrollIntoView = vi.fn()
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const line = await screen.findByRole('region', { name: /業主預算比較/ })
+    await settleEffects()
+    expect(line).toHaveAttribute('data-state', 'within')
+    expect(line).toHaveTextContent('合約（含已簽變更單） NT$ 980,000')
+    expect(line).toHaveTextContent('差額 −NT$ 20,000（在預算內）')
+    expect(line).toHaveTextContent('另有 2 張待簽變更單 +NT$ 31,500')
+    expect(within(line).queryByRole('link', { name: /看這版報價/ })).not.toBeInTheDocument()
+    fireEvent.click(within(line).getByRole('button', { name: /看變更單/ }))
+    await settleEffects()
+    expect(screen.getByRole('tab', { name: /變更單/, selected: true })).toBeInTheDocument()
+  })
+
+  it('shows no budget line when the case has no budget comparison', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? caseData : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await screen.findByRole('tab', { name: '帳務' })
+    await settleEffects()
+    expect(screen.queryByRole('region', { name: /業主預算比較/ })).toBeNull()
+  })
+
   it('brings the tab bar back into view when a tab is picked, so the new content is not off screen', async () => {
     vi.stubGlobal(
       'fetch',
@@ -130,6 +211,47 @@ describe('CaseDetailPage', () => {
     expect(await screen.findByLabelText('工程階段')).toHaveTextContent('目前：水電進行中・下一步：泥作 12/19・約 35%')
   })
 
+  it('replaces the planned start with the acceptance date once the client accepted', async () => {
+    const accepted = { ...caseData, startOn: '2026-12-15', finishOn: '2027-03-15', acceptedAt: '2027-03-09T17:00:00Z', stage: { phase: 'accepted', current: [], next: [], percent: 100 } }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? accepted : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('已於 2027/3/10 驗收')).toBeInTheDocument()
+    expect(screen.queryByText(/預計.*開工/)).toBeNull()
+    expect(screen.queryByLabelText('工程階段')).toBeNull()
+  })
+
+  it('shows the signed handover with its date near the top of the case', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/api/cases/1') ? { ...caseData, handoverSignedAt: '2026-12-19T02:00:00Z' } : []
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/1']}>
+        <Routes>
+          <Route path="/cases/:caseId" element={<CaseDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('已簽收交屋（2026/12/19）')).toBeInTheDocument()
+  })
+
   it('marks the site tab when crews are waiting on requested materials', async () => {
     const withRequests = { ...caseData, summary: { ...caseData.summary, openCrewRequests: 2 } }
     vi.stubGlobal(
@@ -195,7 +317,15 @@ describe('CaseDetailPage', () => {
             ? { milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }
             : url.endsWith('/appointments')
               ? { appointments: [], progressToken: '' }
-              : []
+              : url.endsWith('/client-items')
+                ? { items: [], progressToken: '', trades: [] }
+                : url.endsWith('/material-orders')
+                  ? { orders: [], trades: [] }
+                  : url.endsWith('/before-after')
+                  ? { pairs: [], photos: [] }
+                  : url.endsWith('/handover')
+                    ? { items: [], signedAt: null, signedBy: '', signed: false, token: '', sharedAt: null, openedAt: null, lastRemindedAt: null, remindCount: 0 }
+                    : []
         return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
       })
       vi.stubGlobal('fetch', fetchMock)
@@ -269,6 +399,10 @@ describe('CaseDetailPage', () => {
           body = { id: 2, caseId: 1, location: '客浴', item: '地磚', spec: '霧面灰', note: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '' }
         } else if (url.endsWith('/api/cases/1')) {
           body = { ...caseData, summary: { ...caseData.summary, pendingSelections: added ? 1 : 0 } }
+        } else if (url.endsWith('/client-items')) {
+          body = { items: [], progressToken: '', trades: [] }
+        } else if (url.endsWith('/material-orders')) {
+          body = { orders: [], trades: [] }
         }
         return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       }),

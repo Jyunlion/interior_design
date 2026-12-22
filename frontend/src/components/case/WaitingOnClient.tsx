@@ -4,6 +4,8 @@ import { api, errorMessage } from '../../api/client.ts'
 import type { Case, CaseClientTodo, ClientTodoKind } from '../../api/types.ts'
 import { quoteExpiryLabel, waitingClientAnchor } from '../../lib/attention.ts'
 import { remindedOnText } from '../../lib/clientReminders.ts'
+import { clientItemsAnchor, quantityText } from '../../lib/clientItems.ts'
+import { handoverAnchor } from '../../lib/handover.ts'
 import { canExtendQuote, canRemindTodo, quoteExpiresIn, recordTodoReminder, todoReminderMessage } from '../../lib/clientTodoReminders.ts'
 import { formatShortDateTime, todayInTaipei } from '../../lib/format.ts'
 import { extendedValidUntil, formatValidUntil } from '../../lib/quoteValidity.ts'
@@ -24,7 +26,11 @@ const actions: Record<ClientTodoKind, string> = {
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
   settlement: '確認結算單',
+  drawing: '簽名確認圖面',
   task: '設計師交辦',
+  client_item: '自備品送到工地',
+  feedback: '留下完工回饋',
+  handover: '交屋點交簽收',
 }
 
 function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
@@ -42,9 +48,16 @@ function clientTodoPath(caseId: number, todo: CaseClientTodo): string | null {
     case 'meeting':
       return `/cases/${caseId}?tab=meetings`
     case 'acceptance':
+    case 'feedback':
       return `/cases/${caseId}?tab=punch`
+    case 'handover':
+      return `/cases/${caseId}?tab=punch#${handoverAnchor}`
     case 'settlement':
       return `/cases/${caseId}/settlement`
+    case 'drawing':
+      return `/cases/${caseId}?tab=documents`
+    case 'client_item':
+      return `/cases/${caseId}?tab=selections#${clientItemsAnchor}`
     case 'task':
       return null
   }
@@ -57,10 +70,16 @@ function detail(todo: CaseClientTodo): string {
   if (todo.kind === 'acceptance') {
     return '缺失都已改善'
   }
+  if (todo.kind === 'handover') {
+    return todo.count ? `業主還有 ${todo.count} 項沒勾收到` : '業主都勾了，等簽名'
+  }
+  if (todo.kind === 'client_item') {
+    return `${todo.title}${quantityText(todo.count ?? 1)}`
+  }
   return todo.title
 }
 
-const dueLabels: Partial<Record<ClientTodoKind, string>> = { change_order: '回覆期限', task: '到期' }
+const dueLabels: Partial<Record<ClientTodoKind, string>> = { change_order: '回覆期限', task: '到期', client_item: '送到工地期限' }
 
 function dueText(todo: CaseClientTodo, today: string): string {
   if (!todo.dueOn) {
@@ -82,6 +101,8 @@ function waitingText(todo: CaseClientTodo): string {
   }
   if (todo.kind === 'task') {
     parts.push('業主在進度連結按「我完成了」後會通知您')
+  } else if (todo.kind === 'client_item') {
+    parts.push('業主可在進度連結回報已買或已送到')
   } else {
     parts.push(todo.openedAt ? `業主 ${formatShortDateTime(todo.openedAt)} 看過` : '業主還沒開連結')
   }
@@ -179,7 +200,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                   <span className={todo.overdue ? 'text-danger' : quoteExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
                 )}
                 {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
-                <span className={todo.openedAt || todo.kind === 'task' ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
+                <span className={todo.openedAt || todo.kind === 'task' || todo.kind === 'client_item' ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
                 {canRemindTodo(todo, today) && todo.lastRemindedAt && <span className="muted">{remindedOnText(todo.lastRemindedAt, todo.remindCount)}</span>}
               </span>
               <span className="group__aside">

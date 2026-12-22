@@ -46,7 +46,7 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <p className="hint">付給管委會的裝修保證金、房東押金等完工後要拿回來的錢記在這裡。押金不算支出、不影響毛利，只有你看得到。</p>
+      <p className="hint">裝修保證金、房東押金等完工後要拿回來的錢，不算支出、不影響毛利。</p>
       {deposits.length > 0 && (
         <dl className="figure-list" aria-label="押金">
           <div>
@@ -65,7 +65,7 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
           )}
         </dl>
       )}
-      {totals.overdueCount > 0 && <p className="notice notice--warning">有 {totals.overdueCount} 筆押金已過預計退還日還沒拿回來，記得去要。</p>}
+      {totals.overdueCount > 0 && <p className="notice notice--warning">有 {totals.overdueCount} 筆押金已過預計退還日還沒拿回來。</p>}
       {caseData.acceptedAt && totals.missingRefundDateCount > 0 && (
         <p className="notice notice--warning">已驗收，{totals.missingRefundDateCount} 筆押金還沒填預計退還日，補上才會提醒你去要。</p>
       )}
@@ -173,7 +173,7 @@ function DepositRow({ caseId, deposit, run }: { caseId: number; deposit: Deposit
       )}
       {expensing && (
         <>
-          <p className="hint">被扣的錢記成這案的支出，會算進成本與毛利。確認內容後再存。</p>
+          <p className="hint">會算進這案的成本與毛利。</p>
           <ExpenseForm
             caseId={caseId}
             initial={depositExpenseDraft(deposit)}
@@ -375,7 +375,7 @@ function DepositForm({ initial, minAmount = 1, submitLabel, onCancel, onSubmit }
       <label className="field">
         <span>預計退還日（選填）</span>
         <input className="input" type="date" min={input.paidOn} value={input.expectedRefundOn} onChange={(e) => set({ expectedRefundOn: e.target.value })} />
-        <span className="hint">過了這天還沒退，首頁和行事曆會提醒你</span>
+        <span className="hint">過了這天還沒退會提醒你</span>
       </label>
       <label className="field">
         <span>備註（選填）</span>

@@ -22,8 +22,5 @@
 - `PUT /api/payment-records/{id}` 的 `PaymentRecordUpdateInput` 加 `invoiceNotNeeded`；`MilestonePayment.invoiceNotNeeded`（omitempty，`WithoutReminder` 清掉）。
 - `GET /api/uninvoiced-payments` 排除標記列；`MonthlyReport.uninvoicedCount/uninvoicedTotal`；`ReportCollection`、`LedgerEntry` 帶 `invoiceNotNeeded`。
 
-## 驗證方式
-- `invoice_not_needed_test.go`、`ledger_test.go`、`backup_restore_test.go`；`PaymentsTab.test.tsx`、`ReceivablesPage.test.tsx`、`MonthlyReportPage.test.tsx`；wf-verify 全套。
-
 ## 風險
 - 舊前端送 PUT 不帶 `invoiceNotNeeded` 會把標記清掉；前後端同版部署，無影響。

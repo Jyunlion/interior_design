@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../../lib/format.ts'
+import { forgetIssuesInvoices, rememberIssuesInvoices } from '../../lib/receiptNo.ts'
 import type { Case, Expense } from '../../api/types.ts'
 import ExpensesTab from './ExpensesTab.tsx'
 
@@ -17,10 +18,56 @@ describe('ExpensesTab', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     Element.prototype.scrollIntoView = originalScrollIntoView
+    forgetIssuesInvoices()
+  })
+
+  it('records an input invoice number only when the studio issues invoices', async () => {
+    rememberIssuesInvoices(true)
+    const bodies: Record<string, unknown>[] = []
+    let list: Expense[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          const body = JSON.parse(String(init.body))
+          bodies.push(body)
+          list = [{ ...body, id: 2, caseId: 7, advanceId: null, createdAt: '' }]
+          return Promise.resolve(jsonResponse(list[0], 201))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/expenses') ? list : []))
+      }),
+    )
+    const { unmount } = render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '冠軍建材' } })
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '10500' } })
+    const invoiceNo = screen.getByLabelText(/進項發票號碼/)
+    fireEvent.change(invoiceNo, { target: { value: 'AB-1234567' } })
+    fireEvent.blur(invoiceNo)
+    expect(invoiceNo).toHaveValue('AB-1234567')
+    fireEvent.click(screen.getByRole('button', { name: '記下支出' }))
+    expect(await screen.findByText('進項發票號碼要是 2 個英文字母加 8 個數字，例如 AB-12345678')).toBeTruthy()
+    expect(invoiceNo).toHaveAttribute('aria-invalid', 'true')
+    expect(bodies).toHaveLength(0)
+    fireEvent.change(invoiceNo, { target: { value: 'ab 1234-5678' } })
+    fireEvent.blur(invoiceNo)
+    expect(invoiceNo).toHaveValue('AB-12345678')
+    expect(invoiceNo).not.toHaveAttribute('aria-invalid')
+    fireEvent.click(screen.getByRole('button', { name: '記下支出' }))
+
+    expect(await screen.findByText(/發票 AB-12345678/)).toBeTruthy()
+    expect(bodies[0]).toMatchObject({ payee: '冠軍建材', amount: 10500, invoiceNo: 'AB-12345678' })
+    unmount()
+
+    rememberIssuesInvoices(false)
+    list = []
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 記一筆支出' }))
+    expect(screen.queryByLabelText(/進項發票號碼/)).toBeNull()
   })
 
   it('records an expense and shows the margin', async () => {
-    let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-04', photoIds: [5], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }]
+    let list: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-04', photoIds: [5], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/crew-contacts')) {
         return Promise.resolve(jsonResponse([]))
@@ -28,7 +75,7 @@ describe('ExpensesTab', () => {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
         expect(body).toMatchObject({ payee: '冠軍建材', amount: 60000, trade: '', note: '', paid: false, paidOn: '', photoIds: [] })
-        const created = { ...body, id: 2, caseId: 7, reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }
+        const created = { ...body, id: 2, caseId: 7, reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
         list = [created, ...list]
         return Promise.resolve(jsonResponse(created, 201))
       }
@@ -93,7 +140,7 @@ describe('ExpensesTab', () => {
   })
 
   it('edits the paid date and clears it when marked unpaid', async () => {
-    const expense: Expense = { id: 1, caseId: 7, spentOn: '2026-11-20', payee: '阿明', trade: '水電', amount: 50000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }
+    const expense: Expense = { id: 1, caseId: 7, spentOn: '2026-11-20', payee: '阿明', trade: '水電', amount: 50000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
     const bodies: unknown[] = []
     vi.stubGlobal(
       'fetch',
@@ -131,7 +178,7 @@ describe('ExpensesTab', () => {
   })
 
   it('offers a LINE payment notice after marking one expense paid', async () => {
-    let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '廚房插座移位與浴室抽風機管線全部重拉，含配電箱更換', paid: false, paidOn: '', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }
+    let expense: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 30000, note: '廚房插座移位與浴室抽風機管線全部重拉，含配電箱更換', paid: false, paidOn: '', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
     let body: unknown = null
     vi.stubGlobal(
       'fetch',
@@ -173,10 +220,20 @@ describe('ExpensesTab', () => {
     expect((screen.getByLabelText('金額（NT$）') as HTMLInputElement).value).toBe('')
   })
 
+  it('opens the form with the unpaid day-labor pay filled in and editable', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} prefill={{ payee: '阿土', trade: '泥作', amount: 7500, note: '點工 5 工 × 每工 NT$ 2,500' }} />)
+    const amount = (await screen.findByLabelText('金額（NT$）')) as HTMLInputElement
+    expect(amount.value).toBe('7500')
+    expect((screen.getByLabelText('備註（選填）') as HTMLInputElement).value).toBe('點工 5 工 × 每工 NT$ 2,500')
+    fireEvent.change(amount, { target: { value: '5000' } })
+    expect(amount.value).toBe('5000')
+  })
+
   it('suggests directory crews first and fills the trade when one is picked', async () => {
     const posted: unknown[] = []
     const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
-    const past: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '冠軍建材', trade: '', amount: 5000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }]
+    const past: Expense[] = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '冠軍建材', trade: '', amount: 5000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -214,7 +271,7 @@ describe('ExpensesTab', () => {
 
   it('shows quoted budget against spending per trade', async () => {
     const quote = { id: 1, version: 1, status: 'confirmed', items: [{ trade: '水電', amount: 100000 }, { trade: '泥作', amount: 80000 }] }
-    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }]
+    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
@@ -247,7 +304,7 @@ describe('ExpensesTab', () => {
         { trade: '泥作', amount: 80000, quantityMilli: 1000 },
       ],
     }
-    const expense = (id: number, trade: string, amount: number) => ({ id, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade, amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' })
+    const expense = (id: number, trade: string, amount: number) => ({ id, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade, amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' })
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
@@ -289,7 +346,7 @@ describe('ExpensesTab', () => {
   it('shows the estimated margin from quote costs next to the current one', async () => {
     const quote = { id: 1, version: 1, status: 'confirmed', items: [{ trade: '水電', amount: 200000, quantityMilli: 1000, unitCost: 120000 }, { trade: '泥作', amount: 100000, quantityMilli: 1000 }] }
     const order = { id: 2, status: 'approved', items: [{ trade: '水電', amount: 50000, quantityMilli: 1000, unitCost: 30000 }] }
-    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 60000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }]
+    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 60000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
     const stub = () =>
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
@@ -325,7 +382,7 @@ describe('ExpensesTab', () => {
   })
 
   it('says the quote has no costs instead of an estimate', async () => {
-    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 60000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }]
+    const expenses = [{ id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 60000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }]
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
@@ -343,7 +400,7 @@ describe('ExpensesTab', () => {
   })
 
   it('keeps advances out of costs and reminds to bill them', async () => {
-    const labour: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }
+    const labour: Expense = { id: 1, caseId: 7, spentOn: '2026-12-01', payee: '阿明', trade: '水電', amount: 120000, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
     const fridge: Expense = { ...labour, id: 2, payee: '全國電子', trade: '', amount: 32000, note: '冰箱', reimbursable: true }
     const tiles: Expense = { ...labour, id: 3, payee: '冠軍建材', trade: '', amount: 18000, reimbursable: true, advanceId: 9 }
     const posted: unknown[] = []

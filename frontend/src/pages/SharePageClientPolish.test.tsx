@@ -106,6 +106,46 @@ describe('SharePage client polish', () => {
     expect(document.querySelector('.doc-header__address')).toBeNull()
   })
 
+  it('links to the closing pack only after acceptance', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress: { ...progress, acceptedAt: '2026-12-10T02:00:00Z' } })
+    expect(await screen.findByRole('link', { name: /結案資料/ })).toHaveAttribute('href', '/s/abc/closing')
+  })
+
+  it('shows the planned period on the progress link before acceptance', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐', startOn: '2026-12-15', finishOn: '2027-03-15' }, progress })
+    expect(await screen.findByText('預計工期 2026/12/15～2027/3/15')).toBeInTheDocument()
+  })
+
+  it('shows the acceptance date instead of the planned period after acceptance', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐', startOn: '2026-12-15', finishOn: '2027-03-15' }, progress: { ...progress, acceptedAt: '2027-03-09T17:00:00Z' } })
+    expect(await screen.findByText('已於 2027/3/10 驗收')).toBeInTheDocument()
+    expect(screen.queryByText(/預計工期/)).toBeNull()
+  })
+
+  it('has no closing pack link before acceptance', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress })
+    await screen.findByText('水電配管完成')
+    expect(screen.queryByRole('link', { name: /結案資料/ })).toBeNull()
+  })
+
+  it('tags stopped days on the client progress log with the reason only', async () => {
+    const stoppedLog = { id: 2, caseId: 1, logDate: '2026-12-06', summary: '颱風停工', concealedWork: false, photoIds: [], stopReason: 'weather' as const, createdAt: '' }
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress: { ...progress, siteLogs: [stoppedLog, ...progress.siteLogs] } })
+    expect(await screen.findByText('停工：天候')).toBeInTheDocument()
+    expect(screen.getAllByText(/^停工：/)).toHaveLength(1)
+  })
+
+  it('tells the client on the progress link that the handover is signed, with the date', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress: { ...progress, handoverSignedAt: '2026-12-19T02:00:00Z' } })
+    expect(await screen.findByText('已簽收交屋（2026/12/19）')).toBeInTheDocument()
+  })
+
+  it('shows no handover line on the progress link until the client signed', async () => {
+    show({ kind: 'progress', case: { name: '林宅', address: '', clientName: '林小姐' }, progress })
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByText(/已簽收交屋/)).not.toBeInTheDocument()
+  })
+
   it('keeps the address when the case name does not contain it', async () => {
     show({ kind: 'progress', case: { name: '林宅', address: '台中市西區民生路 10 號', clientName: '林小姐' }, progress })
     expect(await screen.findByText('台中市西區民生路 10 號')).toHaveClass('doc-header__address')

@@ -1,15 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewClaim } from '../../api/types.ts'
-import { claimStatusBadge, claimStatusLabel, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
+import { claimStatusBadge, claimStatusLabel, crewClaimable, crewClaimsSummary, maxClaimDescription, openReturnedClaims, maxClaimPhotos, parseClaimAmount } from '../../lib/crewClaims.ts'
+import { claimOverLabor, crewLaborLine } from '../../lib/crewLabor.ts'
 import { claimOverAgreed, crewPayLine } from '../../lib/crewPay.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatDateTime, formatMoney } from '../../lib/format.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
+import SignerNameField from './SignerNameField.tsx'
 
 type ClaimRowProps = UpdateProps & { crew: ShareCrew; claim: ShareCrewClaim; resubmitting: boolean; onResubmit: (id: number | null) => void }
 
@@ -49,18 +52,19 @@ function ClaimRow({ token, crew, claim, resubmitting, onUpdated, onResubmit }: C
   )
 }
 
-type ClaimFormProps = UpdateProps & { crew: ShareCrew; from?: ShareCrewClaim; onClose: () => void }
+type ClaimFormProps = UpdateProps & { crew: ShareCrew; from?: ShareCrewClaim; initialAmount?: number; onClose: () => void }
 
-function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
-  const [amount, setAmount] = useState(from ? String(from.amount) : '')
+export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose }: ClaimFormProps) {
+  const [amount, setAmount] = useState(from ? String(from.amount) : initialAmount ? String(initialAmount) : '')
   const [description, setDescription] = useState(from?.description ?? '')
   const [photoIds, setPhotoIds] = useState<number[]>(from?.photoIds.slice(0, maxClaimPhotos) ?? [])
   const [photosPending, setPhotosPending] = useState(0)
-  const [name, setName] = useState(crew.doneBy || crew.confirmedBy || crew.crewName)
+  const signer = useSignerField()
+  const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
-  const overAgreed = claimOverAgreed(crew.pay, parseClaimAmount(amount))
+  const overAgreed = claimOverAgreed(crew.pay, parseClaimAmount(amount)) || claimOverLabor(crew.labor, parseClaimAmount(amount))
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -74,12 +78,13 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
       return
     }
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
     setBusy(true)
     try {
       onUpdated(await api.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: description.trim(), photoIds, resubmittedFrom: from?.id ?? null }))
+      signer.remember(name)
       onClose()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -89,12 +94,13 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
 
   return (
     <form className="stack no-print" onSubmit={handleSubmit} aria-label={from ? '修改後重送請款' : '回報請款'}>
-      {from && <p className="hint">改好金額或明細再送出，原本的單據照片可以保留或換掉。</p>}
+      {from && <p className="hint">原本的單據照片可以保留或換掉。</p>}
       <label className="field">
         <span>這次要請多少（NT$）</span>
         <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="例：36000" />
       </label>
       {crew.pay && <p className="hint">{crewPayLine(crew.pay)}</p>}
+      {crew.labor && <p className="hint">{crewLaborLine(crew.labor)}</p>}
       {overAgreed && (
         <p className="notice notice--warning" role="status">
           {overAgreed}
@@ -122,10 +128,7 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
         addLabel="拍請款單或收據（選填）"
         alt="請款單據"
       />
-      <label className="field">
-        <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </label>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onClose}>
@@ -136,6 +139,34 @@ function ClaimForm({ token, crew, from, onUpdated, onClose }: ClaimFormProps) {
         </button>
       </div>
     </form>
+  )
+}
+
+export function ClaimOffer({ token, crew, onUpdated, onDismiss }: UpdateProps & { crew: ShareCrew; onDismiss: () => void }) {
+  const [filling, setFilling] = useState(false)
+  const claimable = crewClaimable(crew)
+  if (crew.unfinished.length > 0 || claimable <= 0) {
+    return null
+  }
+  if (filling) {
+    return (
+      <section className="notice stack claim-offer" aria-label="完工順便請款">
+        <ClaimForm token={token} crew={crew} initialAmount={claimable} onUpdated={onUpdated} onClose={onDismiss} />
+      </section>
+    )
+  }
+  return (
+    <section className="notice stack claim-offer no-print" aria-label="完工順便請款">
+      <strong>要一起請款嗎？還可請 {formatMoney(claimable)}</strong>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary" onClick={onDismiss}>
+          先不用
+        </button>
+        <button type="button" className="button button--primary button--large" onClick={() => setFilling(true)}>
+          一起請款
+        </button>
+      </div>
+    </section>
   )
 }
 
@@ -166,7 +197,15 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
   const [open, setOpen] = useState(false)
   const [resubmitting, setResubmitting] = useState<number | null>(null)
   const claims = crew.claims ?? []
-  const summary = crewClaimsSummary(claims)
+  const summary = crewClaimsSummary(claims, crewClaimable(crew))
+  const statementLink = crew.statementLink && (
+    <a className="button button--quiet button--block no-print" href={`/s/${crew.statementLink}`}>
+      看我的對帳單（各案已付、未付合計）
+    </a>
+  )
+  if (!crew.pay && !crew.labor && claims.length === 0) {
+    return statementLink || null
+  }
   return (
     <ShareFold
       id="crew-claims-title"
@@ -176,20 +215,17 @@ function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
       defaultOpen={summary.returned > 0}
       className="crew-claims"
     >
-      <p className="hint">這次要請的金額和明細寫在這裡，可以附請款單照片。設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>
+      <p className="hint">設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>
       {crew.pay && <p className="notice">{crewPayLine(crew.pay)}</p>}
+      {crew.labor && <p className="notice">{crewLaborLine(crew.labor)}</p>}
       {open ? (
-        <ClaimForm token={token} crew={crew} onUpdated={onUpdated} onClose={() => setOpen(false)} />
+        <ClaimForm token={token} crew={crew} initialAmount={crewClaimable(crew)} onUpdated={onUpdated} onClose={() => setOpen(false)} />
       ) : (
         <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setOpen(true)}>
           回報請款
         </button>
       )}
-      {crew.statementLink && (
-        <a className="button button--quiet button--block no-print" href={`/s/${crew.statementLink}`}>
-          看我的對帳單（各案已付、未付合計）
-        </a>
-      )}
+      {statementLink}
       {claims.length > 0 && (
         <ul className="group">
           {claims.map((claim) => (

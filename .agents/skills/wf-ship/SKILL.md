@@ -1,6 +1,6 @@
 ---
 name: wf-ship
-description: Ship a finished change into develop - run the checks related to the change, commit with a Conventional Commit message in Traditional Chinese, open a PR into develop, merge it once CI passes, and delete the branch. Use at the end of every task (after owner approval in Involved mode) and for each Autopilot item. Never merges into main; releases use wf-release.
+description: Ship a finished change into develop - commit in zh-TW, open a PR, merge once CI passes, delete the branch. Use at the end of every task (after owner approval in Involved mode) and for each Autopilot item. Never merges into main.
 ---
 
 # Ship
@@ -25,8 +25,8 @@ Goal: clean, traceable history and a `develop` branch (staging) that always work
    Types: `feat` `fix` `refactor` `perf` `test` `docs` `build` `ci` `chore` `style` `revert`.
    Append any attribution trailer your tool or the owner requires.
 3. **Catch up with `develop`** — `git fetch`; if `origin/develop` moved since you branched (e.g. a parallel item merged first), merge it into your branch and resolve conflicts.
-4. **Local checks** — `wf-verify` on the final state of the branch: the checks related to the change must pass. Docs-only changes skip this step. Where no CI covers the PR (no CI workflow yet, or merging without a PR), run `wf-verify` in full mode instead.
-5. **Push and open the PR** — `git push -u origin <branch>`, then `gh pr create --base develop`. Use the repo's PR template if one exists; otherwise (zh-TW):
+4. **Local checks** — the checks related to the change must have passed on the final state of the branch. Reuse the earlier `wf-verify` result if nothing changed since; run it again only after merging `develop` or editing code. Docs-only changes skip this step. Where no CI covers the PR (no CI workflow yet, or merging without a PR), run `wf-verify` in full mode instead.
+5. **Push and open the PR** — `git push -u origin <branch>`, then `gh pr create --base develop`. Use the repo's PR template if one exists; otherwise the headings below (zh-TW). Fill them from the `wf-explain` briefing with `--body-file` instead of writing a second version:
 
    ```markdown
    ## 重大決策（已照建議處理）

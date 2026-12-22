@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type CrewAssignmentInput struct {
@@ -20,36 +22,57 @@ type CrewAssignmentInput struct {
 	EndsOn     string `json:"endsOn"`
 	Note       string `json:"note"`
 	AgreedPay  *int64 `json:"agreedPay"`
+	DayRate    *int64 `json:"dayRate"`
 	SundayWork bool   `json:"sundayWork"`
 }
 
 type CrewAssignment struct {
-	ID          int64                  `json:"id"`
-	CaseID      int64                  `json:"caseId"`
-	CaseName    string                 `json:"caseName"`
-	CaseAddress string                 `json:"caseAddress"`
-	SiteRules   string                 `json:"siteRules"`
-	ConfirmedAt *time.Time             `json:"confirmedAt"`
-	ConfirmedBy string                 `json:"confirmedBy"`
-	DoneAt      *time.Time             `json:"doneAt"`
-	DoneBy      string                 `json:"doneBy"`
-	DoneNote    string                 `json:"doneNote"`
-	Unfinished  []CrewUnfinishedItem   `json:"unfinished"`
-	PhotoIDs    []int64                `json:"photoIds"`
-	Reschedule  *CrewRescheduleRequest `json:"reschedule"`
-	ClaimedPay  int64                  `json:"claimedPay"`
-	PayAck      *CrewPayAck            `json:"payAck"`
+	ID             int64                  `json:"id"`
+	CaseID         int64                  `json:"caseId"`
+	CaseName       string                 `json:"caseName"`
+	CaseAddress    string                 `json:"caseAddress"`
+	SiteRules      string                 `json:"siteRules"`
+	ConfirmedAt    *time.Time             `json:"confirmedAt"`
+	ConfirmedBy    string                 `json:"confirmedBy"`
+	DoneAt         *time.Time             `json:"doneAt"`
+	DoneBy         string                 `json:"doneBy"`
+	DoneNote       string                 `json:"doneNote"`
+	Unfinished     []CrewUnfinishedItem   `json:"unfinished"`
+	PhotoIDs       []int64                `json:"photoIds"`
+	Reschedule     *CrewRescheduleRequest `json:"reschedule"`
+	ClaimedPay     int64                  `json:"claimedPay"`
+	PayAck         *CrewPayAck            `json:"payAck"`
+	LaborDays      []CrewLaborDay         `json:"laborDays"`
+	WorkHours      string                 `json:"workHours"`
+	OffDays        []domain.OffDay        `json:"offDays"`
+	Handoff        *CrewHandoff           `json:"handoff"`
+	OpenPunchItems int                    `json:"openPunchItems"`
+	CrewDoneReview
 	CrewAssignmentInput
+
+	handoffNote     string
+	handoffHiddenAt *time.Time
+	rework          crewReworkScan
+}
+
+type CrewHandoff struct {
+	Note     string     `json:"note"`
+	PhotoIDs []int64    `json:"photoIds"`
+	HiddenAt *time.Time `json:"hiddenAt"`
 }
 
 const (
-	MaxCrewPhotos   = 10
-	maxCrewNoteRune = 500
+	MaxCrewPhotos        = 10
+	MaxCrewHandoffPhotos = 3
+	MaxCrewUploads       = MaxCrewPhotos + MaxCrewHandoffPhotos
+	maxCrewNoteRune      = 500
 )
 
 const crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note, a.done_unfinished,
-	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.sunday_work,
-	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned')`
+	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
+	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned'),
+	c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, ` + crewStopNoticeOffColumn + `, a.handoff_note, a.handoff_hidden_at,
+	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, ` + crewOpenPunchTradesColumn
 
 const maxScheduleRangeDays = 62
 
@@ -66,6 +89,15 @@ func (input CrewAssignmentInput) normalized() (CrewAssignmentInput, error) {
 	}
 	if input.AgreedPay != nil && (*input.AgreedPay < 0 || *input.AgreedPay > MaxCrewClaimAmount) {
 		return input, fmt.Errorf("%w: agreed pay must be between 1 and %d", ErrInvalid, MaxCrewClaimAmount)
+	}
+	if input.DayRate != nil && *input.DayRate == 0 {
+		input.DayRate = nil
+	}
+	if input.DayRate != nil && (*input.DayRate < 0 || *input.DayRate > MaxCrewDayRate) {
+		return input, fmt.Errorf("%w: day rate must be between 1 and %d", ErrInvalid, MaxCrewDayRate)
+	}
+	if input.DayRate != nil && input.AgreedPay != nil {
+		return input, fmt.Errorf("%w: choose either agreed pay or day rate", ErrInvalid)
 	}
 	starts, err := time.Parse(time.DateOnly, input.StartsOn)
 	if err != nil {
@@ -86,16 +118,27 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var confirmedAt, doneAt, rescheduleAt sql.NullString
 	var reschedule CrewRescheduleRequest
 	var unfinished string
-	var agreedPay, payAckedAmount sql.NullInt64
+	var agreedPay, payAckedAmount, dayRate sql.NullInt64
 	var payAckedAt sql.NullString
 	var payAckedBy string
+	var payAckedPerDay bool
+	var calendar crewCalendarScan
+	var handoffHiddenAt, doneConfirmedAt sql.NullString
+	var openPunchTrades string
 	err := row.Scan(&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
-		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &a.SundayWork, &a.ClaimedPay)
+		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay,
+		&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &a.WorkHours, &calendar.noticeOff, &a.handoffNote, &handoffHiddenAt,
+		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &openPunchTrades)
+	a.OffDays = calendar.offDays(a.StartsOn, a.EndsOn, a.SundayWork)
 	a.AgreedPay = nullableID(agreedPay)
-	a.PayAck = crewPayAck(payAckedAt, payAckedBy, payAckedAmount)
+	a.DayRate = nullableID(dayRate)
+	a.PayAck = crewPayAck(payAckedAt, payAckedBy, payAckedAmount, payAckedPerDay)
 	if err == nil {
 		a.Unfinished, err = decodeUnfinished(unfinished)
+	}
+	if err == nil {
+		a.OpenPunchItems, err = countSameTrade(a.Trade, openPunchTrades)
 	}
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
@@ -104,7 +147,19 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 		a.Reschedule = &reschedule
 	}
 	a.PhotoIDs = []int64{}
+	a.LaborDays = []CrewLaborDay{}
+	a.handoffHiddenAt = parseTime(handoffHiddenAt)
+	a.DoneConfirmedAt = parseTime(doneConfirmedAt)
+	a.setRework(nil)
 	return a, err
+}
+
+func (a *CrewAssignment) setHandoffPhotos(photoIDs []int64) {
+	if a.handoffNote == "" && len(photoIDs) == 0 {
+		a.Handoff = nil
+		return
+	}
+	a.Handoff = &CrewHandoff{Note: a.handoffNote, PhotoIDs: nonNilIDs(photoIDs), HiddenAt: a.handoffHiddenAt}
 }
 
 func (s *Store) queryCrewAssignments(ctx context.Context, where string, args ...any) ([]CrewAssignment, error) {
@@ -147,8 +202,25 @@ func (s *Store) listCaseSchedules(ctx context.Context, scope caseScope) (byCase[
 	if err != nil {
 		return nil, err
 	}
+	handoffPhotos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrewHandoff, scope)
+	if err != nil {
+		return nil, err
+	}
+	reworkPhotos, err := photoIDsByOwner(ctx, s.db, photoOwnerCrewRework, scope)
+	if err != nil {
+		return nil, err
+	}
+	labor, err := s.laborDaysByAssignment(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
 	for i := range assignments {
 		assignments[i].PhotoIDs = nonNilIDs(photos[assignments[i].ID])
+		assignments[i].setHandoffPhotos(handoffPhotos[assignments[i].ID])
+		assignments[i].setRework(reworkPhotos[assignments[i].ID])
+		if days := labor[assignments[i].ID]; days != nil {
+			assignments[i].LaborDays = days
+		}
 	}
 	return groupByCase(assignments, func(a CrewAssignment) int64 { return a.CaseID }), nil
 }
@@ -170,6 +242,20 @@ func (s *Store) GetCrewAssignment(ctx context.Context, id int64) (CrewAssignment
 		return CrewAssignment{}, notFoundIfNoRows(err)
 	}
 	a.PhotoIDs, err = photoIDsFor(ctx, s.db, photoOwnerCrew, id)
+	if err != nil {
+		return a, err
+	}
+	handoffPhotos, err := photoIDsFor(ctx, s.db, photoOwnerCrewHandoff, id)
+	if err != nil {
+		return a, err
+	}
+	a.setHandoffPhotos(handoffPhotos)
+	reworkPhotos, err := photoIDsFor(ctx, s.db, photoOwnerCrewRework, id)
+	if err != nil {
+		return a, err
+	}
+	a.setRework(reworkPhotos)
+	a.LaborDays, err = s.laborDaysFor(ctx, id)
 	return a, err
 }
 
@@ -185,9 +271,9 @@ func (s *Store) CreateCrewAssignment(ctx context.Context, caseID int64, input Cr
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO crew_assignments (case_id, trade, crew_name, crew_phone, starts_on, ends_on, note, agreed_pay, sunday_work, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			caseID, input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.SundayWork, now).Scan(&id)
+			`INSERT INTO crew_assignments (case_id, trade, crew_name, crew_phone, starts_on, ends_on, note, agreed_pay, day_rate, sunday_work, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+			caseID, input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork, now).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("insert crew assignment: %w", err)
 		}
@@ -205,12 +291,12 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 		return CrewAssignment{}, err
 	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, agreed_pay = ?, sunday_work = ?,
+		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, agreed_pay = ?, day_rate = ?, sunday_work = ?,
 		 confirmed_at = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_at END,
 		 confirmed_by = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_by ELSE '' END,
 		 reschedule_requested_at = CASE WHEN starts_on = ? AND ends_on = ? THEN reschedule_requested_at END
 		 WHERE id = ?`,
-		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.SundayWork,
+		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork,
 		input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, id)
 	if err != nil {
 		return CrewAssignment{}, fmt.Errorf("update crew assignment: %w", err)
@@ -223,9 +309,13 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 
 type CrewAgreedPayInput struct {
 	AgreedPay *int64 `json:"agreedPay"`
+	DayRate   *int64 `json:"dayRate"`
 }
 
 func (s *Store) SetCrewAgreedPay(ctx context.Context, id int64, input CrewAgreedPayInput) (CrewAssignment, error) {
+	if input.DayRate != nil && *input.DayRate != 0 {
+		return s.setCrewDayRate(ctx, id, input)
+	}
 	pay := input.AgreedPay
 	if pay != nil && *pay == 0 {
 		pay = nil
@@ -233,9 +323,30 @@ func (s *Store) SetCrewAgreedPay(ctx context.Context, id int64, input CrewAgreed
 	if pay != nil && (*pay < 0 || *pay > MaxCrewClaimAmount) {
 		return CrewAssignment{}, fmt.Errorf("%w: agreed pay must be between 1 and %d", ErrInvalid, MaxCrewClaimAmount)
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = ? WHERE id = ?`, pay, id)
+	current, err := s.GetCrewAssignment(ctx, id)
 	if err != nil {
+		return CrewAssignment{}, err
+	}
+	if pay != nil && current.DayRate != nil {
+		return CrewAssignment{}, fmt.Errorf("%w: day-rate schedule has no agreed pay", ErrWrongState)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = ? WHERE id = ?`, pay, id); err != nil {
 		return CrewAssignment{}, fmt.Errorf("set crew agreed pay: %w", err)
+	}
+	return s.GetCrewAssignment(ctx, id)
+}
+
+func (s *Store) setCrewDayRate(ctx context.Context, id int64, input CrewAgreedPayInput) (CrewAssignment, error) {
+	rate := *input.DayRate
+	if input.AgreedPay != nil && *input.AgreedPay != 0 {
+		return CrewAssignment{}, fmt.Errorf("%w: choose either agreed pay or day rate", ErrInvalid)
+	}
+	if rate < 1 || rate > MaxCrewDayRate {
+		return CrewAssignment{}, fmt.Errorf("%w: day rate must be between 1 and %d", ErrInvalid, MaxCrewDayRate)
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = NULL, day_rate = ? WHERE id = ?`, rate, id)
+	if err != nil {
+		return CrewAssignment{}, fmt.Errorf("set crew day rate: %w", err)
 	}
 	if affected, _ := result.RowsAffected(); affected == 0 {
 		return CrewAssignment{}, ErrNotFound
@@ -304,22 +415,30 @@ func (s *Store) ListCrews(ctx context.Context) ([]Crew, error) {
 	return crews, nil
 }
 
-func (s *Store) SaveCrewPhoto(ctx context.Context, assignment CrewAssignment, contentType string, data io.Reader) (Photo, error) {
+func (s *Store) SaveCrewPhoto(ctx context.Context, assignment CrewAssignment, forHandoff bool, contentType string, data io.Reader) (Photo, error) {
 	var count int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM photos WHERE crew_assignment_id = ?`, assignment.ID).Scan(&count); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM photos WHERE crew_assignment_id = ? OR crew_handoff_assignment_id = ?`, assignment.ID, assignment.ID).Scan(&count); err != nil {
 		return Photo{}, fmt.Errorf("count crew photos: %w", err)
 	}
-	if count >= MaxCrewPhotos {
+	if count >= MaxCrewUploads {
 		return Photo{}, fmt.Errorf("%w: too many crew photos", ErrWrongState)
 	}
 	photo, err := s.savePhoto(ctx, assignment.CaseID, contentType, data, photoOrigin{link: true})
 	if err != nil {
 		return Photo{}, err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE photos SET crew_assignment_id = ? WHERE id = ?`, assignment.ID, photo.ID); err != nil {
+	owner := photoOwnerCrew
+	if forHandoff {
+		owner = photoOwnerCrewHandoff
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE photos SET `+photoOwnerColumns[owner]+` = ? WHERE id = ?`, assignment.ID, photo.ID); err != nil {
 		return Photo{}, fmt.Errorf("attach crew photo: %w", err)
 	}
-	photo.CrewID = &assignment.ID
+	if forHandoff {
+		photo.CrewHandoffID = &assignment.ID
+	} else {
+		photo.CrewID = &assignment.ID
+	}
 	return photo, nil
 }
 
@@ -328,50 +447,54 @@ type CrewDoneInput struct {
 	Note               string   `json:"note"`
 	PhotoIDs           []int64  `json:"photoIds"`
 	UnfinishedItemKeys []string `json:"unfinishedItemKeys"`
+	HandoffNote        string   `json:"handoffNote"`
+	HandoffPhotoIDs    []int64  `json:"handoffPhotoIds"`
+}
+
+func (input CrewDoneInput) normalized() (CrewDoneInput, error) {
+	input.Name = strings.TrimSpace(input.Name)
+	input.Note = strings.TrimSpace(input.Note)
+	input.HandoffNote = strings.TrimSpace(input.HandoffNote)
+	switch {
+	case input.Name == "":
+		return input, fmt.Errorf("%w: name is required", ErrInvalid)
+	case utf8.RuneCountInString(input.Note) > maxCrewNoteRune:
+		return input, fmt.Errorf("%w: note is too long", ErrInvalid)
+	case utf8.RuneCountInString(input.HandoffNote) > maxCrewNoteRune:
+		return input, fmt.Errorf("%w: handoff note is too long", ErrInvalid)
+	case len(input.PhotoIDs) > MaxCrewPhotos:
+		return input, fmt.Errorf("%w: too many crew photos", ErrInvalid)
+	case len(input.HandoffPhotoIDs) > MaxCrewHandoffPhotos:
+		return input, fmt.Errorf("%w: too many handoff photos", ErrInvalid)
+	}
+	seen := map[int64]bool{}
+	for _, photoID := range slices.Concat(input.PhotoIDs, input.HandoffPhotoIDs) {
+		if seen[photoID] {
+			return input, fmt.Errorf("%w: photo %d is listed twice", ErrInvalid, photoID)
+		}
+		seen[photoID] = true
+	}
+	return input, nil
 }
 
 func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInput) (CrewAssignment, error) {
-	name := strings.TrimSpace(input.Name)
-	note := strings.TrimSpace(input.Note)
-	if name == "" {
-		return CrewAssignment{}, fmt.Errorf("%w: name is required", ErrInvalid)
-	}
-	if utf8.RuneCountInString(note) > maxCrewNoteRune {
-		return CrewAssignment{}, fmt.Errorf("%w: note is too long", ErrInvalid)
+	input, err := input.normalized()
+	if err != nil {
+		return CrewAssignment{}, err
 	}
 	unfinished, err := s.unfinishedCrewWork(ctx, id, input.UnfinishedItemKeys)
 	if err != nil {
 		return CrewAssignment{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
-		rows, err := tx.QueryContext(ctx, `SELECT id FROM photos WHERE crew_assignment_id = ?`, id)
-		if err != nil {
-			return fmt.Errorf("list crew photos: %w", err)
-		}
-		uploaded, err := collectIDs(rows)
-		if err != nil {
+		if err := keepCrewDonePhotos(ctx, tx, id, input); err != nil {
 			return err
-		}
-		keep := map[int64]bool{}
-		for _, photoID := range input.PhotoIDs {
-			if !slices.Contains(uploaded, photoID) {
-				return fmt.Errorf("%w: photo %d does not belong to this case", ErrInvalid, photoID)
-			}
-			keep[photoID] = true
-		}
-		for _, photoID := range uploaded {
-			if keep[photoID] {
-				continue
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE photos SET crew_assignment_id = NULL WHERE id = ?`, photoID); err != nil {
-				return fmt.Errorf("detach crew photo: %w", err)
-			}
 		}
 		now := s.timestamp()
 		var caseID int64
 		err = tx.QueryRowContext(ctx,
-			`UPDATE crew_assignments SET done_at = ?, done_by = ?, done_note = ?, done_unfinished = ? WHERE id = ? RETURNING case_id`,
-			now, truncateRunes(name, 40), note, unfinished, id).Scan(&caseID)
+			`UPDATE crew_assignments SET done_at = ?, done_by = ?, done_note = ?, done_unfinished = ?, handoff_note = ?, done_confirmed_at = NULL WHERE id = ? RETURNING case_id`,
+			now, truncateRunes(input.Name, 40), input.Note, unfinished, input.HandoffNote, id).Scan(&caseID)
 		if err != nil {
 			return notFoundIfNoRows(err)
 		}
@@ -379,6 +502,55 @@ func (s *Store) ReportCrewDone(ctx context.Context, id int64, input CrewDoneInpu
 	})
 	if err != nil {
 		return CrewAssignment{}, err
+	}
+	return s.GetCrewAssignment(ctx, id)
+}
+
+func keepCrewDonePhotos(ctx context.Context, tx *Tx, id int64, input CrewDoneInput) error {
+	uploaded, err := photoIDsFor(ctx, tx, photoOwnerCrew, id)
+	if err != nil {
+		return err
+	}
+	handedOff, err := photoIDsFor(ctx, tx, photoOwnerCrewHandoff, id)
+	if err != nil {
+		return err
+	}
+	own := slices.Concat(uploaded, handedOff)
+	for _, photoID := range slices.Concat(input.PhotoIDs, input.HandoffPhotoIDs) {
+		if !slices.Contains(own, photoID) {
+			return fmt.Errorf("%w: photo %d does not belong to this link", ErrInvalid, photoID)
+		}
+	}
+	for _, photoID := range own {
+		var doneOwner, handoffOwner any
+		switch {
+		case slices.Contains(input.PhotoIDs, photoID):
+			doneOwner = id
+		case slices.Contains(input.HandoffPhotoIDs, photoID):
+			handoffOwner = id
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE photos SET crew_assignment_id = ?, crew_handoff_assignment_id = ? WHERE id = ?`, doneOwner, handoffOwner, photoID); err != nil {
+			return fmt.Errorf("sort crew photo: %w", err)
+		}
+	}
+	return nil
+}
+
+type CrewHandoffHiddenInput struct {
+	Hidden bool `json:"hidden"`
+}
+
+func (s *Store) SetCrewHandoffHidden(ctx context.Context, id int64, input CrewHandoffHiddenInput) (CrewAssignment, error) {
+	var hiddenAt any
+	if input.Hidden {
+		hiddenAt = s.timestamp()
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET handoff_hidden_at = ? WHERE id = ?`, hiddenAt, id)
+	if err != nil {
+		return CrewAssignment{}, fmt.Errorf("set crew handoff hidden: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return CrewAssignment{}, ErrNotFound
 	}
 	return s.GetCrewAssignment(ctx, id)
 }

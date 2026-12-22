@@ -7,7 +7,6 @@ function CareGuideSection({ guides }: { guides: CareGuide[] }) {
   return (
     <section className="card stack care-guide" aria-labelledby="care-guide-title">
       <h2 id="care-guide-title">保養與使用須知</h2>
-      <p className="hint">依本案施作工種整理，照著做可以延長使用壽命，也避免人為損壞影響保固。</p>
       <div className="care-guide__list">
         {guides.map((guide) => (
           <details key={guide.trade} className="care-guide__trade">

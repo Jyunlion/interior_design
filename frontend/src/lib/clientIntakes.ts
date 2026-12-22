@@ -101,6 +101,7 @@ export function caseDraftFromIntake(intake: ClientIntake): Partial<CaseInput> {
     clientPhone: intake.phone,
     address: intake.address,
     areaPing: intake.areaPing,
+    budget: intake.budget,
     notes: notes.length > 0 ? ['新客需求調查', ...notes].join('\n') : '',
   }
 }

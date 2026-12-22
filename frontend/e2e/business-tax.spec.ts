@@ -1,0 +1,143 @@
+import { expect, test } from './fixtures.ts'
+import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { apiCall, failedApiCalls, openClient, signOnPad, uniqueSuffix } from './journey.ts'
+
+test('5% business tax flows from quote through milestones and change order into the settlement', async ({ page, browser }) => {
+  const caseName = `E2E 吳宅含稅 ${uniqueSuffix()}`
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: caseName, clientName: '吳小姐', clientPhone: '0912-345-678', address: '', startOn: '' })
+  const caseId = created.id
+
+  const quoteLink = await test.step('designer adds 5% tax to a draft quote, sets 3 periods and sends', async () => {
+    await page.goto(`/cases/${caseId}`)
+    await page.getByRole('button', { name: '建立報價' }).click()
+    await expect(page.getByRole('heading', { name: '第 1 版報價' })).toBeVisible()
+    await page.getByLabel('項目名稱').fill('客廳造型天花板')
+    await page.getByLabel('數量').fill('10')
+    await page.getByRole('textbox', { name: '單位', exact: true }).fill('坪')
+    await page.getByLabel('單價（元）').fill('8000')
+    await page.getByRole('button', { name: '完成這一項' }).click()
+    await expect(page.getByText('總計NT$ 80,000')).toBeVisible()
+    await page.getByRole('checkbox', { name: /加 5% 營業稅（開發票）/ }).check()
+    await expect(page.getByText('總計（含稅）NT$ 84,000')).toBeVisible()
+    await expect(page.getByText(/營業稅 NT\$ 4,000，請款分期/)).toBeVisible()
+
+    await page.getByRole('button', { name: '送給業主確認' }).click()
+    await skipStudioGateIfShown(page, page.getByText('還沒設付款分期，業主看不到分幾期'))
+    await page.getByRole('button', { name: '先設分期' }).click()
+    const milestones = page.getByRole('region', { name: '付款分期' })
+    await milestones.getByRole('button', { name: '3 期 30/40/30' }).click()
+    await expect(milestones.getByText('第 1 期 簽約')).toBeVisible()
+    await expect(milestones.getByText('NT$ 25,200').first()).toBeVisible()
+    await expect(milestones.getByText('NT$ 33,600')).toBeVisible()
+    await page.getByRole('button', { name: '送給業主確認' }).click()
+    await expect(page.getByRole('region', { name: '業主連結' })).toBeVisible()
+    const href = await page.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
+    expect(href).toMatch(/\/s\/[\w-]+$/)
+    return new URL(href ?? '', page.url()).pathname
+  })
+
+  const { client, clientPage, clientFailures } = await openClient(browser)
+  const installments = clientPage.getByRole('region', { name: '付款分期' })
+
+  await test.step('client sees the tax-included quote and confirms it', async () => {
+    await clientPage.goto(quoteLink)
+    await expect(clientPage.getByRole('heading', { name: caseName })).toBeVisible()
+    await expect(clientPage.getByRole('row', { name: /^小計 NT\$ 80,000$/ })).toBeVisible()
+    await expect(clientPage.getByRole('row', { name: /^營業稅 5% \+?NT\$ 4,000$/ })).toBeVisible()
+    await expect(clientPage.getByRole('row', { name: /^合計（含稅） NT\$ 84,000$/ })).toBeVisible()
+    await expect(installments.getByText('共 3 期，合計 NT$ 84,000')).toBeVisible()
+    await clientPage.getByLabel('您的姓名').fill('吳美玲')
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我確認這份報價' }).click()
+    await expect(clientPage.getByText(/吳美玲 已於 .+確認/)).toBeVisible()
+    await expect(clientPage.getByRole('region', { name: '接下來' })).toContainText('簽約 NT$ 25,200')
+  })
+
+  const changeLink = await test.step('designer sends a taxed change order', async () => {
+    await page.goto(`/cases/${caseId}?tab=changes`)
+    await page.getByRole('link', { name: '開變更單' }).click()
+    await expect(page.getByRole('heading', { name: '新增變更單' })).toBeVisible()
+    await page.getByLabel('標題').fill('加做玄關收納櫃')
+    await page.getByLabel('項目名稱').fill('玄關收納櫃')
+    await page.getByLabel('單價（元）').fill('12000')
+    await page.getByRole('button', { name: '完成這一項' }).click()
+    await expect(page.getByText(/營業稅 NT\$ 600/)).toBeVisible()
+    await expect(page.getByText('淨額（含稅）NT$ 12,600')).toBeVisible()
+    await page.getByRole('button', { name: '送給業主簽認' }).click()
+    const shareCard = page.getByRole('region', { name: '業主連結' })
+    await skipStudioGateIfShown(page, shareCard)
+    const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
+    expect(href).toMatch(/\/s\/[\w-]+$/)
+    return new URL(href ?? '', page.url()).pathname
+  })
+
+  await test.step('client sees the taxed impact and signs', async () => {
+    await clientPage.goto(changeLink)
+    await expect(clientPage.getByRole('heading', { name: /加做玄關收納櫃/ })).toBeVisible()
+    await expect(clientPage.getByRole('row', { name: /^營業稅 5% \+?NT\$ 600$/ })).toBeVisible()
+    await expect(clientPage.getByRole('definition').filter({ hasText: 'NT$ 96,600' })).toBeVisible()
+    await expect(clientPage.getByText('同意後這筆追加會併入第 1 期（簽約）請款')).toBeVisible()
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我同意這份變更' }).click()
+    await expect(clientPage.getByText(/吳美玲 已於 .+同意/)).toBeVisible()
+  })
+
+  const paymentLink = await test.step('designer bills period 1 including the taxed addition', async () => {
+    await page.goto(`/cases/${caseId}?tab=payments`)
+    const first = page.getByRole('listitem').filter({ hasText: '簽約' })
+    await expect(first.getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()
+    await page.getByRole('button', { name: '請款：簽約 NT$ 37,800' }).click()
+    const requested = first.filter({ hasText: '已請款' })
+    await skipStudioGateIfShown(page, requested)
+    const href = await requested.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
+    expect(href).toMatch(/\/s\/[\w-]+$/)
+    return new URL(href ?? '', page.url()).pathname
+  })
+
+  await test.step('client payment link shows the tax-included amount due', async () => {
+    await clientPage.goto(paymentLink)
+    await expect(clientPage.getByText('請款通知')).toBeVisible()
+    const rows = installments.getByRole('listitem')
+    await expect(rows.nth(0)).toContainText('NT$ 37,800')
+    await expect(rows.nth(0).getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()
+    await expect(rows.nth(1)).toContainText('NT$ 33,600')
+  })
+
+  await test.step('designer expenses tab keeps profit on the untaxed amount', async () => {
+    await page.goto(`/cases/${caseId}?tab=expenses`)
+    const figures = page.getByLabel('收支')
+    await expect(figures).toContainText('合約金額（含稅）')
+    await expect(figures).toContainText('NT$ 96,600')
+    await expect(figures).toContainText('毛利以未稅 NT$ 92,000 計算')
+  })
+
+  const settlementLink = await test.step('designer issues the settlement with tax-included totals', async () => {
+    await page.goto(`/cases/${caseId}/settlement`)
+    const statement = page.locator('.statement')
+    await expect(statement.locator('.statement__row', { hasText: '報價第 1 版小計' })).toContainText('NT$ 80,000')
+    await expect(statement.locator('.statement__row', { hasText: '營業稅 5%' })).toContainText('NT$ 4,000')
+    await expect(statement.locator('.statement__row', { hasText: '合約金額（含稅）' })).toContainText('NT$ 84,000')
+    await expect(statement.locator('.statement__row', { hasText: '變更單 #1' })).toContainText('NT$ 12,600')
+    await expect(statement.locator('.statement__row', { hasText: '結算工程總價' }).first()).toContainText('NT$ 96,600')
+    await page.getByRole('button', { name: '產生結算單連結' }).click()
+    const href = await page.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
+    expect(href).toMatch(/\/s\/[\w-]+$/)
+    return new URL(href ?? '', page.url()).pathname
+  })
+
+  await test.step('client sees the same tax-included settlement', async () => {
+    await clientPage.goto(settlementLink)
+    const statement = clientPage.locator('.statement')
+    await expect(statement.locator('.statement__row', { hasText: '營業稅 5%' })).toContainText('NT$ 4,000')
+    await expect(statement.locator('.statement__row', { hasText: '合約金額（含稅）' })).toContainText('NT$ 84,000')
+    await expect(statement.locator('.statement__row', { hasText: '變更單 #1' })).toContainText('NT$ 12,600')
+    await expect(statement.locator('.statement__row', { hasText: '結算工程總價' }).first()).toContainText('NT$ 96,600')
+    await expect(statement.locator('.statement__row', { hasText: '本次應付尾款' })).toContainText('NT$ 96,600')
+  })
+
+  await client.close()
+  expect(designerFailures).toEqual([])
+  expect(clientFailures).toEqual([])
+})

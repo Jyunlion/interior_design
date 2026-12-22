@@ -31,6 +31,8 @@ var todoShareKinds = map[clientTodoKind]store.ShareKind{
 	todoMeeting:     store.ShareMeeting,
 	todoAcceptance:  store.ShareAcceptance,
 	todoSettlement:  store.ShareSettlement,
+	todoDrawing:     store.ShareDrawingApproval,
+	todoHandover:    store.ShareHandover,
 }
 
 type linkOpenKey struct {
@@ -52,7 +54,7 @@ func (a *api) designerClientTodos(ctx context.Context, caseID int64) ([]designer
 	if err != nil {
 		return nil, err
 	}
-	ctx = store.WithLoadedCase(ctx, c)
+	ctx = store.WithCaseReads(store.WithLoadedCase(ctx, c), caseID)
 	todos, err := a.caseClientTodos(ctx, caseID)
 	if err != nil {
 		return nil, err
@@ -88,8 +90,8 @@ func dateOnlyIn(t time.Time) time.Time {
 
 func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummary) error {
 	plain := make([]store.Case, len(cases))
-	for i, c := range cases {
-		plain[i] = c.Case
+	for i := range cases {
+		plain[i] = cases[i].Case
 	}
 	sources, err := a.store.ClientTodoSourcesForCases(ctx, plain)
 	if err != nil {
@@ -99,7 +101,8 @@ func (a *api) countClientTodos(ctx context.Context, cases []store.CaseWithSummar
 	for i := range cases {
 		todos := buildClientTodos(today, *sources[cases[i].ID])
 		cases[i].Summary.ClientTodos, cases[i].Summary.OverdueClientTodos = countTodos(todos)
-		cases[i].Summary.ClientRemindsDue = countRemindsDue(todos, today)
+		cases[i].Summary.ClientRemindsDue, cases[i].Summary.DrawingRemindsDue = countRemindsDue(todos, today)
+		cases[i].Summary.ClientItemsDue = countClientItemsDue(todos)
 	}
 	return nil
 }
@@ -115,18 +118,22 @@ func countTodos(todos []clientTodo) (total, overdue int) {
 
 type caseDetail struct {
 	store.CaseWithSummary
-	Stage *shareStage `json:"stage"`
+	Stage       *shareStage        `json:"stage"`
+	BudgetQuote *store.BudgetQuote `json:"budgetQuote,omitempty"`
 }
 
 func (a *api) caseWithSummary(ctx context.Context, id int64) (caseDetail, error) {
-	c, err := a.store.GetCaseWithSummary(ctx, id)
+	c, err := a.store.GetCaseWithSummary(ctx, id, a.countClientTodos)
 	if err != nil {
 		return caseDetail{}, err
 	}
-	cases := []store.CaseWithSummary{c}
-	if err := a.countClientTodos(ctx, cases); err != nil {
+	stage, err := a.designerCaseStage(ctx, c.Case)
+	if err != nil {
 		return caseDetail{}, err
 	}
-	stage, err := a.designerCaseStage(ctx, c.Case)
-	return caseDetail{CaseWithSummary: cases[0], Stage: stage}, err
+	detail := caseDetail{CaseWithSummary: c, Stage: stage}
+	if c.Budget > 0 {
+		detail.BudgetQuote, err = a.store.LatestBudgetQuote(ctx, id)
+	}
+	return detail, err
 }

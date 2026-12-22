@@ -11,6 +11,7 @@ import (
 )
 
 func TestWarrantyItemsReplaceAndValidate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -59,6 +60,7 @@ func TestWarrantyItemsReplaceAndValidate(t *testing.T) {
 }
 
 func TestProgressLinkWarrantyCardListsTradeItems(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -87,6 +89,7 @@ func TestProgressLinkWarrantyCardListsTradeItems(t *testing.T) {
 }
 
 func TestProgressLinkWarrantyCardWithoutItems(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

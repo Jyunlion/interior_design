@@ -1,0 +1,137 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ShareCrew, ShareView } from '../../api/types.ts'
+import CrewView from './CrewView.tsx'
+
+const base: ShareCrew = {
+  trade: '水電',
+  crewName: '阿明',
+  startsOn: '2026-12-14',
+  endsOn: '2026-12-16',
+  note: '',
+  siteRules: '',
+  confirmedAt: '2026-12-10T02:00:00Z',
+  confirmedBy: '阿明',
+  doneAt: null,
+  doneBy: '',
+  doneNote: '',
+  unfinished: [],
+  photoIds: [],
+  drawings: [],
+  reschedule: null,
+  neighbors: [],
+  work: { hasConfirmedQuote: false, items: [] },
+  pay: { agreed: 65000, claimed: 20000 },
+}
+
+function Harness() {
+  const [crew, setCrew] = useState(base)
+  return <CrewView token="abc" crew={crew} address="" onUpdated={(view) => view.kind === 'crew' && view.crew && setCrew(view.crew)} />
+}
+
+function stubDone(after: ShareCrew) {
+  const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew: after }
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(view), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
+}
+
+describe('CrewView finish and claim', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('prompts for the remaining amount after a full finish report', async () => {
+    const after = { ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明' }
+    stubDone(after)
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+    expect(await screen.findByText('要一起請款嗎？還可請 NT$ 45,000')).toBeInTheDocument()
+  })
+
+  it('does not prompt when items were left unfinished', async () => {
+    const after = { ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明', unfinished: [{ key: 'quote:1:0', name: '插座', changeOrderNumber: 0 }] } as ShareCrew
+    stubDone(after)
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+    await screen.findByText(/已於 .* 回報完工/)
+    expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
+  })
+
+  it('asks to confirm before reporting done ahead of the start date', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-13T02:00:00Z'))
+    try {
+      stubDone({ ...base, doneAt: '2026-12-13T08:00:00Z', doneBy: '阿明' })
+      render(<Harness />)
+      fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+      fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+      expect(screen.getByText('還沒到進場日，確定要回報完工嗎？')).toBeInTheDocument()
+      expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '先不要' }))
+      expect(screen.getByRole('button', { name: '送出完工回報' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+      fireEvent.click(screen.getByRole('button', { name: '確定回報' }))
+      expect(await screen.findByText(/已於 .* 回報完工/, {}, { timeout: 3000 })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('warns about open punch items assigned to the crew', () => {
+    stubDone({ ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明' })
+    const punch = { id: 1, location: '客廳', description: '油漆不均', photoIds: [], fixReport: null, createdAt: '' }
+    function WithPunch() {
+      return <CrewView token="abc" crew={{ ...base, punchItems: [punch, { ...punch, id: 2 }] } as ShareCrew} address="" onUpdated={() => undefined} />
+    }
+    render(<WithPunch />)
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+    expect(screen.getByText('還有 2 項缺失待改善，確定要回報完工嗎？')).toBeInTheDocument()
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+  })
+
+  it('splits the hero dates so a date never breaks inside', () => {
+    render(<Harness />)
+    const hero = document.querySelector('.crew-hero__dates')
+    expect([...hero!.querySelectorAll('.no-break')].map((node) => node.textContent)).toEqual(['12/14（一）', '12/16（三）'])
+    expect(hero!.textContent).toBe('12/14（一）～12/16（三）')
+  })
+
+  it('puts the entry confirmation under the hero and hints at pay agreement after confirming', async () => {
+    const pending: ShareCrew = { ...base, confirmedAt: null, confirmedBy: '' }
+    const confirmed = { ...base }
+    stubDone(confirmed)
+    function Pending() {
+      const [crew, setCrew] = useState(pending)
+      return <CrewView token="abc" crew={crew} address="" onUpdated={(view) => view.kind === 'crew' && view.crew && setCrew(view.crew)} />
+    }
+    render(<Pending />)
+    const confirm = screen.getByRole('button', { name: '可以進場，確認' })
+    const payAck = screen.getByRole('button', { name: '工錢我同意' })
+    expect(confirm.compareDocumentPosition(payAck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(confirm)
+    expect(await screen.findByText(/還差一步/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '「工錢我同意」' })).toHaveAttribute('href', '#crew-pay-ack')
+  })
+  it('puts the designer note above pay, claims and material requests', () => {
+    render(<CrewView token="abc" crew={{ ...base, note: '先關總水閥', siteRules: '電梯要鋪保護板' }} address="" onUpdated={vi.fn()} />)
+    const note = screen.getByRole('region', { name: '注意事項' })
+    const rules = screen.getByRole('region', { name: '工地須知' })
+    const later = [
+      screen.getByRole('region', { name: '議定工錢' }),
+      screen.getByRole('button', { name: '做完了，回報完工' }),
+      screen.getByRole('region', { name: '叫料／要準備的東西' }),
+      screen.getByRole('region', { name: '請款' }),
+    ]
+    expect(rules.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const section of later) {
+      expect(note.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  it('hides claims when no pay was agreed and nothing was claimed', () => {
+    render(<CrewView token="abc" crew={{ ...base, pay: null, claims: [] }} address="" onUpdated={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: '回報請款' })).toBeNull()
+    expect(document.querySelector('#crew-claims-title')).toBeNull()
+  })
+})

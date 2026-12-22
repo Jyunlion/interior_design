@@ -1,0 +1,77 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Quote } from '../api/types.ts'
+import QuotePage from './QuotePage.tsx'
+
+const draft: Quote = {
+  id: 4,
+  caseId: 7,
+  version: 1,
+  status: 'draft',
+  subtotal: 41000,
+  discount: 0,
+  total: 41000,
+  items: [
+    { trade: '木作', name: '天花板', unit: '坪', quantityMilli: 10000, unitPrice: 3800, brandModel: '', note: '', amount: 38000 },
+    { trade: '油漆', name: '乳膠漆', unit: '坪', quantityMilli: 10000, unitPrice: 300, brandModel: '', note: '', amount: 3000 },
+  ],
+  sentAt: null,
+  confirmedAt: null,
+  confirmedBy: '',
+  shareToken: '',
+  createdAt: '2026-12-10T02:00:00Z',
+  terms: '',
+  signed: false,
+  validUntil: '',
+  expired: false,
+}
+
+function renderQuote(budget: number) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const body = String(input).includes('/quotes/') ? draft : { id: 7, name: '王宅', clientName: '王先生', areaPing: 0, budget }
+      return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+    }),
+  )
+  render(
+    <MemoryRouter initialEntries={['/quotes/4']}>
+      <Routes>
+        <Route path="/quotes/:quoteId" element={<QuotePage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('QuotePage budget gap', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('updates the gap live as discount and tax change', async () => {
+    renderQuote(40000)
+    const line = await screen.findByRole('region', { name: /業主預算比較/ })
+    expect(line).toHaveAttribute('data-state', 'slightlyOver')
+    expect(line).toHaveTextContent('差額 +NT$ 1,000（超出 2.5%）')
+    expect(screen.getByText('超出最多的工種')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/優惠折讓/), { target: { value: '2000' } })
+    expect(screen.getByRole('region', { name: /業主預算比較/ })).toHaveTextContent('目前報價 NT$ 39,000')
+    expect(screen.getByRole('region', { name: /業主預算比較/ })).toHaveAttribute('data-state', 'within')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /營業稅/ }))
+    const taxed = screen.getByRole('region', { name: /業主預算比較/ })
+    expect(taxed).toHaveTextContent('目前報價（含稅） NT$ 40,950')
+    expect(taxed).toHaveTextContent('超出 2.4%')
+  })
+
+  it('stays hidden when the case has no budget', async () => {
+    renderQuote(0)
+    expect(await screen.findByRole('button', { name: '儲存' })).toBeInTheDocument()
+    await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).endsWith('/api/cases/7'))).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByRole('region', { name: /業主預算比較/ })).toBeNull()
+  })
+})

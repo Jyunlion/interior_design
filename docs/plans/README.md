@@ -3,7 +3,7 @@
 AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參與模式會等你確認後才開始實作；全授權與自主開發模式寫完就直接開始。
 
 - 檔名格式：`YYYY-MM-DD-<簡短描述>.md`，內容用繁體中文。
-- 每份計畫開頭有「狀態」；完成後保留在這裡當作決策紀錄，不刪除。
+- 每份計畫開頭有「狀態」；完成後保留目標、規則、決策與設計當作紀錄，不刪除；步驟、驗證與文件整理段落在完成後拿掉（2026-12-22 以前的原文見 commit `681cf10`）。
 - 自主開發的小型需求不另寫計畫，需求、決策與 PR 記在 [../autopilot.md](../autopilot.md)。
 - 計畫描述的是當時的做法，之後的改動以程式碼、[README](../../README.md)、[deploy.md](../deploy.md) 與 [AGENTS.md](../../AGENTS.md) 為準。
 
@@ -78,7 +78,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-contact-hint](2026-12-15-crew-contact-hint.md) | 排程上還沒在通訊錄的師傅持續提示「加入／不用」 | #233 |
 | [client-installment-table](2026-12-15-client-installment-table.md) | 業主報價與請款連結附付款分期表 | #234 |
 | [billing-button-safety](2026-12-15-billing-button-safety.md) | 請款後底部列停在剛請款的那期 | #229 |
-| [quote-starter-items](2026-12-15-quote-starter-items.md) | 項目庫一鍵加入常用項目範本 | #232 |
+| [quote-starter-items](2026-12-15-quote-starter-items.md) | 項目庫一鍵加入常用項目範本；拆牆類不帶坪數、報價編輯頁儲存狀態 | #232、#401 |
 | [public-write-hardening](2026-12-15-public-write-hardening.md) | 免登入寫入端點安全檢查 | #239 |
 | [unpriced-items-warning](2026-12-15-unpriced-items-warning.md) | 報價／變更單未填單價的項目標「未定價」 | #238 |
 | [crew-claim-resubmit](2026-12-15-crew-claim-resubmit.md) | 師傅被退回的請款「修改後重送」 | #237 |
@@ -91,7 +91,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [document-upload-checks](2026-12-15-document-upload-checks.md) | 文件（圖面、合約）上傳檢查檔頭 | #243 |
 | [crew-agreed-pay](2026-12-15-crew-agreed-pay.md) | 排程填「議定工錢」 | #245 |
 | [selection-meeting-reminder](2026-12-15-selection-meeting-reminder.md) | 會議紀錄、選材傳出滿 3 天業主還沒確認時「LINE 提醒業主」並記次數 | #247 |
-| [crew-link-clarity](2026-12-15-crew-link-clarity.md) | 師傅連結請款收合標題寫出退回／已付款並在第一屏提示退回原因 | #244 |
+| [crew-link-clarity](2026-12-15-crew-link-clarity.md) | 師傅連結看得懂：請款狀態、施工項目、對帳單；完工順便請款；區塊順序 | #244、#400 |
 | [new-feature-query-counts](2026-12-15-new-feature-query-counts.md) | 第七輪新功能查詢次數量測 | #248 |
 | [restored-draft-blank-item](2026-12-15-restored-draft-blank-item.md) | 報價、變更單儲存時略過完全沒填的空白列 | #246 |
 | [acceptance-settlement-reminder](2026-12-15-acceptance-settlement-reminder.md) | 驗收簽名、完工結算單傳出滿 3 天業主還沒簽時「LINE 提醒業主」並記次數 | #252 |
@@ -121,7 +121,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [accepted-margins-csv](2026-12-15-accepted-margins-csv.md) | 月報「本月驗收案件毛利」可下載獨立的「驗收案件毛利 CSV」 | #275 |
 | [designer-stage-line](2026-12-15-designer-stage-line.md) | 設計師案件頁頂部顯示與業主相同的一行工程階段 | #276 |
 | [crew-dispatch-pay-overdue](2026-12-15-crew-dispatch-pay-overdue.md) | 「傳給師傅」可勾「訊息附上議定工錢」 | #274 |
-| [quote-page-milestones](2026-12-15-quote-page-milestones.md) | 報價頁「付款分期」區塊 | #278 |
+| [quote-page-milestones](2026-12-15-quote-page-milestones.md) | 報價頁「付款分期」區塊；分期範本節點名稱依報價實際工種帶入 | #278、#399 |
 | [client-task-ack](2026-12-15-client-task-ack.md) | 業主完成的交辦，設計師按「收到」 | #284 |
 | [crew-pay-acknowledge](2026-12-15-crew-pay-acknowledge.md) | 工班排程有議定工錢的每列常駐「LINE 確認工錢」 | #279 |
 | [orphan-upload-cleanup](2026-12-15-orphan-upload-cleanup.md) | 每日備份後刪除分享連結上傳 | #285 |
@@ -137,3 +137,58 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-statement-pay-date](2026-12-16-crew-statement-pay-date.md) | 對帳單寫預計匯款日 | #288 |
 | [business-tax](2026-12-16-business-tax.md) | 報價可加 5% 營業稅 | #293 |
 | [quote-diff-line-message](2026-12-16-quote-diff-line-message.md) | 報價 LINE 文字附和上一版的差額 | #291 |
+| [crew-day-labor](2026-12-19-crew-day-labor.md) | 點工師傅每天在進場連結回報出工人數 | #296 |
+| [drawing-client-approval](2026-12-19-drawing-client-approval.md) | 業主用連結簽名確認某一版圖面 | #295 |
+| [client-supplied-items](2026-12-19-client-supplied-items.md) | 業主自備品清單：期限、規格提醒、業主回報已送到 | #297 |
+| [tax-period-report](2026-12-19-tax-period-report.md) | 營業稅期別報表（已開發票收款的未稅與稅額） | #294 |
+| [expense-input-tax](2026-12-19-expense-input-tax.md) | 支出進項發票與期別估計應納稅額 | #299 |
+| [site-stop-days](2026-12-19-site-stop-days.md) | 施工日誌標停工與統計 | #300 |
+| [before-after-album](2026-12-19-before-after-album.md) | 完工前後對照 | #301 |
+| [public-write-hardening-r8](2026-12-19-public-write-hardening-r8.md) | 第八輪免登入寫入端點安全檢查 | #302 |
+| [annual-summary](2026-12-19-annual-summary.md) | 年度收支總表（每月與各案金流，可列印與下載 CSV） | #304 |
+| [bulk-price-adjust](2026-12-19-bulk-price-adjust.md) | 依工種批次調價 | #305 |
+| [crew-day-rate-ack](2026-12-19-crew-day-rate-ack.md) | 點工單價確認 | #303 |
+| [stop-days-followup](2026-12-19-stop-days-followup.md) | 依停工調整完工日 | #306 |
+| [crew-labor-followup](2026-12-19-crew-labor-followup.md) | 點工後續：記工資帶金額、可報日期、記住姓名 | #307 |
+| [usertest11-client-polish](2026-12-19-usertest11-client-polish.md) | 使用者測試第 11 輪小修（業主端） | #308 |
+| [progress-link-queries](2026-12-19-progress-link-queries.md) | 業主進度連結與業主待辦查詢減量（53→39、24→20） | #310 |
+| [client-feedback](2026-12-19-client-feedback.md) | 完工回饋與作品授權 | #311 |
+| [payee-annual-payments](2026-12-19-payee-annual-payments.md) | 師傅與廠商年度付款彙總（扣繳憑單參考、CSV） | #312 |
+| [round8-layout-audit](2026-12-19-round8-layout-audit.md) | 第八輪新畫面版面稽核 | #313 |
+| [crew-pay-prefill](2026-12-19-crew-pay-prefill.md) | 包工記工資帶金額、就地填工錢可選點工 | #314 |
+| [usertest12-crew-polish](2026-12-19-usertest12-crew-polish.md) | 使用者測試第 12 輪小修（師傅端） | #315 |
+| [client-invoice-info](2026-12-19-client-invoice-info.md) | 業主發票資訊（業主可自填）與一鍵複製開票資料 | #317 |
+| [quote-xlsx-export](2026-12-19-quote-xlsx-export.md) | 報價單與變更單下載 Excel | #318 |
+| [home-round8-reminders](2026-12-19-home-round8-reminders.md) | 首頁待辦納入第八輪功能 | #320 |
+| [crew-my-schedule-labor](2026-12-19-crew-my-schedule-labor.md) | 師傅「我的行程」直接回報今天出工 | #321 |
+| [backend-test-speed](2026-12-19-backend-test-speed.md) | 後端測試平行執行（httpapi 90→37 秒） | #322 |
+| [quote-budget-gap](2026-12-19-quote-budget-gap.md) | 業主預算對照 | #324 |
+| [construction-allowed-days](2026-12-19-construction-allowed-days.md) | 案件可施工日與國定假日 | #323、#400 |
+| [handover-checklist](2026-12-19-handover-checklist.md) | 交屋點交清單 | #325 |
+| [crew-insurance-roster](2026-12-19-crew-insurance-roster.md) | 師傅意外險與施工人員名冊 | #326 |
+| [stop-work-notice](2026-12-19-stop-work-notice.md) | 停工公告、停工前請款、復工清單 | #331 |
+| [progress-paid-consistency](2026-12-19-progress-paid-consistency.md) | 進度連結「已付」不一致（seedbig 資料問題） | #336 |
+| [warranty-expiry-checkin](2026-12-19-warranty-expiry-checkin.md) | 保固到期前邀業主檢查 | #341 |
+| [combined-payment-request](2026-12-19-combined-payment-request.md) | 同案多期一起請款 | #343 |
+| [bank-statement-match](2026-12-19-bank-statement-match.md) | 網銀對帳：收款與支出 | #348 |
+| [progress-week-ahead](2026-12-19-progress-week-ahead.md) | 進度連結「接下來 7 天」 | #346 |
+| [share-large-text](2026-12-19-share-large-text.md) | 分享頁「字放大」 | #349 |
+| [home-case-list-perf](2026-12-19-home-case-list-perf.md) | 首頁與案件列表效能 | #351 |
+| [site-log-crew-prefill](2026-12-19-site-log-crew-prefill.md) | 施工日誌帶入在場工班 | #352 |
+| [home-delay-risk](2026-12-19-home-delay-risk.md) | 首頁與排程「可能延誤」與就地調整完工日 | #358 |
+| [trade-handoff-notes](2026-12-19-trade-handoff-notes.md) | 給下一個工種的留言與照片 | #368 |
+| [home-task-snooze](2026-12-19-home-task-snooze.md) | 首頁待辦「稍後」延到明天或下週一 | #371 |
+| [client-closing-pack](2026-12-19-client-closing-pack.md) | 業主結案資料頁（可列印） | #369 |
+| [year-end-close-check](2026-12-19-year-end-close-check.md) | 收支頁 11–2 月「年底結帳檢查」 | #373 |
+| [todo-templates](2026-12-19-todo-templates.md) | 待辦範本與依開工、完工日帶到期日 | #378、#390 |
+| [client-refund-record](2026-12-19-client-refund-record.md) | 業主溢收退款：結算單、報表、進度連結、折讓證明單 | #379、#387、#393、#404 |
+| [crew-done-confirmation](2026-12-19-crew-done-confirmation.md) | 設計師確認完工或請師傅補做 | #380、#388 |
+| [material-order-tracking](2026-12-19-material-order-tracking.md) | 材料下訂與到貨追蹤 | #377 |
+| [crew-material-status](2026-12-20-crew-material-status.md) | 師傅連結顯示同工種材料到貨狀態 | #382 |
+| [trade-name-matching](2026-12-20-trade-name-matching.md) | 工種名稱寫法不同視為同一工種 | #384、#392、#396 |
+| [material-orders-overview](2026-12-20-material-orders-overview.md) | 跨案「材料未到貨」總表 | #389 |
+| [overpayment-alerts](2026-12-20-overpayment-alerts.md) | 溢收待退提示 | #386 |
+| [material-arrival-expense](2026-12-20-material-arrival-expense.md) | 材料到貨記成支出 | #394 |
+| [first-day-home](2026-12-20-first-day-home.md) | 新帳號第一天首頁引導 | #398 |
+| [drawing-ai-review](2026-12-22-drawing-ai-review.md) | AI 檢查平面圖與 3D 圖 | PR #467 |
+| [trim-screen-text](2026-12-22-trim-screen-text.md) | 精簡畫面說明文字 | PR #470 |

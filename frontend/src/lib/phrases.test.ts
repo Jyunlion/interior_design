@@ -20,6 +20,7 @@ describe('phrases', () => {
     const groups = groupPhrases(phrases)
     expect(pickTrade(groups, '水電', ['拆除'])).toBe('水電')
     expect(pickTrade(groups, '油漆', ['木作', '水電'])).toBe('水電')
+    expect(pickTrade(groups, null, ['水電工程'])).toBe('水電')
     expect(pickTrade(groups, null, [])).toBe('拆除')
     expect(pickTrade([], null, ['水電'])).toBeNull()
   })

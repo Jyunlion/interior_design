@@ -4,6 +4,7 @@ import { crewGreeting } from './greeting.ts'
 import { siteStage } from './items.ts'
 import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
+import { tradeKey } from './tradeKey.ts'
 
 export type PayeeTotal = { payee: string; total: number; count: number }
 
@@ -78,8 +79,11 @@ export const untradedLabel = '未分工種'
 
 export type TradeBudget = { trade: string; budget: number; spent: number; remaining: number; estimatedCost: number; missingCost: number }
 
-function addTo(totals: Map<string, number>, trade: string, amount: number) {
-  const key = trade.trim() || untradedLabel
+function addTo(totals: Map<string, number>, labels: Map<string, string>, trade: string, amount: number) {
+  const key = tradeKey(trade) || untradedLabel
+  if (!labels.has(key)) {
+    labels.set(key, trade.trim() || untradedLabel)
+  }
   totals.set(key, (totals.get(key) ?? 0) + amount)
 }
 
@@ -88,28 +92,30 @@ export function budgetByTrade(quotes: Quote[], changeOrders: ChangeOrder[], expe
   if (!confirmed) {
     return []
   }
+  const labels = new Map<string, string>()
   const budgets = new Map<string, number>()
   const costs = new Map<string, number>()
   const missing = new Map<string, number>()
   const approved = changeOrders.filter((order) => order.status === 'approved')
   for (const item of [...confirmed.items, ...approved.flatMap((order) => order.items)]) {
-    addTo(budgets, item.trade, item.amount)
+    addTo(budgets, labels, item.trade, item.amount)
     if (item.unitCost) {
-      addTo(costs, item.trade, lineAmount(item.quantityMilli, item.unitCost))
+      addTo(costs, labels, item.trade, lineAmount(item.quantityMilli, item.unitCost))
     } else if (item.amount > 0) {
-      addTo(missing, item.trade, 1)
+      addTo(missing, labels, item.trade, 1)
     }
   }
   const spent = new Map<string, number>()
   for (const expense of expenses) {
-    addTo(spent, expense.trade, expense.amount)
+    addTo(spent, labels, expense.trade, expense.amount)
   }
   const trades = new Set([...budgets.keys(), ...spent.keys()])
   return [...trades]
-    .map((trade) => {
-      const budget = budgets.get(trade) ?? 0
-      const used = spent.get(trade) ?? 0
-      return { trade, budget, spent: used, remaining: budget - used, estimatedCost: costs.get(trade) ?? 0, missingCost: missing.get(trade) ?? 0 }
+    .map((key) => {
+      const budget = budgets.get(key) ?? 0
+      const used = spent.get(key) ?? 0
+      const trade = labels.get(key) ?? key
+      return { trade, budget, spent: used, remaining: budget - used, estimatedCost: costs.get(key) ?? 0, missingCost: missing.get(key) ?? 0 }
     })
     .sort((a, b) => siteStage(a.trade) - siteStage(b.trade) || b.budget - a.budget || b.spent - a.spent || a.trade.localeCompare(b.trade))
 }

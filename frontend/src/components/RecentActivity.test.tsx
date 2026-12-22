@@ -40,6 +40,35 @@ describe('RecentActivity', () => {
     expect((await screen.findByText('阿明 同意 水電工錢 NT$ 65,000')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
   })
 
+  it('shows a crew reporting labor days and links to the schedule', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_labor_day', caseId: 3, caseName: '王宅', title: '泥作出工 12/10 3 人', by: '阿土', at: '2026-12-10T09:00:00Z', detail: '加一個小工', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('阿土 回報 泥作出工 12/10 3 人')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
+    expect(screen.getByText('備註：加一個小工')).toBeInTheDocument()
+  })
+
+  it('shows the client signing the handover and a crew filling insurance', async () => {
+    const activities: Activity[] = [
+      { kind: 'handover_signed', caseId: 3, caseName: '王宅', title: '交屋清單', by: '王太太', at: '2026-12-10T09:00:00Z', detail: '', nextTrade: null },
+      { kind: 'crew_insurance', caseId: 0, caseName: '師傅意外險', title: '意外險到 2027/3/1', by: '阿土', at: '2026-12-09T09:00:00Z', detail: '新國泰', nextTrade: null, crewContactId: 9 },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByText('王太太 簽收了 交屋清單')).closest('a')).toHaveAttribute('href', '/cases/3?tab=punch')
+    expect(screen.getByText('阿土 填了 意外險到 2027/3/1').closest('a')).toHaveAttribute('href', '/crews/9')
+  })
+
   it('lets the designer accept a client appointment change from home and reply on LINE', async () => {
     const appointment = {
       id: 8, caseId: 3, caseName: '王宅', createdAt: '', startsOn: '2026-12-19', startsAt: '09:30', title: '選材', place: '', note: '',
@@ -165,6 +194,21 @@ describe('RecentActivity', () => {
 
     expect((await screen.findByText('阿德 回報 水電補完 2 項')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
     expect(screen.getByText('說明：插座補好了')).toBeInTheDocument()
+  })
+
+  it('shows a crew reporting rework done', async () => {
+    const activities: Activity[] = [
+      { kind: 'crew_rework_done', caseId: 3, caseName: '王宅', title: '水電補做完成', by: '阿德', at: '2026-12-11T03:00:00Z', detail: '門檻已重新收邊', nextTrade: null },
+    ]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
+    render(
+      <MemoryRouter>
+        <RecentActivity />
+      </MemoryRouter>,
+    )
+
+    expect((await screen.findByText('阿德 回報 水電補做完成')).closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
+    expect(screen.getByText('說明：門檻已重新收邊')).toBeInTheDocument()
   })
 
   it('links a prospect intake reply to the intake list', async () => {

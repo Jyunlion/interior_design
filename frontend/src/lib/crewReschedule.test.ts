@@ -25,6 +25,12 @@ describe('crew reschedule', () => {
     expect(isUnchanged(crew, '2026-12-14', '2026-12-16')).toBe(false)
   })
 
+  it('keeps the same number of working days when the case has a calendar', () => {
+    const withCalendar = { ...crew, workCalendar: { offWeekdays: [0], offDates: [{ date: '2026-12-25', reason: '行憲紀念日' }] } }
+    expect(proposedEnd(withCalendar, '2026-12-21', '')).toBe('2026-12-26')
+    expect(proposedEnd(withCalendar, '2026-12-24', '')).toBe('2026-12-30')
+  })
+
   it('warns only about trades the new dates would newly overlap', () => {
     expect(overlapWarning(crew, '2026-12-17', '')).toBe('改到 12/17～12/21 會和木作（12/21 進場）重疊，設計師會再跟你確認')
     expect(newOverlaps(crew, '2026-12-15', '')).toEqual([])

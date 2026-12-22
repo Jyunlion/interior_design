@@ -26,6 +26,13 @@ type CaseRecords struct {
 	CrewRequests   []CrewRequest      `json:"crewRequests"`
 	Measurements   []Measurement      `json:"measurements"`
 	CrewClaims     []CrewClaim        `json:"crewClaims"`
+	ClientItems    []ClientItem       `json:"clientItems"`
+	BeforeAfter    []BeforeAfterPair  `json:"beforeAfter"`
+	ClientFeedback []ClientFeedback   `json:"clientFeedback"`
+	HandoverItems  []HandoverItem     `json:"handoverItems"`
+	StopNotices    []CaseStopNotice   `json:"stopNotices"`
+	ClientRefunds  []ClientRefund     `json:"clientRefunds"`
+	MaterialOrders []MaterialOrder    `json:"materialOrders"`
 }
 
 type caseRecordSets struct {
@@ -52,6 +59,13 @@ type caseRecordSets struct {
 	crewRequests   byCase[CrewRequest]
 	measurements   byCase[Measurement]
 	crewClaims     byCase[CrewClaim]
+	clientItems    byCase[ClientItem]
+	beforeAfter    byCase[BeforeAfterPair]
+	clientFeedback byCase[ClientFeedback]
+	handoverItems  byCase[HandoverItem]
+	stopNotices    byCase[CaseStopNotice]
+	clientRefunds  byCase[ClientRefund]
+	materialOrders byCase[MaterialOrder]
 }
 
 func (s *Store) CaseRecords(ctx context.Context, c Case) (CaseRecords, error) {
@@ -116,6 +130,13 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.crewRequests, err = s.listCrewRequests(ctx, scope); return err },
 		func() (err error) { sets.measurements, err = s.listMeasurements(ctx, scope); return err },
 		func() (err error) { sets.crewClaims, err = s.listCrewClaims(ctx, scope); return err },
+		func() (err error) { sets.clientItems, err = s.listClientItems(ctx, scope); return err },
+		func() (err error) { sets.beforeAfter, err = s.listBeforeAfterPairs(ctx, scope); return err },
+		func() (err error) { sets.clientFeedback, err = s.listClientFeedback(ctx, scope); return err },
+		func() (err error) { sets.handoverItems, err = s.listHandoverItems(ctx, scope); return err },
+		func() (err error) { sets.stopNotices, err = s.listCaseStopNotices(ctx, scope); return err },
+		func() (err error) { sets.clientRefunds, err = s.listClientRefunds(ctx, scope); return err },
+		func() (err error) { sets.materialOrders, err = s.listMaterialOrders(ctx, scope); return err },
 	}
 	for _, load := range loaders {
 		if err := load(); err != nil {
@@ -150,5 +171,12 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		CrewRequests:   sets.crewRequests.of(caseID),
 		Measurements:   sets.measurements.of(caseID),
 		CrewClaims:     sets.crewClaims.of(caseID),
+		ClientItems:    sets.clientItems.of(caseID),
+		BeforeAfter:    sets.beforeAfter.of(caseID),
+		ClientFeedback: sets.clientFeedback.of(caseID),
+		HandoverItems:  sets.handoverItems.of(caseID),
+		StopNotices:    sets.stopNotices.of(caseID),
+		ClientRefunds:  sets.clientRefunds.of(caseID),
+		MaterialOrders: sets.materialOrders.of(caseID),
 	}
 }

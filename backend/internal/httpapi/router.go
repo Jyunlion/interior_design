@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Jyunlion/interior_design/backend/internal/drawingreview"
 	"github.com/Jyunlion/interior_design/backend/internal/linechat"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
@@ -19,6 +20,8 @@ type Config struct {
 	Summarizer    linechat.Summarizer
 	JobToken      string
 	SiteLabel     string
+
+	DrawingReviewer drawingreview.Reviewer
 }
 
 type api struct {
@@ -34,6 +37,9 @@ type api struct {
 	calendarCache *calendarFeedCache
 	shareCache    *shareViewCache
 	crewFeeds     *crewFeedCache
+
+	drawingReviewer drawingreview.Reviewer
+	drawingReviews  sync.Mutex
 }
 
 type healthResponse struct {
@@ -46,7 +52,7 @@ func NewRouter(cfg Config) http.Handler {
 	if summarizer == nil {
 		summarizer = linechat.PlainSummarizer{}
 	}
-	a := &api{store: cfg.Store, password: cfg.Password, secureCookies: cfg.SecureCookies, summarizer: summarizer, jobToken: cfg.JobToken}
+	a := &api{store: cfg.Store, password: cfg.Password, secureCookies: cfg.SecureCookies, summarizer: summarizer, jobToken: cfg.JobToken, drawingReviewer: cfg.DrawingReviewer}
 	if cfg.Store != nil {
 		a.shareWrites = newWriteLimiter(cfg.Store.Now)
 		a.dataVersion = &dataVersion{}

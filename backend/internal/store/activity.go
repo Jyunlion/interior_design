@@ -31,6 +31,10 @@ const (
 	ActivityIntakeSubmitted     ActivityKind = "intake_submitted"
 	ActivityClientTodoDone      ActivityKind = "client_todo_done"
 	ActivityCrewPayAck          ActivityKind = "crew_pay_ack"
+	ActivityCrewLaborDay        ActivityKind = "crew_labor_day"
+	ActivityHandoverSigned      ActivityKind = "handover_signed"
+	ActivityCrewInsurance       ActivityKind = "crew_insurance"
+	ActivityCrewReworkDone      ActivityKind = "crew_rework_done"
 )
 
 type Activity struct {
@@ -54,7 +58,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityQuoteConfirmed: true, ActivityChangeOrderApproved: true, ActivityChangeOrderRejected: true,
 	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivityRepairReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
-	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true,
+	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
 }
 
 const (
@@ -103,6 +107,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		          r.reported_by, r.reported_at, r.note, a.id
 		   FROM crew_leftover_reports r JOIN crew_assignments a ON a.id = r.crew_assignment_id JOIN cases c ON c.id = a.case_id
 		   WHERE r.reported_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '補做完成', a.rework_done_by, a.rework_done_at, a.rework_done_note, a.id
+		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
+		   WHERE a.rework_done_at > ? AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), c.id, c.name, a.trade || '改到 ' || to_char(CAST(a.reschedule_starts_on AS DATE), 'FMMM/FMDD') ||
 		          CASE WHEN a.reschedule_ends_on = a.reschedule_starts_on THEN '' ELSE '～' || to_char(CAST(a.reschedule_ends_on AS DATE), 'FMMM/FMDD') END,
@@ -162,10 +170,26 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM case_todos t JOIN cases c ON c.id = t.case_id
 		   WHERE t.done_at > ? AND t.client_done_by <> '' AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || '工錢 NT$ ' || to_char(a.pay_acked_amount, 'FM999,999,999,990'),
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || CASE WHEN a.pay_acked_per_day THEN '點工每工 NT$ ' ELSE '工錢 NT$ ' END || to_char(a.pay_acked_amount, 'FM999,999,999,990'),
 		          a.pay_acked_by, a.pay_acked_at, '', a.id
 		   FROM crew_assignments a JOIN cases c ON c.id = a.case_id
 		   WHERE a.pay_acked_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, btrim(a.trade) || '出工 ' || to_char(CAST(d.work_on AS DATE), 'FMMM/FMDD') || ' ' || d.workers || ' 人',
+		          d.reported_by, d.reported_at, d.note, a.id
+		   FROM crew_labor_days d JOIN crew_assignments a ON a.id = d.crew_assignment_id JOIN cases c ON c.id = a.case_id
+		   WHERE d.reported_at > ? AND d.reported_by <> '' AND a.day_rate IS NOT NULL AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '交屋清單', c.handover_signed_by, c.handover_signed_at, '', 0
+		   FROM cases c
+		   WHERE c.handover_signed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '師傅意外險',
+		          CASE WHEN k.insurance_expires_on = '' THEN '意外險（沒填到期日）'
+		               ELSE '意外險到 ' || to_char(CAST(k.insurance_expires_on AS DATE), 'YYYY/FMMM/FMDD') END,
+		          k.name, k.insurance_updated_at, k.insurance_note, k.id
+		   FROM crew_contacts k
+		   WHERE k.insurance_updated_at > ? AND k.insurance_updated_by = ?
 		 ) activity
 		 ORDER BY happened_at DESC
 		 LIMIT ?`,
@@ -177,6 +201,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityMeetingConfirmed, since,
 		ActivityCrewDone, since,
 		ActivityCrewLeftoverDone, since,
+		ActivityCrewReworkDone, since,
 		ActivityCrewReschedule, since,
 		ActivityClientRequest, since,
 		ActivityTransferReported, since,
@@ -188,6 +213,9 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityIntakeSubmitted, since,
 		ActivityClientTodoDone, since,
 		ActivityCrewPayAck, since,
+		ActivityCrewLaborDay, since,
+		ActivityHandoverSigned, since,
+		ActivityCrewInsurance, since, CrewInsuranceByCrew,
 		maxActivities)
 	if err != nil {
 		return nil, fmt.Errorf("list activity: %w", err)
@@ -202,7 +230,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		}
 		activity.At = mustParseTime(at)
 		switch activity.Kind {
-		case ActivityCrewStatementReply:
+		case ActivityCrewStatementReply, ActivityCrewInsurance:
 			activity.CrewContactID = activity.SourceID
 		case ActivityIntakeSubmitted:
 			activity.IntakeID = activity.SourceID

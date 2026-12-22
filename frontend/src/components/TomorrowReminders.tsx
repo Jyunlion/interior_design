@@ -116,7 +116,7 @@ function TomorrowReminders() {
   }
 
   function paySaved(id: number, saved: CrewAssignment) {
-    setData((current) => current && { ...current, crews: current.crews.map((entry) => (entry.id === id ? { ...entry, agreedPay: saved.agreedPay } : entry)) })
+    setData((current) => current && { ...current, crews: current.crews.map((entry) => (entry.id === id ? { ...entry, agreedPay: saved.agreedPay, dayRate: saved.dayRate } : entry)) })
   }
 
   function crewRow(crew: CrewReminder) {
@@ -130,7 +130,7 @@ function TomorrowReminders() {
         title={`${crew.trade}${crew.crewName ? `・${crew.crewName}` : ''}`}
         detail={`${crew.caseName}・師傅進場${crew.confirmedAt ? '・師傅已確認' : ''}`}
         warning={crew.reschedule ? '師傅要求改期，請到排程處理' : undefined}
-        below={crew.agreedPay === null ? <CrewPayQuickEdit crew={crew} who={who} onSaved={(saved) => paySaved(crew.id, saved)} /> : undefined}
+        below={crew.agreedPay === null && !crew.dayRate ? <CrewPayQuickEdit crew={crew} who={who} onSaved={(saved) => paySaved(crew.id, saved)} /> : undefined}
         reminded={reminded.includes(key)}
         who={who}
         message={token ? crewReminderMessage(crew, token) : null}

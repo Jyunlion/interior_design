@@ -9,6 +9,7 @@ import (
 )
 
 func TestPunchListAndClientAcceptance(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

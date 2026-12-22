@@ -2,24 +2,34 @@ import { useState, type FormEvent } from 'react'
 import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
 import { crewChecklist } from '../../lib/crewWork.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { doneWarning } from '../../lib/crewDoneWarning.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CrewLeftover from './CrewLeftover.tsx'
+import { OwnHandoff } from './CrewHandoffs.tsx'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
+import SignerNameField from './SignerNameField.tsx'
 
 const maxPhotos = 10
+const maxHandoffPhotos = 3
 
-type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; prominent?: boolean }
+type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; prominent?: boolean; onFinished?: () => void }
 
-function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
+function CrewDone({ token, crew, onUpdated, prominent = false, onFinished }: Props) {
   const [open, setOpen] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>(crew.photoIds)
   const [note, setNote] = useState('')
-  const [name, setName] = useState(crew.confirmedBy || crew.crewName)
+  const signer = useSignerField()
+  const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [warning, setWarning] = useState('')
   const [photosPending, setPhotosPending] = useState(0)
+  const [handoffNote, setHandoffNote] = useState('')
+  const [handoffPhotoIds, setHandoffPhotoIds] = useState<number[]>(crew.handoff?.photoIds ?? [])
+  const [handoffPending, setHandoffPending] = useState(0)
   const [unfinished, setUnfinished] = useState<ReadonlySet<string>>(new Set())
   const checklist = crewChecklist(crew.work.items)
 
@@ -53,6 +63,7 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
             ))}
           </div>
         )}
+        {crew.handoff && <OwnHandoff token={token} handoff={crew.handoff} />}
       </section>
     )
   }
@@ -69,12 +80,22 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
     )
   }
 
-  async function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
+    const caution = doneWarning(crew, todayInTaipei())
+    if (caution && !warning) {
+      setError('')
+      setWarning(caution)
+      return
+    }
+    void submit()
+  }
+
+  async function submit() {
     setBusy(true)
     try {
       onUpdated(await api.reportCrewDone(token, {
@@ -82,7 +103,14 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
           note: note.trim(),
           photoIds,
           unfinishedItemKeys: checklist.filter((item) => unfinished.has(item.key)).map((item) => item.key),
+          handoffNote: handoffNote.trim(),
+          handoffPhotoIds,
         }),)
+      signer.remember(name)
+      setWarning('')
+      if (unfinished.size === 0) {
+        onFinished?.()
+      }
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -93,7 +121,6 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
   return (
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label="完工回報">
       <h2>完工回報</h2>
-      <p className="hint">拍幾張完工照片就好，不用另外 LINE 傳。</p>
       <PhotoUploader
         onPendingChange={setPhotosPending}
         upload={(file) => api.uploadCrewPhoto(token, file)}
@@ -127,19 +154,53 @@ function CrewDone({ token, crew, onUpdated, prominent = false }: Props) {
         <span>說明（選填）</span>
         <textarea className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：管線已試壓，明天可以封板" />
       </label>
-      <label className="field">
-        <span>回報人姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </label>
+      <fieldset className="crew-handoff-field">
+        <legend>給下一個工種的話（選填）</legend>
+        <p className="hint">下一個進場的師傅看得到。</p>
+        <textarea
+          className="input"
+          rows={3}
+          maxLength={500}
+          aria-label="給下一個工種的話"
+          value={handoffNote}
+          onChange={(e) => setHandoffNote(e.target.value)}
+          placeholder="例：浴室牆面離地 30 公分有冷熱水管，鑽孔請避開"
+        />
+        <PhotoUploader
+          onPendingChange={setHandoffPending}
+          upload={(file) => api.uploadCrewHandoffPhoto(token, file)}
+          srcFor={(id) => sharePhotoUrl(token, id)}
+          photoIds={handoffPhotoIds}
+          onChange={(ids) => setHandoffPhotoIds(ids.slice(0, maxHandoffPhotos))}
+          disabled={handoffPhotoIds.length >= maxHandoffPhotos}
+          addLabel={`拍管線位置（最多 ${maxHandoffPhotos} 張）`}
+          alt="交接照片"
+        />
+      </fieldset>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0}>
-          送出完工回報
-        </button>
-      </div>
+      {warning ? (
+        <div className="notice notice--warning stack" role="alertdialog" aria-label="確認回報完工">
+          <strong>{warning}</strong>
+          <div className="button-row button-row--split">
+            <button type="button" className="button button--secondary" onClick={() => setWarning('')}>
+              先不要
+            </button>
+            <button type="button" className="button button--primary button--large" disabled={busy} onClick={() => void submit()}>
+              確定回報
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="button-row button-row--split">
+          <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>
+            取消
+          </button>
+          <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0 || handoffPending > 0}>
+            送出完工回報
+          </button>
+        </div>
+      )}
     </form>
   )
 }

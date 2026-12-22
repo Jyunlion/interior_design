@@ -1,6 +1,7 @@
 import { api, shareSignatureUrl } from '../../api/client.ts'
 import type { SettlementRecord, SettlementTransfer as Transfer, Studio } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
+import { settlementConfirmHint } from '../../lib/settlement.ts'
 import BankAccount from '../BankAccount.tsx'
 import SettlementStatement from '../SettlementStatement.tsx'
 import SignatureImage from '../SignatureImage.tsx'
@@ -28,7 +29,7 @@ function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
         第 {record.version} 版・結算日期 {formatDate(record.issuedAt)}
       </p>
       {record.superseded && <p className="notice notice--warning">設計師已傳送新版結算單，這是舊版，請以新版為準。</p>}
-      <SettlementStatement settlement={settlement} />
+      <SettlementStatement settlement={settlement} refunds={record.refunds} />
       {record.confirmedAt ? (
         <>
           <p className="notice">
@@ -41,7 +42,7 @@ function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
       ) : (
         <ConfirmForm
           label="我確認結算金額"
-          hint="確認後代表您同意以上結算金額，尾款依此支付；之後若有變動，設計師會另開新版結算單請您確認。"
+          hint={settlementConfirmHint(settlement, record.refunds ?? [])}
           requireSignature
           onConfirm={(name, signature) => api.confirmShare(token, name, { signature })}
           onUpdated={onUpdated}

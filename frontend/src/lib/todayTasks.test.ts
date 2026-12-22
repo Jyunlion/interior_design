@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { Case, CaseSummary, Payable } from '../api/types.ts'
-import { todayTasks } from './todayTasks.ts'
+import type { Case, CaseSummary, Payable, StopNotice } from '../api/types.ts'
+import { todayTaskOrder, todayTasks } from './todayTasks.ts'
 
 function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case {
   return {
     id, name, clientName: '', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', warrantyStart: '',
-    warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', warranty: null, notes: '', createdAt: '', updatedAt: '', archivedAt: null,
+    warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', offWeekdays: [0], workOnHolidays: false, extraOffDates: [], workHours: '', warranty: null, notes: '', createdAt: '', updatedAt: '', archivedAt: null,
     acceptedAt: null, acceptedBy: '', acceptanceSigned: false,
     summary: {
       confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false,
@@ -16,6 +16,26 @@ function makeCase(id: number, name: string, summary: Partial<CaseSummary>): Case
 }
 
 const payable = (amount: number): Payable => ({ expenseId: amount, caseId: 1, caseName: '林宅', payee: '阿明', trade: '水電', amount, spentOn: '', paidOn: '', note: '', expectedPayOn: '2026-12-10', dueOn: '2026-12-10' })
+
+describe('todayTasks warranty check-in', () => {
+  const expiring = (id: number, name: string, daysLeft: number) => ({
+    ...makeCase(id, name, { warrantyCheckinDue: 1 }),
+    warranty: { startsOn: '2025-12-01', endsOn: '2026-12-31', daysLeft, status: 'expiring' as const },
+  })
+
+  it('names the days left and the case, linking to the check-in', () => {
+    expect(todayTasks([expiring(7, '林宅', 12), makeCase(8, '陳宅', {})], [])).toEqual([
+      { key: 'warrantyCheckin', label: '保固 12 天後到期：林宅', detail: '傳 LINE 邀業主檢查並報修', to: '/cases/7#warranty-checkin' },
+    ])
+    expect(todayTasks([expiring(7, '林宅', 0)], [])[0].label).toBe('保固今天到期：林宅')
+  })
+
+  it('groups several cases into one focus task', () => {
+    expect(todayTasks([expiring(7, '林宅', 12), expiring(8, '陳宅', 3)], [])).toEqual([
+      { key: 'warrantyCheckin', label: '保固快到期 2 案', detail: '林宅、陳宅', focus: 'warrantyCheckin' },
+    ])
+  })
+})
 
 describe('todayTasks', () => {
   it('is empty when nothing needs doing', () => {
@@ -29,8 +49,8 @@ describe('todayTasks', () => {
       makeCase(3, '張宅', { billingReady: 1 }),
     ]
     expect(todayTasks(cases, [payable(20000), payable(9000)])).toEqual([
-      { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money' },
       { key: 'payables', label: '該付款 2 筆', detail: '合計 NT$ 29,000', to: '/money#payables' },
+      { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money' },
       { key: 'remind', label: '該提醒業主 2 案', detail: '林宅、陳宅', focus: 'remind' },
       { key: 'crewClaims', label: '師傅請款待核對 3 筆', detail: '林宅、陳宅', focus: 'crewClaims' },
       { key: 'clientReplies', label: '業主回覆待看 3 件', detail: '林宅、陳宅', focus: 'clientReplies' },
@@ -42,11 +62,209 @@ describe('todayTasks', () => {
     expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments', '/cases/7#waiting-client', '/cases/7?tab=expenses', '/cases/7?tab=schedule'])
   })
 
+  it('flags client supplied items due soon, filtering by case or linking to the list', () => {
+    const one = [makeCase(7, '林宅', { clientItemsDue: 2 }), makeCase(8, '陳宅', {})]
+    expect(todayTasks(one, [])).toEqual([{ key: 'clientItems', label: '業主自備品快到期 2 項', detail: '林宅', to: '/cases/7?tab=selections#client-items' }])
+    const two = [makeCase(7, '林宅', { clientItemsDue: 2 }), makeCase(8, '陳宅', { clientItemsDue: 1 })]
+    expect(todayTasks(two, [])).toEqual([{ key: 'clientItems', label: '業主自備品快到期 3 項', detail: '林宅、陳宅', focus: 'clientItems' }])
+  })
+
+  it('adds one row for material orders to chase, counting overdue and late orders', () => {
+    const one = [makeCase(7, '林宅', { materialOrdersOverdue: 1, materialOrdersLate: 2 }), makeCase(8, '陳宅', {})]
+    expect(todayTasks(one, [])).toEqual([{ key: 'materialOrders', label: '材料到貨要追 3 項', detail: '林宅', to: '/cases/7?tab=selections#material-orders' }])
+    const two = [makeCase(7, '林宅', { materialOrdersLate: 1 }), makeCase(8, '陳宅', { materialOrdersOverdue: 1 }), makeCase(9, '張宅', { clientItemsDue: 1 })]
+    expect(todayTasks(two, []).map((task) => [task.key, task.label, task.focus, task.to])).toEqual([
+      ['clientItems', '業主自備品快到期 1 項', undefined, '/cases/9?tab=selections#client-items'],
+      ['materialOrders', '材料到貨要追 2 項', undefined, '/materials'],
+    ])
+  })
+
   it('names the payee, amount and days past due when only one payment is due', () => {
     const claim: Payable = { ...payable(12000), payee: '王師傅', trade: '木作', expectedPayOn: '', claimRecordedOn: '2026-12-06', dueOn: '2026-12-13' }
     expect(todayTasks([], [claim], '2026-12-16')).toEqual([
       { key: 'payables', label: '該付 王師傅 NT$ 12,000（已過 3 天）', detail: '林宅・木作', to: '/money#payables' },
     ])
     expect(todayTasks([], [{ ...claim, trade: '', note: '尾款' }], '2026-12-13')[0]).toMatchObject({ label: '該付 王師傅 NT$ 12,000（今天到期）', detail: '林宅・尾款' })
+  })
+
+  it('lists drawings waiting on the client apart from other reminders, linking to the documents tab', () => {
+    const one = [makeCase(7, '林宅', { clientRemindsDue: 2, drawingRemindsDue: 1 }), makeCase(8, '陳宅', { clientRemindsDue: 1, drawingRemindsDue: 1 })]
+    expect(todayTasks(one, [])).toEqual([
+      { key: 'remind', label: '該提醒業主 1 案', detail: '林宅', to: '/cases/7#waiting-client' },
+      { key: 'drawings', label: '圖面等業主確認 2 份', detail: '林宅、陳宅', focus: 'drawings' },
+    ])
+    expect(todayTasks([makeCase(8, '陳宅', { clientRemindsDue: 1, drawingRemindsDue: 1 })], [])).toEqual([
+      { key: 'drawings', label: '圖面等業主確認 1 份', detail: '陳宅', to: '/cases/8?tab=documents' },
+    ])
+  })
+
+  it('flags day-rate wages not yet recorded, linking to the schedule row when only one crew is involved', () => {
+    const one = [makeCase(7, '林宅', { unpaidLabor: 1, unpaidLaborAmount: 7500, unpaidLaborScheduleId: 41 })]
+    expect(todayTasks(one, [])).toEqual([
+      { key: 'unpaidLabor', label: '點工還沒記工資 1 位', detail: '林宅・共 NT$ 7,500', to: '/cases/7?tab=schedule#schedule-41' },
+    ])
+    const twoCrews = [makeCase(7, '林宅', { unpaidLabor: 2, unpaidLaborAmount: 9000, unpaidLaborScheduleId: 41 })]
+    expect(todayTasks(twoCrews, [])[0]).toMatchObject({ label: '點工還沒記工資 2 位', to: '/cases/7?tab=schedule' })
+    const twoCases = [...one, makeCase(8, '陳宅', { unpaidLabor: 1, unpaidLaborAmount: 2000, unpaidLaborScheduleId: 52 })]
+    expect(todayTasks(twoCases, [])[0]).toEqual({ key: 'unpaidLabor', label: '點工還沒記工資 2 位', detail: '林宅、陳宅・共 NT$ 9,500', focus: 'unpaidLabor' })
+  })
+
+  it('lists crews whose accident insurance runs out within 14 days, after crew claims', () => {
+    const one = [makeCase(7, '林宅', { crewInsuranceDue: 1, pendingCrewClaims: 1 })]
+    expect(todayTasks(one, []).map((task) => task.key)).toEqual(['crewClaims', 'crewInsurance'])
+    expect(todayTasks(one, [])[1]).toEqual({ key: 'crewInsurance', label: '師傅意外險快到期 1 位', detail: '林宅', to: '/cases/7?tab=schedule' })
+    const two = [makeCase(7, '林宅', { crewInsuranceDue: 1 }), makeCase(8, '陳宅', { crewInsuranceDue: 2 })]
+    expect(todayTasks(two, [])).toEqual([{ key: 'crewInsurance', label: '師傅意外險快到期 3 位', detail: '林宅、陳宅', focus: 'crewInsurance' }])
+  })
+
+  it('lists crew done reports waiting for confirmation right after crew claims', () => {
+    const one = [makeCase(7, '林宅', { crewDoneToConfirm: 2, pendingCrewClaims: 1, crewInsuranceDue: 1 })]
+    expect(todayTasks(one, []).map((task) => task.key)).toEqual(['crewClaims', 'crewDone', 'crewInsurance'])
+    expect(todayTasks(one, [])[1]).toEqual({ key: 'crewDone', label: '師傅完工待確認 2 項', detail: '林宅', to: '/cases/7?tab=schedule' })
+    const two = [makeCase(7, '林宅', { crewDoneToConfirm: 1 }), makeCase(8, '陳宅', { crewDoneToConfirm: 2 })]
+    expect(todayTasks(two, [])).toEqual([{ key: 'crewDone', label: '師傅完工待確認 3 項', detail: '林宅、陳宅', focus: 'crewDone' }])
+  })
+
+  it('counts a crew once when it is scheduled on several cases', () => {
+    const cases = [makeCase(7, '林宅', { crewInsuranceDue: 2, crewInsuranceContactIds: [1, 2] }), makeCase(8, '陳宅', { crewInsuranceDue: 1, crewInsuranceContactIds: [2] })]
+    expect(todayTasks(cases, [])).toEqual([{ key: 'crewInsurance', label: '師傅意外險快到期 2 位', detail: '林宅、陳宅', focus: 'crewInsurance' }])
+  })
+
+  it('asks for feedback a week after acceptance and points to invoices ready to issue', () => {
+    const cases = [makeCase(7, '林宅', { feedbackDue: 1, invoiceReady: 2 }), makeCase(8, '陳宅', { invoiceReady: 1 })]
+    expect(todayTasks(cases, [])).toEqual([
+      { key: 'feedback', label: '驗收滿 7 天還沒留回饋 1 案', detail: '林宅', to: '/cases/7?tab=punch#case-feedback' },
+      { key: 'invoiceReady', label: '可以開發票了：3 筆收款已有業主發票資訊', detail: '林宅、陳宅', to: '/money#uninvoiced' },
+    ])
+  })
+
+  describe('resume after a stop notice', () => {
+    const resumeNotice = (confirmedAt: string | null): StopNotice => ({
+      id: 8, title: '春節停工公告', startsOn: '2027-02-05', endsOn: '2027-02-14', message: '', billing: [], createdAt: '', updatedAt: '',
+      cases: [],
+      resume: {
+        cases: [
+          {
+            caseId: 1, name: '林宅', clientName: '', address: '', workHours: '', resumesOn: '2027-02-15', firstWeekEndsOn: '2027-02-23',
+            crews: [
+              { assignmentId: 11, trade: '木作', crewName: '阿木', entersOn: '2027-02-15', startsOn: '2027-02-15', endsOn: '2027-02-20', confirmedAt },
+              { assignmentId: 12, trade: '油漆', crewName: '阿漆', entersOn: '2027-02-18', startsOn: '2027-02-18', endsOn: '2027-02-19', confirmedAt: null },
+            ],
+          },
+          { caseId: 2, name: '陳宅', clientName: '', address: '', workHours: '', resumesOn: '2027-02-15', firstWeekEndsOn: '2027-02-23', crews: [] },
+        ],
+      },
+    })
+
+    it('counts crews in the first resume week who have not confirmed entry', () => {
+      expect(todayTasks([], [], '2027-02-12', [resumeNotice(null)])).toEqual([
+        { key: 'resume-8', label: '復工：2 位師傅還沒確認進場', detail: '春節停工公告・林宅', to: '/studio/stop-notices' },
+      ])
+      expect(todayTasks([], [], '2027-02-12', [resumeNotice('2027-02-12T01:00:00Z')])[0].label).toBe('復工：1 位師傅還沒確認進場')
+    })
+
+    it('stays quiet outside the resume window or when everyone confirmed', () => {
+      expect(todayTasks([], [], '2027-02-12', [{ ...resumeNotice(null), resume: null }])).toEqual([])
+      const confirmed = resumeNotice('2027-02-12T01:00:00Z')
+      confirmed.resume?.cases[0].crews.forEach((crew) => (crew.confirmedAt = '2027-02-12T01:00:00Z'))
+      expect(todayTasks([], [], '2027-02-12', [confirmed])).toEqual([])
+    })
+  })
+
+  describe('stop notices', () => {
+    const sentAt = '2026-12-19T01:00:00Z'
+    const notice = (overrides: Partial<StopNotice>): StopNotice => ({
+      id: 7, title: '春節停工公告', startsOn: '2027-01-05', endsOn: '2027-01-14', message: '', billing: [], createdAt: '', updatedAt: '',
+      cases: [
+        { caseId: 1, name: '林宅', clientName: '', clientSentAt: sentAt, crews: [{ assignmentId: 11, trade: '木作', crewName: '阿木', startsOn: '', endsOn: '', sentAt: null }] },
+        { caseId: 2, name: '陳宅', clientName: '', clientSentAt: null, crews: [] },
+        { caseId: 3, name: '王宅', clientName: '', clientSentAt: sentAt, crews: [] },
+      ],
+      ...overrides,
+    })
+
+    it('counts cases whose client or crew text is still unsent while the notice is within 14 days or running', () => {
+      const tasks = todayTasks([], [], '2026-12-22', [notice({})])
+      expect(tasks).toEqual([
+        { key: 'stopNotice-7', label: '春節停工公告：還有 2 案沒通知', detail: '1/5（二）～1/14（四）停工・林宅、陳宅', to: '/studio/stop-notices' },
+      ])
+      expect(todayTasks([], [], '2027-01-08', [notice({})])).toHaveLength(1)
+    })
+
+    it('stays quiet when the notice is far away, over, or fully sent', () => {
+      expect(todayTasks([], [], '2026-12-19', [notice({})])).toEqual([])
+      expect(todayTasks([], [], '2027-01-15', [notice({})])).toEqual([])
+      const sent = notice({ cases: [{ caseId: 3, name: '王宅', clientName: '', clientSentAt: sentAt, crews: [{ assignmentId: 12, trade: '水電', crewName: '', startsOn: '', endsOn: '', sentAt }] }] })
+      expect(todayTasks([], [], '2026-12-22', [sent])).toEqual([])
+    })
+  })
+})
+
+describe('todayTasks delay risk', () => {
+  const unreported = { kind: 'unreported' as const, assignmentId: 3, trade: '水電', endsOn: '2026-12-18' }
+  const finishSoon = { kind: 'finishSoon' as const, finishOn: '2026-12-28', workdaysLeft: 6, unfinished: 2 }
+
+  it('names a single case with its reason and opens the schedule tab', () => {
+    expect(todayTasks([makeCase(7, '林宅', { delayRisks: [finishSoon, unreported] }), makeCase(8, '陳宅', {})], [])).toEqual([
+      {
+        key: 'delayRisk',
+        label: '林宅・可能延誤',
+        detail: '完工日 12/28（一） 剩 6 個工作天，還有 2 組工班沒完工（共 2 項）',
+        to: '/cases/7?tab=schedule#delay-risk',
+      },
+    ])
+  })
+
+  it('counts cases and filters the list when several are at risk', () => {
+    expect(todayTasks([makeCase(7, '林宅', { delayRisks: [unreported] }), makeCase(8, '陳宅', { delayRisks: [finishSoon] })], [])).toEqual([
+      { key: 'delayRisk', label: '可能延誤 2 案', detail: '林宅、陳宅', focus: 'delayRisk' },
+    ])
+  })
+})
+
+describe('todayTasks order', () => {
+  const notice: StopNotice = {
+    id: 5, title: '春節停工', startsOn: '2026-12-24', endsOn: '2026-12-26', message: '', billing: [], createdAt: '', updatedAt: '',
+    cases: [{ caseId: 7, name: '林宅', clientName: '', clientSentAt: null, crews: [] }],
+  }
+
+  it('puts problems already happening before preparation items', () => {
+    const cases = [
+      makeCase(7, '林宅', { delayRisks: [{ kind: 'unreported', assignmentId: 3, trade: '水電', endsOn: '2026-12-18' }], warrantyCheckinDue: 1, billingReady: 1, pendingCrewClaims: 1 }),
+    ]
+    const keys = todayTasks(cases, [{ ...payable(15000), expectedPayOn: '2026-12-19', dueOn: '2026-12-19' }], '2026-12-19', [notice]).map((task) => task.key)
+    expect(keys).toEqual(['delayRisk', 'payables', 'billing', 'crewClaims', 'stopNotice-5', 'warrantyCheckin'])
+  })
+
+  it('lists a payable due today', () => {
+    expect(todayTasks([], [{ ...payable(15000), expectedPayOn: '2026-12-19', dueOn: '2026-12-19' }], '2026-12-19')).toEqual([
+      { key: 'payables', label: '該付 阿明 NT$ 15,000（今天到期）', detail: '林宅・水電', to: '/money#payables' },
+    ])
+  })
+
+  it('defines the order once with happening problems first and preparation last', () => {
+    expect(todayTaskOrder.slice(0, 3)).toEqual(['delayRisk', 'payables', 'billing'])
+    expect(todayTaskOrder.slice(-6)).toEqual(['stopNotice', 'resume', 'warrantyCheckin', 'crewInsurance', 'feedback', 'invoiceReady'])
+  })
+})
+
+describe('todayTasks overpayments', () => {
+  it('links one overpaid case straight to its refund card, archived or not', () => {
+    expect(todayTasks([], [], '2026-12-20', [], [{ caseId: 7, caseName: '林宅', amount: 109998, archived: true }])).toEqual([
+      { key: 'overpayments', label: '溢收待退 1 案', detail: '林宅・共 NT$ 109,998', to: '/cases/7/settlement#client-refunds' },
+    ])
+  })
+
+  it('groups several overpaid cases into the 收支 page list after billing', () => {
+    const tasks = todayTasks([makeCase(1, '張宅', { billingReady: 1 })], [], '2026-12-20', [], [
+      { caseId: 7, caseName: '林宅', amount: 4000 },
+      { caseId: 8, caseName: '陳宅', amount: 6000 },
+    ])
+    expect(tasks.map((task) => task.key)).toEqual(['billing', 'overpayments'])
+    expect(tasks[1]).toEqual({ key: 'overpayments', label: '溢收待退 2 案', detail: '林宅、陳宅・共 NT$ 10,000', to: '/money#overpayments' })
+  })
+
+  it('adds nothing when no overpayment is owed', () => {
+    expect(todayTasks([], [], '2026-12-20', [], [])).toEqual([])
   })
 })

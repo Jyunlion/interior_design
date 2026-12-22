@@ -29,6 +29,10 @@ const verbs: Record<ActivityKind, string> = {
   intake_submitted: '',
   client_todo_done: '完成了',
   crew_pay_ack: '同意',
+  crew_labor_day: '回報',
+  handover_signed: '簽收了',
+  crew_insurance: '填了',
+  crew_rework_done: '回報',
 }
 
 const tabs: Record<ActivityKind, string> = {
@@ -53,10 +57,14 @@ const tabs: Record<ActivityKind, string> = {
   intake_submitted: '',
   client_todo_done: '',
   crew_pay_ack: 'schedule',
+  crew_labor_day: 'schedule',
+  handover_signed: 'punch',
+  crew_insurance: '',
+  crew_rework_done: 'schedule',
 }
 
 function activityPath(activity: Activity): string {
-  if (activity.kind === 'crew_statement_reply') {
+  if (activity.kind === 'crew_statement_reply' || activity.kind === 'crew_insurance') {
     return `/crews/${activity.crewContactId}`
   }
   if (activity.kind === 'intake_submitted') {
@@ -81,10 +89,13 @@ function detailLabel(kind: ActivityKind): string {
   switch (kind) {
     case 'crew_done':
     case 'crew_leftover_done':
+    case 'crew_rework_done':
     case 'punch_fix_reported':
     case 'client_request':
       return '說明'
     case 'transfer_reported':
+    case 'crew_insurance':
+    case 'crew_labor_day':
       return '備註'
     case 'appointment_ok':
     case 'appointment_reschedule':

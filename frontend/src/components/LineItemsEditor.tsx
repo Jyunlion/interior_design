@@ -500,7 +500,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
         合計 <Money amount={total} />
       </p>
       {areaPing > 0 && (
-        <p className="hint">從項目庫加入單位是「坪」的項目時，數量先帶案件坪數 {formatQuantity(Math.round(areaPing * 1000))}，記得依實際範圍修改。</p>
+        <p className="hint">地坪、天花類的「坪」項目會先帶案件坪數 {formatQuantity(Math.round(areaPing * 1000))}，記得依實際範圍修改。</p>
       )}
       {picking && <CatalogPicker onPick={addFromCatalog} onClose={() => setPicking(false)} />}
       {sheet === 'addBundle' && <BundlePicker onPick={addBundle} onClose={() => setSheet('none')} />}

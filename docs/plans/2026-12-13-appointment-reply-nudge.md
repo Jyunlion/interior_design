@@ -18,10 +18,3 @@
 ## 設計
 - 後端：`/api/day-reminders` 的行程已用 `ListAppointmentsBetween` 一次帶出 `reply`（同一個查詢，沒有 N+1），只補測試。
 - 前端：`lib/appointments.ts` 新增 `appointmentReplyState`；`appointmentMessage` 在有連結且 `reply` 為空時加「方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！」。`lib/lineBrowser.ts` 的 `isLineInAppBrowser`（UA 含 `Line/`）＋ `LineBrowserHint` 元件，放進 `AddToCalendarLink` 與 `CrewScheduleView`。
-
-## 步驟
-1. [x] 後端測試 — `httpapi/day_reminders_test.go`
-2. [x] 前端徽章、提醒文字、LINE 提示與測試
-
-## 驗證方式
-- `go test ./...`、`npm test`、lint、typecheck、build、size。

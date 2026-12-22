@@ -1,20 +1,39 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, documentFileUrl, errorMessage } from '../../api/client.ts'
-import type { Case, CaseDocument, DocumentCategory } from '../../api/types.ts'
-import { categoryLabel, documentCategories, documentMessage, formatFileSize, groupDocuments, titleFromFileName } from '../../lib/documents.ts'
-import { formatDate } from '../../lib/format.ts'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { api, documentFileUrl, errorMessage, signatureUrl } from '../../api/client.ts'
+import type { Case, CaseDocument, DocumentCategory, DrawingReview } from '../../api/types.ts'
+import { daysWaitingSince, drawingApprovalReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
+import {
+  categoryLabel,
+  confirmedLabel,
+  documentCategories,
+  documentLabel,
+  documentMessage,
+  drawingApprovalMessage,
+  formatFileSize,
+  groupDocuments,
+  lastConfirmed,
+  titleFromFileName,
+} from '../../lib/documents.ts'
+import { formatDate, todayInTaipei } from '../../lib/format.ts'
+import { type FindOpen, openedLabel, useLinkOpens } from '../../lib/linkOpens.ts'
+import { shareUrl } from '../../lib/share.ts'
+import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
+import SignatureImage from '../SignatureImage.tsx'
+import DrawingReviewPanel from './DrawingReviewPanel.tsx'
 
 const acceptTypes = 'application/pdf,image/jpeg,image/png,image/webp'
 
 type UploadTarget = { groupId?: number; title: string; category: DocumentCategory; clientVisible: boolean }
 
-function DocumentsTab({ caseData }: { caseData: Case }) {
+function DocumentsTab({ caseData, onTodosAdded = () => {} }: { caseData: Case; onTodosAdded?: () => void }) {
   const [documents, setDocuments] = useState<CaseDocument[]>([])
   const [loaded, setLoaded] = useState(false)
   const [target, setTarget] = useState<UploadTarget | null>(null)
+  const [reviews, setReviews] = useState<DrawingReview[] | null>(null)
   const [error, setError] = useState('')
+  const findOpen = useLinkOpens(caseData.id)
 
   const load = useCallback(() => {
     api
@@ -27,6 +46,21 @@ function DocumentsTab({ caseData }: { caseData: Case }) {
   }, [caseData.id])
 
   useEffect(load, [load])
+
+  useEffect(() => {
+    let active = true
+    api
+      .listDrawingReviews(caseData.id)
+      .then((result) => active && setReviews(result.enabled ? result.reviews : null))
+      .catch((failure) => active && setError(errorMessage(failure)))
+    return () => {
+      active = false
+    }
+  }, [caseData.id])
+
+  function keepReview(review: DrawingReview) {
+    setReviews((current) => [...(current ?? []).filter((other) => other.documentId !== review.documentId), review])
+  }
 
   async function remove(document: CaseDocument) {
     try {
@@ -58,7 +92,7 @@ function DocumentsTab({ caseData }: { caseData: Case }) {
           上傳圖面或合約
         </button>
       )}
-      {loaded && groups.length === 0 && <p className="muted">還沒有檔案。平面圖、水電圖、合約掃描檔上傳後，改版只要「上傳新版本」，師傅和業主看到的連結永遠是最新版。</p>}
+      {loaded && groups.length === 0 && <p className="muted">還沒有檔案。改版時按「上傳新版本」，師傅和業主的連結就會換成最新版。</p>}
       {groups.length > 0 && (
         <ul className="group">
           {groups.map(({ latest, older }) => (
@@ -67,6 +101,14 @@ function DocumentsTab({ caseData }: { caseData: Case }) {
               caseData={caseData}
               latest={latest}
               older={older}
+              findOpen={findOpen}
+              reviewPanel={
+                reviews &&
+                latest.category === 'drawing' && (
+                  <DrawingReviewPanel key={latest.id} caseData={caseData} document={latest} review={reviews.find((review) => review.documentId === latest.id)} onReviewed={keepReview} onTodosAdded={onTodosAdded} />
+                )
+              }
+              onChanged={load}
               onNewVersion={() => setTarget({ groupId: latest.groupId, title: latest.title, category: latest.category, clientVisible: latest.clientVisible })}
               onDelete={remove}
             />
@@ -81,11 +123,14 @@ type RowProps = {
   caseData: Case
   latest: CaseDocument
   older: CaseDocument[]
+  findOpen: FindOpen
+  reviewPanel: ReactNode
+  onChanged: () => void
   onNewVersion: () => void
   onDelete: (document: CaseDocument) => void
 }
 
-function DocumentRow({ caseData, latest, older, onNewVersion, onDelete }: RowProps) {
+function DocumentRow({ caseData, latest, older, findOpen, reviewPanel, onChanged, onNewVersion, onDelete }: RowProps) {
   const [linkToken, setLinkToken] = useState('')
   const [error, setError] = useState('')
 
@@ -101,7 +146,7 @@ function DocumentRow({ caseData, latest, older, onNewVersion, onDelete }: RowPro
   return (
     <li className="group__item">
       <div className="row">
-        <a className="group__title" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
+        <a className="group__title document-link" href={documentFileUrl(latest.id)} target="_blank" rel="noreferrer">
           {latest.title}
         </a>
         <span className="badge">第 {latest.version} 版</span>
@@ -120,24 +165,30 @@ function DocumentRow({ caseData, latest, older, onNewVersion, onDelete }: RowPro
           上傳新版本
         </button>
         {!linkToken && (
-          <button type="button" className="button button--line button--small" onClick={handleLink}>
-            傳到 LINE
+          <button type="button" className="button button--secondary button--small" onClick={handleLink}>
+            傳檔案連結
           </button>
         )}
       </div>
-      {linkToken && <ShareActions token={linkToken} title="連結已產生，傳給師傅或業主" message={documentMessage(caseData, latest)} />}
+      {linkToken && <ShareActions token={linkToken} title="檔案連結：只能看圖，傳給師傅或業主" lineLabel="LINE 傳檔案連結" message={documentMessage(caseData, latest)} />}
+      {reviewPanel}
+      <ClientApproval caseData={caseData} latest={latest} older={older} findOpen={findOpen} onChanged={onChanged} />
       <details>
         <summary>{older.length > 0 ? `舊版本（${older.length}）與刪除` : '刪除'}</summary>
         <ul className="group">
           {[latest, ...older].map((version) => (
             <li key={version.id} className="group__item">
               <div className="row">
-                <a href={documentFileUrl(version.id)} target="_blank" rel="noreferrer">
+                <a className="document-link" href={documentFileUrl(version.id)} target="_blank" rel="noreferrer">
                   第 {version.version} 版・{formatDate(version.createdAt)}
                 </a>
-                <button type="button" className="button button--danger-text button--small" onClick={() => onDelete(version)}>
-                  刪除
-                </button>
+                {version.approval?.confirmedAt ? (
+                  <span className="muted">業主已確認</span>
+                ) : (
+                  <button type="button" className="button button--danger-text button--small" onClick={() => onDelete(version)}>
+                    刪除
+                  </button>
+                )}
               </div>
               {version.note && version.id !== latest.id && <span className="muted pre-wrap">{version.note}</span>}
             </li>
@@ -145,6 +196,86 @@ function DocumentRow({ caseData, latest, older, onNewVersion, onDelete }: RowPro
         </ul>
       </details>
     </li>
+  )
+}
+
+type ApprovalProps = {
+  caseData: Case
+  latest: CaseDocument
+  older: CaseDocument[]
+  findOpen: FindOpen
+  onChanged: () => void
+}
+
+function ClientApproval({ caseData, latest, older, findOpen, onChanged }: ApprovalProps) {
+  const [token, setToken] = useState('')
+  const [error, setError] = useState('')
+  const approval = latest.approval
+
+  async function request() {
+    try {
+      setToken((await api.requestDocumentApproval(latest.id)).token)
+      setError('')
+      onChanged()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  async function recordReminder() {
+    try {
+      await api.recordDocumentApprovalReminder(latest.id)
+      onChanged()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
+  if (approval?.confirmedAt) {
+    return (
+      <details className="document-approval">
+        <summary>
+          <span className="badge badge--confirmed">{confirmedLabel(latest, approval)}</span> <span className="muted">{approval.confirmedBy} 簽名</span>
+        </summary>
+        {approval.signed && <SignatureImage src={signatureUrl('drawing', latest.id)} name={approval.confirmedBy} />}
+      </details>
+    )
+  }
+
+  const shareToken = token || approval?.shareToken || ''
+  const previous = lastConfirmed(older)
+  const waitingDays = approval ? daysWaitingSince(approval.requestedAt, todayInTaipei()) : 0
+  return (
+    <div className="document-approval stack">
+      <ErrorText message={error} />
+      {approval ? (
+        <p>
+          <span className="badge badge--attention">等業主確認</span> <span className="muted">{openedLabel(findOpen('drawing_approval', latest.id))}</span>
+        </p>
+      ) : (
+        <p className="muted">
+          尚未請業主確認
+          {previous?.approval && `（${confirmedLabel(previous, previous.approval)}）`}
+        </p>
+      )}
+      {shareToken ? (
+        <ShareActions token={shareToken} title="簽名確認連結：傳給業主簽名確認這一版" lineLabel="LINE 傳確認連結" message={drawingApprovalMessage(caseData, latest)} />
+      ) : (
+        <button type="button" className="button button--secondary button--block" onClick={request}>
+          請業主確認這一版
+        </button>
+      )}
+      {approval && shareToken && waitedTooLong(waitingDays) && (
+        <ClientWaitReminder
+          label="圖面確認提醒"
+          waiting={`${documentLabel(latest)}傳出 ${waitingDays} 天，業主還沒簽名確認`}
+          message={drawingApprovalReminderMessage(caseData, documentLabel(latest), shareUrl(shareToken))}
+          lastRemindedAt={approval.lastRemindedAt}
+          remindCount={approval.remindCount}
+          onRemind={() => void recordReminder()}
+        />
+      )}
+    </div>
   )
 }
 

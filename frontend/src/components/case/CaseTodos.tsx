@@ -3,10 +3,11 @@ import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Todo } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { addDays } from '../../lib/schedule.ts'
-import { missingTitles, todoTemplates, type TodoTemplate } from '../../lib/todoTemplates.ts'
+import { bulkResultMessage } from '../../lib/todoTemplates.ts'
 import { ackLabel, clientDoneLabel, dueLabel, dueState, type DueState } from '../../lib/todos.ts'
 import { useLatestRequest } from '../../lib/useLatestRequest.ts'
 import ErrorText from '../ErrorText.tsx'
+import TodoTemplateSheet from './TodoTemplateSheet.tsx'
 
 const dueClass: Record<DueState, string> = {
   overdue: 'text-danger',
@@ -15,11 +16,15 @@ const dueClass: Record<DueState, string> = {
   none: 'muted',
 }
 
-function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => void }) {
+type Props = { caseId: number; startOn?: string; finishOn?: string; onChanged?: () => void }
+
+function CaseTodos({ caseId, startOn = '', finishOn = '', onChanged }: Props) {
   const [todos, setTodos] = useState<Todo[]>([])
   const [loaded, setLoaded] = useState(false)
   const [showDone, setShowDone] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [ackingId, setAckingId] = useState<number | null>(null)
   const today = todayInTaipei()
@@ -54,16 +59,6 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
     }
   }
 
-  async function addTemplate(template: TodoTemplate) {
-    const titles = missingTitles(template, todos.map((todo) => todo.title))
-    await run(async () => {
-      for (const title of titles) {
-        await api.createTodo(caseId, { title, dueOn: '', forClient: false })
-      }
-    })
-    setAdding(false)
-  }
-
   const open = todos.filter((todo) => !todo.doneAt)
   const done = todos.filter((todo) => todo.doneAt)
   const shown = showDone ? [...open, ...done] : open
@@ -75,12 +70,47 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
           待辦{open.length > 0 && <span className="muted">{open.length} 項</span>}
         </h2>
         {loaded && !adding && (
-          <button type="button" className="button button--quiet button--small" onClick={() => setAdding(true)}>
-            ＋ 新增待辦
-          </button>
+          <span className="todos__actions">
+            <button
+              type="button"
+              className="button button--quiet button--small"
+              onClick={() => {
+                setNotice('')
+                setApplying(true)
+              }}
+            >
+              套用範本
+            </button>
+            <button type="button" className="button button--quiet button--small" onClick={() => setAdding(true)}>
+              ＋ 新增待辦
+            </button>
+          </span>
         )}
       </div>
       <ErrorText message={error} />
+      {notice && (
+        <p className="muted" role="status">
+          {notice}
+        </p>
+      )}
+      {applying && (
+        <TodoTemplateSheet
+          caseId={caseId}
+          startOn={startOn}
+          finishOn={finishOn}
+          todos={todos}
+          onClose={() => setApplying(false)}
+          onAdded={(result) => {
+            setApplying(false)
+            setNotice(bulkResultMessage(result.added.length, result.skipped))
+            setError('')
+            load()
+            if (result.added.length > 0) {
+              onChanged?.()
+            }
+          }}
+        />
+      )}
       {shown.length > 0 && (
         <ul className="todo-list">
           {shown.map((todo) => (
@@ -146,7 +176,6 @@ function CaseTodos({ caseId, onChanged }: { caseId: number; onChanged?: () => vo
       {adding && (
         <TodoForm
           today={today}
-          onTemplate={addTemplate}
           onCancel={() => setAdding(false)}
           onSubmit={async (title, dueOn, forClient) => {
             const saved = await run(() => api.createTodo(caseId, { title, dueOn, forClient }))
@@ -204,12 +233,11 @@ function AckForm({ title, onSubmit, onCancel }: { title: string; onSubmit: (note
 
 type FormProps = {
   today: string
-  onTemplate: (template: TodoTemplate) => Promise<void>
   onSubmit: (title: string, dueOn: string, forClient: boolean) => Promise<void>
   onCancel: () => void
 }
 
-function TodoForm({ today, onTemplate, onSubmit, onCancel }: FormProps) {
+function TodoForm({ today, onSubmit, onCancel }: FormProps) {
   const [title, setTitle] = useState('')
   const [dueOn, setDueOn] = useState('')
   const [forClient, setForClient] = useState(false)
@@ -257,15 +285,7 @@ function TodoForm({ today, onTemplate, onSubmit, onCancel }: FormProps) {
         <input type="checkbox" checked={forClient} onChange={(e) => setForClient(e.target.checked)} />
         <span>給業主：顯示在進度連結「待您處理」，業主可按「我完成了」</span>
       </label>
-      {forClient && <p className="muted">業主會看到這行標題和到期日，請寫成給業主看的話，例：請挑選浴室磁磚花色</p>}
-      <div className="todo-add__row">
-        <span className="muted">常用清單</span>
-        {todoTemplates.map((template) => (
-          <button key={template.key} type="button" className="chip-link" disabled={busy} onClick={() => onTemplate(template)}>
-            ＋ {template.label}（{template.titles.length} 項）
-          </button>
-        ))}
-      </div>
+      {forClient && <p className="muted">業主看得到標題和到期日，例：請挑選浴室磁磚花色</p>}
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消

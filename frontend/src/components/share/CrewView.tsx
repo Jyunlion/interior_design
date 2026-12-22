@@ -1,16 +1,27 @@
+import { useContext, useState } from 'react'
 import { api, crewVisitCalendarUrl } from '../../api/client.ts'
 import type { ShareCrew } from '../../api/types.ts'
-import { formatDateTime } from '../../lib/format.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
+import { crewPayAckPending } from '../../lib/crewPay.ts'
+import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { SignerNameContext } from '../../lib/signerName.ts'
+import { offDaysBetween, offDaysText } from '../../lib/workCalendar.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
+import DayRangeText from './DayRangeText.tsx'
 import CrewDone from './CrewDone.tsx'
+import CrewRework, { DoneReviewNotice } from './CrewRework.tsx'
+import { crewReviewState } from '../../lib/crewDoneReview.ts'
 import CrewNeighbors from './CrewNeighbors.tsx'
+import CrewHandoffs from './CrewHandoffs.tsx'
+import CrewLabor from './CrewLabor.tsx'
 import CrewPayAck from './CrewPayAck.tsx'
 import CrewWork from './CrewWork.tsx'
 import CrewReschedule, { RescheduleNotice } from './CrewReschedule.tsx'
+import CrewSignerBar from './CrewSignerBar.tsx'
+import CrewSignerProvider from './CrewSignerProvider.tsx'
 import CrewRequests from './CrewRequests.tsx'
-import CrewClaims, { ReturnedClaimsNotice } from './CrewClaims.tsx'
+import CrewMaterials from './CrewMaterials.tsx'
+import CrewClaims, { ClaimOffer, ReturnedClaimsNotice } from './CrewClaims.tsx'
 import DocumentList from './DocumentList.tsx'
 import PunchFixList from './PunchFixList.tsx'
 import ShareFold from './ShareFold.tsx'
@@ -19,6 +30,8 @@ import type { UpdateProps } from './updateProps.ts'
 
 type CrewStage = 'pending' | 'confirmed' | 'done'
 
+type CrewBadge = CrewStage | 'rework' | 'accepted'
+
 function crewStage(crew: ShareCrew): CrewStage {
   if (crew.doneAt) {
     return 'done'
@@ -26,14 +39,24 @@ function crewStage(crew: ShareCrew): CrewStage {
   return crew.confirmedAt ? 'confirmed' : 'pending'
 }
 
-const stageLabels: Record<CrewStage, { text: string; badge: string }> = {
+const stageLabels: Record<CrewBadge, { text: string; badge: string }> = {
   pending: { text: '請確認能否進場', badge: 'warning' },
   confirmed: { text: '已確認進場', badge: 'confirmed' },
   done: { text: '已回報完工', badge: 'confirmed' },
+  rework: { text: '請補做', badge: 'warning' },
+  accepted: { text: '已確認完工', badge: 'confirmed' },
+}
+
+function crewBadge(crew: ShareCrew): CrewBadge {
+  const review = crewReviewState(crew)
+  if (review === 'rework') {
+    return 'rework'
+  }
+  return review === 'confirmed' ? 'accepted' : crewStage(crew)
 }
 
 function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew; address: string }) {
-  const stage = stageLabels[crewStage(crew)]
+  const stage = stageLabels[crewBadge(crew)]
   return (
     <section className="crew-hero" aria-label="進場資訊">
       <p className="crew-hero__trade">
@@ -41,7 +64,9 @@ function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew;
         {crew.crewName && `・${crew.crewName}`}
         <span className={`badge badge--${stage.badge}`}>{stage.text}</span>
       </p>
-      <p className="crew-hero__dates">{formatDayRange(crew.startsOn, crew.endsOn)}</p>
+      <p className="crew-hero__dates">
+        <DayRangeText startsOn={crew.startsOn} endsOn={crew.endsOn} />
+      </p>
       {crew.sundayWork && <p className="crew-hero__sunday">週日也上工</p>}
       <SiteMapLink address={address} />
       {!crew.doneAt && <AddToCalendarLink href={crewVisitCalendarUrl(token)} label="把進場日期加入行事曆" />}
@@ -49,64 +74,134 @@ function CrewSummary({ token, crew, address }: { token: string; crew: ShareCrew;
   )
 }
 
-function CrewNextStep({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+function EntryConfirm({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+  if (crew.doneAt) {
+    return null
+  }
+  if (!crew.confirmedAt) {
+    return (
+      <ConfirmForm
+        label="可以進場，確認"
+        compactName
+        hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : '日期不行，請按下面「無法如期進場」。'}
+        onConfirm={(name) => api.confirmShare(token, name)}
+        onUpdated={onUpdated}
+      />
+    )
+  }
+  return (
+    <>
+      <p className="notice notice--done">
+        {crew.confirmedBy} 已於 {formatDateTime(crew.confirmedAt)} 確認可以進場
+      </p>
+      {crewPayAckPending(crew) && (
+        <p className="notice notice--warning" role="status">
+          還差一步：請按下面的 <a href="#crew-pay-ack">「工錢我同意」</a>
+        </p>
+      )}
+    </>
+  )
+}
+
+type NextStepProps = UpdateProps & { crew: ShareCrew; claimOffered: boolean; onFinished: () => void; onOfferDismiss: () => void }
+
+function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOfferDismiss }: NextStepProps) {
   const stage = crewStage(crew)
   if (stage === 'done') {
-    return <CrewDone token={token} crew={crew} onUpdated={onUpdated} />
+    return (
+      <>
+        {claimOffered && <ClaimOffer token={token} crew={crew} onUpdated={onUpdated} onDismiss={onOfferDismiss} />}
+        <DoneReviewNotice token={token} crew={crew} />
+        <CrewDone token={token} crew={crew} onUpdated={onUpdated} />
+      </>
+    )
   }
   return (
     <section className="stack crew-next" aria-label="現在要做的事">
       <RescheduleNotice crew={crew} />
-      {stage === 'pending' ? (
-        <ConfirmForm
-          label="可以進場，確認"
-          initialName={crew.reschedule?.by || crew.crewName}
-          hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : '日期不行，請按下面「無法如期進場」。'}
-          onConfirm={(name) => api.confirmShare(token, name)}
-          onUpdated={onUpdated}
-        />
-      ) : (
-        <>
-          {crew.confirmedAt && (
-            <p className="notice notice--done">
-              {crew.confirmedBy} 已於 {formatDateTime(crew.confirmedAt)} 確認可以進場
-            </p>
-          )}
-          <CrewDone token={token} crew={crew} onUpdated={onUpdated} prominent />
-        </>
-      )}
-      <CrewReschedule token={token} crew={crew} onUpdated={onUpdated} />
-      {stage === 'pending' && <CrewDone token={token} crew={crew} onUpdated={onUpdated} />}
+      {stage === 'pending' && <CrewReschedule key="reschedule" token={token} crew={crew} onUpdated={onUpdated} />}
+      <CrewDone key="done" token={token} crew={crew} onUpdated={onUpdated} prominent={stage === 'confirmed'} onFinished={onFinished} />
+      {stage === 'confirmed' && <CrewReschedule key="reschedule" token={token} crew={crew} onUpdated={onUpdated} />}
     </section>
   )
 }
 
-function CrewView({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
+function upcomingOffDays(crew: ShareCrew, today: string): string {
+  if (crew.doneAt || !crew.workCalendar) {
+    return ''
+  }
+  const from = crew.startsOn > today ? crew.startsOn : today
+  const days = offDaysBetween(crew.workCalendar, from, crew.endsOn).filter((day) => !(crew.sundayWork && day.reason === '週日'))
+  return offDaysText(days)
+}
+
+function SiteRules({ crew }: { crew: ShareCrew }) {
+  const offDays = upcomingOffDays(crew, todayInTaipei())
+  if (!crew.siteRules && !crew.workHours && !offDays) {
+    return null
+  }
+  return (
+    <section className="notice notice--warning site-rules" aria-label="工地須知">
+      <h2>工地須知</h2>
+      {crew.workHours && (
+        <p>
+          <strong>可施工時間：</strong>
+          {crew.workHours}
+        </p>
+      )}
+      {offDays && (
+        <p>
+          <strong>這段期間不能施工：</strong>
+          {offDays}
+        </p>
+      )}
+      {crew.siteRules && <p className="pre-wrap">{crew.siteRules}</p>}
+    </section>
+  )
+}
+
+function DesignerNote({ note }: { note: string }) {
+  if (!note) {
+    return null
+  }
+  return (
+    <section className="notice crew-note" aria-label="注意事項">
+      <h2>設計師交代</h2>
+      <p className="pre-wrap">{note}</p>
+    </section>
+  )
+}
+
+function CrewView(props: UpdateProps & { crew: ShareCrew; address: string }) {
+  return (
+    <CrewSignerProvider token={props.token} crew={props.crew}>
+      <CrewViewBody {...props} />
+    </CrewSignerProvider>
+  )
+}
+
+function CrewViewBody({ token, crew, address, onUpdated }: UpdateProps & { crew: ShareCrew; address: string }) {
+  const [claimOffered, setClaimOffered] = useState(false)
   const punchItems = crew.punchItems ?? []
   const punchWaiting = punchItems.some((item) => !item.fixReport)
-  const punchList = punchItems.length > 0 && (
-    <PunchFixList token={token} items={punchItems} crewName={crew.doneBy || crew.confirmedBy || crew.crewName} onUpdated={onUpdated} />
-  )
+  const signer = useContext(SignerNameContext)
+  const punchList = punchItems.length > 0 && <PunchFixList token={token} items={punchItems} crewName={signer.initial} onUpdated={onUpdated} />
   return (
     <section className="stack crew-share">
       <CrewSummary token={token} crew={crew} address={address} />
+      <CrewRework token={token} crew={crew} onUpdated={onUpdated} />
+      <CrewHandoffs token={token} handoffs={crew.previousHandoffs ?? []} />
+      <CrewSignerBar />
+      <EntryConfirm token={token} crew={crew} onUpdated={onUpdated} />
+      <SiteRules crew={crew} />
+      <DesignerNote note={crew.note} />
       <CrewPayAck token={token} crew={crew} onUpdated={onUpdated} />
+      <CrewLabor token={token} crew={crew} onUpdated={onUpdated} />
       <ReturnedClaimsNotice claims={crew.claims ?? []} />
       {punchWaiting && punchList}
-      <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} />
-      {crew.siteRules && (
-        <section className="notice notice--warning site-rules" aria-label="工地須知">
-          <h2>工地須知</h2>
-          <p className="pre-wrap">{crew.siteRules}</p>
-        </section>
-      )}
-      {crew.note && (
-        <section className="notice crew-note" aria-label="注意事項">
-          <h2>設計師交代</h2>
-          <p className="pre-wrap">{crew.note}</p>
-        </section>
-      )}
+      <CrewNextStep token={token} crew={crew} onUpdated={onUpdated} claimOffered={claimOffered} onFinished={() => setClaimOffered(true)} onOfferDismiss={() => setClaimOffered(false)} />
       {!punchWaiting && punchList}
+      <CrewMaterials materials={crew.materials ?? []} />
       <CrewRequests token={token} crew={crew} onUpdated={onUpdated} />
       <CrewClaims token={token} crew={crew} onUpdated={onUpdated} />
       <CrewWork trade={crew.trade} work={crew.work} done={crew.doneAt ? { unfinishedKeys: crew.unfinished.map((item) => item.key) } : undefined} />

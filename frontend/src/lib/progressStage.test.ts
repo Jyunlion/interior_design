@@ -36,6 +36,9 @@ describe('progress stage lines', () => {
   it('covers before start, finished and accepted', () => {
     const base = { current: [], next: [], percent: 0 }
     expect(stageHeadline({ ...base, phase: 'not_started', startsOn: '2027-01-05' })).toBe('尚未開工，預計 1/5 開工')
+    expect(stageHeadline({ ...base, phase: 'not_started', startsOn: '2027-01-05', firstEntryOn: '2027-01-05' })).toBe('尚未開工，預計 1/5 開工')
+    expect(stageHeadline({ ...base, phase: 'not_started', startsOn: '2026-12-15', firstEntryOn: '2026-12-23' })).toBe('尚未開工，預計 12/15 開工・第一個工班 12/23 進場')
+    expect(stageHeadline({ ...base, phase: 'not_started', firstEntryOn: '2026-12-23' })).toBe('尚未開工，第一個工班 12/23 進場')
     expect(stageHeadline({ ...base, phase: 'finished', percent: 100 })).toBe('已完工，等待驗收')
     expect(stageHeadline({ ...base, phase: 'accepted', percent: 100 })).toBe('已驗收')
     expect(stagePercentLine({ ...base, phase: 'finished', percent: 100 })).toBe('')

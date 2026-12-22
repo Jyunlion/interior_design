@@ -19,11 +19,11 @@ function only<T extends object>(fields: Fields<T>) {
 export const catalogInput = only<CatalogInput>({ trade: true, name: true, unit: true, unitPrice: true, brandModel: true, unitCost: true })
 export const punchItemInput = only<PunchItemInput>({ location: true, description: true, trade: true, photoIds: true })
 export const selectionInput = only<SelectionInput>({ location: true, item: true, spec: true, note: true, photoIds: true })
-export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true, reimbursable: true, expectedPayOn: true })
-export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, sundayWork: true })
+export const expenseInput = only<ExpenseInput>({ spentOn: true, payee: true, trade: true, amount: true, note: true, paid: true, paidOn: true, photoIds: true, reimbursable: true, expectedPayOn: true, invoiceNo: true })
+export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true })
 export const todoInput = only<TodoInput>({ title: true, dueOn: true, forClient: true })
 export const repairInput = only<RepairInput>({ location: true, description: true, name: true, photoIds: true })
-export const crewDoneInput = only<CrewDoneInput>({ name: true, note: true, photoIds: true, unfinishedItemKeys: true })
+export const crewDoneInput = only<CrewDoneInput>({ name: true, note: true, photoIds: true, unfinishedItemKeys: true, handoffNote: true, handoffPhotoIds: true })
 export const meetingInput = only<MeetingInput>({ heldOn: true, title: true, attendees: true, body: true })
 export const siteLogPhraseInput = only<SiteLogPhraseInput>({ trade: true, phrase: true })
 export const crewRescheduleInput = only<CrewRescheduleInput>({ name: true, startsOn: true, endsOn: true, reason: true })
@@ -68,7 +68,7 @@ export const crewRequestHandleInput = only<CrewRequestHandleInput>({ reply: true
 import type { MeasurementInput } from './types.ts'
 export const measurementInput = only<MeasurementInput>({ name: true, lengthCm: true, widthCm: true, heightCm: true, note: true })
 import type { CaseInput } from './types.ts'
-export const caseInput = only<CaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true })
+export const caseInput = only<CaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true, offWeekdays: true, workOnHolidays: true, extraOffDates: true, workHours: true, budget: true })
 import type { AppointmentReplyInput } from './types.ts'
 export const appointmentReplyInput = only<AppointmentReplyInput>({ name: true, status: true, startsOn: true, startsAt: true, message: true })
 import type { CrewClaimInput, CrewClaimRecordInput, CrewClaimReturnInput } from './types.ts'
@@ -85,10 +85,61 @@ export const crewNameDismissalInput = only<CrewNameDismissalInput>({ name: true 
 import type { CrewClaimBatchRecordInput } from './types.ts'
 export const crewClaimBatchRecordInput = only<CrewClaimBatchRecordInput>({ claimIds: true, paid: true, paidOn: true, expectedPayOn: true })
 import type { CrewAgreedPayInput } from './types.ts'
-export const crewAgreedPayInput = only<CrewAgreedPayInput>({ agreedPay: true })
+export const crewAgreedPayInput = only<CrewAgreedPayInput>({ agreedPay: true, dayRate: true })
 import type { ClientTodoDoneInput } from './types.ts'
 export const clientTodoDoneInput = only<ClientTodoDoneInput>({ name: true, reply: true, photoIds: true })
 import type { TodoAckInput } from './types.ts'
 export const todoAckInput = only<TodoAckInput>({ note: true })
 import type { CrewPayAckInput } from './types.ts'
-export const crewPayAckInput = only<CrewPayAckInput>({ name: true, amount: true })
+export const crewPayAckInput = only<CrewPayAckInput>({ name: true, amount: true, perDay: true })
+import type { CrewLaborReportInput, CrewLaborDayInput } from './types.ts'
+export const crewLaborReportInput = only<CrewLaborReportInput>({ name: true, workOn: true, workers: true, note: true })
+export const crewLaborDayInput = only<CrewLaborDayInput>({ workers: true, note: true })
+import type { ClientItemInput, ClientItemStatusInput } from './types.ts'
+export const clientItemInput = only<ClientItemInput>({ name: true, quantity: true, specNote: true, neededBy: true, trade: true, status: true })
+export const clientItemStatusInput = only<ClientItemStatusInput>({ status: true })
+import type { BeforeAfterOrderInput, BeforeAfterPairInput } from './types.ts'
+export const beforeAfterPairInput = only<BeforeAfterPairInput>({ space: true, beforePhotoId: true, afterPhotoId: true })
+export const beforeAfterOrderInput = only<BeforeAfterOrderInput>({ pairIds: true })
+import type { CatalogPriceAdjustInput } from './types.ts'
+export const catalogPriceAdjustInput = only<CatalogPriceAdjustInput>({ trades: true, mode: true, value: true, includeCost: true })
+import type { ClientFeedbackInput } from './types.ts'
+export const clientFeedbackInput = only<ClientFeedbackInput>({ rating: true, comment: true, displayName: true, consentPhotos: true, consentQuote: true })
+import type { InvoiceInfoInput } from './types.ts'
+export const invoiceInfoInput = only<InvoiceInfoInput>({ buyerType: true, buyerName: true, taxId: true, carrier: true })
+import type { CrewScheduleLaborInput } from './types.ts'
+export const crewScheduleLaborInput = only<CrewScheduleLaborInput>({ name: true, workers: true })
+import type { HandoverItemInput } from './types.ts'
+export const handoverItemInput = only<HandoverItemInput>({ name: true, quantity: true, note: true, photoId: true })
+import type { CrewInsuranceInput } from './types.ts'
+export const crewInsuranceInput = only<CrewInsuranceInput>({ expiresOn: true, note: true })
+import type { StopNoticeInput } from './types.ts'
+export const stopNoticeInput = only<StopNoticeInput>({ title: true, startsOn: true, endsOn: true, message: true, caseIds: true })
+import type { StopNoticeSentInput } from './types.ts'
+export const stopNoticeSentInput = only<StopNoticeSentInput>({ caseId: true, assignmentId: true })
+import type { BankStatementInput } from './types.ts'
+export const bankStatementInput = only<BankStatementInput>({ text: true })
+import type { CrewHandoffHiddenInput } from './types.ts'
+export const crewHandoffHiddenInput = only<CrewHandoffHiddenInput>({ hidden: true })
+import type { TaskSnoozeInput, TaskSnoozeClearInput } from './types.ts'
+export const taskSnoozeInput = only<TaskSnoozeInput>({ taskKey: true, fingerprint: true, until: true })
+export const taskSnoozeClearInput = only<TaskSnoozeClearInput>({ taskKey: true, fingerprint: true })
+import type { TodoBulkInput, TodoTemplateInput } from './types.ts'
+export const todoBulkInput = only<TodoBulkInput>({ titles: true, dueOn: true, dueDates: true, forClient: true })
+export const todoTemplateInput = only<TodoTemplateInput>({ name: true, forClient: true, items: true })
+import type { ClientRefundInput, ClientRefundDeleteInput } from './types.ts'
+export const clientRefundInput = only<ClientRefundInput>({ refundedOn: true, amount: true, method: true, note: true, accountLast5: true })
+export const clientRefundDeleteInput = only<ClientRefundDeleteInput>({ reason: true })
+import type { CrewDoneConfirmInput, CrewReworkInput, CrewReworkDoneInput } from './types.ts'
+export const crewDoneConfirmInput = only<CrewDoneConfirmInput>({ confirmed: true })
+export const crewReworkInput = only<CrewReworkInput>({ note: true, photoIds: true })
+export const crewReworkDoneInput = only<CrewReworkDoneInput>({ name: true, note: true, photoIds: true })
+import type { MaterialOrderInput } from './types.ts'
+export const materialOrderInput = only<MaterialOrderInput>({ item: true, vendor: true, note: true, trade: true, orderedOn: true, expectedOn: true })
+import type { TodoTemplateItemInput } from './types.ts'
+export const todoTemplateItemInput = only<TodoTemplateItemInput>({ title: true, anchor: true, daysBefore: true })
+import type { ClientRefundInvoiceInput } from './types.ts'
+export const clientRefundInvoiceInput = only<ClientRefundInvoiceInput>({ creditNoteNo: true, originalInvoiceNo: true })
+import type { DrawingReviewInput, DrawingReviewTodosInput } from './types.ts'
+export const drawingReviewInput = only<DrawingReviewInput>({ focus: true })
+export const drawingReviewTodosInput = only<DrawingReviewTodosInput>({ itemIds: true })

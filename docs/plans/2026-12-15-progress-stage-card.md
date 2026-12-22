@@ -22,5 +22,7 @@
 - 後端 `progressStage`（`httpapi/progress_stage.go`）在 `buildProgress` 用同一份排程算出 `progress.stage`：`{ phase: not_started|working|finished|accepted, startsOn?, current[], next[], percent }`。
 - 前端 `lib/progressStage.ts` 組文字，`components/share/StageCard.tsx` 放在 `ProgressView` 最上方。
 
-## 驗證方式
-- `progress_stage_test.go`（各階段規則表格測試；進度連結回傳階段且不含師傅姓名、電話、備註、完工說明；驗收後為已驗收）；`progressStage.test.ts`、`StageCard.test.tsx`；wf-verify 全套。
+## 後續（需求 #375，使用者測試第 16 輪）
+- 問題：案件預計開工 12/15、第一個工班排 12/23 時，業主連結頁首寫「預計工期 12/15～3/15」，階段卡卻寫「尚未開工，預計 12/23 開工」；驗收後案件頁又回到「預計 2026/12/15 開工，…完工」。
+- 規則：「預計」一律指案件的預計開工／完工日；排程只說「第一個工班 M/D 進場」。開工前 `progress.stage` 多 `firstEntryOn`（最早排程日），`startsOn` 只在案件預計開工日還沒到時才帶；兩者不同時階段卡寫「尚未開工，預計 12/15 開工・第一個工班 12/23 進場」，預計日已過只寫第一個工班。完工日不一致沿用 #367 的「目前排程到 M/D」說明。
+- 驗收後：案件頁計畫列（`planStatus`）與業主連結頁首（`planRange`）改「已於 Y/M/D 驗收」（台北日期）；案件頁不再另列「已驗收」階段行以免重複。

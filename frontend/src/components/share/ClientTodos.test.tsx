@@ -35,6 +35,31 @@ describe('ClientTodos', () => {
     expect(within(section).getByText('確認會議紀錄').closest('a')).toBeNull()
     expect(within(section).getByText('請向設計師索取連結')).toBeInTheDocument()
   })
+  it('points the feedback request to the feedback card without asking for a link', () => {
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'feedback', title: '完工回饋', overdue: false }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveAttribute('href', '#client-feedback')
+    expect(link).toHaveTextContent('留下完工回饋')
+    expect(link).toHaveTextContent('有空時給我們評分與幾句話')
+    expect(screen.queryByText('請向設計師索取連結')).not.toBeInTheDocument()
+  })
+  it('sends the client to the handover link with how many items are left', () => {
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'handover', title: '交屋點交簽收', count: 3, token: 'hand', overdue: false }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveAttribute('href', '/s/hand')
+    expect(link).toHaveTextContent('交屋點交簽收')
+    expect(link).toHaveTextContent('還有 3 項等您確認收到')
+  })
+  it('points a due client supplied item to the list below', () => {
+    render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'client_item', id: 4, title: '嵌燈', count: 12, dueOn: '2026-12-16', overdue: false }]} />)
+    const link = screen.getByRole('link')
+    expect(link).toHaveAttribute('href', '#client-items')
+    expect(link).toHaveTextContent('自備品送到工地')
+    expect(link).toHaveTextContent('嵌燈 ×12')
+    expect(link).toHaveTextContent('請於 12/16（三）前送到工地')
+    expect(screen.queryByText('請向設計師索取連結')).toBeNull()
+  })
+
   it('tells the client a transfer report was not confirmed', () => {
     const dismissedReport = { amount: 30000, transferredOn: '2026-12-09', reportedAt: '2026-12-09T02:00:00Z', reason: '金額不符', dismissedAt: '2026-12-11T02:00:00Z' }
     render(<ClientTodos token="t" onUpdated={() => undefined} todos={[{ kind: 'payment', title: '第 1 期', amount: 300000, dueOn: '2026-12-18', overdue: false, token: 'p1', dismissedReport }]} />)

@@ -31,6 +31,7 @@ type TradeProgress struct {
 	Done        int
 	LastDoneAt  *time.Time
 	FirstStart  string
+	LastEnd     string
 }
 
 func (p TradeProgress) Finished() bool {
@@ -63,4 +64,21 @@ func BillingTriggerMetOn(kind BillingTriggerKind, moments CaseMoments, trade Tra
 		return "", false
 	}
 	return metAt.In(Taipei).Format(time.DateOnly), true
+}
+
+func BillingTriggerForecastOn(kind BillingTriggerKind, trade TradeProgress, before string) (string, bool) {
+	if trade.Assignments == 0 {
+		return "", false
+	}
+	switch kind {
+	case BillingTriggerTradeStart:
+		if trade.FirstStart != "" && trade.FirstStart < before {
+			return trade.FirstStart, true
+		}
+	case BillingTriggerTradeDone:
+		if trade.LastEnd != "" && trade.LastEnd < before {
+			return trade.LastEnd, true
+		}
+	}
+	return "", false
 }

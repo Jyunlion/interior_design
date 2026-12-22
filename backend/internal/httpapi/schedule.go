@@ -8,18 +8,23 @@ import (
 
 func (a *api) registerSchedule(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/schedule":                          a.listSchedule,
-		"GET /api/crews":                             a.listCrews,
-		"GET /api/cases/{id}/crew-last-pay":          a.crewLastPay,
-		"GET /api/cases/{id}/schedule":               a.listCaseSchedule,
-		"POST /api/cases/{id}/schedule":              a.createCrewAssignment,
-		"PUT /api/schedule/{id}":                     a.updateCrewAssignment,
-		"PUT /api/schedule/{id}/agreed-pay":          a.setCrewAgreedPay,
-		"DELETE /api/schedule/{id}":                  a.deleteCrewAssignment,
-		"POST /api/schedule/{id}/link":               a.crewAssignmentLink,
-		"POST /api/schedule/{id}/reschedule/accept":  a.resolveCrewReschedule(true),
-		"POST /api/schedule/{id}/reschedule/dismiss": a.resolveCrewReschedule(false),
-		"POST /api/schedule/{id}/unfinished/resolve": a.resolveCrewUnfinished,
+		"GET /api/schedule":                           a.listSchedule,
+		"GET /api/crews":                              a.listCrews,
+		"GET /api/cases/{id}/crew-last-pay":           a.crewLastPay,
+		"GET /api/cases/{id}/schedule":                a.listCaseSchedule,
+		"POST /api/cases/{id}/schedule":               a.createCrewAssignment,
+		"PUT /api/schedule/{id}":                      a.updateCrewAssignment,
+		"PUT /api/schedule/{id}/agreed-pay":           a.setCrewAgreedPay,
+		"DELETE /api/schedule/{id}":                   a.deleteCrewAssignment,
+		"PUT /api/schedule/{id}/labor-days/{date}":    a.setCrewLaborDay,
+		"DELETE /api/schedule/{id}/labor-days/{date}": a.deleteCrewLaborDay,
+		"POST /api/schedule/{id}/link":                a.crewAssignmentLink,
+		"POST /api/schedule/{id}/reschedule/accept":   a.resolveCrewReschedule(true),
+		"POST /api/schedule/{id}/reschedule/dismiss":  a.resolveCrewReschedule(false),
+		"POST /api/schedule/{id}/unfinished/resolve":  a.resolveCrewUnfinished,
+		"PUT /api/schedule/{id}/handoff-hidden":       a.setCrewHandoffHidden,
+		"PUT /api/schedule/{id}/done-confirmed":       a.setCrewDoneConfirmed,
+		"POST /api/schedule/{id}/rework":              a.requestCrewRework,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -29,7 +34,12 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 func (a *api) listSchedule(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	assignments, err := a.store.ListScheduleBetween(r.Context(), query.Get("from"), query.Get("to"))
-	respond(w, http.StatusOK, assignments, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	entries, err := a.withCrewInsurance(r.Context(), assignments)
+	respond(w, http.StatusOK, entries, err)
 }
 
 func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
@@ -38,18 +48,24 @@ func (a *api) listCaseSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assignments, err := a.store.ListCaseSchedule(r.Context(), id)
-	respond(w, http.StatusOK, withNextTrades(assignments), err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	insurance, err := a.crewInsuranceOf(r.Context(), assignments)
+	respond(w, http.StatusOK, withNextTrades(assignments, insurance), err)
 }
 
 type caseCrewAssignment struct {
 	store.CrewAssignment
-	NextTrade *nextTradeNotice `json:"nextTrade"`
+	NextTrade *nextTradeNotice               `json:"nextTrade"`
+	Insurance *store.CrewAssignmentInsurance `json:"insurance,omitempty"`
 }
 
-func withNextTrades(assignments []store.CrewAssignment) []caseCrewAssignment {
+func withNextTrades(assignments []store.CrewAssignment, insurance map[int64]store.CrewAssignmentInsurance) []caseCrewAssignment {
 	entries := make([]caseCrewAssignment, len(assignments))
 	for i, assignment := range assignments {
-		entries[i] = caseCrewAssignment{CrewAssignment: assignment, NextTrade: nextTrade(assignment, assignments)}
+		entries[i] = caseCrewAssignment{CrewAssignment: assignment, NextTrade: nextTrade(assignment, assignments), Insurance: insuranceFor(insurance, assignment.ID)}
 	}
 	return entries
 }
@@ -182,5 +198,27 @@ func (a *api) resolveCrewUnfinished(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assignment, err := a.store.ResolveCrewUnfinished(r.Context(), id, input)
+	respond(w, http.StatusOK, assignment, err)
+}
+
+func (a *api) setCrewLaborDay(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input store.CrewLaborDayInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	assignment, err := a.store.SetCrewLaborDay(r.Context(), id, r.PathValue("date"), input)
+	respond(w, http.StatusOK, assignment, err)
+}
+
+func (a *api) deleteCrewLaborDay(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	assignment, err := a.store.DeleteCrewLaborDay(r.Context(), id, r.PathValue("date"))
 	respond(w, http.StatusOK, assignment, err)
 }

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addCrewReport, addDays, addTradeLine, crewLabel, crewMessage, crewReportsOn, crewsOnDay, doneOnDay, formatDayRange, nextTradeMessage, rescheduleReply, scheduledCrewsOnDay } from './schedule.ts'
+import { addCrewReport, addDays, addTradeLine, appendLines, crewPrefillLines, crewLabel, crewMessage, crewReportsOn, crewsOnDay, doneOnDay, formatDayRange, nextTradeMessage, offCasesOnDay, rescheduleReply, scheduledCrewsOnDay, workCalendarLines } from './schedule.ts'
 
 const assignment: CrewAssignment = {
   id: 1,
@@ -26,6 +26,10 @@ const assignment: CrewAssignment = {
   endsOn: '2026-12-13',
   note: '管線重拉',
 }
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('schedule helpers', () => {
   it('formats single days and ranges with weekdays', () => {
@@ -55,6 +59,22 @@ describe('schedule helpers', () => {
     expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000（已講好）\n施工圖和確認進場：https://example.test/s/abc')
     expect(crewMessage(paid, 'https://example.test/s/abc')).not.toContain('工錢')
     expect(crewMessage({ ...assignment, agreedPay: null }, undefined, [], true)).not.toContain('工錢')
+    expect(crewMessage({ ...assignment, agreedPay: null, dayRate: 2500 }, undefined, [], true)).toContain('工錢：點工每工 NT$ 2,500（已講好）')
+  })
+
+  it('adds the case work hours and the upcoming off days in the schedule after the address', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-12T02:00:00Z'))
+    const offDays = [
+      { date: '2026-12-11', reason: '週五' },
+      { date: '2026-12-13', reason: '週日' },
+    ]
+    expect(crewMessage({ ...assignment, workHours: '平日 08:30–17:30', offDays })).toBe(
+      '阿明師傅您好，「王宅」水電工程，麻煩 12/11（五）～12/13（日） 進場。\n地址：台北市信義區松仁路 100 號\n可施工時間：平日 08:30–17:30\n這段期間不能施工：12/13（日）\n備註：管線重拉\n有問題再跟我說，謝謝！',
+    )
+    expect(workCalendarLines({ workHours: '', offDays: [{ date: '2026-12-25', reason: '行憲紀念日' }] }, '2026-12-12')).toEqual(['這段期間不能施工：12/25（五）行憲紀念日'])
+    expect(workCalendarLines({ workHours: '', offDays: [] }, '2026-12-12')).toEqual([])
+    expect(workCalendarLines({}, '2026-12-12')).toEqual([])
   })
 
   it('lists the crew work items right after the address', () => {
@@ -119,25 +139,56 @@ describe('next trade notice', () => {
     expect(nextTradeMessage('王宅', { ...notice, crewName: '大同工程行' }, 'L').startsWith('大同工程行您好，')).toBe(true)
   })
 
-  it('stops listing a crew after the completion day and skips Sundays inside the schedule', () => {
-    const ming = { ...assignment, id: 7, startsOn: '2026-12-21', endsOn: '2026-12-28' }
-    const listed = (crew: CrewAssignment) => ['2026-12-20', '2026-12-21', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'].filter((day) => scheduledCrewsOnDay([crew], day).length > 0)
+  it('stops listing a crew after the completion day and skips the case off days inside the schedule', () => {
+    const offDays = [
+      { date: '2026-12-25', reason: '行憲紀念日' },
+      { date: '2026-12-27', reason: '週日' },
+    ]
+    const ming = { ...assignment, id: 7, startsOn: '2026-12-21', endsOn: '2026-12-28', offDays }
+    const listed = (crew: CrewAssignment) => ['2026-12-20', '2026-12-21', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'].filter((day) => scheduledCrewsOnDay([crew], day).length > 0)
     expect(listed(ming)).toEqual(['2026-12-21', '2026-12-26', '2026-12-28'])
+    expect(listed({ ...ming, offDays: [] })).toEqual(['2026-12-21', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28'])
     const done = { ...ming, doneAt: '2026-12-23T02:00:00Z' }
     expect(['2026-12-22', '2026-12-23', '2026-12-24'].filter((day) => scheduledCrewsOnDay([done], day).length > 0)).toEqual(['2026-12-22', '2026-12-23'])
     expect(doneOnDay(done, '2026-12-23')).toBe(true)
     expect(doneOnDay(done, '2026-12-22')).toBe(false)
     expect(doneOnDay(ming, '2026-12-23')).toBe(false)
     expect(scheduledCrewsOnDay([{ ...ming, doneAt: '2026-12-27T03:00:00Z' }], '2026-12-27')).toHaveLength(1)
-    expect(scheduledCrewsOnDay([{ ...ming, startsOn: '2026-12-27' }], '2026-12-27')).toHaveLength(1)
+    expect(scheduledCrewsOnDay([{ ...ming, startsOn: '2026-12-27' }], '2026-12-27')).toEqual([])
     expect(scheduledCrewsOnDay([{ ...ming, doneAt: '2026-12-19T03:00:00Z' }], '2026-12-21')).toEqual([])
   })
 
-  it('lists every Sunday in the range when the crew also works on Sundays, still stopping after completion', () => {
-    const ming = { ...assignment, id: 7, startsOn: '2026-12-21', endsOn: '2027-01-04', sundayWork: true }
-    const sundays = ['2026-12-20', '2026-12-27', '2027-01-03', '2027-01-10']
-    expect(sundays.filter((day) => scheduledCrewsOnDay([ming], day).length > 0)).toEqual(['2026-12-27', '2027-01-03'])
-    const done = { ...ming, doneAt: '2026-12-29T02:00:00Z' }
-    expect(sundays.filter((day) => scheduledCrewsOnDay([done], day).length > 0)).toEqual(['2026-12-27'])
+  it('names each case that cannot work on a day once, skipping finished crews', () => {
+    const offDays = [{ date: '2026-12-25', reason: '行憲紀念日' }]
+    const wang = { ...assignment, id: 7, startsOn: '2026-12-21', endsOn: '2026-12-28', offDays }
+    const wangPaint = { ...wang, id: 8, trade: '油漆' }
+    const lin = { ...wang, id: 9, caseId: 2, caseName: '林宅', offDays: [{ date: '2026-12-25', reason: '不施工日' }] }
+    const open = { ...wang, id: 10, caseId: 3, caseName: '陳宅', offDays: [] }
+    const finished = { ...wang, id: 11, caseId: 4, caseName: '張宅', doneAt: '2026-12-22T02:00:00Z' }
+    expect(offCasesOnDay([wang, wangPaint, lin, open, finished], '2026-12-25')).toBe('王宅（行憲紀念日）、林宅（不施工日）')
+    expect(offCasesOnDay([wang], '2026-12-24')).toBe('')
+  })
+})
+
+describe('crew prefill for site logs', () => {
+  const labor = { workOn: '2026-12-12', workers: 2, note: '', reportedBy: '', reportedAt: '', correctedAt: null }
+
+  it('lists crews on the day with reported headcount', () => {
+    const wood = { ...assignment, id: 2, trade: '木作', crewName: '阿木', laborDays: [labor] }
+    expect(crewPrefillLines([assignment, wood], '2026-12-12')).toEqual(['水電（阿明）', '木作（阿木）2 人'])
+  })
+
+  it('skips crews finished earlier, off days and other dates', () => {
+    const finished = { ...assignment, id: 2, trade: '泥作', doneAt: '2026-12-11T09:00:00Z' }
+    const off = { ...assignment, id: 3, trade: '油漆', offDays: [{ date: '2026-12-12', reason: '颱風' }] }
+    expect(crewPrefillLines([finished, off], '2026-12-12')).toEqual([])
+    expect(crewPrefillLines([assignment], '2026-12-20')).toEqual([])
+  })
+
+  it('appends lines once and keeps what was typed', () => {
+    expect(appendLines('今天順利', ['水電（阿明）'])).toBe('今天順利\n水電（阿明）')
+    expect(appendLines('水電（阿明）', ['水電（阿明）', '木作 2 人'])).toBe('水電（阿明）\n木作 2 人')
+    expect(appendLines('', ['水電（阿明）'])).toBe('水電（阿明）')
+    expect(appendLines('水電（阿明）', ['水電（阿明）'])).toBe('水電（阿明）')
   })
 })

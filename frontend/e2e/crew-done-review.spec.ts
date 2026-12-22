@@ -1,0 +1,80 @@
+import { expect, test } from './fixtures.ts'
+import { logIn } from './designer.ts'
+import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+
+test('designer asks the crew for rework, the crew reports it done and the designer confirms the work', async ({ page, browser }) => {
+  const caseName = `E2E 周宅泥作 ${uniqueSuffix()}`
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '泥作', name: '浴室地壁磚', unit: '坪', quantity: 4, unitPrice: 9000 }], '台北市大安區和平東路 20 號')
+  const assignment = page.getByRole('listitem').filter({ hasText: '泥作・阿強' })
+  const review = assignment.getByRole('region', { name: '完工確認' })
+
+  const crewLink = await test.step('designer schedules the tiler and generates the crew link', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    await page.getByLabel('工種', { exact: true }).fill('泥作')
+    await page.getByLabel('師傅', { exact: true }).fill('阿強')
+    await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))
+    await page.getByRole('button', { name: '加入排程' }).click()
+    await assignment.getByRole('button', { name: '傳給師傅' }).click()
+    const href = await assignment.getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
+    return new URL(href ?? '', page.url()).pathname
+  })
+
+  const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
+
+  await test.step('crew confirms and reports done', async () => {
+    await crewPage.goto(crewLink)
+    await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
+    await crewPage.getByRole('button', { name: '做完了，回報完工' }).click()
+    await crewPage.getByRole('form', { name: '完工回報' }).getByRole('button', { name: '送出完工回報' }).click()
+    await expect(crewPage.getByText(/^阿強 已於 .+ 回報完工$/)).toBeVisible()
+  })
+
+  await test.step('home lists the done report waiting for confirmation', async () => {
+    await page.goto('/')
+    await expect(page.getByText(/^師傅完工待確認 \d+ 項$/)).toBeVisible()
+  })
+
+  await test.step('designer asks for rework with a note', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    await expect(review.getByText('完工待確認', { exact: true })).toBeVisible()
+    await review.getByRole('button', { name: '請師傅補做' }).click()
+    await review.getByRole('textbox', { name: '要補做的地方' }).fill('浴室門檻矽利康沒收邊，麻煩重打')
+    await review.getByRole('button', { name: '送出補做要求' }).click()
+    await expect(review.getByText('已請師傅補做，傳給師傅')).toBeVisible()
+    await expect(review.getByText(/^已請師傅補做・/)).toBeVisible()
+  })
+
+  await test.step('crew sees the rework request and reports it done', async () => {
+    await crewPage.reload()
+    const box = crewPage.getByRole('region', { name: '設計師請您補做' })
+    await expect(box.getByText('浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
+    await box.getByRole('button', { name: '補好了，回報補做完成' }).click()
+    await box.getByRole('textbox', { name: '說明（選填）' }).fill('門檻已重新收邊')
+    await box.getByRole('button', { name: '送出補做完成' }).click()
+    await expect(crewPage.getByText(/^阿強 已於 .+ 回報補做完成，等設計師確認$/)).toBeVisible()
+    await expect(crewPage.getByText('設計師當時要求：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
+  })
+
+  await test.step('designer confirms the work', async () => {
+    await page.reload()
+    await expect(review.getByText(/^阿強 .+ 回報補做完成$/)).toBeVisible()
+    await expect(review.getByText('門檻已重新收邊')).toBeVisible()
+    await expect(review.getByText('當時請師傅補做：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
+    await review.getByRole('button', { name: '確認完工' }).click()
+    await expect(review.getByText('已確認完工，告訴師傅')).toBeVisible()
+    await expect(review.getByText(/^✓ 已確認完工・/)).toBeVisible()
+  })
+
+  await test.step('crew link shows the confirmation', async () => {
+    await crewPage.reload()
+    await expect(crewPage.getByText(/^設計師已確認完工（.+），辛苦了！$/)).toBeVisible()
+    await expect(crewPage.getByRole('region', { name: '設計師請您補做' })).toHaveCount(0)
+    await expect(crewPage.getByText('設計師當時要求：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
+  })
+
+  await crew.close()
+  expect(designerFailures).toEqual([])
+  expect(crewFailures).toEqual([])
+})

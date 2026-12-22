@@ -18,6 +18,22 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: '登入' })).toBeInTheDocument()
   })
 
+  it('shows a not-found screen with a way home for an unknown designer route', async () => {
+    window.history.pushState({}, '', '/zzz')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ authenticated: true })))
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: '找不到這個頁面' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '回首頁' })).toHaveAttribute('href', '/')
+  })
+
+  it('asks for a new link on an unknown share path without linking to designer pages', async () => {
+    window.history.pushState({}, '', '/s/abc/zzz')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ authenticated: false })))
+    render(<App />)
+    expect(await screen.findByText(/請向設計師索取新的連結/)).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('shows the case list once signed in', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input)
@@ -31,7 +47,7 @@ describe('App', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
-    expect(await screen.findByText('還沒有案件，先新增一個吧。')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '新增第一個案件' })).toHaveAttribute('href', '/cases/new')
   })
 
   it('opens a client share link through its lazily loaded page without a designer session check', async () => {

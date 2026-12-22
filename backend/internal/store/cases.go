@@ -12,31 +12,42 @@ import (
 )
 
 type CaseInput struct {
-	Name           string  `json:"name"`
-	ClientName     string  `json:"clientName"`
-	ClientPhone    string  `json:"clientPhone"`
-	Address        string  `json:"address"`
-	AreaPing       float64 `json:"areaPing"`
-	NeedsPermit    bool    `json:"needsPermit"`
-	PermitStage    string  `json:"permitStage"`
-	Notes          string  `json:"notes"`
-	WarrantyStart  string  `json:"warrantyStart"`
-	WarrantyMonths int     `json:"warrantyMonths"`
-	StartOn        string  `json:"startOn"`
-	FinishOn       string  `json:"finishOn"`
-	SiteRules      string  `json:"siteRules"`
+	Name           string   `json:"name"`
+	ClientName     string   `json:"clientName"`
+	ClientPhone    string   `json:"clientPhone"`
+	Address        string   `json:"address"`
+	AreaPing       float64  `json:"areaPing"`
+	NeedsPermit    bool     `json:"needsPermit"`
+	PermitStage    string   `json:"permitStage"`
+	Notes          string   `json:"notes"`
+	WarrantyStart  string   `json:"warrantyStart"`
+	WarrantyMonths int      `json:"warrantyMonths"`
+	StartOn        string   `json:"startOn"`
+	FinishOn       string   `json:"finishOn"`
+	SiteRules      string   `json:"siteRules"`
+	OffWeekdays    []int    `json:"offWeekdays"`
+	WorkOnHolidays bool     `json:"workOnHolidays"`
+	ExtraOffDates  []string `json:"extraOffDates"`
+	WorkHours      string   `json:"workHours"`
+	Budget         int64    `json:"budget"`
 }
 
 type Case struct {
 	ID int64 `json:"id"`
 	CaseInput
-	CreatedAt        time.Time        `json:"createdAt"`
-	UpdatedAt        time.Time        `json:"updatedAt"`
-	ArchivedAt       *time.Time       `json:"archivedAt"`
-	AcceptedAt       *time.Time       `json:"acceptedAt"`
-	AcceptedBy       string           `json:"acceptedBy"`
-	AcceptanceSigned bool             `json:"acceptanceSigned"`
-	Warranty         *domain.Warranty `json:"warranty"`
+	CreatedAt             time.Time            `json:"createdAt"`
+	UpdatedAt             time.Time            `json:"updatedAt"`
+	ArchivedAt            *time.Time           `json:"archivedAt"`
+	AcceptedAt            *time.Time           `json:"acceptedAt"`
+	AcceptedBy            string               `json:"acceptedBy"`
+	AcceptanceSigned      bool                 `json:"acceptanceSigned"`
+	HandoverSignedAt      *time.Time           `json:"handoverSignedAt"`
+	WarrantyCheckinSentAt *time.Time           `json:"warrantyCheckinSentAt"`
+	Warranty              *domain.Warranty     `json:"warranty"`
+	InvoiceInfo           *InvoiceInfo         `json:"invoiceInfo"`
+	WorkCalendar          *domain.WorkCalendar `json:"workCalendar,omitempty"`
+
+	noticeOffDays []domain.OffDay
 }
 
 type CaseSummary struct {
@@ -81,8 +92,28 @@ type CaseSummary struct {
 	DepositsMissingRefundDate int `json:"depositsMissingRefundDate,omitempty"`
 	PendingCrewClaims         int `json:"pendingCrewClaims,omitempty"`
 	OverdueCrewReports        int `json:"overdueCrewReports,omitempty"`
+	ClientItemsDue            int `json:"clientItemsDue,omitempty"`
+	DrawingRemindsDue         int `json:"drawingRemindsDue,omitempty"`
+	FeedbackDue               int `json:"feedbackDue,omitempty"`
+	InvoiceReady              int `json:"invoiceReady,omitempty"`
+	UnpaidLabor               int `json:"unpaidLabor,omitempty"`
+	CrewInsuranceDue          int `json:"crewInsuranceDue,omitempty"`
+	WarrantyCheckinDue        int `json:"warrantyCheckinDue,omitempty"`
+	CrewDoneToConfirm         int `json:"crewDoneToConfirm,omitempty"`
+	MaterialOrdersOverdue     int `json:"materialOrdersOverdue,omitempty"`
+	MaterialOrdersLate        int `json:"materialOrdersLate,omitempty"`
+
+	DelayRisks []DelayRisk `json:"delayRisks,omitempty"`
+
+	CrewInsuranceContactIDs []int64 `json:"crewInsuranceContactIds,omitempty"`
+
+	UnpaidLaborAmount     int64 `json:"unpaidLaborAmount,omitempty"`
+	UnpaidLaborScheduleID int64 `json:"unpaidLaborScheduleId,omitempty"`
 
 	QuoteExpiresInDays *int `json:"quoteExpiresInDays,omitempty"`
+
+	RefundedTotal  int64 `json:"refundedTotal,omitempty"`
+	OverpaymentDue int64 `json:"overpaymentDue,omitempty"`
 }
 
 type CaseWithSummary struct {
@@ -97,6 +128,9 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	}
 	if input.AreaPing < 0 {
 		return input, fmt.Errorf("%w: area must not be negative", ErrInvalid)
+	}
+	if input.Budget < 0 || input.Budget > maxCaseBudget {
+		return input, fmt.Errorf("%w: case budget is out of range", ErrInvalid)
 	}
 	input.WarrantyStart = strings.TrimSpace(input.WarrantyStart)
 	if input.WarrantyStart != "" {
@@ -121,6 +155,10 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	if utf8.RuneCountInString(input.SiteRules) > maxSiteRulesRunes {
 		return input, fmt.Errorf("%w: site rules must be at most 1000 characters", ErrInvalid)
 	}
+	input, err := input.normalizedWorkCalendar()
+	if err != nil {
+		return input, err
+	}
 	if !input.NeedsPermit {
 		input.PermitStage = PermitNotSubmitted
 	}
@@ -136,7 +174,10 @@ func (input CaseInput) normalized() (CaseInput, error) {
 	return input, nil
 }
 
-const maxSiteRulesRunes = 1000
+const (
+	maxSiteRulesRunes = 1000
+	maxCaseBudget     = 1_000_000_000
+)
 
 const (
 	PermitNotSubmitted = ""
@@ -147,24 +188,32 @@ const (
 
 var validPermitStages = map[string]bool{PermitNotSubmitted: true, PermitReviewing: true, PermitApproved: true, PermitCertified: true}
 
-var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, ` + signedExpr(SignAcceptance, "cases")
+var caseColumns = `id, name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, created_at, updated_at, archived_at, accepted_at, accepted_by, warranty_start, warranty_months, start_on, finish_on, site_rules, budget, ` + signedExpr(SignAcceptance, "cases") + `, handover_signed_at, warranty_checkin_sent_at, ` + invoiceInfoColumns + `, ` + workCalendarColumns
 
 func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	var c Case
 	var needsPermit int
 	var createdAt, updatedAt string
-	var archivedAt, acceptedAt sql.NullString
+	var archivedAt, acceptedAt, handoverSignedAt, checkinSentAt sql.NullString
+	var invoice invoiceInfoScan
+	var calendar workCalendarScan
 	targets := []any{&c.ID, &c.Name, &c.ClientName, &c.ClientPhone, &c.Address, &c.AreaPing, &needsPermit, &c.PermitStage, &c.Notes,
-		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.AcceptanceSigned}
+		&createdAt, &updatedAt, &archivedAt, &acceptedAt, &c.AcceptedBy, &c.WarrantyStart, &c.WarrantyMonths, &c.StartOn, &c.FinishOn, &c.SiteRules, &c.Budget, &c.AcceptanceSigned, &handoverSignedAt, &checkinSentAt}
+	targets = append(targets, invoice.targets()...)
+	targets = append(targets, calendar.targets(&c)...)
 	err := row.Scan(append(targets, extra...)...)
 	if err != nil {
 		return Case{}, err
 	}
+	c.InvoiceInfo = invoice.result()
+	calendar.apply(&c)
 	c.NeedsPermit = needsPermit == 1
 	c.CreatedAt = mustParseTime(createdAt)
 	c.UpdatedAt = mustParseTime(updatedAt)
 	c.ArchivedAt = parseTime(archivedAt)
 	c.AcceptedAt = parseTime(acceptedAt)
+	c.HandoverSignedAt = parseTime(handoverSignedAt)
+	c.WarrantyCheckinSentAt = parseTime(checkinSentAt)
 	return c, nil
 }
 
@@ -183,10 +232,12 @@ func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
 func insertCase(ctx context.Context, q scopeQueryer, input CaseInput, now string) (int64, error) {
 	var id int64
 	err := q.QueryRowContext(ctx,
-		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, site_rules, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, site_rules, budget,
+		 off_weekdays, work_on_holidays, extra_off_dates, work_hours, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, now, now).Scan(&id)
+		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget,
+		encodeOffWeekdays(input.OffWeekdays), input.WorkOnHolidays, encodeDates(input.ExtraOffDates), input.WorkHours, now, now).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert case: %w", err)
 	}
@@ -204,10 +255,13 @@ func (s *Store) UpdateCase(ctx context.Context, id int64, input CaseInput, finis
 		}
 		_, err := tx.ExecContext(ctx,
 			`UPDATE cases SET name = ?, client_name = ?, client_phone = ?, address = ?, area_ping = ?, needs_permit = ?, permit_stage = ?, notes = ?,
-			 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, site_rules = ?, updated_at = ?
+			 warranty_start = ?, warranty_months = ?, start_on = ?, finish_on = ?, site_rules = ?, budget = ?,
+			 off_weekdays = ?, work_on_holidays = ?, extra_off_dates = ?, work_hours = ?, updated_at = ?,
+			 warranty_checkin_sent_at = CASE WHEN warranty_start = ? AND warranty_months = ? THEN warranty_checkin_sent_at ELSE NULL END
 			 WHERE id = ?`,
 			input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
-			input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, s.timestamp(), id)
+			input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget,
+			encodeOffWeekdays(input.OffWeekdays), input.WorkOnHolidays, encodeDates(input.ExtraOffDates), input.WorkHours, s.timestamp(), input.WarrantyStart, input.WarrantyMonths, id)
 		if err != nil {
 			return fmt.Errorf("update case: %w", err)
 		}
@@ -229,6 +283,8 @@ func (s *Store) GetCase(ctx context.Context, id int64) (Case, error) {
 		return Case{}, notFoundIfNoRows(err)
 	}
 	c.Warranty = warrantyOf(c, s.Now())
+	calendar := c.Calendar()
+	c.WorkCalendar = &calendar
 	return c, nil
 }
 
@@ -250,22 +306,24 @@ func warrantyFor(c Case, months int, now time.Time) *domain.Warranty {
 	return &warranty
 }
 
-func (s *Store) ListCases(ctx context.Context, archived bool) ([]CaseWithSummary, error) {
+func (s *Store) ListCases(ctx context.Context, archived bool, also ...CaseEnricher) ([]CaseWithSummary, error) {
 	filter := `archived_at IS NULL`
 	if archived {
 		filter = `archived_at IS NOT NULL`
 	}
-	return s.queryCasesWithSummary(ctx, everyCase, filter+` ORDER BY updated_at DESC, id DESC`)
+	return s.queryCasesWithSummary(ctx, everyCase, also, filter+` ORDER BY updated_at DESC, id DESC`)
 }
 
-func (s *Store) GetCaseWithSummary(ctx context.Context, id int64) (CaseWithSummary, error) {
-	cases, err := s.queryCasesWithSummary(ctx, oneCase(id), `id = ?`, id)
+func (s *Store) GetCaseWithSummary(ctx context.Context, id int64, also ...CaseEnricher) (CaseWithSummary, error) {
+	cases, err := s.queryCasesWithSummary(ctx, oneCase(id), also, `id = ?`, id)
 	if err != nil {
 		return CaseWithSummary{}, err
 	}
 	if len(cases) == 0 {
 		return CaseWithSummary{}, ErrNotFound
 	}
+	calendar := cases[0].Calendar()
+	cases[0].WorkCalendar = &calendar
 	return cases[0], nil
 }
 
@@ -283,6 +341,7 @@ var caseSummaryColumns = `
 	(SELECT COUNT(*) FROM quotes q WHERE q.case_id = cases.id AND q.status = ?) +
 	(SELECT COUNT(*) FROM change_orders o WHERE o.case_id = cases.id AND o.status IN (?, ?)) +
 	CASE WHEN accepted_at IS NOT NULL THEN 1 ELSE 0 END +
+	CASE WHEN handover_signed_at IS NOT NULL THEN 1 ELSE 0 END +
 	(SELECT COUNT(*) FROM meeting_notes mn WHERE mn.case_id = cases.id AND mn.confirmed_at IS NOT NULL) +
 	(SELECT COUNT(DISTINCT s.confirmed_at) FROM material_selections s WHERE s.case_id = cases.id AND s.confirmed_at IS NOT NULL),
 	(SELECT COUNT(*) FROM punch_items p WHERE p.case_id = cases.id AND p.status = ?),
@@ -309,17 +368,85 @@ var caseSummaryColumns = `
 		AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL)),
 	COALESCE((SELECT tax FROM quotes q WHERE q.case_id = cases.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
 	COALESCE((SELECT SUM(tax) FROM change_orders o WHERE o.case_id = cases.id AND o.status = ?), 0),
-	COALESCE((SELECT tax_rate FROM quotes q WHERE q.case_id = cases.id ORDER BY q.status = ? DESC, q.version DESC LIMIT 1), 0)`
+	COALESCE((SELECT tax_rate FROM quotes q WHERE q.case_id = cases.id ORDER BY q.status = ? DESC, q.version DESC LIMIT 1), 0),
+	CASE WHEN accepted_at IS NOT NULL AND accepted_at < ? AND accepted_at >= ? AND feedback_remind_count = 0
+		AND NOT EXISTS (SELECT 1 FROM client_feedback f WHERE f.case_id = cases.id) THEN 1 ELSE 0 END,
+	CASE WHEN invoice_buyer_type <> '' AND EXISTS (SELECT 1 FROM studio_profile sp WHERE sp.issues_invoices)
+		THEN (SELECT COUNT(*) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
+			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn
 
-func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, where string, args ...any) ([]CaseWithSummary, error) {
+type CaseEnricher func(context.Context, []CaseWithSummary) error
+
+func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, also []CaseEnricher, where string, args ...any) ([]CaseWithSummary, error) {
 	now := s.Now()
+	result, err := s.scanCasesWithSummary(ctx, now, where, args...)
+	if err != nil {
+		return nil, err
+	}
+	steps := []func(context.Context) error{
+		func(ctx context.Context) error {
+			_, err := s.withBillingReady(ctx, result)
+			return err
+		},
+		func(ctx context.Context) error {
+			return s.withRefunds(ctx, result)
+		},
+	}
+	if anyActive(result) {
+		steps = append(steps,
+			func(ctx context.Context) error {
+				_, err := s.withRetentionDue(ctx, scope, result, now)
+				return err
+			},
+			func(ctx context.Context) error {
+				_, err := s.withOverduePayments(ctx, scope, result, now)
+				return err
+			},
+			func(ctx context.Context) error {
+				_, err := s.withUnpaidLabor(ctx, scope, result, now)
+				return err
+			},
+			func(ctx context.Context) error {
+				return s.withMaterialOrderWarnings(ctx, scope, result)
+			})
+	}
+	for _, enrich := range also {
+		steps = append(steps, func(ctx context.Context) error { return enrich(ctx, result) })
+	}
+	if err := s.concurrently(ctx, steps...); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (s *Store) ClientCaseSummary(ctx context.Context, caseID int64) (CaseSummary, error) {
+	now := s.Now()
+	cases, err := s.scanCasesWithSummary(ctx, now, `id = ?`, caseID)
+	if err != nil {
+		return CaseSummary{}, err
+	}
+	if len(cases) == 0 {
+		return CaseSummary{}, ErrNotFound
+	}
+	if anyActive(cases) {
+		if cases, err = s.withRetentionDue(ctx, oneCase(caseID), cases, now); err != nil {
+			return CaseSummary{}, err
+		}
+	}
+	return cases[0].Summary, nil
+}
+
+func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, where string, args ...any) ([]CaseWithSummary, error) {
 	today := now.In(domain.Taipei).Format(time.DateOnly)
 	overdueBefore := formatTime(domain.PaymentOverdueRequestedBefore(now))
 	summaryArgs := []any{QuoteConfirmed, ChangeOrderApproved, ChangeOrderSent, overdueBefore,
 		QuoteConfirmed, ChangeOrderApproved, ChangeOrderRejected, PunchOpen, QuoteSent, ChangeOrderSent, SelectionDraft,
 		now.In(domain.Taipei).Format(time.DateOnly), RepairOpen, QuoteSent, ChangeOrderSent,
 		ChangeOrderSent, now.In(domain.Taipei).Format(time.DateOnly), ClientRequestReceived, now.In(domain.Taipei).Format(time.DateOnly), CrewRequestOpen, AppointmentReplyReschedule, CrewClaimPending,
-		QuoteSent, today, today, overdueCrewReportSince(now), ShareCrew, QuoteConfirmed, ChangeOrderApproved, QuoteConfirmed}
+		QuoteSent, today, today, overdueCrewReportSince(now), ShareCrew, QuoteConfirmed, ChangeOrderApproved, QuoteConfirmed,
+		formatTime(taipeiDayStart(now, -(FeedbackAskAfterDays - 1))), formatTime(taipeiDayStart(now, -FeedbackAskWithinDays)),
+		crewInsuranceDueBy(now), crewInsuranceDueBy(now), today}
+	summaryArgs = append(summaryArgs, delayRiskArgs(now)...)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -329,39 +456,44 @@ func (s *Store) queryCasesWithSummary(ctx context.Context, scope caseScope, wher
 	result := []CaseWithSummary{}
 	for rows.Next() {
 		var summary CaseSummary
-		var quoteSentAt, changeSentAt, quoteValidUntil sql.NullString
+		var quoteSentAt, changeSentAt, quoteValidUntil, insuranceContacts, openCrew sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests,
-			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate)
+			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate,
+			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
+		summary.CrewInsuranceContactIDs = parseContactIDs(insuranceContacts)
+		summary.CrewInsuranceDue = len(summary.CrewInsuranceContactIDs)
 		summary.QuoteWaitingDays = daysSince(quoteSentAt, now)
 		summary.ChangeWaitingDays = daysSince(changeSentAt, now)
 		summary.QuoteExpiresInDays = expiringSoon(quoteValidUntil, today)
 		c.Warranty = warrantyOf(c, now)
+		summary.WarrantyCheckinDue = c.warrantyCheckinDue()
+		summary.DelayRisks = delayRisks(c, parseOpenCrewEntries(openCrew), today)
 		result = append(result, CaseWithSummary{Case: c, Summary: completeSummary(summary)})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate cases: %w", err)
 	}
-	_ = rows.Close()
-	if !anyActive(result) {
-		return s.withBillingReady(ctx, result)
-	}
-	if result, err = s.withRetentionDue(ctx, scope, result, now); err != nil {
-		return nil, err
-	}
-	if result, err = s.withOverduePayments(ctx, scope, result, now); err != nil {
-		return nil, err
-	}
-	return s.withBillingReady(ctx, result)
+	return result, nil
 }
 
 const overdueCrewReportDays = 14
+
+const (
+	FeedbackAskAfterDays  = 7
+	FeedbackAskWithinDays = 60
+)
+
+func taipeiDayStart(now time.Time, offsetDays int) time.Time {
+	local := now.In(domain.Taipei)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, domain.Taipei).AddDate(0, 0, offsetDays)
+}
 
 func overdueCrewReportSince(now time.Time) string {
 	return now.In(domain.Taipei).AddDate(0, 0, -overdueCrewReportDays).Format(time.DateOnly)

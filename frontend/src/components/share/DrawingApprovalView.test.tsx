@@ -1,0 +1,112 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CaseDocument, DocumentApproval, ShareView } from '../../api/types.ts'
+import SharePage from '../../pages/SharePage.tsx'
+
+const document: CaseDocument = {
+  id: 9,
+  caseId: 1,
+  groupId: 3,
+  title: '平面配置圖',
+  category: 'drawing',
+  version: 2,
+  contentType: 'image/png',
+  size: 300000,
+  note: '',
+  clientVisible: true,
+  createdAt: '2026-12-10T02:00:00Z',
+  latest: true,
+}
+
+const pending: DocumentApproval = { requestedAt: '2026-12-10T03:00:00Z', confirmedAt: null, confirmedBy: '', signed: false }
+
+function view(approval: DocumentApproval, superseded = false): ShareView {
+  return {
+    kind: 'drawing_approval',
+    case: { name: '王宅', address: '', clientName: '王先生' },
+    drawingApproval: { document: { ...document, approval, latest: !superseded }, latestVersion: superseded ? 3 : 2, superseded },
+  }
+}
+
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+}
+
+function renderShare(fetchMock: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal('fetch', fetchMock)
+  render(
+    <MemoryRouter initialEntries={['/s/abc']}>
+      <Routes>
+        <Route path="/s/:token" element={<SharePage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('DrawingApprovalView', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('shows the drawing and locks it after the client signs', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      scale: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+    } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,c2ln')
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/confirm')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ name: '王大明', signature: 'data:image/png;base64,c2ln' })
+        return Promise.resolve(jsonResponse(view({ ...pending, confirmedAt: '2026-12-20T03:00:00Z', confirmedBy: '王大明', signed: true })))
+      }
+      return Promise.resolve(jsonResponse(view(pending)))
+    })
+    renderShare(fetchMock)
+
+    expect(await screen.findByRole('heading', { name: '平面配置圖' })).toBeInTheDocument()
+    expect(screen.getByText('第 2 版')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '平面配置圖 第 2 版' })).toHaveAttribute('src', '/api/share/abc/document')
+    expect(screen.getByRole('link', { name: /點圖可放大看原圖/ })).toHaveAttribute('href', '/api/share/abc/document')
+    expect(screen.queryByRole('link', { name: '開啟原圖' })).not.toBeInTheDocument()
+    expect(screen.getByText(/請先看過上方圖面/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
+    const pad = screen.getByRole('img', { name: '簽名區' })
+    fireEvent.pointerDown(pad, { pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(pad, { pointerId: 1, clientX: 40, clientY: 20 })
+    fireEvent.pointerUp(pad, { pointerId: 1 })
+    fireEvent.click(screen.getByRole('button', { name: '我確認這一版圖面' }))
+
+    expect(await screen.findByText(/王大明 已於 .* 確認這一版/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '王大明 的簽名' })).toHaveAttribute('src', '/api/share/abc/signature')
+    expect(screen.queryByRole('button', { name: '我確認這一版圖面' })).not.toBeInTheDocument()
+  })
+
+  it('asks the client to open a PDF drawing before signing', async () => {
+    const pdf = view(pending)
+    if (pdf.drawingApproval) {
+      pdf.drawingApproval.document.contentType = 'application/pdf'
+    }
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse(pdf))))
+    expect(await screen.findByRole('link', { name: '開啟 PDF 圖面' })).toHaveAttribute('href', '/api/share/abc/document')
+    expect(screen.queryByRole('img', { name: '平面配置圖 第 2 版' })).not.toBeInTheDocument()
+    expect(screen.getByText(/請先開啟 PDF 看過內容/)).toBeInTheDocument()
+  })
+
+  it('tells the client an old link is outdated and blocks signing it', async () => {
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse(view(pending, true)))))
+    expect(await screen.findByText(/這是舊版，設計師已上傳新版（第 3 版）/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '我確認這一版圖面' })).not.toBeInTheDocument()
+  })
+
+  it('keeps an old confirmation visible next to the outdated notice', async () => {
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse(view({ ...pending, confirmedAt: '2026-12-12T03:00:00Z', confirmedBy: '王大明', signed: false }, true)))))
+    expect(await screen.findByText(/王大明 已於 .* 確認這一版/)).toBeInTheDocument()
+    expect(screen.getByText(/這是舊版，設計師已上傳新版/)).toBeInTheDocument()
+  })
+})

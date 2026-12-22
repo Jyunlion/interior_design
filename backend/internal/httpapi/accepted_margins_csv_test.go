@@ -13,6 +13,7 @@ import (
 )
 
 func TestAcceptedMarginsCSVListsCasesAcceptedThatMonth(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	*tc.clock = time.Date(2026, 11, 10, 2, 0, 0, 0, time.UTC)
 	tc.anonymous().do(http.MethodGet, "/api/reports/accepted-margins.csv?month=2026-11", nil, http.StatusUnauthorized, nil)
@@ -63,7 +64,9 @@ func (tc *testClient) downloadCSV(path, wantDisposition string) [][]string {
 	if !strings.HasPrefix(string(raw), "\xef\xbb\xbf") {
 		tc.t.Fatal("missing UTF-8 BOM for Excel")
 	}
-	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(raw), "\xef\xbb\xbf"))).ReadAll()
+	reader := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(raw), "\xef\xbb\xbf")))
+	reader.FieldsPerRecord = -1
+	rows, err := reader.ReadAll()
 	if err != nil {
 		tc.t.Fatal(err)
 	}

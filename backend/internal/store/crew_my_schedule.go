@@ -5,26 +5,44 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 const maxCrewScheduleVisits = 200
 
 type CrewScheduleVisit struct {
-	ID           int64  `json:"id"`
-	Trade        string `json:"trade"`
-	CaseName     string `json:"caseName"`
-	Address      string `json:"address"`
-	StartsOn     string `json:"startsOn"`
-	EndsOn       string `json:"endsOn"`
-	Confirmed    bool   `json:"confirmed"`
-	Rescheduling bool   `json:"rescheduling"`
-	Done         bool   `json:"-"`
-	CrewToken    string `json:"crewToken"`
+	ID              int64              `json:"id"`
+	Trade           string             `json:"trade"`
+	CaseName        string             `json:"caseName"`
+	Address         string             `json:"address"`
+	StartsOn        string             `json:"startsOn"`
+	EndsOn          string             `json:"endsOn"`
+	Confirmed       bool               `json:"confirmed"`
+	Rescheduling    bool               `json:"rescheduling"`
+	Done            bool               `json:"-"`
+	CrewToken       string             `json:"crewToken"`
+	PaidByDay       bool               `json:"-"`
+	WorkHours       string             `json:"workHours"`
+	OffDays         []domain.OffDay    `json:"offDays"`
+	ScheduleOffDays []domain.OffDay    `json:"-"`
+	Labor           *CrewScheduleLabor `json:"labor,omitempty"`
+}
+
+type CrewScheduleLabor struct {
+	TodayWorkers int  `json:"todayWorkers"`
+	DesignerSet  bool `json:"designerSet"`
+}
+
+type CrewScheduleLaborInput struct {
+	Name    string `json:"name"`
+	Workers int    `json:"workers"`
 }
 
 type CrewSchedule struct {
-	CrewName string              `json:"crewName"`
-	Visits   []CrewScheduleVisit `json:"visits"`
+	CrewName  string              `json:"crewName"`
+	Visits    []CrewScheduleVisit `json:"visits"`
+	Insurance CrewInsuranceInput  `json:"insurance"`
 }
 
 func (s *Store) CrewScheduleToken(ctx context.Context, contactID int64) (string, error) {
@@ -69,7 +87,8 @@ func (s *Store) CrewScheduleByToken(ctx context.Context, token, from string) (Cr
 	}
 	var contactID int64
 	var schedule CrewSchedule
-	err := s.db.QueryRowContext(ctx, `SELECT id, name FROM crew_contacts WHERE schedule_token = ?`, token).Scan(&contactID, &schedule.CrewName)
+	err := s.db.QueryRowContext(ctx, `SELECT id, name, insurance_expires_on, insurance_note FROM crew_contacts WHERE schedule_token = ?`, token).
+		Scan(&contactID, &schedule.CrewName, &schedule.Insurance.ExpiresOn, &schedule.Insurance.Note)
 	if err != nil {
 		return CrewSchedule{}, notFoundIfNoRows(err)
 	}
@@ -80,16 +99,28 @@ func (s *Store) CrewScheduleByToken(ctx context.Context, token, from string) (Cr
 	return schedule, nil
 }
 
+func (s *Store) taipeiToday() string {
+	return s.Now().In(domain.Taipei).Format(time.DateOnly)
+}
+
+func laborReportableToday(visit CrewScheduleVisit, today string) bool {
+	return visit.PaidByDay && !visit.Done && visit.StartsOn <= today && visit.EndsOn >= today
+}
+
 func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from string) ([]CrewScheduleVisit, error) {
+	today := s.taipeiToday()
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT a.id, a.trade, c.name, c.address, a.starts_on, a.ends_on,
 		        a.confirmed_at IS NOT NULL, a.reschedule_requested_at IS NOT NULL, a.done_at IS NOT NULL,
 		        COALESCE((SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL
-		                  ORDER BY l.created_at DESC LIMIT 1), '')
+		                  ORDER BY l.created_at DESC LIMIT 1), ''),
+		        a.day_rate IS NOT NULL, COALESCE(d.workers, 0), COALESCE(d.reported_by = '' OR d.corrected_at IS NOT NULL, false),
+		        c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, a.sunday_work, `+crewStopNoticeOffColumn+`
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
+		 LEFT JOIN crew_labor_days d ON d.crew_assignment_id = a.id AND d.work_on = ?
 		 WHERE k.id = ? AND c.archived_at IS NULL AND a.ends_on >= ?
 		 ORDER BY a.starts_on, a.ends_on, a.id
-		 LIMIT ?`, ShareCrew, contactID, from, maxCrewScheduleVisits)
+		 LIMIT ?`, ShareCrew, today, contactID, from, maxCrewScheduleVisits)
 	if err != nil {
 		return nil, fmt.Errorf("list crew schedule: %w", err)
 	}
@@ -97,9 +128,19 @@ func (s *Store) crewScheduleVisits(ctx context.Context, contactID int64, from st
 	visits := []CrewScheduleVisit{}
 	for rows.Next() {
 		var visit CrewScheduleVisit
+		var labor CrewScheduleLabor
+		var calendar crewCalendarScan
+		var sundayWork bool
 		if err := rows.Scan(&visit.ID, &visit.Trade, &visit.CaseName, &visit.Address, &visit.StartsOn, &visit.EndsOn,
-			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CrewToken); err != nil {
+			&visit.Confirmed, &visit.Rescheduling, &visit.Done, &visit.CrewToken,
+			&visit.PaidByDay, &labor.TodayWorkers, &labor.DesignerSet,
+			&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &visit.WorkHours, &sundayWork, &calendar.noticeOff); err != nil {
 			return nil, fmt.Errorf("scan crew schedule: %w", err)
+		}
+		visit.OffDays = calendar.offDays(max(visit.StartsOn, today), visit.EndsOn, sundayWork)
+		visit.ScheduleOffDays = calendar.offDays(visit.StartsOn, visit.EndsOn, sundayWork)
+		if laborReportableToday(visit, today) {
+			visit.Labor = &labor
 		}
 		visits = append(visits, visit)
 	}
@@ -146,20 +187,38 @@ func (s *Store) CrewScheduleExists(ctx context.Context, token string) (bool, err
 	return exists, nil
 }
 
-func (s *Store) ConfirmCrewScheduleVisit(ctx context.Context, token string, assignmentID int64, from string, by Requester) error {
+func (s *Store) crewScheduleAssignmentID(ctx context.Context, token string, assignmentID int64, condition string, args ...any) (int64, error) {
 	if token == "" {
-		return ErrNotFound
+		return 0, ErrNotFound
 	}
 	var id int64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT a.id
 		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
-		 WHERE k.schedule_token = ? AND a.id = ? AND c.archived_at IS NULL AND a.ends_on >= ? AND a.done_at IS NULL
-		   AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL)`,
-		token, assignmentID, from, ShareCrew).Scan(&id)
+		 WHERE k.schedule_token = ? AND a.id = ? AND c.archived_at IS NULL AND a.ends_on >= ? AND a.done_at IS NULL AND `+condition,
+		append([]any{token, assignmentID, s.taipeiToday()}, args...)...).Scan(&id)
 	if err != nil {
-		return notFoundIfNoRows(err)
+		return 0, notFoundIfNoRows(err)
+	}
+	return id, nil
+}
+
+func (s *Store) ConfirmCrewScheduleVisit(ctx context.Context, token string, assignmentID int64, by Requester) error {
+	id, err := s.crewScheduleAssignmentID(ctx, token, assignmentID,
+		`EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL)`, ShareCrew)
+	if err != nil {
+		return err
 	}
 	_, err = s.ConfirmCrewAssignment(ctx, id, by)
+	return err
+}
+
+func (s *Store) ReportCrewScheduleLabor(ctx context.Context, token string, assignmentID int64, input CrewScheduleLaborInput) error {
+	today := s.taipeiToday()
+	id, err := s.crewScheduleAssignmentID(ctx, token, assignmentID, `a.day_rate IS NOT NULL AND a.starts_on <= ?`, today)
+	if err != nil {
+		return err
+	}
+	_, err = s.ReportCrewLaborDay(ctx, id, CrewLaborReportInput{Name: input.Name, WorkOn: today, Workers: input.Workers})
 	return err
 }

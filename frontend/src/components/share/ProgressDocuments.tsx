@@ -1,5 +1,5 @@
 import { shareProgressSignatureUrl } from '../../api/client.ts'
-import type { ChangeOrder, Quote, ShareView } from '../../api/types.ts'
+import type { ChangeOrder, Quote, ShareView, WorkCalendar } from '../../api/types.ts'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { changeAmountText } from '../../lib/clientMessages.ts'
@@ -78,10 +78,11 @@ type DocumentDetailProps = {
   progress: Progress
   opened: OpenedDocument
   finishOn?: string
+  calendar?: WorkCalendar
   onClose: () => void
 }
 
-export function ClientDocumentDetail({ token, progress, opened, finishOn, onClose }: DocumentDetailProps) {
+export function ClientDocumentDetail({ token, progress, opened, finishOn, calendar, onClose }: DocumentDetailProps) {
   const order = opened.kind === 'change' ? progress.changeOrders.find((candidate) => candidate.id === opened.id) : undefined
   const quote = opened.kind === 'quote' ? progress.quote : undefined
   return (
@@ -101,6 +102,7 @@ export function ClientDocumentDetail({ token, progress, opened, finishOn, onClos
           order={order}
           contract={contractFor(order, progress.summary)}
           finishOn={finishOn}
+          calendar={calendar}
           readOnly
           signatureSrc={shareProgressSignatureUrl(token, 'change_order', order.id)}
           onUpdated={() => undefined}

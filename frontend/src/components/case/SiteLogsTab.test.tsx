@@ -70,4 +70,26 @@ describe('SiteLogsTab', () => {
     expect(text).toContain(`請點連結查看與確認：${window.location.origin}/s/progress-token`)
     expect(screen.getByRole('button', { name: '業主進度連結' })).toBeInTheDocument()
   })
+
+  it('shows log dates like the rest of the app and hides the auto-filled stop text', async () => {
+    const logs = [
+      { id: 1, caseId: 7, logDate: '2026-12-20', summary: '今日停工（缺料）', concealedWork: false, photoIds: [], stopReason: 'material', createdAt: '' },
+      { id: 2, caseId: 7, logDate: '2026-12-19', summary: '今日停工（天候），颱風', concealedWork: false, photoIds: [], stopReason: 'weather', createdAt: '' },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? logs : []))),
+    )
+    render(
+      <MemoryRouter>
+        <SiteLogsTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('2026/12/20')).toBeTruthy()
+    expect(screen.getByText('停工：缺料')).toBeTruthy()
+    expect(screen.queryByText('今日停工（缺料）')).toBeNull()
+    expect(screen.getByText('今日停工（天候），颱風')).toBeTruthy()
+    expect(screen.queryByText('2026-12-20')).toBeNull()
+  })
 })
+

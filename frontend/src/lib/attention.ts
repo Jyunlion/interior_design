@@ -2,6 +2,7 @@ import type { Case, CaseSummary } from '../api/types.ts'
 import type { CaseTabKey, MoneyView, SiteView } from './caseTabs.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { finishOverdueDays } from './plannedDates.ts'
+import { overpaymentLabel } from './settlement.ts'
 
 export const followUpDays = 3
 
@@ -61,6 +62,15 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.openCrewRequests) {
     flags.push({ label: `師傅要的東西 ${summary.openCrewRequests} 項`, tone: 'attention' })
   }
+  if (summary.clientItemsDue) {
+    flags.push({ label: `業主自備品 ${summary.clientItemsDue} 項快到期`, tone: 'attention' })
+  }
+  if (summary.materialOrdersOverdue) {
+    flags.push({ label: `材料逾期未到 ${summary.materialOrdersOverdue} 項`, tone: 'attention' })
+  }
+  if (summary.materialOrdersLate) {
+    flags.push({ label: `材料到貨晚於進場 ${summary.materialOrdersLate} 項`, tone: 'attention' })
+  }
   if (summary.pendingCrewClaims) {
     flags.push({ label: `師傅請款待核對 ${summary.pendingCrewClaims} 筆`, tone: 'attention' })
   }
@@ -76,6 +86,9 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   const late = finishOverdueDays(c, today)
   if (late > 0) {
     flags.push({ label: `超過預計完工 ${late} 天`, tone: 'attention' })
+  }
+  if (summary.overpaymentDue) {
+    flags.push({ label: overpaymentLabel(summary.overpaymentDue), tone: 'attention' })
   }
   if (summary.overdueDeposits) {
     flags.push({ label: `押金到期未退 ${summary.overdueDeposits} 筆`, tone: 'attention' })
@@ -134,6 +147,8 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
   { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests) },
   { tab: 'logs', when: (s) => Boolean(s.openCrewRequests) },
+  { tab: 'selections', when: (s) => Boolean(s.clientItemsDue) },
+  { tab: 'selections', when: (s) => Boolean(s.materialOrdersOverdue || s.materialOrdersLate) },
   { tab: 'expenses', when: (s) => Boolean(s.pendingCrewClaims) },
   { tab: 'changes', when: (s) => Boolean(s.openClientRequests) },
   { tab: 'punch', when: (s) => Boolean(s.openRepairs) },

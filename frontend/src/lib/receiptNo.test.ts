@@ -1,6 +1,19 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { forgetIssuesInvoices, isUniformInvoice, normalizeReceiptNo, receiptNoHint, uniformInvoiceHint, useReceiptNoInput } from './receiptNo.ts'
+import { forgetIssuesInvoices, isUniformInvoice, parseInputInvoiceNo, normalizeReceiptNo, receiptNoHint, uniformInvoiceHint, useReceiptNoInput } from './receiptNo.ts'
+
+describe('parseInputInvoiceNo', () => {
+  it('normalizes uniform invoice numbers and rejects anything else', () => {
+    expect(parseInputInvoiceNo('')).toBe('')
+    expect(parseInputInvoiceNo('  ')).toBe('')
+    expect(parseInputInvoiceNo(' ab 1234-5678 ')).toBe('AB-12345678')
+    expect(parseInputInvoiceNo('ＡＢ－１２３４５６７８')).toBe('AB-12345678')
+    expect(parseInputInvoiceNo('AB-1234567')).toBeNull()
+    expect(parseInputInvoiceNo('AB-123456789')).toBeNull()
+    expect(parseInputInvoiceNo('A1-12345678')).toBeNull()
+    expect(parseInputInvoiceNo('收據 0012')).toBeNull()
+  })
+})
 
 describe('normalizeReceiptNo', () => {
   it('writes uniform invoice numbers as uppercase letters, a hyphen and 8 digits', () => {

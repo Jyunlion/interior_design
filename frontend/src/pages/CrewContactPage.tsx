@@ -8,6 +8,7 @@ import CrewClaimsBatchRecord from '../components/CrewClaimsBatchRecord.tsx'
 import CopyLineId from '../components/CopyLineId.tsx'
 import CrewAliasSuggestions from '../components/CrewAliasSuggestions.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
+import CrewInsuranceCard from '../components/CrewInsuranceCard.tsx'
 import CrewScheduleLink from '../components/CrewScheduleLink.tsx'
 import CrewStatementLink from '../components/CrewStatementLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -136,6 +137,7 @@ function CrewContactPage() {
           )}
         </section>
       )}
+      {contact && !editing && <CrewInsuranceCard contact={contact} onSaved={load} />}
       {detail && (
         <section className="stack" aria-label="合作過的案件">
           <h2 className="section-title">
@@ -167,7 +169,7 @@ function CrewContactPage() {
       {detail && detail.payments.length > 0 && (
         <section className="stack" aria-label="付給師傅的款項">
           <h2 className="section-title">付款紀錄</h2>
-          <p className="hint">依各案件支出的「付款對象」是「{contactNames(detail.contact).join('」或「')}」計算，只有你看得到。</p>
+          <p className="hint">只算付款對象是「{contactNames(detail.contact).join('」或「')}」的支出。</p>
           <ul className="group">
             <li className="group__item">
               <div className="row">
@@ -215,7 +217,6 @@ function CrewContactPage() {
               {claims.length} 筆{waiting > 0 && `・${waiting} 筆待核對`}
             </span>
           </h2>
-          <p className="hint">師傅從各案進場連結送來的請款，待核對的可以直接記成支出或退回。</p>
           <CrewClaimsBatchRecord
             contactId={id}
             name={detail.contact.name}

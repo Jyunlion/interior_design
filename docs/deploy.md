@@ -14,7 +14,8 @@
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
 | `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（文字檔自動 gzip；`assets/` 雜湊檔快取一年，其餘每次重新驗證；不存在的 `assets/` 檔回 404；`/s/` 分享連結的 HTML 依 `.vite/manifest.json` 加上分享頁程式檔的 `modulepreload`） |
 | `GEMINI_API_KEY` | （無） | Google Gemini API 金鑰（免費層）；有設定時 LINE 對話整理優先用 Gemini |
-| `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰（付費）；沒設 Gemini 時才用。兩個都沒設時只依時間列出訊息，不用 AI |
+| `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰。AI 檢查圖面只用它，沒設就不顯示該功能；LINE 對話整理在沒設 Gemini 時才用它，兩個都沒設時只依時間列出訊息 |
+| `DRAWING_REVIEW_MODEL` | `claude-opus-5-6` | AI 檢查圖面用的模型 |
 | `DIGEST_MODEL` | Gemini：`gemini-3.5-flash-lite`；Claude：`claude-haiku-5-5` | LINE 對話整理用的模型 |
 | `PHOTO_PREFIX` | （無） | 照片物件名稱前綴；測試站用 `dev/`，和正式照片分開 |
 | `SITE_LABEL` | （無） | 有設定時每頁頂端顯示提示條、分頁標題加上標記（測試站用「測試站」） |
@@ -97,21 +98,7 @@ rm key.json
 - 備份成功後接著清理分享連結上傳、7 天以上還沒附到任何紀錄的照片（業主、師傅、轉帳截圖、需求單照片；設計師自己上傳的不動），檔案和資料列一起刪；檔案刪不掉時保留資料列，隔天再試。每次最多各 500 張，結果寫在回應的 `shareUploads` 與結構化 log `share_upload_cleanup`（失敗為 `share_upload_cleanup_failed`）。
 - 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。兩個都設也沒關係，同一天只留一份。
 - 免費額度估算：壓縮後一個案件約 3～40 KB（簽名圖、LINE 對話占最多），50 個案件約 0.2～2 MB，30 份約 6～60 MB；Cloud Storage 免費層（US 區域）5 GB、每月 5,000 次寫入，每天 1 次寫入、1 次刪除遠低於額度。
-- 還沒設定 LINE 每日整理的排程時，在 Cloud Shell 執行（`JOB_TOKEN` 換成 GitHub secret 的值；Cloud Scheduler 每個帳單帳戶每月 3 個工作免費）：
-
-  ```bash
-  export JOB_TOKEN=GitHub_secret_JOB_TOKEN的值
-  URL=$(gcloud run services describe interior-design --region us-central1 --format 'value(status.url)')
-  gcloud services enable cloudscheduler.googleapis.com
-  gcloud scheduler jobs create http daily-backup \
-    --location=us-central1 \
-    --schedule="0 3 * * *" --time-zone="Asia/Taipei" \
-    --uri="$URL/api/jobs/daily-backup" --http-method=POST \
-    --headers="X-Job-Token=$JOB_TOKEN" \
-    --attempt-deadline=300s
-  gcloud scheduler jobs run daily-backup --location=us-central1
-  ```
-
+- 還沒設定 LINE 每日整理的排程時，照「LINE 對話每日整理」第 2～4 步設定 `JOB_TOKEN` 與排程（不用申請 AI 金鑰），備份就會一起跑。只要備份的話，第 4 步的工作名稱改 `daily-backup`、`--uri` 改 `$URL/api/jobs/daily-backup`、`--attempt-deadline` 改 `300s`。
 - 失敗警示：每次失敗都記下時間與錯誤摘要（`auto_backup_failures`，只留最近一次，網址中的帳密會遮掉），並寫一行 `severity=ERROR`、`event=auto_backup_failed` 的結構化 log，可在 Cloud Logging 用 `jsonPayload.event="auto_backup_failed"` 篩選或建立通知。自動備份成功過之後，若台灣日期已 2 天沒有成功（例如排程被停掉）或最近一次執行失敗，首頁會顯示「自動備份已經 N 天沒有成功」警示並連到「工作室資料」，該頁顯示最近一次失敗的原因；從沒設定排程的安裝不會被提醒。
 - 自動備份檔可直接還原：`go run ./cmd/restore --dry-run interior-design-backup-YYYYMMDD.json.gz`（還原工具會自動解壓縮）。
 
@@ -132,7 +119,7 @@ rm key.json
 | 照片 | 同一個 bucket 的 `dev/` 資料夾 |
 | 映像檔 | Artifact Registry 的 `server-dev`，和正式站一樣只留最新 3 版 |
 | 登入密碼 | 預設和正式站相同；想分開就另設 `DEV_DESIGNER_PASSWORD` |
-| AI 整理 | 只用免費的 `GEMINI_API_KEY`，不帶 Claude 金鑰與排程密語 |
+| AI | 和正式站同一組 `GEMINI_API_KEY`、`ANTHROPIC_API_KEY`（共用額度），不帶排程密語 |
 
 設定（只做一次，正式站設定好之後）：
 
@@ -149,7 +136,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 1. 申請 AI 金鑰（選用，沒設定也能用，只是不會有 AI 重點整理）：
    - 免費（預設建議）：到 [Google AI Studio](https://aistudio.google.com/apikey) 用 Google 帳號登入，按「Create API key」，不要綁帳單就會維持免費層。免費層每天的次數足夠每個案件每天整理一次。注意：免費層送出的內容可能被 Google 用來改進產品，業主與工班的對話會被看到；介意的話改用下面的 Claude，或之後在 AI Studio 綁帳單改成付費層。
-   - 付費：到 [Claude Console](https://platform.claude.com/) 儲值並建立 API key。預設的 Claude Haiku 5.5 每個案件每天約 US$0.002，5 個施工中案件每月約 US$0.3，內容不會被拿去訓練。Claude 訂閱（Pro/Max）的額度不能用在這裡，API 是另外計費。
+   - 付費：到 [Claude Console](https://platform.claude.com/) 儲值並建立 API key。預設的 Claude Haiku 5.5 每個案件每天約 US$0.002，5 個施工中案件每月約 US$0.3，內容不會被拿去訓練。Max、Ultra、Team 方案每月附 API 額度（[說明](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)），Free 與 Pro 沒有。
    - 模型名稱會隨 Google、Anthropic 更新而變動；整理失敗且錯誤是找不到模型時，到 GitHub repo 的 Settings → Secrets and variables → Actions → Variables 新增 `DIGEST_MODEL` 指定新的模型名稱（Gemini 可在 AI Studio 的模型清單查到）。
 2. 到 GitHub repo 的 Settings → Secrets and variables → Actions，新增 repository secret：
    - `GEMINI_API_KEY` 或 `ANTHROPIC_API_KEY`：上一步的金鑰（兩個都設時用 Gemini）
@@ -172,6 +159,29 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
    ```
 
    最後一行會立刻試跑一次；到 Cloud Scheduler 頁面看到「成功」就完成了。之後改了 `JOB_TOKEN`，要用 `gcloud scheduler jobs update http line-daily-digest --location=us-central1 --update-headers="X-Job-Token=新的值"` 同步更新。
+
+## AI 檢查圖面（選用）
+
+1. 在 [Claude Console](https://platform.claude.com/) 建立 API key，存成 repository secret `ANTHROPIC_API_KEY`（設定位置同上一節）。
+2. 測試站：Actions → Deploy dev → Run workflow；正式站：Actions → Deploy → Run workflow。之後案件「工地 → 圖面」的圖面檔會出現「AI 檢查這張圖」。
+
+- 費用：每檢查一次才計費，依 Opus 5.6 定價（每百萬 token 輸入 US$4、輸出 US$20）估計一張圖約 US$0.05～0.2，頁數多的 PDF 更高。額度用完時 API 會停，畫面會說明原因，其他功能不受影響。
+- 送出的內容、遮蔽規則與限制見[計畫](plans/2026-12-22-drawing-ai-review.md)。Opus 5.6 會保留請求內容 30 天，預設不用於訓練。
+- 準確度測試：`develop` 上的提示詞或範例圖有改時，`drawing-eval.yml` 用同一把金鑰檢查 3 份範例圖，也可在 Actions 重跑；結果在該次執行的紀錄。
+
+## 每年更新國定假日資料
+
+國定假日是寫死在 `backend/internal/domain/holidays_tw.go` 的靜態資料（目前到 2027 年）；前端沒有自己的副本，可施工日一律由後端算好隨 API 回傳。資料過期時，`domain` 的 `TestHolidayDataIsCurrentToday` 會失敗（以台北時間的今天為準：今年一定要有；每年 7 月 1 日起也要有明年的資料，留半年補，不會在元旦讓 CI 突然全紅），訊息會指到這一節。資料用完的年份，案件日期若超過資料年，國定假日視為未知（不排除），案件表單的「國定假日不施工」下方會提示「國定假日資料只到 YYYY 年」。
+
+每年 6 月前後行政院人事行政總處公布下一年度的辦公日曆表（含補假、調整放假），照下列步驟更新：
+
+1. 到人事行政總處「政府行政機關辦公日曆表」取得下一年度全部放假日（國定假日、補假、春節連假；週六週日本身不用列，案件的「不施工星期」另外處理）。
+2. 在 `holidays_tw.go` 的 `taiwanHolidays` 末尾照日期排序補上 `{"YYYY-MM-DD", "名稱"}`，補假名稱用「○○補假」。
+3. 在 `domain/workdays_test.go` 的 `TestTaiwanHolidaysIncludeMakeUpDaysOff` 補幾筆下一年的補假對照，跟官方日曆核對。
+4. 本機執行 `cd backend && go test ./internal/domain/`，通過後照一般流程開 PR 進 `develop`。
+5. 把本節的「目前到 YYYY 年」改成新年份。
+
+已存案件的可施工日是即時依這份資料計算，更新後不用搬資料；已排好的完工日不會自動改，需要的話請設計師在案件頁重新調整。
 
 ## 查錯誤日誌
 

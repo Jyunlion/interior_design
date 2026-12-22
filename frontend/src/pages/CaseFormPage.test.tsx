@@ -1,11 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
 import CaseFormPage from './CaseFormPage.tsx'
 
 describe('CaseFormPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    forgetIssuesInvoices()
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   })
 
@@ -37,6 +39,95 @@ describe('CaseFormPage', () => {
     expect(bodies[0]).toMatchObject({ name: '林宅', siteRules: '管理室 02-2700-1234\n大門密碼 1234#' })
   })
 
+  it('warns near the holiday toggle only when case dates pass the holiday data year', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ throughYear: 2027 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/new']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const finish = screen.getByLabelText(/預計完工/)
+    fireEvent.change(finish, { target: { value: '2027-12-31' } })
+    await act(async () => undefined)
+    expect(screen.queryByText(/國定假日資料只到/)).not.toBeInTheDocument()
+    fireEvent.change(finish, { target: { value: '2028-01-10' } })
+    expect(await screen.findByText(/國定假日資料只到 2027 年/)).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText(/國定假日不施工/))
+    expect(screen.queryByText(/國定假日資料只到/)).not.toBeInTheDocument()
+  })
+
+  it('saves non-working days and allowed hours with a new case, Sunday and holidays off by default', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(new Response(JSON.stringify({ id: 7 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/new']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText('案件名稱'), { target: { value: '信義大樓' } })
+    expect(screen.getByRole('button', { name: '週日不施工' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText(/國定假日不施工/)).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: '週六不施工' }))
+    fireEvent.change(screen.getByLabelText(/其他不施工日/), { target: { value: '2027-01-09' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入' }))
+    fireEvent.change(screen.getByLabelText(/其他不施工日/), { target: { value: '2027-01-05' } })
+    fireEvent.click(screen.getByRole('button', { name: '加入' }))
+    fireEvent.click(screen.getByRole('button', { name: '移除 1/9（六）' }))
+    fireEvent.change(screen.getByLabelText(/可施工時間/), { target: { value: '平日 08:30–17:30' } })
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    expect(bodies[0]).toMatchObject({ offWeekdays: [0, 6], workOnHolidays: false, extraOffDates: ['2027-01-05'], workHours: '平日 08:30–17:30' })
+  })
+
+  it('saves the client budget written in 萬 and rejects text that is not a number', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(new Response(JSON.stringify({ id: 7 }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/new']}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText('案件名稱'), { target: { value: '林宅' } })
+    const budget = screen.getByLabelText(/業主預算/)
+    fireEvent.change(budget, { target: { value: '很多' } })
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+    expect(await screen.findByText(/預算請填數字/)).toBeInTheDocument()
+    expect(budget).toHaveAttribute('aria-invalid', 'true')
+    expect(bodies).toHaveLength(0)
+
+    fireEvent.change(budget, { target: { value: '120萬' } })
+    expect(screen.getByText('NT$ 1,200,000（120 萬）')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    expect(bodies[0]).toMatchObject({ name: '林宅', budget: 1200000 })
+  })
+
   it('pre-fills a new case from a client intake and creates it through the intake', async () => {
     const calls: { method: string; url: string; body: unknown }[] = []
     const intake = {
@@ -65,6 +156,7 @@ describe('CaseFormPage', () => {
     expect(await screen.findByDisplayValue('王美麗 台北市大安區')).toBeInTheDocument()
     expect(screen.getByLabelText('業主電話')).toHaveValue('0912345678')
     expect(screen.getByLabelText('坪數')).toHaveValue('32.5')
+    expect(screen.getByLabelText(/業主預算/)).toHaveValue('150')
     expect((screen.getByLabelText('備註') as HTMLTextAreaElement).value).toContain('屋況：中古屋')
     expect(screen.getByText(/2 張現況照片會放進第一篇施工日誌/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
@@ -72,7 +164,7 @@ describe('CaseFormPage', () => {
     expect(await screen.findByText('案件頁')).toBeInTheDocument()
     const created = calls.find((call) => call.method === 'POST')
     expect(created?.url).toContain('/api/client-intakes/4/case')
-    expect(created?.body).toMatchObject({ clientName: '王美麗', clientPhone: '0912345678', address: '台北市大安區', areaPing: 32.5 })
+    expect(created?.body).toMatchObject({ clientName: '王美麗', clientPhone: '0912345678', address: '台北市大安區', areaPing: 32.5, budget: 1500000 })
   })
 
   it('edits per-trade warranty lines and saves them with the case', async () => {
@@ -195,7 +287,7 @@ describe('CaseFormPage', () => {
     expect(area).toHaveAttribute('aria-describedby', message.id)
     expect(area).toHaveFocus()
     expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.filter(([url]) => !String(url).includes('/api/studio') && !String(url).includes('/api/holiday-coverage'))).toEqual([])
 
     fireEvent.change(area, { target: { value: '3' } })
     expect(screen.queryByText('坪數請只填數字，例如 32.5')).not.toBeInTheDocument()
@@ -235,7 +327,7 @@ describe('CaseFormPage', () => {
 
   it('shows the measured total next to the area and fills it only when tapped', async () => {
     const saved: { url: string; body: unknown }[] = []
-    const existing = { id: 3, name: '王宅', clientName: '', clientPhone: '', address: '', areaPing: 30, needsPermit: false, permitStage: '', notes: '', warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', summary: {} }
+    const existing = { id: 3, name: '王宅', clientName: '', clientPhone: '', address: '', areaPing: 30, needsPermit: false, permitStage: '', notes: '', warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', budget: 1250000, summary: {} }
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -269,6 +361,7 @@ describe('CaseFormPage', () => {
     expect(await screen.findByText('丈量合計 12.7 坪')).toBeInTheDocument()
     const area = screen.getByRole('textbox', { name: /^坪數/ })
     expect(area).toHaveValue('30')
+    expect(screen.getByLabelText(/業主預算/)).toHaveValue('125')
     fireEvent.click(screen.getByRole('button', { name: '帶入坪數' }))
     expect(area).toHaveValue('12.7')
     expect(screen.queryByRole('button', { name: '帶入坪數' })).not.toBeInTheDocument()
@@ -278,7 +371,7 @@ describe('CaseFormPage', () => {
     const update = saved.find((call) => call.url === '/api/cases/3')
     expect(update?.body).toEqual({
       name: '王宅', clientName: '', clientPhone: '', address: '', areaPing: 12.7, needsPermit: false, permitStage: '', notes: '',
-      warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', finishChangeReason: '',
+      warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', offWeekdays: [0], workOnHolidays: false, extraOffDates: [], workHours: '', budget: 1250000, finishChangeReason: '',
     })
   })
 
@@ -301,5 +394,177 @@ describe('CaseFormPage', () => {
     expect(await screen.findByDisplayValue('王宅')).toBeInTheDocument()
     expect(screen.queryByText(/丈量合計/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '帶入坪數' })).not.toBeInTheDocument()
+  })
+  it('pre-fills the finish change reason from stop days since the last adjustment and keeps it editable', async () => {
+    const saved: { url: string; body: unknown }[] = []
+    const existing = { id: 3, name: '王宅', clientName: '', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', notes: '', warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '2027-01-31', siteRules: '', summary: {} }
+    const stops = {
+      days: [
+        { date: '2026-11-01', reason: 'material' },
+        { date: '2026-11-20', reason: 'weather' },
+        { date: '2026-11-21', reason: 'client_change' },
+      ],
+      lastChangeOn: '2026-11-10',
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (method !== 'GET') {
+          saved.push({ url, body: JSON.parse(String(init?.body)) })
+        }
+        const json = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.endsWith('/warranty-items') || url.endsWith('/measurements')) {
+          return json([])
+        }
+        if (url.endsWith('/stop-days')) {
+          return json(stops)
+        }
+        return json(existing)
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const finish = await screen.findByDisplayValue('2027-01-31')
+    await act(async () => {})
+    fireEvent.change(finish, { target: { value: '2027-02-02' } })
+    const reason = screen.getByRole('textbox', { name: /^為什麼調整完工日/ })
+    expect(reason).toHaveValue('停工 2 天（天候 1、業主變更 1）')
+    expect(screen.getByText(/已依上次調整後的停工紀錄帶入/)).toBeInTheDocument()
+    fireEvent.change(reason, { target: { value: '停工 2 天（天候 1、業主變更 1），延 2 天' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    const update = saved.find((call) => call.url === '/api/cases/3')
+    expect(update?.body).toMatchObject({ finishOn: '2027-02-02', finishChangeReason: '停工 2 天（天候 1、業主變更 1），延 2 天' })
+  })
+
+  it('opens with the finish date pushed by new stop days when asked from the case page', async () => {
+    const saved: { url: string; body: unknown }[] = []
+    const existing = { id: 3, name: '王宅', clientName: '', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', notes: '', warrantyStart: '', warrantyMonths: 12, startOn: '', finishOn: '2027-01-31', siteRules: '', summary: {} }
+    const stops = {
+      days: [
+        { date: '2026-11-01', reason: 'material' },
+        { date: '2026-11-20', reason: 'weather' },
+        { date: '2026-11-21', reason: 'weather' },
+      ],
+      lastChangeOn: '2026-11-10',
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if ((init?.method ?? 'GET') !== 'GET') {
+          saved.push({ url, body: JSON.parse(String(init?.body)) })
+        }
+        const json = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.endsWith('/warranty-items') || url.endsWith('/measurements')) {
+          return json([])
+        }
+        if (url.endsWith('/stop-days')) {
+          return json(stops)
+        }
+        return json(existing)
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit?adjust=stops']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByDisplayValue('2027-02-02')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('已依上次調整後停工 2 天，把預計完工從 2027/1/31 延到 2027/2/2')
+    expect(screen.getByRole('textbox', { name: /^為什麼調整完工日/ })).toHaveValue('停工 2 天（天候 2）')
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    const update = saved.find((call) => call.url === '/api/cases/3')
+    expect(update?.body).toMatchObject({ finishOn: '2027-02-02', finishChangeReason: '停工 2 天（天候 2）' })
+  })
+
+  it('edits the case invoice info only when the studio issues invoices and marks what the client filled', async () => {
+    const saved: { method: string; url: string; body: unknown }[] = []
+    const existing = {
+      id: 5, name: '陳宅', clientName: '陳先生', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', notes: '', warrantyStart: '', warrantyMonths: 12,
+      startOn: '', finishOn: '', siteRules: '', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', archivedAt: null, acceptedAt: null, acceptedBy: '',
+      acceptanceSigned: false, warranty: null, summary: {},
+      invoiceInfo: { buyerType: 'personal', buyerName: '', taxId: '', carrier: '/ABC1234', source: 'client', updatedAt: '2026-12-01T00:00:00Z' },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (method !== 'GET') {
+          saved.push({ method, url, body: JSON.parse(String(init?.body)) })
+        }
+        const json = (value: unknown) => Promise.resolve(new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        if (url.includes('/api/studio')) return json({ issuesInvoices: true })
+        if (url.endsWith('/warranty-items') || url.endsWith('/measurements')) return json([])
+        return json(existing)
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/5/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const group = await screen.findByRole('group', { name: '發票開給' })
+    expect(await screen.findByText('業主填寫')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^手機條碼載具/)).toHaveValue('/ABC1234')
+    fireEvent.click(within(group).getByRole('button', { name: '公司' }))
+    expect(screen.queryByText('業主填寫')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('發票抬頭'), { target: { value: '陳氏股份有限公司' } })
+    fireEvent.change(screen.getByLabelText('統一編號'), { target: { value: '12345678' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('統一編號不正確，請確認 8 位數字')).toBeInTheDocument()
+    expect(saved).toEqual([])
+
+    fireEvent.change(screen.getByLabelText('統一編號'), { target: { value: '2209-9131' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    expect(saved.at(-1)).toEqual({ method: 'PUT', url: '/api/cases/5/invoice-info', body: { buyerType: 'company', buyerName: '陳氏股份有限公司', taxId: '22099131', carrier: '' } })
+  })
+
+  it('hands a finish-date change to the case page so the delay notice can be offered', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const body = String(input).endsWith('/warranty-items') ? [] : { id: 3, name: '王宅', warrantyStart: '', warrantyMonths: 12, finishOn: '2026-12-25', summary: {} }
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    function Landing() {
+      return <p>{JSON.stringify(useLocation().state)}</p>
+    }
+    render(
+      <MemoryRouter initialEntries={['/cases/3/edit']}>
+        <Routes>
+          <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<Landing />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByDisplayValue('王宅')
+    fireEvent.change(screen.getByLabelText(/^預計完工/), { target: { value: '2027-01-04' } })
+    fireEvent.change(screen.getByLabelText(/為什麼調整完工日/), { target: { value: '連日下雨' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('{"finishChangeSaved":true}')).toBeInTheDocument()
   })
 })

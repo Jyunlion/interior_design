@@ -19,8 +19,3 @@
 - 金額改回與師傅同意過的相同時，視為已同意（同意的就是這個金額）。
 - 同意只存最後一次，不保留歷次紀錄；最近回覆在 14 天內仍可看到。
 - 業主連結看不到議定工錢與同意紀錄（`payAck` 列入 leak sweep 共同禁用欄位，同意者姓名加 canary）。
-
-## 驗證方式
-- `crew_pay_ack_test.go`：沒工錢 409、姓名必填、金額不符 409、同意後師傅與設計師都看到、最近回覆、改金額後保留舊紀錄可比較並可再同意、業主連結不能用。
-- `share_leak_sweep_test.go`、`backup_restore_test.go`：新欄位不外洩、備份還原含同意紀錄。
-- `CrewPayAck.test.tsx`、`ScheduleTab.test.tsx`、`RecentActivity.test.tsx`。

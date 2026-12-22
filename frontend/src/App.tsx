@@ -6,8 +6,9 @@ import OfflineBanner from './components/OfflineBanner.tsx'
 import CaseDetailPage from './pages/CaseDetailPage.tsx'
 import CaseListPage from './pages/CaseListPage.tsx'
 import LoginPage from './pages/LoginPage.tsx'
+import NotFoundPage from './pages/NotFoundPage.tsx'
 import { lazyPage } from './lib/lazyPage.ts'
-import { SharePage } from './sharePage.ts'
+import { ClosingPackPage, SharePage } from './sharePage.ts'
 
 const CaseFormPage = lazyPage(() => import('./pages/CaseFormPage.tsx'))
 const CatalogPage = lazyPage(() => import('./pages/CatalogPage.tsx'))
@@ -16,9 +17,14 @@ const CrewsPage = lazyPage(() => import('./pages/CrewsPage.tsx'))
 const CrewContactPage = lazyPage(() => import('./pages/CrewContactPage.tsx'))
 const ReceivablesPage = lazyPage(() => import('./pages/ReceivablesPage.tsx'))
 const MonthlyReportPage = lazyPage(() => import('./pages/MonthlyReportPage.tsx'))
+const TaxPeriodPage = lazyPage(() => import('./pages/TaxPeriodPage.tsx'))
+const AnnualSummaryPage = lazyPage(() => import('./pages/AnnualSummaryPage.tsx'))
+const PayeeAnnualPage = lazyPage(() => import('./pages/PayeeAnnualPage.tsx'))
+const YearEndCheckPage = lazyPage(() => import('./pages/YearEndCheckPage.tsx'))
 const CashFlowPage = lazyPage(() => import('./pages/CashFlowPage.tsx'))
 const StudioPage = lazyPage(() => import('./pages/StudioPage.tsx'))
 const CareGuidesPage = lazyPage(() => import('./pages/CareGuidesPage.tsx'))
+const TodoTemplatesPage = lazyPage(() => import('./pages/TodoTemplatesPage.tsx'))
 const ChangeOrderPage = lazyPage(() => import('./pages/ChangeOrderPage.tsx'))
 const LineChatPage = lazyPage(() => import('./pages/LineChatPage.tsx'))
 const SettlementPage = lazyPage(() => import('./pages/SettlementPage.tsx'))
@@ -27,8 +33,12 @@ const QuotePage = lazyPage(() => import('./pages/QuotePage.tsx'))
 const SiteLogFormPage = lazyPage(() => import('./pages/SiteLogFormPage.tsx'))
 const SearchPage = lazyPage(() => import('./pages/SearchPage.tsx'))
 const ClientIntakesPage = lazyPage(() => import('./pages/ClientIntakesPage.tsx'))
+const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage.tsx'))
+const StopNoticesPage = lazyPage(() => import('./pages/StopNoticesPage.tsx'))
+const BankReconcilePage = lazyPage(() => import('./pages/BankReconcilePage.tsx'))
+const MaterialOrdersPage = lazyPage(() => import('./pages/MaterialOrdersPage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, CashFlowPage, StudioPage, CareGuidesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage]
+const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage]
 
 function preloadDesignerPages() {
   for (const page of designerPages) {
@@ -47,6 +57,8 @@ function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/s/:token" element={<SharePage />} />
+          <Route path="/s/:token/closing" element={<ClosingPackPage />} />
+          <Route path="/s/*" element={<NotFoundPage shared />} />
           <Route element={<RequireLogin onSignedIn={preloadDesignerPages} />}>
             <Route path="/" element={<CaseListPage />} />
             <Route path="/cases/new" element={<CaseFormPage />} />
@@ -63,15 +75,25 @@ function App() {
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/money" element={<ReceivablesPage />} />
             <Route path="/money/report" element={<MonthlyReportPage />} />
+            <Route path="/money/tax" element={<TaxPeriodPage />} />
+            <Route path="/money/year" element={<AnnualSummaryPage />} />
+            <Route path="/money/payees" element={<PayeeAnnualPage />} />
+            <Route path="/money/year-end" element={<YearEndCheckPage />} />
             <Route path="/money/cash-flow" element={<CashFlowPage />} />
+            <Route path="/money/reconcile" element={<BankReconcilePage />} />
             <Route path="/schedule" element={<SchedulePage />} />
+            <Route path="/materials" element={<MaterialOrdersPage />} />
             <Route path="/crews" element={<CrewsPage />} />
             <Route path="/crews/:crewId" element={<CrewContactPage />} />
             <Route path="/studio" element={<StudioPage />} />
             <Route path="/studio/care-guides" element={<CareGuidesPage />} />
+            <Route path="/studio/todo-templates" element={<TodoTemplatesPage />} />
+            <Route path="/studio/stop-notices" element={<StopNoticesPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/intakes" element={<ClientIntakesPage />} />
+            <Route path="/feedback" element={<FeedbackPage />} />
           </Route>
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

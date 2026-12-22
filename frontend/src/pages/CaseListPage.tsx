@@ -15,9 +15,12 @@ import UpcomingCrews from '../components/UpcomingCrews.tsx'
 import UpcomingAppointments from '../components/UpcomingAppointments.tsx'
 import TomorrowReminders from '../components/TomorrowReminders.tsx'
 import IntakeNotice from '../components/IntakeNotice.tsx'
+import FirstDayGuide from '../components/FirstDayGuide.tsx'
+import { useFirstDay } from '../lib/useFirstDay.ts'
 import CaseRemindButton from '../components/CaseRemindButton.tsx'
 import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
 import { focusCounts, focusLabels, type TodayFocus } from '../lib/todayTasks.ts'
+import { netReceived } from '../lib/settlement.ts'
 
 function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => void }) {
   const flags = caseFlags(c)
@@ -34,7 +37,7 @@ function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => 
           </span>
         </span>
         {c.summary.contractTotal > 0 ? (
-          <TapeMeasure total={c.summary.contractTotal} filled={c.summary.paidTotal} />
+          <TapeMeasure total={c.summary.contractTotal} filled={netReceived(c.summary)} />
         ) : (
           <span className="hint">還沒有業主確認的報價</span>
         )}
@@ -58,9 +61,18 @@ function matchesFocus(c: Case, focus: TodayFocus | null): boolean {
 }
 
 const focusEmpty: Record<TodayFocus, string> = {
+  delayRisk: '目前沒有可能延誤的案件。',
+  warrantyCheckin: '目前沒有保固快到期、還沒邀業主檢查的案件。',
   remind: '目前沒有該提醒業主的案件。',
+  drawings: '目前沒有等業主確認超過 3 天的圖面。',
+  unpaidLabor: '目前沒有還沒記工資的點工。',
+  feedback: '目前沒有等回饋的驗收案件。',
   crewClaims: '目前沒有待核對的師傅請款。',
   clientReplies: '目前沒有待看的業主回覆。',
+  clientItems: '目前沒有快到期的業主自備品。',
+  materialOrders: '目前沒有逾期或晚於進場的材料。',
+  crewInsurance: '目前沒有意外險快到期的排程師傅。',
+  crewDone: '目前沒有等確認的師傅完工回報。',
 }
 
 function CaseListPage() {
@@ -91,7 +103,6 @@ function CaseListPage() {
     )
   }
 
-  const remindCount = archived ? 0 : (cases ?? []).filter((c) => matchesFocus(c, 'remind')).length
   const showTodayTasks = !archived && !query && stage === 'all'
   const showHomeWidgets = showTodayTasks && !focus
   const visible = (cases ?? []).filter(
@@ -99,12 +110,13 @@ function CaseListPage() {
   )
   const urgent = archived ? [] : visible.filter(needsAttention)
   const others = visible.filter((c) => !urgent.includes(c))
+  const firstDay = useFirstDay(cases, showHomeWidgets)
 
   return (
     <main className="page page--with-bar">
       <PageHeader title={archived ? '已封存案件' : '案件'} backTo={archived ? '/' : undefined} />
       <ErrorText message={error} />
-      {cases?.length === 0 && (
+      {cases?.length === 0 && (archived || firstDay === null) && (
         <p className="empty">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>
       )}
       {cases && cases.length > 3 && (
@@ -127,27 +139,16 @@ function CaseListPage() {
           )}
         </>
       )}
-      {!archived && (remindCount > 0 || focus) && (
+      {!archived && focus && (
         <div className="chip-row" role="group" aria-label="快速篩選">
-          {(remindCount > 0 || focus === 'remind') && (
-            <button
-              type="button"
-              aria-pressed={focus === 'remind'}
-              className={`chip-link${focus === 'remind' ? ' chip-link--active' : ''}`}
-              onClick={() => setFocus(focus === 'remind' ? null : 'remind')}
-            >
-              該提醒業主（{remindCount}）
-            </button>
-          )}
-          {focus && focus !== 'remind' && (
-            <button type="button" aria-pressed="true" className="chip-link chip-link--active" onClick={() => setFocus(null)}>
-              {focusLabels[focus]} ✕
-            </button>
-          )}
+          <button type="button" aria-pressed="true" className="chip-link chip-link--active" onClick={() => setFocus(null)}>
+            {focusLabels[focus]} ✕
+          </button>
         </div>
       )}
+      {firstDay && <FirstDayGuide studio={firstDay.studio} cases={cases ?? []} />}
       {showTodayTasks && cases && <TodayTasks cases={cases} focus={focus} onFocus={setFocus} />}
-      {!archived && showHomeWidgets && <StudioSetupCard />}
+      {!archived && showHomeWidgets && firstDay === null && <StudioSetupCard />}
       {!archived && showHomeWidgets && <DueTodos />}
       {!archived && showHomeWidgets && <IntakeNotice />}
       {!archived && showHomeWidgets && <UpcomingAppointments />}
@@ -204,6 +205,11 @@ function CaseListPage() {
         {!archived && (
           <Link className="button button--quiet" to="/intakes">
             新客需求調查
+          </Link>
+        )}
+        {!archived && (
+          <Link className="button button--quiet" to="/feedback">
+            業主回饋
           </Link>
         )}
         <button type="button" className="button button--quiet" onClick={handleLogout}>

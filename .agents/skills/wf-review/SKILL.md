@@ -5,17 +5,17 @@ description: Self-review the current diff for bugs, security issues, missing tes
 
 # Review
 
-Goal: catch what the author (you) missed. Review the diff as a skeptical senior engineer, not as its author.
+Goal: catch what the author (you) missed. One pass over the final diff in the main session, against what this project requires; no reviewer agent, and no second pass after small fixes.
 
 ## Steps
 
 1. **Get the diff** — `git diff` (unstaged), `git diff --staged`, or `git diff <base>...HEAD` for a branch/PR.
 2. **Check, in priority order:**
-   1. **Correctness** — logic errors, off-by-one, null/undefined, error handling, race conditions, edge cases (empty, large, unicode, timezone).
-   2. **Security** — injection, authz/authn gaps, secrets in code or logs, unsafe deserialization, path traversal, SSRF.
+   1. **Correctness** — the acceptance criteria and business rules are met, and edge cases and failures are handled.
+   2. **Security** — input validation, per-resource authorization, no secrets or personal data in code or logs.
    3. **Data safety** — migrations are backward compatible and safe on large tables, no accidental data loss, backward compatibility of APIs and stored data.
    4. **Tests** — behavior changes are covered; tests assert behavior, not implementation.
-   5. **User experience** (UI changes only) — follows the UX rules in `docs/design.md`: flows match, every new screen handles loading, empty, error and success states, destructive actions offer undo or a specific confirmation, forms keep input and explain errors, keyboard and focus work, the layout holds at phone width.
+   5. **User experience** (UI changes only) — follows `docs/design.md` and the baseline UX rules in `wf-design`: flows match, every screen state is handled, destructive actions offer undo or a specific confirmation, forms keep input and explain errors. Go through every subtitle, hint, note and description on the changed screens: delete it if users can do without it, or reveal it on hover if it is secondary (On-screen text and Hover reveal).
    6. **Architecture** — follows `docs/architecture.md`: files in the right place, dependencies point the allowed way, no module reaches into another's tables or internals, database and API conventions kept.
    7. **Scope** — no unrelated changes, debug leftovers, commented-out code, newly added code comments (see the no-comments rule in `AGENTS.md`), or stray files.
    8. **Consistency** — follows existing patterns and the rules in `AGENTS.md`.
@@ -30,4 +30,4 @@ Goal: catch what the author (you) missed. Review the diff as a skeptical senior 
 - ✅ 已修正：簡述
 ```
 
-If nothing remains, say so in one line. Do not invent findings to look thorough.
+If nothing remains, say so in one line.

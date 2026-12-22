@@ -1,9 +1,11 @@
+import type { ReactElement } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareCrewRequest, ShareView } from '../../api/types.ts'
 import { addDays } from '../../lib/schedule.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import CrewRequests from './CrewRequests.tsx'
+import CrewSignerProvider from './CrewSignerProvider.tsx'
 
 const crew: ShareCrew = {
   trade: '水電',
@@ -42,11 +44,26 @@ function json(body: unknown, status = 200) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
 }
 
+type CrewElement = ReactElement<{ token: string; crew: ShareCrew }>
+
+function withSigner(ui: CrewElement) {
+  return (
+    <CrewSignerProvider token={ui.props.token} crew={ui.props.crew}>
+      {ui}
+    </CrewSignerProvider>
+  )
+}
+
+function renderWithSigner(ui: CrewElement) {
+  const result = render(withSigner(ui))
+  return { ...result, rerender: (next: CrewElement) => result.rerender(withSigner(next)) }
+}
+
 describe('CrewRequests', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows the crew their own requests and the designer reply', () => {
-    render(<CrewRequests token="abc" crew={{ ...crew, requests: [handled] }} onUpdated={() => {}} />)
+    renderWithSigner(<CrewRequests token="abc" crew={{ ...crew, requests: [handled] }} onUpdated={() => {}} />)
     expect(screen.getByText('矽利康白色（2 條）')).toBeInTheDocument()
     expect(screen.getByText('設計師已處理')).toBeInTheDocument()
     expect(screen.getByText('設計師回覆：下午送到')).toBeInTheDocument()
@@ -64,7 +81,7 @@ describe('CrewRequests', () => {
       }),
     )
     const onUpdated = vi.fn()
-    render(<CrewRequests token="abc" crew={crew} onUpdated={onUpdated} />)
+    renderWithSigner(<CrewRequests token="abc" crew={crew} onUpdated={onUpdated} />)
 
     fireEvent.click(screen.getByRole('button', { name: '回報缺料或要準備的東西' }))
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
@@ -74,7 +91,7 @@ describe('CrewRequests', () => {
     fireEvent.change(screen.getByLabelText('要什麼（品名、規格）'), { target: { value: ' 4 分  PVC 管 ' } })
     fireEvent.change(screen.getByLabelText('數量（選填）'), { target: { value: '20 支' } })
     fireEvent.click(screen.getByRole('button', { name: '明天' }))
-    expect(screen.getByLabelText('您的姓名')).toHaveValue('阿明')
+    expect(screen.queryByLabelText('您的姓名')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
 
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))

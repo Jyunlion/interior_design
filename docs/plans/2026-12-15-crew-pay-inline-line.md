@@ -16,8 +16,3 @@
 ## 假設（重大決策）
 - 沒有師傅連結時訊息不附連結，也不為此自動產生（產生連結會讓師傅看到進場資訊，屬「傳給師傅」的動作）。
 - 排程表單編輯工錢不加 LINE 按鈕（選配，留待需要時再做）。
-
-## 驗證方式
-- `crew_pay_quick_edit_test.go`：回應在沒連結時 `shareToken` 為空、產生連結後帶出同一個 token。
-- `crewPay.test.ts`：訊息稱呼、日期區間、單日與附連結。
-- `UpcomingCrews.test.tsx`、`ScheduleTab.test.tsx`、`TomorrowReminders.test.tsx`：就地填工錢、LINE 連結內容、按完成後收起並顯示議定工錢。

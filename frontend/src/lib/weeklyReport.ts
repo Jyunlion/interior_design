@@ -1,10 +1,12 @@
 import type { ClientTodo, CrewAssignment, ProgressStage, SiteLog } from '../api/types.ts'
+import { quantityText } from './clientItems.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatMoney } from './format.ts'
 import { remainingAfterReports, transferPendingText } from './payments.ts'
 import { formatPlanDay } from './plannedDates.ts'
 import { stageSummaryLine } from './progressStage.ts'
 import { addDays, formatDay, formatDayRange } from './schedule.ts'
+import { stopCountsText, stopDaysFromLogs } from './stopDays.ts'
 
 type ReportCase = { name: string; clientName: string; finishOn?: string; acceptedAt?: string | null; stage?: ProgressStage | null }
 
@@ -80,8 +82,16 @@ export function todoLine(todo: ClientTodo): string {
       return '・完工驗收簽名'
     case 'settlement':
       return `・${todo.title}${amount}，請確認`
+    case 'drawing':
+      return `・圖面 ${todo.title}，請簽名確認`
     case 'task':
       return `・${todo.title}${dueNote(todo, '完成')}`
+    case 'client_item':
+      return `・自備品 ${todo.title}${quantityText(todo.count ?? 1)}${dueNote(todo, '送到工地')}`
+    case 'feedback':
+      return '・完工回饋（有空時留下評分與幾句話）'
+    case 'handover':
+      return '・交屋點交：逐項確認收到後簽名'
   }
 }
 
@@ -111,6 +121,10 @@ export function weeklyReport(caseData: ReportCase, logs: SiteLog[], assignments:
   const lines = [`${greeting}，「${caseData.name}」本週（${range}）施工進度：`]
   const recent = logsThisWeek(logs, today)
   lines.push(...(recent.length > 0 ? recent.map(logLine) : ['・本週沒有施工']))
+  const stops = stopDaysFromLogs(recent)
+  if (stops.length > 0) {
+    lines.push(`本週停工 ${stops.length} 天（${stopCountsText(stops)}）`)
+  }
   if (caseData.stage) {
     lines.push('', stageSummaryLine(caseData.stage))
   }

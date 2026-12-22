@@ -1,6 +1,6 @@
 ---
 name: wf-release
-description: Release develop to production - cut a temporary release/YYYY-MM-DD branch from develop, open a PR into main with a full zh-TW release briefing, get the full CI green, and after the owner merges it, sync main back into develop and delete the release branch. Use only when the owner asks to go live (「上線」「發布」) or an Autopilot stop asks for a release.
+description: Release develop to production through a temporary release/YYYY-MM-DD branch and a PR into main that the owner merges, then sync main back into develop. Use only when the owner asks to go live (「上線」「發布」) or an Autopilot stop asks for a release.
 ---
 
 # Release

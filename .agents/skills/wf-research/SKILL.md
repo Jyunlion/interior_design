@@ -15,7 +15,7 @@ Goal: a steady, sourced stream of product ideas that Autopilot and the owner can
    - user feedback: reviews, app stores, forums, social posts about this product or its competitors;
    - trends and technology: new versions or security advisories for the project's dependencies, platform changes;
    - regulation, when the product touches payments, privacy, health or similar areas.
-   Prefer primary sources. Record every source with its link and date.
+   Search narrowly and open only what could change a suggestion. Prefer primary sources. Record every source with its link and date.
 3. **Write a new entry** at the top of `docs/research-updates.md` (zh-TW), creating the file if needed:
 
    ```markdown

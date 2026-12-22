@@ -27,12 +27,21 @@ type SettlementRecord struct {
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
+
+	Refunds       []ClientRefund `json:"refunds"`
+	RefundedTotal int64          `json:"refundedTotal"`
 }
 
 type SettlementOverview struct {
 	Ready   bool              `json:"ready"`
 	Current domain.Settlement `json:"current"`
 	Latest  *SettlementRecord `json:"latest"`
+
+	Refunds        []ClientRefund        `json:"refunds"`
+	DeletedRefunds []DeletedClientRefund `json:"deletedRefunds"`
+	RefundedTotal  int64                 `json:"refundedTotal"`
+	Refundable     int64                 `json:"refundable"`
+	InvoiceNumbers []string              `json:"invoiceNumbers"`
 }
 
 var settlementColumns = `id, case_id, version, snapshot, issued_at, confirmed_at, confirmed_by, ` + signedExpr(SignSettlement, "settlements") +
@@ -66,7 +75,23 @@ func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[in
 	if err != nil {
 		return nil, err
 	}
-	computed := make(map[int64]computedSettlement, len(caseIDs))
+	return settleInputs(inputs), nil
+}
+
+func (s *Store) currentSettlements(ctx context.Context, caseIDs []int64) (map[int64]computedSettlement, error) {
+	inputs := emptySettlementInputs(caseIDs)
+	steps := make([]func(context.Context) error, len(settlementLoaders))
+	for i, load := range settlementLoaders {
+		steps[i] = func(ctx context.Context) error { return load(ctx, s.db, caseIDs, inputs) }
+	}
+	if err := s.concurrently(ctx, steps...); err != nil {
+		return nil, err
+	}
+	return settleInputs(inputs), nil
+}
+
+func settleInputs(inputs map[int64]*settlementInputs) map[int64]computedSettlement {
+	computed := make(map[int64]computedSettlement, len(inputs))
 	for id, in := range inputs {
 		if in.quote == nil {
 			computed[id] = computedSettlement{settlement: domain.NewSettlement(domain.SettlementQuote{}, nil, nil, nil)}
@@ -74,16 +99,22 @@ func computeSettlements(ctx context.Context, q queryer, caseIDs []int64) (map[in
 		}
 		computed[id] = computedSettlement{settlement: in.settlement(), ready: true}
 	}
-	return computed, nil
+	return computed
 }
 
-func loadSettlementInputs(ctx context.Context, q queryer, caseIDs []int64) (map[int64]*settlementInputs, error) {
+var settlementLoaders = []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementQuotes, settlementChanges, settlementPayments, settlementAdvances}
+
+func emptySettlementInputs(caseIDs []int64) map[int64]*settlementInputs {
 	inputs := make(map[int64]*settlementInputs, len(caseIDs))
 	for _, id := range caseIDs {
 		inputs[id] = &settlementInputs{}
 	}
-	loaders := []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementQuotes, settlementChanges, settlementPayments, settlementAdvances}
-	for _, load := range loaders {
+	return inputs
+}
+
+func loadSettlementInputs(ctx context.Context, q queryer, caseIDs []int64) (map[int64]*settlementInputs, error) {
+	inputs := emptySettlementInputs(caseIDs)
+	for _, load := range settlementLoaders {
 		if err := load(ctx, q, caseIDs, inputs); err != nil {
 			return nil, err
 		}
@@ -99,13 +130,19 @@ func (in *settlementInputs) settlement() domain.Settlement {
 	return domain.NewSettlement(quote, in.changes, in.milestones, in.designFees).WithAdvances(in.advances, in.requests)
 }
 
-func (s *Store) PaymentTotals(ctx context.Context, caseID int64) (domain.Settlement, bool, error) {
-	inputs, err := loadSettlementInputs(ctx, s.db, []int64{caseID})
-	if err != nil {
-		return domain.Settlement{}, false, err
-	}
+func (s *Store) PaymentTotals(ctx context.Context, caseID int64) (domain.Settlement, bool, []ClientRefund, error) {
+	inputs := map[int64]*settlementInputs{caseID: {}}
 	in := inputs[caseID]
-	return in.settlement(), in.quote != nil, nil
+	refunds, err := s.settlementQuoteWithRefunds(ctx, caseID, in)
+	if err != nil {
+		return domain.Settlement{}, false, nil, err
+	}
+	for _, load := range []func(context.Context, queryer, []int64, map[int64]*settlementInputs) error{settlementChanges, settlementPayments, settlementAdvances} {
+		if err := load(ctx, s.db, []int64{caseID}, inputs); err != nil {
+			return domain.Settlement{}, false, nil, err
+		}
+	}
+	return in.settlement(), in.quote != nil, refunds, nil
 }
 
 func settlementQuotes(ctx context.Context, q queryer, caseIDs []int64, inputs map[int64]*settlementInputs) error {
@@ -218,6 +255,21 @@ func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOvervie
 		return SettlementOverview{}, err
 	}
 	overview := SettlementOverview{Ready: ready, Current: current}
+	refunds, err := s.listClientRefunds(ctx, oneCase(caseID))
+	if err != nil {
+		return SettlementOverview{}, err
+	}
+	overview.Refunds = refunds.of(caseID)
+	overview.RefundedTotal = sumRefunds(overview.Refunds)
+	if ready {
+		overview.Refundable = domain.RefundableAmount(current.Balance, overview.RefundedTotal)
+	}
+	if overview.DeletedRefunds, err = s.deletedClientRefunds(ctx, caseID); err != nil {
+		return SettlementOverview{}, err
+	}
+	if overview.InvoiceNumbers, err = s.caseInvoiceNumbers(ctx, caseID); err != nil {
+		return SettlementOverview{}, err
+	}
 	var latestID int64
 	err = s.db.QueryRowContext(ctx, `SELECT id FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1`, caseID).Scan(&latestID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -259,6 +311,12 @@ func (s *Store) GetSettlement(ctx context.Context, id int64) (SettlementRecord, 
 	}
 	record.Changed = !same
 	record.ShareToken = activeShareToken(ctx, s.db, ShareSettlement, id)
+	refunds, err := s.listClientRefunds(ctx, oneCase(record.CaseID))
+	if err != nil {
+		return SettlementRecord{}, err
+	}
+	record.Refunds = refunds.of(record.CaseID)
+	record.RefundedTotal = sumRefunds(record.Refunds)
 	return record, nil
 }
 

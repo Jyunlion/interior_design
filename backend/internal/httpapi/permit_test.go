@@ -9,6 +9,7 @@ import (
 )
 
 func TestCaseTracksPermitStage(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	input := store.CaseInput{Name: "大樓 15 樓", NeedsPermit: true}

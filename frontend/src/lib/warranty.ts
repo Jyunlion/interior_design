@@ -1,9 +1,11 @@
 import type { Case, Warranty, WarrantyItemInput } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 
-export function warrantyVisitMessage(caseData: Pick<Case, 'name' | 'clientName'>, warranty: Warranty): string {
+export const warrantyCheckinAnchor = 'warranty-checkin'
+
+export function warrantyCheckinMessage(caseData: Pick<Case, 'name' | 'clientName'>, warranty: Warranty, link: string): string {
   const greeting = clientGreeting(caseData)
-  return `${greeting}，「${caseData.name}」的保固將在 ${warranty.endsOn.replaceAll('-', '/')} 到期。想跟您約個時間回訪，看看有沒有需要保固維修的地方，請回覆您方便的日期與時段，謝謝！`
+  return `${greeting}，「${caseData.name}」的保固將在 ${warranty.endsOn.replaceAll('-', '/')} 到期。到期前想請您在家裡看看有沒有需要處理的地方（漏水、門片、五金等），有的話直接在進度連結的「保固報修」拍照回報，我們會安排處理，謝謝！\n${link}`
 }
 
 export type WarrantyItemDraft = {

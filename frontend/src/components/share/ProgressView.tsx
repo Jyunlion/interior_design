@@ -1,13 +1,16 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { flushSync } from 'react-dom'
-import type { ShareView, Studio } from '../../api/types.ts'
-import FinishChangeList from '../FinishChangeList.tsx'
+import type { ShareView, Studio, WorkCalendar } from '../../api/types.ts'
+import FinishChangeSummary from './FinishChangeSummary.tsx'
 import { todayInTaipei } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import ClientTodos from './ClientTodos.tsx'
+import ClientSuppliedItems from './ClientSuppliedItems.tsx'
+import BeforeAfterAlbum from './BeforeAfterAlbum.tsx'
+import ClientFeedbackCard from './ClientFeedbackCard.tsx'
 import OnsiteAppointments from './OnsiteAppointments.tsx'
 import DocumentList from './DocumentList.tsx'
 import PaymentOverview from './PaymentOverview.tsx'
@@ -16,17 +19,21 @@ import ScheduleChart from './ScheduleChart.tsx'
 import StageCard from './StageCard.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
+import WeekAhead from './WeekAhead.tsx'
 import CareGuideSection from './CareGuideSection.tsx'
 import { ClientDocumentDetail, ClientDocumentList } from './ProgressDocuments.tsx'
 import { useOpenedDocument } from '../../lib/clientDocuments.ts'
+import { handoverSignedLine } from '../../lib/handover.ts'
+import { isAutoStopSummary, stopReasonLabel } from '../../lib/stopDays.ts'
 
 type ProgressViewProps = UpdateProps & {
   progress: NonNullable<ShareView['progress']>
   studio?: Studio
   finishOn?: string
+  calendar?: WorkCalendar
 }
 
-function ProgressView({ token, progress, studio, finishOn, onUpdated }: ProgressViewProps) {
+function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }: ProgressViewProps) {
   const [reporting, setReporting] = useState(false)
   const [opened, openDocument, closeDocument] = useOpenedDocument()
   const startReport = () => {
@@ -35,13 +42,21 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
   }
   const todoTokens = new Set(progress.todos.flatMap((todo) => (todo.token ? [todo.token] : [])))
   if (opened) {
-    return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} onClose={closeDocument} />
+    return <ClientDocumentDetail token={token} progress={progress} opened={opened} finishOn={finishOn} calendar={calendar} onClose={closeDocument} />
   }
   return (
     <section className="stack">
       {progress.stage && <StageCard stage={progress.stage} />}
+      {progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>}
+      {progress.acceptedAt && (
+        <Link className="button button--secondary" to={`/s/${token}/closing`}>
+          結案資料（保固卡、點交、圖面、付款紀錄）
+        </Link>
+      )}
+      <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
       <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
       <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />
+      <ClientSuppliedItems token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
       <ClientRequestSection
         token={token}
         requests={progress.requests}
@@ -49,6 +64,8 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
         canRequest={progress.canRequest}
         onUpdated={onUpdated}
       />
+      <BeforeAfterAlbum token={token} pairs={progress.beforeAfter ?? []} />
+      <ClientFeedbackCard token={token} feedback={progress.feedback} onUpdated={onUpdated} />
       {progress.warranty && (
         <WarrantyCard
           warranty={progress.warranty}
@@ -68,29 +85,9 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
         onReportingChange={setReporting}
         onUpdated={onUpdated}
       />
-      {progress.upcoming.length > 0 && (
-        <>
-          <h2>接下來兩週進場</h2>
-          <ul className="group">
-            {progress.upcoming.map((item, index) => (
-              <li key={`${item.trade}-${item.startsOn}-${index}`} className="group__item">
-                <div className="row">
-                  <span className="group__title">{item.trade}</span>
-                  <span className="muted">{formatDayRange(item.startsOn, item.endsOn)}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
       <ScheduleChart items={progress.schedule} today={todayInTaipei()} />
       <DocumentList token={token} documents={progress.documents} />
-      {progress.finishChanges.length > 0 && (
-        <>
-          <h2>工期調整</h2>
-          <FinishChangeList changes={progress.finishChanges} />
-        </>
-      )}
+      <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={todayInTaipei()} />
       <PaymentOverview money={progress.money} listedTokens={todoTokens} />
       <ClientDocumentList quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
       {progress.selections.length > 0 && (
@@ -125,12 +122,18 @@ function ProgressView({ token, progress, studio, finishOn, onUpdated }: Progress
           {progress.siteLogs.map((log) => (
             <li key={log.id} className="group__item">
               <strong>{formatPlanDay(log.logDate)}</strong>
-              <p className="pre-wrap">{log.summary}</p>
+              {log.stopReason && (
+                <>
+                  {' '}
+                  <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>
+                </>
+              )}
+              {!isAutoStopSummary(log) && <p className="pre-wrap">{log.summary}</p>}
               {log.photoIds.length > 0 && (
                 <div className="photo-grid">
                   {log.photoIds.map((id) => (
                     <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${formatPlanDay(log.logDate)} 施工照片`} loading="lazy" />
+                      <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${log.logDate} 施工照片`} loading="lazy" />
                     </a>
                   ))}
                 </div>

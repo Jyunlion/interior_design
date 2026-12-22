@@ -98,7 +98,7 @@ describe('CaseCrewClaims', () => {
     const paidOn = screen.getByLabelText(/^付款日/)
     expect(paidOn).toHaveValue(todayInTaipei())
     expect(paidOn).toHaveAttribute('max', todayInTaipei())
-    expect(screen.getByText('會記成「水電」已付款支出，單據照片一起帶過去。')).toBeInTheDocument()
+    expect(screen.getByText('會記成「水電」已付款支出。')).toBeInTheDocument()
     fireEvent.change(paidOn, { target: { value: '2999-01-01' } })
     fireEvent.submit(screen.getByRole('form', { name: '記成支出' }))
     expect(await screen.findByText('付款日不能晚於今天')).toBeInTheDocument()

@@ -17,6 +17,7 @@ const (
 	maxClientTodoReplyRunes = 200
 	maxClientTodoNameRunes  = 40
 	maxTodoAckNoteRunes     = 100
+	maxTodoBulkTitles       = 30
 	MaxClientTodoPhotos     = 3
 	clientTaskShownDays     = 3
 )
@@ -25,6 +26,18 @@ type TodoInput struct {
 	Title     string `json:"title"`
 	DueOn     string `json:"dueOn"`
 	ForClient bool   `json:"forClient"`
+}
+
+type TodoBulkInput struct {
+	Titles    []string `json:"titles"`
+	DueOn     string   `json:"dueOn"`
+	DueDates  []string `json:"dueDates"`
+	ForClient bool     `json:"forClient"`
+}
+
+type TodoBulkResult struct {
+	Added   []Todo `json:"added"`
+	Skipped int    `json:"skipped"`
 }
 
 type ClientTodoDoneInput struct {
@@ -65,12 +78,20 @@ func (input TodoInput) normalized() (TodoInput, error) {
 	if utf8.RuneCountInString(input.Title) > maxTodoTitleRunes {
 		return input, fmt.Errorf("%w: todo title is too long", ErrInvalid)
 	}
-	if input.DueOn != "" {
-		if _, err := time.Parse(time.DateOnly, input.DueOn); err != nil {
-			return input, fmt.Errorf("%w: todo due date must be YYYY-MM-DD", ErrInvalid)
-		}
+	if err := checkTodoDueOn(input.DueOn); err != nil {
+		return input, err
 	}
 	return input, nil
+}
+
+func checkTodoDueOn(dueOn string) error {
+	if dueOn == "" {
+		return nil
+	}
+	if _, err := time.Parse(time.DateOnly, dueOn); err != nil {
+		return fmt.Errorf("%w: todo due date must be YYYY-MM-DD", ErrInvalid)
+	}
+	return nil
 }
 
 const todoColumns = `t.id, t.case_id, c.name, t.title, t.due_on, t.done_at, t.created_at, t.for_client, t.client_done_by, t.client_reply,
@@ -174,6 +195,103 @@ func (s *Store) CreateTodo(ctx context.Context, caseID int64, input TodoInput) (
 		return Todo{}, err
 	}
 	return s.getTodo(ctx, id)
+}
+
+func (input TodoBulkInput) normalized() (TodoBulkInput, error) {
+	if len(input.Titles) == 0 {
+		return input, fmt.Errorf("%w: choose at least one todo", ErrInvalid)
+	}
+	if len(input.Titles) > maxTodoBulkTitles {
+		return input, fmt.Errorf("%w: at most 30 todos at once", ErrInvalid)
+	}
+	if len(input.DueDates) > 0 && len(input.DueDates) != len(input.Titles) {
+		return input, fmt.Errorf("%w: todo due dates must match titles", ErrInvalid)
+	}
+	input.DueOn = strings.TrimSpace(input.DueOn)
+	if err := checkTodoDueOn(input.DueOn); err != nil {
+		return input, err
+	}
+	titles := make([]string, 0, len(input.Titles))
+	dueDates := make([]string, 0, len(input.Titles))
+	for i, title := range input.Titles {
+		dueOn := input.DueOn
+		if dueOn == "" && len(input.DueDates) > 0 {
+			dueOn = input.DueDates[i]
+		}
+		single, err := TodoInput{Title: title, DueOn: dueOn}.normalized()
+		if err != nil {
+			return input, err
+		}
+		titles = append(titles, single.Title)
+		dueDates = append(dueDates, single.DueOn)
+	}
+	input.Titles = titles
+	input.DueDates = dueDates
+	return input, nil
+}
+
+func (s *Store) CreateTodos(ctx context.Context, caseID int64, input TodoBulkInput) (TodoBulkResult, error) {
+	input, err := input.normalized()
+	if err != nil {
+		return TodoBulkResult{}, err
+	}
+	result := TodoBulkResult{Added: []Todo{}}
+	var ids []int64
+	err = s.inTx(ctx, func(tx *Tx) error {
+		var locked int64
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&locked); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		present, err := openTodoTitles(ctx, tx, caseID)
+		if err != nil {
+			return err
+		}
+		now := s.timestamp()
+		for i, title := range input.Titles {
+			if present[title] {
+				result.Skipped++
+				continue
+			}
+			present[title] = true
+			var id int64
+			if err := tx.QueryRowContext(ctx,
+				`INSERT INTO case_todos (case_id, title, due_on, for_client, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+				caseID, title, input.DueDates[i], input.ForClient, now).Scan(&id); err != nil {
+				return fmt.Errorf("insert todo: %w", err)
+			}
+			ids = append(ids, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return TodoBulkResult{}, err
+	}
+	if len(ids) == 0 {
+		return result, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	result.Added, err = s.queryTodos(ctx, `t.id IN (`+strings.TrimSuffix(strings.Repeat("?, ", len(ids)), ", ")+`)`, args...)
+	return result, err
+}
+
+func openTodoTitles(ctx context.Context, tx *Tx, caseID int64) (map[string]bool, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT title FROM case_todos WHERE case_id = ? AND done_at IS NULL`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("list open todo titles: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	titles := map[string]bool{}
+	for rows.Next() {
+		var title string
+		if err := rows.Scan(&title); err != nil {
+			return nil, fmt.Errorf("scan open todo title: %w", err)
+		}
+		titles[strings.TrimSpace(title)] = true
+	}
+	return titles, rows.Err()
 }
 
 func (s *Store) UpdateTodo(ctx context.Context, id int64, input TodoInput) (Todo, error) {

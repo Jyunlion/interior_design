@@ -159,7 +159,7 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
 
   return (
     <form className="stack" onSubmit={handleSubmit}>
-      <p className="hint">見面前先讓設計師了解您的需求。除了稱呼，其他都可以先不填，之後還能再改。</p>
+      <p className="hint">只有稱呼必填，其他可以先空著，之後還能再改。</p>
       <label className="field">
         <span>怎麼稱呼您</span>
         <input

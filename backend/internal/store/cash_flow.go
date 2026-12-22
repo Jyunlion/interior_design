@@ -34,6 +34,7 @@ const (
 	CashFlowPayable    CashFlowKind = "payable"
 	CashFlowCrew       CashFlowKind = "crew"
 	CashFlowDeposit    CashFlowKind = "deposit"
+	CashFlowRefund     CashFlowKind = "client_refund"
 )
 
 type CashFlowItem struct {
@@ -101,7 +102,7 @@ func (s *Store) CashFlow(ctx context.Context, days int) (CashFlow, error) {
 	var items []CashFlowItem
 	collectors := []func(context.Context, time.Time, cashFlowWindow, *CashFlow) ([]CashFlowItem, error){
 		s.cashFlowReceivables, s.cashFlowRetention, s.cashFlowMilestoneEstimates, s.cashFlowPayables, s.cashFlowCrewEstimates,
-		s.cashFlowDeposits,
+		s.cashFlowDeposits, s.cashFlowRefunds,
 	}
 	for _, collect := range collectors {
 		collected, err := collect(ctx, now, window, &flow)
@@ -385,6 +386,7 @@ type caseTrade struct {
 
 type upcomingCrew struct {
 	caseName string
+	trade    string
 	crewName string
 	startsOn time.Time
 	endsOn   time.Time
@@ -435,9 +437,9 @@ func crewPayouts(key caseTrade, assigned []upcomingCrew, remaining int64, window
 		if shares[i] <= 0 || crew.endsOn.After(window.until) {
 			continue
 		}
-		label := key.trade
+		label := crew.trade
 		if crew.crewName != "" {
-			label = key.trade + "・" + crew.crewName
+			label = crew.trade + "・" + crew.crewName
 		}
 		items = append(items, CashFlowItem{
 			On: dateString(crew.endsOn), OriginalOn: dateString(crew.endsOn), Direction: CashOut, Kind: CashFlowCrew, Estimated: true,
@@ -463,7 +465,7 @@ func (s *Store) upcomingCrews(ctx context.Context, today time.Time) (map[caseTra
 		var key caseTrade
 		var crew upcomingCrew
 		var startsOn, endsOn string
-		if err := rows.Scan(&key.caseID, &crew.caseName, &key.trade, &crew.crewName, &startsOn, &endsOn); err != nil {
+		if err := rows.Scan(&key.caseID, &crew.caseName, &crew.trade, &crew.crewName, &startsOn, &endsOn); err != nil {
 			return nil, nil, fmt.Errorf("scan upcoming crew: %w", err)
 		}
 		var startErr, endErr error
@@ -472,7 +474,8 @@ func (s *Store) upcomingCrews(ctx context.Context, today time.Time) (map[caseTra
 		if startErr != nil || endErr != nil {
 			continue
 		}
-		key.trade = strings.TrimSpace(key.trade)
+		crew.trade = strings.TrimSpace(crew.trade)
+		key.trade = domain.TradeKey(crew.trade)
 		if _, seen := crews[key]; !seen {
 			order = append(order, key)
 		}
@@ -506,7 +509,7 @@ func (s *Store) estimatedCostByTrade(ctx context.Context) (map[caseTrade]int64, 
 		if err := rows.Scan(&key.caseID, &key.trade, &line.QuantityMilli, &line.UnitPrice); err != nil {
 			return nil, fmt.Errorf("scan estimated cost: %w", err)
 		}
-		key.trade = strings.TrimSpace(key.trade)
+		key.trade = domain.TradeKey(key.trade)
 		costs[key] += line.Amount()
 	}
 	if err := rows.Err(); err != nil {
@@ -529,7 +532,8 @@ func (s *Store) spentByTrade(ctx context.Context) (map[caseTrade]int64, error) {
 		if err := rows.Scan(&key.caseID, &key.trade, &amount); err != nil {
 			return nil, fmt.Errorf("scan spent by trade: %w", err)
 		}
-		spent[key] = amount.Int64
+		key.trade = domain.TradeKey(key.trade)
+		spent[key] += amount.Int64
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate spent by trade: %w", err)
@@ -555,6 +559,22 @@ func (s *Store) cashFlowDeposits(ctx context.Context, _ time.Time, window cashFl
 		items = append(items, CashFlowItem{
 			On: dateString(on), OriginalOn: d.ExpectedRefundOn, Direction: CashIn, Kind: CashFlowDeposit, Overdue: d.Overdue,
 			CaseID: d.CaseID, CaseName: d.CaseName, Label: "押金退還・" + d.Payee, Amount: d.Amount,
+		})
+	}
+	return items, nil
+}
+
+func (s *Store) cashFlowRefunds(ctx context.Context, _ time.Time, window cashFlowWindow, _ *CashFlow) ([]CashFlowItem, error) {
+	open, err := s.openOverpayments(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	today := dateString(window.today)
+	items := make([]CashFlowItem, 0, len(open))
+	for _, o := range open {
+		items = append(items, CashFlowItem{
+			On: today, OriginalOn: today, Direction: CashOut, Kind: CashFlowRefund,
+			CaseID: o.CaseID, CaseName: o.CaseName, Label: "待退業主溢收", Amount: o.Amount,
 		})
 	}
 	return items, nil

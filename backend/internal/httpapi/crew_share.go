@@ -11,7 +11,9 @@ func (a *api) registerCrewShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/done", a.limitShareWrite(a.reportCrewDone))
 	mux.HandleFunc("POST /api/share/{token}/reschedule", a.limitShareWrite(a.requestCrewReschedule))
 	mux.HandleFunc("POST /api/share/{token}/leftover-done", a.limitShareWrite(a.reportCrewLeftoverDone))
+	mux.HandleFunc("POST /api/share/{token}/rework-done", a.limitShareWrite(a.reportCrewReworkDone))
 	mux.HandleFunc("POST /api/share/{token}/pay-ack", a.limitShareWrite(a.acknowledgeCrewPay))
+	mux.HandleFunc("POST /api/share/{token}/labor-days", a.limitShareWrite(a.reportCrewLaborDay))
 	mux.HandleFunc("POST /api/share/{token}/punch-items/{id}/photos", a.limitShareWrite(a.uploadPunchFixPhoto))
 	mux.HandleFunc("POST /api/share/{token}/punch-items/{id}/fix", a.limitShareWrite(a.reportPunchFix))
 }
@@ -45,8 +47,13 @@ func (a *api) uploadCrewPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = file.Close() }()
+	forHandoff := r.URL.Query().Get("for") == "handoff"
+	if forHandoff && assignment.DoneAt != nil {
+		writeError(w, http.StatusConflict, "wrong_state", "已回報完工，交接照片請 LINE 設計師")
+		return
+	}
 	a.shareUploads.Lock()
-	photo, err := a.store.SaveCrewPhoto(r.Context(), assignment, header.Header.Get("Content-Type"), file)
+	photo, err := a.store.SaveCrewPhoto(r.Context(), assignment, forHandoff, header.Header.Get("Content-Type"), file)
 	a.shareUploads.Unlock()
 	if err != nil {
 		writeStoreError(w, err)
@@ -116,6 +123,23 @@ func (a *api) acknowledgeCrewPay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.store.AcknowledgeCrewPay(r.Context(), assignment.ID, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) reportCrewLaborDay(w http.ResponseWriter, r *http.Request) {
+	link, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	var input store.CrewLaborReportInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if _, err := a.store.ReportCrewLaborDay(r.Context(), assignment.ID, input); err != nil {
 		writeStoreError(w, err)
 		return
 	}

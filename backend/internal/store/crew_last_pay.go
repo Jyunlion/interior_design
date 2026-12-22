@@ -2,10 +2,10 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"errors"
-	"fmt"
+	"slices"
 	"strings"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 type CrewLastPay struct {
@@ -14,6 +14,7 @@ type CrewLastPay struct {
 	CaseID   int64  `json:"caseId"`
 	CaseName string `json:"caseName"`
 	StartsOn string `json:"startsOn"`
+	PerDay   bool   `json:"perDay"`
 }
 
 func (s *Store) LastCrewAgreedPay(ctx context.Context, caseID int64, crewName, trade string) (*CrewLastPay, error) {
@@ -21,42 +22,61 @@ func (s *Store) LastCrewAgreedPay(ctx context.Context, caseID int64, crewName, t
 	if crewName == "" {
 		return nil, nil
 	}
-	var last CrewLastPay
-	err := s.db.QueryRowContext(ctx,
-		`SELECT a.agreed_pay, a.trade, a.case_id, c.name, a.starts_on
+	var first, sameTrade *CrewLastPay
+	err := eachRow(ctx, s.db, "last crew agreed pay",
+		`SELECT COALESCE(a.agreed_pay, a.day_rate), a.trade, a.case_id, c.name, a.starts_on, a.day_rate IS NOT NULL
 		 FROM crew_assignments a JOIN cases c ON c.id = a.case_id
-		 WHERE a.agreed_pay IS NOT NULL AND (a.crew_name = ? OR EXISTS (
+		 WHERE (a.agreed_pay IS NOT NULL OR a.day_rate IS NOT NULL) AND (a.crew_name = ? OR EXISTS (
 		   SELECT 1 FROM crew_contacts k WHERE (k.name = ? OR ? = ANY(`+crewAliasesOf+`)) AND `+crewContactMatch+`))
-		 ORDER BY (TRIM(a.trade) = ?) DESC, (a.case_id = ?) DESC, a.starts_on DESC, a.id DESC
-		 LIMIT 1`,
-		crewName, crewName, crewName, strings.TrimSpace(trade), caseID).
-		Scan(&last.Amount, &last.Trade, &last.CaseID, &last.CaseName, &last.StartsOn)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+		 ORDER BY (a.case_id = ?) DESC, a.starts_on DESC, a.id DESC`,
+		[]any{crewName, crewName, crewName, caseID},
+		func(row rowScanner) error {
+			var pay CrewLastPay
+			if err := row.Scan(&pay.Amount, &pay.Trade, &pay.CaseID, &pay.CaseName, &pay.StartsOn, &pay.PerDay); err != nil {
+				return err
+			}
+			if first == nil {
+				first = &pay
+			}
+			if sameTrade == nil && domain.SameTrade(pay.Trade, trade) {
+				sameTrade = &pay
+			}
+			return nil
+		})
 	if err != nil {
-		return nil, fmt.Errorf("last crew agreed pay: %w", err)
+		return nil, err
 	}
-	return &last, nil
+	if sameTrade != nil {
+		return sameTrade, nil
+	}
+	return first, nil
 }
 
 func (s *Store) crewContactLastPays(ctx context.Context, contactID int64) ([]CrewLastPay, error) {
 	pays := []CrewLastPay{}
+	seen := map[string]bool{}
 	err := eachRow(ctx, s.db, "crew contact last pays",
-		`SELECT amount, trade, case_id, case_name, starts_on FROM (
-		   SELECT DISTINCT ON (TRIM(a.trade)) a.agreed_pay AS amount, TRIM(a.trade) AS trade, a.case_id, c.name AS case_name, a.starts_on
-		   FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
-		   WHERE k.id = ? AND a.agreed_pay IS NOT NULL
-		   ORDER BY TRIM(a.trade), a.starts_on DESC, a.id DESC
-		 ) last ORDER BY starts_on DESC, trade`,
+		`SELECT COALESCE(a.agreed_pay, a.day_rate), TRIM(a.trade), a.case_id, c.name, a.starts_on, a.day_rate IS NOT NULL
+		 FROM crew_contacts k JOIN crew_assignments a ON `+crewContactMatch+` JOIN cases c ON c.id = a.case_id
+		 WHERE k.id = ? AND (a.agreed_pay IS NOT NULL OR a.day_rate IS NOT NULL)
+		 ORDER BY a.starts_on DESC, a.id DESC`,
 		[]any{contactID},
 		func(row rowScanner) error {
 			var pay CrewLastPay
-			if err := row.Scan(&pay.Amount, &pay.Trade, &pay.CaseID, &pay.CaseName, &pay.StartsOn); err != nil {
+			if err := row.Scan(&pay.Amount, &pay.Trade, &pay.CaseID, &pay.CaseName, &pay.StartsOn, &pay.PerDay); err != nil {
 				return err
 			}
-			pays = append(pays, pay)
+			if key := domain.TradeKey(pay.Trade); !seen[key] {
+				seen[key] = true
+				pays = append(pays, pay)
+			}
 			return nil
 		})
+	slices.SortStableFunc(pays, func(a, b CrewLastPay) int {
+		if a.StartsOn != b.StartsOn {
+			return strings.Compare(b.StartsOn, a.StartsOn)
+		}
+		return strings.Compare(a.Trade, b.Trade)
+	})
 	return pays, err
 }

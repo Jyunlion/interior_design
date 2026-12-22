@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { api, errorMessage, signatureUrl } from '../api/client.ts'
+import { api, errorMessage, quoteXlsxUrl, signatureUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, CatalogItem, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -8,8 +8,10 @@ import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
+import QuoteBudget from '../components/QuoteBudget.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
+import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
 import MilestoneGateNotice from '../components/MilestoneGateNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -27,12 +29,13 @@ import { formatDateTime, formatShortDateTime, parseMoney } from '../lib/format.t
 import { openedLabel, useLinkOpens } from '../lib/linkOpens.ts'
 import { lineShareUrl, messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, toDraftItems, toLineItems, unpricedItems, unpricedMessage, type DraftItem } from '../lib/items.ts'
+import { saveStatusText, type SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import { prefetchQuoteCase } from '../lib/casePrefetch.ts'
 import { quoteCaseHint } from '../lib/quoteLinks.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
-import { splitByPercents, type SplitPreset } from '../lib/milestoneSplit.ts'
+import { renamedStepsText, splitByPercents, stepsForQuoteTrades, type SplitPreset } from '../lib/milestoneSplit.ts'
 import { revealField } from '../lib/reveal.ts'
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
 import { BUSINESS_TAX_PERCENT, quoteAmounts } from '../lib/tax.ts'
@@ -63,6 +66,8 @@ function QuotePage() {
   const [taxRate, setTaxRate] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [edited, setEdited] = useState(false)
+  const [saveState, setSaveState] = useState<SaveState>({ phase: 'idle' })
+  const [stashedAt, setStashedAt] = useState<Date | null>(null)
   const [restoredAt, setRestoredAt] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -141,6 +146,7 @@ function QuotePage() {
     setTaxRate(updated.taxRate ?? 0)
     setDirty(false)
     setEdited(false)
+    setStashedAt(null)
     setRestoredAt(null)
     setError('')
   }
@@ -148,6 +154,7 @@ function QuotePage() {
   function markEdited() {
     setDirty(true)
     setEdited(true)
+    setStashedAt(new Date())
     setNotice('')
   }
 
@@ -178,12 +185,15 @@ function QuotePage() {
       setError('優惠折讓要是整數金額')
       return false
     }
+    setSaveState({ phase: 'saving' })
     try {
       apply(await api.updateQuote(quoteId, items, terms, discountAmount, taxRate))
-      setNotice('已儲存')
+      setNotice('')
+      setSaveState({ phase: 'saved', at: new Date() })
       return true
     } catch (failure) {
       setError(errorMessage(failure))
+      setSaveState({ phase: 'failed' })
       return false
     }
   }
@@ -248,10 +258,12 @@ function QuotePage() {
         setError('報價金額還是 0，先填好項目再排分期')
         return
       }
-      setPayments(await api.replacePayments(caseId, splitByPercents(base, preset.steps)))
+      const tradeSteps = stepsForQuoteTrades(preset.steps, drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })))
+      setPayments(await api.replacePayments(caseId, splitByPercents(base, tradeSteps.steps)))
       setMilestonePrompt(false)
       setError('')
-      setNotice(`已排好付款分期（${preset.label}）`)
+      const renamed = tradeSteps.renamed.length > 0 ? `報價沒有範本寫的工種，已把${renamedStepsText(tradeSteps.renamed)}。` : ''
+      setNotice(`已排好付款分期（${preset.label}）。${renamed}期別名稱可按「到帳務修改」改。`)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -347,6 +359,15 @@ function QuotePage() {
         </div>
       )}
       {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
+      {quote.status === 'draft' && (
+        <QuotePriceAdjust
+          drafts={drafts}
+          onChange={(next) => {
+            setDrafts(next)
+            markEdited()
+          }}
+        />
+      )}
       {quote.status === 'draft' ? (
         <LineItemsEditor
           editorRef={editor}
@@ -363,6 +384,12 @@ function QuotePage() {
       ) : (
         <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} tax={quote.tax} />
       )}
+      <QuoteBudget
+        budget={caseData?.budget}
+        total={quote.status === 'draft' ? draftTotal(drafts, discount, taxRate) : quote.total}
+        quoteLabel={(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '目前報價（含稅）' : '目前報價'}
+        items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
+      />
       <QuoteMargin
         drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
         discount={quote.status === 'draft' ? (parseMoney(discount) ?? 0) : quote.discount}
@@ -381,7 +408,7 @@ function QuotePage() {
               markEdited()
             }}
           />
-          <span className="hint">從項目小計扣掉，業主看到的是折讓後的總計，合約金額也以總計為準。</span>
+          <span className="hint">合約金額以折讓後的總計為準。</span>
         </label>
       )}
       {quote.status === 'draft' && (
@@ -400,7 +427,7 @@ function QuotePage() {
               <span className="hint">
                 {' '}
                 營業稅 <Money amount={quoteAmounts(drafts.reduce((sum, d) => sum + draftAmount(d), 0), parseMoney(discount) ?? 0, taxRate).tax} />
-                ，總計、請款分期和之後的變更單都以含稅金額計算。
+                ，請款分期和之後的變更單也含稅。
               </span>
             )}
           </span>
@@ -427,11 +454,16 @@ function QuotePage() {
         <QuoteMilestones
           caseId={quote.caseId}
           milestones={milestones}
+          isRevision={payments?.splitBase?.basis === 'contract'}
           presetsRef={milestonePresets}
           busy={settingMilestones}
           onPreset={(preset) => void applyPreset(quote.caseId, preset)}
         />
       )}
+      <a className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download>
+        下載 Excel
+      </a>
+      {quote.status === 'draft' && dirty && <p className="hint">Excel 只會有已儲存的內容，先按儲存再下載。</p>}
       {quote.status === 'draft' && <StudioGateNotice gate={studioGate} />}
       {quote.status === 'draft' && unitGuard.catalog && (
         <DefaultUnitNotice drafts={drafts} catalog={unitGuard.catalog} onApply={applyUnit} onSend={sendDespiteUnits} />
@@ -442,7 +474,14 @@ function QuotePage() {
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
       <ActionBar
         status={notice}
-        notice={quote.status === 'draft' && <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />}
+        notice={
+          quote.status === 'draft' && (
+            <>
+              <UnpricedNotice entries={unpricedItems(drafts)} onJump={(key) => editor.current?.revealItem(key, 'unitPrice')} />
+              <p className="action-bar__status" role="status">{saveStatusText(saveState, dirty, stashedAt)}</p>
+            </>
+          )
+        }
       >
         <span className="action-bar__total">
           {(quote.status === 'draft' ? taxRate : (quote.taxRate ?? 0)) > 0 ? '總計（含稅）' : '總計'}
@@ -450,7 +489,7 @@ function QuotePage() {
         </span>
         {quote.status === 'draft' && (
           <>
-            <button type="button" className="button button--secondary" onClick={save} disabled={!dirty}>
+            <button type="button" className="button button--secondary" onClick={save} disabled={!dirty || saveState.phase === 'saving'}>
               儲存
             </button>
             <button type="button" className="button button--primary" disabled={unitGuard.checking} onClick={() => blockUnpriced() || studioGate.guard(guardUnits)}>

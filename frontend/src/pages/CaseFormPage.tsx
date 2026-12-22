@@ -1,17 +1,23 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, caseExportUrl, casePhotosUrl, errorMessage, intakeApi } from '../api/client.ts'
 import { caseInput } from '../api/inputs.ts'
-import type { Case, CaseInput, PermitStage } from '../api/types.ts'
+import type { Case, CaseInput, InvoiceInfoInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
 import PeerShareCard from '../components/case/PeerShareCard.tsx'
 import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
+import WorkCalendarFields from '../components/case/WorkCalendarFields.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import InvoiceInfoFields from '../components/InvoiceInfoFields.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import { caseDraftFromIntake } from '../lib/clientIntakes.ts'
+import { caseDraftFromIntake, formatBudget, parseBudget, wanFromBudget } from '../lib/clientIntakes.ts'
+import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
 import { formatTenths, totalPingTenths } from '../lib/measurements.ts'
 import { permitStages } from '../lib/permit.ts'
+import { useIssuesInvoices } from '../lib/receiptNo.ts'
+import { formatPlanDay } from '../lib/plannedDates.ts'
+import { finishChangeSuggestion, stopAdjustment } from '../lib/stopDays.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
 
@@ -29,6 +35,20 @@ const emptyCase: CaseInput = {
   startOn: '',
   finishOn: '',
   siteRules: '',
+  offWeekdays: [0],
+  workOnHolidays: false,
+  extraOffDates: [],
+  workHours: '',
+  budget: 0,
+}
+
+function calendarOf(c: Partial<CaseInput>): Pick<CaseInput, 'offWeekdays' | 'workOnHolidays' | 'extraOffDates' | 'workHours'> {
+  return {
+    offWeekdays: c.offWeekdays ?? emptyCase.offWeekdays,
+    workOnHolidays: c.workOnHolidays ?? false,
+    extraOffDates: c.extraOffDates ?? [],
+    workHours: c.workHours ?? '',
+  }
 }
 
 function CaseFormPage() {
@@ -37,17 +57,33 @@ function CaseFormPage() {
   const [form, setForm] = useState<CaseInput>(emptyCase)
   const [existing, setExisting] = useState<Case | null>(null)
   const [area, setArea] = useState('')
+  const [budget, setBudget] = useState('')
   const [measuredTenths, setMeasuredTenths] = useState(0)
   const [months, setMonths] = useState('12')
   const [warrantyItems, setWarrantyItems] = useState<WarrantyItemDraft[]>([])
+  const [invoiceInfo, setInvoiceInfo] = useState<InvoiceInfoInput>(emptyInvoiceInfo)
+  const issuesInvoices = useIssuesInvoices()
   const [finishChangeReason, setFinishChangeReason] = useState('')
+  const [stopSuggestion, setStopSuggestion] = useState('')
+  const [adjustNotice, setAdjustNotice] = useState('')
+  const adjustNoticeRef = useRef<HTMLParagraphElement>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const fields = useFieldError<'area' | 'finishReason' | 'months'>()
+  const fields = useFieldError<'area' | 'budget' | 'finishReason' | 'months'>()
   const navigate = useNavigate()
-  const intakeParam = useSearchParams()[0].get('intake')
+  const [searchParams] = useSearchParams()
+  const intakeParam = searchParams.get('intake')
+  const adjustStops = searchParams.get('adjust') === 'stops'
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
   const [intakePhotoCount, setIntakePhotoCount] = useState(0)
+  const [holidayThroughYear, setHolidayThroughYear] = useState(0)
+
+  useEffect(() => {
+    api
+      .holidayCoverage()
+      .then((coverage) => setHolidayThroughYear(coverage.throughYear))
+      .catch(() => setHolidayThroughYear(0))
+  }, [])
 
   useEffect(() => {
     if (intakeId === null) {
@@ -59,6 +95,7 @@ function CaseFormPage() {
         const draft = caseDraftFromIntake(intake)
         setForm((current) => ({ ...current, ...draft }))
         setArea(draft.areaPing ? String(draft.areaPing) : '')
+        setBudget(wanFromBudget(draft.budget ?? 0))
         setIntakePhotoCount(intake.photoIds.length)
       })
       .catch((failure) => setError(errorMessage(failure)))
@@ -68,25 +105,53 @@ function CaseFormPage() {
     if (id === null) {
       return
     }
-    Promise.all([api.getCase(id), api.listWarrantyItems(id)])
-      .then(([c, items]) => {
+    const stopDays = api
+      .listStopDays(id)
+      .then((stops) => ({ days: stops.days ?? [], lastChangeOn: stops.lastChangeOn ?? '' }))
+      .catch(() => null)
+    void stopDays.then((stops) => setStopSuggestion(stops ? finishChangeSuggestion(stops) : ''))
+    Promise.all([api.getCase(id), api.listWarrantyItems(id), adjustStops ? stopDays : null])
+      .then(([c, items, stops]) => {
         setExisting(c)
-        setForm(caseInput(c))
+        const adjustment = stops ? stopAdjustment(stops, c.finishOn, c.workCalendar) : null
+        setForm({ ...caseInput(c), ...calendarOf(c), ...(adjustment ? { finishOn: adjustment.finishOn } : {}) })
+        if (adjustment) {
+          setFinishChangeReason(adjustment.reason)
+          setAdjustNotice(`已依上次調整後停工 ${adjustment.days} 天，把預計完工從 ${formatPlanDay(c.finishOn)} 延到 ${formatPlanDay(adjustment.finishOn)}，日期和原因都可以修改，按儲存才會生效。`)
+        }
         setMonths(String(c.warrantyMonths))
         setArea(c.areaPing ? String(c.areaPing) : '')
+        setBudget(wanFromBudget(c.budget ?? 0))
         setWarrantyItems(warrantyItemDrafts(items))
+        setInvoiceInfo(c.invoiceInfo ?? emptyInvoiceInfo)
       })
       .catch((failure) => setError(errorMessage(failure)))
     api
       .listMeasurements(id)
       .then((items) => setMeasuredTenths(totalPingTenths(items)))
       .catch(() => setMeasuredTenths(0))
-  }, [id])
+  }, [id, adjustStops])
+
+  useEffect(() => {
+    if (adjustNotice) {
+      adjustNoticeRef.current?.scrollIntoView?.({ block: 'center' })
+    }
+  }, [adjustNotice])
 
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
+  const savedInvoiceInfo = existing?.invoiceInfo ?? emptyInvoiceInfo
+  const invoiceInfoChanged = issuesInvoices && !sameInvoiceInfo(invoiceInfo, savedInvoiceInfo)
 
   function set<K extends keyof CaseInput>(key: K, value: CaseInput[K]) {
     setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function changeFinishOn(finishOn: string) {
+    set('finishOn', finishOn)
+    if (stopSuggestion && !finishChangeReason.trim() && existing?.finishOn && finishOn !== existing.finishOn) {
+      setFinishChangeReason(stopSuggestion)
+      fields.clear('finishReason')
+    }
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -96,6 +161,11 @@ function CaseFormPage() {
       fields.fail('area', '坪數請只填數字，例如 32.5')
       return
     }
+    const budgetAmount = parseBudget(budget)
+    if (budgetAmount === null) {
+      fields.fail('budget', '預算請填數字，例如 120 萬或 1,200,000')
+      return
+    }
     if (finishChanged && !finishChangeReason.trim()) {
       fields.fail('finishReason', '調整預計完工日請寫原因')
       return
@@ -103,6 +173,11 @@ function CaseFormPage() {
     const warrantyMonths = Number(months)
     if (!Number.isInteger(warrantyMonths) || warrantyMonths < 1 || warrantyMonths > 120) {
       fields.fail('months', '保固月數請填 1 到 120 的整數')
+      return
+    }
+    const invoiceProblem = invoiceInfoChanged ? invoiceInfoError(invoiceInfo) : ''
+    if (invoiceProblem) {
+      setError(invoiceProblem)
       return
     }
     const parsedItems = parseWarrantyItems(warrantyItems)
@@ -116,14 +191,17 @@ function CaseFormPage() {
       if (id !== null) {
         await api.replaceWarrantyItems(id, parsedItems.items)
       }
-      const input = { ...form, areaPing, warrantyMonths }
+      const input = { ...form, areaPing, budget: budgetAmount, warrantyMonths }
       const saved =
         id !== null
           ? await api.updateCase(id, input, finishChanged ? finishChangeReason : '')
           : intakeId !== null
             ? await intakeApi.createCase(intakeId, input)
             : await api.createCase(input)
-      navigate(`/cases/${saved.id}`, { replace: true })
+      if (invoiceInfoChanged) {
+        await api.setCaseInvoiceInfo(saved.id, normalizeInvoiceInfo(invoiceInfo))
+      }
+      navigate(`/cases/${saved.id}`, { replace: true, state: id !== null && finishChanged ? { finishChangeSaved: true } : undefined })
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -144,7 +222,7 @@ function CaseFormPage() {
     <main className="page page--with-bar">
       <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? `/cases/${id}` : intakeId !== null ? '/intakes' : '/'} />
       <form className="stack" onSubmit={handleSubmit}>
-        {intakeId !== null && <p className="notice">已帶入新客需求調查的姓名、電話、地址、坪數，需求摘要放在備註{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}；建立後對方就不能再修改需求調查。</p>}
+        {intakeId !== null && <p className="notice">已帶入新客需求調查{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}；建立後對方就不能再修改需求調查。</p>}
         <label className="field">
           <span>案件名稱</span>
           <input className="input" value={form.name} placeholder="例：王先生 信義區住宅" onChange={(e) => set('name', e.target.value)} />
@@ -173,8 +251,9 @@ function CaseFormPage() {
             placeholder={'例：平日 9:00–17:00 可施工，假日禁止敲打\n電梯要先跟管理室登記、鋪保護板\n管理室 02-2700-1234，停車請停 B2 訪客位\n大門密碼 1234#'}
             onChange={(e) => set('siteRules', e.target.value)}
           />
-          <span className="hint">只給師傅看：會顯示在師傅的進場連結，也會帶進「傳給師傅」的 LINE 訊息；業主的連結不會出現。</span>
+          <span className="hint">師傅的進場連結和 LINE 訊息看得到，業主看不到。</span>
         </label>
+        <WorkCalendarFields value={form} startOn={form.startOn} finishOn={form.finishOn} holidayThroughYear={holidayThroughYear} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
         <label className="field">
           <span>坪數</span>
           <input
@@ -189,6 +268,25 @@ function CaseFormPage() {
             }}
           />
           <ErrorText id={fields.errorId('area')} message={fields.message('area')} />
+        </label>
+        <label className="field">
+          <span>業主預算（選填）</span>
+          <input
+            className="input"
+            inputMode="decimal"
+            placeholder="例：120 萬"
+            value={budget}
+            {...fields.control('budget')}
+            onChange={(e) => {
+              setBudget(e.target.value)
+              fields.clear('budget')
+            }}
+          />
+          {fields.message('budget') ? (
+            <ErrorText id={fields.errorId('budget')} message={fields.message('budget')} />
+          ) : (
+            <span className="hint">{formatBudget(parseBudget(budget) ?? 0) || '只有你看得到；報價時會比較報價和預算差多少。'}</span>
+          )}
         </label>
         {measuredTenths > 0 && (
           <div className="row">
@@ -214,9 +312,14 @@ function CaseFormPage() {
           </label>
           <label className="field">
             <span>預計完工</span>
-            <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => set('finishOn', e.target.value)} />
+            <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => changeFinishOn(e.target.value)} />
           </label>
         </div>
+        {finishChanged && adjustNotice && (
+          <p ref={adjustNoticeRef} className="notice" role="status">
+            {adjustNotice}
+          </p>
+        )}
         {finishChanged && (
           <label className="field">
             <span>為什麼調整完工日</span>
@@ -233,10 +336,12 @@ function CaseFormPage() {
               }}
             />
             <ErrorText id={fields.errorId('finishReason')} message={fields.message('finishReason')} />
-            <span className="hint">會記在工期調整紀錄，業主的進度連結也看得到。</span>
+            <span className="hint">
+              {stopSuggestion && finishChangeReason === stopSuggestion ? '已依上次調整後的停工紀錄帶入，可以修改。' : ''}業主的進度連結也看得到。
+            </span>
           </label>
         )}
-        <p className="hint">照合約寫的工期填，業主的進度連結會看到預計完工日；超過還沒驗收會在案件列表提醒。</p>
+        <p className="hint">業主的進度連結看得到預計完工日。</p>
         <label className="checkbox">
           <input type="checkbox" checked={form.needsPermit} onChange={(e) => set('needsPermit', e.target.checked)} />
           需要申請室內裝修許可
@@ -260,6 +365,24 @@ function CaseFormPage() {
           <span>備註</span>
           <textarea className="input" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
+        {issuesInvoices && (
+          <fieldset className="stack fieldset">
+            <legend>
+              發票資訊{' '}
+              {existing?.invoiceInfo?.source === 'client' && !invoiceInfoChanged && <span className="badge">業主填寫</span>}
+            </legend>
+            <InvoiceInfoFields
+              value={invoiceInfo}
+              types={['', 'personal', 'company']}
+              personPlaceholder={form.clientName ? `不填就用業主姓名（${form.clientName}）` : '不填就用業主姓名'}
+              onChange={(next) => {
+                setInvoiceInfo(next)
+                setError('')
+              }}
+            />
+            <p className="hint">業主也能在請款連結自己填。</p>
+          </fieldset>
+        )}
         {existing && (
           <fieldset className="stack fieldset">
             <legend>保固</legend>
@@ -283,7 +406,7 @@ function CaseFormPage() {
                 <ErrorText id={fields.errorId('months')} message={fields.message('months')} />
               </label>
             </div>
-            <p className="hint">留空時以業主在驗收連結簽認的日期起算；沒走線上驗收的案件可以手動填點交日。到期前 30 天會在案件列表提醒。</p>
+            <p className="hint">留空時以業主在驗收連結簽認的日期起算。</p>
             <WarrantyItemsEditor items={warrantyItems} onChange={setWarrantyItems} />
           </fieldset>
         )}
@@ -299,11 +422,11 @@ function CaseFormPage() {
           <a className="button button--secondary button--block" href={caseExportUrl(existing.id)} download>
             下載案件資料（JSON）
           </a>
-          <p className="hint">包含報價、變更單與簽認紀錄、請款、施工日誌、驗收缺失、排程與丈量尺寸，可自行留存備份（照片不含在內）。</p>
+          <p className="hint">不含照片。</p>
           <a className="button button--secondary button--block" href={casePhotosUrl(existing.id)} download>
             下載案件照片（zip）
           </a>
-          <p className="hint">施工日誌、變更單、驗收缺失與選材的照片，依類別分資料夾、日誌照片以日期命名，完工可以整包交給業主。支出收據不會放進去。</p>
+          <p className="hint">不含支出收據，可以整包交給業主。</p>
         </section>
       )}
       {existing && <PeerShareCard caseId={existing.id} caseName={existing.name} />}

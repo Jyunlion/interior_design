@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 const (
@@ -66,6 +68,7 @@ type CrewContact struct {
 	LastWorkedOn string `json:"lastWorkedOn"`
 	CaseCount    int    `json:"caseCount"`
 	CrewContactInput
+	Insurance CrewInsurance `json:"insurance"`
 }
 
 type CrewContactAssignment struct {
@@ -137,7 +140,7 @@ func normalizedTrades(trades []string) []string {
 	result := []string{}
 	for _, trade := range trades {
 		trade = strings.TrimSpace(trade)
-		if trade != "" && !slices.Contains(result, trade) {
+		if trade != "" && !slices.ContainsFunc(result, func(kept string) bool { return domain.SameTrade(kept, trade) }) {
 			result = append(result, trade)
 		}
 	}
@@ -186,7 +189,8 @@ func splitLines(stored string) []string {
 
 func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any) ([]CrewContact, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT k.id, k.name, k.trades, k.aliases, k.phone, k.line_id, k.note, COALESCE(MAX(a.ends_on), ''), COUNT(DISTINCT a.case_id)
+		`SELECT k.id, k.name, k.trades, k.aliases, k.phone, k.line_id, k.note, COALESCE(MAX(a.ends_on), ''), COUNT(DISTINCT a.case_id),
+		        k.insurance_expires_on, k.insurance_note, k.insurance_updated_at, k.insurance_updated_by
 		 FROM crew_contacts k LEFT JOIN (`+crewAssignmentMatches+` m JOIN crew_assignments a ON a.id = m.assignment_id) ON m.contact_id = k.id
 		 WHERE `+where+`
 		 GROUP BY k.id
@@ -198,10 +202,13 @@ func (s *Store) queryCrewContacts(ctx context.Context, where string, args ...any
 	contacts := []CrewContact{}
 	for rows.Next() {
 		var contact CrewContact
-		var trades, aliases string
-		if err := rows.Scan(&contact.ID, &contact.Name, &trades, &aliases, &contact.Phone, &contact.LineID, &contact.Note, &contact.LastWorkedOn, &contact.CaseCount); err != nil {
+		var trades, aliases, insuranceExpiresOn, insuranceNote, insuranceUpdatedBy string
+		var insuranceUpdatedAt sql.NullString
+		if err := rows.Scan(&contact.ID, &contact.Name, &trades, &aliases, &contact.Phone, &contact.LineID, &contact.Note, &contact.LastWorkedOn, &contact.CaseCount,
+			&insuranceExpiresOn, &insuranceNote, &insuranceUpdatedAt, &insuranceUpdatedBy); err != nil {
 			return nil, fmt.Errorf("scan crew contact: %w", err)
 		}
+		contact.Insurance = scanCrewInsurance(insuranceExpiresOn, insuranceNote, insuranceUpdatedAt, insuranceUpdatedBy)
 		contact.Trades = splitLines(trades)
 		contact.Aliases = splitLines(aliases)
 		contacts = append(contacts, contact)

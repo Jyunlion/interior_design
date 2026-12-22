@@ -116,7 +116,7 @@ function RepairSection({ token, repairs, canRepair, reporting, promptElsewhere =
       )}
       {showPrompt && (
         <div className="stack no-print">
-          <p className="hint">家裡有東西要修？拍照說明，設計師會收到通知並與您聯絡。</p>
+          <p className="hint">拍照說明，設計師會與您聯絡。</p>
           <button type="button" className="button button--secondary" onClick={() => setReporting(true)}>
             我要報修
           </button>
@@ -128,7 +128,7 @@ function RepairSection({ token, repairs, canRepair, reporting, promptElsewhere =
             <li key={repair.id} className="group__item">
               <div className="row">
                 <span className="group__title">{repair.location || '報修'}</span>
-                <StatusBadge status={repair.status} />
+                <StatusBadge status={repair.status === 'open' ? 'received' : repair.status} />
               </div>
               <p className="pre-wrap">{repair.description}</p>
               <span className="muted">

@@ -14,7 +14,3 @@
 ## 技術設計
 - `store.RequestPayment` 在尚未請款時呼叫 `requireConfirmedQuoteForConstruction`（一個查詢：款項種類為工程款且案件沒有 `confirmed` 報價）→ `ErrWrongState: quote is not confirmed yet`，訊息表加中文。
 - 前端 `InstallmentSchedule` 在 `plan.planned` 時多一行 `muted` 說明。
-
-## 驗證方式
-- 後端 `billing_before_confirm_test.go`（草稿／已送出擋下且不留請款時間、設計費與代墊款可請、確認後可請）；既有請款測試補上確認報價，`milestone_plan_test` 改用記錄收款驗證分期凍結。
-- 前端 `InstallmentSchedule.test.tsx`。wf-verify 全套。

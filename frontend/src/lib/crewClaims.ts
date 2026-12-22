@@ -1,4 +1,6 @@
-import type { CrewClaim, CrewContactClaim, ShareCrewClaimStatus } from '../api/types.ts'
+import type { CrewClaim, CrewContactClaim, ShareCrewClaimStatus, ShareCrewLabor, ShareCrewPay } from '../api/types.ts'
+import { laborPayDue } from './crewLabor.ts'
+import { crewPayRemaining } from './crewPay.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { crewGreeting } from './greeting.ts'
 
@@ -97,11 +99,19 @@ export function openReturnedClaims<T extends { status: ShareCrewClaimStatus; res
   return claims.filter((claim) => claim.status === 'returned' && !claim.resubmitted)
 }
 
-export function crewClaimsSummary(claims: { status: ShareCrewClaimStatus; resubmitted: boolean }[]): CrewClaimsSummary {
+export function crewClaimable(crew: { pay?: ShareCrewPay | null; labor?: ShareCrewLabor | null }): number {
+  if (crew.labor) {
+    return laborPayDue(crew.labor.dayRate, crew.labor.days, crew.labor.claimed).due
+  }
+  return crew.pay ? crewPayRemaining(crew.pay) : 0
+}
+
+export function crewClaimsSummary(claims: { status: ShareCrewClaimStatus; resubmitted: boolean }[], claimable = 0): CrewClaimsSummary {
   const returned = openReturnedClaims(claims).length
   const count = (status: ShareCrewClaimStatus) => claims.filter((claim) => claim.status === status).length
   const parts = [
     returned > 0 ? `${returned} 筆被退回，請看原因` : '',
+    claimable > 0 ? `還可請 ${formatMoney(claimable)}` : '',
     count('pending') > 0 ? `${count('pending')} 筆待核對` : '',
     count('recorded') > 0 ? `已記帳 ${count('recorded')} 筆` : '',
     count('paid') > 0 ? `已付款 ${count('paid')} 筆` : '',

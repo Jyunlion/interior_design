@@ -19,6 +19,3 @@
 ## 技術設計
 - 後端：`caseWithSummary` 改回傳 `caseDetail{CaseWithSummary, stage}`，`designerCaseStage`（`progress_stage.go`）讀該案排程後呼叫 `progressStage`；只有單一案件的回應（取得、新增、修改、封存）多一次查詢，案件列表不算。
 - 前端：`Case.stage?`；`lib/progressStage.ts` 新增 `stageSummaryLine`；`CaseDetailPage` 顯示 `.case-head__stage`；`weeklyReport` 讀 `caseData.stage`；`ScheduleTab` 新增 `onChanged`。
-
-## 驗證方式
-- `TestDesignerCaseShowsStageOnlyOnCasePage`；`progressStage.test.ts`、`weeklyReport.test.ts`、`CaseDetailPage.test.tsx`、`ScheduleTab.test.tsx`；wf-verify 全套。

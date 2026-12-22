@@ -16,6 +16,8 @@ const (
 	SignChangeOrder SignatureKind = "change_order"
 	SignAcceptance  SignatureKind = "acceptance"
 	SignSettlement  SignatureKind = "settlement"
+	SignDrawing     SignatureKind = "drawing"
+	SignHandover    SignatureKind = "handover"
 )
 
 const (

@@ -1,5 +1,7 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ClientDoneTask, ClientTodo, ClientTodoKind } from '../../api/types.ts'
+import { clientItemsAnchor, quantityText } from '../../lib/clientItems.ts'
+import { clientFeedbackAnchor } from '../../lib/clientFeedback.ts'
 import { changeAmountText } from '../../lib/clientMessages.ts'
 import { formatMoney } from '../../lib/format.ts'
 import { monthDay } from '../../lib/moneyLineState.ts'
@@ -19,8 +21,14 @@ const actions: Record<ClientTodoKind, string> = {
   meeting: '確認會議紀錄',
   acceptance: '完工驗收簽名',
   settlement: '確認結算單',
+  drawing: '簽名確認圖面',
   task: '設計師請您',
+  client_item: '自備品送到工地',
+  feedback: '留下完工回饋',
+  handover: '交屋點交簽收',
 }
+
+const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, feedback: clientFeedbackAnchor }
 
 function dueText(todo: ClientTodo): string {
   if (!todo.dueOn) {
@@ -28,6 +36,9 @@ function dueText(todo: ClientTodo): string {
   }
   if (todo.kind === 'quote') {
     return `報價有效至 ${formatDay(todo.dueOn)}`
+  }
+  if (todo.kind === 'client_item') {
+    return `請於 ${formatDay(todo.dueOn)}前送到工地`
   }
   const label = todo.kind === 'change_order' ? '回覆期限' : '付款期限'
   return `${label} ${formatDay(todo.dueOn)}`
@@ -39,6 +50,15 @@ function detail(todo: ClientTodo): string {
   }
   if (todo.kind === 'acceptance') {
     return '缺失都已改善，請確認後簽名'
+  }
+  if (todo.kind === 'client_item') {
+    return `${todo.title}${quantityText(todo.count ?? 1)}`
+  }
+  if (todo.kind === 'feedback') {
+    return '有空時給我們評分與幾句話'
+  }
+  if (todo.kind === 'handover') {
+    return todo.count ? `還有 ${todo.count} 項等您確認收到` : '都確認收到了，請簽名'
   }
   return todo.title
 }
@@ -79,11 +99,11 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
             {todo.overdue && '・已逾期'}
           </span>
         )}
-        {!todo.token && <span className="muted">請向設計師索取連結</span>}
+        {!todo.token && !anchors[todo.kind] && <span className="muted">請向設計師索取連結</span>}
       </span>
       <span className="group__aside">
         {amount ? <TodoAmount kind={todo.kind} amount={amount} /> : null}
-        {todo.token && <span className="chevron" aria-hidden="true">›</span>}
+        {(todo.token || anchors[todo.kind]) && <span className="chevron" aria-hidden="true">›</span>}
       </span>
     </>
   )
@@ -124,6 +144,10 @@ function ClientTodos({ token, todos, doneTasks = [], onUpdated }: UpdateProps & 
           <li key={`${todo.kind}-${todo.token ?? todo.id ?? index}`}>
             {todo.kind === 'task' ? (
               <ClientTaskItem token={token} todo={todo} onUpdated={onUpdated} />
+            ) : anchors[todo.kind] ? (
+              <a className="group__link" href={`#${anchors[todo.kind]}`}>
+                <TodoBody todo={todo} />
+              </a>
             ) : todo.token ? (
               <a className="group__link" href={`/s/${todo.token}`}>
                 <TodoBody todo={todo} />

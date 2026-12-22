@@ -374,6 +374,9 @@ func (s *Store) ConfirmQuote(ctx context.Context, id int64, by Requester) (Quote
 		if err := s.ensureQuoteValid(ctx, tx, id); err != nil {
 			return err
 		}
+		if err := applyQuoteRevisionToPayments(ctx, tx, caseID, id); err != nil {
+			return err
+		}
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE quotes SET status = ?, confirmed_at = ?, confirmed_by = ?, confirmed_ip = ?, confirmed_user_agent = ? WHERE id = ?`,

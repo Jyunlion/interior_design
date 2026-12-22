@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetTargetMargin } from '../lib/targetMargin.ts'
 import ChangeOrderPage from './ChangeOrderPage.tsx'
+import { settleEffects } from '../test/settle.ts'
 
 const saved = {
   id: 9,
@@ -75,6 +76,34 @@ describe('ChangeOrderPage new order draft', () => {
     const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
     expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=12000')
     expect(previewUrl).not.toContain('changeOrderId')
+  })
+
+  it('shows how signing the draft moves the budget gap, and nothing without a budget', async () => {
+    const contract = { contractTotal: 980_000, taxRate: 0 }
+    let budget = 1_000_000
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/change-order-billing-preview')) {
+          return respond({ billing: null })
+        }
+        return respond(url.endsWith('/client-requests') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '', budget, summary: contract })
+      }),
+    )
+    const item = { key: 'x', trade: '木作', name: '書櫃', unit: '式', quantity: '1', unitPrice: '52500', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '加做書櫃', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    const first = renderNew()
+
+    const line = await screen.findByText('簽了之後：超出預算 NT$ 32,500（3.3%）')
+    expect(line).toHaveAttribute('data-state', 'slightlyOver')
+    first.unmount()
+
+    budget = 0
+    renderNew()
+    await screen.findByDisplayValue('加做書櫃')
+    await settleEffects()
+    expect(screen.queryByText(/簽了之後/)).not.toBeInTheDocument()
   })
 
   it('previews the billing period on a draft converted from a client request once a price is entered', async () => {
@@ -312,6 +341,29 @@ describe('ChangeOrderPage new order draft', () => {
     await waitFor(() => expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('王太太您好，您提的「主臥」已整理成變更單 #1'))
   })
 
+  it('offers a sent change order as an Excel download', async () => {
+    const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/client-requests') || url.endsWith('/link-opens')) {
+          return respond([])
+        }
+        return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const link = await screen.findByRole('link', { name: '下載 Excel' })
+    expect(link.getAttribute('href')).toBe('/api/change-orders/9/change-order.xlsx')
+  })
+
   it('keeps the LINE share in the bottom bar and asks before withdrawing a sent change order', async () => {
     const sent = { ...saved, status: 'sent', total: 3000, shareToken: 'co-token', billing: { merged: false, periods: [{ number: 2, name: '木作進場' }] } }
     const posts: string[] = []
@@ -344,7 +396,7 @@ describe('ChangeOrderPage new order draft', () => {
     const withdraw = screen.getByRole('button', { name: '撤回修改' })
     expect(withdraw.closest('.action-bar')).toBeNull()
     fireEvent.click(withdraw)
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('變更單回到草稿可以修改，改好再按「送給業主簽認」')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('變更單回到草稿，改好再按「送給業主簽認」')
     fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
     await waitFor(() => expect(posts).toEqual(['/api/change-orders/9/withdraw']))
   })

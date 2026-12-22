@@ -1,0 +1,94 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ShareClosing, ShareView } from '../api/types.ts'
+import ClosingPackPage from './ClosingPackPage.tsx'
+
+const line = { name: '第一期', amount: 300000, status: 'paid' as const, paidOn: '2026-12-01', receiptNo: 'AB-1' }
+const section = { lines: [line, { name: '尾款', amount: 100000, status: 'pending' as const }], total: 400000, paid: 300000, remaining: 100000 }
+const empty = { lines: [], total: 0, paid: 0, remaining: 0 }
+
+const warranty = {
+  status: 'active' as const,
+  startsOn: '2026-12-10',
+  endsOn: '2027-12-10',
+  daysLeft: 355,
+  months: 12,
+  items: [{ status: 'active' as const, startsOn: '2026-12-10', endsOn: '2028-12-10', daysLeft: 720, trade: '水電', months: 24, note: '' }],
+}
+
+const view = {
+  kind: 'progress',
+  case: { name: '林宅', address: '台中市西區民生路 10 號', clientName: '林小姐' },
+  studio: { name: '林設計', phone: '0225550000' },
+  progress: {
+    acceptedAt: '2026-12-10T02:00:00Z',
+    acceptedBy: '林小姐',
+    warranty,
+    careGuides: [{ trade: '水電', tips: ['定期清理排水孔'] }],
+    documents: [{ id: 9, groupId: 1, title: '平面圖', category: 'drawing', version: 2, createdAt: '2026-12-05T02:00:00Z' }],
+    money: { contractReady: true, construction: section, retentionHeld: 0, designFees: empty, advances: empty, paidTotal: 300000, remainingTotal: 100000 },
+  },
+} as unknown as ShareView
+
+const closing: ShareClosing = {
+  handover: { signedAt: '2026-12-12T02:00:00Z', signedBy: '林小姐', items: [{ name: '大門鑰匙', quantity: 3, note: '含磁扣', receivedAt: '2026-12-12T01:00:00Z' }] },
+  settlement: null,
+}
+
+function show(shared: ShareView, extra: ShareClosing) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const body = String(input).endsWith('/closing') ? extra : shared
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    }),
+  )
+  render(
+    <MemoryRouter initialEntries={['/s/abc/closing']}>
+      <Routes>
+        <Route path="/s/:token/closing" element={<ClosingPackPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('ClosingPackPage', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('gathers acceptance, warranty, care notes, handover, documents and payments', async () => {
+    show(view, closing)
+    expect(await screen.findByRole('heading', { level: 1, name: '林宅' })).toBeInTheDocument()
+    expect(screen.getByText(/驗收日期 2026\/12\/10・林小姐 簽收驗收/)).toBeInTheDocument()
+    expect(screen.getByText(/保固到期日 2028\/12\/10/)).toBeInTheDocument()
+    expect(screen.getByText('水電 24 個月')).toBeInTheDocument()
+    expect(screen.getByText('定期清理排水孔')).toBeInTheDocument()
+    expect(screen.getByText(/林小姐 於 2026\/12\/12 簽收交屋/)).toBeInTheDocument()
+    expect(screen.getByText('大門鑰匙 ×3')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '平面圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
+    expect(screen.getByText('合約總額（含變更單）')).toBeInTheDocument()
+    expect(screen.getByText(/2026\/12\/01 已收款・收據 AB-1/)).toBeInTheDocument()
+    expect(screen.getByText(/尚未收款/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '完工結算單' })).toBeNull()
+  })
+
+  it('prints through window.print', async () => {
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    show(view, closing)
+    const button = await screen.findByRole('button', { name: '列印或存成 PDF' })
+    button.click()
+    expect(print).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves out empty handover, drawings and care sections instead of telling the client there is nothing', async () => {
+    const bare = { ...view, progress: { ...view.progress, careGuides: [], documents: [] } } as ShareView
+    show(bare, { handover: null, settlement: null })
+    expect(await screen.findByRole('heading', { name: '保固卡' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '付款紀錄' })).toBeInTheDocument()
+    for (const name of ['交屋點交', '最終圖面與合約', '保養須知']) {
+      expect(screen.queryByRole('heading', { name })).toBeNull()
+    }
+    expect(screen.queryByText(/尚無|沒有可下載|沒有對應/)).toBeNull()
+  })
+})

@@ -9,6 +9,7 @@ import (
 )
 
 func TestCrewContactDetailListsLastAgreedPayPerTrade(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	home := tc.newCase("王宅")
@@ -31,7 +32,7 @@ func TestCrewContactDetailListsLastAgreedPayPerTrade(t *testing.T) {
 	if pays := detail().LastPays; pays == nil || len(pays) != 0 {
 		t.Fatalf("no history last pays = %+v", pays)
 	}
-	schedule(other, "水電", "阿明", "", "2026-10-01", 60000)
+	schedule(other, "水電工程", "阿明", "", "2026-10-01", 60000)
 	schedule(home, "水電", "李大明", "", "2026-11-01", 65000)
 	schedule(home, "水電", "李大明", "", "2026-12-01", 0)
 	schedule(other, " 泥作 ", "小李", "0912345678", "2026-09-01", 30000)
@@ -50,6 +51,7 @@ func TestCrewContactDetailListsLastAgreedPayPerTrade(t *testing.T) {
 }
 
 func TestCrewContactDetailQueryCountDoesNotGrowWithTrades(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	caseID := tc.newCase("王宅")
@@ -74,6 +76,7 @@ func TestCrewContactDetailQueryCountDoesNotGrowWithTrades(t *testing.T) {
 }
 
 func TestDayRemindersCarryAgreedPayForUnsettledMark(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")

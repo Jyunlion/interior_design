@@ -131,3 +131,72 @@ func TestEncodeDownloadOmitsSubscriptionHeadersAndMarksBusy(t *testing.T) {
 		}
 	}
 }
+
+func dateOnlyEvent(skip ...string) Event {
+	event := Event{UID: "crew-1@interior-design", Summary: "進場", StartsOn: day("2026-12-24"), EndsOn: day("2026-12-31")}
+	for _, value := range skip {
+		event.SkipDays = append(event.SkipDays, day(value))
+	}
+	return event
+}
+
+func encodeEvents(events ...Event) string {
+	return Calendar{Stamp: day("2026-12-01"), Events: events, Download: true}.Encode()
+}
+
+func TestSkipDaysSplitEventIntoConsecutiveWorkingDayEvents(t *testing.T) {
+	body := encodeEvents(dateOnlyEvent("2026-12-25", "2026-12-27", "2026-12-29"))
+	for _, want := range []string{
+		"UID:crew-1@interior-design\r\nDTSTAMP:20261201T000000Z\r\nDTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261225\r\n",
+		"UID:crew-1-part2@interior-design\r\nDTSTAMP:20261201T000000Z\r\nDTSTART;VALUE=DATE:20261226\r\nDTEND;VALUE=DATE:20261227\r\n",
+		"UID:crew-1-part3@interior-design\r\nDTSTAMP:20261201T000000Z\r\nDTSTART;VALUE=DATE:20261228\r\nDTEND;VALUE=DATE:20261229\r\n",
+		"UID:crew-1-part4@interior-design\r\nDTSTAMP:20261201T000000Z\r\nDTSTART;VALUE=DATE:20261230\r\nDTEND;VALUE=DATE:20270101\r\n",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q in:\n%s", want, body)
+		}
+	}
+	if strings.Count(body, "BEGIN:VEVENT") != 4 || strings.Contains(body, "EXDATE") || strings.Contains(body, "RRULE") {
+		t.Fatalf("want 4 plain events:\n%s", body)
+	}
+}
+
+func TestSkipDaysTrimEdgesAndKeepWholeSpanWhenNothingIsLeft(t *testing.T) {
+	trimmed := encodeEvents(dateOnlyEvent("2026-12-24", "2026-12-31"))
+	if !strings.Contains(trimmed, "DTSTART;VALUE=DATE:20261225\r\nDTEND;VALUE=DATE:20261231\r\n") || strings.Count(trimmed, "BEGIN:VEVENT") != 1 {
+		t.Fatalf("edges not trimmed:\n%s", trimmed)
+	}
+	all := encodeEvents(Event{UID: "a", StartsOn: day("2026-12-27"), EndsOn: day("2026-12-27"), SkipDays: []time.Time{day("2026-12-27")}})
+	if !strings.Contains(all, "DTSTART;VALUE=DATE:20261227\r\nDTEND;VALUE=DATE:20261228\r\n") || strings.Count(all, "BEGIN:VEVENT") != 1 {
+		t.Fatalf("fully skipped event should stay whole:\n%s", all)
+	}
+}
+
+func TestSkipDaysIgnoredForTimedEventsAndOutsideDays(t *testing.T) {
+	timed := Event{UID: "t", StartsOn: day("2026-12-24"), EndsOn: day("2026-12-26"), StartsAt: day("2026-12-24").Add(time.Hour), Duration: time.Hour, SkipDays: []time.Time{day("2026-12-25")}}
+	if strings.Count(encodeEvents(timed), "BEGIN:VEVENT") != 1 {
+		t.Fatal("timed event must stay single")
+	}
+	outside := encodeEvents(dateOnlyEvent("2027-01-05"))
+	if strings.Count(outside, "BEGIN:VEVENT") != 1 || !strings.Contains(outside, "DTEND;VALUE=DATE:20270101\r\n") {
+		t.Fatalf("days outside the span must not split:\n%s", outside)
+	}
+}
+
+func TestSplitEventsFoldLongDescriptionsAndKeepUIDWithoutDomain(t *testing.T) {
+	event := dateOnlyEvent("2026-12-25")
+	event.UID = "plain"
+	event.Description = "不能施工：" + strings.Repeat("12/25（五）行憲紀念日、", 12)
+	body := encodeEvents(event)
+	if !strings.Contains(body, "UID:plain-part2\r\n") {
+		t.Fatalf("uid without domain:\n%s", body)
+	}
+	for _, line := range strings.Split(body, "\r\n") {
+		if len(line) > 75 || !utf8.ValidString(line) {
+			t.Fatalf("bad folded line %q", line)
+		}
+	}
+	if unfolded := strings.ReplaceAll(body, "\r\n ", ""); strings.Count(unfolded, "DESCRIPTION:不能施工：") != 2 {
+		t.Fatalf("each part keeps the description:\n%s", unfolded)
+	}
+}

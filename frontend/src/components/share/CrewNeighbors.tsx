@@ -75,7 +75,7 @@ function CrewNeighbors({ crew, today = todayInTaipei() }: { crew: ShareCrew; tod
           </li>
         ))}
       </ol>
-      <p className="hint">只列前後 30 天內的工種。前一個工種沒做完，進場前先 LINE 問設計師。</p>
+      <p className="hint">前一個工種沒做完，進場前先 LINE 問設計師。</p>
     </ShareFold>
   )
 }

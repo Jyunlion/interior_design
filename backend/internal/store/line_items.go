@@ -76,6 +76,9 @@ type queryer interface {
 }
 
 func loadItemsForCase(ctx context.Context, q queryer, kind ownerKind, ownerTable string, scope caseScope) (map[int64][]domain.LineItem, error) {
+	if reads, ok := caseReadsFor(ctx, scope); ok {
+		return reads.itemsOf(ctx, q, kind)
+	}
 	where, args := scope.filter("case_id")
 	rows, err := q.QueryContext(ctx,
 		`SELECT owner_id, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost

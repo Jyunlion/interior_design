@@ -19,6 +19,3 @@
 ## 技術設計
 - `LineItemsEditor` 新增 `restored` prop，只影響初始 `openKey`；`addBlank` 先找 `isUntouchedBlank`，已展開就重新捲動並聚焦名稱。
 - `index.css` 新增 `.item-row__toggle`，摘要列第二列改為明細＋收合提示。
-
-## 驗證方式
-- `LineItemsEditor.test.tsx`（沿用空白列、還原不展開與無障礙名稱）、`QuotePage.test.tsx`、`ChangeOrderPage.test.tsx`；e2e `quote-restore.spec.ts`；wf-verify 全套。

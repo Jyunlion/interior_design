@@ -11,6 +11,7 @@ import (
 )
 
 func TestCrewLastPayPrefersSameTradeThenSameCaseThenLatest(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodGet, "/api/cases/1/crew-last-pay?crewName=阿明&trade=水電", nil, http.StatusUnauthorized, nil)
 	tc.login()
@@ -43,6 +44,9 @@ func TestCrewLastPayPrefersSameTradeThenSameCaseThenLatest(t *testing.T) {
 	if got := last(home, "阿明", "水電"); got == nil || got.Amount != 65000 || got.Trade != "水電" || got.CaseName != "陳宅" {
 		t.Fatalf("cross-case same trade = %+v", got)
 	}
+	if got := last(home, "阿明", "水電工程"); got == nil || got.Amount != 65000 || got.CaseName != "陳宅" {
+		t.Fatalf("same trade written differently = %+v", got)
+	}
 	schedule(home, "水電", "阿明", "2026-09-01", 50000)
 	if got := last(home, "阿明", "水電"); got == nil || got.Amount != 50000 || got.CaseID != home {
 		t.Fatalf("same case first = %+v", got)
@@ -59,6 +63,7 @@ func TestCrewLastPayPrefersSameTradeThenSameCaseThenLatest(t *testing.T) {
 }
 
 func TestCrewLastPayMatchesContactAliases(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	home := tc.newCase("王宅")
@@ -77,6 +82,7 @@ func TestCrewLastPayMatchesContactAliases(t *testing.T) {
 }
 
 func TestDayRemindersIncludeCrewWorkWithoutMoney(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("林宅")
@@ -118,6 +124,7 @@ func TestDayRemindersIncludeCrewWorkWithoutMoney(t *testing.T) {
 }
 
 func TestDayRemindersQueryCountDoesNotGrowWithCrews(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 	addCrew := func(name string) {

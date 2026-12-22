@@ -9,6 +9,7 @@ import (
 )
 
 func TestCrewScheduleAcrossCases(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home, office store.CaseWithSummary
@@ -62,6 +63,7 @@ func TestCrewScheduleAcrossCases(t *testing.T) {
 }
 
 func TestProgressLinkShowsUpcomingTradesWithoutCrewDetails(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

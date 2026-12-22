@@ -1,12 +1,16 @@
+import ErrorText from '../ErrorText.tsx'
 import { useEffect, useRef, type PointerEvent } from 'react'
 
 type SignaturePadProps = {
   onChange: (dataUrl: string) => void
+  error?: string
+  errorId?: string
+  control?: Record<string, unknown>
 }
 
 const strokeWidth = 2.5
 
-function SignaturePad({ onChange }: SignaturePadProps) {
+function SignaturePad({ onChange, error = '', errorId, control }: SignaturePadProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
 
@@ -69,7 +73,7 @@ function SignaturePad({ onChange }: SignaturePadProps) {
   }
 
   return (
-    <div className="signature-pad">
+    <div className="signature-pad" tabIndex={-1} {...control}>
       <div className="row">
         <span>請在框內簽名</span>
         <button type="button" className="button button--quiet button--small" onClick={clear}>
@@ -87,6 +91,7 @@ function SignaturePad({ onChange }: SignaturePadProps) {
         onPointerLeave={end}
         onPointerCancel={end}
       />
+      <ErrorText message={error} id={errorId} />
     </div>
   )
 }

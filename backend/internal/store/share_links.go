@@ -25,6 +25,9 @@ const (
 
 	ShareCrewStatement ShareKind = "crew_statement"
 	ShareCrewSchedule  ShareKind = "crew_schedule"
+
+	ShareDrawingApproval ShareKind = "drawing_approval"
+	ShareHandover        ShareKind = "handover"
 )
 
 type ShareLink struct {
@@ -88,6 +91,9 @@ func activeShareToken(ctx context.Context, q interface {
 }
 
 func activeShareTokensForCase(ctx context.Context, q queryer, kind ShareKind, scope caseScope) (map[int64]string, error) {
+	if reads, ok := caseReadsFor(ctx, scope); ok {
+		return reads.shareTokensOf(ctx, q, kind)
+	}
 	where, args := scope.filter("case_id")
 	rows, err := q.QueryContext(ctx,
 		`SELECT target_id, token FROM share_links WHERE `+where+` AND kind = ? AND revoked_at IS NULL ORDER BY created_at`,

@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { acceptedMarginsExportUrl, api, errorMessage } from '../api/client.ts'
-import type { MonthlyReport, ReportAcceptedCase, Studio } from '../api/types.ts'
+import type { MonthlyReport, ReportAcceptedCase } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, type Margin } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel, paymentMethodText } from '../lib/payments.ts'
@@ -25,17 +26,6 @@ function Amount({ value }: { value: number }) {
   return <span className="money">{numberFormat.format(value)}</span>
 }
 
-function StudioHeader({ studio }: { studio: Studio }) {
-  const contact = [studio.phone && `電話 ${studio.phone}`, studio.taxId && `統編 ${studio.taxId}`].filter(Boolean).join('　')
-  return (
-    <div className="report__studio">
-      <strong>{studio.name || '設計工作室'}</strong>
-      {contact && <span>{contact}</span>}
-      {studio.address && <span>{studio.address}</span>}
-    </div>
-  )
-}
-
 function Summary({ report }: { report: MonthlyReport }) {
   return (
     <dl className="report-summary" aria-label="月報摘要">
@@ -43,6 +33,11 @@ function Summary({ report }: { report: MonthlyReport }) {
         <dt>本月收款</dt>
         <dd>
           <Money amount={report.received} />
+          {(report.refunded ?? 0) > 0 && (
+            <span className="muted report-summary__note">
+              已扣業主退款 <Money amount={report.refunded ?? 0} />
+            </span>
+          )}
           {(report.advanceIn ?? 0) > 0 && (
             <span className="muted report-summary__note">
               其中代墊款收回 <Money amount={report.advanceIn ?? 0} />
@@ -176,7 +171,7 @@ function ReportBody({ report }: { report: MonthlyReport }) {
   return (
     <article className="report">
       <header className="report__head">
-        <StudioHeader studio={report.studio} />
+        <ReportStudioHeader studio={report.studio} />
         <h1 className="report__title">{monthTitle(report.month)} 收支月報</h1>
         <p className="muted">
           期間 {formatDate(report.from)}–{formatDate(report.to)}，應收款計至 {formatDate(report.asOf)}；表格金額單位：新台幣元
@@ -241,15 +236,16 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           </thead>
           <tbody>
             {report.collections.map((c) => (
-              <tr key={c.milestoneId}>
+              <tr key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
                 <td className="date">{shortDate(c.paidOn)}</td>
                 <td>
                   {c.caseName}・{c.name}
                   {c.advance && <span className="report-table__sub">代墊款收回</span>}
+                  {c.refundId && <span className="report-table__sub">退給業主（收入減項）</span>}
                   {c.clientName && <span className="report-table__sub">{c.clientName}</span>}
                 </td>
                 <td className="report-table__receipt">
-                  {c.receiptNo || <span className="muted">{c.invoiceNotNeeded ? '不用開' : '未填'}</span>}
+                  {c.receiptNo || <span className="muted">{c.refundId ? '—' : c.invoiceNotNeeded ? '不用開' : '未填'}</span>}
                   {paymentMethodText(c) && <span className="report-table__sub">{paymentMethodText(c)}</span>}
                 </td>
                 <td className="num">
@@ -429,7 +425,8 @@ function ReportBody({ report }: { report: MonthlyReport }) {
                 <td>
                   {r.caseName}・{r.name}
                   <span className={`report-table__sub${r.status === 'overdue' ? ' text-danger' : ''}`}>
-                    {r.status === 'overdue' ? '逾期' : r.status === 'partial' ? '部分收款' : '已請款'}，{r.daysOutstanding} 天
+                    {r.status === 'overdue' ? '逾期' : r.status === 'partial' ? '部分收款' : '已請款'}
+                    {r.daysOutstanding >= 0 && `，${r.daysOutstanding} 天`}
                     {(r.paidAmount ?? 0) > 0 && `，已收 ${formatMoney(r.paidAmount ?? 0)}`}
                   </span>
                 </td>
@@ -527,7 +524,7 @@ function MonthlyReportPage() {
             }}
           />
         </label>
-        <p className="hint">按「列印／存 PDF」後，在列印視窗選「儲存為 PDF」，就能傳給記帳士。</p>
+        <p className="hint">在列印視窗選「儲存為 PDF」。</p>
       </div>
       <ErrorText message={error} />
       {report && report.month === month && <ReportBody report={report} />}

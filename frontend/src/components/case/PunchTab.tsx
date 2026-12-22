@@ -105,13 +105,12 @@ function PunchTab({ caseData, onChanged }: Props) {
             {caseData.acceptedBy} 已於 {formatDateTime(caseData.acceptedAt)} 簽認驗收完成
           </p>
           {caseData.acceptanceSigned && <SignatureImage src={signatureUrl('acceptance', caseData.id)} name={caseData.acceptedBy} />}
-          <p className="hint">保固期間業主可以用進度連結拍照報修，報修會出現在這裡和首頁。</p>
         </>
       ) : (
         loaded && (
           <p className="hint">
             {openCount > 0 ? `還有 ${openCount} 項待改善。` : '目前沒有待改善的缺失。'}
-            把驗收連結傳給業主，業主可以看到每一項的改善狀況，全部改好後在連結上簽認驗收。
+            全部改好後，業主在驗收連結簽認。
           </p>
         )
       )}
@@ -139,7 +138,7 @@ function PunchTab({ caseData, onChanged }: Props) {
       )}
       {tradeGroups.length > 0 && (
         <div className="stack">
-          <p className="hint">依工種把待改善的項目傳給負責師傅，師傅改好會在連結上拍照回報：</p>
+          <p className="hint">把待改善的項目傳給師傅</p>
           <div className="button-row">
             {tradeGroups.map((group) => (
               <button key={group.tradeKey} type="button" className="button button--line button--small" onClick={() => handleDispatch(group)}>

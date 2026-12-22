@@ -77,7 +77,7 @@ function PhrasePicker({ preferredTrades, onPick }: Props) {
   return (
     <section className="phrases stack" aria-label="常用句">
       <div className="phrases__head">
-        <span className="hint">{managing ? '管理常用句：點 × 刪除，或在下面新增' : '常用句，點一下加到內容：'}</span>
+        <span className="hint">{managing ? '管理常用句' : '常用句'}</span>
         <button type="button" className="button button--quiet button--small" onClick={() => (managing ? setManaging(false) : startManaging())}>
           {managing ? '完成' : '管理'}
         </button>

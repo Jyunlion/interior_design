@@ -1,4 +1,5 @@
 import type { ChangeOrderBilling, ChangeOrderBillingPeriod, ChangeOrderStatus } from '../api/types.ts'
+import { formatMoney } from './format.ts'
 
 function periodText(period: ChangeOrderBillingPeriod): string {
   return /^第\s*\d+\s*期/.test(period.name) ? period.name : `第 ${period.number} 期（${period.name}）`
@@ -18,5 +19,14 @@ export function changeOrderBillingText(total: number, status: ChangeOrderStatus,
   if (billing.merged) {
     return `這筆減少已從${periods}扣除`
   }
+  const overpaid = billing.overpaid ?? 0
+  if (overpaid > 0) {
+    return periods ? `同意後這筆減少會從${periods}扣除，扣完仍多付 ${formatMoney(overpaid)}，設計師會與您確認退款` : changeOrderOverpaidText(billing)
+  }
   return periods ? `同意後這筆減少會從${periods}扣除` : '各期都已請款，同意後這筆減少會在結算時扣除'
+}
+
+export function changeOrderOverpaidText(billing: ChangeOrderBilling | undefined): string {
+  const overpaid = billing?.overpaid ?? 0
+  return overpaid > 0 ? `您已多付 ${formatMoney(overpaid)}，同意後設計師會與您確認退款` : ''
 }

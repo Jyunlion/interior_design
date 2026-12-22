@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import type { Settlement, SettlementPayment } from '../api/types.ts'
+import type { ClientRefund, Settlement, SettlementPayment } from '../api/types.ts'
 import { formatMoney } from '../lib/format.ts'
+import { refundedTotal, refundHowText } from '../lib/settlement.ts'
 
 type RowProps = { label: ReactNode; note?: string; amount: number; signed?: boolean; tone?: 'total' | 'due' }
 
@@ -74,8 +75,41 @@ function Advances({ settlement }: { settlement: Settlement }) {
   )
 }
 
-function SettlementStatement({ settlement }: { settlement: Settlement }) {
+const overpaidNote = '多收的款項會再與您確認退還或抵扣方式'
+
+function DueRows({ settlement, refunds }: { settlement: Settlement; refunds: ClientRefund[] }) {
+  if (refunds.length === 0) {
+    return settlement.dueNow >= 0 ? (
+      <Row label="本次應付尾款" amount={settlement.dueNow} tone="due" />
+    ) : (
+      <Row label="溢收金額" note={overpaidNote} amount={-settlement.dueNow} tone="due" />
+    )
+  }
+  const after = settlement.dueNow + refundedTotal(refunds)
+  return (
+    <>
+      {settlement.dueNow >= 0 ? <Row label="本次應付尾款" amount={settlement.dueNow} /> : <Row label="溢收金額" amount={-settlement.dueNow} />}
+      {refunds.map((refund) => (
+        <Row key={refund.id} label="已退款" note={`${shortDate(refund.refundedOn)} ${refundHowText(refund)}`} amount={refund.amount} />
+      ))}
+      {after < 0 && <Row label="尚未退還" note={overpaidNote} amount={-after} tone="due" />}
+      {after === 0 && <Row label="溢收已全數退還" amount={0} tone="due" />}
+      {after > 0 && <Row label="退款後應付" amount={after} tone="due" />}
+    </>
+  )
+}
+
+function balanceLabel(settlement: Settlement): string {
+  const waived = (settlement.waivedTotal ?? 0) > 0
+  if (settlement.balance < 0) {
+    return waived ? '已收 + 折讓 − 結算工程總價' : '已收 − 結算工程總價'
+  }
+  return waived ? '結算工程總價 − 已收 − 折讓' : '結算工程總價 − 已收'
+}
+
+function SettlementStatement({ settlement, refunds = [] }: { settlement: Settlement; refunds?: ClientRefund[] }) {
   const { quote } = settlement
+  const overpaid = settlement.balance < 0
   return (
     <div className="statement">
       <Section title="一、工程合約">
@@ -106,9 +140,9 @@ function SettlementStatement({ settlement }: { settlement: Settlement }) {
         ))}
         <Row label="已收合計" amount={settlement.paidTotal} tone="total" />
       </Section>
-      <Section title="四、尾款">
+      <Section title={overpaid ? '四、溢收' : '四、尾款'}>
         {(settlement.waivedTotal ?? 0) > 0 && <Row label="設計師折讓（不再收取）" amount={-(settlement.waivedTotal ?? 0)} />}
-        <Row label={(settlement.waivedTotal ?? 0) > 0 ? '結算工程總價 − 已收 − 折讓' : '結算工程總價 − 已收'} amount={settlement.balance} />
+        <Row label={balanceLabel(settlement)} amount={Math.abs(settlement.balance)} />
         {settlement.retentionHeld > 0 && (
           <Row
             label="其中保留款，日後再收"
@@ -116,11 +150,7 @@ function SettlementStatement({ settlement }: { settlement: Settlement }) {
             amount={-settlement.retentionHeld}
           />
         )}
-        {settlement.dueNow >= 0 ? (
-          <Row label="本次應付尾款" amount={settlement.dueNow} tone="due" />
-        ) : (
-          <Row label="溢收金額" note="多收的款項會再與您確認退還或抵扣方式" amount={-settlement.dueNow} tone="due" />
-        )}
+        <DueRows settlement={settlement} refunds={refunds} />
       </Section>
       <DesignFees settlement={settlement} />
       <Advances settlement={settlement} />

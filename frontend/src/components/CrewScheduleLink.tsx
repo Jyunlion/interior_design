@@ -40,9 +40,7 @@ function CrewScheduleLink({ contactId, name, token, lastOpenedAt, onChanged }: P
   return (
     <section className="card stack" aria-label="師傅我的行程">
       <h2 className="section-title">我的行程連結</h2>
-      <p className="hint">
-        傳一個連結給{name}，列出他在所有進行中案子接下來的進場（日期、工種、案名、地址、是否已確認），已傳過進場連結的那筆可以直接按「確認會到」，也能點進該案的進場連結；也能訂閱到手機行事曆。不會顯示金額、業主姓名電話或其他師傅的電話。還沒傳過進場連結的那筆會顯示「設計師還沒傳進場連結」。
-      </p>
+      <p className="hint">{name}用一個連結看所有案子的進場並確認。不會顯示金額、業主姓名電話或其他師傅的電話。</p>
       {token && <p className="muted">{openedText(lastOpenedAt)}</p>}
       <ErrorText message={error} />
       {!token && (

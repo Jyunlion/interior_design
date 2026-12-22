@@ -1,0 +1,229 @@
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { api, photoUrl, thumbUrl } from '../../api/client.ts'
+import type { CrewAssignment } from '../../api/types.ts'
+import {
+  crewDoneConfirmedMessage,
+  crewReviewState,
+  crewReworkMessage,
+  maxReworkNote,
+  maxReworkPhotos,
+  openPunchConfirmText,
+  pastReworkRequest,
+} from '../../lib/crewDoneReview.ts'
+import { formatShortDateTime } from '../../lib/format.ts'
+import { shareUrl } from '../../lib/share.ts'
+import ErrorText from '../ErrorText.tsx'
+import PhotoUploader from '../PhotoUploader.tsx'
+import ReworkRequestFold from '../ReworkRequestFold.tsx'
+import ShareActions from '../ShareActions.tsx'
+
+type Run = (action: () => Promise<unknown>) => Promise<boolean>
+
+type Props = { assignment: CrewAssignment; run: Run }
+
+type Reply = { title: string; message: (link: string) => string; token: string }
+
+function ReworkForm({ assignment, run, onSent }: Props & { onSent: (note: string) => void }) {
+  const [note, setNote] = useState('')
+  const [photoIds, setPhotoIds] = useState<number[]>([])
+  const [pending, setPending] = useState(0)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    const trimmed = note.trim()
+    if (!trimmed) {
+      setError('請寫要補做的地方')
+      return
+    }
+    setBusy(true)
+    const ok = await run(() => api.requestCrewRework(assignment.id, { note: trimmed, photoIds }))
+    setBusy(false)
+    if (ok) {
+      onSent(trimmed)
+    }
+  }
+
+  return (
+    <form className="stack" onSubmit={handleSubmit} aria-label="請師傅補做">
+      <label className="field">
+        <span>要補做的地方</span>
+        <textarea
+          className="input"
+          rows={3}
+          maxLength={maxReworkNote}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="例：浴室門檻矽利康沒收邊，麻煩重打"
+        />
+      </label>
+      <PhotoUploader
+        caseId={assignment.caseId}
+        photoIds={photoIds}
+        onChange={(ids) => setPhotoIds(ids.slice(0, maxReworkPhotos))}
+        onPendingChange={setPending}
+        disabled={photoIds.length >= maxReworkPhotos}
+        addLabel={`拍要補做的地方（最多 ${maxReworkPhotos} 張）`}
+        alt="補做照片"
+      />
+      <ErrorText message={error} />
+      <div className="button-row button-row--split">
+        <button type="submit" className="button button--primary" disabled={busy || pending > 0}>
+          送出補做要求
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function ReworkDetails({ assignment }: { assignment: CrewAssignment }) {
+  const rework = assignment.rework
+  if (!rework) {
+    return null
+  }
+  return (
+    <>
+      <p className="pre-wrap">{rework.note}</p>
+      {rework.photoIds.length > 0 && (
+        <div className="photo-grid">
+          {rework.photoIds.map((id) => (
+            <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">
+              <img src={thumbUrl(photoUrl(id))} alt={`${assignment.trade}補做照片`} loading="lazy" />
+            </a>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+function OpenPunchConfirm({ assignment, text, onCancel, onConfirm }: { assignment: CrewAssignment; text: string; onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <div className="notice notice--warning stack" role="alertdialog" aria-label="還有缺失未改善">
+      <p>{text}</p>
+      <Link className="button button--quiet button--small" to={`/cases/${assignment.caseId}?tab=punch`}>看{assignment.trade}的缺失</Link>
+      <div className="button-row button-row--split">
+        <button type="button" className="button button--secondary button--small" onClick={onCancel}>
+          先不確認
+        </button>
+        <button type="button" className="button button--primary button--small" onClick={onConfirm}>
+          仍要確認完工
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function CrewDoneReview({ assignment, run }: Props) {
+  const [reworking, setReworking] = useState(false)
+  const [askingPunch, setAskingPunch] = useState(false)
+  const [reply, setReply] = useState<Reply | null>(null)
+  const state = crewReviewState(assignment)
+  if (state === 'none') {
+    return null
+  }
+
+  async function showReply(title: string, message: (link: string) => string) {
+    const link = await api.crewAssignmentLink(assignment.id).catch(() => null)
+    if (link) {
+      setReply({ title, message, token: link.token })
+    }
+  }
+
+  const punchText = openPunchConfirmText(assignment.openPunchItems)
+
+  function askConfirm() {
+    if (punchText) {
+      setReply(null)
+      setReworking(false)
+      setAskingPunch(true)
+      return
+    }
+    void confirm()
+  }
+
+  async function confirm() {
+    setAskingPunch(false)
+    if (await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: true }))) {
+      setReworking(false)
+      await showReply('已確認完工，告訴師傅', (link) => crewDoneConfirmedMessage(assignment, link))
+    }
+  }
+
+  async function undo() {
+    setReply(null)
+    await run(() => api.setCrewDoneConfirmed(assignment.id, { confirmed: false }))
+  }
+
+  const rework = assignment.rework
+  const pastRequest = pastReworkRequest(assignment)
+  return (
+    <section className="crew-review stack" aria-label="完工確認">
+      {state === 'confirmed' && assignment.doneConfirmedAt && (
+        <div className="row">
+          <p className="crew-status crew-status--confirmed">✓ 已確認完工・{formatShortDateTime(assignment.doneConfirmedAt)}</p>
+          <button type="button" className="button button--quiet button--small" onClick={() => void undo()}>
+            取消確認
+          </button>
+        </div>
+      )}
+      {state === 'rework' && rework && (
+        <div className="notice notice--warning stack">
+          <strong>已請師傅補做・{formatShortDateTime(rework.requestedAt)}</strong>
+          <ReworkDetails assignment={assignment} />
+        </div>
+      )}
+      {state === 'pending' && (
+        <>
+          {rework?.doneAt ? (
+            <div className="notice stack">
+              <strong>
+                {rework.doneBy} {formatShortDateTime(rework.doneAt)} 回報補做完成
+              </strong>
+              {rework.doneNote && <p className="pre-wrap">{rework.doneNote}</p>}
+            </div>
+          ) : null}
+          <p className="crew-status crew-status--overdue">完工待確認</p>
+        </>
+      )}
+      {pastRequest && <ReworkRequestFold label="當時請師傅補做" rework={pastRequest} photoSrc={photoUrl} />}
+      {askingPunch && state !== 'confirmed' && (
+        <OpenPunchConfirm assignment={assignment} text={punchText} onCancel={() => setAskingPunch(false)} onConfirm={() => void confirm()} />
+      )}
+      {state !== 'confirmed' && !askingPunch && (
+        <div className="button-row">
+          <button type="button" className="button button--primary button--small" onClick={askConfirm}>
+            確認完工
+          </button>
+          {state === 'pending' && !reworking && (
+            <button type="button" className="button button--secondary button--small" onClick={() => { setReply(null); setReworking(true) }}>
+              請師傅補做
+            </button>
+          )}
+          {reworking && (
+            <button type="button" className="button button--quiet button--small" onClick={() => setReworking(false)}>
+              取消
+            </button>
+          )}
+        </div>
+      )}
+      {reworking && state === 'pending' && (
+        <ReworkForm
+          assignment={assignment}
+          run={run}
+          onSent={(note) => {
+            setReworking(false)
+            void showReply('已請師傅補做，傳給師傅', (link) => crewReworkMessage(assignment, note, link))
+          }}
+        />
+      )}
+      {reply && (
+        <ShareActions token={reply.token} title={reply.title} previewLabel="預覽師傅畫面" message={reply.message(shareUrl(reply.token))} />
+      )}
+    </section>
+  )
+}
+
+export default CrewDoneReview

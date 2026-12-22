@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { api, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
+import { api, changeOrderXlsxUrl, errorMessage, photoUrl, signatureUrl, thumbUrl } from '../api/client.ts'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { Case, CatalogItem, ChangeOrder, ChangeOrderInput, ClientRequest, Measurement } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
@@ -18,6 +18,7 @@ import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
 import UnpricedNotice from '../components/UnpricedNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
+import { afterSignGap, afterSignText } from '../lib/budgetGap.ts'
 import { changeOrderBillingText } from '../lib/changeOrderBilling.ts'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
@@ -70,6 +71,7 @@ function ChangeOrderPage() {
   const taxRate = caseData?.summary?.taxRate ?? order?.taxRate ?? 0
   const draftSubtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
   const draftTotal = draftSubtotal + businessTax(draftSubtotal, taxRate)
+  const afterSign = editable && caseData ? afterSignGap(caseData.budget, caseData.summary?.contractTotal ?? 0, draftTotal) : null
   const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && (orderId === null || order !== null))
 
   useEffect(() => {
@@ -288,11 +290,16 @@ function ChangeOrderPage() {
               ))}
             </select>
           </label>
-          {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延並記進工期調整紀錄。</p>}
+          {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
           <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} allowDeduction spaces={spaces} />
           {draftBillingText && <p className="notice">{draftBillingText}</p>}
+          {afterSign && (
+            <p className={`budget-after ${afterSign.state === 'within' ? 'muted' : afterSign.state === 'over' ? 'text-danger' : 'text-warning'}`} data-state={afterSign.state}>
+              {afterSignText(afterSign)}
+            </p>
+          )}
           <h2>現場照片</h2>
-          <p className="hint">拍下現況讓業主看懂為什麼要變更，簽認時會一起顯示。</p>
+          <p className="hint">業主簽認時看得到。</p>
           {caseId > 0 && (
             <PhotoUploader
               key={uploaderRound}
@@ -322,6 +329,9 @@ function ChangeOrderPage() {
             />
             <ItemsTable items={order.items} total={order.total} tax={order.tax} change />
             {billingText && <p className="notice">{billingText}</p>}
+            <a className="button button--secondary button--block" href={changeOrderXlsxUrl(order.id)} download>
+              下載 Excel
+            </a>
             <div className="photo-grid">
               {order.photoIds.map((id) => (
                 <a key={id} href={photoUrl(id)} target="_blank" rel="noreferrer">

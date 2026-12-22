@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseDocument } from '../../api/types.ts'
 import DocumentsTab from './DocumentsTab.tsx'
 
-const caseData = { id: 7, name: '陳宅' } as Case
+const caseData = { id: 7, name: '陳宅', clientName: '陳先生' } as Case
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -71,4 +71,70 @@ describe('DocumentsTab', () => {
     await waitFor(() => expect(screen.getByLabelText('名稱')).toHaveValue('平面配置圖'))
     expect(screen.getByLabelText('業主可在進度連結看到')).toBeChecked()
   })
+
+  it('asks the client to confirm the latest version and shows the waiting state', async () => {
+    let documents: CaseDocument[] = [{ ...doc(1, 1), approval: { requestedAt: '2026-12-01T02:00:00Z', confirmedAt: '2026-12-02T02:00:00Z', confirmedBy: '王先生', signed: true } }, { ...doc(2, 2), latest: true }]
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/documents/2/approval')) {
+          calls.push(url)
+          documents = [documents[0], { ...documents[1], approval: { requestedAt: new Date().toISOString(), confirmedAt: null, confirmedBy: '', signed: false, shareToken: 'tok' } }]
+          return Promise.resolve(jsonResponse({ token: 'tok' }))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse(documents))
+      }),
+    )
+    render(<DocumentsTab caseData={caseData} />)
+
+    expect(await screen.findByText('尚未請業主確認（業主已確認 v1（12/2））')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '請業主確認這一版' }))
+    expect(await screen.findByText('等業主確認')).toBeInTheDocument()
+    expect(screen.getByText('業主還沒開啟連結')).toBeInTheDocument()
+    expect(screen.getByText('簽名確認連結：傳給業主簽名確認這一版')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'LINE 傳確認連結' })).toHaveAttribute('href', expect.stringContaining('tok'))
+    expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
+    expect(calls).toHaveLength(1)
+    expect(screen.queryByRole('region', { name: '圖面確認提醒' })).not.toBeInTheDocument()
+  })
+
+  it('labels the file link apart from the signature confirmation link', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url.endsWith('/documents/2/link')) {
+          return Promise.resolve(jsonResponse({ token: 'filetok' }))
+        }
+        if (url.endsWith('/link-opens')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        return Promise.resolve(jsonResponse([{ ...doc(2, 1), latest: true }]))
+      }),
+    )
+    render(<DocumentsTab caseData={caseData} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '傳檔案連結' }))
+    expect(await screen.findByText('檔案連結：只能看圖，傳給師傅或業主')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'LINE 傳檔案連結' })).toHaveAttribute('href', expect.stringContaining('filetok'))
+    expect(screen.getByRole('button', { name: '請業主確認這一版' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '傳到 LINE' })).not.toBeInTheDocument()
+  })
+
+  it('shows the confirmed version with the signature and offers a reminder after three days', async () => {
+    const confirmed = { ...doc(3, 3), latest: true, approval: { requestedAt: '2026-12-01T02:00:00Z', confirmedAt: '2026-12-20T02:00:00Z', confirmedBy: '王先生', signed: true } }
+    const waiting = { ...doc(4, 1), groupId: 2, title: '立面圖', latest: true, approval: { requestedAt: '2026-01-01T02:00:00Z', confirmedAt: null, confirmedBy: '', signed: false, shareToken: 'old' } }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : [confirmed, waiting]))))
+    render(<DocumentsTab caseData={caseData} />)
+
+    expect(await screen.findByText('業主已確認 v3（12/20）')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '王先生 的簽名' })).toHaveAttribute('src', '/api/signatures/drawing/3')
+    expect(screen.getByRole('region', { name: '圖面確認提醒' })).toHaveTextContent('業主還沒簽名確認')
+  })
 })
+

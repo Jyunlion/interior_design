@@ -5,6 +5,7 @@ import type { AutoBackupFailure, Studio } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import CalendarSubscription from '../components/CalendarSubscription.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import HelpFold from '../components/HelpFold.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { autoBackupWarningText } from '../lib/backup.ts'
 import { formatShortDateTime } from '../lib/format.ts'
@@ -108,7 +109,7 @@ function StudioPage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title="工作室資料" backTo={returnTo ?? '/'} />
-      <p className="hint">填了才會顯示在報價單、變更單、請款與進度連結的抬頭和頁尾，讓業主知道是誰開的單、怎麼聯絡。</p>
+      <p className="hint">顯示在報價單、變更單、請款與進度連結。</p>
       <form className="stack" onSubmit={handleSubmit}>
         {studio ? (
           <>
@@ -171,7 +172,7 @@ function StudioPage() {
               />
               <ErrorText id={fields.errorId('targetMargin')} message={fields.message('targetMargin')} />
             </label>
-            <p className="hint">報價和變更單的預估毛利低於這個比例時會提醒；填 0 就不提醒。</p>
+            <p className="hint">低於這個比例時會提醒；填 0 就不提醒。</p>
             <label className="field">
               <span>報價有效天數</span>
               <input
@@ -186,12 +187,12 @@ function StudioPage() {
               />
               <ErrorText id={fields.errorId('quoteValidDays')} message={fields.message('quoteValidDays')} />
             </label>
-            <p className="hint">報價送出時從當天起算這麼多天，新報價的條款「報價有效期限」也跟著改；已開的報價不變。</p>
+            <p className="hint">從送出當天起算；已開的報價不變。</p>
             <label className="checkbox">
               <input type="checkbox" checked={studio.issuesInvoices ?? false} onChange={(e) => update({ issuesInvoices: e.target.checked })} />
               我會開立發票
             </label>
-            <p className="hint">開啟後，收支頁會列出還沒填發票號碼的收款，報稅前方便補齊；新案件的第一份報價也會預設加 5% 營業稅。只有你看得到。</p>
+            <p className="hint">收支頁會列出還沒填發票號碼的收款；新案件的第一份報價預設加 5% 營業稅。</p>
           </>
         ) : (
           !error && <p className="muted">載入中…</p>
@@ -199,9 +200,23 @@ function StudioPage() {
         <ErrorText message={error} reveal />
         <section className="stack">
           <h2 className="section-title">保養與使用須知</h2>
-          <p className="hint">業主驗收後，進度連結會依本案工種列出保養方式，避免人為損壞影響保固。已附防水、水電、系統櫃、木作、油漆、地板、磁磚等預設內容，可自行修改。</p>
+          <p className="hint">驗收後，業主的進度連結會依本案工種列出。</p>
           <Link className="button button--secondary button--block" to="/studio/care-guides">
             編輯保養須知
+          </Link>
+        </section>
+        <section className="stack">
+          <h2 className="section-title">待辦範本</h2>
+          <p className="hint">在案件待辦按「套用範本」一次加入。</p>
+          <Link className="button button--secondary button--block" to="/studio/todo-templates">
+            編輯待辦範本
+          </Link>
+        </section>
+        <section className="stack">
+          <h2 className="section-title">停工公告</h2>
+          <p className="hint">春節等停工期間，一次套到進行中的案件。</p>
+          <Link className="button button--secondary button--block" to="/studio/stop-notices">
+            管理停工公告
           </Link>
         </section>
         <section className="stack">
@@ -230,12 +245,15 @@ function StudioPage() {
               最近一次自動備份失敗：{formatShortDateTime(autoBackupFailure.at)}，原因：{autoBackupFailure.error}
             </p>
           )}
-          <p className="hint">包含所有案件（含封存）的報價、變更單與簽認紀錄、請款、日誌、驗收、排程，以及項目庫、工作室資料與保養須知。照片不含在內。設定每日排程後，系統每天自動存一份到雲端並保留 30 天；仍建議偶爾下載一份存到自己的雲端硬碟。超過 30 天沒有任何備份且有新資料時，首頁會提醒；自動備份成功過之後，若 2 天沒有成功或最近一次失敗，首頁也會提醒。</p>
+          <p className="hint">不含照片。</p>
+          <HelpFold topic="備份內容與保留時間">
+            包含所有案件（含封存）的紀錄、項目庫、工作室資料與保養須知。自動備份保留 30 天，建議偶爾下載一份存到自己的雲端硬碟；太久沒備份或自動備份失敗時，首頁會提醒。
+          </HelpFold>
         </section>
         <CalendarSubscription />
         <section className="stack">
           <h2 className="section-title">登入的裝置</h2>
-          <p className="hint">手機遺失或在別人的電腦登入過，可以讓所有裝置（包含這一台）都登出，之後要重新輸入密碼。</p>
+          <p className="hint">這一台也會登出，之後要重新輸入密碼。</p>
           {confirmingLogout ? (
             <div className="button-row button-row--split">
               <button type="button" className="button button--secondary" onClick={() => setConfirmingLogout(false)}>

@@ -11,6 +11,16 @@ export function normalizeReceiptNo(value: string): string {
   return match ? `${match[1].toUpperCase()}-${match[2]}` : trimmed
 }
 
+export const inputInvoiceError = '進項發票號碼要是 2 個英文字母加 8 個數字，例如 AB-12345678'
+
+export function parseInputInvoiceNo(value: string): string | null {
+  const compact = value.normalize('NFKC').replace(/[\s\-‐–—]/g, '').toUpperCase()
+  if (compact === '') {
+    return ''
+  }
+  return /^[A-Z]{2}[0-9]{8}$/.test(compact) ? `${compact.slice(0, 2)}-${compact.slice(2)}` : null
+}
+
 export function isUniformInvoice(value: string): boolean {
   return uniformInvoicePattern.test(value.trim())
 }
@@ -44,7 +54,7 @@ function loadIssuesInvoices(): Promise<void> {
   return loadingStudio
 }
 
-function useIssuesInvoices(): boolean {
+export function useIssuesInvoices(): boolean {
   const [issuesInvoices, setIssuesInvoices] = useState(rememberedIssuesInvoices ?? false)
   useEffect(() => {
     if (rememberedIssuesInvoices !== null) {

@@ -10,6 +10,7 @@ import (
 )
 
 func TestRepeatedOpensWithinTenMinutesCountAsOneVisit(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
@@ -42,6 +43,7 @@ func TestRepeatedOpensWithinTenMinutesCountAsOneVisit(t *testing.T) {
 }
 
 func TestReceiptOpenRightAfterPaymentIsRecordedDespiteRecentOpen(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var home store.CaseWithSummary

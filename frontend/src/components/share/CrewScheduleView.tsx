@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { api, crewScheduleCalendarUrl, errorMessage } from '../../api/client.ts'
-import type { CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
+import type { CrewInsuranceInput, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import { webcalUrl } from '../../lib/calendarFeed.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
-import { formatDayRange } from '../../lib/schedule.ts'
+import DayRangeText from './DayRangeText.tsx'
 import { copyText } from '../../lib/share.ts'
+import { offDaysText } from '../../lib/workCalendar.ts'
 import ErrorText from '../ErrorText.tsx'
+import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
+import CrewScheduleLabor from './CrewScheduleLabor.tsx'
 import LineBrowserHint from './LineBrowserHint.tsx'
 
 type Props = { token: string; schedule: CrewScheduleShare['schedule']; onUpdated: (view: CrewScheduleShare) => void }
@@ -16,6 +19,7 @@ type VisitCardProps = {
   today: string
   crewName: string
   onConfirm: () => Promise<void>
+  onReportLabor: (workers: number) => Promise<void>
 }
 
 function visitStatus(visit: CrewScheduleVisit): { text: string; badge: string } {
@@ -60,9 +64,33 @@ function ConfirmVisit({ crewName, onConfirm }: Pick<VisitCardProps, 'crewName' |
   )
 }
 
-function VisitCard({ visit, today, crewName, onConfirm }: VisitCardProps) {
+function VisitCalendar({ visit }: { visit: CrewScheduleVisit }) {
+  const offDays = visit.offDays ?? []
+  if (!visit.workHours && offDays.length === 0) {
+    return null
+  }
+  return (
+    <div className="crew-schedule__calendar">
+      {visit.workHours && (
+        <p>
+          <strong>可施工時間：</strong>
+          {visit.workHours}
+        </p>
+      )}
+      {offDays.length > 0 && (
+        <p>
+          <strong>不能施工：</strong>
+          {offDaysText(offDays)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function VisitCard({ visit, today, crewName, onConfirm, onReportLabor }: VisitCardProps) {
   const status = visitStatus(visit)
-  const confirmable = canConfirm(visit)
+  const confirmable = canConfirm(visit) && !visit.labor
+  const hasPrimaryAction = confirmable || visit.labor !== undefined
   return (
     <li className="crew-hero" aria-label={`${visit.caseName} ${visit.trade}`}>
       <p className="crew-hero__trade">
@@ -70,7 +98,8 @@ function VisitCard({ visit, today, crewName, onConfirm }: VisitCardProps) {
         {visit.startsOn <= today && <span className="badge badge--sent">進行中</span>}
         <span className={`badge badge--${status.badge}`}>{status.text}</span>
       </p>
-      <p className="crew-hero__dates">{formatDayRange(visit.startsOn, visit.endsOn)}</p>
+      <p className="crew-hero__dates"><DayRangeText startsOn={visit.startsOn} endsOn={visit.endsOn} /></p>
+      <VisitCalendar visit={visit} />
       {visit.address && (
         <p className="crew-schedule__address">
           {visit.address}{' '}
@@ -79,10 +108,11 @@ function VisitCard({ visit, today, crewName, onConfirm }: VisitCardProps) {
           </a>
         </p>
       )}
+      {visit.labor && <CrewScheduleLabor labor={visit.labor} crewName={crewName} onReport={onReportLabor} />}
       {confirmable && <ConfirmVisit crewName={crewName} onConfirm={onConfirm} />}
       {visit.crewToken ? (
         <a
-          className={confirmable ? 'button button--secondary button--block' : 'button button--primary button--block button--large'}
+          className={hasPrimaryAction ? 'button button--secondary button--block' : 'button button--primary button--block button--large'}
           href={`/s/${encodeURIComponent(visit.crewToken)}`}
         >
           打開進場連結
@@ -130,19 +160,28 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
     onUpdated(await api.confirmCrewScheduleVisit(token, visit.id, schedule.crewName))
   }
 
+  async function reportLabor(visit: CrewScheduleVisit, workers: number) {
+    onUpdated(await api.reportCrewScheduleLabor(token, visit.id, { name: schedule.crewName, workers }))
+  }
+
+  async function saveInsurance(input: CrewInsuranceInput) {
+    onUpdated(await api.setCrewScheduleInsurance(token, input))
+  }
+
   return (
     <section className="stack">
-      <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，以下是您接下來在各案的進場，排程有變會自動更新。能到的話直接按「確認會到」；要改期或回報，請點每一筆的「打開進場連結」。</p>
+      <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，排程有變會自動更新。要改期或回報完工，請打開進場連結。</p>
       <CalendarSubscribe token={token} />
       {schedule.visits.length === 0 ? (
         <p className="empty">目前沒有排定的進場，有新的會出現在這裡。</p>
       ) : (
         <ul className="stack crew-schedule" aria-label="接下來的進場">
           {schedule.visits.map((visit) => (
-            <VisitCard key={visit.id} visit={visit} today={today} crewName={schedule.crewName} onConfirm={() => confirmVisit(visit)} />
+            <VisitCard key={visit.id} visit={visit} today={today} crewName={schedule.crewName} onConfirm={() => confirmVisit(visit)} onReportLabor={(workers) => reportLabor(visit, workers)} />
           ))}
         </ul>
       )}
+      <CrewScheduleInsurance insurance={schedule.insurance ?? { expiresOn: '', note: '' }} onSave={saveInsurance} />
     </section>
   )
 }

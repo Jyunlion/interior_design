@@ -2,7 +2,6 @@
 
 - 日期：2026-12-15
 - 狀態：完成
-- PR：見 `develop` 合併紀錄
 
 ## 目標
 
@@ -17,10 +16,6 @@
 
 沿用叫料（`crew_requests`）的版面：師傅端 `ShareFold` 收合區＋大按鈕表單；設計師端分頁上方區塊，待核對在前、已處理收合。金額用 `Money`，主要動作一顆主按鈕（`docs/design.md`）。
 
-## 文件整理
-
-無。
-
 ## 假設
 
 - 每筆請款一個進場連結（排程）；付款人預填排程的師傅名稱，沒有就用填單姓名，工種用排程工種。
@@ -32,17 +27,6 @@
 - 師傅連結（走 `limitShareWrite`）：`POST /api/share/{token}/crew-claim-photos`、`POST /api/share/{token}/crew-claims`（`name`、`amount`、`description`、`photoIds`）。`shareCrew.claims` 狀態：`pending` 待核對、`recorded` 已記帳、`paid`（連結的支出已付）已付款、`returned` 退回＋原因。師傅自己的單據照片記成支出後仍可在該連結看到。
 - 設計師：`GET /api/cases/{id}/crew-claims`、`POST /api/crew-claims/{id}/record`（`amount`、`spentOn`、`payee`、`note`，在同一交易建支出、單據轉成支出照片、連結請款；只有待核對可記，不會重複）、`POST /api/crew-claims/{id}/return`（`reason` 必填 ≤ 200 字）。刪除支出時請款改回待核對。
 - 案件摘要 `pendingCrewClaims`（進度連結歸零）；近期動態 `crew_claim`；單案匯出 `crewClaims`（同業連結本來就看得到成本與支出，所以也看得到請款）。
-
-## 步驟
-
-1. [x] schema、store、API 與測試 — `backend/internal/store/crew_claims.go`、`backend/internal/httpapi/crew_claims.go`
-2. [x] 摘要、動態、匯出、備份還原、分享外洩檢查 — `cases.go`、`activity.go`、`case_records.go`、`cmd/restore`
-3. [x] 前端：師傅端表單、設計師端區塊、首頁旗標與動態 — `frontend/src/components/share/CrewClaims.tsx`、`frontend/src/components/case/CaseCrewClaims.tsx`
-
-## 驗證方式
-
-- 測試：後端請款流程（上限、記帳、退回、重複、刪支出、照片可見）、外洩掃描、備份還原；前端元件測試。
-- 指令：`wf-verify` 全部檢查。
 
 ## 風險
 

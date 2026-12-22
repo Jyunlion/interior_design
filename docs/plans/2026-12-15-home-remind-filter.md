@@ -14,9 +14,6 @@
 ## 設計方向
 沿用 `chip-link`／`chip-link--active` 當篩選鈕，放在搜尋與階段篩選下方；LINE 按鈕在卡片連結外（避免巢狀可點元素），靠右小按鈕，與「等業主處理」的「LINE 提醒業主」同樣式。
 
-## 文件整理
-無
-
 ## 假設
 - N 是「有該提醒文件的案件數」，不是文件數；N 為 0 且沒開啟篩選時不顯示 chip；封存列表不顯示。
 - 開啟篩選時跟選了階段一樣，首頁其他提醒區塊收起，只留案件卡。
@@ -27,15 +24,6 @@
 ## 技術設計
 - `lib/clientTodoReminders.ts`：`canRemindTodo`、`remindedRecently`（3 個台北日，與後端 `countRemindsDue` 一致）、`remindersDue`、`todoReminderMessage`、`recordTodoReminder`；`WaitingOnClient` 改用它。
 - `components/CaseRemindButton.tsx`：兩步驟按鈕；`CaseListPage` 加 `remindOnly` 篩選與 `markReminded`。
-
-## 步驟
-1. [x] 抽出共用提醒模組
-2. [x] 首頁篩選與卡片 LINE 按鈕
-3. [x] 測試、README
-
-## 驗證方式
-- 測試：`clientTodoReminders.test.ts`（可提醒、3 天內提醒過、請款不算）、`CaseListPage.test.tsx`（篩選、無到期不顯示、兩步驟開 LINE 並記錄、到期不是一份時導向、2 份不顯示按鈕）、既有 `WaitingOnClient.test.tsx`
-- 指令：wf-verify 全套
 
 ## 風險
 - 記錄的是「按了按鈕」不是「真的傳出」，與其他提醒相同。

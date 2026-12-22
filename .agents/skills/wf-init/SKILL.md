@@ -1,6 +1,6 @@
 ---
 name: wf-init
-description: Set up a new project or a newly adopted repository - fill the AGENTS.md Project section, choose and scaffold the stack (Go or Rust backend, React + Vite + shadcn/ui frontend, Tauri or Wails app, Bubble Tea or Ratatui TUI), create develop, the docs index and CI/CD, and ship the setup into develop. Use when the owner describes a new project (「這是一個…的專案」「開始新專案」) or asks to fill the Project section.
+description: Set up a new project or a newly adopted repository - stack, skeleton, AGENTS.md Project section, develop branch, docs and CI/CD. Use when the owner describes a new project (「這是一個…的專案」「開始新專案」) or asks to fill the Project section.
 ---
 
 # Init

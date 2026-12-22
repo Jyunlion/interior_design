@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../lib/format.ts'
+import { addDays } from '../lib/schedule.ts'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
-import type { Case, CrewContact, ReceivablesOverview } from '../api/types.ts'
+import type { Case, CrewContact, ReceivablesOverview, StopNotice } from '../api/types.ts'
 import ReceivablesPage from './ReceivablesPage.tsx'
 import { settleEffects } from '../test/settle.ts'
 
@@ -38,6 +39,22 @@ function CurrentLocation() {
 describe('ReceivablesPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('shows no elapsed days for a request dated in the future', async () => {
+    const future = { ...overview, receivables: [{ ...overview.receivables[0], requestedAt: '2027-02-04T02:00:00Z', daysOutstanding: -47, status: 'requested' as const }] }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : future)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('2027/2/4 請款')).toBeInTheDocument()
+    expect(screen.queryByText(/-47/)).toBeNull()
   })
 
   it('shows totals, overdue receivables and an empty month', async () => {
@@ -119,9 +136,9 @@ describe('ReceivablesPage', () => {
     const withReady: ReceivablesOverview = {
       ...overview,
       billingReady: [
-        { milestoneId: 11, caseId: 3, caseName: '林宅', name: '第 2 期', amount: 300000, metOn: '2026-12-10', triggerKind: 'trade_done', trade: '木作' },
-        { milestoneId: 12, caseId: 4, caseName: '陳宅', name: '尾款', amount: 120000, metOn: '2026-12-11', triggerKind: 'accepted' },
-        { milestoneId: 13, caseId: 5, caseName: '王宅', name: '木作進場', amount: 80000, metOn: '2026-12-12', triggerKind: 'trade_start', trade: '木作' },
+        { milestoneId: 11, caseId: 3, caseName: '林宅', clientName: '', name: '第 2 期', amount: 300000, metOn: '2026-12-10', triggerKind: 'trade_done', trade: '木作' },
+        { milestoneId: 12, caseId: 4, caseName: '陳宅', clientName: '', name: '尾款', amount: 120000, metOn: '2026-12-11', triggerKind: 'accepted' },
+        { milestoneId: 13, caseId: 5, caseName: '王宅', clientName: '', name: '木作進場', amount: 80000, metOn: '2026-12-12', triggerKind: 'trade_start', trade: '木作' },
       ],
     }
     vi.stubGlobal(
@@ -138,6 +155,89 @@ describe('ReceivablesPage', () => {
     expect(within(section).getByRole('link', { name: /林宅・第 2 期.*2026\/12\/10 「木作」全部完工/ })).toHaveAttribute('href', '/cases/3?tab=payments')
     expect(within(section).getByRole('link', { name: /陳宅・尾款.*業主已驗收/ })).toHaveAttribute('href', '/cases/4?tab=payments')
     expect(within(section).getByRole('link', { name: /王宅・木作進場.*「木作」已進場/ })).toHaveAttribute('href', '/cases/5?tab=payments')
+  })
+
+  it('requests two ready installments of one case together and sends one LINE message', async () => {
+    const withReady: ReceivablesOverview = {
+      ...overview,
+      billingReady: [
+        { milestoneId: 11, caseId: 3, caseName: '林宅', clientName: '林小姐', name: '第 2 期', amount: 300000, metOn: '2026-12-10', triggerKind: 'trade_done', trade: '木作' },
+        { milestoneId: 12, caseId: 4, caseName: '陳宅', clientName: '', name: '尾款', amount: 120000, metOn: '2026-12-11', triggerKind: 'accepted' },
+        { milestoneId: 13, caseId: 3, caseName: '林宅', clientName: '林小姐', name: '第 3 期', amount: 200000, metOn: '2026-12-12', triggerKind: 'accepted' },
+      ],
+    }
+    const requests: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          requests.push(url)
+          const id = Number(url.split('/payments/')[1]?.split('/')[0])
+          const ready = withReady.billingReady!.find((r) => r.milestoneId === id)!
+          return respond({ id, name: ready.name, amount: ready.amount, paidAmount: 0, status: 'requested', dueOn: null, requestedAt: '2026-12-19T00:00:00Z', shareToken: `tok${id}` })
+        }
+        if (url.endsWith('/api/studio')) {
+          return Promise.resolve(new Response('{}', { status: 500 }))
+        }
+        return respond(url.includes('/api/cases') ? [] : withReady)
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '可以請款' })
+    expect(within(section).queryByRole('button', { name: /陳宅一起請款/ })).toBeNull()
+    fireEvent.click(within(section).getByRole('button', { name: '林宅一起請款（2 期）' }))
+    fireEvent.click(within(section).getByRole('button', { name: '確定請款 2 期' }))
+    expect(await within(section).findByText('已請款 2 期，共 NT$ 500,000，傳一則給業主')).toBeInTheDocument()
+    expect(requests).toEqual(['/api/payments/11/request', '/api/payments/13/request'])
+    expect(within(section).getAllByText('已請款')).toHaveLength(2)
+    const text = new URL(within(section).getByRole('link', { name: '傳到 LINE：2 期請款' }).getAttribute('href') ?? '').searchParams.get('text') ?? ''
+    expect(text).toContain('林小姐您好，「林宅」以下 2 期一起請款，共 NT$ 500,000：')
+  })
+
+  it('reminds what can be billed before a stop notice starting within 30 days', async () => {
+    const today = todayInTaipei()
+    const notice = (id: number, startsIn: number): StopNotice => ({
+      id,
+      title: id === 1 ? '春節停工公告' : '清明停工',
+      startsOn: addDays(today, startsIn),
+      endsOn: addDays(today, startsIn + 9),
+      message: '',
+      cases: [{ caseId: 3, name: '林宅', clientName: '', clientSentAt: null, crews: [] }],
+      billing: [
+        { milestoneId: 31, caseId: 3, name: '開工款', ordinal: 1, amount: 300000, readyNow: true, readyOn: today, triggerKind: 'quote_confirmed' },
+        { milestoneId: 32, caseId: 3, name: '木作進場', ordinal: 2, amount: 250000, readyNow: false, readyOn: addDays(today, 5), triggerKind: 'trade_start', trade: '木作' },
+      ],
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/stop-notices')) {
+          return respond([notice(1, 20), notice(2, 40)])
+        }
+        return respond(url.includes('/api/cases') ? [] : overview)
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const cards = await screen.findAllByRole('region', { name: '停工前可以請的款' })
+    expect(cards).toHaveLength(1)
+    expect(cards[0]).toHaveTextContent('春節停工公告')
+    expect(cards[0]).toHaveTextContent('20 天後開始')
+    expect(cards[0]).toHaveTextContent('林宅・第 1 期 開工款')
+    expect(within(cards[0]).getByText('停工前可請合計').parentElement).toHaveTextContent('NT$ 550,000')
+    expect(cards[0]).toHaveTextContent('其中現在就可以請 NT$ 300,000')
+    expect(within(cards[0]).getByRole('link', { name: '到停工公告請款與通知' })).toHaveAttribute('href', '/studio/stop-notices')
   })
 
   it('hides the billing-ready section when nothing is ready', async () => {
@@ -198,6 +298,29 @@ describe('ReceivablesPage', () => {
     expect(within(section).getByText(/未填預計退還日/)).toBeInTheDocument()
   })
 
+  it('lists overpayments owed to clients, archived cases included, and scrolls there from the home reminder', async () => {
+    const open = { total: 10000, items: [{ caseId: 3, caseName: '林宅', amount: 4000 }, { caseId: 4, caseName: '陳宅', amount: 6000, archived: true }] }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        return respond(url.includes('/api/overpayments') ? open : url.includes('/api/cases') ? [] : overview)
+      }),
+    )
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    render(
+      <MemoryRouter initialEntries={['/money#overpayments']}>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '溢收待退' })
+    expect(within(section).getByRole('heading')).toHaveTextContent('NT$ 10,000')
+    expect(within(section).getByRole('link', { name: '林宅到結算單記錄退款NT$ 4,000' })).toHaveAttribute('href', '/cases/3/settlement#client-refunds')
+    expect(within(section).getByRole('link', { name: '陳宅已封存・到結算單記錄退款NT$ 6,000' })).toHaveAttribute('href', '/cases/4/settlement#client-refunds')
+    await waitFor(() => expect(scroll).toHaveBeenCalled())
+  })
+
   it('shows the shortfall of a part-paid milestone', async () => {
     const withPartial: ReceivablesOverview = {
       ...overview,
@@ -243,6 +366,26 @@ describe('ReceivablesPage', () => {
     expect(items.map((item) => item.textContent)).toEqual(['匯款 1 筆NT$ 100,000', '未記錄 1 筆NT$ 50,000'])
   })
 
+  it('lists client refunds in this month collections linking to the settlement', async () => {
+    const withRefund: ReceivablesOverview = {
+      ...overview,
+      collections: [{ milestoneId: 0, refundId: 7, caseId: 1, caseName: '王宅', name: '退還溢收', paidAmount: -6000, paidAt: '2026-12-05T16:00:00Z', method: 'cash' }],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/api/cases') ? [] : withRefund)),
+    )
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const link = await screen.findByRole('link', { name: /王宅・退還溢收/ })
+    expect(link).toHaveAttribute('href', '/cases/1/settlement')
+    expect(link).toHaveTextContent('退給業主')
+    expect(screen.getByText('已扣退給業主的款項')).toBeInTheDocument()
+  })
+
   it('hides the retention section when nothing is due', async () => {
     vi.stubGlobal(
       'fetch',
@@ -274,6 +417,7 @@ describe('ReceivablesPage', () => {
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-11')
     expect(screen.getByRole('link', { name: '看月報（可列印／存 PDF）' })).toHaveAttribute('href', '/money/report?month=2026-11')
     expect(screen.getByRole('link', { name: /未來 60 天現金流/ })).toHaveAttribute('href', '/money/cash-flow')
+    expect(screen.getByRole('link', { name: /對帳.*貼上網銀/ })).toHaveAttribute('href', '/money/reconcile')
   })
 
   it('marks everything owed to one payee as paid after confirming', async () => {
@@ -591,7 +735,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     { paymentId: 32, milestoneId: 7, caseId: 3, caseName: '林宅', name: '設計費', kind: 'design', amount: 60000, paidOn: '2026-12-03', method: '', accountLast5: '' },
   ]
 
-  function stubMoney(issuesInvoices: boolean) {
+  function stubMoney(issuesInvoices: boolean, path = '/money') {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.includes('/api/studio')) return respond({ ...studio, issuesInvoices })
@@ -603,12 +747,61 @@ describe('ReceivablesPage uninvoiced payments', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <ReceivablesPage />
       </MemoryRouter>,
     )
     return fetchMock
   }
+
+  it('links to the tax period report only when the studio issues invoices', async () => {
+    stubMoney(true)
+    expect(await screen.findByRole('link', { name: '營業稅期別（報 401 參考）' })).toHaveAttribute('href', '/money/tax')
+  })
+
+  it('links to the annual summary', async () => {
+    stubMoney(false)
+    expect(await screen.findByRole('link', { name: '年度收支總表（報稅、對帳）' })).toHaveAttribute('href', '/money/year')
+    expect(screen.getByRole('link', { name: '付款對象年度彙總（扣繳憑單）' })).toHaveAttribute('href', '/money/payees')
+  })
+
+  it('offers the year-end close check from November to February', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-10T04:00:00Z'))
+    try {
+      stubMoney(false)
+      expect(await screen.findByRole('link', { name: '年底結帳檢查（2026）' })).toHaveAttribute('href', '/money/year-end?year=2026')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('hides the year-end close check outside the closing season', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-10T04:00:00Z'))
+    try {
+      stubMoney(false)
+      await screen.findByRole('link', { name: '年度收支總表（報稅、對帳）' })
+      expect(screen.queryByRole('link', { name: /年底結帳檢查/ })).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('scrolls to the uninvoiced list when opened from the tax period report', async () => {
+    const scrolled: Element[] = []
+    const originalScroll = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    try {
+      stubMoney(true, '/money#uninvoiced')
+      const section = await screen.findByRole('region', { name: '還沒開發票' })
+      await waitFor(() => expect(scrolled).toEqual([section]))
+    } finally {
+      Element.prototype.scrollIntoView = originalScroll
+    }
+  })
 
   it('shows nothing about invoices when the studio does not issue them', async () => {
     const fetchMock = stubMoney(false)
@@ -616,6 +809,7 @@ describe('ReceivablesPage uninvoiced payments', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/studio'))).toBe(true))
     expect(screen.queryByRole('region', { name: '還沒開發票' })).not.toBeInTheDocument()
     expect(screen.queryByText(/筆收款還沒開發票/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /營業稅期別/ })).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/uninvoiced-payments'))).toBe(false)
   })
 
@@ -651,6 +845,33 @@ describe('ReceivablesPage uninvoiced payments', () => {
     const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes('/api/payment-records/32') && init?.method === 'PUT')
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ method: '', accountLast5: '', receiptNo: '', invoiceNotNeeded: true })
     expect(within(section).getByText('1 筆')).toBeInTheDocument()
+  })
+
+  it('says how many uninvoiced payments already have the client invoice info', async () => {
+    uninvoiced[0] = { ...uninvoiced[0], invoiceInfo: { buyerType: 'personal', buyerName: '王小明', taxId: '', carrier: '', source: 'client', updatedAt: null } } as (typeof uninvoiced)[0]
+    try {
+      stubMoney(true)
+      expect(await screen.findByText('2 筆收款還沒開發票，其中 1 筆已有業主發票資訊')).toBeInTheDocument()
+    } finally {
+      uninvoiced[0] = { ...uninvoiced[0], invoiceInfo: undefined } as (typeof uninvoiced)[0]
+    }
+  })
+
+  it('copies the invoice details with the buyer and the tax split', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    uninvoiced[0] = { ...uninvoiced[0], amount: 105000, clientName: '王小明', invoiceInfo: { buyerType: 'company', buyerName: 'XX股份有限公司', taxId: '22099131', carrier: '', source: 'client', updatedAt: null } } as (typeof uninvoiced)[0]
+    try {
+      stubMoney(true)
+      const section = await screen.findByRole('region', { name: '還沒開發票' })
+      expect(await within(section).findByText(/統編 22099131（業主填寫）/)).toBeInTheDocument()
+      expect(within(section).getByText('還沒填發票資訊')).toBeInTheDocument()
+      fireEvent.click(within(section).getByRole('button', { name: '複製 王宅・第 1 期 開票資料' }))
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('買受人：XX股份有限公司\n統一編號：22099131\n品名：室內裝修工程款（第 1 期）\n金額（含稅）：NT$ 105,000\n銷售額：100,000\n稅額：5,000'))
+      expect(await within(section).findByText('已複製')).toBeInTheDocument()
+    } finally {
+      uninvoiced[0] = { ...uninvoiced[0], amount: 300000, invoiceInfo: undefined } as (typeof uninvoiced)[0]
+    }
   })
 
   it('filters uninvoiced payments by month', async () => {

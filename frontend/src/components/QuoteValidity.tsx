@@ -51,7 +51,7 @@ function QuoteValidity({ quote, caseData, onUpdated, onReminded, onError }: Prop
         {quote.validUntil ? <span>報價有效至 {formatValidUntil(quote.validUntil)}</span> : <span>未設有效期限，業主隨時可以簽</span>}
         {quote.expired && <span className="badge badge--overdue">已過期</span>}
       </p>
-      {quote.expired && <p className="hint">業主現在不能簽這份報價。確認價格沒變後延長期限，原本的連結就能再簽；想讓業主直接簽，先延長再傳提醒。</p>}
+      {quote.expired && <p className="hint">業主現在不能簽這份報價。確認價格沒變後延長期限，原本的連結就能再簽。</p>}
       <div className="button-row">
         {remind && (
           <a

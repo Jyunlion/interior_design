@@ -10,6 +10,7 @@ import (
 )
 
 func TestCrewMarksUnfinishedWorkItemsWhenReportingDone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()
@@ -54,6 +55,7 @@ func TestCrewMarksUnfinishedWorkItemsWhenReportingDone(t *testing.T) {
 }
 
 func TestCrewDoneWithoutUnfinishedFieldStillWorks(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	client := tc.anonymous()

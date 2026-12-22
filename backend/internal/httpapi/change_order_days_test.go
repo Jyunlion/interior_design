@@ -9,10 +9,11 @@ import (
 )
 
 func TestApprovedChangeOrderExtendsFinishDate(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary
-	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "工期追加", "finishOn": "2027-01-31"}, http.StatusCreated, &c)
+	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "工期追加", "finishOn": "2027-01-31", "offWeekdays": []int{}, "workOnHolidays": true}, http.StatusCreated, &c)
 	ordersPath := fmt.Sprintf("/api/cases/%d/change-orders", c.ID)
 	newOrder := func(title string, days int) store.ChangeOrder {
 		var order store.ChangeOrder
@@ -47,6 +48,7 @@ func TestApprovedChangeOrderExtendsFinishDate(t *testing.T) {
 }
 
 func TestChangeOrderDaysWithoutFinishDateChangeNothing(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var c store.CaseWithSummary

@@ -417,16 +417,15 @@ describe('LineItemsEditor', () => {
     expect(sheet.getAllByRole('checkbox').some((box) => (box as HTMLInputElement).checked)).toBe(false)
   })
 
-  it('tells to press 完成 in the catalog only once the button says so', async () => {
+  it('shows 完成 with the count on the catalog button once an item is added', async () => {
     const catalog = [{ id: 1, trade: '燈具', name: '崁燈', unit: '盞', unitPrice: 800, brandModel: '', unitCost: 0, useCount: 5 }]
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(catalog), { headers: { 'Content-Type': 'application/json' } }))))
     render(<Harness initial={[]} />)
     fireEvent.click(screen.getByRole('button', { name: '從項目庫加入' }))
     const sheet = within(screen.getByRole('dialog'))
-    expect(sheet.getByText('點選即加入，可以連續選多項。')).toBeInTheDocument()
+    expect(sheet.getByText('可以連續選多項。')).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: '關閉' })).toBeInTheDocument()
     fireEvent.click(await sheet.findByRole('button', { name: /崁燈/ }))
-    expect(sheet.getByText('可以繼續點選加入，選完按「完成」回報價改數量。')).toBeInTheDocument()
     expect(sheet.getByRole('button', { name: '完成（1）' })).toBeInTheDocument()
   })
 

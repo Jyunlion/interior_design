@@ -15,6 +15,7 @@ import (
 
 var frontendInputTypes = map[string]any{
 	"CatalogInput":               store.CatalogInput{},
+	"CatalogPriceAdjustInput":    store.CatalogPriceAdjustInput{},
 	"QuoteBundleInput":           store.QuoteBundleInput{},
 	"QuoteBundleNameInput":       store.QuoteBundleNameInput{},
 	"PunchItemInput":             store.PunchItemInput{},
@@ -31,6 +32,8 @@ var frontendInputTypes = map[string]any{
 	"AdvanceBillInput":           store.AdvanceBillInput{},
 	"CrewAssignmentInput":        store.CrewAssignmentInput{},
 	"TodoInput":                  store.TodoInput{},
+	"DrawingReviewInput":         store.DrawingReviewInput{},
+	"DrawingReviewTodosInput":    store.DrawingReviewTodosInput{},
 	"AppointmentInput":           store.AppointmentInput{},
 	"AppointmentReplyInput":      store.AppointmentReplyInput{},
 	"RepairInput":                store.RepairInput{},
@@ -54,6 +57,8 @@ var frontendInputTypes = map[string]any{
 	"CrewStatementReplyInput":    store.CrewStatementReplyInput{},
 	"CrewAliasInput":             store.CrewAliasInput{},
 	"CrewNameDismissalInput":     store.CrewNameDismissalInput{},
+	"TaskSnoozeInput":            store.TaskSnoozeInput{},
+	"TaskSnoozeClearInput":       store.TaskSnoozeClearInput{},
 	"CreateQuoteInput":           createQuoteRequest{},
 	"PaymentInput":               store.PaymentInput{},
 	"PaymentRecordUpdateInput":   store.PaymentRecordUpdateInput{},
@@ -62,6 +67,7 @@ var frontendInputTypes = map[string]any{
 	"DepositInput":               store.DepositInput{},
 	"DepositRefundInput":         store.DepositRefundInput{},
 	"CaseInput":                  store.CaseInput{},
+	"InvoiceInfoInput":           store.InvoiceInfoInput{},
 	"ClientIntakeCreateInput":    store.ClientIntakeCreateInput{},
 	"ClientIntakeInput":          store.ClientIntakeInput{},
 	"QuoteValidUntilInput":       store.QuoteValidUntilInput{},
@@ -69,6 +75,30 @@ var frontendInputTypes = map[string]any{
 	"ClientTodoDoneInput":        store.ClientTodoDoneInput{},
 	"TodoAckInput":               store.TodoAckInput{},
 	"CrewPayAckInput":            store.CrewPayAckInput{},
+	"CrewLaborReportInput":       store.CrewLaborReportInput{},
+	"CrewLaborDayInput":          store.CrewLaborDayInput{},
+	"CrewScheduleLaborInput":     store.CrewScheduleLaborInput{},
+	"ClientItemInput":            store.ClientItemInput{},
+	"ClientItemStatusInput":      store.ClientItemStatusInput{},
+	"MaterialOrderInput":         store.MaterialOrderInput{},
+	"ClientFeedbackInput":        store.ClientFeedbackInput{},
+	"HandoverItemInput":          store.HandoverItemInput{},
+	"BeforeAfterPairInput":       store.BeforeAfterPairInput{},
+	"BeforeAfterOrderInput":      store.BeforeAfterOrderInput{},
+	"CrewInsuranceInput":         store.CrewInsuranceInput{},
+	"StopNoticeInput":            store.StopNoticeInput{},
+	"StopNoticeSentInput":        store.StopNoticeSentInput{},
+	"BankStatementInput":         store.BankStatementInput{},
+	"CrewHandoffHiddenInput":     store.CrewHandoffHiddenInput{},
+	"TodoBulkInput":              store.TodoBulkInput{},
+	"TodoTemplateInput":          store.TodoTemplateInput{},
+	"TodoTemplateItemInput":      store.TodoTemplateItem{},
+	"ClientRefundInput":          store.ClientRefundInput{},
+	"ClientRefundDeleteInput":    store.ClientRefundDeleteInput{},
+	"ClientRefundInvoiceInput":   store.ClientRefundInvoiceInput{},
+	"CrewDoneConfirmInput":       store.CrewDoneConfirmInput{},
+	"CrewReworkInput":            store.CrewReworkInput{},
+	"CrewReworkDoneInput":        store.CrewReworkDoneInput{},
 }
 
 var (
@@ -95,6 +125,7 @@ func jsonFieldNames(value any) []string {
 }
 
 func TestFrontendInputFieldsMatchBackend(t *testing.T) {
+	t.Parallel()
 	source, err := os.ReadFile("../../../frontend/src/api/inputs.ts")
 	if errors.Is(err, fs.ErrNotExist) {
 		t.Skip("frontend sources are not checked out")

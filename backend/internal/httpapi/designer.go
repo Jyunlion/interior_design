@@ -60,13 +60,23 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/activity":                                a.listActivity,
 		"GET /api/receivables":                             a.receivablesOverview,
 		"GET /api/studio":                                  a.getStudio,
+		"GET /api/holiday-coverage":                        a.holidayCoverage,
 		"GET /api/export":                                  a.exportAll,
 		"GET /api/backup-status":                           a.backupStatus,
 		"GET /api/ledger.csv":                              a.exportLedger,
 		"GET /api/uninvoiced-payments":                     a.listUninvoicedPayments,
 		"GET /api/reports/monthly":                         a.monthlyReport,
+		"GET /api/reports/tax-period":                      a.taxPeriodReport,
+		"GET /api/reports/tax-period.csv":                  a.exportTaxPeriod,
+		"GET /api/reports/annual":                          a.annualSummary,
+		"GET /api/reports/annual.csv":                      a.exportAnnualSummary,
+		"GET /api/reports/payees":                          a.payeeAnnual,
+		"GET /api/reports/payees.csv":                      a.exportPayeeAnnual,
+		"GET /api/reports/year-end":                        a.yearEndCheck,
 		"GET /api/reports/accepted-margins.csv":            a.exportAcceptedMargins,
 		"GET /api/cash-flow":                               a.cashFlow,
+		"POST /api/bank-statements/match":                  a.matchBankStatement,
+		"POST /api/bank-statements/match-expenses":         a.matchExpenseStatement,
 		"POST /api/auth/logout-all":                        a.logoutAll,
 		"PUT /api/studio":                                  a.saveStudio,
 		"POST /api/cases":                                  a.createCase,
@@ -83,6 +93,8 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/catalog":                                a.createCatalogItem,
 		"POST /api/catalog/starter":                        a.addStarterCatalog,
 		"DELETE /api/catalog/unpriced":                     a.deleteUnpricedCatalog,
+		"POST /api/catalog/price-adjust/preview":           a.previewCatalogPriceAdjust,
+		"POST /api/catalog/price-adjust":                   a.adjustCatalogPrices,
 		"PUT /api/catalog/{id}":                            a.updateCatalogItem,
 		"DELETE /api/catalog/{id}":                         a.deleteCatalogItem,
 		"GET /api/cases/{id}/quotes":                       a.listQuotes,
@@ -91,6 +103,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/quotes/{id}":                             a.getQuote,
 		"PUT /api/quotes/{id}":                             a.updateQuote,
 		"POST /api/quotes/{id}/send":                       a.sendQuote,
+		"GET /api/quotes/{id}/quote.xlsx":                  a.exportQuoteXLSX,
 		"POST /api/quotes/{id}/withdraw":                   a.withdrawQuote,
 		"PUT /api/quotes/{id}/valid-until":                 a.setQuoteValidUntil,
 		"POST /api/quotes/{id}/reminded":                   a.recordQuoteReminder,
@@ -100,6 +113,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"POST /api/cases/{id}/change-orders":               a.createChangeOrder,
 		"GET /api/change-orders/{id}":                      a.getChangeOrder,
 		"PUT /api/change-orders/{id}":                      a.updateChangeOrder,
+		"GET /api/change-orders/{id}/change-order.xlsx":    a.exportChangeOrderXLSX,
 		"POST /api/change-orders/{id}/send":                a.sendChangeOrder,
 		"POST /api/change-orders/{id}/withdraw":            a.withdrawChangeOrder,
 		"POST /api/change-orders/{id}/reminded":            a.recordChangeOrderReminder,
@@ -120,6 +134,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/payments/{id}/retention":                 a.setRetention,
 		"PUT /api/payments/{id}/trigger":                   a.setMilestoneTrigger,
 		"GET /api/cases/{id}/site-logs":                    a.listSiteLogs,
+		"GET /api/cases/{id}/stop-days":                    a.listStopDays,
 		"POST /api/cases/{id}/site-logs":                   a.createSiteLog,
 		"PUT /api/site-logs/{id}":                          a.updateSiteLog,
 		"DELETE /api/site-logs/{id}":                       a.deleteSiteLog,
@@ -145,9 +160,16 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerCrewStatementShare(mux)
 	a.registerCrewScheduleShare(mux)
 	a.registerDocuments(mux)
+	a.registerDrawingReviews(mux)
 	a.registerMeetings(mux)
 	a.registerTodos(mux)
 	a.registerAppointments(mux)
+	a.registerClientItems(mux)
+	a.registerMaterialOrders(mux)
+	a.registerClientFeedback(mux)
+	a.registerHandover(mux)
+	a.registerInvoiceInfo(mux)
+	a.registerBeforeAfter(mux)
 	a.registerSelections(mux)
 	a.registerExpenses(mux)
 	a.registerDeposits(mux)
@@ -155,14 +177,19 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerSiteLogPhrases(mux)
 	a.registerQuoteBundles(mux)
 	a.registerWarrantyItems(mux)
+	a.registerWarrantyCheckin(mux)
 	a.registerMeasurements(mux)
 	a.registerCareGuides(mux)
+	a.registerTodoTemplates(mux)
 	a.registerCalendar(mux)
 	a.registerCrewContacts(mux)
+	a.registerCrewInsurance(mux)
 	a.registerCrewNameDismissals(mux)
+	a.registerTaskSnoozes(mux)
 	a.registerSettlements(mux)
 	a.registerSearch(mux)
 	a.registerClientIntakes(mux)
+	a.registerStopNotices(mux)
 }
 
 func respond[T any](w http.ResponseWriter, status int, value T, err error) {
@@ -174,10 +201,7 @@ func respond[T any](w http.ResponseWriter, status int, value T, err error) {
 }
 
 func (a *api) listCases(w http.ResponseWriter, r *http.Request) {
-	cases, err := a.store.ListCases(r.Context(), r.URL.Query().Get("archived") == "true")
-	if err == nil {
-		err = a.countClientTodos(r.Context(), cases)
-	}
+	cases, err := a.store.ListCases(r.Context(), r.URL.Query().Get("archived") == "true", a.countClientTodos)
 	if cases == nil {
 		cases = []store.CaseWithSummary{}
 	}
@@ -278,6 +302,24 @@ func (a *api) addStarterCatalog(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) deleteUnpricedCatalog(w http.ResponseWriter, r *http.Request) {
 	result, err := a.store.DeleteUnusedUnpricedCatalog(r.Context())
+	respond(w, http.StatusOK, result, err)
+}
+
+func (a *api) previewCatalogPriceAdjust(w http.ResponseWriter, r *http.Request) {
+	var input store.CatalogPriceAdjustInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	result, err := a.store.PreviewCatalogPriceAdjust(r.Context(), input)
+	respond(w, http.StatusOK, result, err)
+}
+
+func (a *api) adjustCatalogPrices(w http.ResponseWriter, r *http.Request) {
+	var input store.CatalogPriceAdjustInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	result, err := a.store.AdjustCatalogPrices(r.Context(), input)
 	respond(w, http.StatusOK, result, err)
 }
 
@@ -743,6 +785,15 @@ func (a *api) listSiteLogs(w http.ResponseWriter, r *http.Request) {
 	}
 	logs, err := a.store.ListSiteLogs(r.Context(), id)
 	respond(w, http.StatusOK, logs, err)
+}
+
+func (a *api) listStopDays(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	days, err := a.store.ListStopDays(r.Context(), id)
+	respond(w, http.StatusOK, days, err)
 }
 
 func (a *api) createSiteLog(w http.ResponseWriter, r *http.Request) {

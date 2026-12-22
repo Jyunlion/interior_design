@@ -94,6 +94,7 @@ func (tc *testClient) seedClientTodoCases() []int64 {
 }
 
 func TestCaseListClientTodoCountsMatchPerCaseTodos(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	ids := tc.seedClientTodoCases()
@@ -134,6 +135,7 @@ func TestCaseListClientTodoCountsMatchPerCaseTodos(t *testing.T) {
 }
 
 func TestProgressLinkHidesClientTodoCounts(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("分享不外洩")
@@ -158,12 +160,14 @@ func TestProgressLinkHidesClientTodoCounts(t *testing.T) {
 
 type queryCounter struct {
 	count      atomic.Int64
+	latency    atomic.Int64
 	mu         sync.Mutex
 	statements []string
 }
 
 func (c *queryCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
 	c.count.Add(1)
+	time.Sleep(time.Duration(c.latency.Load()))
 	c.mu.Lock()
 	c.statements = append(c.statements, data.SQL)
 	c.mu.Unlock()
@@ -205,6 +209,7 @@ func newQueryCountingTestClient(t *testing.T) (*testClient, *queryCounter) {
 }
 
 func TestCaseListQueryCountDoesNotGrowWithCases(t *testing.T) {
+	t.Parallel()
 	tc, counter := newQueryCountingTestClient(t)
 	tc.login()
 

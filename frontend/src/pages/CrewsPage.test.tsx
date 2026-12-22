@@ -231,7 +231,7 @@ describe('CrewContactPage', () => {
     expect(within(claims).getByRole('button', { name: '退回' })).toBeInTheDocument()
     fireEvent.click(within(claims).getByRole('button', { name: '記成支出' }))
     expect(within(claims).getByLabelText('付給誰')).toHaveValue('明哥')
-    expect(within(claims).getByText('會記成「冷氣」未付款支出，單據照片一起帶過去。')).toBeInTheDocument()
+    expect(within(claims).getByText('會記成「冷氣」未付款支出。')).toBeInTheDocument()
     fireEvent.click(within(claims).getByRole('button', { name: '確定記成支出' }))
     expect(await within(claims).findByText('傳 LINE 告訴師傅')).toBeInTheDocument()
     const record = calls.find((call) => call.url.endsWith('/crew-claims/21/record'))

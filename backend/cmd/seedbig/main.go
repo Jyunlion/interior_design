@@ -23,6 +23,8 @@ type options struct {
 	measure         bool
 	runs            int
 	tracePath       string
+	home            bool
+	dbLatency       time.Duration
 	today           string
 }
 
@@ -35,6 +37,8 @@ func main() {
 	flag.BoolVar(&opts.measure, "measure", false, "time the main endpoints against the database and count queries")
 	flag.IntVar(&opts.runs, "runs", 5, "timed runs per endpoint")
 	flag.StringVar(&opts.tracePath, "trace", "", "instead of timing, list the SQL statements one GET runs, e.g. /api/cases/{case}/export ({case}, {quote}, {crew} and share labels such as {progress} are filled in)")
+	flag.BoolVar(&opts.home, "home", false, "instead of timing endpoints one by one, fire the home page's API requests together like the phone does and time them")
+	flag.DurationVar(&opts.dbLatency, "db-latency", 0, "wait this long before every SQL statement to mimic the round trip to a remote database, e.g. 10ms for Cloud Run to Neon")
 	flag.StringVar(&opts.today, "today", "", "seed as if today were this date (YYYY-MM-DD, midnight UTC) so two seeded databases are identical; default now")
 	flag.Parse()
 	if err := run(context.Background(), opts); err != nil {
@@ -53,7 +57,7 @@ func run(ctx context.Context, opts options) error {
 	if err != nil {
 		return fmt.Errorf("parse database url: %w", err)
 	}
-	counter := &queryCounter{}
+	counter := &queryCounter{latency: opts.dbLatency}
 	config.Tracer = counter
 	photos, err := blob.NewDir(os.TempDir())
 	if err != nil {
@@ -75,7 +79,7 @@ func run(ctx context.Context, opts options) error {
 			return err
 		}
 		defer func() { _ = db.Close() }()
-		return measure(ctx, db, dataStore, counter, opts.runs, opts.tracePath, os.Stdout)
+		return measure(ctx, db, dataStore, counter, measureMode{runs: opts.runs, tracePath: opts.tracePath, home: opts.home}, os.Stdout)
 	}
 	return nil
 }

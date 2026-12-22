@@ -8,6 +8,8 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
+import SignerNameField from './SignerNameField.tsx'
 
 const statusLabels = { open: '等設計師處理', handled: '設計師已處理' }
 
@@ -36,7 +38,7 @@ function RequestRow({ token, request }: { token: string; request: ShareCrewReque
   )
 }
 
-function RequestForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: ShareCrew; onClose: () => void }) {
+function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () => void }) {
   const today = todayInTaipei()
   const [pick, setPick] = useState<CrewRequestPick>('')
   const [item, setItem] = useState('')
@@ -44,7 +46,8 @@ function RequestForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: 
   const [neededOn, setNeededOn] = useState('')
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [photosPending, setPhotosPending] = useState(0)
-  const [name, setName] = useState(crew.doneBy || crew.confirmedBy || crew.crewName)
+  const signer = useSignerField()
+  const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -56,12 +59,13 @@ function RequestForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: 
       return
     }
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
     setBusy(true)
     try {
       onUpdated(await api.submitCrewRequest(token, { name: name.trim(), item: composed, quantity: quantity.trim(), neededOn, photoIds }))
+      signer.remember(name)
       onClose()
     } catch (failure) {
       setError(errorMessage(failure))
@@ -122,10 +126,7 @@ function RequestForm({ token, crew, onUpdated, onClose }: UpdateProps & { crew: 
         addLabel="拍一張照片（選填）"
         alt="叫料照片"
       />
-      <label className="field">
-        <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </label>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onClose}>
@@ -146,9 +147,9 @@ function CrewRequests({ token, crew, onUpdated }: UpdateProps & { crew: ShareCre
   const meta = waiting > 0 ? `${waiting} 項等處理` : requests.length > 0 ? `${requests.length} 項` : ''
   return (
     <ShareFold id="crew-requests-title" title="叫料／要準備的東西" meta={meta} className="crew-requests">
-      <p className="hint">缺料或要業主、設計師先準備的，在這裡說，設計師會收到，不用另外打電話。</p>
+      <p className="hint">缺料，或要業主、設計師先準備的。</p>
       {open ? (
-        <RequestForm token={token} crew={crew} onUpdated={onUpdated} onClose={() => setOpen(false)} />
+        <RequestForm token={token} onUpdated={onUpdated} onClose={() => setOpen(false)} />
       ) : (
         <button type="button" className="button button--secondary button--large button--block no-print" onClick={() => setOpen(true)}>
           回報缺料或要準備的東西

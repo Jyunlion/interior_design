@@ -58,6 +58,7 @@ func amountsOf(milestones []store.PaymentMilestone) []int64 {
 }
 
 func TestApprovedAdditionGoesToNextUnrequestedMilestone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -76,6 +77,7 @@ func TestApprovedAdditionGoesToNextUnrequestedMilestone(t *testing.T) {
 }
 
 func TestApprovedDeductionComesOffLastMilestones(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -93,6 +95,7 @@ func TestApprovedDeductionComesOffLastMilestones(t *testing.T) {
 }
 
 func TestAdditionAfterAllMilestonesRequestedAddsNewMilestone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)
@@ -108,6 +111,7 @@ func TestAdditionAfterAllMilestonesRequestedAddsNewMilestone(t *testing.T) {
 }
 
 func TestApprovalWithoutMilestonesLeavesBillingAlone(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.caseWithConfirmedQuote(100000)

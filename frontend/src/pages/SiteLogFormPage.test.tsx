@@ -28,7 +28,7 @@ describe('SiteLogFormPage editing', () => {
       const url = String(input)
       if (init?.method === 'PUT') {
         expect(url).toContain('/api/site-logs/5')
-        expect(JSON.parse(String(init.body))).toEqual({ logDate: '2026-12-08', summary: '浴室防水', concealedWork: false, photoIds: [] })
+        expect(JSON.parse(String(init.body))).toEqual({ logDate: '2026-12-08', summary: '浴室防水', concealedWork: false, photoIds: [], stopReason: '' })
         return Promise.resolve(jsonResponse(log))
       }
       return Promise.resolve(jsonResponse(url.endsWith('/site-logs') ? [log] : []))
@@ -143,6 +143,55 @@ describe('SiteLogFormPage new log draft', () => {
   })
 })
 
+describe('SiteLogFormPage crew prefill', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  const crew = {
+    id: 3, caseId: 7, caseName: '王宅', caseAddress: '', trade: '木作', crewName: '阿木', crewPhone: '', startsOn: '2026-12-07', endsOn: '2026-12-09', note: '',
+    confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [],
+    laborDays: [{ workOn: '2026-12-08', workers: 2, note: '', reportedBy: '', reportedAt: '', correctedAt: null }],
+  }
+
+  function renderPrefill(workCalendar: unknown) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/schedule')) {
+          return Promise.resolve(jsonResponse([crew]))
+        }
+        return Promise.resolve(jsonResponse(url.endsWith('/cases/7') ? { id: 7, workCalendar } : []))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/7/site-logs/new']}>
+        <Routes>
+          <Route path="/cases/:caseId/site-logs/new" element={<SiteLogFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-08' } })
+  }
+
+  it('appends crew lines with headcount and can be edited', async () => {
+    renderPrefill({ offWeekdays: [], offDates: [] })
+    fireEvent.change(screen.getByLabelText('今日施工內容'), { target: { value: '開工' } })
+    fireEvent.click(await screen.findByRole('button', { name: '帶入今天在場的工班' }))
+    expect(screen.getByLabelText('今日施工內容')).toHaveValue('開工\n木作（阿木）2 人')
+    fireEvent.click(screen.getByRole('button', { name: '帶入今天在場的工班' }))
+    expect(screen.getByLabelText('今日施工內容')).toHaveValue('開工\n木作（阿木）2 人')
+  })
+
+  it('shows the off day hint instead of the button on a non-working day', async () => {
+    renderPrefill({ offWeekdays: [], offDates: [{ date: '2026-12-08', reason: '颱風假' }] })
+    await screen.findByText('今天是不施工日（颱風假）')
+    expect(screen.queryByRole('button', { name: '帶入今天在場的工班' })).toBeNull()
+  })
+})
+
 describe('SiteLogFormPage phrases', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -202,5 +251,60 @@ describe('SiteLogFormPage phrases', () => {
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     expect(screen.getByRole('button', { name: '＋ 貼磚完成' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '儲存日誌' })).toBeTruthy()
+  })
+  it('needs a reason when the day is marked as stopped and saves it', async () => {
+    const bodies: unknown[] = []
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        bodies.push(JSON.parse(String(init.body)))
+        return Promise.resolve(jsonResponse(log))
+      }
+      return Promise.resolve(jsonResponse(String(input).endsWith('/site-logs') ? [log] : []))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderEditPage()
+    await screen.findByDisplayValue('浴室放水')
+    expect(screen.queryByRole('group', { name: '停工原因' })).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: '今天停工' }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    expect(await screen.findByText('請選停工原因')).toBeTruthy()
+    expect(bodies).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: '天候（下雨／颱風）' }))
+    expect(screen.getByRole('button', { name: '天候（下雨／颱風）' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await screen.findByText('案件頁')
+    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather' }])
+  })
+
+  it('warns without blocking when a crew reported workers on the stopped day', async () => {
+    const bodies: unknown[] = []
+    const schedule = [
+      { id: 3, caseId: 7, trade: '泥作', crewName: '', startsOn: '2026-12-01', endsOn: '2026-12-20', doneAt: null, photoIds: [], laborDays: [{ workOn: '2026-12-08', workers: 2, note: '', reportedBy: '阿明', reportedAt: '', correctedAt: null }] },
+    ]
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'PUT') {
+        bodies.push(JSON.parse(String(init.body)))
+        return Promise.resolve(jsonResponse(log))
+      }
+      if (url.endsWith('/schedule')) {
+        return Promise.resolve(jsonResponse(schedule))
+      }
+      return Promise.resolve(jsonResponse(url.endsWith('/site-logs') ? [log] : []))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderEditPage()
+    const date = await screen.findByDisplayValue('2026-12-08')
+    await screen.findByRole('button', { name: /泥作/ })
+    expect(screen.queryByText(/回報出工/)).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: '今天停工' }))
+    expect(screen.getByText('這天師傅回報出工：泥作 2 人，確定要記停工？（仍可儲存）')).toBeTruthy()
+    fireEvent.change(date, { target: { value: '2026-12-09' } })
+    expect(screen.queryByText(/回報出工/)).toBeNull()
+    fireEvent.change(date, { target: { value: '2026-12-08' } })
+    fireEvent.click(screen.getByRole('button', { name: '天候（下雨／颱風）' }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
+    await screen.findByText('案件頁')
+    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather' }])
   })
 })

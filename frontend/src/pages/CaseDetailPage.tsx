@@ -12,39 +12,43 @@ import PunchTab from '../components/case/PunchTab.tsx'
 import QuotesTab from '../components/case/QuotesTab.tsx'
 import ScheduleTab from '../components/case/ScheduleTab.tsx'
 import SelectionsTab from '../components/case/SelectionsTab.tsx'
+import CaseClientItems from '../components/case/CaseClientItems.tsx'
+import CaseMaterialOrders from '../components/case/CaseMaterialOrders.tsx'
+import CaseBeforeAfter from '../components/case/CaseBeforeAfter.tsx'
+import CaseClosingPack from '../components/case/CaseClosingPack.tsx'
+import CaseFeedback from '../components/case/CaseFeedback.tsx'
+import CaseHandover from '../components/case/CaseHandover.tsx'
 import SiteLogsTab from '../components/case/SiteLogsTab.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import CaseBudget from '../components/CaseBudget.tsx'
 import CaseFinishChanges from '../components/case/CaseFinishChanges.tsx'
+import CaseStopDays from '../components/case/CaseStopDays.tsx'
 import CaseCrewRequests from '../components/case/CaseCrewRequests.tsx'
 import CaseCrewClaims from '../components/case/CaseCrewClaims.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
+import CaseRefundLine from '../components/case/CaseRefundLine.tsx'
+import { netReceived } from '../lib/settlement.ts'
 import TapeMeasure from '../components/TapeMeasure.tsx'
 import { caseStage } from '../lib/attention.ts'
 import { type CaseTabKey, caseTabParam, caseTabs, changeViews, moneyViews, resolveCaseTab, siteViews } from '../lib/caseTabs.ts'
 import { permitNotice } from '../lib/permit.ts'
-import { lineShareUrl } from '../lib/share.ts'
-import { warrantyVisitMessage } from '../lib/warranty.ts'
+import WarrantyCheckin from '../components/case/WarrantyCheckin.tsx'
 import { planStatus } from '../lib/plannedDates.ts'
+import { handoverSignedLine } from '../lib/handover.ts'
 import { stageSummaryLine } from '../lib/progressStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { revealTabs } from '../lib/reveal.ts'
+import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage } from '../lib/casePrefetch.ts'
+import { materialOrderAlertCount } from '../lib/materialOrders.ts'
 
 
 function mapUrl(address: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
-}
-
-function expensePrefill(params: URLSearchParams): { payee: string; trade: string } | undefined {
-  const payee = params.get('payee')
-  if (!payee && params.get('add') !== 'expense') {
-    return undefined
-  }
-  return { payee: payee ?? '', trade: params.get('trade') ?? '' }
 }
 
 type TabDot = { className: string; label: string }
@@ -72,13 +76,19 @@ function tabDot(caseData: Case, key: CaseTabKey): TabDot | null {
   if (key === 'site' && (summary.openCrewRequests ?? 0) > 0) {
     return { className: 'tabs__dot', label: `師傅要的東西 ${summary.openCrewRequests} 項待處理` }
   }
+  if (key === 'site' && (summary.clientItemsDue ?? 0) > 0) {
+    return { className: 'tabs__dot', label: `業主自備品 ${summary.clientItemsDue} 項快到期` }
+  }
+  if (key === 'site' && materialOrderAlertCount(summary) > 0) {
+    return { className: 'tabs__dot', label: `材料到貨要追 ${materialOrderAlertCount(summary)} 項` }
+  }
   if (key === 'site' && summary.pendingSelections > 0) {
     return { className: 'tabs__dot', label: '需要處理' }
   }
   return null
 }
 
-function WarrantyLine({ caseData, warranty }: { caseData: Case; warranty: Warranty }) {
+function WarrantyLine({ caseData, warranty, onSent }: { caseData: Case; warranty: Warranty; onSent: () => void }) {
   const period = `保固 ${warranty.startsOn.replaceAll('-', '/')} 起至 ${warranty.endsOn.replaceAll('-', '/')}`
   if (warranty.status === 'expired') {
     return <p className="muted">{period}，已到期</p>
@@ -87,11 +97,9 @@ function WarrantyLine({ caseData, warranty }: { caseData: Case; warranty: Warran
     return (
       <div className="notice notice--warning stack">
         <p>
-          {period}，剩 {warranty.daysLeft} 天。建議到期前回訪一次，確認有沒有要保固維修的地方。
+          {period}，剩 {warranty.daysLeft} 天。到期前邀業主檢查一次，有問題請他用進度連結拍照報修。
         </p>
-        <a className="button button--line button--small" href={lineShareUrl(warrantyVisitMessage(caseData, warranty))} target="_blank" rel="noreferrer">
-          傳 LINE 約回訪
-        </a>
+        <WarrantyCheckin caseData={caseData} warranty={warranty} onSent={onSent} />
       </div>
     )
   }
@@ -121,6 +129,7 @@ function CaseDetailPage() {
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [error, setError] = useState('')
   const tabsAnchor = useRef<HTMLDivElement>(null)
+  const [todosVersion, setTodosVersion] = useState(0)
   const [tabSwitches, setTabSwitches] = useState(0)
   const [firstView] = useState(() => resolveCaseTab(searchParams.get('tab')))
 
@@ -188,14 +197,18 @@ function CaseDetailPage() {
             </a>
           )}
         </div>
-        {caseData.stage && (
+        {caseData.stage && caseData.stage.phase !== 'accepted' && (
           <p className="case-head__stage" aria-label="工程階段">
             {stageSummaryLine(caseData.stage)}
           </p>
         )}
+        {caseData.handoverSignedAt && <p className="case-head__stage">{handoverSignedLine(caseData.handoverSignedAt)}</p>}
         {plan && <p className={plan.late ? 'text-warning' : 'muted'}>{plan.text}</p>}
-        <CaseFinishChanges caseId={caseData.id} finishOn={caseData.finishOn} />
-        {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={summary.paidTotal} />}
+        <CaseFinishChanges caseData={caseData} />
+        <CaseStopDays caseId={caseData.id} finishOn={caseData.finishOn} calendar={caseData.workCalendar} />
+        <CaseBudget caseData={caseData} onShowChanges={() => showTab(caseTabParam('changes'))} />
+        {summary.contractTotal > 0 && tab !== 'payments' && <TapeMeasure total={summary.contractTotal} filled={netReceived(summary)} />}
+        <CaseRefundLine caseId={caseData.id} summary={summary} showRefunded={summary.contractTotal > 0 && tab !== 'payments'} />
         {summary.contractTotal === 0 && <p className="hint">業主確認報價後，這裡會顯示收款進度。</p>}
         {changeTotal !== 0 && (
           <p className={summary.changeOrderWarning ? 'text-warning' : 'muted'}>
@@ -214,12 +227,12 @@ function CaseDetailPage() {
         {summary.changeOrderWarning && (
           <p className="notice notice--warning">追加減已超過原報價 20%，依定型化契約草案需業主另行同意，建議與業主確認預算。</p>
         )}
-        {caseData.warranty && <WarrantyLine caseData={caseData} warranty={caseData.warranty} />}
+        {caseData.warranty && <WarrantyLine caseData={caseData} warranty={caseData.warranty} onSent={reload} />}
         {caseData.needsPermit && <PermitLine caseData={caseData} />}
       </section>
       {!caseData.archivedAt && <SettlementPrompt caseData={caseData} />}
       {!caseData.archivedAt && <WaitingOnClient caseData={caseData} />}
-      {!caseData.archivedAt && <CaseTodos caseId={caseData.id} onChanged={reload} />}
+      {!caseData.archivedAt && <CaseTodos key={`todos-${todosVersion}`} caseId={caseData.id} startOn={caseData.startOn} finishOn={caseData.finishOn} onChanged={reload} />}
       {!caseData.archivedAt && <CaseCrewRequests caseId={caseData.id} onChanged={reload} />}
       {!caseData.archivedAt && <CaseCrewClaims caseId={caseData.id} onChanged={reload} />}
       <div ref={tabsAnchor} className="tabs-anchor" />
@@ -295,16 +308,36 @@ function CaseDetailPage() {
                 >
                   {v.label}
                   {v.key === 'selections' && caseData.summary.pendingSelections > 0 && <span className="tabs__dot" aria-label="有待業主確認的選材" />}
+                  {v.key === 'selections' && caseData.summary.pendingSelections === 0 && (caseData.summary.clientItemsDue ?? 0) > 0 && (
+                    <span className="tabs__dot" aria-label="業主自備品快到期" />
+                  )}
+                  {v.key === 'selections' && caseData.summary.pendingSelections === 0 && !caseData.summary.clientItemsDue && materialOrderAlertCount(caseData.summary) > 0 && (
+                    <span className="tabs__dot" aria-label="材料到貨要追" />
+                  )}
                 </button>
               ))}
             </div>
             {siteView === 'logs' && <SiteLogsTab caseData={caseData} />}
             {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} />}
-            {siteView === 'selections' && <SelectionsTab caseData={caseData} onChanged={reload} />}
-            {siteView === 'documents' && <DocumentsTab caseData={caseData} />}
+            {siteView === 'selections' && (
+              <>
+                <SelectionsTab caseData={caseData} onChanged={reload} />
+                {!caseData.archivedAt && <CaseClientItems caseData={caseData} onChanged={reload} />}
+                {!caseData.archivedAt && <CaseMaterialOrders caseData={caseData} onChanged={reload} />}
+              </>
+            )}
+            {siteView === 'documents' && <DocumentsTab caseData={caseData} onTodosAdded={() => setTodosVersion((version) => version + 1)} />}
           </>
         )}
-        {tab === 'punch' && <PunchTab caseData={caseData} onChanged={reload} />}
+        {tab === 'punch' && (
+          <>
+            <PunchTab caseData={caseData} onChanged={reload} />
+            <CaseHandover caseData={caseData} />
+            <CaseClosingPack caseData={caseData} />
+            <CaseFeedback caseData={caseData} />
+            <CaseBeforeAfter caseData={caseData} />
+          </>
+        )}
       </div>
     </main>
   )

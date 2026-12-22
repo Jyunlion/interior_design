@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { api, errorMessage, sharePhotoUrl, shareSignatureUrl } from '../../api/client.ts'
-import type { ChangeOrder, ShareView } from '../../api/types.ts'
+import type { ChangeOrder, ShareView, WorkCalendar } from '../../api/types.ts'
+import { addWorkingDays } from '../../lib/workCalendar.ts'
 import { useSignerName } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import ItemsTable from '../ItemsTable.tsx'
@@ -12,7 +13,7 @@ import { changeOrderBillingText } from '../../lib/changeOrderBilling.ts'
 import { changeAmountText, changeOrderSummary } from '../../lib/clientMessages.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { formatPlanDay } from '../../lib/plannedDates.ts'
-import { addDays, formatDay } from '../../lib/schedule.ts'
+import { formatDay } from '../../lib/schedule.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import PhotoLightbox from './PhotoLightbox.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -55,18 +56,18 @@ function ContractImpact({ order, contract }: { order: ChangeOrder; contract: Con
   )
 }
 
-function scheduleAfter(order: ChangeOrder, finishOn: string): string {
+function scheduleAfter(order: ChangeOrder, finishOn: string, calendar?: WorkCalendar): string {
   if (order.status === 'approved') {
     return `，新的完工日 ${formatPlanDay(finishOn)}`
   }
-  return `，同意後預計完工日延到 ${formatPlanDay(addDays(finishOn, order.extraDays))}`
+  return `，同意後預計完工日延到 ${formatPlanDay(addWorkingDays(calendar, finishOn, order.extraDays))}`
 }
 
-function ScheduleImpact({ order, finishOn }: { order: ChangeOrder; finishOn?: string }) {
+function ScheduleImpact({ order, finishOn, calendar }: { order: ChangeOrder; finishOn?: string; calendar?: WorkCalendar }) {
   if (order.extraDays <= 0 || order.status === 'rejected') {
     return null
   }
-  const after = finishOn ? scheduleAfter(order, finishOn) : ''
+  const after = finishOn ? scheduleAfter(order, finishOn, calendar) : ''
   return (
     <p className="notice">
       工期增加 {order.extraDays} 天{after}
@@ -78,6 +79,7 @@ type ChangeOrderViewProps = UpdateProps & {
   order: ChangeOrder
   contract?: ContractBeside
   finishOn?: string
+  calendar?: WorkCalendar
   signatureSrc?: string
   readOnly?: boolean
 }
@@ -105,7 +107,7 @@ function DecisionSent({ order, finishOn }: { order: ChangeOrder; finishOn?: stri
   )
 }
 
-function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatureSrc, readOnly = false }: ChangeOrderViewProps) {
+function ChangeOrderView({ token, order, contract, finishOn, calendar, onUpdated, signatureSrc, readOnly = false }: ChangeOrderViewProps) {
   const [mode, setMode] = useState<'approve' | 'reject'>('approve')
   const [name, setName, rememberName] = useSignerName()
   const [reason, setReason] = useState('')
@@ -156,7 +158,7 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
       <ItemsTable items={order.items} total={order.total} tax={order.tax} change />
       {contract && order.status !== 'rejected' && <ContractImpact order={order} contract={contract} />}
       {billingText && <p className="notice">{billingText}</p>}
-      <ScheduleImpact order={order} finishOn={finishOn} />
+      <ScheduleImpact order={order} finishOn={finishOn} calendar={calendar} />
       <PhotoLightbox urls={order.photoIds.map((id) => sharePhotoUrl(token, id))} alt="現場照片" />
       {order.status === 'sent' && readOnly && <ReplyElsewhere order={order} />}
       {order.status === 'sent' && !readOnly && (
@@ -179,7 +181,6 @@ function ChangeOrderView({ token, order, contract, finishOn, onUpdated, signatur
             </>
           ) : (
             <form ref={rejectForm} className="stack card no-print" onSubmit={handleReject} aria-label="不同意這份變更">
-              <p className="hint">告訴設計師哪裡需要調整，設計師會再和您討論。</p>
               <label className="field">
                 <span>您的姓名</span>
                 <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />

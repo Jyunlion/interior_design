@@ -5,6 +5,8 @@ import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { applyReasonChip, initialRescheduleStart, isUnchanged, missingReason, overlapWarning, pickedReason, rescheduleReasons } from '../../lib/crewReschedule.ts'
 import { formatDayRange } from '../../lib/schedule.ts'
 import ErrorText from '../ErrorText.tsx'
+import { missingNameError, useSignerField } from '../../lib/signerName.ts'
+import SignerNameField from './SignerNameField.tsx'
 
 const maxReasonLength = 300
 
@@ -16,7 +18,8 @@ type Props = {
 
 function CrewReschedule({ token, crew, onUpdated }: Props) {
   const [open, setOpen] = useState(false)
-  const [name, setName] = useState(crew.reschedule?.by || crew.confirmedBy || crew.crewName)
+  const signer = useSignerField()
+  const name = signer.name
   const [startsOn, setStartsOn] = useState(() => initialRescheduleStart(crew, todayInTaipei()))
   const [endsOn, setEndsOn] = useState('')
   const [reason, setReason] = useState('')
@@ -42,7 +45,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
       return
     }
     if (!name.trim()) {
-      setError('請輸入您的姓名')
+      setError(missingNameError(signer))
       return
     }
     setBusy(true)
@@ -55,6 +58,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
           reason: reason.trim(),
         }),
       )
+      signer.remember(name)
       setOpen(false)
       setError('')
     } catch (failure) {
@@ -78,7 +82,6 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
   return (
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label="無法如期進場">
       <h2>無法如期進場</h2>
-      <p className="hint">填好可以來的日期和原因，設計師會收到，不用另外打電話。</p>
       <div className="grid-2">
         <label className="field">
           <span>可以進場的日期</span>
@@ -119,10 +122,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
           placeholder="例：前一個工地延誤，週三才能過去"
         />
       </fieldset>
-      <label className="field">
-        <span>您的姓名</span>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-      </label>
+      <SignerNameField field={signer} />
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>

@@ -1,9 +1,10 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 
 export type SignerMemory = { initial: string; remember: (name: string) => void }
 
 const keyPrefix = 'shareSignerName:'
 const lastClientKey = 'shareSignerLastClient'
+const crewKeyPrefix = 'crewSignerName:'
 const maxNameLength = 50
 
 export const noSignerMemory: SignerMemory = { initial: '', remember: () => undefined }
@@ -66,4 +67,72 @@ export function useSignerName(prefill?: string): [string, (name: string) => void
   const memory = useContext(SignerNameContext)
   const [name, setName] = useState(prefill ?? memory.initial)
   return [name, setName, memory.remember]
+}
+
+function loadCrewSignerName(token: string): string {
+  return readItem(crewKeyPrefix + token)
+}
+
+export function useCrewSignerMemory(token: string, fallback: string): SignerMemory {
+  const [initial, setInitial] = useState(() => loadCrewSignerName(token) || fallback)
+  return useMemo(
+    () => ({
+      initial,
+      remember: (name: string) => {
+        const trimmed = cleanName(name)
+        if (trimmed) {
+          writeItem(crewKeyPrefix + token, trimmed)
+          setInitial(trimmed)
+        }
+      },
+    }),
+    [initial, token],
+  )
+}
+
+export type SignerField = {
+  name: string
+  editing: boolean
+  shared: boolean
+  edit: () => void
+  setName: (name: string) => void
+  remember: (name: string) => void
+}
+
+export const crewSignerInputId = 'crew-signer-name'
+
+export const SharedSignerFieldContext = createContext<SignerField | null>(null)
+
+function useLocalSignerField(memory: SignerMemory, shared: boolean): SignerField {
+  const [draft, setDraft] = useState<string | null>(memory.initial ? null : '')
+  return {
+    name: draft ?? memory.initial,
+    editing: draft !== null,
+    shared,
+    edit: () => setDraft(memory.initial),
+    setName: setDraft,
+    remember: (name) => {
+      memory.remember(name)
+      setDraft(null)
+    },
+  }
+}
+
+export function useSharedSignerFieldState(memory: SignerMemory): SignerField {
+  return useLocalSignerField(memory, true)
+}
+
+export function useSignerField(): SignerField {
+  const memory = useContext(SignerNameContext)
+  const shared = useContext(SharedSignerFieldContext)
+  const local = useLocalSignerField(memory, false)
+  return shared ?? local
+}
+
+export function missingNameError(field: SignerField): string {
+  if (!field.shared) {
+    return '請輸入您的姓名'
+  }
+  document.getElementById(crewSignerInputId)?.focus()
+  return '請先在最上面填您的姓名'
 }

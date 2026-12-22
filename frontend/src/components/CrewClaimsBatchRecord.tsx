@@ -37,7 +37,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
           已把 {recorded.claims.length} 筆請款記成支出
           {recorded.paidOn ? '並標已付款' : ''}，合計 {formatMoney(crewClaimsTotal(recorded.claims))}。
         </p>
-        {!statementToken && <p className="hint">還沒產生對帳連結，訊息不會附連結；可以在下方「師傅對帳單」產生後再傳。</p>}
+        {!statementToken && <p className="hint">還沒產生對帳連結，訊息不會附連結。</p>}
         <ShareActions
           token={statementToken || undefined}
           message={crewClaimsBatchReply(
@@ -127,7 +127,7 @@ function CrewClaimsBatchRecord({ contactId, name, claims, statementToken, onChan
       {paid ? <PaidOnField value={paidOn} onChange={setPaidOn} /> : <ExpectedPayOnField value={expectedPayOn} spentOn={todayInTaipei()} onChange={setExpectedPayOn} hint={claimExpectedPayHint} />}
       <p className="hint">
         每筆記成各案一筆{paid ? '已付款' : '未付款'}
-        支出，日期是今天，金額、工種、付款對象和備註照師傅請款，單據照片一起帶過去。要改金額的請用單筆「記成支出」。
+        支出，日期是今天。要改金額的請用單筆「記成支出」。
       </p>
       <ErrorText message={error} />
       <div className="button-row">

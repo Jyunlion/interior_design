@@ -2,7 +2,6 @@
 
 - 日期：2026-12-15
 - 狀態：完成
-- PR：見 `develop` 合併紀錄
 
 ## 目標
 
@@ -30,16 +29,6 @@
 - 比對式 `crewClaimMatch`（`crew_claims.go`）。
 - `CrewClaimRecordInput` 加 `paid`、`paidOn`，交給 `newExpenseInput` 驗證（付款日不能晚於今天，未填用今天）。前端 `inputs.ts` 同步。
 - 記成支出並已付款時，LINE 回覆改成「我核對好也付款了」。
-
-## 步驟
-
-1. [x] 後端 store／API 與測試 — `crew_statement.go`、`crew_claims.go`、`crew_contacts.go`、`crew_claim_statement_test.go`、分享外洩檢查
-2. [x] 前端：記成支出已付款、對帳單、通訊錄 — `CaseCrewClaims.tsx`、`CrewStatementView.tsx`、`CrewContactPage.tsx`
-
-## 驗證方式
-
-- 測試：後端通訊錄與對帳單請款（別名比對、空白師傅名、他人請款不外洩、60 天退回、付款日驗證）；前端元件與頁面測試。
-- 指令：`wf-verify` 全部檢查。
 
 ## 風險
 

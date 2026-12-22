@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { api, errorMessage, ledgerExportUrl } from '../api/client.ts'
-import type { BillingReadyMilestone, Case, CrewContact, DepositDue, Payable, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
+import type { BillingReadyMilestone, Case, CrewContact, DepositDue, OpenOverpayments, Payable, Receivable, ReceivablesOverview, StopNotice, Studio } from '../api/types.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import AppNav from '../components/AppNav.tsx'
+import CombinedPaymentRequest from '../components/CombinedPaymentRequest.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -12,24 +13,36 @@ import PaidOnField from '../components/PaidOnField.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
-import UninvoicedPayments from '../components/UninvoicedPayments.tsx'
+import StudioGateNotice from '../components/StudioGateNotice.tsx'
+import UninvoicedPayments, { type UninvoicedCount } from '../components/UninvoicedPayments.tsx'
 import { caseMarginPath, caseMargins, currentMarginLabel, duePayables, duePayableText, missingEstimateLabel, payableMessage, payablesByPayee, paidBatchOf, validPaidOn, withPercent, type CaseMargins, type PaidBatch, type PayeeDues } from '../lib/expenses.ts'
 import { lineShareUrl } from '../lib/share.ts'
-import { overdueDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
+import { billingByCase, overdueDaysText, outstandingDaysText, overdueNudgeMessage, overduePayments, paymentMethodLabel, remindedText } from '../lib/payments.ts'
+import { formatDayRange } from '../lib/schedule.ts'
+import { noticeStatus, preBreakBillingTotal, preBreakReadyText, upcomingBillingNotices } from '../lib/stopNotices.ts'
+import { useStudioGate } from '../lib/useStudioGate.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { rememberIssuesInvoices } from '../lib/receiptNo.ts'
+import { defaultYearEndYear, showYearEndEntry } from '../lib/yearEndCheck.ts'
+import { clientRefundsPath } from '../lib/settlement.ts'
+import { overpaymentsAnchor } from '../lib/todayTasks.ts'
 
 function monthLabel(month: string): string {
   return `${Number(month.slice(5, 7))} 月`
 }
 
-function LedgerExport({ currentMonth }: { currentMonth: string }) {
+function LedgerExport({ currentMonth, issuesInvoices }: { currentMonth: string; issuesInvoices: boolean }) {
   const [month, setMonth] = useState(currentMonth)
   const valid = /^\d{4}-\d{2}$/.test(month)
 
   return (
     <section className="stack" aria-label="匯出給會計">
       <h2 className="section-title">匯出給會計</h2>
+      {showYearEndEntry(todayInTaipei()) && (
+        <Link className="button" to={`/money/year-end?year=${defaultYearEndYear(todayInTaipei())}`}>
+          年底結帳檢查（{defaultYearEndYear(todayInTaipei())}）
+        </Link>
+      )}
       <div className="grid-2">
         <label className="field">
           <span>月份</span>
@@ -47,7 +60,18 @@ function LedgerExport({ currentMonth }: { currentMonth: string }) {
       <Link className={`button button--secondary${valid ? '' : ' is-disabled'}`} to={valid ? `/money/report?month=${month}` : '/money/report'}>
         看月報（可列印／存 PDF）
       </Link>
-      <p className="hint">CSV 列出每一筆收款與支出（含還沒付的），Excel 可直接開啟；月報整理收款、支出、各案毛利與期末應收，可直接列印給記帳士。</p>
+      <Link className="button button--secondary" to="/money/year">
+        年度收支總表（報稅、對帳）
+      </Link>
+      <Link className="button button--secondary" to="/money/payees">
+        付款對象年度彙總（扣繳憑單）
+      </Link>
+      {issuesInvoices && (
+        <Link className="button button--secondary" to="/money/tax">
+          營業稅期別（報 401 參考）
+        </Link>
+      )}
+      <p className="hint">CSV 含還沒付的支出。</p>
     </section>
   )
 }
@@ -85,6 +109,7 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
         <span className="figure__label">{monthLabel(overview.month)}已收</span>
         <Money className="figure__value" amount={overview.collectedThisMonth} />
         <span className="muted">上個月 <Money amount={overview.collectedLastMonth} /></span>
+        {overview.collections.some((c) => c.refundId) && <span className="muted">已扣退給業主的款項</span>}
       </div>
       <div className="figure">
         <span className="figure__label">已請款未收</span>
@@ -115,7 +140,7 @@ function Figures({ overview }: { overview: ReceivablesOverview }) {
       <div className="figure figure--wide">
         <span className="figure__label">合約還沒請款</span>
         <Money className="figure__value" amount={overview.unbilled} />
-        <span className="muted">進行中案件的合約金額（含已同意的追加減）扣掉已請款的部分</span>
+        <span className="muted">進行中案件還沒請款的合約金額</span>
       </div>
     </section>
   )
@@ -183,33 +208,104 @@ function readyCondition(ready: BillingReadyMilestone): string {
   return ready.triggerKind === 'trade_done' ? `「${ready.trade ?? ''}」全部完工` : '業主已驗收'
 }
 
-function BillingReadySection({ ready }: { ready: BillingReadyMilestone[] }) {
+function BillingReadySection({ ready, onChanged }: { ready: BillingReadyMilestone[]; onChanged: () => void }) {
+  const [requestedIds, setRequestedIds] = useState<number[]>([])
+  const [openCases, setOpenCases] = useState<number[]>([])
+  const gate = useStudioGate('payment')
   const total = ready.reduce((sum, r) => sum + r.amount, 0)
+  const groups = billingByCase(ready)
   return (
     <section className="stack" aria-label="可以請款">
       <h2 className="section-title">
         可以請款 <span className="muted">請款條件已達成，共 {formatMoney(total)}</span>
       </h2>
-      <ul className="group">
-        {ready.map((r) => (
-          <li key={r.milestoneId}>
-            <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
-              <span className="group__main">
-                <span className="group__title">
-                  {r.caseName}・{r.name}
+      {groups.map((group) => {
+        const first = group.items[0]
+        const pending = group.items.filter((r) => !requestedIds.includes(r.milestoneId))
+        return (
+          <div key={group.caseId} className="stack">
+            <ul className="group">
+              {group.items.map((r) => (
+                <li key={r.milestoneId}>
+                  <Link className="group__link" to={`/cases/${r.caseId}?tab=payments`}>
+                    <span className="group__main">
+                      <span className="group__title">
+                        {r.caseName}・{r.name}
+                      </span>
+                      <span className="muted">
+                        {requestedIds.includes(r.milestoneId) ? '已請款' : `${formatDate(r.metOn)} ${readyCondition(r)}，到帳務請款`}
+                      </span>
+                    </span>
+                    <Money amount={r.amount} />
+                    <span className="chevron" aria-hidden="true">
+                      ›
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {(pending.length >= 2 || openCases.includes(group.caseId)) && (
+              <CombinedPaymentRequest
+                caseName={first.caseName}
+                clientName={first.clientName}
+                items={pending.map((r) => ({ milestoneId: r.milestoneId, name: r.name, amount: r.amount }))}
+                gate={gate}
+                onRequested={(milestones) => {
+                  setRequestedIds((current) => [...current, ...milestones.map((m) => m.id)])
+                  setOpenCases((current) => [...current, group.caseId])
+                }}
+                onDone={() => {
+                  setOpenCases((current) => current.filter((caseId) => caseId !== group.caseId))
+                  onChanged()
+                }}
+              />
+            )}
+          </div>
+        )
+      })}
+      <StudioGateNotice gate={gate} />
+    </section>
+  )
+}
+
+function PreBreakBillingCard({ notice, today }: { notice: StopNotice; today: string }) {
+  const caseName = (caseId: number) => notice.cases.find((c) => c.caseId === caseId)?.name ?? ''
+  const readyNow = notice.billing.filter((b) => b.readyNow)
+  return (
+    <section className="card stack" aria-label="停工前可以請的款">
+      <h2 className="section-title">
+        停工前可以請的款{' '}
+        <span className="muted">
+          {notice.title} {formatDayRange(notice.startsOn, notice.endsOn)}，{noticeStatus(notice, today).text}
+        </span>
+      </h2>
+      {notice.billing.length === 0 ? (
+        <p className="hint">套用的案件停工前沒有可以請的款。</p>
+      ) : (
+        <>
+          <ul className="group">
+            {notice.billing.map((b) => (
+              <li key={b.milestoneId} className="group__item row">
+                <span className="group__main">
+                  <span className="group__title">
+                    {caseName(b.caseId)}・第 {b.ordinal} 期 {b.name}
+                  </span>
+                  <span className="muted">{preBreakReadyText(b)}</span>
                 </span>
-                <span className="muted">
-                  {formatDate(r.metOn)} {readyCondition(r)}，到帳務請款
-                </span>
-              </span>
-              <Money amount={r.amount} />
-              <span className="chevron" aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <Money amount={b.amount} />
+              </li>
+            ))}
+          </ul>
+          <p className="row">
+            <strong>停工前可請合計</strong>
+            <Money amount={preBreakBillingTotal(notice.billing)} />
+          </p>
+          {readyNow.length > 0 && <p className="muted">其中現在就可以請 {formatMoney(preBreakBillingTotal(readyNow))}</p>}
+        </>
+      )}
+      <Link className="button button--secondary" to="/studio/stop-notices">
+        到停工公告請款與通知
+      </Link>
     </section>
   )
 }
@@ -268,7 +364,7 @@ function DepositsDueSection({ total, deposits }: { total: number; deposits: Depo
   return (
     <section className="stack" aria-label="押金待退">
       <h2 className="section-title">
-        押金待退 <Money amount={total} /> <span className="muted">管委會、房東押金，完工後記得拿回來</span>
+        押金待退 <Money amount={total} />
       </h2>
       <ul className="group">
         {deposits.map((d) => (
@@ -289,6 +385,32 @@ function DepositsDueSection({ total, deposits }: { total: number; deposits: Depo
                 </span>
               </span>
               <Money amount={d.amount} />
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function OverpaymentsSection({ open }: { open: OpenOverpayments }) {
+  return (
+    <section className="stack" aria-label="溢收待退" id={overpaymentsAnchor}>
+      <h2 className="section-title">
+        溢收待退 <Money amount={open.total} /> <span className="muted">退了記在結算單</span>
+      </h2>
+      <ul className="group">
+        {open.items.map((o) => (
+          <li key={o.caseId}>
+            <Link className="group__link" to={clientRefundsPath(o.caseId)}>
+              <span className="group__main">
+                <span className="group__title">{o.caseName}</span>
+                <span className="muted">{o.archived ? '已封存・到結算單記錄退款' : '到結算單記錄退款'}</span>
+              </span>
+              <Money amount={o.amount} />
               <span className="chevron" aria-hidden="true">
                 ›
               </span>
@@ -378,10 +500,12 @@ function jumpToUninvoiced() {
   document.getElementById('uninvoiced')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-function UninvoicedJump({ count }: { count: number }) {
+function UninvoicedJump({ count }: { count: UninvoicedCount }) {
   return (
     <div className="notice notice--warning notice--action" role="status">
-      <span>{count} 筆收款還沒開發票</span>
+      <span>
+        {count.total} 筆收款還沒開發票{count.ready > 0 && `，其中 ${count.ready} 筆已有業主發票資訊`}
+      </span>
       <button type="button" className="button button--quiet button--small" onClick={jumpToUninvoiced}>
         去填號碼
       </button>
@@ -396,8 +520,14 @@ function ReceivablesPage() {
   const [justPaid, setJustPaid] = useState<PaidBatch | null>(null)
   const [contacts, setContacts] = useState<CrewContact[] | null>(null)
   const [studio, setStudio] = useState<Studio | null>(null)
-  const [uninvoicedCount, setUninvoicedCount] = useState(0)
-  const uninvoicedFilled = useCallback(() => setUninvoicedCount((count) => Math.max(0, count - 1)), [])
+  const [stopNotices, setStopNotices] = useState<StopNotice[]>([])
+  const [overpayments, setOverpayments] = useState<OpenOverpayments | null>(null)
+  const [uninvoicedCount, setUninvoicedCount] = useState<UninvoicedCount>({ total: 0, ready: 0 })
+  const uninvoicedFilled = useCallback(
+    (hadInvoiceInfo: boolean) =>
+      setUninvoicedCount((count) => ({ total: Math.max(0, count.total - 1), ready: Math.max(0, count.ready - (hadInvoiceInfo ? 1 : 0)) })),
+    [],
+  )
 
   useEffect(() => {
     api
@@ -412,9 +542,17 @@ function ReceivablesPage() {
       .then(setCases)
       .catch(() => setCases([]))
     api
+      .listStopNotices()
+      .then((list) => setStopNotices(Array.isArray(list) ? list : []))
+      .catch(() => setStopNotices([]))
+    api
       .listCrewContacts()
       .then((list) => setContacts(Array.isArray(list) ? list : null))
       .catch(() => setContacts(null))
+    api
+      .listOpenOverpayments()
+      .then((open) => setOverpayments(Array.isArray(open?.items) ? open : null))
+      .catch(() => setOverpayments(null))
   }, [])
 
   const load = useCallback(() => {
@@ -433,6 +571,18 @@ function ReceivablesPage() {
       document.getElementById('payables')?.scrollIntoView?.({ block: 'start' })
     }
   }, [loaded, hash])
+  const overpaymentsShown = loaded && (overpayments?.items.length ?? 0) > 0
+  useEffect(() => {
+    if (overpaymentsShown && hash === `#${overpaymentsAnchor}`) {
+      document.getElementById(overpaymentsAnchor)?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [overpaymentsShown, hash])
+  const invoicesShown = loaded && (studio?.issuesInvoices ?? false)
+  useEffect(() => {
+    if (invoicesShown && hash === '#uninvoiced') {
+      document.getElementById('uninvoiced')?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [invoicesShown, hash])
   const today = todayInTaipei()
   const due = duePayables(overview?.payables ?? [], today)
 
@@ -463,17 +613,30 @@ function ReceivablesPage() {
       <ErrorText message={error} />
       {overview && (
         <>
-          {studio?.issuesInvoices && uninvoicedCount > 0 && <UninvoicedJump count={uninvoicedCount} />}
+          {studio?.issuesInvoices && uninvoicedCount.total > 0 && <UninvoicedJump count={uninvoicedCount} />}
           <Figures overview={overview} />
           {overduePayments(overview.receivables).length > 0 && (
             <OverdueSection overdue={overduePayments(overview.receivables)} studio={studio} onReminded={recordReminder} />
           )}
+          <ul className="group" aria-label="對帳">
+            <li>
+              <Link className="group__link" to="/money/reconcile">
+                <span className="group__main">
+                  <span className="group__title">對帳</span>
+                  <span className="muted">貼上網銀或信用卡明細</span>
+                </span>
+                <span className="chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          </ul>
           <ul className="group" aria-label="現金流預估">
             <li>
               <Link className="group__link" to="/money/cash-flow">
                 <span className="group__main">
                   <span className="group__title">未來 60 天現金流</span>
-                  <span className="muted">每週預計收多少、付多少，提早知道哪週會缺錢</span>
+                  <span className="muted">每週預計收付</span>
                 </span>
                 <span className="chevron" aria-hidden="true">
                   ›
@@ -486,7 +649,7 @@ function ReceivablesPage() {
               <Link className="group__link" to="/crews">
                 <span className="group__main">
                   <span className="group__title">師傅通訊錄</span>
-                  <span className="muted">看每位師傅的付款紀錄、傳對帳單</span>
+                  <span className="muted">付款紀錄、對帳單</span>
                 </span>
                 <span className="chevron" aria-hidden="true">
                   ›
@@ -495,7 +658,10 @@ function ReceivablesPage() {
             </li>
           </ul>
           {cases.length > 0 && <QuickExpense cases={cases} />}
-          {(overview.billingReady ?? []).length > 0 && <BillingReadySection ready={overview.billingReady ?? []} />}
+          {upcomingBillingNotices(stopNotices, today).map((notice) => (
+            <PreBreakBillingCard key={notice.id} notice={notice} today={today} />
+          ))}
+          {(overview.billingReady ?? []).length > 0 && <BillingReadySection ready={overview.billingReady ?? []} onChanged={load} />}
           {overview.retentionDue.length > 0 && (
             <section className="stack" aria-label="保留款可以請款了">
               <h2 className="section-title">
@@ -523,11 +689,12 @@ function ReceivablesPage() {
               </ul>
             </section>
           )}
+          {overpayments && overpayments.items.length > 0 && <OverpaymentsSection open={overpayments} />}
           {(overview.deposits ?? []).length > 0 && <DepositsDueSection total={overview.depositsOutstanding ?? 0} deposits={overview.deposits ?? []} />}
           {(overview.unbilledAdvances ?? []).length > 0 && (
             <section className="stack" aria-label="代墊款還沒請">
               <h2 className="section-title">
-                代墊款還沒請 <span className="muted">幫業主墊的錢，記得請回來</span>
+                代墊款還沒請
               </h2>
               <ul className="group">
                 {(overview.unbilledAdvances ?? []).map((a) => (
@@ -566,7 +733,7 @@ function ReceivablesPage() {
                           <StatusBadge status={r.status} />
                           {r.kind === 'advance' && <span className="badge">代墊</span>}
                           <span className="muted">
-                            {formatDate(r.requestedAt)} 請款，已 {r.daysOutstanding} 天
+                            {formatDate(r.requestedAt)} 請款{outstandingDaysText(r.daysOutstanding)}
                           </span>
                         </span>
                         {(r.paidAmount ?? 0) > 0 && (
@@ -675,14 +842,14 @@ function ReceivablesPage() {
             ) : (
               <ul className="group">
                 {overview.collections.map((c) => (
-                  <li key={c.milestoneId}>
-                    <Link className="group__link" to={`/cases/${c.caseId}?tab=payments`}>
+                  <li key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
+                    <Link className="group__link" to={c.refundId ? `/cases/${c.caseId}/settlement` : `/cases/${c.caseId}?tab=payments`}>
                       <span className="group__main">
                         <span className="group__title">
                           {c.caseName}・{c.name}
                         </span>
                         <span className="muted">
-                          {formatDate(c.paidAt)} 收款{c.kind === 'advance' && '（代墊款）'}
+                          {c.refundId ? `${formatDate(c.paidAt)} 退給業主` : `${formatDate(c.paidAt)} 收款${c.kind === 'advance' ? '（代墊款）' : ''}`}
                         </span>
                       </span>
                       <Money amount={c.paidAmount} />
@@ -695,7 +862,7 @@ function ReceivablesPage() {
               </ul>
             )}
           </section>
-          <LedgerExport currentMonth={overview.month} />
+          <LedgerExport currentMonth={overview.month} issuesInvoices={studio?.issuesInvoices ?? false} />
         </>
       )}
       <AppNav />

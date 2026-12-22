@@ -8,12 +8,13 @@ import Money from './Money.tsx'
 type Props = {
   caseId: number
   milestones: PaymentMilestone[]
+  isRevision: boolean
   presetsRef: Ref<HTMLDivElement>
   busy: boolean
   onPreset: (preset: SplitPreset) => void
 }
 
-function QuoteMilestones({ caseId, milestones, presetsRef, busy, onPreset }: Props) {
+function QuoteMilestones({ caseId, milestones, isRevision, presetsRef, busy, onPreset }: Props) {
   const shares = agreedBreakdowns(milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) })))
   return (
     <section className="card stack" aria-labelledby="quote-milestones-title">
@@ -42,11 +43,13 @@ function QuoteMilestones({ caseId, milestones, presetsRef, busy, onPreset }: Pro
               </li>
             ))}
           </ol>
-          <p className="hint">業主打開報價連結就看得到每期多少；報價金額改了，各期照比例跟著調整。</p>
+          <p className="hint">
+            {isRevision ? '業主確認這一版後，還沒請款的各期會照比例調整；都請過款就多一期。' : '報價金額改了，各期照比例跟著調整。'}
+          </p>
         </>
       ) : (
         <>
-          <p className="hint">還沒設分期。點常用分期依報價金額排好，尾數算在最後一期，業主打開報價連結就看得到每期多少。</p>
+          <p className="hint">還沒設分期，點常用分期依報價金額排好。</p>
           <div ref={presetsRef} tabIndex={-1} className="chip-row" role="group" aria-label="常用分期">
             {splitPresets.map((preset) => (
               <button key={preset.key} type="button" className="chip-link" disabled={busy} onClick={() => onPreset(preset)}>

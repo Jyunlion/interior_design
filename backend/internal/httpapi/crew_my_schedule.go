@@ -21,6 +21,8 @@ type crewScheduleView struct {
 	Kind     store.ShareKind    `json:"kind"`
 	Studio   *store.Studio      `json:"studio,omitempty"`
 	Schedule store.CrewSchedule `json:"schedule"`
+
+	StopNotices []store.ShareStopNotice `json:"stopNotices,omitempty"`
 }
 
 func (a *api) rotateCrewScheduleLink(w http.ResponseWriter, r *http.Request) {
@@ -47,9 +49,24 @@ func (a *api) revokeCrewScheduleLink(w http.ResponseWriter, r *http.Request) {
 func (a *api) registerCrewScheduleShare(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/share/{token}/schedule.ics", a.crewScheduleCalendar)
 	mux.HandleFunc("POST /api/share/{token}/visits/{id}/confirm", a.limitShareWrite(a.confirmCrewScheduleVisit))
+	mux.HandleFunc("POST /api/share/{token}/visits/{id}/labor", a.limitShareWrite(a.reportCrewScheduleLabor))
 }
 
 func (a *api) confirmCrewScheduleVisit(w http.ResponseWriter, r *http.Request) {
+	var request confirmRequest
+	a.scheduleVisitAction(w, r, &request, func(token string, id int64) error {
+		return a.store.ConfirmCrewScheduleVisit(r.Context(), token, id, requester(r, request.Name))
+	})
+}
+
+func (a *api) reportCrewScheduleLabor(w http.ResponseWriter, r *http.Request) {
+	var input store.CrewScheduleLaborInput
+	a.scheduleVisitAction(w, r, &input, func(token string, id int64) error {
+		return a.store.ReportCrewScheduleLabor(r.Context(), token, id, input)
+	})
+}
+
+func (a *api) scheduleVisitAction(w http.ResponseWriter, r *http.Request, input any, act func(token string, id int64) error) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	token := r.PathValue("token")
@@ -66,13 +83,12 @@ func (a *api) confirmCrewScheduleVisit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var request confirmRequest
-	if !decodeJSON(w, r, &request) {
+	if !decodeJSON(w, r, input) {
 		return
 	}
-	err = a.store.ConfirmCrewScheduleVisit(r.Context(), token, id, taipeiDay(a.store.Now()), requester(r, request.Name))
+	err = act(token, id)
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "visit_not_found", "這筆進場已更動，請重新整理後再確認")
+		writeError(w, http.StatusNotFound, "visit_not_found", "這筆進場已更動，請重新整理後再試一次")
 		return
 	}
 	if err != nil {
@@ -115,6 +131,10 @@ func (a *api) buildCrewScheduleView(ctx context.Context, token string) (crewSche
 	}
 	schedule.Visits = upcomingVisits(schedule.Visits)
 	view := crewScheduleView{Kind: store.ShareCrewSchedule, Schedule: schedule}
+	view.StopNotices, err = a.store.CrewScheduleStopNotices(ctx, token)
+	if err != nil {
+		return crewScheduleView{}, err
+	}
 	view.Studio, err = a.crewStudio(ctx)
 	return view, err
 }
@@ -225,6 +245,7 @@ func crewScheduleEvent(visit store.CrewScheduleVisit, r *http.Request) ical.Even
 	} else {
 		lines = append(lines, "設計師還沒傳進場連結")
 	}
+	lines = append(lines, workCalendarDescriptionLines(visit.WorkHours, visit.ScheduleOffDays)...)
 	return ical.Event{
 		UID:         fmt.Sprintf("crew-visit-%d", visit.ID),
 		Summary:     summary,
@@ -232,6 +253,7 @@ func crewScheduleEvent(visit store.CrewScheduleVisit, r *http.Request) ical.Even
 		Location:    visit.Address,
 		StartsOn:    parseDay(visit.StartsOn),
 		EndsOn:      parseDay(visit.EndsOn),
+		SkipDays:    offDayTimes(visit.ScheduleOffDays),
 	}
 }
 

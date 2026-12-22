@@ -33,8 +33,12 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView }: C
     api.listCrewNameDismissals()
   } else if (tab === 'site' && siteView === 'selections') {
     api.listSelections(caseId)
+    api.listClientItems(caseId)
+    api.listMaterialOrders(caseId)
   } else if (tab === 'site' && siteView === 'documents') {
     api.listDocuments(caseId)
+    api.listDrawingReviews(caseId)
+    api.listLinkOpens(caseId)
   } else if (tab === 'site') {
     api.listSiteLogs(caseId)
     api.listCaseSchedule(caseId)
@@ -42,12 +46,17 @@ function tabRequests(caseId: number, { tab, siteView, moneyView, changeView }: C
   } else if (tab === 'punch') {
     api.listPunchItems(caseId)
     api.listRepairs(caseId)
+    api.listBeforeAfter(caseId)
+    api.caseFeedback(caseId)
+    api.caseHandover(caseId)
   }
 }
 
 export function prefetchCasePage(caseId: number, view: CaseTabState): void {
   prefetch(() => {
     api.listFinishChanges(caseId)
+    api.listCaseSchedule(caseId)
+    api.listStopDays(caseId)
     api.listTodos(caseId)
     api.listCrewRequests(caseId)
     api.listCrewClaims(caseId)

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { revealField, revealTabs, tabsOutOfView } from './reveal.ts'
+import { revealField, revealTabs, revealWhenSettled, tabsOutOfView } from './reveal.ts'
 
 function stubReducedMotion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce') }))
@@ -70,5 +70,59 @@ describe('revealTabs', () => {
     top = window.innerHeight - 100
     revealTabs(anchor)
     expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
+  })
+})
+
+describe('revealWhenSettled', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  function setup() {
+    stubReducedMotion(true)
+    let notify = () => undefined as void
+    const disconnect = vi.fn()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          notify = callback
+        }
+        observe() {}
+        disconnect = disconnect
+      },
+    )
+    let height = 1000
+    Object.defineProperty(document.body, 'scrollHeight', { configurable: true, get: () => height })
+    const element = document.createElement('section')
+    const scrollIntoView = vi.fn()
+    element.scrollIntoView = scrollIntoView
+    return { element, scrollIntoView, disconnect, grow: (next: number) => { height = next; notify() } }
+  }
+
+  it('scrolls again when content above loads and pushes the block down', () => {
+    vi.useFakeTimers()
+    const { element, scrollIntoView, grow } = setup()
+    revealWhenSettled(element)
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    grow(1000)
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    grow(5000)
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'start', behavior: 'auto' })
+  })
+
+  it('stops following once the user touches the page or the time runs out', () => {
+    vi.useFakeTimers()
+    const touched = setup()
+    revealWhenSettled(touched.element)
+    window.dispatchEvent(new Event('touchstart'))
+    expect(touched.disconnect).toHaveBeenCalled()
+
+    const idle = setup()
+    revealWhenSettled(idle.element, 3000)
+    vi.advanceTimersByTime(3000)
+    expect(idle.disconnect).toHaveBeenCalled()
   })
 })

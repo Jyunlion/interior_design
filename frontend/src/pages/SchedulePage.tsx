@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
-import type { Appointment, CrewAssignment } from '../api/types.ts'
+import type { Appointment, ScheduledCrew } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import AppointmentList from '../components/AppointmentList.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import { uninsuredOnDay } from '../lib/crewInsurance.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { addDays, doneOnDay, formatDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
+import { addDays, doneOnDay, formatDay, offCasesOnDay, scheduledCrewsOnDay } from '../lib/schedule.ts'
 
 const spanDays = 14
 
@@ -24,7 +25,7 @@ function dayLabel(day: string, today: string): string {
 function SchedulePage() {
   const today = todayInTaipei()
   const [from, setFrom] = useState(today)
-  const [assignments, setAssignments] = useState<CrewAssignment[] | null>(null)
+  const [assignments, setAssignments] = useState<ScheduledCrew[] | null>(null)
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [error, setError] = useState('')
   const to = addDays(from, spanDays - 1)
@@ -45,8 +46,13 @@ function SchedulePage() {
   }, [from, to])
 
   const days = Array.from({ length: spanDays }, (_, index) => addDays(from, index))
-    .map((day) => ({ day, crews: scheduledCrewsOnDay(assignments ?? [], day), visits: appointments.filter((a) => a.startsOn === day) }))
-    .filter((entry) => entry.crews.length > 0 || entry.visits.length > 0)
+    .map((day) => ({
+      day,
+      crews: scheduledCrewsOnDay(assignments ?? [], day),
+      offCases: offCasesOnDay(assignments ?? [], day),
+      visits: appointments.filter((a) => a.startsOn === day),
+    }))
+    .filter((entry) => entry.crews.length > 0 || entry.visits.length > 0 || entry.offCases)
 
   return (
     <main className="page page--with-bar">
@@ -72,12 +78,13 @@ function SchedulePage() {
         </button>
       </div>
       {assignments && days.length === 0 && <p className="empty">這兩週沒有排工班。到案件的「工地 → 工班排程」安排進場日。</p>}
-      {days.map(({ day, crews, visits }) => (
+      {days.map(({ day, crews, offCases, visits }) => (
         <section key={day} className="stack" aria-label={dayLabel(day, today)}>
           <h2 className="section-title">
             {dayLabel(day, today)} {crews.length > 0 && <span className="muted">{crews.length} 組</span>}
           </h2>
           {visits.length > 0 && <AppointmentList appointments={visits} />}
+          {offCases && <p className="muted">不能施工：{offCases}</p>}
           {crews.length > 0 && (
             <ul className="group">
               {crews.map((crew) => (
@@ -91,6 +98,7 @@ function SchedulePage() {
                       <span className="muted">{crew.caseName}</span>
                       {doneOnDay(crew, day) && <span className="badge badge--confirmed crew-row__done">已完工</span>}
                       {crew.reschedule && <span className="text-danger">師傅要求改期</span>}
+                      {uninsuredOnDay(crew, day) && <span className="text-danger">意外險已過期</span>}
                     </span>
                     <span className="chevron" aria-hidden="true">
                       ›

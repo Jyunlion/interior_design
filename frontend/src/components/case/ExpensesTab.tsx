@@ -4,6 +4,8 @@ import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewContact, Expense, ExpenseInput, Quote } from '../../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
 import { advanceTotals, budgetByTrade, caseMargins, costExpenses, costVariance, costVarianceAnchor, estimatedCost, expectedPayOnError, expensePayable, paidBatchOf, totalsByPayee, validPaidOn, type CostVarianceRow, type PaidBatch, type TradeBudget } from '../../lib/expenses.ts'
+import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
+import { netReceived } from '../../lib/settlement.ts'
 import { formatDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import CaseMarginRows from '../CaseMarginRows.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -14,8 +16,10 @@ import PayeeMatchHint from '../PayeeMatchHint.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import { scrollBehavior } from '../../lib/reveal.ts'
+import { inputInvoiceError, parseInputInvoiceNo, useIssuesInvoices } from '../../lib/receiptNo.ts'
+import { useFieldError } from '../../lib/useFieldError.ts'
 
-type Props = { caseData: Case; onChanged: () => void; prefill?: Pick<ExpenseInput, 'payee' | 'trade'> }
+type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -68,7 +72,9 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
     }
   }
 
-  const { contractTotal, paidTotal } = caseData.summary
+  const { contractTotal } = caseData.summary
+  const paidTotal = netReceived(caseData.summary)
+  const refunded = caseData.summary.refundedTotal ?? 0
   const contractTax = caseData.summary.contractTax ?? 0
   const costs = costExpenses(expenses)
   const advances = advanceTotals(expenses)
@@ -88,7 +94,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <p className="hint">付給工班、建材行的錢記在這裡，算出這個案子的毛利。只有你看得到；勾「代墊」的款項請款時才會列給業主（不含收據照片）。</p>
+      <p className="hint">只有你看得到；勾「代墊」的款項請款時才會列給業主（不含收據照片）。</p>
       <dl className="figure-list" aria-label="收支">
         <div>
           <dt>{contractTax > 0 ? '合約金額（含稅）' : '合約金額'}</dt>
@@ -103,7 +109,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
           </dd>
         </div>
         <div>
-          <dt>業主已付</dt>
+          <dt>{refunded > 0 ? '業主已付（扣掉已退）' : '業主已付'}</dt>
           <dd>
             <Money amount={paidTotal} />
           </dd>
@@ -270,7 +276,7 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
   return (
     <section className="stack" aria-label="各工種預算">
       <h2 className="section-title">
-        各工種預算 <span className="muted">報價加已簽變更單（有填成本會列預估成本），對照已記支出</span>
+        各工種預算 <span className="muted">報價加已簽變更單，對照已記支出</span>
       </h2>
       <ul className="group">
         {trades.map((t) => (
@@ -312,7 +318,7 @@ function TradeBudgets({ trades }: { trades: TradeBudget[] }) {
   )
 }
 
-const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, paidOn: todayInTaipei(), photoIds: [], reimbursable: false, expectedPayOn: '' })
+const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, paidOn: todayInTaipei(), photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '' })
 
 export type PayeeChoices = {
   options: PayeeOption[]
@@ -336,6 +342,9 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : '')
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
+  const [invoiceNo, setInvoiceNo] = useState(initial?.invoiceNo ?? '')
+  const fields = useFieldError<'invoiceNo'>()
+  const showInvoiceNo = useIssuesInvoices() || Boolean(initial?.invoiceNo)
   const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
   const parsed = parseMoney(amount)
   const validAmount = parsed !== null && parsed > 0 ? parsed : null
@@ -350,8 +359,13 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
     if (validAmount === null) {
       return
     }
+    const parsedInvoiceNo = parseInputInvoiceNo(invoiceNo)
+    if (parsedInvoiceNo === null) {
+      fields.fail('invoiceNo', inputInvoiceError)
+      return
+    }
     setBusy(true)
-    await onSubmit({ ...input, amount: validAmount })
+    await onSubmit({ ...input, amount: validAmount, invoiceNo: parsedInvoiceNo })
     setBusy(false)
   }
 
@@ -391,6 +405,26 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         <span>收據／發票（選填）</span>
         <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} />
       </div>
+      {showInvoiceNo && (
+        <label className="field">
+          <span>進項發票號碼（選填）</span>
+          <input
+            className="input"
+            placeholder="例：AB-12345678"
+            maxLength={30}
+            autoCapitalize="characters"
+            value={invoiceNo}
+            {...fields.control('invoiceNo')}
+            onChange={(e) => {
+              setInvoiceNo(e.target.value)
+              fields.clear('invoiceNo')
+            }}
+            onBlur={() => setInvoiceNo((current) => parseInputInvoiceNo(current) || current)}
+          />
+          <ErrorText id={fields.errorId('invoiceNo')} message={fields.message('invoiceNo')} />
+          <span className="hint">開工作室統編的發票才填（2 個英文字母加 8 個數字）</span>
+        </label>
+      )}
       <label className="checkbox">
         <input type="checkbox" checked={input.reimbursable} disabled={billed} onChange={(e) => set({ reimbursable: e.target.checked })} />
         代墊（幫業主買的家電、自選材料，向業主請款）
@@ -411,7 +445,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
         <label className="field">
           <span>付款日</span>
           <input className="input" type="date" max={todayInTaipei()} value={input.paidOn} onChange={(e) => set({ paidOn: e.target.value })} />
-          <span className="hint">月報的支出依這天算進哪個月</span>
+          <span className="hint">月報依這天計算</span>
         </label>
       )}
       <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />
@@ -486,6 +520,7 @@ function ExpenseRow({ caseData, expense, payees, run }: { caseData: Case; expens
         {expense.paid && expense.paidOn && expense.paidOn !== expense.spentOn && `，${formatDate(expense.paidOn)} 付款`}
         {!expense.paid && expense.expectedPayOn && `，預計 ${formatDate(expense.expectedPayOn)} 付款`}
         {expense.note && `，${expense.note}`}
+        {expense.invoiceNo && `，發票 ${expense.invoiceNo}`}
       </span>
       {expense.photoIds.length > 0 && (
         <div className="photo-grid">

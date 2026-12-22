@@ -26,6 +26,7 @@ func jsonKeys(t *testing.T, raw json.RawMessage) []string {
 }
 
 func TestCrewStatementLinkShowsOnlyThisCrewsPayments(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.anonymous().do(http.MethodPost, "/api/crew-contacts/1/statement-link", nil, http.StatusUnauthorized, nil)
 	tc.anonymous().do(http.MethodDelete, "/api/crew-contacts/1/statement-link", nil, http.StatusUnauthorized, nil)
@@ -151,6 +152,7 @@ func TestCrewStatementLinkShowsOnlyThisCrewsPayments(t *testing.T) {
 }
 
 func TestCrewStatementFollowsRenamedContactAndEmptyHistory(t *testing.T) {
+	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
 	var crew store.CrewContact

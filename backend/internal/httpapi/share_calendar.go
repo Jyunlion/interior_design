@@ -100,6 +100,7 @@ func crewVisitEvent(assignment store.CrewAssignment, link string) ical.Event {
 	if rules := siteRulesSummary(assignment.SiteRules); rules != "" {
 		lines = append(lines, "工地須知："+rules)
 	}
+	lines = append(lines, workCalendarDescriptionLines(assignment.WorkHours, assignment.OffDays)...)
 	lines = append(lines, "進場資訊與回報："+link)
 	return ical.Event{
 		UID:         fmt.Sprintf("crew-visit-%d", assignment.ID),
@@ -108,6 +109,7 @@ func crewVisitEvent(assignment store.CrewAssignment, link string) ical.Event {
 		Location:    assignment.CaseAddress,
 		StartsOn:    parseDay(assignment.StartsOn),
 		EndsOn:      parseDay(assignment.EndsOn),
+		SkipDays:    offDayTimes(assignment.OffDays),
 	}
 }
 

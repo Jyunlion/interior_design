@@ -86,11 +86,14 @@ func (s *Store) extendFinishForChangeOrder(ctx context.Context, tx *Tx, caseID, 
 	if extraDays == 0 || finishOn == "" {
 		return nil
 	}
-	finish, err := time.Parse(time.DateOnly, finishOn)
+	calendar, err := s.caseCalendar(ctx, tx, caseID)
+	if err != nil {
+		return err
+	}
+	toOn, err := calendar.AddWorkingDays(finishOn, extraDays)
 	if err != nil {
 		return fmt.Errorf("parse finish date: %w", err)
 	}
-	toOn := finish.AddDate(0, 0, extraDays).Format(time.DateOnly)
 	reason := fmt.Sprintf("變更單 #%d %s：業主同意工期增加 %d 天", number, truncateRunes(title, 100), extraDays)
 	if err := s.recordFinishChange(ctx, tx, caseID, toOn, reason); err != nil {
 		return err

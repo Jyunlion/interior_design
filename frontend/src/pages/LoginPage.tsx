@@ -30,7 +30,6 @@ function LoginPage() {
       <div className="brand">
         <span className="brand__mark" aria-hidden="true" />
         <h1>室內設計案件管理</h1>
-        <p className="muted">報價、變更單、請款與施工日誌，一支手機帶到工地。</p>
       </div>
       <form className="stack" onSubmit={handleSubmit}>
         <label className="field">

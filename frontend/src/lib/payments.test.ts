@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { batchReceiptMessage, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, outstandingDaysText, unpaidRequested, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -291,5 +291,105 @@ describe('overdue payment nudges', () => {
       { ...overdue, milestoneId: 3, daysOverdue: 9 },
     ])
     expect(list.map((r) => r.milestoneId)).toEqual([3, 2])
+  })
+})
+
+describe('combinedPaymentMessage', () => {
+  it('lists each installment with its amount, due date and own link plus the total', () => {
+    const origin = window.location.origin
+    const message = combinedPaymentMessage({ name: '王宅', clientName: '王小姐' }, [
+      { name: '第 2 期', amount: 300000, dueOn: '2026-12-26', shareToken: 'two' },
+      { name: '木作完工', amount: 250000, dueOn: undefined, shareToken: 'three' },
+    ])
+    expect(message).toBe(
+      [
+        '王小姐您好，「王宅」以下 2 期一起請款，共 NT$ 550,000：',
+        '・第 2 期款 NT$ 300,000，請於 12/26（六）前付款，明細：',
+        `${origin}/s/two`,
+        '・木作完工款 NT$ 250,000，明細：',
+        `${origin}/s/three`,
+        '每期可分開付款，匯款後在該期連結按「我已匯款」就好，謝謝您！',
+      ].join('\n'),
+    )
+  })
+
+  it('adds up installments as integers', () => {
+    expect(combinedPaymentTotal([{ amount: 1 }, { amount: 299999 }])).toBe(300000)
+  })
+})
+
+describe('billingByCase', () => {
+  it('groups installments by case in first-seen order', () => {
+    const groups = billingByCase([
+      { caseId: 2, id: 'a' },
+      { caseId: 1, id: 'b' },
+      { caseId: 2, id: 'c' },
+    ])
+    expect(groups.map((g) => [g.caseId, g.items.map((i) => i.id).join('')])).toEqual([
+      [2, 'ac'],
+      [1, 'b'],
+    ])
+  })
+})
+
+describe('combinedReminderMessage', () => {
+  const origin = window.location.origin
+  const today = '2026-12-19'
+  const base = { paidAmount: 0, dueOn: undefined, requestedAt: '2026-12-18T02:00:00Z' }
+
+  it('reads as a friendly notice, earliest deadline first, when nothing is overdue', () => {
+    const message = combinedReminderMessage({ name: '王宅', clientName: '王小姐' }, [
+      { ...base, name: '木作完工', amount: 250000, status: 'requested', dueOn: '2026-12-30', shareToken: 'three' },
+      { ...base, name: '第 2 期', amount: 300000, paidAmount: 100000, status: 'partial', dueOn: '2026-12-26', shareToken: 'two' },
+    ], today)
+    expect(message).toBe(
+      [
+        '王小姐您好，「王宅」提醒您以下 2 期款項，共 NT$ 450,000，期限如下：',
+        '・第 2 期款 NT$ 200,000，請於 12/26（六）前付款，明細：',
+        `${origin}/s/two`,
+        '・木作完工款 NT$ 250,000，請於 12/30（三）前付款，明細：',
+        `${origin}/s/three`,
+        '匯款後在該期連結按「我已匯款」就好，謝謝您！',
+      ].join('\n'),
+    )
+  })
+
+  it('asks for confirmation on every line when all are overdue', () => {
+    const message = combinedReminderMessage({ name: '王宅', clientName: '王小姐' }, [
+      { ...base, name: '第 2 期', amount: 300000, status: 'overdue', dueOn: '2026-12-10', shareToken: 'two' },
+      { ...base, name: '第 3 期', amount: 100000, status: 'overdue', dueOn: '2026-12-12', shareToken: 'three' },
+    ], today)
+    expect(message).toContain('王小姐您好，「王宅」以下 2 期款項還沒收到，共 NT$ 400,000，想跟您確認一下：')
+    expect(message).toContain('方便的話再麻煩安排')
+  })
+
+  it('uses per-line wording for a mixed list and treats a stale request without a deadline as overdue', () => {
+    const message = combinedReminderMessage({ name: '王宅', clientName: '王小姐' }, [
+      { ...base, name: '第 3 期', amount: 100000, status: 'requested', dueOn: '2026-12-28', shareToken: 'three' },
+      { ...base, name: '第 2 期', amount: 300000, status: 'requested', requestedAt: '2026-12-10T02:00:00Z', shareToken: 'two' },
+    ], today)
+    const lines = message.split('\n')
+    expect(lines[0]).toBe('王小姐您好，「王宅」提醒您以下 2 期款項，共 NT$ 400,000：')
+    expect(lines[1]).toBe('・第 3 期款 NT$ 100,000，請於 12/28（一）前付款，明細：')
+    expect(lines[3]).toBe('・第 2 期款 NT$ 300,000，還沒收到，想跟您確認，明細：')
+  })
+
+  it('keeps only requested, partial and overdue installments that have a link', () => {
+    const rows = [
+      { status: 'requested' as const, shareToken: 'a' },
+      { status: 'pending' as const, shareToken: '' },
+      { status: 'paid' as const, shareToken: 'b' },
+      { status: 'overdue' as const, shareToken: 'c' },
+      { status: 'partial' as const, shareToken: '' },
+    ]
+    expect(unpaidRequested(rows).map((r) => r.shareToken)).toEqual(['a', 'c'])
+  })
+})
+
+describe('outstandingDaysText', () => {
+  it('shows elapsed days and nothing for a request date in the future', () => {
+    expect(outstandingDaysText(12)).toBe('，已 12 天')
+    expect(outstandingDaysText(0)).toBe('，已 0 天')
+    expect(outstandingDaysText(-47)).toBe('')
   })
 })

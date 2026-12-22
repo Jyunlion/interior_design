@@ -3,7 +3,7 @@ import type { ChangeOrder, Expense, LineItemView, Payable, Quote } from '../api/
 import { acceptedCaseMargins, acceptedCaseTotals, budgetByTrade, costVariance, duePayableText, duePayables, caseMargins, estimatedCost, expensePayable, grossMargin, paidBatches, paidBatchOf, payableMessage, payablesByPayee, paymentNotice, totalsByPayee, validPaidOn } from './expenses.ts'
 
 function expense(id: number, payee: string, amount: number): Expense {
-  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', advanceId: null, createdAt: '' }
+  return { id, caseId: 1, spentOn: '2026-12-01', payee, trade: '', amount, note: '', paid: true, paidOn: '2026-12-01', photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '', advanceId: null, createdAt: '' }
 }
 
 describe('totalsByPayee', () => {
@@ -60,7 +60,7 @@ describe('grossMargin', () => {
     ] as ChangeOrder[]
     const expenses = [
       { ...expense(1, '阿明', 90000), trade: '水電' },
-      { ...expense(2, '阿明', 40000), trade: '水電 ' },
+      { ...expense(2, '阿明', 40000), trade: '水電工程 ' },
       { ...expense(3, '油漆行', 30000), trade: '油漆' },
       { ...expense(4, '雜支', 1000), trade: '' },
     ]
@@ -183,6 +183,7 @@ describe('grossMargin', () => {
       photoIds: [],
       reimbursable: false,
       expectedPayOn: '',
+      invoiceNo: '',
       advanceId: null,
       createdAt: '2026-12-01T00:00:00Z',
     })

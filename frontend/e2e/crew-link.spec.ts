@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段 99 號 5 樓'
 const priceTexts = ['NT$', '3,600', '3600', '2,400', '2400', '8,000', '8000']
@@ -40,6 +40,7 @@ test('crew opens the link without prices, confirms, reports done with one unfini
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await page.getByLabel('工種', { exact: true }).fill('水電')
     await page.getByLabel('師傅', { exact: true }).fill('阿明')
+    await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))
     await page.getByLabel('備註（會一起傳給師傅）').fill('停車在後巷')
     await page.getByRole('button', { name: '加入排程' }).click()
     await expect(assignment).toBeVisible()
@@ -76,6 +77,14 @@ test('crew opens the link without prices, confirms, reports done with one unfini
   })
 
   await test.step('crew confirms the visit', async () => {
+    const confirmButton = crewPage.getByRole('button', { name: '可以進場，確認' })
+    const viewport = crewPage.viewportSize()
+    const box = await confirmButton.boundingBox()
+    expect(box).not.toBeNull()
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(viewport?.height ?? 0)
+    const dates = crewPage.locator('.crew-hero__dates')
+    expect(await dates.evaluate((node) => node.getBoundingClientRect().height)).toBeLessThan(60)
+    await dates.screenshot({ path: 'test-results/crew-hero-dates.png' })
     await crewPage.getByRole('button', { name: '可以進場，確認' }).click()
     await expect(crewPage.getByText('已確認進場')).toBeVisible()
     await expect(crewPage.getByText(/阿明 已於 .+ 確認可以進場/)).toBeVisible()

@@ -40,3 +40,25 @@ func TestQuoteAmountsTaxTheDiscountedSubtotal(t *testing.T) {
 		t.Fatalf("untaxed amounts = %+v", untaxed)
 	}
 }
+
+func TestSplitTaxIncludedRoundsNetAndKeepsTheSum(t *testing.T) {
+	cases := []struct {
+		amount, net, tax int64
+	}{
+		{105000, 100000, 5000},
+		{100000, 95238, 4762},
+		{7000, 6667, 333},
+		{1000, 952, 48},
+		{21, 20, 1},
+		{10, 10, 0},
+		{31, 30, 1},
+		{0, 0, 0},
+		{-105, -100, -5},
+	}
+	for _, c := range cases {
+		net, tax := SplitTaxIncluded(c.amount)
+		if net != c.net || tax != c.tax {
+			t.Fatalf("SplitTaxIncluded(%d) = %d, %d; want %d, %d", c.amount, net, tax, c.net, c.tax)
+		}
+	}
+}

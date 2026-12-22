@@ -11,7 +11,7 @@ function jsonResponse(body: unknown) {
 function makeCase(id: number, name: string, clientRemindsDue: number): Case {
   return {
     id, name, clientName: '王大明', clientPhone: '', address: '', areaPing: 0, needsPermit: false, permitStage: '', warrantyStart: '',
-    warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', warranty: null, notes: '', createdAt: '2026-12-01T00:00:00Z',
+    warrantyMonths: 12, startOn: '', finishOn: '', siteRules: '', offWeekdays: [0], workOnHolidays: false, extraOffDates: [], workHours: '', warranty: null, notes: '', createdAt: '2026-12-01T00:00:00Z',
     updatedAt: '2026-12-01T00:00:00Z', archivedAt: null, acceptedAt: null, acceptedBy: '', acceptanceSigned: false,
     summary: {
       confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false,
@@ -73,25 +73,27 @@ describe('CaseListPage reminders', () => {
     vi.useRealTimers()
   })
 
-  it('filters the list to cases with documents due for a client reminder', async () => {
+  it('filters the list from the today row without a separate reminder chip', async () => {
     stubApi([makeCase(1, '林宅', 1), makeCase(2, '陳宅', 0), makeCase(3, '張宅', 2)], {})
     renderPage()
-    const chip = await screen.findByRole('button', { name: '該提醒業主（2）' })
-    expect(screen.getByText('陳宅')).toBeTruthy()
-    fireEvent.click(chip)
-    expect(chip.getAttribute('aria-pressed')).toBe('true')
-    expect(screen.queryByText('陳宅')).toBeNull()
-    expect(screen.getByText('林宅')).toBeTruthy()
-    expect(screen.getByText('張宅')).toBeTruthy()
-    fireEvent.click(chip)
-    expect(screen.getByText('陳宅')).toBeTruthy()
+    const today = await screen.findByRole('region', { name: '今天要做的事' })
+    const row = within(today).getByRole('button', { name: /^該提醒業主 2 案/ })
+    expect(screen.queryByRole('group', { name: '快速篩選' })).toBeNull()
+    expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
+    fireEvent.click(row)
+    expect(row.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByRole('link', { name: /^陳宅/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /^林宅/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /^張宅/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '該提醒業主 ✕' }))
+    expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
   })
 
-  it('hides the chip when no case needs a reminder', async () => {
+  it('shows no reminder row when no case needs a reminder', async () => {
     stubApi([makeCase(2, '陳宅', 0)], {})
     renderPage()
     await screen.findByText('陳宅')
-    expect(screen.queryByRole('button', { name: /該提醒業主/ })).toBeNull()
+    expect(screen.queryByText(/該提醒業主/)).toBeNull()
     expect(screen.queryByRole('button', { name: /LINE 提醒業主/ })).toBeNull()
   })
 
@@ -107,7 +109,7 @@ describe('CaseListPage reminders', () => {
     expect(href).toContain('「廚房討論」的會議紀錄')
     expect(href).toContain('/s/m1')
     fireEvent.click(send)
-    await vi.waitFor(() => expect(screen.queryByRole('button', { name: /該提醒業主（/ })).toBeNull())
+    await vi.waitFor(() => expect(screen.queryByRole('link', { name: /該提醒業主 1 案/ })).toBeNull())
     expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes('/api/meetings/41/reminded') && init?.method === 'POST')).toBe(true)
     expect(screen.queryByRole('link', { name: '準備好了，傳 LINE 提醒業主' })).toBeNull()
     expect(screen.queryByText('該提醒業主（1 份）')).toBeNull()
@@ -147,11 +149,20 @@ describe('CaseListPage today tasks', () => {
     const backup = await screen.findByRole('link', { name: '下載備份' })
     expect(today.compareDocumentPosition(backup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-    fireEvent.click(within(today).getByRole('button', { name: /師傅請款待核對 2 筆/ }))
+    fireEvent.click(within(today).getByRole('button', { name: /^師傅請款待核對 2 筆/ }))
     expect(screen.queryByRole('link', { name: /^林宅/ })).toBeNull()
     expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '師傅請款待核對 ✕' }))
     expect(await screen.findByRole('link', { name: /^林宅/ })).toBeTruthy()
+  })
+
+  it('reminds about overpayments owed, including archived cases, and flags the case card', async () => {
+    const owed = { ...makeCase(1, '林宅', 0), summary: { ...makeCase(1, '林宅', 0).summary, contractTotal: 2655000, paidTotal: 2764998, refundedTotal: 0, overpaymentDue: 109998 } }
+    stubApi([owed], {}, { '/api/overpayments': { total: 109998, items: [{ caseId: 5, caseName: '陳宅', amount: 109998, archived: true }] } })
+    renderPage()
+    const today = await screen.findByRole('region', { name: '今天要做的事' })
+    expect(await within(today).findByRole('link', { name: /^溢收待退 1 案/ })).toHaveAttribute('href', '/cases/5/settlement#client-refunds')
+    expect(screen.getByText('溢收 NT$ 109,998 待退', { selector: '.badge' })).toBeInTheDocument()
   })
 
   it('hides the card when nothing is due', async () => {
@@ -159,5 +170,24 @@ describe('CaseListPage today tasks', () => {
     renderPage()
     await screen.findByText('林宅')
     expect(screen.queryByRole('region', { name: '今天要做的事' })).toBeNull()
+  })
+
+  it('filters cases by drawings waiting on the client and by day-rate wages not yet recorded', async () => {
+    const withSummary = (id: number, name: string, summary: Partial<Case['summary']>) => ({ ...makeCase(id, name, 0), summary: { ...makeCase(id, name, 0).summary, ...summary } })
+    stubApi([
+      withSummary(1, '林宅', { clientRemindsDue: 1, drawingRemindsDue: 1, unpaidLabor: 1, unpaidLaborAmount: 5000, unpaidLaborScheduleId: 9 }),
+      withSummary(2, '陳宅', { clientRemindsDue: 1, drawingRemindsDue: 1 }),
+      withSummary(3, '張宅', { feedbackDue: 1 }),
+    ], {})
+    renderPage()
+    const today = await screen.findByRole('region', { name: '今天要做的事' })
+    expect(within(today).queryByRole('button', { name: /該提醒業主/ })).toBeNull()
+    expect(within(today).getByRole('link', { name: /點工還沒記工資 1 位/ })).toHaveAttribute('href', '/cases/1?tab=schedule#schedule-9')
+    expect(within(today).getByRole('link', { name: /驗收滿 7 天還沒留回饋 1 案/ })).toHaveAttribute('href', '/cases/3?tab=punch#case-feedback')
+    fireEvent.click(within(today).getByRole('button', { name: /^圖面等業主確認 2 份/ }))
+    expect(screen.queryByRole('link', { name: /^張宅/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /^陳宅/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '圖面等業主確認 ✕' }))
+    expect(await screen.findByRole('link', { name: /^張宅/ })).toBeTruthy()
   })
 })
