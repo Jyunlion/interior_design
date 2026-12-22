@@ -20,7 +20,23 @@ func (tc *testClient) confirmSelections(caseID int64, choices ...int64) {
 	tc.t.Helper()
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
+	if len(choices) == 0 {
+		choices = tc.waitingSelections(caseID)
+	}
 	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]any{"name": "陳小姐", "choices": choices}, http.StatusOK, nil)
+}
+
+func (tc *testClient) waitingSelections(caseID int64) []int64 {
+	tc.t.Helper()
+	var listed []store.Selection
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/selections", caseID), nil, http.StatusOK, &listed)
+	waiting := []int64{}
+	for _, selection := range listed {
+		if selection.Status == store.SelectionDraft {
+			waiting = append(waiting, selection.ID)
+		}
+	}
+	return waiting
 }
 
 func (tc *testClient) crewSelections(token string) []shareCrewSelection {
@@ -45,9 +61,9 @@ func TestCrewLinkShowsOnlySelectionsOfItsTrade(t *testing.T) {
 	sample, declined, waiting, untraded := tc.uploadPhoto(caseID), tc.uploadPhoto(caseID), tc.uploadPhoto(caseID), tc.uploadPhoto(caseID)
 	gray := tc.addSelection(caseID, store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰", Note: "錯縫", Trade: " 泥作 ", PhotoIDs: []int64{sample.ID}})
 	tc.addSelection(caseID, store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "亮面白", Trade: "泥作", PhotoIDs: []int64{declined.ID}})
-	tc.addSelection(caseID, store.SelectionInput{Location: "主臥", Item: "牆面漆", Spec: "雲霧白", Trade: "油漆"})
+	paint := tc.addSelection(caseID, store.SelectionInput{Location: "主臥", Item: "牆面漆", Spec: "雲霧白", Trade: "油漆"})
 	threshold := tc.addSelection(caseID, store.SelectionInput{Item: "門檻石", Spec: "黑金石", PhotoIDs: []int64{untraded.ID}})
-	tc.confirmSelections(caseID, gray.ID)
+	tc.confirmSelections(caseID, gray.ID, paint.ID, threshold.ID)
 	tc.addSelection(caseID, store.SelectionInput{Location: "主浴", Item: "壁磚", Spec: "還在挑", Note: "別外傳", Trade: "泥作", PhotoIDs: []int64{waiting.ID}})
 	link := tc.assignmentLink(tc.assign(caseID, store.CrewAssignmentInput{Trade: "泥作工程", CrewName: "阿土", StartsOn: "2026-12-23", EndsOn: "2026-12-26"}))
 

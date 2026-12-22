@@ -7,9 +7,9 @@ test('the tiler sees the confirmed tile once the designer sets the trade, and a 
   await logIn(page)
   const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 選材給師傅 ${uniqueSuffix()}` })
   const casePath = `/cases/${created.id}`
-  await apiCall(page, 'POST', `${casePath}/selections`, { location: '客浴', item: '地磚', spec: '冠軍 60x60 霧面灰', note: '錯縫', trade: '', photoIds: [] })
+  const tile = await apiCall<{ id: number }>(page, 'POST', `${casePath}/selections`, { location: '客浴', item: '地磚', spec: '冠軍 60x60 霧面灰', note: '錯縫', trade: '', photoIds: [] })
   const selections = await apiCall<{ token: string }>(page, 'POST', `${casePath}/selections-link`)
-  await apiCall(page, 'POST', `/share/${selections.token}/confirm`, { name: '陳小姐' })
+  await apiCall(page, 'POST', `/share/${selections.token}/confirm`, { name: '陳小姐', choices: [tile.id] })
   const crew = await apiCall<{ id: number }>(page, 'POST', `${casePath}/schedule`, { trade: '泥作工程', crewName: '阿土', startsOn: taipeiDaysFromToday(2), endsOn: taipeiDaysFromToday(4) })
   const crewLink = await apiCall<{ token: string }>(page, 'POST', `/schedule/${crew.id}/link`)
   const { client, clientPage, clientFailures } = await openClient(browser)

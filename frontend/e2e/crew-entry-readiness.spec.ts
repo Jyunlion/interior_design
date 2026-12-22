@@ -45,6 +45,7 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
     const link = await gaps.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     const { client, clientPage, clientFailures } = await openClient(browser)
     await clientPage.goto(link ?? '')
+    await clientPage.getByRole('radio', { name: /就用這個/ }).check()
     await clientPage.getByLabel(/姓名|名字/).first().fill('簡小姐')
     await clientPage.getByRole('button', { name: /確認/ }).last().click()
     await expect(clientPage.getByText(/已確認/).first()).toBeVisible()

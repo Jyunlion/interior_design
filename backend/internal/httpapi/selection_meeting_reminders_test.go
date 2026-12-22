@@ -130,7 +130,7 @@ func TestSelectionsReminderWaitsFromLinkAndClearsWhenDone(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
 	assertNoReminderData(t, "progress link", tc.anonymous().rawGet("/api/share/"+progress.Token))
 
-	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]any{"name": "王先生"}, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]any{"name": "王先生", "choices": tc.waitingSelections(caseID)}, http.StatusOK, nil)
 	tc.remindSelections(caseID, http.StatusConflict)
 
 	later := addSelection("馬桶")

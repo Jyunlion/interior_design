@@ -125,21 +125,19 @@ func resolveSelectionAnswers(drafts []selectionOption, answers SelectionAnswers)
 	outcome := selectionOutcome{}
 	used, priceTotal := 0, int64(0)
 	for _, group := range order {
-		options, reply := groups[group], replies[group]
+		options := groups[group]
+		reply, replied := replies[group]
 		chosen, others := splitPicked(options, picked)
 		used += len(chosen)
 		switch {
+		case !replied && len(chosen) == 0:
+			continue
 		case reply.None && len(chosen) == 0:
 			for _, option := range options {
 				outcome.rejected = append(outcome.rejected, answeredSelection{selectionOption: option, comment: reply.Comment})
 			}
 			continue
 		case !reply.None && len(chosen) == 1:
-		case !reply.None && len(chosen) == 0 && len(options) == 1:
-			if answers.PriceTotal != nil {
-				return selectionOutcome{}, errSelectionsChanged()
-			}
-			chosen, others = options, nil
 		default:
 			return selectionOutcome{}, errOneOptionPerItem()
 		}
@@ -148,7 +146,10 @@ func resolveSelectionAnswers(drafts []selectionOption, answers SelectionAnswers)
 		outcome.declined = append(outcome.declined, others...)
 	}
 	if used != len(picked) {
-		return selectionOutcome{}, errOneOptionPerItem()
+		return selectionOutcome{}, errSelectionsChanged()
+	}
+	if len(outcome.confirmed)+len(outcome.rejected) == 0 {
+		return selectionOutcome{}, fmt.Errorf("%w: answer at least one item", ErrInvalid)
 	}
 	if answers.PriceTotal != nil && *answers.PriceTotal != priceTotal {
 		return selectionOutcome{}, errSelectionsChanged()
@@ -168,7 +169,10 @@ func selectionRepliesByGroup(drafts []selectionOption, replies []SelectionReply)
 			return nil, fmt.Errorf("%w: selection comment is too long", ErrInvalid)
 		}
 		group, known := groupOf[reply.SelectionID]
-		if _, repeated := byGroup[group]; !known || repeated {
+		if !known {
+			return nil, errSelectionsChanged()
+		}
+		if _, repeated := byGroup[group]; repeated {
 			return nil, errOneOptionPerItem()
 		}
 		byGroup[group] = reply

@@ -101,7 +101,7 @@ describe('SelectionsTab', () => {
     render(<SelectionsTab caseData={{ ...caseData, clientName: '陳小姐' }} onChanged={onChanged} />)
 
     const reminder = await screen.findByRole('region', { name: '選材確認提醒' })
-    expect(reminder).toHaveTextContent('選材連結傳出 4 天，還有 1 項業主還沒確認')
+    expect(reminder).toHaveTextContent('已等業主 4 天，還有 1 項選材沒確認')
     expect(within(reminder).getByText('上次提醒 12/13・共 1 次')).toBeTruthy()
     const link = within(reminder).getByRole('link', { name: 'LINE 提醒業主' })
     const text = decodeURIComponent(link.getAttribute('href') ?? '')

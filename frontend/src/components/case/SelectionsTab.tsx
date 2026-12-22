@@ -123,7 +123,7 @@ function SelectionsTab({ caseData, onChanged }: { caseData: Case; onChanged?: ()
       {waiting?.token && waitedTooLong(waiting.waitingDays) && (
         <ClientWaitReminder
           label="選材確認提醒"
-          waiting={`選材連結傳出 ${waiting.waitingDays} 天，還有 ${waiting.count ?? 0} 項業主還沒確認`}
+          waiting={`已等業主 ${waiting.waitingDays} 天，還有 ${waiting.count ?? 0} 項選材沒確認`}
           message={selectionsReminderMessage(caseData, waiting.count ?? 0, shareUrl(waiting.token))}
           lastRemindedAt={waiting.lastRemindedAt}
           remindCount={waiting.remindCount}

@@ -5,17 +5,13 @@ export type ItemAnswer = { pick?: number; none: boolean; comment: string }
 
 export type AnsweredItem = { group: SelectionGroup; answer: ItemAnswer; picked?: Selection }
 
-export function itemAnswer(group: SelectionGroup, answer: ItemAnswer | undefined): ItemAnswer {
-  if (answer) {
-    return answer
-  }
-  return { pick: group.options.length === 1 ? group.options[0].id : undefined, none: false, comment: '' }
-}
+export const unanswered: ItemAnswer = { none: false, comment: '' }
 
 export function answeredItems(groups: SelectionGroup[], answers: Record<string, ItemAnswer>): AnsweredItem[] {
-  return groups.map((group) => {
-    const answer = itemAnswer(group, answers[group.key])
-    return { group, answer, picked: group.options.find((option) => option.id === answer.pick) }
+  return groups.flatMap((group) => {
+    const answer = answers[group.key] ?? unanswered
+    const picked = group.options.find((option) => option.id === answer.pick)
+    return picked || answer.none ? [{ group, answer, picked }] : []
   })
 }
 
@@ -29,7 +25,13 @@ export function selectionAnswers(items: AnsweredItem[], priceTotal: number): Sel
   }
 }
 
-export function submitLabel(total: number, rejected: number): string {
+export function submitLabel(total: number, answered: number, rejected: number): string {
+  if (answered === 0) {
+    return '送出選材回覆'
+  }
+  if (answered < total) {
+    return `先送出已回覆的 ${answered} 項`
+  }
   if (rejected === 0) {
     return `確認這 ${total} 項選材`
   }
