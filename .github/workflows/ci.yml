@@ -179,3 +179,36 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t interior-design .
+
+  dependabot-merge:
+    needs: [backend, frontend, e2e, security, workflows, docker]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.base_ref == 'develop' &&
+      contains(github.head_ref, '-minor-patch-') &&
+      !startsWith(github.head_ref, 'dependabot/github_actions/')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Require every other check to be green
+        run: |
+          blocking=$(gh api "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[] | select(.name != "dependabot-merge") | select(.conclusion | IN("success", "neutral", "skipped") | not) | .name')
+          if [ -n "$blocking" ]; then
+            echo "::error::Checks not green: $blocking"
+            exit 1
+          fi
+      - name: Merge into develop
+        run: gh pr merge "$PR_NUMBER" --squash --match-head-commit "$HEAD_SHA"
+      - name: Deploy staging
+        run: gh workflow run deploy-dev.yml --ref develop

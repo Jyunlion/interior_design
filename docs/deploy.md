@@ -39,7 +39,7 @@
 | 功能變更 | 各自的分支 → PR 到 `develop` → 本機跑過相關檢查、GitHub CI 通過後由 AI 合併 → `deploy-dev.yml` 自動部署測試站 |
 | 上線 | 說「上線」「發布」，AI 從 `develop` 切暫時分支 `release/<日期>` 開 PR 到 `main`（repo 會自動刪除已合併的來源分支，所以不用 `develop` 當來源）；CI 通過後由 AI 用 merge commit 合併（不要 squash），有需要你先做的事才會停下來等你。`main` 的 CI 通過後 `deploy.yml` 自動部署，也可在 Actions → Deploy → Run workflow 手動執行；secrets 沒設齊時跳過部署 |
 | CI | repo 自 2026-12-11 公開，Actions 免費。每個 PR 都跑完整 CI（後端、前端、端對端、漏洞掃描、`workflows`（actionlint、zizmor、Dependabot schema）、Docker 建置），只改文件的 PR 不跑；合併進 `main` 後只再跑後端與前端 |
-| 套件更新 | Dependabot 每週一 09:00（台北）對 `develop` 開分類合併的 PR（Go、npm、Docker 映像、Actions），新版本冷卻 7 天；英文 `chore(deps)` 標題不受中文標題規則限制。Go 小版本與 Node 大版本要連同 `go.mod`、`ci.yml`、golangci-lint 手動升級，後端測試 `internal/repocheck` 會擋下版本不一致 |
+| 套件更新 | Dependabot 每週一 08:00（台北）對 `develop` 開分類合併的 PR（Go、npm、Docker 映像、Actions），新版本冷卻 7 天。小版本更新在檢查全綠後由 `ci.yml` 的 `dependabot-merge` 自動合併並部署測試站；大版本、Actions 更新和檢查失敗的留給 AI 看過再處理，每週研究排程（週一 08:47）會順便清掉。英文 `chore(deps)` 標題不受中文標題規則限制。Go 小版本與 Node 大版本要連同 `go.mod`、`ci.yml`、golangci-lint 手動升級，後端測試 `internal/repocheck` 會擋下版本不一致 |
 | Ruleset `protect-develop` | 禁止刪除 `develop`、禁止 force push |
 | Ruleset `protect-main` | 禁止刪除與 force push；只能透過 PR 合併，且 `backend`、`frontend` 檢查要通過 |
 | Fork PR | 外部人士從 fork 開的 PR 要你核准後才會跑 Actions |
