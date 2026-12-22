@@ -100,7 +100,7 @@ func TestCrewLinkAndMessagesUseDrawingTrades(t *testing.T) {
 	}
 
 	for _, document := range []store.CaseDocument{plan, wiring, carpentry} {
-		tc.requestDrawingApproval(document.ID, http.StatusOK)
+		tc.markShareSent(tc.requestDrawingApproval(document.ID, http.StatusOK))
 	}
 	missing := []string{}
 	for _, gap := range tc.crewReadiness(caseID)[0].Gaps {

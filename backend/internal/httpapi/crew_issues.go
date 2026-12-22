@@ -15,6 +15,7 @@ const (
 	crewIssueReplied        crewIssueProgress = "replied"
 	crewIssueArranging      crewIssueProgress = "arranging"
 	crewIssueDismissed      crewIssueProgress = "dismissed"
+	crewIssuePreparing      crewIssueProgress = "preparing"
 	crewIssueClientPending  crewIssueProgress = "client_pending"
 	crewIssueClientApproved crewIssueProgress = "client_approved"
 	crewIssueClientRejected crewIssueProgress = "client_rejected"
@@ -29,6 +30,8 @@ type shareCrewIssue struct {
 	Reply       string            `json:"reply"`
 	CreatedAt   time.Time         `json:"createdAt"`
 	PhotoIDs    []int64           `json:"photoIds"`
+
+	ExtraPay store.CrewIssuePay `json:"extraPay,omitempty"`
 }
 
 func (a *api) registerCrewIssues(mux *http.ServeMux) {
@@ -39,6 +42,8 @@ func (a *api) registerCrewIssues(mux *http.ServeMux) {
 		"POST /api/crew-issues/{id}/change-order": a.actOnCrewIssue((*store.Store).ConvertCrewIssueToChangeOrder),
 		"POST /api/crew-issues/{id}/dismiss":      a.actOnCrewIssue((*store.Store).DismissCrewIssue),
 		"POST /api/crew-issues/{id}/line-sent":    a.actOnCrewIssue((*store.Store).RecordCrewIssueLineSent),
+
+		"POST /api/crew-issues/{id}/dismiss-result": a.actOnCrewIssue((*store.Store).DismissCrewIssueResult),
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -58,8 +63,10 @@ func crewIssueProgressOf(issue store.CrewIssue) crewIssueProgress {
 		return crewIssueClientApproved
 	case issue.ChangeOrderStatus == store.ChangeOrderRejected:
 		return crewIssueClientRejected
-	case issue.ChangeOrderID != nil:
+	case issue.ChangeOrderStatus == store.ChangeOrderSent:
 		return crewIssueClientPending
+	case issue.ChangeOrderStatus == store.ChangeOrderDraft && !issue.ChangeOrderParked:
+		return crewIssuePreparing
 	case issue.Reply != "":
 		return crewIssueReplied
 	default:
@@ -75,7 +82,7 @@ func (a *api) shareCrewIssues(ctx context.Context, assignment store.CrewAssignme
 	shared := make([]shareCrewIssue, 0, len(issues))
 	for _, issue := range issues {
 		shared = append(shared, shareCrewIssue{ID: issue.ID, Description: issue.Description, Waiting: issue.Waiting, Reporter: issue.Reporter,
-			Progress: crewIssueProgressOf(issue), Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs})
+			Progress: crewIssueProgressOf(issue), Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs, ExtraPay: issue.ExtraPay(assignment)})
 	}
 	return shared, nil
 }

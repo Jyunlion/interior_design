@@ -242,7 +242,10 @@ describe('SelectionsTab', () => {
     fireEvent.change(item, { target: { value: '壁磚' } })
     expect(field.value).toBe('泥作')
     fireEvent.click(screen.getByRole('button', { name: '泥作' }))
-    expect(field.value).toBe('')
+    expect(field.value).toBe('泥作')
+    fireEvent.change(item, { target: { value: '面盆龍頭' } })
+    expect(field.value).toBe('泥作')
+    fireEvent.change(field, { target: { value: '' } })
     fireEvent.change(item, { target: { value: '地磚' } })
     expect(field.value).toBe('')
   })
@@ -302,6 +305,38 @@ describe('SelectionsTab', () => {
     expect(redo).toHaveTextContent('業主留言：想要暖一點')
     fireEvent.click(within(redo).getByRole('button', { name: '補新選項：主臥・牆面漆' }))
     expect((screen.getByLabelText('項目') as HTMLInputElement).value).toBe('牆面漆')
+  })
+
+  it('settles a difference that needs no change order and can undo it', async () => {
+    const puts: unknown[] = []
+    let list: Selection[] = [{ ...confirmed, priceDelta: 12000 }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as { settled: boolean }
+          puts.push([String(input), body])
+          list = [{ ...list[0], priceSettled: body.settled }]
+        }
+        return Promise.resolve(jsonResponse(/client-todos|schedule/.test(String(input)) ? [] : list))
+      }),
+    )
+    const onChanged = vi.fn()
+    render(
+      <MemoryRouter>
+        <SelectionsTab caseData={caseData} onChanged={onChanged} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '不用另開變更單' }))
+    expect(await screen.findByText('價差不另開變更單')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: '選材價差' })).toBeNull()
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: /^改成要開/ }))
+    expect(await screen.findByRole('region', { name: '選材價差' })).toBeTruthy()
+    expect(puts).toEqual([
+      ['/api/cases/7/selection-price-settled', { selectionIds: [1], settled: true }],
+      ['/api/cases/7/selection-price-settled', { selectionIds: [1], settled: false }],
+    ])
   })
 
   it('turns every unbilled difference into one draft with one tap', async () => {

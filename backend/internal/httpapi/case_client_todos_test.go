@@ -60,7 +60,7 @@ func (tc *testClient) seedClientTodoCases() []int64 {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/request", fee.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", busy), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", busy), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "亮面白"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", busy), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/selections-link", busy)
 	var note store.MeetingNote
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/meetings", busy), map[string]any{"heldOn": "2026-12-01", "title": "廚房討論", "body": "改 L 型"}, http.StatusCreated, &note)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/meetings/%d/send", note.ID), nil, http.StatusOK, nil)
@@ -75,15 +75,14 @@ func (tc *testClient) seedClientTodoCases() []int64 {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", selectionsWithoutLink), store.SelectionInput{Item: "壁紙", Spec: "米白"}, http.StatusCreated, nil)
 
 	awaitingAcceptance := tc.newCase("等驗收")
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", awaitingAcceptance), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/acceptance-link", awaitingAcceptance)
 
 	openPunch := tc.newCase("缺失未修")
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", openPunch), nil, http.StatusOK, nil)
+	tc.sentShareLink("/api/cases/%d/acceptance-link", openPunch)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", openPunch), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, nil)
 
 	accepted := tc.newCase("已驗收")
-	var link shareLinkResponse
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", accepted), nil, http.StatusOK, &link)
+	link := tc.sentShareLink("/api/cases/%d/acceptance-link", accepted)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 
 	settling, _ := tc.pendingSettlementCase()

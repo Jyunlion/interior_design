@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type Page, type Response } from '@playwright/test'
+import { expect, type Browser, type BrowserContext, type Locator, type Page, type Response } from '@playwright/test'
 
 export function uniqueSuffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
@@ -94,4 +94,11 @@ export function taipeiToday(): string {
 export function taipeiDaysFromToday(days: number): string {
   const [year, month, day] = taipeiToday().split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+export async function sendToLine(link: Locator) {
+  const context = link.page().context()
+  await context.route('https://line.me/**', (route) => route.abort())
+  const [opened] = await Promise.all([context.waitForEvent('page'), link.click()])
+  await opened.close()
 }

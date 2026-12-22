@@ -17,6 +17,8 @@ type MilestoneTrigger struct {
 	Trade string                    `json:"trade,omitempty"`
 	MetOn string                    `json:"metOn,omitempty"`
 	Ready bool                      `json:"ready"`
+
+	ExpectedOn string `json:"expectedOn,omitempty"`
 }
 
 type MilestoneTriggerInput struct {
@@ -36,6 +38,8 @@ type triggeredMilestone struct {
 	Progress   domain.TradeProgress
 	Trigger    MilestoneTrigger
 }
+
+const noForecastLimit = "9999-12-31"
 
 type BillingReadyMilestone struct {
 	MilestoneID int64                     `json:"milestoneId"`
@@ -81,6 +85,9 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, moments, progress, today)
 		entry.Trigger.MetOn = metOn
 		entry.Trigger.Ready = met && entry.Open
+		if !met && entry.Open {
+			entry.Trigger.ExpectedOn, _ = domain.BillingTriggerForecastOn(entry.Trigger.Kind, progress, noForecastLimit)
+		}
 		entry.Progress = progress
 		result = append(result, entry)
 		return nil

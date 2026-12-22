@@ -124,6 +124,14 @@ describe('CaseListPage reminders', () => {
     expect((await screen.findByTestId('where')).textContent).toBe('/cases/1#waiting-client')
   })
 
+  it('sends an expired document to the waiting list to be extended instead of reminding first', async () => {
+    const expired = makeCase(1, '林宅', 1)
+    stubApi([{ ...expired, summary: { ...expired.summary, clientRemindsExpired: 1 } }], {})
+    renderPage()
+    expect(await screen.findByRole('link', { name: '已過期，先延長期限：林宅' })).toHaveAttribute('href', '/cases/1#waiting-client')
+    expect(screen.queryByRole('button', { name: /LINE 提醒業主/ })).toBeNull()
+  })
+
   it('shows no LINE button on a card with two documents due', async () => {
     stubApi([makeCase(3, '張宅', 2)], {})
     renderPage()

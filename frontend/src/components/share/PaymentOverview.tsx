@@ -1,6 +1,6 @@
 import type { ShareMoney, ShareMoneyLine, ShareMoneySection } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { agreedBreakdowns, agreedLine, fullDate, fullyReported, lineState, monthDay, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
+import { agreedBreakdowns, agreedLine, deadlineText, fullDate, fullyReported, lineState, outstanding, stillDue, transferReportedDetail } from '../../lib/moneyLineState.ts'
 import { changeOrderNotes, dismissedReportBrief, transferPendingText } from '../../lib/payments.ts'
 import { refundedLine } from '../../lib/refundLines.ts'
 import Money from '../Money.tsx'
@@ -94,7 +94,7 @@ function dueLineDetail(line: ShareMoneyLine): string {
   if (fullyReported(line)) {
     return transferPendingText(line.reportedAmount || outstanding(line))
   }
-  return line.transferReported ? transferReportedDetail(line) : `付款期限 ${monthDay(line.dueOn ?? '')}`
+  return line.transferReported ? transferReportedDetail(line) : deadlineText(line)
 }
 
 function DueLine({ line }: { line: ShareMoneyLine }) {
@@ -141,7 +141,7 @@ function DueNow({ money, listedTokens }: { money: ShareMoney; listedTokens: Read
           <p className="money-due__amount">
             <Money amount={total} />
           </p>
-          {!split && firstDue && <p className="money-due__deadline">請在 {fullDate(firstDue)} 前付款</p>}
+          {!split && firstDue && <p className="money-due__deadline">請在 {fullDate(firstDue)} 前付款{due[0].dueChangedFrom && `，原訂 ${fullDate(due[0].dueChangedFrom)}`}</p>}
         </>
       ) : (
         <p className="money-due__none">{reported > 0 ? transferPendingText(reported) : '目前沒有待付款'}</p>

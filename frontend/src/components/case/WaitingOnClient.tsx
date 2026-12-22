@@ -106,6 +106,9 @@ function dueText(todo: CaseClientTodo, today: string): string {
 const billedKinds: ClientTodoKind[] = ['payment', 'design_fee', 'advance']
 
 function waitingText(todo: CaseClientTodo): string {
+  if (todo.unsent) {
+    return '連結還沒傳給業主'
+  }
   const parts: string[] = []
   if (todo.since) {
     parts.push(todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : billedKinds.includes(todo.kind) ? '今天請款' : '今天送出')
@@ -120,6 +123,10 @@ function waitingText(todo: CaseClientTodo): string {
   return parts.join('・')
 }
 
+function todoKey(todo: CaseClientTodo): string {
+  return `${todo.kind}-${todo.targetId}`
+}
+
 function TodoRow({ path, children }: { path: string | null; children: ReactNode }) {
   return path ? (
     <Link className="group__link" to={path}>
@@ -130,11 +137,34 @@ function TodoRow({ path, children }: { path: string | null; children: ReactNode 
   )
 }
 
+type TodoActionsProps = { todo: CaseClientTodo; extendable: boolean; extending: boolean; reminderHref: string; onExtend: () => void; onRemind: () => void }
+
+function TodoActions({ todo, extendable, extending, reminderHref, onExtend, onRemind }: TodoActionsProps) {
+  const extendFirst = extendable && todo.overdue
+  const reminder = (
+    <a className={`button button--small ${extendFirst ? 'button--secondary' : 'button--line'}`} href={reminderHref} target="_blank" rel="noreferrer" onClick={onRemind}>
+      LINE 提醒業主
+    </a>
+  )
+  return (
+    <div className="waiting-client__actions">
+      {!extendFirst && reminder}
+      {extendable && (
+        <button type="button" className={`button button--small ${extendFirst ? 'button--primary' : 'button--secondary'}`} disabled={extending} onClick={onExtend}>
+          延長 30 天
+        </button>
+      )}
+      {extendFirst && reminder}
+    </div>
+  )
+}
+
 function WaitingOnClient({ caseData }: { caseData: Case }) {
   const [todos, setTodos] = useState<CaseClientTodo[]>([])
   const [error, setError] = useState('')
   const [extending, setExtending] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
+  const [extendedKeys, setExtendedKeys] = useState<string[]>([])
   const today = todayInTaipei()
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${waitingClientAnchor}`
@@ -147,7 +177,8 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
       setTodos((current) =>
         current.map((t) => (t.kind === todo.kind && t.targetId === todo.targetId ? { ...t, dueOn: extended.validUntil, overdue: extended.expired } : t)),
       )
-      setNotice(`${expiringNames[todo.kind]}有效期限已延長到 ${formatValidUntil(extended.validUntil)}`)
+      setExtendedKeys((keys) => (todo.overdue ? [...keys, todoKey(todo)] : keys))
+      setNotice(`${expiringNames[todo.kind]}有效期限已延長到 ${formatValidUntil(extended.validUntil)}${todo.overdue ? '，業主又能簽了，可以傳 LINE 讓業主知道' : ''}`)
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -202,7 +233,7 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
       </h2>
       <ul className="group">
         {sorted.map((todo) => (
-          <li key={`${todo.kind}-${todo.targetId}`} className={todo.overdue ? 'waiting-client__item--overdue' : undefined}>
+          <li key={todoKey(todo)} className={todo.overdue ? 'waiting-client__item--overdue' : undefined}>
             <TodoRow path={clientTodoPath(caseData.id, todo)}>
               <span className="group__main">
                 <span className="group__title">{actions[todo.kind]}</span>
@@ -219,28 +250,15 @@ function WaitingOnClient({ caseData }: { caseData: Case }) {
                 {todo.kind !== 'task' && <span className="chevron" aria-hidden="true">›</span>}
               </span>
             </TodoRow>
-            {canRemindTodo(todo, today) && (
-              <div className="waiting-client__actions">
-                <a
-                  className="button button--line button--small"
-                  href={lineShareUrl(todoReminderMessage(caseData, todo))}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => void recordReminder(todo)}
-                >
-                  LINE 提醒業主
-                </a>
-                {canExtendTodo(todo, today) && (
-                  <button
-                    type="button"
-                    className={`button button--small ${todo.overdue ? 'button--primary' : 'button--secondary'}`}
-                    disabled={extending !== null}
-                    onClick={() => void extend(todo)}
-                  >
-                    延長 30 天
-                  </button>
-                )}
-              </div>
+            {(canRemindTodo(todo, today) || extendedKeys.includes(todoKey(todo))) && (
+              <TodoActions
+                todo={todo}
+                extendable={canExtendTodo(todo, today)}
+                extending={extending !== null}
+                reminderHref={lineShareUrl(todoReminderMessage(caseData, todo))}
+                onExtend={() => void extend(todo)}
+                onRemind={() => void recordReminder(todo)}
+              />
             )}
           </li>
         ))}

@@ -54,6 +54,7 @@ type ChangeOrder struct {
 	ReplyBy      string            `json:"replyBy"`
 
 	Billing *ChangeOrderBilling `json:"billing,omitempty"`
+	Parked  bool                `json:"parked,omitempty"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
 	RemindCount    int        `json:"remindCount,omitempty"`
@@ -79,14 +80,14 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count, tax_rate, tax`
+var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count, tax_rate, tax, parked_at IS NOT NULL`
 
 func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
 	var decidedAt, sentAt, remindedAt sql.NullString
 	var createdAt string
 	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount, &order.TaxRate, &order.Tax)
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount, &order.TaxRate, &order.Tax, &order.Parked)
 	if err != nil {
 		return ChangeOrder{}, err
 	}
@@ -236,12 +237,56 @@ func (s *Store) UpdateChangeOrder(ctx context.Context, id int64, input ChangeOrd
 		if err := writeChangeOrderDetails(ctx, tx, caseID, id, input); err != nil {
 			return err
 		}
+		if err := unparkChangeOrder(ctx, tx, id, s.timestamp()); err != nil {
+			return err
+		}
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return ChangeOrder{}, err
 	}
 	return s.loadChangeOrder(ctx, id)
+}
+
+func (s *Store) ParkChangeOrder(ctx context.Context, id int64) (ChangeOrder, error) {
+	err := s.inTx(ctx, func(tx *Tx) error {
+		caseID, status, err := changeOrderState(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if status != ChangeOrderDraft {
+			return fmt.Errorf("%w: only a draft change order can be set aside", ErrWrongState)
+		}
+		now := s.timestamp()
+		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET parked_at = ? WHERE id = ?`, now, id); err != nil {
+			return fmt.Errorf("park change order: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE crew_issues SET status = ?, handled_at = NULL WHERE change_order_id = ? AND status = ? AND reply = '' AND todo_id IS NULL`,
+			CrewIssueOpen, id, CrewIssueHandled); err != nil {
+			return fmt.Errorf("reopen crew issue of parked change order: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, now)
+	})
+	if err != nil {
+		return ChangeOrder{}, err
+	}
+	return s.loadChangeOrder(ctx, id)
+}
+
+func unparkChangeOrder(ctx context.Context, tx *Tx, id int64, now string) error {
+	result, err := tx.ExecContext(ctx, `UPDATE change_orders SET parked_at = NULL WHERE id = ? AND parked_at IS NOT NULL`, id)
+	if err != nil {
+		return fmt.Errorf("unpark change order: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE crew_issues SET status = ?, handled_at = ? WHERE change_order_id = ? AND status = ?`,
+		CrewIssueHandled, now, id, CrewIssueOpen); err != nil {
+		return fmt.Errorf("handle crew issue of resumed change order: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) ChangeOrderTaxRate(ctx context.Context, caseID int64) (int, error) {
@@ -319,6 +364,9 @@ func (s *Store) SendChangeOrder(ctx context.Context, id int64) (ChangeOrder, err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE change_orders SET status = ? WHERE id = ?`, ChangeOrderSent, id); err != nil {
 			return fmt.Errorf("mark change order sent: %w", err)
+		}
+		if err := unparkChangeOrder(ctx, tx, id, now); err != nil {
+			return err
 		}
 		if _, err := ensureShareLink(ctx, tx, caseID, ShareChangeOrder, id, now); err != nil {
 			return err

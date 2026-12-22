@@ -45,21 +45,21 @@ const (
 	PaymentPaid      PaymentStatus = "paid"
 )
 
-func StatusOfMilestone(requestedAt, paidAt *time.Time, paidAmount int64, now time.Time) PaymentStatus {
-	status := StatusOfPayment(requestedAt, paidAt, now)
+func StatusOfMilestone(requestedAt, paidAt *time.Time, paidAmount int64, agreedDueOn string, now time.Time) PaymentStatus {
+	status := StatusOfPayment(requestedAt, paidAt, agreedDueOn, now)
 	if status == PaymentRequested && paidAmount > 0 {
 		return PaymentPartial
 	}
 	return status
 }
 
-func StatusOfPayment(requestedAt, paidAt *time.Time, now time.Time) PaymentStatus {
+func StatusOfPayment(requestedAt, paidAt *time.Time, agreedDueOn string, now time.Time) PaymentStatus {
 	switch {
 	case paidAt != nil:
 		return PaymentPaid
 	case requestedAt == nil:
 		return PaymentPending
-	case PaymentIsOverdue(*requestedAt, now):
+	case PaymentIsOverdue(PaymentDeadline(*requestedAt, agreedDueOn), now):
 		return PaymentOverdue
 	default:
 		return PaymentRequested
@@ -70,13 +70,20 @@ func PaymentDueOn(requestedAt time.Time) time.Time {
 	return calendarDay(requestedAt.In(Taipei)).AddDate(0, 0, PaymentDueDays)
 }
 
-func PaymentDaysOverdue(requestedAt, now time.Time) int {
-	days := int(calendarDay(now.In(Taipei)).Sub(PaymentDueOn(requestedAt)).Hours() / 24)
+func PaymentDeadline(requestedAt time.Time, agreedDueOn string) time.Time {
+	if agreed, err := time.Parse(time.DateOnly, agreedDueOn); err == nil {
+		return agreed
+	}
+	return PaymentDueOn(requestedAt)
+}
+
+func PaymentDaysOverdue(dueOn, now time.Time) int {
+	days := int(calendarDay(now.In(Taipei)).Sub(dueOn).Hours() / 24)
 	return max(days, 0)
 }
 
-func PaymentIsOverdue(requestedAt, now time.Time) bool {
-	return PaymentDaysOverdue(requestedAt, now) > 0
+func PaymentIsOverdue(dueOn, now time.Time) bool {
+	return PaymentDaysOverdue(dueOn, now) > 0
 }
 
 func PaymentOverdueRequestedBefore(now time.Time) time.Time {

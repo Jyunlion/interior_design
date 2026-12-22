@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -43,6 +43,10 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
   await test.step('the client confirms the selection from the link sent there', async () => {
     await gaps.getByRole('button', { name: /^LINE 傳給業主：/ }).click()
     const link = await gaps.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
+    await page.reload()
+    await gaps.getByRole('button', { name: /^LINE 傳給業主：1 項選材還沒傳給業主確認/ }).click()
+    await sendToLine(gaps.getByRole('link', { name: '傳到 LINE' }))
+    await expect(gaps.getByText('業主還沒確認 1 項選材：浴室 壁磚')).toBeVisible()
     const { client, clientPage, clientFailures } = await openClient(browser)
     await clientPage.goto(link ?? '')
     await clientPage.getByRole('radio', { name: /就用這個/ }).check()
@@ -102,14 +106,18 @@ test('drawings tagged for a trade come first on that crew link and only hold up 
     await expect(documentRow('配電圖').getByText('給水電看')).toBeVisible()
     for (const title of ['木作立面圖', '配電圖']) {
       await documentRow(title).getByRole('button', { name: '請業主確認這一版' }).click()
-      await expect(documentRow(title).getByText('等業主確認')).toBeVisible()
+      await expect(documentRow(title).getByText('還沒傳給業主')).toBeVisible()
     }
   })
 
   await page.goto(`/cases/${created.id}?tab=schedule#schedule-${electrician.id}`)
   const row = page.locator(`#schedule-${electrician.id}`)
   await test.step('only the drawing for this crew is missing, and the message names it', async () => {
+    await expect(row.getByText('圖面還沒傳給業主簽：配電圖 第 2 版')).toBeVisible()
+    await row.getByRole('button', { name: /^LINE 傳給業主：/ }).click()
+    await sendToLine(row.getByRole('link', { name: '傳到 LINE' }))
     await expect(row.getByText('業主還沒簽圖面：配電圖 第 2 版')).toBeVisible()
+    await page.reload()
     await expect(row.getByText(/木作立面圖/)).toHaveCount(0)
     await row.getByRole('button', { name: '傳給師傅' }).click()
     await expect(row.getByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', new RegExp(encodeURIComponent('施工圖請先看：配電圖')))
@@ -119,9 +127,12 @@ test('drawings tagged for a trade come first on that crew link and only hold up 
     const link = await row.getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
     const { client, clientPage, clientFailures } = await openClient(browser)
     await clientPage.goto(link ?? '')
-    const drawings = clientPage.getByRole('region', { name: '施工圖（最新版）' })
-    await expect(drawings.getByRole('heading', { name: '你要看的' })).toBeVisible()
-    await expect(drawings.getByRole('link')).toHaveText(['配電圖', '平面配置圖'])
+    const own = clientPage.getByRole('region', { name: '你要看的施工圖' })
+    await expect(own.getByRole('link')).toHaveText([/配電圖/])
+    await expect(own.getByRole('link')).toBeInViewport()
+    const drawings = clientPage.getByRole('region', { name: '其他施工圖（最新版）' })
+    await drawings.getByRole('heading', { name: '其他施工圖（最新版）' }).click()
+    await expect(drawings.getByRole('link')).toHaveText(['平面配置圖'])
     await drawings.getByText('其他工種的圖（1 份）').click()
     await expect(drawings.getByRole('link', { name: '木作立面圖' })).toBeVisible()
     expect(clientFailures).toEqual([])

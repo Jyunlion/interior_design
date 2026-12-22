@@ -127,6 +127,7 @@ type shareView struct {
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
 	Installments *shareInstallments `json:"installments,omitempty"`
+	OtherDue     *shareOtherDue     `json:"otherDue,omitempty"`
 
 	InvoiceInfoEnabled bool                    `json:"invoiceInfoEnabled,omitempty"`
 	InvoiceInfo        *store.InvoiceInfoInput `json:"invoiceInfo,omitempty"`
@@ -382,7 +383,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 			view.InvoiceInfoEnabled = true
 			view.InvoiceInfo = shareInvoiceInfo(c)
 		}
-		view.Installments, err = a.paymentInstallments(ctx, c, payment)
+		err = a.attachPaymentBreakdown(ctx, &view, c, payment)
 		return view, err
 	case store.ShareProgress:
 		progress, err := a.buildProgress(ctx, c)
@@ -665,12 +666,19 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.ClientTodos = 0
 	summary.OverdueClientTodos = 0
 	summary.ClientRemindsDue = 0
+	summary.ClientRemindsExpired = 0
 	summary.OpenClientRequests = 0
 	summary.OpenQuoteQuestions = 0
 	summary.OpenAgreementQuestions = 0
 	summary.OpenCrewRequests = 0
 	summary.OpenCrewIssues = 0
 	summary.WaitingCrewIssues = 0
+	summary.CrewChangeDrafts = nil
+	summary.ChangeDrafts = nil
+	summary.CrewResultsToTell = nil
+	summary.SelectionsToRedo = 0
+	summary.SelectionsToPrice = 0
+	summary.UnsentShares = 0
 	summary.PendingCrewClaims = 0
 	summary.OverdueCrewReports = 0
 	summary.AppointmentRequests = 0

@@ -1,4 +1,7 @@
 import type { MilestoneTrigger, PaymentMilestone } from '../api/types.ts'
+import { formatMoney } from './format.ts'
+import { paymentShortfall, reportedTransferTotal } from './payments.ts'
+import { formatDay } from './schedule.ts'
 
 function monthDay(isoDate: string): string {
   const [, month, day] = isoDate.split('-')
@@ -39,4 +42,37 @@ export function combinedBillingWaitText(milestones: PaymentMilestone[]): string 
   }
   const unmet = [...new Set(waiting.filter((milestone) => !milestone.trigger?.ready).map((milestone) => triggerName(milestone.trigger as MilestoneTrigger)))]
   return `一起請款：要等 ${waiting.length} 期都到請款時機${unmet.length > 0 ? `（${unmet.join('、')}）` : ''}才會出現`
+}
+
+function plannedText(trigger: MilestoneTrigger, today: string): string {
+  if (!trigger.expectedOn) {
+    return ''
+  }
+  const day = formatDay(trigger.expectedOn)
+  if (trigger.kind === 'trade_start') {
+    return `，排在 ${day}`
+  }
+  return trigger.expectedOn < today ? `，排程到 ${day}，還沒回報完工` : `，排程到 ${day}`
+}
+
+export function unmetTriggerText(milestone: Pick<PaymentMilestone, 'status' | 'trigger'>, today: string): string {
+  const { trigger } = milestone
+  if (milestone.status !== 'pending' || !trigger?.kind || trigger.metOn) {
+    return ''
+  }
+  return `還沒到請款時機：${triggerName(trigger)}${plannedText(trigger, today)}。`
+}
+
+export function earlierUnpaidText(milestones: PaymentMilestone[], id: number): string {
+  const position = milestones.findIndex((milestone) => milestone.id === id)
+  const unpaid = milestones
+    .slice(0, Math.max(position, 0))
+    .filter((milestone) => milestone.requestedAt !== null)
+    .map((milestone) => ({ name: milestone.name, amount: paymentShortfall(milestone) - reportedTransferTotal(milestone) }))
+    .filter(({ amount }) => amount > 0)
+  if (unpaid.length === 0) {
+    return ''
+  }
+  const total = formatMoney(unpaid.reduce((sum, { amount }) => sum + amount, 0))
+  return unpaid.length === 1 ? `前面的「${unpaid[0].name}」還有 ${total} 沒收到` : `前面 ${unpaid.length} 期還有 ${total} 沒收到`
 }

@@ -59,9 +59,13 @@ function retentionDetail(line: ShareMoneyLine): string {
   return '完工驗收後起算保固期'
 }
 
+export function deadlineText(line: Pick<ShareMoneyLine, 'dueOn' | 'dueChangedFrom'>): string {
+  return `付款期限 ${monthDay(line.dueOn ?? '')}${line.dueChangedFrom ? `（原訂 ${monthDay(line.dueChangedFrom)}）` : ''}`
+}
+
 function partialDetail(line: ShareMoneyLine): string {
   const paid = line.paidAmount ?? 0
-  return `已付 ${formatMoney(paid)}・尚待付款 ${formatMoney(Math.max(line.amount - paid, 0))}・付款期限 ${monthDay(line.dueOn ?? '')}`
+  return `已付 ${formatMoney(paid)}・尚待付款 ${formatMoney(Math.max(line.amount - paid, 0))}・${deadlineText(line)}`
 }
 
 export function outstanding(line: ShareMoneyLine): number {
@@ -75,7 +79,7 @@ export function stillDue(line: ShareMoneyLine): number {
 export function transferReportedDetail(line: ShareMoneyLine): string {
   const pending = transferPendingText(line.reportedAmount)
   const remaining = stillDue(line)
-  return remaining > 0 ? `${pending}・尚差 ${formatMoney(remaining)}・付款期限 ${monthDay(line.dueOn ?? '')}` : pending
+  return remaining > 0 ? `${pending}・尚差 ${formatMoney(remaining)}・${deadlineText(line)}` : pending
 }
 
 export function fullyReported(line: ShareMoneyLine): boolean {
@@ -112,9 +116,9 @@ function baseLineState(line: ShareMoneyLine, today: string): LineState {
     case 'partial':
       return { badge: 'partial', label: '已付部分', detail: partialDetail(line) }
     case 'overdue':
-      return { badge: 'overdue', label: '已逾期', detail: line.paidAmount ? partialDetail(line) : `付款期限 ${monthDay(line.dueOn ?? '')}` }
+      return { badge: 'overdue', label: '已逾期', detail: line.paidAmount ? partialDetail(line) : deadlineText(line) }
     case 'requested':
-      return { badge: 'requested', label: '待付款', detail: `付款期限 ${monthDay(line.dueOn ?? '')}` }
+      return { badge: 'requested', label: '待付款', detail: deadlineText(line) }
     default:
       return line.retention ? { badge: 'pending', label: '保留款', detail: retentionDetail(line) } : { badge: 'pending', label: '未請款', detail: expectedLabel(line.expected, today) }
   }
@@ -169,5 +173,5 @@ export function installmentSummary(plan: ShareInstallments): string {
     return `已付 ${formatMoney(plan.paid)}、尚未付 ${formatMoney(plan.after)}`
   }
   const thisTime = plan.thisTime > 0 ? `、這次 ${formatMoney(plan.thisTime)}` : ''
-  return `已付 ${formatMoney(plan.paid)}${thisTime}、之後還有 ${formatMoney(plan.after)}`
+  return `已付 ${formatMoney(plan.paid)}${thisTime}、還沒請款 ${formatMoney(plan.after)}`
 }

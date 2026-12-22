@@ -62,13 +62,26 @@ describe('CrewReadinessGaps', () => {
     renderGaps(readinessWith({ kind: 'selections', names: ['浴室 壁磚'] }))
     fireEvent.click(screen.getByRole('button', { name: /^LINE 傳給業主：/ }))
     fireEvent.click(await screen.findByRole('link', { name: '傳到 LINE' }))
-    expect(calls).toEqual(['POST /api/cases/7/selections-link'])
+    await vi.waitFor(() => expect(calls).toEqual(['POST /api/cases/7/selections-link', 'POST /api/share-links/sel-1/sent']))
+  })
+
+  it('sends a drawing that never left the app as a first request', async () => {
+    const plan = { id: 9, title: '浴室立面圖', version: 1 }
+    const calls = stubApi({ 'POST /api/documents/9/approval': { token: 'draw-1' }, 'GET /api/cases/7/documents': [plan] })
+    const onChanged = renderGaps(readinessWith({ kind: 'drawing', id: 9, names: ['浴室立面圖 第 1 版'] }))
+    fireEvent.click(screen.getByRole('button', { name: /^LINE 傳給業主：圖面還沒傳給業主簽/ }))
+    expect(await screen.findByText('請業主簽圖面')).toBeInTheDocument()
+    expect(lineText('傳到 LINE')).not.toContain('之前傳給您')
+    expect(calls).not.toContain('POST /api/share-links/draw-1/sent')
+    fireEvent.click(screen.getByRole('link', { name: '傳到 LINE' }))
+    await vi.waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(calls).toContain('POST /api/share-links/draw-1/sent')
   })
 
   it('asks the vendor and the client about a late material and an unsigned drawing', async () => {
     const order = { id: 3, caseId: 7, item: '地磚', vendor: '大同建材', note: '', trade: '泥作', orderedOn: '2026-12-10', expectedOn: addDays(startsOn, 2), arrivedOn: '', crewStartsOn: startsOn, warnings: ['late_for_crew'] }
     const calls = stubApi({ 'GET /api/cases/7/material-orders': { orders: [order], trades: [] }, 'POST /api/documents/9/approval': { token: 'draw-1' } })
-    renderGaps(readinessWith({ kind: 'material', id: 3, names: ['地磚'], dueOn: order.expectedOn }, { kind: 'drawing', id: 9, names: ['浴室立面圖 第 1 版'] }))
+    renderGaps(readinessWith({ kind: 'material', id: 3, names: ['地磚'], dueOn: order.expectedOn }, { kind: 'drawing', id: 9, names: ['浴室立面圖 第 1 版'], sent: true }))
     fireEvent.click(screen.getByRole('button', { name: /^LINE 問廠商：地磚/ }))
     expect(await screen.findByText('問廠商什麼時候到')).toBeInTheDocument()
     expect(lineText('傳到 LINE')).toContain('大同建材您好，想確認「林宅」訂的 地磚')

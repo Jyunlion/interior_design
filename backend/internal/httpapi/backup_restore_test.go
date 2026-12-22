@@ -415,6 +415,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowHas(t, tables["material_selections"], "proposal_item_id") {
 		t.Fatal("seed data must include a selection made from a design proposal")
 	}
+	if !anyRowHas(t, tables["share_links"], "sent_at") || !anyRowHas(t, tables["change_orders"], "parked_at") {
+		t.Fatal("seed data must include a link recorded as sent and a draft the designer set aside")
+	}
 	if !anyRowHas(t, tables["material_selections"], "change_order_id") || !anyRowHas(t, tables["material_selections"], "rejected_at") {
 		t.Fatal("seed data must include a price difference made into a change order and options the client did not like")
 	}
@@ -533,6 +536,9 @@ func (tc *testClient) seedAnsweredSelections(caseID int64) {
 	curtain := tc.addSelection(caseID, store.SelectionInput{Location: "主臥", Item: "窗簾", Spec: "米色"})
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &link)
+	tc.markShareSent(link.Token)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+link.Token+"/confirm", confirmRequest{Name: "王太太", Choices: []int64{upgrade.ID}, Replies: []store.SelectionReply{{SelectionID: curtain.ID, None: true, Comment: "想要遮光"}}}, http.StatusOK, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{upgrade.ID}}, http.StatusOK, nil)
+	var order store.ChangeOrder
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{upgrade.ID}}, http.StatusOK, &order)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/park", order.ID), nil, http.StatusOK, nil)
 }

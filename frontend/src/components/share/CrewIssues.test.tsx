@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareCrewIssue, ShareView } from '../../api/types.ts'
-import CrewIssues from './CrewIssues.tsx'
+import CrewIssues, { CrewIssueEntry } from './CrewIssues.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
 
 const crew: ShareCrew = {
@@ -53,6 +53,7 @@ function renderIssues(issues: ShareCrewIssue[], onUpdated = vi.fn()) {
   const withIssues = { ...crew, issues }
   render(
     <CrewSignerProvider token="abc" crew={withIssues}>
+      {!withIssues.doneAt && <CrewIssueEntry token="abc" onUpdated={onUpdated} />}
       <CrewIssues token="abc" crew={withIssues} onUpdated={onUpdated} />
     </CrewSignerProvider>,
   )
@@ -72,6 +73,7 @@ describe('CrewIssues', () => {
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(view))
     expect(calls).toEqual([{ url: '/api/share/abc/crew-issues', body: { name: '阿明', description: '水管位置跟圖不同', waiting: true, photoIds: [] } }])
     expect(screen.getByRole('button', { name: '回報現場問題' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('已送給設計師')
   })
 
   it('asks for what happened before sending', () => {
@@ -100,12 +102,30 @@ describe('CrewIssues', () => {
     renderIssues([{ ...waiting, progress: 'replied', reply: '往左移 10 公分' }])
     expect(screen.getByText('設計師回覆：往左移 10 公分')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '撤回' })).toBeNull()
-    expect(screen.getByRole('button', { name: '再回報一個問題' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '回報現場問題' })).toBeInTheDocument()
+  })
+
+  it('says whether the pay for approved extra work is agreed', () => {
+    renderIssues([
+      { ...waiting, id: 1, progress: 'client_approved', extraPay: 'open' },
+      { ...waiting, id: 2, progress: 'client_approved', extraPay: 'agreed' },
+      { ...waiting, id: 3, progress: 'client_approved', extraPay: 'by_day' },
+      { ...waiting, id: 4, progress: 'replied' },
+    ])
+    expect(screen.getAllByText('這段工錢還沒談好，先跟設計師確認')).toHaveLength(1)
+    expect(screen.getAllByText('工錢已談好，以上面的議定工錢為準')).toHaveLength(1)
+    expect(screen.getAllByText('工錢照點工算，做幾天記幾天')).toHaveLength(1)
   })
 
   it('tells the crew to hold while the client decides', () => {
     renderIssues([{ ...waiting, progress: 'client_pending' }])
-    expect(screen.getByText('跟業主確認中')).toBeInTheDocument()
-    expect(screen.getByText('業主同意前先不要做這一項。')).toBeInTheDocument()
+    expect(screen.getByText('等業主決定')).toBeInTheDocument()
+    expect(screen.getByText('變更單已經給業主，業主同意前先不要做這一項。')).toBeInTheDocument()
+  })
+
+  it('does not claim the client was asked while the designer is still preparing', () => {
+    renderIssues([{ ...waiting, progress: 'preparing' }])
+    expect(screen.getByText('設計師準備變更單')).toBeInTheDocument()
+    expect(screen.getByText('還沒問業主，這一項先不要做。')).toBeInTheDocument()
   })
 })

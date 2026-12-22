@@ -134,6 +134,7 @@ function PunchTab({ caseData, onChanged }: Props) {
           token={linkToken}
           title="驗收連結"
           message={acceptanceMessage(caseData)}
+          onShared={() => void run(() => api.recordShareLinkSent(linkToken))}
         />
       )}
       {tradeGroups.length > 0 && (

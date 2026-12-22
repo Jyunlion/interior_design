@@ -29,6 +29,13 @@ describe('WaitingOnClient', () => {
     Element.prototype.scrollIntoView = originalScrollIntoView
   })
 
+  it('says a link was never sent instead of blaming the client', async () => {
+    stubTodos([{ kind: 'drawing', title: '平面圖 第 1 版', overdue: false, token: 'd', targetId: 9, waitingDays: 0, unsent: true }])
+    renderCard()
+    expect((await screen.findByText('連結還沒傳給業主')).className).toBe('text-warning')
+    expect(screen.queryByText(/業主還沒開連結/)).toBeNull()
+  })
+
   it('lists what the client still has to do, overdue first, linking to designer screens', async () => {
     const fetchMock = stubTodos([
       { kind: 'quote', title: '報價單 第 2 版', amount: 500000, overdue: false, token: 'q', targetId: 11, since: '2026-12-08T02:00:00Z', waitingDays: 3 },
@@ -92,8 +99,16 @@ describe('WaitingOnClient', () => {
       renderCard()
       const section = await screen.findByRole('region', { name: /等業主處理/ })
       expect(within(section).getByText('委託單有效至 12/14（一）・已過期，業主不能簽').className).toBe('text-danger')
-      fireEvent.click(within(section).getByRole('button', { name: '延長 30 天' }))
-      expect(await within(section).findByRole('status')).toHaveTextContent('委託單有效期限已延長到 2027/01/14')
+      const extend = within(section).getByRole('button', { name: '延長 30 天' })
+      const reminder = within(section).getByRole('link', { name: 'LINE 提醒業主' })
+      expect(extend.compareDocumentPosition(reminder)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(extend).toHaveClass('button--primary')
+      expect(reminder).not.toHaveClass('button--line')
+      fireEvent.click(extend)
+      expect(await within(section).findByRole('status')).toHaveTextContent('委託單有效期限已延長到 2027/01/14，業主又能簽了，可以傳 LINE 讓業主知道')
+      const after = within(section).getByRole('link', { name: 'LINE 提醒業主' })
+      expect(after).toHaveClass('button--line')
+      expect(decodeURIComponent(after.getAttribute('href') ?? '')).toContain('有效到 1/14（四）')
       expect(puts).toEqual([{ url: '/api/design-agreements/61/valid-until', body: { validUntil: '2027-01-14' } }])
     } finally {
       vi.useRealTimers()

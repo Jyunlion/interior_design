@@ -17,8 +17,8 @@ func (s *Store) AcceptanceShare(ctx context.Context, caseID int64) (AcceptanceSh
 	var share AcceptanceShare
 	var token, sharedAt, remindedAt sql.NullString
 	err := s.db.QueryRowContext(ctx,
-		`SELECT l.token, l.created_at, c.acceptance_reminded_at, c.acceptance_remind_count FROM cases c
-		 LEFT JOIN LATERAL (SELECT token, created_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) l ON true
+		`SELECT l.token, l.sent_at, c.acceptance_reminded_at, c.acceptance_remind_count FROM cases c
+		 LEFT JOIN LATERAL (SELECT token, sent_at FROM share_links WHERE kind = ? AND target_id = c.id AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1) l ON true
 		 WHERE c.id = ?`, ShareAcceptance, caseID).Scan(&token, &sharedAt, &remindedAt, &share.RemindCount)
 	if err != nil {
 		return AcceptanceShare{}, notFoundIfNoRows(err)

@@ -98,7 +98,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
     await page.getByRole('button', { name: '做成變更單草稿' }).click()
     await expect(page.getByLabel('標題')).toHaveValue('客廳 地板 選材價差')
     await page.getByRole('link', { name: '客廳・地板' }).click()
-    await expect(page.getByRole('link', { name: '變更單 #1：草稿還沒送出' })).toBeVisible()
+    await expect(page.getByRole('link', { name: '變更單 #1：草稿還沒傳給業主' })).toBeVisible()
     await expect(page.getByRole('button', { name: '做成變更單草稿' })).toHaveCount(0)
   })
 
@@ -113,7 +113,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
 
   await test.step('the carpenter sees the floor without price or comment', async () => {
     await clientPage.goto(`/s/${crewLink.token}`)
-    await expect(clientPage.getByRole('region', { name: '業主選定的材料' })).toContainText('海島型木地板')
+    await expect(clientPage.getByRole('region', { name: '業主選定的材料' })).toContainText('款式定了，價錢還沒簽，先等設計師通知海島型木地板')
     await expect(clientPage.getByText('12,000')).toHaveCount(0)
     await expect(clientPage.getByText('黑色太暗')).toHaveCount(0)
   })

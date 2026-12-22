@@ -15,11 +15,14 @@ type CrewSelection struct {
 	Note     string
 	PhotoIDs []int64
 	Waiting  bool
+
+	PriceUnsigned bool
 }
 
 type CrewSelectionCount struct {
 	Confirmed int `json:"confirmed"`
 	Waiting   int `json:"waiting"`
+	Unsigned  int `json:"unsigned"`
 }
 
 func (s *Store) CrewSelections(ctx context.Context, caseID int64, trade string) ([]CrewSelection, error) {
@@ -69,9 +72,12 @@ func (s *Store) selectionsForCases(ctx context.Context, caseIDs []int64) (byCase
 func countCrewSelections(selections []CrewSelection) CrewSelectionCount {
 	count := CrewSelectionCount{}
 	for _, selection := range selections {
-		if selection.Waiting {
+		switch {
+		case selection.Waiting:
 			count.Waiting++
-		} else {
+		case selection.PriceUnsigned:
+			count.Unsigned++
+		default:
 			count.Confirmed++
 		}
 	}
@@ -79,7 +85,7 @@ func countCrewSelections(selections []CrewSelection) CrewSelectionCount {
 }
 
 func crewSelectionsOf(selections []Selection, trade string) []CrewSelection {
-	waiting, confirmed := []CrewSelection{}, []CrewSelection{}
+	waiting, unsigned, confirmed := []CrewSelection{}, []CrewSelection{}, []CrewSelection{}
 	places := selectionProgressByPlace(selections)
 	listed := map[selectionPlace]bool{}
 	for _, selection := range selections {
@@ -98,8 +104,13 @@ func crewSelectionsOf(selections []Selection, trade string) []CrewSelection {
 		}
 		listed[place] = true
 		if latest := progress.confirmed; latest != nil && domain.SameTrade(latest.Trade, trade) {
-			confirmed = append(confirmed, CrewSelection{Location: latest.Location, Item: latest.Item, Spec: latest.Spec, Note: latest.Note, PhotoIDs: latest.PhotoIDs})
+			shown := CrewSelection{Location: latest.Location, Item: latest.Item, Spec: latest.Spec, Note: latest.Note, PhotoIDs: latest.PhotoIDs, PriceUnsigned: latest.priceUnsigned()}
+			if shown.PriceUnsigned {
+				unsigned = append(unsigned, shown)
+			} else {
+				confirmed = append(confirmed, shown)
+			}
 		}
 	}
-	return append(waiting, confirmed...)
+	return slices.Concat(waiting, unsigned, confirmed)
 }

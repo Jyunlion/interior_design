@@ -49,7 +49,7 @@ describe('PaymentView', () => {
       after: 300000,
     }
     render(<PaymentView payment={requested} caseInfo={caseInfo} installments={installments} />)
-    expect(screen.getByText('已付 NT$ 300,000、這次 NT$ 400,000、之後還有 NT$ 300,000')).toBeInTheDocument()
+    expect(screen.getByText('已付 NT$ 300,000、這次 NT$ 400,000、還沒請款 NT$ 300,000')).toBeInTheDocument()
     const schedule = screen.getByRole('region', { name: '付款分期' })
     expect(schedule.querySelector('[aria-current="step"]')).toHaveTextContent('第 2 期本期待付款')
     expect(schedule).toHaveTextContent('未請款')
@@ -250,5 +250,32 @@ describe('PaymentView', () => {
       fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('匯款金額請填 1 元到 NT$ 400,000')
     })
+  })
+
+  it('lists what else is already requested apart from what is not requested yet', () => {
+    const payment = { ...requested, name: '第 2 期', amount: 509333, dueOn: '2026-12-29' }
+    const installments = {
+      planned: false,
+      current: 0,
+      lines: [
+        { name: '第 2 期', amount: 509333, status: 'requested' as const, dueOn: '2026-12-29' },
+        { name: '第 3 期', amount: 475833, status: 'requested' as const, dueOn: '2026-12-29' },
+        { name: '第 4 期', amount: 475835, status: 'pending' as const },
+      ],
+      paid: 441000,
+      thisTime: 509333,
+      after: 475835,
+    }
+    render(<PaymentView payment={payment} caseInfo={caseInfo} installments={installments} otherDue={{ lines: [{ name: '第 3 期', amount: 475833, dueOn: '2026-12-29' }], total: 985166 }} />)
+    expect(screen.getByText('已付 NT$ 441,000、這次 NT$ 509,333、還沒請款 NT$ 475,835')).toBeInTheDocument()
+    const other = screen.getByRole('region', { name: '另外還有已請款、還沒付的' })
+    expect(other).toHaveTextContent('第 3 期付款期限 12/29（二）NT$ 475,833')
+    expect(other).toHaveTextContent('連同這次，共要付NT$ 985,166')
+  })
+
+  it('says so when the designer changed the due date after requesting', () => {
+    render(<PaymentView payment={{ ...requested, dueOn: '2026-12-31', dueChangedFrom: '2026-12-18' }} caseInfo={caseInfo} />)
+    expect(screen.getByText('設計師已把付款期限從 12/18（五）改成 12/31（四）。')).toBeInTheDocument()
+    expect(screen.getByText('請於 12/31（四）前付款')).toBeInTheDocument()
   })
 })

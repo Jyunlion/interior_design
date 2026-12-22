@@ -198,7 +198,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.Time) ([]Receivable, error) {
 	filter, args := scope.filter("c.id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, m.name, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.kind,
+		`SELECT m.id, c.id, c.name, m.name, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.due_on, m.kind,
 		   c.client_name, m.last_reminded_at, m.remind_count,
 		   EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = '')
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
@@ -212,7 +212,8 @@ func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.T
 	for rows.Next() {
 		var r Receivable
 		var requestedAt, remindedAt sql.NullString
-		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &r.Kind,
+		var agreedDueOn string
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &agreedDueOn, &r.Kind,
 			&r.ClientName, &remindedAt, &r.RemindCount, &r.TransferReported); err != nil {
 			return nil, fmt.Errorf("scan receivable: %w", err)
 		}
@@ -222,9 +223,10 @@ func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.T
 		}
 		r.RequestedAt = *requested
 		r.DaysOutstanding = int(now.Sub(*requested).Hours() / 24)
-		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, now)
-		r.DueOn = domain.PaymentDueOn(*requested).Format(time.DateOnly)
-		r.DaysOverdue = domain.PaymentDaysOverdue(*requested, now)
+		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, agreedDueOn, now)
+		deadline := domain.PaymentDeadline(*requested, agreedDueOn)
+		r.DueOn = deadline.Format(time.DateOnly)
+		r.DaysOverdue = domain.PaymentDaysOverdue(deadline, now)
 		r.LastRemindedAt = parseTime(remindedAt)
 		result = append(result, r)
 	}

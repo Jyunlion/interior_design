@@ -15,6 +15,12 @@ export function caseFlags(c: Case, today = todayInTaipei()): CaseFlag[] {
   if (summary.waitingCrewIssues) {
     flags.push({ label: `師傅停下來等你回覆 ${summary.waitingCrewIssues} 件`, tone: 'danger' })
   }
+  if (summary.crewChangeDrafts?.length) {
+    flags.push({ label: '變更單草稿還沒傳，師傅停工中', tone: 'danger' })
+  }
+  if (summary.crewResultsToTell?.length) {
+    flags.push({ label: '業主回覆了，還沒告訴師傅', tone: 'attention' })
+  }
   if (summary.clientTodos) {
     const overdue = summary.overdueClientTodos ? `，${summary.overdueClientTodos} 項逾期` : ''
     flags.push({ label: `等業主 ${summary.clientTodos} 項${overdue}`, tone: summary.overdueClientTodos ? 'danger' : 'info' })
@@ -147,7 +153,7 @@ export const waitingClientAnchor = 'waiting-client'
 type CardDestination = Exclude<CaseTabKey, 'site'> | SiteView | MoneyView | QuoteView | typeof waitingClientAnchor
 
 const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => boolean }[] = [
-  { tab: 'schedule', when: (s) => Boolean(s.waitingCrewIssues) },
+  { tab: 'schedule', when: (s) => Boolean(s.waitingCrewIssues || s.crewChangeDrafts?.length || s.crewResultsToTell?.length) },
   { tab: 'payments', when: (s) => Boolean(s.paymentOverdueDays) },
   { tab: 'changes', when: (s) => Boolean(s.changeReplyOverdue) },
   { tab: 'quotes', when: (s) => s.quoteExpiresInDays !== undefined && s.quoteExpiresInDays !== null },
@@ -155,12 +161,12 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
   { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests || s.openCrewIssues) },
   { tab: 'logs', when: (s) => Boolean(s.openCrewRequests) },
-  { tab: 'selections', when: (s) => Boolean(s.clientItemsDue) },
+  { tab: 'selections', when: (s) => Boolean(s.clientItemsDue || s.selectionsToRedo || s.selectionsToPrice) },
   { tab: 'selections', when: (s) => Boolean(s.materialOrdersOverdue || s.materialOrdersLate) },
   { tab: 'expenses', when: (s) => Boolean(s.pendingCrewClaims) },
   { tab: 'quotes', when: (s) => Boolean(s.openQuoteQuestions) },
   { tab: 'design-agreement', when: (s) => Boolean(s.openAgreementQuestions) },
-  { tab: 'changes', when: (s) => Boolean(s.openClientRequests) },
+  { tab: 'changes', when: (s) => Boolean(s.openClientRequests || s.changeDrafts?.length) },
   { tab: 'punch', when: (s) => Boolean(s.openRepairs) },
   { tab: 'deposits', when: (s) => Boolean(s.overdueDeposits || s.depositsMissingRefundDate) },
   { tab: 'payments', when: (s) => Boolean(s.retentionDue || s.billingReady) },

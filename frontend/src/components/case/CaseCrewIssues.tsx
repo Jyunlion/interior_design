@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { CrewIssue } from '../../api/types.ts'
-import { changeOrderOutcome, crewIssueBadge, crewIssueMessage, crewIssuesAnchor, maxCrewIssueReply } from '../../lib/crewIssues.ts'
+import { changeOrderOutcome, crewIssueBadge, crewIssueMessage, crewIssuesAnchor, maxCrewIssueReply, needsFollowUp } from '../../lib/crewIssues.ts'
 import { lineSentLabel } from '../../lib/crewRequests.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
@@ -163,7 +163,7 @@ function IssueItem({ issue, onUpdated, onTodosAdded }: ItemProps) {
         <div className="button-row">
           {!open && (
             <button type="button" className="button button--line button--small" disabled={busy} onClick={() => run(share)}>
-              LINE 回覆師傅
+              {issue.resultUntold ? 'LINE 告訴師傅' : 'LINE 回覆師傅'}
             </button>
           )}
           <button type="button" className={`button button--small ${open ? 'button--primary' : 'button--secondary'}`} disabled={busy} onClick={() => setReplying(true)}>
@@ -177,6 +177,11 @@ function IssueItem({ issue, onUpdated, onTodosAdded }: ItemProps) {
           {!issue.todoId && (
             <button type="button" className="button button--secondary button--small" disabled={busy} onClick={convertToTodo}>
               轉成待辦
+            </button>
+          )}
+          {issue.resultUntold && (
+            <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => run(async () => onUpdated(await api.dismissCrewIssueResult(issue.id)))}>
+              不用通知
             </button>
           )}
           {open && (
@@ -225,8 +230,8 @@ function CaseCrewIssues({ caseId, onChanged, onTodosAdded }: Props) {
     onChanged?.()
   }
 
-  const open = issues.filter((issue) => issue.status === 'open')
-  const current = issues.filter((issue) => issue.status === 'open' || handledHere.includes(issue.id))
+  const open = issues.filter(needsFollowUp)
+  const current = issues.filter((issue) => needsFollowUp(issue) || handledHere.includes(issue.id))
   const past = issues.filter((issue) => !current.includes(issue))
   const row = (issue: CrewIssue) => <IssueItem key={issue.id} issue={issue} onUpdated={updated} onTodosAdded={onTodosAdded} />
   return (

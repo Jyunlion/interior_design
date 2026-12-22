@@ -221,6 +221,42 @@ func TestConfirmedPriceDifferencesBecomeOneChangeOrderDraft(t *testing.T) {
 	}
 }
 
+func TestCrewHoldsAPriceDifferenceUntilTheChangeOrderIsSigned(t *testing.T) {
+	t.Parallel()
+	sc := newSelectionCase(t)
+	floor := sc.addSelection(sc.caseID, store.SelectionInput{Location: "客廳", Item: "地板", Spec: "海島型", Trade: "木作", PriceDelta: delta(12345)})
+	sc.addSelection(sc.caseID, store.SelectionInput{Location: "主臥", Item: "地板", Spec: "超耐磨", Trade: "木作", PriceDelta: delta(0)})
+	sc.confirmSelections(sc.caseID)
+	assignment := sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "木作", StartsOn: "2026-12-23", EndsOn: "2026-12-26"})
+	link := sc.assignmentLink(assignment)
+	included := shareCrewSelection{Location: "主臥", Item: "地板", Spec: "超耐磨", PhotoIDs: []int64{}}
+	held := shareCrewSelection{Location: "客廳", Item: "地板", Spec: "海島型", PhotoIDs: []int64{}, PriceUnsigned: true}
+	stillHeld := func(stage string) {
+		t.Helper()
+		t.Log(stage)
+		assertCrewSelections(t, sc.crewSelections(link), []shareCrewSelection{held, included})
+		if _, body := sc.anonymous().fetch("/api/share/" + link); strings.Contains(string(body), "12345") || strings.Contains(string(body), "priceDelta") {
+			t.Fatalf("crew link shows the price: %s", body)
+		}
+	}
+	stillHeld("confirmed")
+	order := sc.toChangeOrder(http.StatusOK, floor.ID)
+	stillHeld("draft")
+	sc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	stillHeld("sent")
+	var message struct {
+		Selections store.CrewSelectionCount `json:"selections"`
+	}
+	sc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", assignment), nil, http.StatusOK, &message)
+	if message.Selections != (store.CrewSelectionCount{Confirmed: 1, Unsigned: 1}) {
+		t.Fatalf("LINE counts = %+v", message.Selections)
+	}
+	signature, _ := signaturePNG(t)
+	sc.anonymous().do(http.MethodPost, "/api/share/"+order.ShareToken+"/confirm", map[string]string{"name": "陳小姐", "signature": signature}, http.StatusOK, nil)
+	held.PriceUnsigned = false
+	assertCrewSelections(t, sc.crewSelections(link), []shareCrewSelection{held, included})
+}
+
 func TestSupersededPriceDifferenceCannotBecomeAChangeOrder(t *testing.T) {
 	t.Parallel()
 	sc := newSelectionCase(t)

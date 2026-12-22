@@ -16,14 +16,14 @@ function SelectionTradeField({ value, scheduled, onChange }: Props) {
             type="button"
             className={`chip-link${sameTrade(value, trade) ? ' chip-link--active' : ''}`}
             aria-pressed={sameTrade(value, trade)}
-            onClick={() => onChange(sameTrade(value, trade) ? '' : trade)}
+            onClick={() => onChange(trade)}
           >
             {trade}
           </button>
         ))}
       </div>
       <input id={inputId} className="input" value={value} maxLength={30} placeholder="其他工種直接打" onChange={(e) => onChange(e.target.value)} />
-      <p className="hint">業主確認後會出現在這個工種的師傅連結；沒選就不給師傅看。</p>
+      <p className="hint">業主確認後會出現在這個工種的師傅連結；欄位空白就不給師傅看。</p>
     </div>
   )
 }

@@ -18,7 +18,7 @@ import IntakeNotice from '../components/IntakeNotice.tsx'
 import FirstDayGuide from '../components/FirstDayGuide.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
 import CaseRemindButton from '../components/CaseRemindButton.tsx'
-import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
+import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, waitingClientAnchor, type CaseStage } from '../lib/attention.ts'
 import { focusCounts, focusLabels, type TodayFocus } from '../lib/todayTasks.ts'
 import { netReceived } from '../lib/settlement.ts'
 
@@ -51,7 +51,16 @@ function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => 
           </span>
         )}
       </Link>
-      {c.summary.clientRemindsDue === 1 && <CaseRemindButton caseData={c} onReminded={onReminded} />}
+      {c.summary.clientRemindsDue === 1 &&
+        (c.summary.clientRemindsExpired ? (
+          <div className="case-card__remind">
+            <Link className="button button--primary button--small" to={`/cases/${c.id}#${waitingClientAnchor}`} aria-label={`已過期，先延長期限：${c.name}`}>
+              已過期，先延長期限
+            </Link>
+          </div>
+        ) : (
+          <CaseRemindButton caseData={c} onReminded={onReminded} />
+        ))}
     </li>
   )
 }
@@ -63,6 +72,12 @@ function matchesFocus(c: Case, focus: TodayFocus | null): boolean {
 const focusEmpty: Record<TodayFocus, string> = {
   crewIssuesWaiting: '目前沒有停下來等你回覆的師傅。',
   crewIssues: '目前沒有待處理的現場問題。',
+  crewChangeDrafts: '目前沒有讓師傅停工等著的變更單草稿。',
+  crewResults: '業主的回覆都告訴師傅了。',
+  unsentShares: '做好的連結都傳給業主了。',
+  selectionsToRedo: '目前沒有業主都不喜歡、要補選項的選材。',
+  selectionsToPrice: '目前沒有還沒開變更單的選材價差。',
+  changeDrafts: '目前沒有還沒傳給業主的變更單草稿。',
   delayRisk: '目前沒有可能延誤的案件。',
   crewReadiness: '接下來 7 天進場的工班沒有缺東西。',
   warrantyCheckin: '目前沒有保固快到期、還沒邀業主檢查的案件。',
