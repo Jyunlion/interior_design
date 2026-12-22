@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
+import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
 import CaseFormPage from './CaseFormPage.tsx'
 
 describe('CaseFormPage', () => {
@@ -132,7 +133,7 @@ describe('CaseFormPage', () => {
     const calls: { method: string; url: string; body: unknown }[] = []
     const intake = {
       id: 4, token: 't', label: '王小姐', note: '', status: 'submitted', contactName: '王美麗', phone: '0912345678', address: '台北市大安區',
-      areaPing: 32.5, budget: 1500000, houseType: 'resale', spaces: '三房兩廳', finishBy: '2027-06', photoIds: [11, 12],
+      areaPing: 32.5, budget: 1500000, houseType: 'resale', spaces: '三房兩廳', finishBy: '2027-06', lifestyle: emptyLifestyle, photoIds: [11, 12], referencePhotoIds: [13],
       createdAt: '2026-12-01T00:00:00Z', submittedAt: '2026-12-02T00:00:00Z', updatedAt: null, disabledAt: null, caseId: null, convertedAt: null,
     }
     vi.stubGlobal(
@@ -158,7 +159,7 @@ describe('CaseFormPage', () => {
     expect(screen.getByLabelText('坪數')).toHaveValue('32.5')
     expect(screen.getByLabelText(/業主預算/)).toHaveValue('150')
     expect((screen.getByLabelText('備註') as HTMLTextAreaElement).value).toContain('屋況：中古屋')
-    expect(screen.getByText(/2 張現況照片會放進第一篇施工日誌/)).toBeInTheDocument()
+    expect(screen.getByText(/2 張現況照片會放進第一篇施工日誌，1 張參考照片會另放一篇/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
 
     expect(await screen.findByText('案件頁')).toBeInTheDocument()

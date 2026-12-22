@@ -29,10 +29,11 @@ function PayeeContactLink({ payee, trades, contacts }: Props) {
   }
 
   if (contact) {
+    const contactName = contact.name === payee.trim() ? '' : `（${contact.name}）`
     return (
-      <Link className="payee-contact-link" to={`/crews/${contact.id}`} aria-label={`看${contact.name}的通訊錄`}>
+      <Link className="payee-contact-link" to={`/crews/${contact.id}`} aria-label={`${payee}${contactName}：看通訊錄`}>
         <strong>{payee}</strong>
-        {contact.name !== payee.trim() && <span className="muted">（{contact.name}）</span>} ›
+        {contactName && <span className="muted">{contactName}</span>} <span aria-hidden="true">›</span>
       </Link>
     )
   }

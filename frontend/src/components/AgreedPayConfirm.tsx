@@ -32,6 +32,7 @@ function AgreedPayConfirm({ saved, who, onDone }: Props) {
   if (!terms) {
     return null
   }
+  const sendLabel = sent ? '再傳一次' : 'LINE 給師傅確認工錢'
   const message = agreedPayMessage(saved, terms, token ? shareUrl(token) : '')
 
   return (
@@ -43,7 +44,7 @@ function AgreedPayConfirm({ saved, who, onDone }: Props) {
       </p>
       <ErrorText message={error} />
       {!token && (
-        <button type="button" className="button button--quiet button--small" disabled={busy} aria-label={`產生${who}的連結並附上`} onClick={attachLink}>
+        <button type="button" className="button button--quiet button--small" disabled={busy} aria-label={`產生連結並附上：${who}`} onClick={attachLink}>
           產生連結並附上
         </button>
       )}
@@ -56,10 +57,10 @@ function AgreedPayConfirm({ saved, who, onDone }: Props) {
           href={lineShareUrl(message)}
           target="_blank"
           rel="noreferrer"
-          aria-label={`LINE 給${who}確認工錢`}
+          aria-label={`${sendLabel}：${who}`}
           onClick={() => setSent(true)}
         >
-          {sent ? '再傳一次' : 'LINE 給師傅確認工錢'}
+          {sendLabel}
         </a>
       </div>
     </div>

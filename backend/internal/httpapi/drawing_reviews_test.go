@@ -73,6 +73,7 @@ func (tc *testClient) reviewCase() int64 {
 	tc.do(http.MethodPost, "/api/client-intakes", store.ClientIntakeCreateInput{Label: "王小姐"}, http.StatusCreated, &intake)
 	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", map[string]any{
 		"contactName": "王美麗", "phone": "0912-345-678", "address": "台北市信義區松仁路 1 號", "areaPing": 28, "budget": 1200000, "houseType": store.IntakeHouseOld, "spaces": "王美麗的媽媽同住，養一隻貓",
+		"lifestyle": map[string]any{"adults": 2, "styleNote": "只留在需求調查"},
 	}, http.StatusOK, nil)
 	var c store.CaseWithSummary
 	tc.do(http.MethodPost, fmt.Sprintf("/api/client-intakes/%d/case", intake.ID), map[string]any{
@@ -115,7 +116,7 @@ func TestDrawingReviewSendsCaseContextWithoutPersonalDataOrPrices(t *testing.T) 
 	}
 	request.Data = nil
 	sent := fmt.Sprintf("%+v", request)
-	for _, secret := range []string{"王美麗", "0912", "0987", "松仁路", "120", "87654", "54321"} {
+	for _, secret := range []string{"王美麗", "0912", "0987", "松仁路", "120", "87654", "54321", "只留在需求調查"} {
 		if strings.Contains(sent, secret) {
 			t.Errorf("request leaks %q: %s", secret, sent)
 		}

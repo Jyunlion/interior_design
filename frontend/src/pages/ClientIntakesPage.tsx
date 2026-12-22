@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { errorMessage, intakeApi, intakePhotoUrl, thumbUrl } from '../api/client.ts'
+import { errorMessage, intakeApi, intakePhotoUrl } from '../api/client.ts'
 import type { ClientIntake } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
+import IntakePhotos from '../components/IntakePhotos.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import { intakeMessage, intakeStatus, intakeSummary, intakeTitle } from '../lib/clientIntakes.ts'
@@ -60,15 +61,7 @@ function IntakeAnswers({ intake }: { intake: ClientIntake }) {
           {line}
         </p>
       ))}
-      {intake.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {intake.photoIds.map((id) => (
-            <a key={id} href={intakePhotoUrl(id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(intakePhotoUrl(id))} alt="現況照片" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <IntakePhotos photoIds={intake.photoIds} referencePhotoIds={intake.referencePhotoIds} srcFor={intakePhotoUrl} />
     </div>
   )
 }

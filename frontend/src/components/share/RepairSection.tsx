@@ -75,7 +75,7 @@ function RepairForm({ token, onUpdated, onCancel }: { token: string; onUpdated: 
         upload={(file) => api.uploadSharePhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(ids) => setPhotoIds(ids.slice(0, 5))}
+        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, 5))}
         disabled={photoIds.length >= 5}
         addLabel="拍照或選照片（最多 5 張）"
         alt="報修照片"

@@ -90,8 +90,8 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 單欄、最大寬 640px；以 390×844 為基準，360×640 也要能操作，不橫向捲動；分享頁可列印。
 - 所有觸控目標 ≥ 44px，小按鈕（`.button--small`）、chip（`.chip-link`）與分段切換（`.segmented__option`）也一樣；師傅頁主要按鈕 56px（`.button--large`）。
 - 焦點外框 3px 墨綠；文字對比 ≥ 4.5:1；黃色只當底色或圖形，不當文字色；選單支援方向鍵與 Escape。
-- `aria-label` 只放在有語意的元素：`p`、`div`、`span` 要加 `role`（一組內容用 `group`、星等或勾號這類圖形文字用 `img`）；按鈕的 `aria-label` 要包含畫面上看得到的字，再補對象（「刪除這個工種：油漆」）。
-- 主要頁面與分享頁由 `e2e/accessibility.spec.ts` 用 axe 檢查 WCAG 2.2 AA，出現 serious 或 critical 就擋下 CI；新增主要頁面或分享頁時加進去。
+- `aria-label` 只放在有語意的元素：`p`、`div`、`span` 要加 `role`（一組內容用 `group`、星等或勾號這類圖形文字用 `img`）；按鈕的 `aria-label` 要包含畫面上看得到的字，再補對象（「刪除這個工種：油漆」），文字按下後會變（「已複製」「再傳」）時名稱要跟著變。
+- 主要頁面與分享頁由 `e2e/accessibility.spec.ts` 用 axe 檢查 WCAG 2.2 AA，出現 serious 或 critical（含名稱沒有包含可見文字）就擋下 CI；新增主要頁面或分享頁時加進去。
 
 ### 本專案的使用體驗規則
 

@@ -3,9 +3,11 @@ package store
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	_ "embed"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -15,6 +17,11 @@ import (
 
 //go:embed schema.sql
 var schema string
+
+func SchemaFingerprint() string {
+	sum := sha256.Sum256([]byte(schema))
+	return hex.EncodeToString(sum[:6])
+}
 
 var (
 	ErrNotFound   = errors.New("not found")

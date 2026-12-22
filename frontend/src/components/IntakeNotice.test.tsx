@@ -2,11 +2,12 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClientIntake } from '../api/types.ts'
+import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
 import IntakeNotice from './IntakeNotice.tsx'
 
 const base: ClientIntake = {
   id: 1, token: 't', label: '林小姐', note: '', status: 'waiting', contactName: '', phone: '', address: '', areaPing: 0, budget: 0,
-  houseType: '', spaces: '', finishBy: '', photoIds: [], createdAt: '2026-12-01T00:00:00Z', submittedAt: null, updatedAt: null,
+  houseType: '', spaces: '', finishBy: '', lifestyle: emptyLifestyle, photoIds: [], referencePhotoIds: [], createdAt: '2026-12-01T00:00:00Z', submittedAt: null, updatedAt: null,
   disabledAt: null, caseId: null, convertedAt: null, lastOpenedAt: null, openCount: 0, lastRemindedAt: null, remindCount: 0,
 }
 

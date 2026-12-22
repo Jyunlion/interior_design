@@ -66,9 +66,9 @@ function CrewPayQuickEdit({ crew, who, onSaved }: Props) {
   if (!open) {
     return (
       <div className="crew-row__pay">
-        <button type="button" className="crew-pay-mark" aria-label={`${who}：還沒講好工錢，填上`} onClick={start}>
+        <button type="button" className="crew-pay-mark" aria-label={`${who}：還沒講好工錢 填上`} onClick={start}>
           <span>還沒講好工錢</span>
-          <span className="crew-pay-mark__action">填上 ›</span>
+          <span className="crew-pay-mark__action">填上<span aria-hidden="true"> ›</span></span>
         </button>
       </div>
     )

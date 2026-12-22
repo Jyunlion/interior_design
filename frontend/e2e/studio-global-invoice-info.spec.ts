@@ -69,9 +69,8 @@ test('client fills invoice info on the payment link and the designer copies the 
       await page.goto('/money')
       const row = page.getByRole('listitem').filter({ hasText: caseName })
       await expect(row.getByText(`公司・${company}・統編 ${validTaxId}（業主填寫）`)).toBeVisible()
-      const copy = row.getByRole('button', { name: `複製 ${caseName}・簽約 開票資料` })
-      await copy.click()
-      await expect(copy).toHaveText('已複製')
+      await row.getByRole('button', { name: `複製開票資料：${caseName}・簽約` }).click()
+      await expect(row.getByRole('button', { name: `已複製：${caseName}・簽約` })).toHaveText('已複製')
       const copied = await page.evaluate(() => navigator.clipboard.readText())
       expect(copied.split('\n')).toEqual([
         `買受人：${company}`,
@@ -85,7 +84,7 @@ test('client fills invoice info on the payment link and the designer copies the 
 
     await test.step('the case payments tab offers the same copy button', async () => {
       await page.goto(`/cases/${caseId}?tab=payments`)
-      await expect(page.getByRole('button', { name: /複製.*開票資料/ })).toBeVisible()
+      await expect(page.getByRole('button', { name: /^複製開票資料：/ })).toBeVisible()
     })
 
     await client.close()

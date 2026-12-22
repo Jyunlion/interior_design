@@ -1087,7 +1087,7 @@ function MilestoneRow({ caseData, milestone, opened, requesting = false, onReque
                   </span>
                   {issuesInvoices && !payment.receiptNo && !payment.invoiceNotNeeded && (
                     <CopyInvoiceDetails
-                      label={`複製 ${formatDate(payment.paidOn)} 這筆收款的開票資料`}
+                      payment={`${formatDate(payment.paidOn)} 這筆收款`}
                       text={invoiceCopyText({ info: caseData.invoiceInfo, clientName: caseData.clientName, kind: milestone.kind, name: milestone.name, amount: payment.amount })}
                     />
                   )}

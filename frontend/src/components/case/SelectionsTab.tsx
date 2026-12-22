@@ -221,7 +221,7 @@ function SelectionForm({ caseId, initial = emptyInput, submitLabel, scheduled, s
           set({ trade: next })
         }}
       />
-      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} onPendingChange={setPhotosPending} />
+      <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} onPendingChange={setPhotosPending} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
           取消

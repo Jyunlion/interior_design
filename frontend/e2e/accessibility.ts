@@ -39,7 +39,7 @@ export function accessibilityChecker(page: Page): AccessibilityChecker {
     const { violations, incomplete } = await new AxeBuilder({ page })
       .withTags(wcagTags)
       .setLegacyMode()
-      .options({ resultTypes: ['violations', 'incomplete'] })
+      .options({ resultTypes: ['violations', 'incomplete'], rules: { 'label-content-name-mismatch': { enabled: true } } })
       .analyze()
     const undecidedButBlocking = incomplete.filter((result) => blockingWhenIncomplete.includes(result.id))
     const blocking = [...violations.filter((result) => blockingImpacts.includes(result.impact ?? '')), ...undecidedButBlocking].flatMap((result) =>

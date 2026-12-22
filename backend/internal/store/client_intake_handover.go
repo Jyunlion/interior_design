@@ -20,6 +20,10 @@ func IntakePhotoLogSummary(count int) string {
 	return fmt.Sprintf("新客需求調查附的現況照片（%d 張）", count)
 }
 
+func IntakeReferenceLogSummary(count int) string {
+	return fmt.Sprintf("新客需求調查附的喜歡風格參考照片（%d 張）", count)
+}
+
 func (s *Store) RecordClientIntakeOpen(ctx context.Context, token string) (bool, error) {
 	if token == "" {
 		return false, nil
@@ -99,47 +103,58 @@ func (s *Store) attachIntakePhotoCopies(ctx context.Context, tx *Tx, intakeID, c
 	if len(copies) == 0 {
 		return nil, nil
 	}
-	kept, err := s.keptIntakePhotosTx(ctx, tx, intakeID)
+	referenceByID, err := s.keptIntakePhotosTx(ctx, tx, intakeID)
 	if err != nil {
 		return nil, err
 	}
-	var photoIDs []int64
+	var condition, reference []int64
 	var unused []string
 	for _, copied := range copies {
-		if !kept[copied.sourceID] {
+		isReference, kept := referenceByID[copied.sourceID]
+		if !kept {
 			unused = append(unused, copied.fileName)
 			continue
 		}
 		var id int64
 		err := tx.QueryRowContext(ctx,
-			`INSERT INTO photos (case_id, file_name, content_type, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
-			caseID, copied.fileName, copied.contentType, now).Scan(&id)
+			`INSERT INTO photos (case_id, file_name, content_type, created_at, is_reference) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+			caseID, copied.fileName, copied.contentType, now, isReference).Scan(&id)
 		if err != nil {
 			return nil, fmt.Errorf("insert intake photo copy: %w", err)
 		}
-		photoIDs = append(photoIDs, id)
+		if isReference {
+			reference = append(reference, id)
+		} else {
+			condition = append(condition, id)
+		}
 	}
+	if err := s.insertIntakePhotoLog(ctx, tx, caseID, condition, IntakePhotoLogSummary(len(condition))); err != nil {
+		return nil, err
+	}
+	return unused, s.insertIntakePhotoLog(ctx, tx, caseID, reference, IntakeReferenceLogSummary(len(reference)))
+}
+
+func (s *Store) insertIntakePhotoLog(ctx context.Context, tx *Tx, caseID int64, photoIDs []int64, summary string) error {
 	if len(photoIDs) == 0 {
-		return unused, nil
+		return nil
 	}
-	_, err = s.insertSiteLog(ctx, tx, caseID, SiteLogInput{LogDate: s.today(), Summary: IntakePhotoLogSummary(len(photoIDs)), PhotoIDs: photoIDs})
-	return unused, err
+	_, err := s.insertSiteLog(ctx, tx, caseID, SiteLogInput{LogDate: s.today(), Summary: summary, PhotoIDs: photoIDs})
+	return err
 }
 
 func (s *Store) keptIntakePhotosTx(ctx context.Context, tx *Tx, intakeID int64) (map[int64]bool, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM client_intake_photos WHERE intake_id = ? AND kept`, intakeID)
-	if err != nil {
-		return nil, fmt.Errorf("list kept intake photos: %w", err)
-	}
-	ids, err := collectIDs(rows)
-	if err != nil {
-		return nil, fmt.Errorf("list kept intake photos: %w", err)
-	}
-	kept := map[int64]bool{}
-	for _, id := range ids {
-		kept[id] = true
-	}
-	return kept, nil
+	referenceByID := map[int64]bool{}
+	err := eachRow(ctx, tx, "kept intake photos", `SELECT id, is_reference FROM client_intake_photos WHERE intake_id = ? AND kept`, []any{intakeID},
+		func(row rowScanner) error {
+			var id int64
+			var reference bool
+			if err := row.Scan(&id, &reference); err != nil {
+				return err
+			}
+			referenceByID[id] = reference
+			return nil
+		})
+	return referenceByID, err
 }
 
 func copiedFileNames(copies []intakePhotoCopy) []string {

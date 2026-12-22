@@ -81,7 +81,7 @@ function PreBreakBilling({ notice }: Props) {
                 <button
                   type="button"
                   className="button button--primary button--small"
-                  aria-label={`${caseName}第 ${item.ordinal} 期請款`}
+                  aria-label={`請款 ${formatMoney(item.amount)}：${caseName}第 ${item.ordinal} 期`}
                   disabled={busyId !== null}
                   onClick={() => studioGate.guard(() => void request(item))}
                 >

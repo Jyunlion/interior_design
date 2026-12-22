@@ -56,7 +56,7 @@ function ReminderRow({ to, title, detail, warning, status, below, reminded, who,
             href={lineShareUrl(message)}
             target="_blank"
             rel="noreferrer"
-            aria-label={`用 LINE 提醒${who}`}
+            aria-label={`${reminded ? '再傳' : '用'} LINE 提醒${who}`}
             onClick={onReminded}
           >
             {reminded ? '再傳' : '提醒'}
