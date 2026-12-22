@@ -4,6 +4,14 @@
   gap: 14px;
 }
 
+.design-agreed p {
+  margin: 0;
+}
+
+.design-agreed__basis {
+  font-size: 0.875rem;
+}
+
 .design-suggest ul {
   margin: 4px 0 10px;
   padding-left: 20px;

@@ -94,7 +94,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
         onUpdated={onUpdated}
       />
       <ScheduleChart items={progress.schedule} today={todayInTaipei()} />
-      <DocumentList token={token} documents={progress.documents} showRevisions />
+      <DocumentList token={token} documents={progress.documents} revisions="approval" />
       {!progress.acceptedAt && (
         <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={todayInTaipei()} />
       )}

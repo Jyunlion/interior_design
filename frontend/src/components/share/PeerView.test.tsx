@@ -61,4 +61,13 @@ describe('PeerView', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
   })
+
+  it('says what the latest drawing version changed, but not the first version note', () => {
+    const drawing = { id: 9, caseId: 7, groupId: 1, title: '配電圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 1, note: '位置：廚房插座右移', clientVisible: false, createdAt: '2026-12-05T02:00:00Z', latest: true } as const
+    const first = { ...drawing, id: 10, groupId: 2, title: '平面圖', version: 1, note: '內部備註' }
+    const old = { ...drawing, id: 8, version: 1, note: '初版', latest: false }
+    render(<PeerView token="peer-token" peer={{ ...peer, documents: [old, drawing, first] }} />)
+    expect(screen.getByText('這版改了：位置：廚房插座右移')).toBeInTheDocument()
+    expect(screen.queryByText(/內部備註|初版/)).toBeNull()
+  })
 })

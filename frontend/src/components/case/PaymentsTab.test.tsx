@@ -673,6 +673,27 @@ describe('PaymentsTab payment requests', () => {
     await vi.waitFor(() => expect(calls.filter((call) => call.startsWith('POST'))).toEqual(['POST /api/payments/22/request']))
   })
 
+  it('asks before requesting a retention that is not due yet, and still allows it', async () => {
+    const retention: PaymentMilestone = { ...base, id: 22, name: '保固金', retentionMonths: 12, retentionDueOn: '2099-12-01', retentionDue: false }
+    const calls = stubMilestones([retention], (_method, _url, milestones) => milestones.map((m) => ({ ...m, status: 'requested', requestedAt: '2026-12-11T00:00:00Z', shareToken: 'tok22' })))
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /^請款：保固金/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('保固金 保留款還沒到期：驗收後 12 個月，2099/12/1 起才可以請款。')
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([])
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: /^仍要請款/ })).toBeEnabled(), { timeout: 2000 })
+    fireEvent.click(screen.getByRole('button', { name: /^仍要請款/ }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/payments/22/request'))
+  })
+
+  it('requests a due retention without asking', async () => {
+    const calls = stubMilestones([{ ...base, id: 22, name: '保固金', retentionMonths: 12, retentionDueOn: '2026-12-01', retentionDue: true }], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^請款：保固金/ }))
+    await vi.waitFor(() => expect(calls).toContain('POST /api/payments/22/request'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('only mentions an earlier unpaid installment when no billing condition is set', async () => {
     const earlier: PaymentMilestone = { ...base, status: 'requested', requestedAt: '2026-12-11T00:00:00Z', shareToken: 'tok21' }
     const calls = stubMilestones([earlier, { ...base, id: 22, position: 1, name: '中期款' }], () => null)

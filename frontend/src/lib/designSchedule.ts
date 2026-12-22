@@ -1,8 +1,9 @@
-import type { DesignDateChange, DesignSchedule, DesignStep, DesignStepProof, ShareDesignStep } from '../api/types.ts'
+import type { AgreedDesignEnd, DesignDateChange, DesignSchedule, DesignStep, DesignStepProof, ShareDesignStep, WorkCalendar } from '../api/types.ts'
 import { clientGreeting, type MessageCase } from './clientMessages.ts'
 import { formatShortDate } from './format.ts'
 import { formatDay } from './schedule.ts'
 import { daysBetween } from './todos.ts'
+import { shiftLater } from './workCalendar.ts'
 
 export const designStepNameLimit = 30
 
@@ -61,6 +62,36 @@ export function suggestedSteps(steps: DesignStep[]): DesignStep[] {
 
 export function laterOpenSteps(steps: DesignStep[], id: number): DesignStep[] {
   return steps.slice(steps.findIndex((step) => step.id === id) + 1).filter(isOpenStep)
+}
+
+export function pastAgreedEnd(steps: DesignStep[], agreed: AgreedDesignEnd | undefined): DesignStep | undefined {
+  const last = steps.filter((step) => isOpenStep(step) && step.kind !== 'quote').at(-1)
+  return agreed && last && last.dueOn > agreed.endOn ? last : undefined
+}
+
+export function plannedAfterMove(steps: DesignStep[], calendar: WorkCalendar | undefined, id: number, dueOn: string, withLater: boolean): DesignStep[] {
+  const moved = steps.find((step) => step.id === id)
+  if (!moved) {
+    return steps
+  }
+  const later = new Set(withLater ? laterOpenSteps(steps, id).map((step) => step.id) : [])
+  return steps
+    .map((step) => (step.id === id ? { ...step, dueOn } : later.has(step.id) ? { ...step, dueOn: shiftLater(calendar, step.dueOn, moved.dueOn, dueOn) } : step))
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+}
+
+export function agreedEndText(last: DesignStep, agreed: AgreedDesignEnd): string {
+  return `最後一步設計「${last.name}」排到 ${formatDay(last.dueOn)}，比設計委託單的預計完成日 ${formatDay(agreed.endOn)}晚。`
+}
+
+export function agreedBasisText({ days, startOn, basis, waitingExcluded }: AgreedDesignEnd): string {
+  const start = formatDay(startOn)
+  const counted = {
+    signed: `從業主簽名日 ${start}起算`,
+    awaiting_first_fee: `收到第一期設計費後才起算；現在還沒收到，先從業主簽名日 ${start}算`,
+    first_fee: `從收到第一期設計費的 ${start}起算`,
+  }[basis]
+  return `委託單寫預計 ${days} 天，${counted}。${waitingExcluded ? '等業主確認的時間不算在內。' : ''}`
 }
 
 export function designerStepDate(step: DesignStep, today: string): string {

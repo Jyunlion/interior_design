@@ -62,6 +62,12 @@ export function workingDaysBetween(calendar: WorkCalendar | undefined, start: st
   return datesBetween(start, end).filter((day) => !offReason(calendar, day)).length
 }
 
+export function shiftLater(calendar: WorkCalendar | undefined, date: string, movedFrom: string, movedTo: string): string {
+  const passed = datesBetween(movedFrom, movedTo).slice(1)
+  const days = allOff(calendar) ? passed : passed.filter((day) => !offReason(calendar, day))
+  return addWorkingDays(calendar, date, days.length)
+}
+
 export function offDaysBetween(calendar: WorkCalendar | undefined, start: string, end: string): OffDay[] {
   return datesBetween(start, end)
     .map((date) => ({ date, reason: offReason(calendar, date) }))
