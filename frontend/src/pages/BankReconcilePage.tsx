@@ -91,7 +91,7 @@ function DepositLine({ line, confirmed, onConfirm, onSkip }: LineProps) {
       {confirmed ? (
         <p className="bank-line__done">✓ 已記收款：{confirmed}</p>
       ) : line.confidence === 'recorded' ? (
-        <p className="muted">同一天已記過一筆相同金額的收款。</p>
+        <p className="muted">同一天已記過相同金額{line.recorded ? `：${candidateTitle(line.recorded)}` : '的收款'}。</p>
       ) : choices.length > 0 ? (
         <>
           {chosen && (

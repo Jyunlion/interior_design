@@ -16,6 +16,7 @@ type BankWithdrawal struct {
 	Amount   int64  `json:"amount"`
 	Merchant string `json:"merchant"`
 	Text     string `json:"text"`
+	Memo     string `json:"-"`
 }
 
 type WithdrawalStatement struct {
@@ -64,6 +65,7 @@ func ParseWithdrawals(text, today string) WithdrawalStatement {
 		withdrawal.Line = i + 1
 		withdrawal.Date = date
 		withdrawal.Text = depositText(fields)
+		withdrawal.Memo = strings.Join(fields, " ")
 		statement.Withdrawals = append(statement.Withdrawals, withdrawal)
 	}
 	return statement

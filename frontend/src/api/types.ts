@@ -2420,6 +2420,8 @@ export type BankMatchCandidate = {
 
 export type DepositConfidence = 'recorded' | 'amount_tail' | 'amount' | 'partial' | 'none' | 'ambiguous'
 
+export type RecordedPayment = { caseId: number; caseName: string; clientName: string; name: string }
+
 export type BankMatchLine = {
   line: number
   date: string
@@ -2430,6 +2432,7 @@ export type BankMatchLine = {
   suggestion: BankMatchCandidate | null
   nameMatch: boolean
   alternatives: BankMatchCandidate[]
+  recorded: RecordedPayment | null
 }
 
 export type BankStatementMatch = { lines: BankMatchLine[]; ignoredLines: number }
