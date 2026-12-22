@@ -129,27 +129,15 @@ func (s *Store) checkClientPhotoRoom(ctx context.Context, caseID int64) error {
 }
 
 func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string, data io.Reader, origin photoOrigin) (Photo, error) {
-	extension, ok := allowedPhotoTypes[contentType]
-	if !ok {
+	if !AllowedPhotoType(contentType) {
 		return Photo{}, fmt.Errorf("%w: unsupported photo type", ErrInvalid)
 	}
 	if _, err := s.GetCase(ctx, caseID); err != nil {
 		return Photo{}, err
 	}
-	token, err := randomToken()
+	fileName, err := s.putPhotoFile(ctx, contentType, data)
 	if err != nil {
 		return Photo{}, err
-	}
-	fileName := token + extension
-	content, err := readPhoto(data)
-	if err != nil {
-		return Photo{}, err
-	}
-	if err := checkPhotoContent(contentType, content); err != nil {
-		return Photo{}, err
-	}
-	if err := s.photos.Put(ctx, fileName, contentType, content); err != nil {
-		return Photo{}, fmt.Errorf("store photo: %w", err)
 	}
 	var id int64
 	err = s.db.QueryRowContext(ctx,
@@ -160,6 +148,29 @@ func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string,
 		return Photo{}, fmt.Errorf("insert photo: %w", err)
 	}
 	return s.GetPhoto(ctx, id)
+}
+
+func (s *Store) putPhotoFile(ctx context.Context, contentType string, data io.Reader) (string, error) {
+	extension, ok := allowedPhotoTypes[contentType]
+	if !ok {
+		return "", fmt.Errorf("%w: unsupported photo type", ErrInvalid)
+	}
+	content, err := readPhoto(data)
+	if err != nil {
+		return "", err
+	}
+	if err := checkPhotoContent(contentType, content); err != nil {
+		return "", err
+	}
+	token, err := randomToken()
+	if err != nil {
+		return "", err
+	}
+	fileName := token + extension
+	if err := s.photos.Put(ctx, fileName, contentType, content); err != nil {
+		return "", fmt.Errorf("store photo: %w", err)
+	}
+	return fileName, nil
 }
 
 func readPhoto(data io.Reader) ([]byte, error) {

@@ -1,8 +1,10 @@
-import type { CrewAssignment, CrewMessageItem, NextTradeNotice, OffDay } from '../api/types.ts'
+import type { CrewAssignment, CrewMessageItem, CrewSelectionCount, NextTradeNotice, OffDay } from '../api/types.ts'
+import { crewSelectionLine } from './crewSelections.ts'
 import { crewWorkLine } from './crewWork.ts'
 import { payTermsOf, payTermsText } from './crewPay.ts'
 import { todayInTaipei } from './format.ts'
 import { crewGreeting } from './greeting.ts'
+import { tradeHeading } from './items.ts'
 import { offDaysText } from './workCalendar.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -22,10 +24,10 @@ export function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewMessageItem[] = [], withPay = false): string {
+export function crewMessage(assignment: CrewAssignment, link?: string, work: CrewMessageItem[] = [], withPay = false, selections?: CrewSelectionCount): string {
   const greeting = crewGreeting(assignment.crewName, '師傅您好')
   const lines = [
-    `${greeting}，「${assignment.caseName}」${assignment.trade}工程，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
+    `${greeting}，「${assignment.caseName}」${tradeHeading(assignment.trade)}，麻煩 ${formatDayRange(assignment.startsOn, assignment.endsOn)} 進場。`,
   ]
   if (assignment.caseAddress) {
     lines.push(`地址：${assignment.caseAddress}`)
@@ -44,6 +46,10 @@ export function crewMessage(assignment: CrewAssignment, link?: string, work: Cre
   const terms = payTermsOf(assignment)
   if (withPay && terms) {
     lines.push(`工錢：${payTermsText(terms)}（已講好）`)
+  }
+  const selectionLine = crewSelectionLine(selections)
+  if (link && selectionLine) {
+    lines.push(selectionLine)
   }
   if (link) {
     lines.push(`施工圖和確認進場：${link}`)

@@ -22,7 +22,7 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT p.id, p.case_id, p.file_name, p.content_type, p.site_log_id, p.change_order_id, p.punch_item_id, p.selection_id,
-		        COALESCE(l.log_date, ''), COALESCE(o.number, 0)
+		        COALESCE(l.log_date, ''), COALESCE(o.number, 0), p.is_reference
 		 FROM photos p
 		 LEFT JOIN site_logs l ON l.id = p.site_log_id
 		 LEFT JOIN change_orders o ON o.id = p.change_order_id
@@ -40,10 +40,13 @@ func (s *Store) ListArchivePhotos(ctx context.Context, caseID int64) ([]ArchiveP
 		var siteLogID, changeOrderID, punchItemID, selectionID sql.NullInt64
 		var logDate string
 		var orderNumber int64
-		if err := rows.Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &logDate, &orderNumber); err != nil {
+		var reference bool
+		if err := rows.Scan(&photo.ID, &photo.CaseID, &photo.fileName, &photo.ContentType, &siteLogID, &changeOrderID, &punchItemID, &selectionID, &logDate, &orderNumber, &reference); err != nil {
 			return nil, fmt.Errorf("scan archive photo: %w", err)
 		}
 		switch {
+		case reference:
+			photo.Folder, photo.Label = "參考照片", "參考"
 		case siteLogID.Valid:
 			photo.Folder, photo.Label = "施工日誌", logDate
 		case changeOrderID.Valid:

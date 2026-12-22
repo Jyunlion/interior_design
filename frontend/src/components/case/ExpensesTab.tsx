@@ -403,7 +403,7 @@ export function ExpenseForm({ caseId, initial, billed = false, payees, submitLab
       </label>
       <div className="field">
         <span>收據／發票（選填）</span>
-        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(photoIds) => set({ photoIds })} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} />
+        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} />
       </div>
       {showInvoiceNo && (
         <label className="field">

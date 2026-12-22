@@ -79,7 +79,7 @@ function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFi
           {payment.invoiceInfo?.source === 'client' && '（業主填寫）'}
         </span>
         <CopyInvoiceDetails
-          label={`複製 ${payment.caseName}・${payment.name} 開票資料`}
+          payment={`${payment.caseName}・${payment.name}`}
           text={invoiceCopyText({ info: payment.invoiceInfo, clientName: payment.clientName, kind: payment.kind, name: payment.name, amount: payment.amount })}
         />
       </div>

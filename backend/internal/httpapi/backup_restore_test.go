@@ -90,6 +90,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPut, "/api/studio", store.Studio{Name: "木與光設計", Phone: "02-1234-5678", BankName: "台灣銀行", BankAccount: "123456789"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, "/api/cases", map[string]any{"name": "大樓案", "offWeekdays": []int{0, 6}, "workOnHolidays": true, "extraOffDates": []string{"2027-01-05"}, "workHours": "平日 08:30–17:30"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "油漆", Name: "乳膠漆", Unit: "坪", UnitPrice: 1200, UnitCost: 800}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, "/api/materials", store.MaterialInput{Trade: "泥作", Name: "地磚", Spec: "霧面灰 60x60", Vendor: "大同建材", VendorContact: "02-2222-3333", Price: 1800, Unit: "坪", Note: "交期兩週", PhotoIDs: []int64{uploadedPhotoID(tc, "/api/material-photos")}}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, "/api/quote-bundles", store.QuoteBundleInput{Name: "浴室翻新", Items: bathroomItems()}, http.StatusCreated, nil)
 	tc.do(http.MethodPut, "/api/care-guides", map[string]any{"guides": []map[string]any{{"trade": "冷氣", "tips": []string{"濾網每月清洗"}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, "/api/todo-templates", map[string]any{"templates": []map[string]any{{"name": "驗收前", "forClient": true, "items": []string{"確認驗收時間"}}}}, http.StatusOK, nil)
@@ -110,7 +111,8 @@ func seedEveryBackupTable(tc *testClient) {
 	intake := tc.newIntake("王小姐", "朋友介紹")
 	var intakePhoto map[string]int64
 	tc.anonymous().uploadPhotoTo("/api/share/"+intake.Token+"/intake-photos", http.StatusCreated, &intakePhoto)
-	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(intakePhoto["id"]), http.StatusOK, nil)
+	intakeReference := uploadedPhotoID(tc.anonymous(), "/api/share/"+intake.Token+"/intake-photos")
+	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswersWithReference(intakePhoto["id"], intakeReference), http.StatusOK, nil)
 
 	client := tc.anonymous()
 	caseID := tc.newCase("林宅")
@@ -203,7 +205,7 @@ func seedEveryBackupTable(tc *testClient) {
 	withheld := tc.addDeposit(caseID, map[string]any{"payee": "房東", "amount": 20000, "paidOn": "2026-11-20", "note": "房東押金"})
 	tc.do(http.MethodPost, fmt.Sprintf("/api/deposits/%d/refund", withheld.ID), map[string]any{"refundedOn": "2026-11-30", "refundedAmount": 18000}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/deposits/%d/expense", withheld.ID), store.ExpenseInput{SpentOn: "2026-11-30", Payee: "房東", Trade: "其他", Amount: 2000, Note: "押金被扣（房東押金）", Paid: true, PaidOn: "2026-11-30"}, http.StatusCreated, nil)
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰"}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections", caseID), store.SelectionInput{Location: "客浴", Item: "地磚", Spec: "霧面灰", Trade: "泥作"}, http.StatusCreated, nil)
 	var punch store.PunchItem
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", caseID), store.PunchItemInput{Description: "門關不緊"}, http.StatusCreated, &punch)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/punch-items/%d/fixed", punch.ID), nil, http.StatusOK, nil)

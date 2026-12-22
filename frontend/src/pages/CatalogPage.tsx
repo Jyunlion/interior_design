@@ -6,6 +6,7 @@ import CatalogItemForm from '../components/CatalogItemForm.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import CatalogPrice from '../components/CatalogPrice.tsx'
 import CatalogPriceAdjust from '../components/CatalogPriceAdjust.tsx'
+import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import QuoteBundleManager from '../components/QuoteBundleManager.tsx'
 import StarterCatalogButton from '../components/StarterCatalogButton.tsx'
@@ -98,6 +99,7 @@ function CatalogPage() {
   return (
     <main className="page page--with-bar">
       <PageHeader title="項目庫" />
+      <LibrarySwitch />
       <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。</p>
       <QuoteBundleManager />
       {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={starterAdded} />}

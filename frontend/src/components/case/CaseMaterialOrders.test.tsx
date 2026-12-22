@@ -30,6 +30,7 @@ const confirmed: Selection = {
   item: '壁磚',
   spec: '白色亮面',
   note: '',
+  trade: '',
   photoIds: [],
   status: 'confirmed',
   confirmedAt: '2026-12-10T02:00:00Z',

@@ -31,6 +31,7 @@ const (
 	SearchCrewRequest   SearchKind = "crew_request"
 	SearchAppointment   SearchKind = "appointment"
 	SearchMeasurement   SearchKind = "measurement"
+	SearchMaterial      SearchKind = "material"
 )
 
 const (
@@ -124,6 +125,13 @@ var searchSources = []searchSource{
 		title:  `concat_ws(' ', NULLIF(s.location, ''), s.item)`,
 		body:   `concat_ws(E'\n', s.spec, s.note)`,
 		sortAt: `s.created_at`, status: `s.status`,
+	},
+	{
+		kind: SearchMaterial, from: `materials m`, id: `m.id`,
+		title:  `concat_ws(' ', m.name, NULLIF(m.spec, ''))`,
+		body:   `concat_ws(E'\n', NULLIF(m.trade, ''), NULLIF(m.vendor, ''), NULLIF(m.vendor_contact, ''), NULLIF(m.note, ''))`,
+		extra:  fmt.Sprintf(digitsOf, `m.vendor_contact`),
+		sortAt: `m.updated_at`,
 	},
 	{
 		kind: SearchTodo, from: `case_todos t JOIN cases c ON c.id = t.case_id`, id: `t.id`, title: `t.title`, cased: true,

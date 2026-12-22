@@ -38,9 +38,11 @@ const ClientIntakesPage = lazyPage(() => import('./pages/ClientIntakesPage.tsx')
 const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage.tsx'))
 const StopNoticesPage = lazyPage(() => import('./pages/StopNoticesPage.tsx'))
 const BankReconcilePage = lazyPage(() => import('./pages/BankReconcilePage.tsx'))
+const MaterialsPage = lazyPage(() => import('./pages/MaterialsPage.tsx'))
+const MaterialPage = lazyPage(() => import('./pages/MaterialPage.tsx'))
 const MaterialOrdersPage = lazyPage(() => import('./pages/MaterialOrdersPage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, DesignAgreementPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage]
+const designerPages = [CaseFormPage, CatalogPage, SchedulePage, CrewsPage, CrewContactPage, ReceivablesPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioPage, CareGuidesPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, ProposalPage, DesignAgreementPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, BankReconcilePage, MaterialOrdersPage, MaterialsPage, MaterialPage]
 
 function preloadDesignerPages() {
   for (const page of designerPages) {
@@ -77,6 +79,9 @@ function App() {
             <Route path="/design-agreements/:agreementId" element={<DesignAgreementPage />} />
             <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
             <Route path="/catalog" element={<CatalogPage />} />
+            <Route path="/catalog/materials" element={<MaterialsPage />} />
+            <Route path="/catalog/materials/new" element={<MaterialPage key="new" />} />
+            <Route path="/catalog/materials/:materialId" element={<MaterialPage />} />
             <Route path="/money" element={<ReceivablesPage />} />
             <Route path="/money/report" element={<MonthlyReportPage />} />
             <Route path="/money/tax" element={<TaxPeriodPage />} />

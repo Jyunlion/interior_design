@@ -54,6 +54,20 @@ describe('schedule helpers', () => {
     expect(crewMessage(assignment, 'https://example.test/s/abc')).toContain('備註：管線重拉\n施工圖和確認進場：https://example.test/s/abc\n有問題')
   })
 
+  it('does not repeat 工程 when the trade already ends with it', () => {
+    expect(crewMessage({ ...assignment, trade: '水電工程' })).toContain('「王宅」水電工程，麻煩')
+  })
+
+  it('mentions the client selections before the link', () => {
+    const link = 'https://example.test/s/abc'
+    const text = (confirmed: number, waiting: number) => crewMessage(assignment, link, [], false, { confirmed, waiting })
+    expect(text(2, 0)).toContain('備註：管線重拉\n業主選定的材料也在連結裡，施作前請先對照。\n施工圖和確認進場：')
+    expect(text(2, 1)).toContain('施作前請先對照；另有 1 項還在等業主確認，先不要施作。\n')
+    expect(text(0, 1)).toContain('有 1 項材料還在等業主確認，先不要施作（連結裡有列）。\n')
+    expect(text(0, 0)).toBe(crewMessage(assignment, link))
+    expect(crewMessage(assignment, undefined, [], false, { confirmed: 2, waiting: 0 })).toBe(crewMessage(assignment))
+  })
+
   it('adds the agreed pay line only when asked and the schedule has one', () => {
     const paid = { ...assignment, agreedPay: 65000 }
     expect(crewMessage(paid, 'https://example.test/s/abc', [], true)).toContain('備註：管線重拉\n工錢：NT$ 65,000（已講好）\n施工圖和確認進場：https://example.test/s/abc')

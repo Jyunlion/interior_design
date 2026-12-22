@@ -1,0 +1,57 @@
+import { expect, test } from './fixtures.ts'
+import { logIn } from './designer.ts'
+import { apiCall, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+
+test('the tiler sees the confirmed tile once the designer sets the trade, and a waiting tile stays on hold', async ({ page, browser }) => {
+  const failures = failedApiCalls(page)
+  await logIn(page)
+  const created = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `E2E 選材給師傅 ${uniqueSuffix()}` })
+  const casePath = `/cases/${created.id}`
+  await apiCall(page, 'POST', `${casePath}/selections`, { location: '客浴', item: '地磚', spec: '冠軍 60x60 霧面灰', note: '錯縫', trade: '', photoIds: [] })
+  const selections = await apiCall<{ token: string }>(page, 'POST', `${casePath}/selections-link`)
+  await apiCall(page, 'POST', `/share/${selections.token}/confirm`, { name: '陳小姐' })
+  const crew = await apiCall<{ id: number }>(page, 'POST', `${casePath}/schedule`, { trade: '泥作工程', crewName: '阿土', startsOn: taipeiDaysFromToday(2), endsOn: taipeiDaysFromToday(4) })
+  const crewLink = await apiCall<{ token: string }>(page, 'POST', `/schedule/${crew.id}/link`)
+  const { client, clientPage, clientFailures } = await openClient(browser)
+  const section = clientPage.getByRole('region', { name: '業主選定的材料' })
+
+  await test.step('without a trade the crew sees nothing and the designer gets a hint', async () => {
+    await clientPage.goto(`/s/${crewLink.token}`)
+    await expect(clientPage.getByRole('region', { name: '進場資訊' })).toBeVisible()
+    await expect(section).toHaveCount(0)
+    await page.goto(`${casePath}?tab=selections`)
+    await expect(page.getByText('1 項還沒設工種，泥作工程師傅的連結看不到。')).toBeVisible()
+    await page.getByRole('button', { name: '設為泥作工程' }).click()
+    await expect(page.getByText('工種：泥作工程')).toBeVisible()
+  })
+
+  await test.step('a new selection is prefilled with the trade and waits for the client', async () => {
+    await page.getByRole('button', { name: '＋ 新增選材' }).click()
+    await page.getByLabel('位置').fill('主浴')
+    await page.getByLabel('項目').fill('壁磚')
+    await expect(page.getByLabel('給哪個工種看（選填）')).toHaveValue('泥作工程')
+    await page.getByLabel('品牌、型號或色號').fill('還在挑的白磚')
+    await page.getByRole('button', { name: '加入選材' }).click()
+    await expect(page.getByText('主浴・壁磚')).toBeVisible()
+  })
+
+  await test.step('the crew link shows the confirmed tile and holds the waiting one', async () => {
+    await clientPage.reload()
+    await expect(section.getByText('冠軍 60x60 霧面灰')).toBeVisible()
+    await expect(section.getByText('錯縫')).toBeVisible()
+    await expect(section.getByRole('listitem').filter({ hasText: '主浴・壁磚' })).toContainText('還在等業主確認，先不要施作')
+    await expect(clientPage.getByText('還在挑的白磚')).toHaveCount(0)
+    await expect(clientPage.getByText('陳小姐')).toHaveCount(0)
+  })
+
+  await test.step('the LINE entry text mentions the selections', async () => {
+    await page.goto(`${casePath}?tab=schedule`)
+    await page.getByRole('button', { name: '傳給師傅' }).click()
+    const line = page.getByRole('link', { name: /LINE/ }).first()
+    await expect(line).toHaveAttribute('href', new RegExp(encodeURIComponent('業主選定的材料也在連結裡')))
+  })
+
+  expect(failures).toEqual([])
+  expect(clientFailures).toEqual([])
+  await client.close()
+})

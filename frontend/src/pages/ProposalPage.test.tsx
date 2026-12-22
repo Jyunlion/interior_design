@@ -51,7 +51,7 @@ describe('ProposalPage', () => {
   it('saves the latest edits before sending and then shows the link', async () => {
     serve(draft)
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: '客廳照片 1' }))
+    fireEvent.click(await screen.findByRole('button', { name: '客廳照片 1：加說明' }))
     fireEvent.change(screen.getByLabelText('品名（選填）'), { target: { value: '布沙發' } })
     fireEvent.click(screen.getByRole('button', { name: '複製成新方案' }))
     expect(screen.getByRole('button', { name: '方案 B' })).toHaveAttribute('aria-pressed', 'true')

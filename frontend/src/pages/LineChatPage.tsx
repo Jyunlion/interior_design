@@ -183,7 +183,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
                           {addedTodos.includes(line) ? (
                             <span className="muted">已加到待辦</span>
                           ) : (
-                            <button type="button" className="button button--secondary button--small" aria-label={`加到案件待辦：${line}`} onClick={() => addTodo(line)}>
+                            <button type="button" className="button button--secondary button--small" aria-label={`加到待辦：${line}`} onClick={() => addTodo(line)}>
                               加到待辦
                             </button>
                           )}

@@ -4,7 +4,7 @@ import type { Selection } from '../../api/types.ts'
 import SelectionsView from './SelectionsView.tsx'
 
 function selection(id: number, location: string, item: string, spec: string): Selection {
-  return { id, caseId: 1, location, item, spec, note: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '' }
+  return { id, caseId: 1, location, item, spec, note: '', trade: '', photoIds: [], status: 'draft', confirmedAt: null, confirmedBy: '', createdAt: '' }
 }
 
 describe('SelectionsView', () => {

@@ -19,7 +19,7 @@ function Highlighted({ text, terms }: { text: string; terms: string[] }) {
 }
 
 function hitMeta(group: SearchGroup, hit: SearchHit): string {
-  if (group.kind === 'crew' || group.kind === 'case') {
+  if (group.kind === 'crew' || group.kind === 'case' || group.kind === 'material') {
     return ''
   }
   if (group.kind === 'site_log') {

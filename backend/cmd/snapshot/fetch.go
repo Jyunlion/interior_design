@@ -133,6 +133,7 @@ func globalPaths(today time.Time) []string {
 		"/api/crew-contacts",
 		"/api/crew-name-dismissals",
 		"/api/catalog",
+		"/api/materials",
 		"/api/quote-bundles",
 		"/api/site-log-phrases",
 		"/api/care-guides",

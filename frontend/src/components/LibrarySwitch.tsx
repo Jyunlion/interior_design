@@ -1,0 +1,20 @@
+import { NavLink } from 'react-router'
+import { materialsPath } from '../lib/materials.ts'
+import '../styles/materials.css'
+
+const optionClass = ({ isActive }: { isActive: boolean }) => `segmented__option library-switch__option${isActive ? ' segmented__option--active' : ''}`
+
+function LibrarySwitch() {
+  return (
+    <nav className="segmented library-switch" aria-label="項目庫分類">
+      <NavLink className={optionClass} to="/catalog" end>
+        報價項目
+      </NavLink>
+      <NavLink className={optionClass} to={materialsPath}>
+        材料
+      </NavLink>
+    </nav>
+  )
+}
+
+export default LibrarySwitch
