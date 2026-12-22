@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { api, errorMessage, photoUrl, thumbUrl } from '../../api/client.ts'
 import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
-import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, triggerName, triggerSettingLabel, unmetTriggerText } from '../../lib/billingTrigger.ts'
+import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatMoney, parseMoney, runningTotals, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { formatDay } from '../../lib/schedule.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
@@ -194,7 +194,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   }
 
   function requestNext(milestone: PaymentMilestone) {
-    if (unmetTriggerText(milestone, today) === '') {
+    if (earlyRequestText(milestone, today) === '') {
       guardedRequest(milestone.id)
     } else if (lockRequests()) {
       setConfirmingEarlyId(milestone.id)
@@ -476,7 +476,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
         nextPending && (
           <NextRequestBar
             milestone={nextPending}
-            unmet={confirmingEarlyId === nextPending.id ? unmetTriggerText(nextPending, today) : ''}
+            unmet={confirmingEarlyId === nextPending.id ? earlyRequestText(nextPending, today) : ''}
             unpaid={earlierUnpaidText(milestones, nextPending.id)}
             plannedDue={requestDues[nextPending.id]}
             disabled={requesting}

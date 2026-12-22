@@ -3137,6 +3137,15 @@ export type DesignSchedule = {
   startOn: string
   started: boolean
   progressToken: string
+  agreedEnd?: AgreedDesignEnd
+}
+
+export type AgreedDesignEnd = {
+  days: number
+  startOn: string
+  endOn: string
+  basis: 'signed' | 'awaiting_first_fee' | 'first_fee'
+  waitingExcluded: boolean
 }
 
 export type DueDesignStep = Pick<DesignStep, 'name' | 'dueOn'>
