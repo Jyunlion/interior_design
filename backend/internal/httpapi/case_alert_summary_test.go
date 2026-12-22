@@ -31,7 +31,7 @@ func TestSigningTheAgreementMakesItsFirstInstallmentBillable(t *testing.T) {
 		t.Fatalf("ready with both signed = %d, want 2", ready)
 	}
 	overview := tc.receivables().BillingReady
-	if len(overview) != 2 || overview[1].Name != "簽約" || overview[1].Amount != 30000 || overview[1].MetOn != "2026-12-04" || overview[1].TriggerKind != domain.BillingTriggerAgreementSigned {
+	if len(overview) != 2 || overview[1].Name != "設計費（簽約）" || overview[1].Amount != 30000 || overview[1].MetOn != "2026-12-04" || overview[1].TriggerKind != domain.BillingTriggerAgreementSigned {
 		t.Fatalf("money page billing ready = %+v", overview)
 	}
 	var signed store.PaymentMilestone
@@ -77,7 +77,7 @@ func TestANewAgreementVersionOnlyMakesTheRestOfItsFirstInstallmentBillable(t *te
 
 	dearer := tc.sentAgreement(caseID, agreementInput(lumpSum(120000)))
 	tc.signAgreement(dearer.ShareToken, http.StatusOK)
-	if ready := tc.receivables().BillingReady; len(ready) != 1 || ready[0].Name != "簽約（差額）" || ready[0].Amount != 6000 {
+	if ready := tc.receivables().BillingReady; len(ready) != 1 || ready[0].Name != "設計費（簽約・差額）" || ready[0].Amount != 6000 {
 		t.Fatalf("billable after the dearer version = %+v", ready)
 	}
 }
