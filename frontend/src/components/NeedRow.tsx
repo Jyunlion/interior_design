@@ -147,7 +147,7 @@ function NeedRow(props: Props) {
   }
 
   return (
-    <li className={`need${need.needsReview ? ' need--review' : ''}`}>
+    <li id={`item-${need.id}`} className={`need${need.needsReview ? ' need--review' : ''}`}>
       <div className="need__head">
         <button type="button" className="need__main" aria-expanded={open} onClick={onToggle}>
           <span className={`need__text${need.status === 'skipped' ? ' need__text--skipped' : ''}`}>{need.text}</span>

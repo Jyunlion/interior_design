@@ -322,3 +322,58 @@ func TestOutletsAreExportedAndDeletedWithTheCase(t *testing.T) {
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusNoContent, nil)
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/outlets", caseID), nil, http.StatusNotFound, nil)
 }
+
+func outletItem(kind string, quantity, counted int64) map[string]any {
+	line := item("水電", kind, "處", quantity*1000, 900)
+	line["outletKind"], line["outletCount"] = kind, counted
+	return line
+}
+
+func (tc *testClient) quoteWithOutlets(caseID, quantity, counted int64) store.Quote {
+	tc.t.Helper()
+	return tc.editQuote(tc.newQuote(caseID).ID, 0, map[string]any{"items": []map[string]any{outletItem("雙插", quantity, counted)}})
+}
+
+func TestQuoteLinesRememberTheOutletCountTheyCameFrom(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newOutletsCase(t)
+	quote := tc.quoteWithOutlets(caseID, 13, 12)
+	if line := quote.Items[0]; line.OutletKind != "雙插" || line.OutletCount != 12 || line.Amount != 11700 || quote.Total != 11700 {
+		t.Fatalf("draft line = %+v, total %d", line, quote.Total)
+	}
+	var listed []store.Quote
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusOK, &listed)
+	if listed[0].Items[0].OutletCount != 12 {
+		t.Fatalf("listed line = %+v", listed[0].Items[0])
+	}
+	for _, line := range []map[string]any{outletItem(strings.Repeat("插", 21), 1, 1), outletItem("雙插", 1, -1), outletItem("雙插", 1, 99*150+1)} {
+		tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", quote.ID), map[string]any{"items": []map[string]any{line}}, http.StatusBadRequest, nil)
+	}
+
+	sent := tc.quoteAction(quote.ID, "send", http.StatusOK)
+	sigDataURL, _ := signaturePNG(t)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+sent.ShareToken+"/confirm", map[string]string{"name": "王太太", "signature": sigDataURL}, http.StatusOK, nil)
+	tc.addOutlets(caseID, outletSpec("主臥", "雙插", 20, 60, "床頭"))
+	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", quote.ID), map[string]any{"items": []map[string]any{outletItem("雙插", 20, 20)}}, http.StatusConflict, nil)
+	if revision := tc.newQuote(caseID); revision.Items[0].OutletKind != "雙插" || revision.Items[0].OutletCount != 12 || revision.Items[0].QuantityMilli != 13000 {
+		t.Fatalf("revision = %+v", revision.Items)
+	}
+}
+
+func TestOutletCountsStayWithTheirOwnCase(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newOutletsCase(t)
+	quote := tc.quoteWithOutlets(caseID, 12, 12)
+	var copied store.Quote
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", tc.newCase("李宅")), createQuoteRequest{CopyFromQuoteID: quote.ID}, http.StatusCreated, &copied)
+	if line := copied.Items[0]; line.OutletKind != "" || line.OutletCount != 0 || line.QuantityMilli != 12000 || line.UnitPrice != 900 {
+		t.Fatalf("copied line = %+v", line)
+	}
+	var bundle store.QuoteBundle
+	tc.do(http.MethodPost, "/api/quote-bundles", map[string]any{"name": "插座", "items": []map[string]any{outletItem("雙插", 1, 1)}}, http.StatusCreated, &bundle)
+	var order store.ChangeOrder
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), map[string]any{"title": "加插座", "items": []map[string]any{outletItem("雙插", 2, 2)}}, http.StatusCreated, &order)
+	if bundle.Items[0].OutletKind != "" || order.Items[0].OutletKind != "" || order.Items[0].OutletCount != 0 {
+		t.Fatalf("bundle = %+v, change order = %+v", bundle.Items, order.Items)
+	}
+}

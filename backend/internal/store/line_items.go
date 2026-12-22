@@ -35,8 +35,15 @@ func normalizeItems(items []domain.LineItem, allowNegative bool) ([]domain.LineI
 		item.Trade = strings.TrimSpace(item.Trade)
 		item.Name = strings.TrimSpace(item.Name)
 		item.Unit = strings.TrimSpace(item.Unit)
+		item.OutletKind = strings.TrimSpace(item.OutletKind)
 		if !allowNegative {
 			item.SelectionID = 0
+		}
+		if allowNegative || item.OutletKind == "" {
+			item.OutletKind, item.OutletCount = "", 0
+		}
+		if tooLong(item.OutletKind, maxOutletKindRunes) || item.OutletCount < 0 || item.OutletCount > maxOutletQuantity*maxListItems {
+			return nil, fmt.Errorf("%w: item %d has an invalid outlet source", ErrInvalid, i+1)
 		}
 		if item.Name == "" {
 			return nil, fmt.Errorf("%w: item %d has no name", ErrInvalid, i+1)
@@ -64,9 +71,9 @@ func replaceItems(ctx context.Context, tx *Tx, kind ownerKind, ownerID int64, it
 	}
 	for position, item := range items {
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0))`,
-			kind, ownerID, position, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID)
+			`INSERT INTO line_items (owner_kind, owner_id, position, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, selection_id, outlet_kind, outlet_count)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?)`,
+			kind, ownerID, position, item.Trade, item.Name, item.Unit, item.QuantityMilli, item.UnitPrice, item.BrandModel, item.Note, item.UnitCost, item.SelectionID, item.OutletKind, item.OutletCount)
 		if err != nil {
 			return fmt.Errorf("insert item: %w", err)
 		}
@@ -84,7 +91,7 @@ func loadItemsForCase(ctx context.Context, q queryer, kind ownerKind, ownerTable
 	}
 	where, args := scope.filter("case_id")
 	rows, err := q.QueryContext(ctx,
-		`SELECT owner_id, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0)
+		`SELECT owner_id, trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), outlet_kind, outlet_count
 		 FROM line_items WHERE owner_kind = ? AND owner_id IN (SELECT id FROM `+ownerTable+` WHERE `+where+`)
 		 ORDER BY owner_id, position`, append([]any{kind}, args...)...)
 	if err != nil {
@@ -95,7 +102,7 @@ func loadItemsForCase(ctx context.Context, q queryer, kind ownerKind, ownerTable
 	for rows.Next() {
 		var ownerID int64
 		var item domain.LineItem
-		if err := rows.Scan(&ownerID, &item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost, &item.SelectionID); err != nil {
+		if err := rows.Scan(&ownerID, &item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost, &item.SelectionID, &item.OutletKind, &item.OutletCount); err != nil {
 			return nil, fmt.Errorf("scan item: %w", err)
 		}
 		byOwner[ownerID] = append(byOwner[ownerID], item)
@@ -105,7 +112,7 @@ func loadItemsForCase(ctx context.Context, q queryer, kind ownerKind, ownerTable
 
 func loadItems(ctx context.Context, q queryer, kind ownerKind, ownerID int64) ([]domain.LineItem, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0)
+		`SELECT trade, name, unit, quantity_milli, unit_price, brand_model, note, unit_cost, COALESCE(selection_id, 0), outlet_kind, outlet_count
 		 FROM line_items WHERE owner_kind = ? AND owner_id = ? ORDER BY position`, kind, ownerID)
 	if err != nil {
 		return nil, fmt.Errorf("load items: %w", err)
@@ -114,7 +121,7 @@ func loadItems(ctx context.Context, q queryer, kind ownerKind, ownerID int64) ([
 	items := []domain.LineItem{}
 	for rows.Next() {
 		var item domain.LineItem
-		if err := rows.Scan(&item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost, &item.SelectionID); err != nil {
+		if err := rows.Scan(&item.Trade, &item.Name, &item.Unit, &item.QuantityMilli, &item.UnitPrice, &item.BrandModel, &item.Note, &item.UnitCost, &item.SelectionID, &item.OutletKind, &item.OutletCount); err != nil {
 			return nil, fmt.Errorf("scan item: %w", err)
 		}
 		items = append(items, item)
@@ -122,10 +129,20 @@ func loadItems(ctx context.Context, q queryer, kind ownerKind, ownerID int64) ([
 	return items, rows.Err()
 }
 
+func withoutOutletSource(items []domain.LineItem) []domain.LineItem {
+	cleared := make([]domain.LineItem, len(items))
+	for i, item := range items {
+		item.OutletKind, item.OutletCount = "", 0
+		cleared[i] = item
+	}
+	return cleared
+}
+
 func ItemsForClient(items []LineItemView) []LineItemView {
 	hidden := make([]LineItemView, len(items))
 	for i, item := range items {
 		item.UnitCost, item.SelectionID = 0, 0
+		item.OutletKind, item.OutletCount = "", 0
 		hidden[i] = item
 	}
 	return hidden

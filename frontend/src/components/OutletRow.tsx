@@ -92,7 +92,7 @@ function OutletRow(props: Props) {
   const { outlet, open, onToggle } = props
   const requested = outlet.kind === requestedKind
   return (
-    <li className={`need${outlet.needsReview ? ' need--review' : ''}`}>
+    <li id={`item-${outlet.id}`} className={`need${outlet.needsReview ? ' need--review' : ''}`}>
       <button type="button" className="outlet-row" aria-expanded={open} onClick={onToggle}>
         <span className="outlet-row__what">
           <span className="need__text">{requested ? outlet.purpose : outlet.kind}</span>

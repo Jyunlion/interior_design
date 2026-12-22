@@ -1,6 +1,8 @@
 import type { CatalogItem, LineItem } from '../api/types.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
 
+export type OutletSource = { kind: string; count: number }
+
 export type DraftItem = {
   key: string
   trade: string
@@ -13,6 +15,7 @@ export type DraftItem = {
   deduction: boolean
   unitCost?: string
   selectionId?: number
+  outlet?: OutletSource
 }
 
 let nextKey = 0
@@ -35,6 +38,7 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
     deduction: item.quantityMilli < 0,
     unitCost: item.unitCost ? String(item.unitCost) : '',
     ...(item.selectionId ? { selectionId: item.selectionId } : {}),
+    ...(item.outletKind ? { outlet: { kind: item.outletKind, count: item.outletCount ?? 0 } } : {}),
   }))
 }
 
@@ -116,6 +120,7 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
       note: draft.note.trim(),
       ...(unitCost > 0 ? { unitCost } : {}),
       ...(draft.selectionId ? { selectionId: draft.selectionId } : {}),
+      ...(draft.outlet ? { outletKind: draft.outlet.kind, outletCount: draft.outlet.count } : {}),
     })
   }
   return { items, error: '' }
@@ -137,7 +142,7 @@ export function appendReplacingBlanks(items: DraftItem[], added: DraftItem[]): D
 }
 
 export function duplicateItem(item: DraftItem): DraftItem {
-  return { ...item, key: newKey(), selectionId: undefined }
+  return { ...item, key: newKey(), selectionId: undefined, outlet: undefined }
 }
 
 export type TradeGroup<T extends { trade: string; amount: number }> = { trade: string; items: T[]; subtotal: number }

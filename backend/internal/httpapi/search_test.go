@@ -376,3 +376,20 @@ func TestSearchFindsCrewRequestsAppointmentsDepositsAndMeasurements(t *testing.T
 		t.Fatalf("archived measurements stay searchable and flagged: %+v", results)
 	}
 }
+
+func TestSearchFindsOutletsAndNeeds(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newOutletsCase(t)
+	outlets := tc.addOutlets(caseID, outletSpec("廚房", "專用迴路", 3, 110, "蒸烤爐"), outletSpec("主臥", "雙插", 2, 60, "床頭"))
+	tc.addNeeds(caseID, needInput("廚房", "蒸烤爐要放得下烤盤", store.NeedMust), needInput("主臥", "更衣室", store.NeedWant))
+	results := tc.search("蒸烤爐")
+	if got := searchSummary(results); got != "need:王宅:蒸烤爐要放得下烤盤 | outlet:王宅:廚房 專用迴路 ×3" {
+		t.Fatalf("蒸烤爐 = %s", got)
+	}
+	if need, outlet := results.Groups[0].Hits[0], results.Groups[1].Hits[0]; need.Snippet != "廚房" || need.Status != string(store.NeedOpen) || need.CaseID != caseID || outlet.Snippet != "蒸烤爐" || outlet.ID != outlets.Outlets[0].ID {
+		t.Fatalf("hits = %+v", results.Groups)
+	}
+	if got := searchSummary(tc.search("王宅 主臥 雙插")); got != "outlet:王宅:主臥 雙插 ×2" {
+		t.Fatalf("space and kind = %s", got)
+	}
+}
