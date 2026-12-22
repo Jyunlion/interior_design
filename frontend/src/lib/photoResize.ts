@@ -19,7 +19,7 @@ function jpegName(name: string): string {
   return name.replace(/\.[^.]+$/, '') + '.jpg'
 }
 
-async function encodeJpeg(bitmap: ImageBitmap, size: { width: number; height: number }): Promise<Blob | null> {
+export async function drawResized(bitmap: ImageBitmap, size: { width: number; height: number }, type: string): Promise<Blob | null> {
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height
@@ -28,7 +28,7 @@ async function encodeJpeg(bitmap: ImageBitmap, size: { width: number; height: nu
     return null
   }
   context.drawImage(bitmap, 0, 0, size.width, size.height)
-  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', jpegQuality))
+  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, jpegQuality))
 }
 
 export async function shrinkPhoto(file: File): Promise<File> {
@@ -42,7 +42,7 @@ export async function shrinkPhoto(file: File): Promise<File> {
     if (!tooManyPixels && file.size <= shrinkAboveBytes) {
       return file
     }
-    const blob = await encodeJpeg(bitmap, fitWithin(bitmap.width, bitmap.height))
+    const blob = await drawResized(bitmap, fitWithin(bitmap.width, bitmap.height), 'image/jpeg')
     if (!blob || (!tooManyPixels && blob.size >= file.size)) {
       return file
     }

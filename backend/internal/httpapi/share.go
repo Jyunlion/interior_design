@@ -111,6 +111,7 @@ type shareView struct {
 	SelectionTaxRate int `json:"selectionTaxRate,omitempty"`
 
 	Studio     *store.Studio           `json:"studio,omitempty"`
+	Logo       *store.StudioLogo       `json:"logo,omitempty"`
 	Contract   *shareContract          `json:"contract,omitempty"`
 	Document   *store.CaseDocument     `json:"document,omitempty"`
 	Meeting    *store.MeetingNote      `json:"meeting,omitempty"`
@@ -336,6 +337,11 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	}
 	if !studio.IsEmpty() {
 		view.Studio = &studio
+	}
+	if !shareKindsWithoutLogo[link.Kind] {
+		if view.Logo, err = a.store.GetStudioLogo(ctx); err != nil {
+			return shareView{}, err
+		}
 	}
 	switch link.Kind {
 	case store.ShareQuote:

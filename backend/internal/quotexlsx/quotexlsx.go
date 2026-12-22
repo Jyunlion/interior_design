@@ -14,6 +14,14 @@ type Studio struct {
 	Phone   string
 	TaxID   string
 	Address string
+	Logo    *Logo
+}
+
+type Logo struct {
+	ContentType string
+	Width       int
+	Height      int
+	Content     []byte
 }
 
 type Field struct {
@@ -65,12 +73,20 @@ const (
 	moneyColumn = "H"
 	otherTrade  = "其他"
 	quantityOne = 1000
+
+	logoRowPoints       = 42
+	logoTopPixels       = 4
+	logoMaxHeightPixels = 48.0
+	logoMaxWidthPixels  = 240.0
+	pixelsPerCharacter  = 7
+	columnPaddingPixels = 5
 )
 
 var (
-	columnHeaders = []string{"項次", "工種", "品名", "規格", "單位", "數量", "單價", "複價", "備註"}
-	columnWidths  = []float64{6, 10, 26, 20, 7, 9, 12, 13, 22}
-	numerals      = []string{"一", "二", "三", "四", "五", "六", "七", "八", "九", "十"}
+	logoExtensions = map[string]string{"image/png": ".png", "image/jpeg": ".jpg"}
+	columnHeaders  = []string{"項次", "工種", "品名", "規格", "單位", "數量", "單價", "複價", "備註"}
+	columnWidths   = []float64{6, 10, 26, 20, 7, 9, 12, 13, 22}
+	numerals       = []string{"一", "二", "三", "四", "五", "六", "七", "八", "九", "十"}
 )
 
 func GroupByTrade(lines []Line) []Section {
@@ -238,7 +254,37 @@ func (b *builder) layout(d Document) error {
 	return nil
 }
 
+func (b *builder) logo(logo *Logo) error {
+	if logo == nil {
+		return nil
+	}
+	row := b.next()
+	if err := b.file.SetRowHeight(b.sheet, row, logoRowPoints); err != nil {
+		return err
+	}
+	scale := min(logoMaxHeightPixels/float64(logo.Height), logoMaxWidthPixels/float64(logo.Width), 1)
+	sheetWidth := 0.0
+	for _, width := range columnWidths {
+		sheetWidth += width*pixelsPerCharacter + columnPaddingPixels
+	}
+	return b.file.AddPictureFromBytes(b.sheet, cell(firstColumn, row), &excelize.Picture{
+		Extension: logoExtensions[logo.ContentType],
+		File:      logo.Content,
+		Format: &excelize.GraphicOptions{
+			AltText:     "工作室標誌",
+			ScaleX:      scale,
+			ScaleY:      scale,
+			OffsetX:     int((sheetWidth - float64(logo.Width)*scale) / 2),
+			OffsetY:     logoTopPixels,
+			Positioning: "oneCell",
+		},
+	})
+}
+
 func (b *builder) header(d Document) error {
+	if err := b.logo(d.Studio.Logo); err != nil {
+		return err
+	}
 	if d.Studio.Name != "" {
 		if err := b.merged(firstColumn, lastColumn, b.next(), d.Studio.Name, b.style.studio); err != nil {
 			return err

@@ -1228,3 +1228,12 @@ ALTER TABLE cases ADD COLUMN IF NOT EXISTS archive_reason TEXT NOT NULL DEFAULT 
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS withdrawn_content TEXT NOT NULL DEFAULT '';
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS content_changed_at TEXT;
 ALTER TABLE case_documents ADD COLUMN IF NOT EXISTS trades TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS studio_logo (
+    id BIGINT PRIMARY KEY CHECK (id = 1),
+    version TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    content BYTEA NOT NULL,
+    updated_at TEXT NOT NULL
+);
