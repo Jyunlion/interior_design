@@ -45,12 +45,6 @@
   margin-right: 6px;
 }
 
-.standards-added {
-  margin: 0;
-  color: var(--danger);
-  font-weight: 700;
-}
-
 .crew-standards {
   display: grid;
   gap: 6px;

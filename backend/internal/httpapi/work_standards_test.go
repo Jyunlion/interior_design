@@ -69,23 +69,32 @@ func TestCrewSeesTheStandardsSavedOnTheVisit(t *testing.T) {
 	gap, layout, corner := store.CrewStandard{Text: "留縫 2 mm"}, store.CrewStandard{Text: "先排磚"}, store.CrewStandard{Text: "轉角收邊先問我"}
 	cornerNew := store.CrewStandard{Text: corner.Text, New: true}
 
-	expect("scheduled", gap, layout)
+	acknowledge := func() {
+		t.Helper()
+		changes := crew.shareView(token).Crew.ContentUpdate
+		if changes == nil {
+			t.Fatal("nothing to acknowledge")
+		}
+		crew.do(http.MethodPost, "/api/share/"+token+"/changes-seen", crewChangesSeenRequest{Seen: changes.Seen}, http.StatusOK, nil)
+	}
+
+	tc.shareView(token)
+	update(func(input *store.CrewAssignmentInput) { input.Standards = []string{layout.Text, corner.Text} })
+	update(func(input *store.CrewAssignmentInput) { input.Standards = []string{gap.Text, layout.Text} })
+	expect("changed before the crew ever opened the link", gap, layout)
 	tc.do(http.MethodPut, "/api/work-standards", workStandardsRequest{Lists: []store.WorkStandardListInput{{Trade: "磁磚", Lines: []string{"留縫 3 mm"}}}}, http.StatusOK, nil)
 	expect("studio list edited later", gap, layout)
-
-	update(func(input *store.CrewAssignmentInput) { input.Standards = []string{layout.Text, corner.Text} })
-	expect("edited before the crew confirmed", layout, corner)
-	update(func(input *store.CrewAssignmentInput) { input.Standards = []string{gap.Text, layout.Text} })
 	confirm()
 
 	update(func(input *store.CrewAssignmentInput) { input.Standards = []string{layout.Text, corner.Text} })
-	expect("edited after the crew confirmed", layout, cornerNew)
+	expect("edited after the crew looked", layout, cornerNew)
 	update(func(input *store.CrewAssignmentInput) { input.Standards = nil })
 	expect("saved without touching the standards", layout, cornerNew)
 	update(func(input *store.CrewAssignmentInput) { input.StartsOn, input.EndsOn = "2027-03-08", "2027-03-10" })
-	expect("dates moved, not confirmed again yet", layout, cornerNew)
 	confirm()
-	expect("confirmed again", layout, corner)
+	expect("confirming the date does not count as reading the list", layout, cornerNew)
+	acknowledge()
+	expect("acknowledged", layout, corner)
 
 	update(func(input *store.CrewAssignmentInput) {
 		input.CrewName, input.StartsOn, input.EndsOn, input.Standards = "阿泥", "2027-03-15", "2027-03-16", []string{layout.Text, gap.Text}

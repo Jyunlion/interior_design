@@ -13,12 +13,11 @@ const show = (crew: ShareCrew) => render(<CrewView token="abc" crew={crew} addre
 const lines = () => within(screen.getByRole('region', { name: '施工要求' })).getAllByRole('listitem').map((line) => line.textContent)
 
 describe('CrewStandards', () => {
-  it('lists the standards openly next to the designer note and marks the ones added after the crew confirmed', () => {
+  it('lists the standards openly next to the designer note and marks the ones added after the crew last looked', () => {
     show(base)
     const section = screen.getByRole('region', { name: '施工要求' })
     expect(section.querySelector('details')).toBeNull()
     expect(lines()).toEqual(['磁磚留縫 2 mm', '新轉角收邊先問我'])
-    expect(within(section).getByText('你確認進場後，設計師加了或改了 1 條')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: '注意事項' })).getByText('先做主臥')).toBeInTheDocument()
   })
 

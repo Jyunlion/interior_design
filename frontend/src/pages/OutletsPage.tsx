@@ -1,18 +1,24 @@
+import { useState } from 'react'
 import { useParams } from 'react-router'
 import { outletsApi } from '../api/client.ts'
 import type { Outlet, OutletInput, OutletLine, OutletList } from '../api/types.ts'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import OutletComposer from '../components/OutletComposer.tsx'
 import OutletCopy from '../components/OutletCopy.tsx'
+import OutletCrewNews from '../components/OutletCrewNews.tsx'
 import OutletQuoteCard from '../components/OutletQuoteCard.tsx'
 import OutletRow from '../components/OutletRow.tsx'
 import OutletVersion from '../components/OutletVersion.tsx'
+import { useOutletCrews } from '../components/useOutletCrews.ts'
 import { spaceChoices } from '../lib/clientList.ts'
 import { outletChanges, outletsMessage, outletsReminderMessage, outletsSummary } from '../lib/outlets.ts'
 import '../styles/outlets.css'
 
 function OutletsPage() {
   const caseId = Number(useParams().caseId)
+  const [listed, setListed] = useState<OutletList | null>(null)
+  const crewNews = useOutletCrews(caseId, listed)
+  const [waiting, ...others] = crewNews.crews
   const spacesOf = (list: OutletList) => spaceChoices(list.outlets.map((outlet) => outlet.space), list.rooms)
   const add = (run: RunChange<OutletList>) => (outlets: OutletInput[]) => run(() => outletsApi.add(caseId, outlets))
 
@@ -49,6 +55,17 @@ function OutletsPage() {
         />
       )}
       version={(lines) => <OutletVersion lines={lines} />}
+      onListed={setListed}
+      notice={<OutletCrewNews {...crewNews} />}
+      extraAction={
+        waiting &&
+        others.length === 0 &&
+        !crewNews.news && (
+          <button type="button" className="button button--secondary" disabled={crewNews.busy} onClick={() => crewNews.tell(waiting)}>
+            告訴水電改了
+          </button>
+        )
+      }
     />
   )
 }

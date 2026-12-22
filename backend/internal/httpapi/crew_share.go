@@ -12,7 +12,7 @@ func (a *api) registerCrewShare(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/share/{token}/reschedule", a.limitShareWrite(a.requestCrewReschedule))
 	mux.HandleFunc("POST /api/share/{token}/leftover-done", a.limitShareWrite(a.reportCrewLeftoverDone))
 	mux.HandleFunc("POST /api/share/{token}/rework-done", a.limitShareWrite(a.reportCrewReworkDone))
-	mux.HandleFunc("POST /api/share/{token}/outlets-seen", a.limitShareWrite(a.markCrewOutletsSeen))
+	mux.HandleFunc("POST /api/share/{token}/changes-seen", a.limitShareWrite(a.markCrewChangesSeen))
 	mux.HandleFunc("POST /api/share/{token}/pay-ack", a.limitShareWrite(a.acknowledgeCrewPay))
 	mux.HandleFunc("POST /api/share/{token}/labor-days", a.limitShareWrite(a.reportCrewLaborDay))
 	mux.HandleFunc("POST /api/share/{token}/punch-items/{id}/photos", a.limitShareWrite(a.uploadPunchFixPhoto))
@@ -141,6 +141,27 @@ func (a *api) reportCrewLaborDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.store.ReportCrewLaborDay(r.Context(), assignment.ID, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}
+
+type crewChangesSeenRequest struct {
+	Seen string `json:"seen"`
+}
+
+func (a *api) markCrewChangesSeen(w http.ResponseWriter, r *http.Request) {
+	link, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	var request crewChangesSeenRequest
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	if err := a.store.MarkCrewContentSeen(r.Context(), assignment.ID, request.Seen); err != nil {
 		writeStoreError(w, err)
 		return
 	}

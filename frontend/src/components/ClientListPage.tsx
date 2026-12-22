@@ -41,6 +41,9 @@ type Props<S, I, L> = {
   foldsComposer?: boolean
   row: (item: I, list: S, controls: RowControls, run: RunChange<S>) => ReactNode
   version: (lines: L[]) => ReactNode
+  onListed?: (list: S) => void
+  notice?: ReactNode
+  extraAction?: ReactNode
 }
 
 function ClientListPage<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[] }>(props: Props<S, I, L>) {
@@ -56,6 +59,14 @@ function ClientListPage<L extends { id: number }, I extends Item, S extends Shar
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseId)
   const awaiting = list?.awaiting ?? false
+
+  const listed = useEffectEvent((found: S) => props.onListed?.(found))
+
+  useEffect(() => {
+    if (list) {
+      listed(list)
+    }
+  }, [list])
 
   const startsAdding = useEffectEvent((found: S) => props.itemsOf(found).length === 0 || (found.awaiting && !props.foldsComposer))
 
@@ -166,6 +177,7 @@ function ClientListPage<L extends { id: number }, I extends Item, S extends Shar
           <button type="button" className={`button ${list.awaiting ? 'button--primary' : 'button--secondary'}`} onClick={() => void share()}>
             {list.awaiting ? (list.sentAt ? '再傳一次給業主' : '傳給業主確認') : '開啟業主連結'}
           </button>
+          {props.extraAction}
         </ActionBar>
       )}
     </main>
@@ -200,6 +212,7 @@ function ListBody<L extends { id: number }, I extends Item, S extends SharedList
       ) : (
         <ClientListStatus list={list} summary={props.summary(items)} changes={list.awaiting && latest ? props.changesSince(latest.lines, items) : []} opened={props.opened} />
       )}
+      {props.notice}
       {toReview > 0 && (
         <div className="notice notice--warning notice--action">
           <span>業主補充或寫了備註，{toReview} 項還沒看過</span>

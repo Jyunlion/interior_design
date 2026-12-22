@@ -59,7 +59,7 @@ describe('crewLayout', () => {
   })
 
   it('brings a changed outlet list up after the main action, and leaves it with the drawings otherwise', () => {
-    expect(crewLayout('finish', { ...options, started: true, outletsChanged: true }).slice(2, 7)).toEqual(['laborToday', 'finish', 'issueEntry', 'issues', 'outlets'])
+    expect(crewLayout('finish', { ...options, started: true, contentChanged: true }).slice(2, 7)).toEqual(['laborToday', 'finish', 'issueEntry', 'issues', 'contentUpdate'])
     const usual = crewLayout('go', options)
     expect(usual[usual.indexOf('drawings') + 1]).toBe('outlets')
   })

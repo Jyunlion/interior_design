@@ -32,24 +32,3 @@ func (a *api) confirmShareOutlets(w http.ResponseWriter, r *http.Request) {
 		return a.store.ConfirmOutlets(r.Context(), caseID, requester(r, request.Name), request.OutletsReply)
 	})
 }
-
-type crewOutletsSeenRequest struct {
-	Seen string `json:"seen"`
-}
-
-func (a *api) markCrewOutletsSeen(w http.ResponseWriter, r *http.Request) {
-	link, assignment, ok := a.crewAssignment(w, r)
-	if !ok {
-		return
-	}
-	var request crewOutletsSeenRequest
-	if !decodeJSON(w, r, &request) {
-		return
-	}
-	if err := a.store.MarkCrewOutletsSeen(r.Context(), assignment, request.Seen); err != nil {
-		writeStoreError(w, err)
-		return
-	}
-	view, err := a.buildShareView(r.Context(), link)
-	respond(w, http.StatusOK, view, err)
-}
