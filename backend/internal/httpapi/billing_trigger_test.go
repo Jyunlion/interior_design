@@ -398,3 +398,29 @@ func TestMilestoneTradeTriggerMatchesTradeWrittenDifferently(t *testing.T) {
 		t.Fatalf("trigger after both plumbing crews: %+v", ready)
 	}
 }
+
+func TestUnmetTriggerTellsWhenItIsScheduled(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(90000)
+	ms := tc.setMilestones(caseID, 30000, 30000, 30000)
+	assignment := tc.scheduleTrade(caseID, "油漆", "2027-01-10")
+	tc.setTrigger(ms[0].ID, domain.BillingTriggerTradeStart, "油漆", http.StatusOK)
+	tc.setTrigger(ms[1].ID, domain.BillingTriggerTradeDone, "油漆", http.StatusOK)
+	tc.setTrigger(ms[2].ID, domain.BillingTriggerAccepted, "", http.StatusOK)
+	expected := func() string {
+		dates := []string{}
+		for _, m := range tc.milestones(caseID) {
+			dates = append(dates, fmt.Sprintf("%t:%s", m.Trigger.Ready, m.Trigger.ExpectedOn))
+		}
+		return strings.Join(dates, " ")
+	}
+	if got := expected(); got != "false:2027-01-10 false:2027-01-10 false:" {
+		t.Fatalf("expected dates = %s", got)
+	}
+	tc.reportCrewDone(assignment)
+	if got := expected(); got != "false:2027-01-10 true: false:" {
+		t.Fatalf("after painting is done = %s", got)
+	}
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone } from '../api/types.ts'
-import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, triggerSettingLabel } from './billingTrigger.ts'
+import { billingReadyLabel, billingReadyMilestones, combinedBillingWaitText, earlierUnpaidText, triggerSettingLabel, unmetTriggerText } from './billingTrigger.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -54,5 +54,38 @@ describe('combinedBillingWaitText', () => {
     expect(combinedBillingWaitText([waiting(1, true), waiting(2, true)])).toBe('')
     expect(combinedBillingWaitText([waiting(1, false), milestone])).toBe('')
     expect(combinedBillingWaitText([waiting(1, false), { ...waiting(2, false), status: 'requested' }])).toBe('')
+  })
+})
+
+describe('unmetTriggerText', () => {
+  const today = '2026-12-22'
+  const waitingFor = (trigger: PaymentMilestone['trigger']) => unmetTriggerText({ ...milestone, trigger }, today)
+
+  it('says what the installment waits for and when that is scheduled', () => {
+    expect(waitingFor({ kind: 'trade_done', trade: '油漆', ready: false, expectedOn: '2027-01-28' })).toBe('還沒到請款時機：油漆完工，排程到 1/28（四）。')
+    expect(waitingFor({ kind: 'trade_done', trade: '油漆', ready: false, expectedOn: '2026-12-20' })).toBe('還沒到請款時機：油漆完工，排程到 12/20（日），還沒回報完工。')
+    expect(waitingFor({ kind: 'trade_start', trade: '油漆', ready: false, expectedOn: '2027-01-20' })).toBe('還沒到請款時機：油漆進場，排在 1/20（三）。')
+    expect(waitingFor({ kind: 'accepted', ready: false })).toBe('還沒到請款時機：驗收完成。')
+  })
+
+  it('stays quiet when the condition is met, not set, or the installment is already requested', () => {
+    expect(waitingFor(undefined)).toBe('')
+    expect(waitingFor({ kind: '', ready: false })).toBe('')
+    expect(waitingFor({ kind: 'trade_done', trade: '油漆', metOn: '2026-12-20', ready: true })).toBe('')
+    expect(unmetTriggerText({ status: 'requested', trigger: { kind: 'accepted', ready: false } }, today)).toBe('')
+  })
+})
+
+describe('earlierUnpaidText', () => {
+  const billed = (id: number, amount: number, extra: Partial<PaymentMilestone> = {}): PaymentMilestone => ({ ...milestone, id, name: `第 ${id} 期`, amount, requestedAt: '2026-12-10T00:00:00Z', status: 'requested', ...extra })
+
+  it('names the earlier installment that is requested but not received', () => {
+    expect(earlierUnpaidText([billed(1, 475833), { ...milestone, id: 2 }], 2)).toBe('前面的「第 1 期」還有 NT$ 475,833 沒收到')
+    expect(earlierUnpaidText([billed(1, 475833), billed(2, 509333, { status: 'partial', paidAmount: 9333 }), { ...milestone, id: 3 }], 3)).toBe('前面 2 期還有 NT$ 975,833 沒收到')
+  })
+
+  it('leaves out paid, unrequested, later and fully reported installments', () => {
+    const report = { id: 1, amount: 475833, reportedBy: '王', reportedAt: '2026-12-11T00:00:00Z', transferredOn: '2026-12-11', accountLast5: '', note: '' }
+    expect(earlierUnpaidText([{ ...milestone, id: 1 }, billed(2, 100, { status: 'paid', paidAmount: 100 }), billed(3, 475833, { transferReports: [report] }), { ...milestone, id: 4 }, billed(5, 900)], 4)).toBe('')
   })
 })

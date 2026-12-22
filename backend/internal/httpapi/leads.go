@@ -294,7 +294,7 @@ func (l lead) waitingOnClient(todo clientTodo, today time.Time) lead {
 		l.WaitingFor = leadWaitsForDesigner
 	}
 	waited := todo.since != nil && taipeiDaysBetween(*todo.since, today) >= clientWaitReminderDays
-	if !waited && !canRemindClient(todo, today) {
+	if todo.Overdue || (!waited && !canRemindClient(todo, today)) {
 		l.Action = leadAction{Kind: openLeadDocument[todo.Kind], TargetID: todo.targetID}
 		return l
 	}

@@ -3,6 +3,8 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -123,5 +125,71 @@ func TestPaymentLinkHighlightsThisInstallment(t *testing.T) {
 	}, "\n")
 	if got := installmentSummary(plan); got != want {
 		t.Fatalf("design fee schedule:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func (tc *testClient) dueOnProgressPage(token string) int64 {
+	tc.t.Helper()
+	money := tc.sharedView(token).Progress.Money
+	var due int64
+	for _, line := range slices.Concat(money.Construction.Lines, money.DesignFees.Lines, money.Advances.Lines) {
+		if line.Status != domain.PaymentPending && line.Status != domain.PaymentPaid {
+			due += max(line.Amount-line.PaidAmount-line.ReportedAmount, 0)
+		}
+	}
+	return due
+}
+
+func TestPaymentLinkSeparatesOtherRequestedFromNotRequested(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(1902001)
+	ms := tc.setMilestones(caseID, 441000, 509333, 475833, 475835)
+	tc.recordPayment(ms[0].ID, 441000, "2026-12-01", "")
+	second, third := tc.requestPayment(ms[1].ID), tc.requestPayment(ms[2].ID)
+	var progress shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
+
+	view := tc.sharedView(second.ShareToken)
+	want := &shareOtherDue{Lines: []shareOtherDueLine{{Name: "第 3 期", Amount: 475833, DueOn: "2026-12-08"}}, Total: 985166}
+	if !reflect.DeepEqual(view.OtherDue, want) {
+		t.Fatalf("other due = %+v, want %+v", view.OtherDue, want)
+	}
+	plan := view.Installments
+	if plan.Paid != 441000 || plan.ThisTime != 509333 || plan.After != 475835 || plan.Paid+plan.ThisTime+view.OtherDue.Lines[0].Amount+plan.After != 1902001 {
+		t.Fatalf("plan %s", installmentSummary(plan))
+	}
+	if due := tc.dueOnProgressPage(progress.Token); due != 985166 {
+		t.Fatalf("progress page due = %d", due)
+	}
+
+	var fee store.PaymentMilestone
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費尾款", "amount": 30001}, http.StatusCreated, &fee)
+	fee = tc.requestPayment(fee.ID)
+	tc.setPaymentDue(ms[2].ID, "2026-12-20", http.StatusOK)
+	tc.recordPayment(ms[2].ID, 75833, "2026-12-02", "")
+	tc.anonymous().do(http.MethodPost, "/api/share/"+second.ShareToken+"/transfer", store.TransferReportInput{Amount: 9333, TransferredOn: "2026-12-01"}, http.StatusCreated, nil)
+	wants := map[string]*shareOtherDue{
+		second.ShareToken: {Lines: []shareOtherDueLine{{Name: "設計費尾款", Amount: 30001, DueOn: "2026-12-08"}, {Name: "第 3 期", Amount: 400000, DueOn: "2026-12-20"}}, Total: 930001},
+		third.ShareToken:  {Lines: []shareOtherDueLine{{Name: "第 2 期", Amount: 500000, DueOn: "2026-12-08"}, {Name: "設計費尾款", Amount: 30001, DueOn: "2026-12-08"}}, Total: 930001},
+		fee.ShareToken:    {Lines: []shareOtherDueLine{{Name: "第 2 期", Amount: 500000, DueOn: "2026-12-08"}, {Name: "第 3 期", Amount: 400000, DueOn: "2026-12-20"}}, Total: 930001},
+	}
+	for token, want := range wants {
+		if got := tc.sharedView(token).OtherDue; !reflect.DeepEqual(got, want) {
+			t.Fatalf("other due = %+v, want %+v", got, want)
+		}
+		if body := tc.anonymous().rawGet("/api/share/" + token); strings.Count(body, second.ShareToken)+strings.Count(body, third.ShareToken)+strings.Count(body, fee.ShareToken) > 1 {
+			t.Fatalf("payment link leaks another payment link: %s", body)
+		}
+	}
+	if due := tc.dueOnProgressPage(progress.Token); due != 930001 {
+		t.Fatalf("progress page due = %d", due)
+	}
+
+	tc.recordPayment(ms[2].ID, 400000, "2026-12-02", "")
+	tc.recordPayment(fee.ID, 30001, "2026-12-02", "")
+	if got := tc.sharedView(second.ShareToken).OtherDue; got != nil {
+		t.Fatalf("nothing else is due: %+v", got)
 	}
 }

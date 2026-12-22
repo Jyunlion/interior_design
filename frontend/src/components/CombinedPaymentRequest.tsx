@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { api, errorMessage } from '../api/client.ts'
 import type { PaymentMilestone } from '../api/types.ts'
 import { combinedPaymentMessage, combinedPaymentTotal, paymentLabel } from '../lib/payments.ts'
-import { formatMoney } from '../lib/format.ts'
+import { formatMoney, todayInTaipei } from '../lib/format.ts'
+import { defaultPaymentDue, maxPaymentDueDaysAway } from '../lib/paymentDue.ts'
+import { addDays } from '../lib/schedule.ts'
 import type { StudioGate } from '../lib/useStudioGate.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
@@ -20,6 +22,9 @@ type Props = {
 }
 
 function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested, onDone }: Props) {
+  const today = todayInTaipei()
+  const latest = addDays(today, maxPaymentDueDaysAway)
+  const [dueOn, setDueOn] = useState(defaultPaymentDue(today))
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [requested, setRequested] = useState<PaymentMilestone[]>([])
@@ -31,7 +36,7 @@ function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested
     let failure = ''
     for (const item of items) {
       try {
-        done.push(await api.requestPayment(item.milestoneId))
+        done.push(await api.requestPayment(item.milestoneId, dueOn))
       } catch (caught) {
         failure = `「${paymentLabel(item.name)}」沒有請款成功：${errorMessage(caught)}`
         break
@@ -80,12 +85,16 @@ function CombinedPaymentRequest({ caseName, clientName, items, gate, onRequested
           <strong>合計</strong>
           <Money amount={combinedPaymentTotal(items)} />
         </p>
+        <label className="field">
+          <span>付款期限（每一期都是這天）</span>
+          <input className="input" type="date" min={today} max={latest} value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
+        </label>
         <ErrorText message={error} />
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" disabled={busy} onClick={() => setConfirming(false)}>
             取消
           </button>
-          <button type="button" className="button button--primary" disabled={busy} onClick={() => void requestAll()}>
+          <button type="button" className="button button--primary" disabled={busy || dueOn < today || dueOn > latest} onClick={() => void requestAll()}>
             {busy ? '請款中…' : `確定請款 ${items.length} 期`}
           </button>
         </div>

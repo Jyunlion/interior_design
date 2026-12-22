@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -15,6 +16,17 @@ type shareInstallments struct {
 	Paid     int64            `json:"paid"`
 	ThisTime int64            `json:"thisTime"`
 	After    int64            `json:"after"`
+}
+
+type shareOtherDue struct {
+	Lines []shareOtherDueLine `json:"lines"`
+	Total int64               `json:"total"`
+}
+
+type shareOtherDueLine struct {
+	Name   string `json:"name"`
+	Amount int64  `json:"amount"`
+	DueOn  string `json:"dueOn"`
 }
 
 func (a *api) caseShareMoney(ctx context.Context, c store.Case, payments, designFees, advances []store.PaymentMilestone) (shareMoney, error) {
@@ -48,40 +60,76 @@ func (a *api) quoteInstallments(ctx context.Context, c store.Case, quote store.Q
 	return &shareInstallments{Lines: withoutLineTokens(money.Construction.Lines), Paid: money.Construction.Paid, After: constructionStillDue(money)}, nil
 }
 
-func (a *api) paymentInstallments(ctx context.Context, c store.Case, payment store.PaymentMilestone) (*shareInstallments, error) {
-	var milestones []store.PaymentMilestone
+func (a *api) attachPaymentBreakdown(ctx context.Context, view *shareView, c store.Case, payment store.PaymentMilestone) error {
+	milestones, err := a.store.ListCaseMilestones(ctx, c.ID)
+	if err != nil {
+		return err
+	}
+	view.OtherDue = otherDueBeside(payment, milestones)
+	view.Installments, err = a.paymentInstallments(ctx, c, payment, milestones)
+	return err
+}
+
+func otherDueBeside(payment store.PaymentMilestone, milestones store.CaseMilestones) *shareOtherDue {
+	var others []shareOtherDueLine
+	total := stillDueAfterReports(payment)
+	for _, milestone := range slices.Concat(milestones.Payments, milestones.DesignFees, milestones.Advances) {
+		if milestone.ID == payment.ID {
+			continue
+		}
+		if amount := stillDueAfterReports(milestone); amount > 0 {
+			others = append(others, shareOtherDueLine{Name: milestone.Name, Amount: amount, DueOn: milestone.DueOn})
+			total += amount
+		}
+	}
+	if len(others) == 0 {
+		return nil
+	}
+	slices.SortStableFunc(others, func(a, b shareOtherDueLine) int { return strings.Compare(a.DueOn, b.DueOn) })
+	return &shareOtherDue{Lines: others, Total: total}
+}
+
+func stillDueAfterReports(milestone store.PaymentMilestone) int64 {
+	if milestone.RequestedAt == nil || milestone.Status == domain.PaymentPaid {
+		return 0
+	}
+	return max(milestone.Amount-milestone.PaidAmount-pendingReportedAmount(milestone), 0)
+}
+
+func (a *api) paymentInstallments(ctx context.Context, c store.Case, payment store.PaymentMilestone, milestones store.CaseMilestones) (*shareInstallments, error) {
+	var money shareMoney
 	var err error
 	switch payment.Kind {
 	case store.MilestoneConstruction:
-		milestones, err = a.store.ListPayments(ctx, c.ID)
+		money, err = a.caseShareMoney(ctx, c, milestones.Payments, nil, nil)
 	case store.MilestoneDesign:
-		milestones, err = a.store.ListDesignFees(ctx, c.ID)
+		money, err = a.caseShareMoney(ctx, c, nil, milestones.DesignFees, nil)
 	default:
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	current := slices.IndexFunc(milestones, func(milestone store.PaymentMilestone) bool { return milestone.ID == payment.ID })
+	section, stillDue, siblings := money.DesignFees, money.DesignFees.Remaining, milestones.DesignFees
+	if payment.Kind == store.MilestoneConstruction {
+		section, stillDue, siblings = money.Construction, constructionStillDue(money), milestones.Payments
+	}
+	current := slices.IndexFunc(siblings, func(milestone store.PaymentMilestone) bool { return milestone.ID == payment.ID })
 	if current < 0 {
 		return nil, nil
 	}
-	var money shareMoney
-	if payment.Kind == store.MilestoneConstruction {
-		money, err = a.caseShareMoney(ctx, c, milestones, nil, nil)
-	} else {
-		money, err = a.caseShareMoney(ctx, c, nil, milestones, nil)
+	return &shareInstallments{Lines: withoutLineTokens(section.Lines), Current: &current, Paid: section.Paid, ThisTime: lineOutstanding(section.Lines[current]),
+		After: max(stillDue-requestedOutstanding(section.Lines), 0)}, nil
+}
+
+func requestedOutstanding(lines []shareMoneyLine) int64 {
+	var requested int64
+	for _, line := range lines {
+		if line.Status != domain.PaymentPending {
+			requested += lineOutstanding(line)
+		}
 	}
-	if err != nil {
-		return nil, err
-	}
-	section, stillDue := money.DesignFees, money.DesignFees.Remaining
-	if payment.Kind == store.MilestoneConstruction {
-		section, stillDue = money.Construction, constructionStillDue(money)
-	}
-	thisTime := lineOutstanding(section.Lines[current])
-	return &shareInstallments{Lines: withoutLineTokens(section.Lines), Current: &current, Paid: section.Paid, ThisTime: thisTime,
-		After: max(stillDue-thisTime, 0)}, nil
+	return requested
 }
 
 func constructionStillDue(money shareMoney) int64 {

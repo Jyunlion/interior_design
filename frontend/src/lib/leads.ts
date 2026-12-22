@@ -23,6 +23,8 @@ export const leadStepLabels: Record<LeadStep, string> = {
 
 export type LeadActionView = { label: string; to: string } | { label: string; message: string; records: boolean }
 
+const extendActionLabels: Partial<Record<LeadActionKind, string>> = { open_quote: '先延長報價期限', open_agreement: '先延長委託單期限' }
+
 const actionLabels: Record<LeadActionKind, string> = {
   send_intake: '傳到 LINE',
   remind_intake: 'LINE 提醒填寫',
@@ -83,7 +85,7 @@ function leadScreen(lead: Lead): string {
 }
 
 export function leadAction(lead: Lead): LeadActionView {
-  const label = actionLabels[lead.action.kind]
+  const label = (lead.expired ? extendActionLabels[lead.action.kind] : undefined) ?? actionLabels[lead.action.kind]
   const message = leadMessage(lead)
   return message ? { label, message, records: lead.action.kind !== 'send_intake' } : { label, to: leadScreen(lead) }
 }

@@ -74,6 +74,7 @@ export type CaseSummary = {
   clientTodos?: number
   overdueClientTodos?: number
   clientRemindsDue?: number
+  clientRemindsExpired?: number
   openClientRequests?: number
   openQuoteQuestions?: number
   openAgreementQuestions?: number
@@ -381,6 +382,7 @@ export type PaymentMilestone = {
   amount: number
   requestedAt: string | null
   dueOn?: string
+  dueChangedFrom?: string
   paidAt: string | null
   paidRecordedAt: string | null
   withdrawnAt?: string | null
@@ -414,6 +416,7 @@ export type MilestoneTrigger = {
   trade?: string
   metOn?: string
   ready: boolean
+  expectedOn?: string
 }
 
 export type MilestoneTriggerInput = {
@@ -671,6 +674,7 @@ export type ClientTodo = {
   title: string
   amount?: number
   dueOn?: string
+  dueChangedFrom?: string
   overdue: boolean
   count?: number
   token?: string
@@ -702,6 +706,7 @@ export type ShareView = {
   changeOrder?: ChangeOrder
   payment?: PaymentMilestone
   installments?: ShareInstallments
+  otherDue?: ShareOtherDue
   progress?: {
     siteLogs: SiteLog[]
     changeOrders: ChangeOrder[]
@@ -1626,6 +1631,7 @@ export type ShareMoneyLine = {
   amount: number
   status: PaymentStatus
   dueOn?: string
+  dueChangedFrom?: string
   paidOn?: string
   paidAmount?: number
   waivedAmount?: number
@@ -2208,6 +2214,13 @@ export type CrewContactClaim = {
 
 export type CrewNameDismissalInput = {
   name: string
+}
+
+export type PaymentDueInput = { dueOn: string }
+
+export type ShareOtherDue = {
+  lines: { name: string; amount: number; dueOn: string }[]
+  total: number
 }
 
 export type ShareInstallments = {

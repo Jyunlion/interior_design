@@ -18,7 +18,7 @@ import IntakeNotice from '../components/IntakeNotice.tsx'
 import FirstDayGuide from '../components/FirstDayGuide.tsx'
 import { useFirstDay } from '../lib/useFirstDay.ts'
 import CaseRemindButton from '../components/CaseRemindButton.tsx'
-import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, type CaseStage } from '../lib/attention.ts'
+import { caseCardPath, caseFlags, caseStage, caseStages, matchesQuery, needsAttention, waitingClientAnchor, type CaseStage } from '../lib/attention.ts'
 import { focusCounts, focusLabels, type TodayFocus } from '../lib/todayTasks.ts'
 import { netReceived } from '../lib/settlement.ts'
 
@@ -51,7 +51,16 @@ function CaseCard({ c, onReminded }: { c: Case; onReminded: (caseId: number) => 
           </span>
         )}
       </Link>
-      {c.summary.clientRemindsDue === 1 && <CaseRemindButton caseData={c} onReminded={onReminded} />}
+      {c.summary.clientRemindsDue === 1 &&
+        (c.summary.clientRemindsExpired ? (
+          <div className="case-card__remind">
+            <Link className="button button--primary button--small" to={`/cases/${c.id}#${waitingClientAnchor}`} aria-label={`已過期，先延長期限：${c.name}`}>
+              已過期，先延長期限
+            </Link>
+          </div>
+        ) : (
+          <CaseRemindButton caseData={c} onReminded={onReminded} />
+        ))}
     </li>
   )
 }

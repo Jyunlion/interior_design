@@ -93,7 +93,7 @@ func TestStatusOfPayment(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := StatusOfPayment(tc.requested, tc.paid, now); got != tc.want {
+			if got := StatusOfPayment(tc.requested, tc.paid, "", now); got != tc.want {
 				t.Fatalf("got %s, want %s", got, tc.want)
 			}
 		})
@@ -126,7 +126,7 @@ func TestStatusOfMilestoneWithPartialPayment(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := StatusOfMilestone(tc.requested, tc.paid, tc.paidAmount, now); got != tc.want {
+			if got := StatusOfMilestone(tc.requested, tc.paid, tc.paidAmount, "", now); got != tc.want {
 				t.Fatalf("got %s, want %s", got, tc.want)
 			}
 		})
@@ -145,7 +145,7 @@ func TestPaymentDaysOverdueCountsTaipeiDaysPastDueDate(t *testing.T) {
 		{time.Date(2026, 12, 11, 3, 0, 0, 0, time.UTC), 0},
 	}
 	for _, tc := range cases {
-		if got := PaymentDaysOverdue(requested, tc.now); got != tc.want {
+		if got := PaymentDaysOverdue(PaymentDueOn(requested), tc.now); got != tc.want {
 			t.Fatalf("days overdue at %s = %d, want %d", tc.now, got, tc.want)
 		}
 	}
@@ -163,10 +163,10 @@ func TestPaymentOverdueStartsTheTaipeiDayAfterTheDueDate(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := StatusOfPayment(&requested, nil, tc.now); got != tc.want {
+			if got := StatusOfPayment(&requested, nil, "", tc.now); got != tc.want {
 				t.Fatalf("got %s, want %s", got, tc.want)
 			}
-			if got := PaymentIsOverdue(requested, tc.now); got != (tc.want == PaymentOverdue) {
+			if got := PaymentIsOverdue(PaymentDueOn(requested), tc.now); got != (tc.want == PaymentOverdue) {
 				t.Fatalf("PaymentIsOverdue = %v", got)
 			}
 		})
@@ -180,8 +180,8 @@ func TestPaymentOverdueRequestedBeforeMatchesPaymentIsOverdue(t *testing.T) {
 		t.Fatalf("cutoff %s", got)
 	}
 	for _, requested := range []time.Time{cutoff.Add(-time.Second), cutoff, cutoff.Add(time.Second)} {
-		if PaymentIsOverdue(requested, now) != requested.Before(cutoff) {
-			t.Fatalf("requested %s: overdue %v, before cutoff %v", requested, PaymentIsOverdue(requested, now), requested.Before(cutoff))
+		if PaymentIsOverdue(PaymentDueOn(requested), now) != requested.Before(cutoff) {
+			t.Fatalf("requested %s: overdue %v, before cutoff %v", requested, PaymentIsOverdue(PaymentDueOn(requested), now), requested.Before(cutoff))
 		}
 	}
 }

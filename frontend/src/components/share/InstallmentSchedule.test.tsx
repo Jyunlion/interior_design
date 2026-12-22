@@ -48,7 +48,7 @@ describe('InstallmentSchedule', () => {
 
   it('marks this period and shows each period status', () => {
     render(<InstallmentSchedule plan={billing} today="2026-12-10" />)
-    expect(screen.getByText(`已付 ${formatMoney(150000)}、這次 ${formatMoney(300000)}、之後還有 ${formatMoney(50000)}`)).toBeInTheDocument()
+    expect(screen.getByText(`已付 ${formatMoney(150000)}、這次 ${formatMoney(300000)}、還沒請款 ${formatMoney(50000)}`)).toBeInTheDocument()
     const [first, second, third] = rows()
     expect(first).toHaveTextContent('已付 12/1')
     expect(second).toHaveAttribute('aria-current', 'step')
@@ -61,7 +61,7 @@ describe('InstallmentSchedule', () => {
 
   it('leaves out this time once the period is paid, and summarises a confirmed quote', () => {
     const { unmount } = render(<InstallmentSchedule plan={{ ...billing, thisTime: 0, paid: 450000 }} />)
-    expect(screen.getByText(`已付 ${formatMoney(450000)}、之後還有 ${formatMoney(50000)}`)).toBeInTheDocument()
+    expect(screen.getByText(`已付 ${formatMoney(450000)}、還沒請款 ${formatMoney(50000)}`)).toBeInTheDocument()
     unmount()
     render(<InstallmentSchedule plan={{ ...billing, current: undefined, after: 350000 }} />)
     expect(screen.getByText(`已付 ${formatMoney(150000)}、尚未付 ${formatMoney(350000)}`)).toBeInTheDocument()

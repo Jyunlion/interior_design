@@ -313,7 +313,7 @@ func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivab
 	cutoff := formatTime(asOf)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT m.id, c.id, c.name, m.name, m.amount,
-		   COALESCE((SELECT SUM(p.amount) FROM milestone_payments p WHERE p.milestone_id = m.id AND p.paid_at <= ?), 0), m.requested_at, m.kind
+		   COALESCE((SELECT SUM(p.amount) FROM milestone_payments p WHERE p.milestone_id = m.id AND p.paid_at <= ?), 0), m.requested_at, m.due_on, m.kind
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
 		 WHERE c.archived_at IS NULL AND m.requested_at IS NOT NULL AND m.requested_at <= ?
 		   AND (m.paid_at IS NULL OR m.paid_at > ?)
@@ -326,7 +326,8 @@ func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivab
 	for rows.Next() {
 		var r Receivable
 		var requestedAt sql.NullString
-		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &r.Kind); err != nil {
+		var agreedDueOn string
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &agreedDueOn, &r.Kind); err != nil {
 			return nil, fmt.Errorf("scan receivable as of: %w", err)
 		}
 		requested := parseTime(requestedAt)
@@ -336,7 +337,7 @@ func (s *Store) receivablesAsOf(ctx context.Context, asOf time.Time) ([]Receivab
 		r.Amount -= r.PaidAmount
 		r.RequestedAt = *requested
 		r.DaysOutstanding = int(asOf.Sub(*requested).Hours() / 24)
-		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, asOf)
+		r.Status = domain.StatusOfMilestone(requested, nil, r.PaidAmount, agreedDueOn, asOf)
 		result = append(result, r)
 	}
 	if err := rows.Err(); err != nil {

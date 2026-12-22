@@ -192,13 +192,16 @@ func (s *Store) cashFlowReceivables(ctx context.Context, now time.Time, window c
 	}
 	items := []CashFlowItem{}
 	for _, r := range receivables {
-		due := domain.PaymentDueOn(r.RequestedAt)
+		due, err := time.Parse(time.DateOnly, r.DueOn)
+		if err != nil {
+			continue
+		}
 		on, ok := window.place(due)
 		if !ok {
 			continue
 		}
 		items = append(items, CashFlowItem{
-			On: dateString(on), OriginalOn: dateString(due), Direction: CashIn, Kind: CashFlowReceivable,
+			On: dateString(on), OriginalOn: r.DueOn, Direction: CashIn, Kind: CashFlowReceivable,
 			Overdue: r.Status == domain.PaymentOverdue, CaseID: r.CaseID, CaseName: r.CaseName, Label: r.Name, Amount: r.Amount,
 		})
 	}

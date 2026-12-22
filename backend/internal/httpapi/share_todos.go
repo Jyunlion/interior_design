@@ -40,6 +40,8 @@ type clientTodo struct {
 	Count   int            `json:"count,omitempty"`
 	Token   string         `json:"token,omitempty"`
 
+	DueChangedFrom string `json:"dueChangedFrom,omitempty"`
+
 	TransferReported bool  `json:"transferReported,omitempty"`
 	ReportedAmount   int64 `json:"reportedAmount,omitempty"`
 
@@ -231,7 +233,7 @@ func paymentTodos(kind clientTodoKind, milestones []store.PaymentMilestone) []cl
 		if len(milestone.TransferReports) > 0 && reported >= outstanding {
 			continue
 		}
-		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: outstanding, DueOn: paymentDueOn(milestone),
+		todos = append(todos, clientTodo{Kind: kind, Title: milestone.Name, Amount: outstanding, DueOn: milestone.DueOn, DueChangedFrom: milestone.DueChangedFrom,
 			Overdue: milestone.Status == domain.PaymentOverdue && outstanding > reported, Token: milestone.ShareToken,
 			TransferReported: len(milestone.TransferReports) > 0, ReportedAmount: reported, DismissedReport: milestone.DismissedReport,
 			targetID: milestone.ID, since: milestone.RequestedAt})
@@ -245,13 +247,6 @@ func pendingReportedAmount(milestone store.PaymentMilestone) int64 {
 		total += report.Amount
 	}
 	return total
-}
-
-func paymentDueOn(milestone store.PaymentMilestone) string {
-	if milestone.RequestedAt == nil {
-		return ""
-	}
-	return domain.PaymentDueOn(*milestone.RequestedAt).Format(time.DateOnly)
 }
 
 func selectionsTodo(sources clientTodoSources) []clientTodo {

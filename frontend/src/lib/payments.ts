@@ -1,6 +1,7 @@
 import type { Case, DismissedTransferReport, TransferBatchReceipt, MilestonePayment, PaymentAdjustment, PaymentMethod, PaymentMilestone, Receivable, ShareMoneyChange, Studio, TransferReport } from '../api/types.ts'
 import { clientGreeting } from './clientMessages.ts'
 import { formatDate, formatMoney, formatShortDateTime, todayInTaipei } from './format.ts'
+import { shareDueText } from './paymentDue.ts'
 import { formatDay } from './schedule.ts'
 import { shareUrl } from './share.ts'
 import { daysBetween } from './todos.ts'
@@ -54,7 +55,7 @@ export function latestPayment(milestone: Pick<PaymentMilestone, 'payments'>): Mi
 export function paymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: PaymentMilestone): string {
   const greeting = clientGreeting(caseData)
   if (milestone.paidAmount > 0) {
-    const due = milestone.dueOn ? `，請於 ${formatDay(milestone.dueOn)}前付款` : ''
+    const due = milestone.dueOn ? `，${shareDueText(milestone.dueOn, milestone.dueChangedFrom)}` : ''
     const late = milestone.status === 'overdue' ? `（付款期限${milestone.dueOn ? ` ${formatDay(milestone.dueOn)}` : '已過'}），方便的話再麻煩安排` : due
     return `${greeting}，「${caseData.name}」${paymentLabel(milestone.name)} ${formatMoney(milestone.amount)} 已收到 ${formatMoney(milestone.paidAmount)}，謝謝您！尚待付款 ${formatMoney(paymentShortfall(milestone))}${late}，明細請看連結：`
   }
@@ -63,7 +64,7 @@ export function paymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, mile
     const due = milestone.dueOn ? `（付款期限 ${formatDay(milestone.dueOn)}）` : ''
     return `${greeting}，${subject} 已於 ${formatDate(milestone.requestedAt)} 請款${due}，目前還沒收到款項，想跟您確認一下，方便的話再麻煩安排，明細請看連結：`
   }
-  const due = milestone.dueOn ? `，請於 ${formatDay(milestone.dueOn)}前付款` : ''
+  const due = milestone.dueOn ? `，${shareDueText(milestone.dueOn, milestone.dueChangedFrom)}` : ''
   return `${greeting}，${subject} 請款通知${due}，明細請看連結：`
 }
 

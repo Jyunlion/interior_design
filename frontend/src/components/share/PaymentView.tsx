@@ -1,14 +1,16 @@
-import type { PaymentMilestone, ShareInstallments, ShareView, Studio } from '../../api/types.ts'
+import type { PaymentMilestone, ShareInstallments, ShareOtherDue, ShareView, Studio } from '../../api/types.ts'
 import AdvanceItemList from '../AdvanceItemList.tsx'
 import BankAccount from '../BankAccount.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
+import OtherDue from './OtherDue.tsx'
 import PaymentReceipt from './PaymentReceipt.tsx'
 import ShareInvoiceInfo from './ShareInvoiceInfo.tsx'
 import TransferReport from './TransferReport.tsx'
 import { formatDate, formatMoney } from '../../lib/format.ts'
 import { installmentSummary } from '../../lib/moneyLineState.ts'
+import { dueChangedText } from '../../lib/paymentDue.ts'
 import { changeOrderDeltas, changeOrderNotes, dismissedReportNotice, paymentDueText, paymentShortfall, remainingDueText, reportedTransferTotal, transferReportedLabel } from '../../lib/payments.ts'
 
 const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
@@ -41,10 +43,11 @@ type PaymentViewProps = {
   token?: string
   onUpdated?: (view: ShareView) => void
   installments?: ShareInstallments
+  otherDue?: ShareOtherDue
   invoice?: { enabled: boolean; info: ShareView['invoiceInfo'] }
 }
 
-function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments, invoice }: PaymentViewProps) {
+function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments, otherDue, invoice }: PaymentViewProps) {
   const reportedAmount = reportedTransferTotal(payment)
   const reported = reportedAmount > 0
   const shortfall = paymentShortfall(payment)
@@ -84,8 +87,10 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
           </p>
         )}
         {reported && payment.status !== 'paid' && <p className="notice">您已回報匯款 {formatMoney(reportedAmount)}（等待設計師確認）</p>}
+        {dueChangedText(payment) && <p className="notice notice--warning">{dueChangedText(payment)}。</p>}
         {dueText && <p className={payment.status === 'overdue' ? 'notice notice--warning' : 'notice'}>{dueText}</p>}
         {payment.paidAt && <p className="notice">已於 {formatDate(payment.paidAt)} 收款，謝謝您。</p>}
+        {otherDue && <OtherDue other={otherDue} paid={payment.status === 'paid'} />}
       </div>
       {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
       {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}

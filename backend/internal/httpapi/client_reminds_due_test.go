@@ -26,6 +26,31 @@ func (tc *testClient) remindsDue(caseID int64) int {
 	return listed
 }
 
+func TestCaseSummaryTellsExpiredDocumentsFromReminders(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID, quote := tc.sentQuote("林宅")
+	expired := func() [2]int {
+		summary := tc.listedCases()[caseID]
+		return [2]int{summary.ClientRemindsDue, summary.ClientRemindsExpired}
+	}
+	until, err := time.Parse(time.DateOnly, quote.ValidUntil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*tc.clock = until
+	tc.login()
+	if got := expired(); got != [2]int{1, 0} {
+		t.Fatalf("last valid day: %v", got)
+	}
+	*tc.clock = until.AddDate(0, 0, 1)
+	tc.login()
+	if got := expired(); got != [2]int{1, 1} {
+		t.Fatalf("after it expired: %v", got)
+	}
+}
+
 func TestCaseSummaryCountsClientRemindersDue(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

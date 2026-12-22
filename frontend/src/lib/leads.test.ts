@@ -21,6 +21,8 @@ describe('lead actions', () => {
     for (const [kind, to] of screens) {
       expect(leadAction({ ...base, action: { kind, targetId: 5 } })).toMatchObject({ to })
     }
+    expect(leadAction({ ...base, step: 'quote_sent', expired: true, action: { kind: 'open_quote', targetId: 5 } })).toMatchObject({ label: '先延長報價期限' })
+    expect(leadAction({ ...base, step: 'agreement_sent', expired: true, action: { kind: 'open_agreement', targetId: 5 } })).toEqual({ label: '先延長委託單期限', to: '/design-agreements/5' })
     expect(leadAction({ ...base, kind: 'intake', id: 4, action: { kind: 'create_case', targetId: 4 } })).toEqual({ label: '建立案件', to: '/cases/new?intake=4' })
   })
 
