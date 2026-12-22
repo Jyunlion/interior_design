@@ -13,6 +13,7 @@ type crewNeighborStatus string
 
 const (
 	crewNeighborDone      crewNeighborStatus = "done"
+	crewNeighborRework    crewNeighborStatus = "rework"
 	crewNeighborConfirmed crewNeighborStatus = "confirmed"
 	crewNeighborPending   crewNeighborStatus = "pending"
 )
@@ -79,7 +80,7 @@ type nextTradeNotice struct {
 }
 
 func nextTrade(done store.CrewAssignment, schedule []store.CrewAssignment) *nextTradeNotice {
-	if done.DoneAt == nil {
+	if done.DoneAt == nil || done.ReworkOpen() {
 		return nil
 	}
 	var next *store.CrewAssignment
@@ -103,6 +104,8 @@ func nextTrade(done store.CrewAssignment, schedule []store.CrewAssignment) *next
 
 func neighborStatus(assignment store.CrewAssignment) crewNeighborStatus {
 	switch {
+	case assignment.ReworkOpen():
+		return crewNeighborRework
 	case assignment.DoneAt != nil:
 		return crewNeighborDone
 	case assignment.ConfirmedAt != nil:

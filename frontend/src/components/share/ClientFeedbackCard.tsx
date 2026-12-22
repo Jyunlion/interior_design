@@ -113,8 +113,11 @@ function SubmittedFeedback({ feedback, onEdit }: { feedback: ShareFeedback; onEd
   const until = editableUntilText(feedback.editableUntil)
   return (
     <div className="stack">
-      <p className="feedback-stars" aria-label={`${feedback.rating} 星`}>
-        {stars(feedback.rating)} <span className="muted">{ratingText(feedback.rating)}</span>
+      <p className="feedback-stars">
+        <span role="img" aria-label={`${feedback.rating} 星`}>
+          {stars(feedback.rating)}
+        </span>{' '}
+        <span className="muted">{ratingText(feedback.rating)}</span>
       </p>
       {feedback.comment && <p className="pre-wrap">{feedback.comment}</p>}
       {feedback.displayName && <p className="muted">稱呼：{feedback.displayName}</p>}

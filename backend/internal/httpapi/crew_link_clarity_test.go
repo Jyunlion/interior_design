@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -84,5 +85,49 @@ func TestCrewLinkShowsItsCrewStatementOnlyWhenUnambiguous(t *testing.T) {
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/crew-contacts/%d/statement-link", lee.ID), nil, http.StatusNoContent, nil)
 	if got := statementLink(); got != "" {
 		t.Fatalf("revoked statement still linked: %q", got)
+	}
+}
+
+func TestCrewMessageWorkAppliesSignedChangeOrders(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	tc.confirmedQuoteVersion(caseID,
+		costedItem("水電", "插座", "個", 5000, "國際牌", ""),
+		costedItem("水電", "燈具迴路", "迴", 6000, "", ""),
+		costedItem("水電", "洗衣機排水", "處", 1000, "", ""),
+	)
+	tc.decidedChangeOrder(caseID, "調整插座", "", true,
+		costedItem("水電工程", "插座", "個", 2000, "", ""), costedItem("水電", "燈具迴路", "迴", -2000, "", ""), costedItem("水電", "洗衣機排水", "處", -1000, "", ""))
+	tc.decidedChangeOrder(caseID, "等待業主", "", false, costedItem("水電", "插座", "個", 9000, "", ""))
+	var assignment store.CrewAssignment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/schedule", caseID), map[string]any{
+		"trade": "水電", "crewName": "李師傅", "startsOn": "2026-12-16", "endsOn": "2026-12-18",
+	}, http.StatusCreated, &assignment)
+	type line struct {
+		Name          string `json:"name"`
+		Unit          string `json:"unit"`
+		QuantityMilli int64  `json:"quantityMilli"`
+	}
+	want := []line{{"插座", "個", 7000}, {"燈具迴路", "迴", 4000}}
+
+	var link struct {
+		Work struct {
+			Items []line `json:"items"`
+		} `json:"work"`
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", assignment.ID), nil, http.StatusOK, &link)
+	if !slices.Equal(link.Work.Items, want) {
+		t.Fatalf("link message work = %+v, want %+v", link.Work.Items, want)
+	}
+	var reminders struct {
+		Crews []struct {
+			Work []line `json:"work"`
+		} `json:"crews"`
+	}
+	tc.do(http.MethodGet, "/api/day-reminders?day=2026-12-16", nil, http.StatusOK, &reminders)
+	if len(reminders.Crews) != 1 || !slices.Equal(reminders.Crews[0].Work, want) {
+		t.Fatalf("reminder work = %+v, want %+v", reminders.Crews, want)
 	}
 }

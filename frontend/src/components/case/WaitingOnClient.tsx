@@ -97,10 +97,12 @@ function dueText(todo: CaseClientTodo, today: string): string {
   return `${label} ${formatDay(todo.dueOn)}${todo.overdue ? '・已逾期' : ''}`
 }
 
+const billedKinds: ClientTodoKind[] = ['payment', 'design_fee', 'advance']
+
 function waitingText(todo: CaseClientTodo): string {
   const parts: string[] = []
   if (todo.since) {
-    parts.push(todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : '今天送出')
+    parts.push(todo.waitingDays > 0 ? `已等 ${todo.waitingDays} 天` : billedKinds.includes(todo.kind) ? '今天請款' : '今天送出')
   }
   if (todo.kind === 'task') {
     parts.push('業主在進度連結按「我完成了」後會通知您')

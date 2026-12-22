@@ -46,7 +46,7 @@ describe('TodoTemplatesPage', () => {
     expect(items[0]).toHaveValue('清空施工區域物品\n交付鑰匙或門禁卡')
 
     fireEvent.change(screen.getAllByLabelText('範本名稱')[0], { target: { value: '開工前' } })
-    fireEvent.click(screen.getByRole('button', { name: '刪除範本完工收尾' }))
+    fireEvent.click(screen.getByRole('button', { name: '刪除這個範本：完工收尾' }))
     fireEvent.click(screen.getByRole('button', { name: '＋ 新增範本' }))
     fireEvent.change(screen.getAllByLabelText('範本名稱')[1], { target: { value: '交屋前' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))

@@ -223,7 +223,7 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "王太太", OptionID: proposal.Options[0].ID, Comment: "喜歡深一點",
 		Reactions: []store.ProposalReactionInput{{ItemID: proposal.Options[0].Sections[0].Items[0].ID, Reaction: store.ProposalLiked}}}, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/warranty-items", caseID), map[string]any{"items": []map[string]any{{"trade": "浴室防水", "months": 60, "note": ""}}}, http.StatusOK, nil)
-	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{{"name": "主臥", "lengthCm": 420, "widthCm": 360, "heightCm": 280, "note": "含衣櫃"}}}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{{"name": "主臥", "lengthCm": 420, "widthCm": 360, "heightCm": 280, "note": "含衣櫃", "openings": []map[string]any{{"kind": "door", "widthCm": 90, "heightCm": 210, "count": 1}}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-imports", caseID), map[string]string{"text": crewExport}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-days/2026-11-30/digest", caseID), nil, http.StatusOK, nil)
 

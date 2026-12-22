@@ -214,7 +214,7 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
   if (!data) {
     return <ErrorText message={error} />
   }
-  const due = data.items.filter((item) => clientItemDueSoon(item, today))
+  const due = caseData.acceptedAt ? [] : data.items.filter((item) => clientItemDueSoon(item, today))
   const open = data.items.filter((item) => item.status !== 'delivered').length
   const editingId = editing?.id ?? null
   return (

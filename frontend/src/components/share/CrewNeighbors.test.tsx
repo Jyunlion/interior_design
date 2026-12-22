@@ -62,6 +62,16 @@ describe('CrewNeighbors', () => {
     expect(screen.getByText('前一個工種：水電 12/10（四）～12/12（六） 進行中')).toHaveClass('notice--warning')
   })
 
+  it('does not call a trade in rework done', () => {
+    const rework = { requestedAt: '2026-12-13T02:00:00Z', note: '補矽利康', photoIds: [], doneAt: null, doneBy: '', doneNote: '' }
+    const redoing = { ...crew, neighbors: [{ ...crew.neighbors[1], status: 'rework' as const }] }
+    const { rerender } = render(<CrewNeighbors crew={redoing} today="2026-12-13" />)
+    expect(screen.getByText('前一個工種：水電 12/10（四）～12/12（六） 補做中，還沒完工')).toHaveClass('notice--warning')
+    expect(screen.queryByText(/已完工/)).toBeNull()
+    rerender(<CrewNeighbors crew={{ ...redoing, doneAt: '2026-12-18T09:00:00Z', rework }} today="2026-12-19" />)
+    expect(screen.getByRole('listitem', { current: true })).toHaveTextContent('補做中，還沒完工')
+  })
+
   it('renders nothing without other trades', () => {
     const { container } = render(<CrewNeighbors crew={{ ...crew, neighbors: [] }} />)
     expect(container).toBeEmptyDOMElement()

@@ -245,7 +245,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.addDeposit(caseID, map[string]any{"payee": value(canaryDepositPayee), "amount": 30000, "paidOn": "2026-11-20", "expectedRefundOn": "2027-03-31", "note": value(canaryDepositNote)})
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: value(canaryTodo), DueOn: "2026-12-05"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/material-orders", caseID), store.MaterialOrderInput{Item: "霧面灰地磚", Vendor: value(canaryMaterialOrder), Note: value(canaryMaterialNote), Trade: "水電", ExpectedOn: "2027-01-05"}, http.StatusCreated, nil)
-	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), measurementsRequest{Items: []store.MeasurementInput{{Name: "客廳", LengthCm: 500, WidthCm: 400, Note: value(canaryMeasurement)}}}, http.StatusOK, nil)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), measurementsRequest{Items: []store.MeasurementInput{{Name: "客廳", LengthCm: 500, WidthCm: 400, HeightCm: 280, Note: value(canaryMeasurement), Openings: []store.MeasurementOpeningInput{{Kind: store.OpeningWindow, WidthCm: 180, HeightCm: 120, Count: 1}}}}}, http.StatusOK, nil)
 
 	sitePhoto := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "拆除完成", PhotoIDs: []int64{sitePhoto.ID}}, http.StatusCreated, nil)

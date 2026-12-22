@@ -1,0 +1,115 @@
+import { expect, test } from './fixtures.ts'
+import { accessibilityChecker } from './accessibility.ts'
+import { logIn } from './designer.ts'
+import { apiCall, openClient, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+type Id = { id: number }
+type Link = { token: string }
+type Shared = { shareToken: string }
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+test('main designer pages and share pages have no serious or critical WCAG 2.2 AA violations', async ({ page, browser }) => {
+  test.slow()
+  const suffix = uniqueSuffix()
+  const crewName = `阿川${suffix}`
+  const designer = accessibilityChecker(page)
+  await page.route('**/api/health', (route) => route.fulfill({ json: { siteLabel: '測試站' } }))
+  await page.goto('/login')
+  await expect(page.getByText('測試站：資料僅供測試，不是正式資料')).toBeVisible()
+  await designer.check('登入頁與測試站橫幅')
+  await page.unroute('**/api/health')
+  await logIn(page)
+  const { client, clientPage } = await openClient(browser)
+  const shared = accessibilityChecker(clientPage)
+  const openShared = (name: string, token: string) => shared.open(name, `/s/${token}`)
+
+  const quoteItems = [
+    { trade: '水電', name: '廚房專用迴路', unit: '處', quantity: 3, unitPrice: 3600 },
+    { trade: '木作', name: '客廳造型天花板', unit: '坪', quantity: 10, unitPrice: 8000 },
+  ]
+  const { caseId, shareToken: quoteToken } = await seedSentQuote(page, `E2E 無障礙 ${suffix}`, quoteItems, { address: '台北市大安區和平東路一段 1 號' })
+
+  await test.step('quote waiting for the client', async () => {
+    await openShared('報價分享頁', quoteToken)
+  })
+  await apiCall(page, 'POST', `/share/${encodeURIComponent(quoteToken)}/confirm`, { name: '林美華' })
+
+  const orderInput = {
+    title: '拆除後發現給水管老舊需更換',
+    reason: '拆除後才看到',
+    items: [{ trade: '水電', name: '更換給水管', unit: '式', quantityMilli: 1000, unitPrice: 12000, brandModel: '', note: '' }],
+    photoIds: [],
+    extraDays: 2,
+    replyDays: 3,
+  }
+  const sentOrder = await apiCall<Id>(page, 'POST', `/cases/${caseId}/change-orders`, orderInput)
+  const { shareToken: orderToken } = await apiCall<Shared>(page, 'POST', `/change-orders/${sentOrder.id}/send`)
+  const draftOrder = await apiCall<Id>(page, 'POST', `/cases/${caseId}/change-orders`, { ...orderInput, title: '主臥加插座' })
+  const draftQuote = await apiCall<Id>(page, 'POST', `/cases/${caseId}/quotes`, { copyFromQuoteId: null, includeApprovedChanges: false })
+  await apiCall(page, 'PUT', `/quotes/${draftQuote.id}`, { items: quoteItems.map(({ quantity, ...item }) => ({ ...item, quantityMilli: quantity * 1000, brandModel: '', note: '' })), terms: '', discount: 0 })
+  const { milestones } = await apiCall<{ milestones: Id[] }>(page, 'PUT', `/cases/${caseId}/payments`, { milestones: [{ name: '簽約', amount: 60000 }, { name: '尾款', amount: 30800 }] })
+  const { shareToken: paymentToken } = await apiCall<Shared>(page, 'POST', `/payments/${milestones[0].id}/request`)
+  const assignment = await apiCall<Id>(page, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName, crewPhone: '', startsOn: taipeiToday(), endsOn: taipeiDaysFromToday(3), note: '請走側門', sundayWork: true, agreedPay: 65000, dayRate: null })
+  const { token: crewToken } = await apiCall<Link>(page, 'POST', `/schedule/${assignment.id}/link`)
+  await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '木作', crewName: `阿木${suffix}`, crewPhone: '', startsOn: taipeiToday(), endsOn: taipeiDaysFromToday(3), note: '', sundayWork: true, agreedPay: null, dayRate: null })
+  const contact = await apiCall<Id>(page, 'POST', '/crew-contacts', { name: crewName, trades: ['水電'], phone: '', lineId: '', note: '', aliases: [] })
+  const { token: scheduleToken } = await apiCall<Link>(page, 'POST', `/crew-contacts/${contact.id}/schedule-link`)
+  const { token: statementToken } = await apiCall<Link>(page, 'POST', `/crew-contacts/${contact.id}/statement-link`)
+  const uploaded = await page.request.post(`/api/cases/${caseId}/photos`, { multipart: { photo: { name: 'pipes.png', mimeType: 'image/png', buffer: png } } })
+  expect(uploaded.ok()).toBe(true)
+  const photo = (await uploaded.json()) as Id
+  await apiCall(page, 'POST', `/cases/${caseId}/site-logs`, { logDate: taipeiToday(), summary: '水電配管完成', concealedWork: true, photoIds: [photo.id] })
+  await apiCall(page, 'PUT', `/cases/${caseId}/measurements`, { items: [{ name: '客廳', lengthCm: 420, widthCm: 360, heightCm: 280, note: '' }] })
+  await apiCall(page, 'POST', `/cases/${caseId}/punch-items`, { location: '廚房', description: '插座蓋板歪斜', trade: '水電', photoIds: [] })
+  await apiCall(page, 'POST', `/cases/${caseId}/selections`, { location: '浴室', item: '壁磚', spec: '霧面灰', note: '', photoIds: [] })
+  await apiCall(page, 'POST', `/cases/${caseId}/todos`, { title: '確認插座位置', dueOn: taipeiToday(), forClient: false })
+  await apiCall(page, 'POST', '/catalog', { trade: '水電', name: `插座迴路${suffix}`, unit: '處', unitPrice: 1800, brandModel: '', unitCost: null })
+  const { token: progressToken } = await apiCall<Link>(page, 'POST', `/cases/${caseId}/progress-link`)
+  const { token: selectionsToken } = await apiCall<Link>(page, 'POST', `/cases/${caseId}/selections-link`)
+  const { token: acceptanceToken } = await apiCall<Link>(page, 'POST', `/cases/${caseId}/acceptance-link`)
+  const { token: intakeToken } = await apiCall<Link>(page, 'POST', '/client-intakes', { label: `陳小姐${suffix}`, note: '' })
+
+  await test.step('designer pages', async () => {
+    await designer.open('首頁', '/')
+    for (const tab of ['quotes', 'changes', 'meetings', 'payments', 'expenses', 'deposits', 'logs', 'schedule', 'selections', 'documents', 'punch']) {
+      await designer.open(`案件頁 ${tab}`, `/cases/${caseId}?tab=${tab}`)
+    }
+    await designer.open('新增案件', '/cases/new')
+    await designer.open('報價編輯', `/quotes/${draftQuote.id}`)
+    await page.getByRole('button', { name: '從項目庫加入' }).click()
+    await expect(page.getByRole('dialog', { name: '從項目庫加入' })).toBeVisible()
+    await designer.check('報價編輯的項目庫面板')
+    await designer.open('變更單編輯', `/change-orders/${draftOrder.id}`)
+    await designer.open('新增變更單', `/cases/${caseId}/change-orders/new`)
+    await designer.open('丈量', `/cases/${caseId}/measurements`)
+    await designer.open('施工日誌表單', `/cases/${caseId}/site-logs/new`)
+    await designer.open('收支', '/money')
+    await designer.open('項目庫', '/catalog')
+    await designer.open('搜尋', `/search?q=${suffix}`)
+    await designer.open('工作室資料', '/studio')
+    await designer.open('保養須知', '/studio/care-guides')
+    await designer.open('待辦範本', '/studio/todo-templates')
+  })
+
+  await test.step('share pages', async () => {
+    await openShared('變更單分享頁', orderToken)
+    await openShared('請款分享頁', paymentToken)
+    await clientPage.getByRole('button', { name: '我已匯款' }).click()
+    await shared.check('請款分享頁的匯款回報')
+    await openShared('進度分享頁', progressToken)
+    await openShared('師傅進場', crewToken)
+    await clientPage.getByRole('button', { name: /回報完工/ }).click()
+    await shared.check('師傅進場的完工回報')
+    await openShared('師傅行程', scheduleToken)
+    await openShared('師傅對帳單', statementToken)
+    await openShared('選材分享頁', selectionsToken)
+    await openShared('驗收分享頁', acceptanceToken)
+    await openShared('需求調查', intakeToken)
+    await openShared('已確認的報價分享頁', quoteToken)
+  })
+
+  await client.close()
+})

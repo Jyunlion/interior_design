@@ -19,6 +19,8 @@ type shareCase struct {
 	StartOn    string `json:"startOn,omitempty"`
 	FinishOn   string `json:"finishOn,omitempty"`
 
+	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
+
 	WorkCalendar *domain.WorkCalendar `json:"workCalendar,omitempty"`
 }
 
@@ -205,6 +207,8 @@ type shareAcceptance struct {
 	AcceptedAt *time.Time        `json:"acceptedAt"`
 	AcceptedBy string            `json:"acceptedBy"`
 	Signed     bool              `json:"signed"`
+
+	WarrantyEndsOn string `json:"warrantyEndsOn,omitempty"`
 }
 
 type confirmRequest struct {
@@ -308,6 +312,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 	}
 	ctx = store.WithCaseReads(store.WithLoadedCase(ctx, c), c.ID)
 	view := shareView{Kind: link.Kind, Case: shareCase{Name: c.Name, Address: c.Address, ClientName: c.ClientName, StartOn: c.StartOn, FinishOn: c.FinishOn}}
+	if c.AcceptedAt != nil {
+		view.Case.FinishOn = ""
+	}
 	studio, err := a.store.GetStudio(ctx)
 	if err != nil {
 		return shareView{}, err
@@ -328,6 +335,7 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		}
 		quote = quote.ForClient()
 		view.Quote = &quote
+		view.Case.AcceptedAt = c.AcceptedAt
 		view.Installments, err = a.quoteInstallments(ctx, c, quote)
 		return view, err
 	case store.ShareChangeOrder:
@@ -368,6 +376,12 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 			items[index] = items[index].WithoutFixReport()
 		}
 		view.Acceptance = &shareAcceptance{Items: items, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Signed: c.AcceptanceSigned}
+		if c.AcceptedAt != nil {
+			view.ProgressToken = a.store.ActiveShareToken(ctx, store.ShareProgress, link.CaseID)
+			if c.Warranty != nil {
+				view.Acceptance.WarrantyEndsOn = c.Warranty.EndsOn
+			}
+		}
 		return view, err
 	case store.ShareHandover:
 		handover, err := a.store.CaseHandover(ctx, link.CaseID)
@@ -586,9 +600,13 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		return shareProgress{}, err
 	}
 	todos = withFeedbackTodo(todos, feedback)
+	sharedItems := shareClientItems(clientItems, a.todayInTaipei())
+	if c.AcceptedAt != nil {
+		sharedItems = withoutDeadlines(sharedItems)
+	}
 	return shareProgress{Quote: confirmedQuoteForClient(quotes), CareGuides: careGuides, Money: money, CanRequest: c.CanRequestChange(), Requests: requests, Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: summary, Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: schedule, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(allSelections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
-		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: shareClientItems(clientItems, a.todayInTaipei()), BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
+		Appointments: shareAppointments(appointments), Stage: plan.Stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy}, nil
 }
 
 func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {

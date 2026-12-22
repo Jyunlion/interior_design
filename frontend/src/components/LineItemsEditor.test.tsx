@@ -536,6 +536,74 @@ describe('LineItemsEditor measurements', () => {
     expect(screen.getByLabelText('單位')).toHaveValue('尺')
   })
 
+  const measuredRooms = [
+    { name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, note: '' },
+    { name: '主臥', lengthCm: 420, widthCm: 360, heightCm: 0, note: '' },
+  ]
+
+  function RoomsHarness({ start }: { start: DraftItem[] }) {
+    const [items, setItems] = useState<DraftItem[]>(start)
+    return <LineItemsEditor items={items} onChange={setItems} spaces={measuredRooms} addsFromMeasurements />
+  }
+
+  function stubCatalog(catalog: unknown[]) {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(catalog), { headers: { 'Content-Type': 'application/json' } }))))
+  }
+
+  it('sums several rooms into one item and shows the formula', () => {
+    stubCatalog([])
+    render(<RoomsHarness start={[{ ...blankItem('木作'), name: '平釘天花板', unit: '坪' }]} />)
+    fireEvent.click(screen.getByRole('button', { name: /平釘天花板/ }))
+    fireEvent.click(screen.getByRole('button', { name: '帶入丈量' }))
+    const picker = within(screen.getByRole('group', { name: '帶入丈量' }))
+    fireEvent.click(picker.getByRole('button', { name: '全選' }))
+    expect(picker.getByText('客廳：6.4＋主臥：4.6＝11.0 坪')).toBeInTheDocument()
+    expect(picker.getByText('主臥沒填天花高，沒算進去')).toBeInTheDocument()
+    fireEvent.click(picker.getByRole('button', { name: '地坪 11 坪' }))
+    expect(screen.getByLabelText('數量')).toHaveValue('11')
+    expect(screen.getByRole('status')).toHaveTextContent('已帶入客廳、主臥地坪 11 坪')
+  })
+
+  it('adds several measured items at once and asks about the one already quoted', async () => {
+    stubCatalog([{ id: 1, trade: '木作', name: '平釘天花板', unit: '坪', unitPrice: 3800, brandModel: '', unitCost: 0, useCount: 3 }])
+    render(<RoomsHarness start={[{ ...blankItem('木作'), name: '平釘天花板', unit: '坪', quantity: '6', unitPrice: '3600' }]} />)
+    fireEvent.click(screen.getByRole('button', { name: '從丈量一次加入多項' }))
+    const sheet = within(screen.getByRole('dialog', { name: '從丈量加入項目' }))
+    fireEvent.click(await sheet.findByRole('checkbox', { name: /平釘天花板/ }))
+    expect(sheet.getByText('報價已有：6 坪')).toBeInTheDocument()
+    expect(sheet.getByRole('button', { name: '改成 11 坪' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(sheet.getByRole('checkbox', { name: /踢腳板/ }))
+    expect(sheet.getByText('客廳：61.4＋主臥：51.5＝112.9 尺')).toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('button', { name: '加入 1 項、更新 1 項' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('已從丈量加入 1 項、更新 1 項。')
+    expect(screen.getByRole('button', { name: /平釘天花板.*11 坪 × NT\$ 3,600/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /踢腳板.*未定價.*112.9 尺/ })).toBeInTheDocument()
+  })
+
+  it('says what is missing instead of adding nothing', async () => {
+    stubCatalog([{ id: 1, trade: '泥作', name: '浴室地壁磁磚', unit: '坪', unitPrice: 5000, brandModel: '', unitCost: 0, useCount: 3 }])
+    render(<RoomsHarness start={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: '從丈量一次加入多項' }))
+    const sheet = within(screen.getByRole('dialog', { name: '從丈量加入項目' }))
+    const tile = await sheet.findByRole('checkbox', { name: /浴室地壁磁磚/ })
+    fireEvent.click(sheet.getByRole('button', { name: '加入報價' }))
+    expect(sheet.getByRole('alert')).toHaveTextContent('先勾選要報價的項目')
+    fireEvent.click(tile)
+    fireEvent.click(sheet.getByRole('button', { name: '加入報價' }))
+    expect(sheet.getByRole('alert')).toHaveTextContent('「浴室地壁磁磚」還沒選用地坪、天花還是牆面算')
+    fireEvent.click(sheet.getByRole('button', { name: '全部取消' }))
+    fireEvent.click(sheet.getByRole('button', { name: '加入報價' }))
+    expect(sheet.getByRole('alert')).toHaveTextContent('先選空間')
+  })
+
+  it('offers the batch only where the page asks for it', () => {
+    stubCatalog([])
+    render(<LineItemsEditor items={[]} onChange={() => undefined} spaces={measuredRooms} />)
+    expect(screen.queryByRole('button', { name: '從丈量一次加入多項' })).toBeNull()
+  })
+
   it('hides the picker when the case has no measurements', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('[]', { headers: { 'Content-Type': 'application/json' } }))))
     render(<Harness />)

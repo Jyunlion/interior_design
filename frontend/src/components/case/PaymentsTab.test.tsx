@@ -1054,6 +1054,95 @@ describe('PaymentsTab payment requests', () => {
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
     expect(await screen.findByText('溢收 NT$ 500')).toBeInTheDocument()
+    expect(screen.queryByText(/可抵下一期/)).toBeNull()
+  })
+
+  it('says the surplus can go against the next installment while one is unpaid', async () => {
+    const paid: PaymentMilestone = { ...base, status: 'paid', requestedAt: '2026-12-01T00:00:00Z', paidAt: '2026-12-02T00:00:00Z', paidAmount: 30500, shareToken: 'tok' }
+    stubMilestones([paid, { ...base, id: 22, position: 1, name: '中期款' }], () => null)
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+    expect(await screen.findByText('多收的 NT$ 500 可抵下一期「中期款」；請款金額不會自動扣，請先跟業主說好。')).toBeInTheDocument()
+  })
+
+  describe('while an earlier installment is partly paid', () => {
+    const partial: PaymentMilestone = {
+      ...base, status: 'partial', requestedAt: '2026-12-01T00:00:00Z', paidAmount: 10000, shareToken: 'tok',
+      payments: [{ id: 1, paidOn: '2026-12-03', amount: 10000, receiptNo: '' }],
+    }
+    const second: PaymentMilestone = { ...base, id: 22, position: 1, name: '中期款', amount: 40000 }
+
+    it('keeps the sticky bar on the installment still owed and opens its payment form', async () => {
+      const calls = stubMilestones([partial, second], (_method, url, milestones) =>
+        url.endsWith('/payments/21/paid') ? milestones.map((m) => (m.id === 21 ? { ...m, status: 'paid', paidAt: '2026-12-11T00:00:00Z', paidAmount: 30000 } : m)) : null,
+      )
+      render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+      const bar = await screen.findByRole('button', { name: '記錄後續收款：開工款' })
+      expect(screen.getByText('開工款 尚差 NT$ 20,000')).toHaveAttribute('role', 'status')
+      expect(screen.queryByRole('button', { name: /^請款：中期款/ })).toBeNull()
+      fireEvent.click(bar)
+      const form = screen.getByRole('group', { name: '開工款收款' })
+      expect(form).toHaveFocus()
+      expect(within(form).getByLabelText('金額')).toHaveValue('20000')
+      fireEvent.click(within(form).getByRole('button', { name: '確認收款' }))
+      expect(await screen.findByRole('button', { name: /^請款：中期款/ })).toBeInTheDocument()
+      expect(calls).toContain('POST /api/payments/21/paid')
+      expect(screen.getByRole('button', { name: '記錄收款' })).toBeInTheDocument()
+    })
+
+    it('labels payment of the next installment as early and warns before recording it', async () => {
+      stubMilestones([partial, second], () => null)
+      render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+      const early = await screen.findByRole('button', { name: '這期提前收款' })
+      expect(screen.queryByRole('button', { name: '記錄收款' })).toBeNull()
+      fireEvent.click(early)
+      expect(within(screen.getByRole('group', { name: '中期款收款' })).getByText(/「開工款」還差 NT\$ 20,000/)).toBeInTheDocument()
+    })
+
+    it('still bills the next installment after choosing it', async () => {
+      const calls = stubMilestones([partial, second], (_method, url, milestones) =>
+        milestones.map((m) => (url.endsWith(`/payments/${m.id}/request`) ? { ...m, status: 'requested', requestedAt: '2026-12-11T00:00:00Z', shareToken: `tok${m.id}` } : m)),
+      )
+      render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+      fireEvent.click(await screen.findByRole('button', { name: '下一期：中期款' }))
+      const request = await screen.findByRole('button', { name: /^請款：中期款/ })
+      await vi.waitFor(() => expect(request).toBeEnabled(), { timeout: 2000 })
+      fireEvent.click(request)
+      expect(await screen.findByRole('link', { name: '傳到 LINE：中期款請款' })).toBeInTheDocument()
+      expect(calls).toContain('POST /api/payments/22/request')
+    })
+
+    it('moves off the installment just billed once part of it is received', async () => {
+      stubMilestones([base, second], (_method, url, milestones) =>
+        url.endsWith('/payments/21/request')
+          ? milestones.map((m) => (m.id === 21 ? { ...m, status: 'requested', requestedAt: '2026-12-11T00:00:00Z', shareToken: 'tok21' } : m))
+          : url.endsWith('/payments/21/paid')
+            ? milestones.map((m) => (m.id === 21 ? { ...m, status: 'partial', paidAmount: 10000 } : m))
+            : null,
+      )
+      render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+      fireEvent.click(await screen.findByRole('button', { name: /^請款：開工款/ }))
+      await screen.findByRole('link', { name: '傳到 LINE：開工款請款' })
+      fireEvent.click(screen.getAllByRole('button', { name: '記錄收款' })[0])
+      fireEvent.change(screen.getByLabelText('金額'), { target: { value: '10000' } })
+      fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
+      expect(await screen.findByRole('button', { name: '記錄後續收款：開工款' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: '傳到 LINE：開工款請款' })).toBeNull()
+    })
+
+    it('opens the pending transfer report when the client already reported the rest', async () => {
+      const report = { id: 7, amount: 20000, transferredOn: '2026-12-09', accountLast5: '12345', note: '', reportedBy: '王小姐', reportedAt: '2026-12-10T02:00:00Z' }
+      stubMilestones([{ ...partial, transferReports: [report] }, second], () => null)
+      render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+
+      fireEvent.click(await screen.findByRole('button', { name: '確認匯款回報：開工款' }))
+      expect(screen.getByText('依業主回報填入，請對過存摺或網銀再確認。')).toBeInTheDocument()
+      expect(screen.getByLabelText('金額')).toHaveValue('20000')
+    })
   })
 })
 

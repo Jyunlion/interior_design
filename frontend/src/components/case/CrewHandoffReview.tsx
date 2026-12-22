@@ -10,7 +10,7 @@ function CrewHandoffReview({ assignment, run }: Props) {
   }
   const hidden = handoff.hiddenAt !== null
   return (
-    <div className={`crew-handoff${hidden ? ' crew-handoff--hidden' : ''}`} aria-label="給下一個工種的話">
+    <div className={`crew-handoff${hidden ? ' crew-handoff--hidden' : ''}`} role="group" aria-label="給下一個工種的話">
       <div className="row">
         <strong>給下一個工種的話</strong>
         {hidden && <span className="badge badge--warning">已隱藏，師傅看不到</span>}

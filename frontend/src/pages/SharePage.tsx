@@ -133,7 +133,7 @@ function SharePage() {
     )
   }
 
-  const period = planRange(view.case.startOn, view.case.finishOn, view.progress?.acceptedAt)
+  const period = planRange(view.case.startOn, view.case.finishOn, view.case.acceptedAt ?? view.progress?.acceptedAt)
   return (
     <SignerNameContext.Provider value={memory}>
       <main className={`page share-page${view.kind === 'crew' || view.kind === 'punch' ? ' share-page--crew' : ''}`}>
@@ -155,7 +155,7 @@ function SharePage() {
         {view.kind === 'payment' && view.payment && <PaymentView token={token} payment={view.payment} caseInfo={view.case} studio={view.studio} installments={view.installments} invoice={{ enabled: view.invoiceInfoEnabled ?? false, info: view.invoiceInfo }} onUpdated={setView} />}
         {view.kind === 'progress' && view.progress && <ProgressView token={token} progress={view.progress} studio={view.studio} finishOn={view.case.finishOn} calendar={view.case.workCalendar} onUpdated={setView} />}
         {view.kind === 'acceptance' && view.acceptance && (
-          <AcceptanceView token={token} acceptance={view.acceptance} onUpdated={setView} />
+          <AcceptanceView token={token} acceptance={view.acceptance} progressToken={view.progressToken} onUpdated={setView} />
         )}
         {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} progressToken={view.progressToken} onUpdated={setView} />}
         {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}

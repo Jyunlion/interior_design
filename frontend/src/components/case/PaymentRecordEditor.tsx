@@ -45,7 +45,7 @@ function PaymentRecordEditor({ milestone, payment, onSaved, onCancel, onError }:
   }
 
   return (
-    <div className="stack payment-record-editor" aria-label="修改收款紀錄">
+    <div className="stack payment-record-editor" role="group" aria-label="修改收款紀錄">
       <p className="hint">
         {formatDate(payment.paidOn)} 收 {formatMoney(payment.amount)}。金額與收款日已在給業主的收據上，不能改。
       </p>

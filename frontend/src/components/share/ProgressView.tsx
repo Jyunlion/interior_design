@@ -56,7 +56,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
       <WeekAhead days={progress.weekAhead ?? []} upcoming={progress.upcoming} />
       <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
       <ClientTodos token={token} todos={progress.todos} doneTasks={progress.doneTasks} onUpdated={onUpdated} />
-      <ClientSuppliedItems token={token} items={progress.clientItems ?? []} onUpdated={onUpdated} />
+      <ClientSuppliedItems token={token} items={progress.clientItems ?? []} accepted={Boolean(progress.acceptedAt)} onUpdated={onUpdated} />
       <ClientRequestSection
         token={token}
         requests={progress.requests}
@@ -87,7 +87,9 @@ function ProgressView({ token, progress, studio, finishOn, calendar, onUpdated }
       />
       <ScheduleChart items={progress.schedule} today={todayInTaipei()} />
       <DocumentList token={token} documents={progress.documents} />
-      <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={todayInTaipei()} />
+      {!progress.acceptedAt && (
+        <FinishChangeSummary changes={progress.finishChanges} finishOn={finishOn} schedule={progress.schedule} today={todayInTaipei()} />
+      )}
       <PaymentOverview money={progress.money} listedTokens={todoTokens} />
       <ClientDocumentList proposals={progress.proposals ?? []} quote={progress.quote ?? null} changeOrders={progress.changeOrders} onOpen={openDocument} />
       {progress.selections.length > 0 && (

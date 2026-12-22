@@ -147,6 +147,13 @@ func shareClientItems(items []store.ClientItem, today string) []shareClientItem 
 	return shared
 }
 
+func withoutDeadlines(items []shareClientItem) []shareClientItem {
+	for i := range items {
+		items[i].NeededBy, items[i].DueSoon, items[i].Overdue = "", false, false
+	}
+	return items
+}
+
 func clientItemOverdue(item store.ClientItem, today string) bool {
 	return item.Status != store.ClientItemDelivered && item.NeededBy != "" && item.NeededBy < today
 }

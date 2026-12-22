@@ -9,6 +9,7 @@ import BundlePicker from './BundlePicker.tsx'
 import CatalogPicker from './CatalogPicker.tsx'
 import ItemActionsMenu from './ItemActionsMenu.tsx'
 import ItemNameField from './ItemNameField.tsx'
+import MeasuredItemsSheet from './MeasuredItemsSheet.tsx'
 import MeasurementPicker from './MeasurementPicker.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
 import ErrorText from './ErrorText.tsx'
@@ -25,6 +26,7 @@ type Props = {
   areaPing?: number
   needsCheck?: (item: DraftItem) => boolean
   spaces?: Measurement[]
+  addsFromMeasurements?: boolean
   editorRef?: Ref<LineItemsEditorHandle>
   restored?: boolean
 }
@@ -73,10 +75,10 @@ function extrasSummary(item: DraftItem): string {
   return parts.join('・')
 }
 
-function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], editorRef, restored = false }: Props) {
+function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0, needsCheck, spaces = [], addsFromMeasurements = false, editorRef, restored = false }: Props) {
   const [picking, setPicking] = useState(false)
-  const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle'>('none')
-  const [bundleNotice, setBundleNotice] = useState('')
+  const [sheet, setSheet] = useState<'none' | 'addBundle' | 'saveBundle' | 'measured'>('none')
+  const [notice, setNotice] = useState('')
   const [openKey, setOpenKey] = useState<string | null>(() => (restored ? null : (items.find((item) => !item.name.trim())?.key ?? null)))
   const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
   const [units, setUnits] = useState<string[]>(() => quickUnits([]))
@@ -250,12 +252,19 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
     openItem(null)
     setSheet('none')
     const refreshed = expanded.refreshed > 0 ? `，其中 ${expanded.refreshed} 項單價已更新為項目庫最新價` : ''
-    setBundleNotice(`已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。點項目改數量。`)
+    setNotice(`已加入「${bundle.name}」${expanded.items.length} 項${refreshed}。點項目改數量。`)
   }
 
   function bundleSaved(bundle: QuoteBundle) {
     setSheet('none')
-    setBundleNotice(`已存成套組「${bundle.name}」（${bundle.items.length} 項），可在項目庫頁管理。`)
+    setNotice(`已存成套組「${bundle.name}」（${bundle.items.length} 項），可在項目庫頁管理。`)
+  }
+
+  function addMeasured(next: DraftItem[], summary: string) {
+    onChange(next)
+    openItem(null)
+    setSheet('none')
+    setNotice(`已從丈量${summary}。`)
   }
 
   const canSaveBundle = items.some((item) => !item.deduction && item.name.trim())
@@ -486,9 +495,14 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
           存成套組
         </button>
       </div>
-      {bundleNotice && (
+      {addsFromMeasurements && spaces.length > 0 && (
+        <button type="button" className="button button--secondary button--block" onClick={() => setSheet('measured')}>
+          從丈量一次加入多項
+        </button>
+      )}
+      {notice && (
         <p className="notice" role="status">
-          {bundleNotice}
+          {notice}
         </p>
       )}
       {!isOrderedByTrade(items) && (
@@ -504,6 +518,7 @@ function LineItemsEditor({ items, onChange, allowDeduction = false, areaPing = 0
       )}
       {picking && <CatalogPicker onPick={addFromCatalog} onClose={() => setPicking(false)} />}
       {sheet === 'addBundle' && <BundlePicker onPick={addBundle} onClose={() => setSheet('none')} />}
+      {sheet === 'measured' && <MeasuredItemsSheet spaces={spaces} items={items} onApply={addMeasured} onClose={() => setSheet('none')} />}
       {sheet === 'saveBundle' && <SaveBundleSheet items={items} onSaved={bundleSaved} onClose={() => setSheet('none')} />}
     </div>
   )

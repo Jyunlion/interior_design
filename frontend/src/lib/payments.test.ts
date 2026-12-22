@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, outstandingDaysText, unpaidRequested, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, billingByCase, combinedPaymentMessage, combinedPaymentTotal, combinedReminderMessage, outstandingDaysText, unpaidRequested, dismissedReportBrief, overdueDaysText, overdueNudgeMessage, overduePayments, remindedText, dismissedReportMessage, dismissedReportNotice, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentDueText, paymentLabel, paymentMessage, paymentMethodLabel, paymentMethodText, paymentShortfall, receiptMessage, suggestedTransferAmount, transferBatches, transferPendingText, transferReportSummary } from './payments.ts'
 
 const milestone: PaymentMilestone = {
   id: 1,
@@ -125,6 +125,22 @@ describe('partial payments', () => {
     expect(paymentBalanceText(partial)).toBe('已收 NT$ 30,000，尚差 NT$ 4,920')
     expect(paymentBalanceText({ ...partial, status: 'overdue' })).toBe('已收 NT$ 30,000，尚差 NT$ 4,920')
     expect(paymentBalanceText(milestone)).toBe('')
+  })
+
+  it('is partly paid only while something is still owed', () => {
+    expect(partlyPaid(partial)).toBe(true)
+    expect(partlyPaid({ ...partial, status: 'overdue' })).toBe(true)
+    expect(partlyPaid({ ...partial, status: 'requested', paidAmount: 0 })).toBe(false)
+    expect(partlyPaid({ ...partial, status: 'paid', waivedAmount: 4920 } as PaymentMilestone)).toBe(false)
+  })
+
+  it('offers the surplus against the next unpaid installment only when one remains', () => {
+    const overpaid = { amount: 30000, paidAmount: 35000, status: 'paid' as const }
+    const later = [{ name: '中期款', status: 'paid' as const }, { name: '尾款', status: 'requested' as const }]
+    expect(overpaymentOffsetHint(overpaid, later)).toBe('多收的 NT$ 5,000 可抵下一期「尾款」；請款金額不會自動扣，請先跟業主說好。')
+    expect(overpaymentOffsetHint(overpaid, later.slice(0, 1))).toBe('')
+    expect(overpaymentOffsetHint({ ...overpaid, paidAmount: 30000 }, later)).toBe('')
+    expect(overpaymentOffsetHint(partial, later)).toBe('')
   })
 
   it('notes overpayment and waived shortfalls once closed', () => {

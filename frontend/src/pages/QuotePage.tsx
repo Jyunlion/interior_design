@@ -376,6 +376,7 @@ function QuotePage() {
           areaPing={caseData?.areaPing ?? 0}
           needsCheck={areaCheck ? (item) => needsAreaCheck(areaCheck, item) : undefined}
           spaces={spaces}
+          addsFromMeasurements
           onChange={(next) => {
             setDrafts(next)
             markEdited()
