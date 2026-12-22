@@ -38,6 +38,7 @@ function WorkList({ items, cancelled = new Map(), progress }: WorkListProps) {
             {progress?.unfinished.has(item.key) && <span className="badge badge--rejected crew-work__deduction">還沒完成</span>}
             {item.quantityMilli < 0 && <span className="badge badge--warning crew-work__deduction">減項</span>}
             {cancelled.has(item.key) && <span className="badge badge--warning crew-work__deduction">不用做（變更單 #{cancelled.get(item.key)}）</span>}
+            {item.space && <span className="badge crew-work__space">{item.space}</span>}
             {item.name}
           </span>
           <span className="crew-work__quantity">

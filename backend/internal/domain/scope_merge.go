@@ -17,15 +17,16 @@ func FinalScope(quoteItems []LineItem, changeOrders [][]LineItem) []LineItem {
 }
 
 func deductScope(items []LineItem, deduction LineItem) []LineItem {
-	for i, item := range items {
-		if !sameScopeItem(item, deduction) {
-			continue
-		}
-		items[i].QuantityMilli += deduction.QuantityMilli
-		if items[i].QuantityMilli <= 0 {
-			return append(items[:i], items[i+1:]...)
-		}
+	index := slices.IndexFunc(items, func(item LineItem) bool { return sameScopeItem(item, deduction) && item.Space == deduction.Space })
+	if index < 0 {
+		index = slices.IndexFunc(items, func(item LineItem) bool { return sameScopeItem(item, deduction) })
+	}
+	if index < 0 {
 		return items
+	}
+	items[index].QuantityMilli += deduction.QuantityMilli
+	if items[index].QuantityMilli <= 0 {
+		return slices.Delete(items, index, index+1)
 	}
 	return items
 }
@@ -53,6 +54,9 @@ func combineSameItems(items []LineItem) []LineItem {
 			continue
 		}
 		combined[index].QuantityMilli += item.QuantityMilli
+		if combined[index].Space != item.Space {
+			combined[index].Space = ""
+		}
 	}
 	return combined
 }

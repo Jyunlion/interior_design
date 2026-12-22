@@ -6,7 +6,7 @@ import { crewClaimsAnchor } from './crewClaims.ts'
 import { casePageReadiness, readinessDetail, readinessPath } from './crewReadiness.ts'
 import { crewRequestsAnchor } from './crewRequests.ts'
 import { delayRiskSummary } from './delayRisk.ts'
-import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
+import { unseenByCrews, unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 import { todayInTaipei } from './format.ts'
 import { listPath } from './clientList.ts'
 import { needsPath } from './needs.ts'
@@ -144,18 +144,18 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
 }
 
 function drawingUpdateAlert({ id, summary }: Case, today: string): CaseAlert[] {
-  const unseen = summary.unseenDrawings ?? []
+  const unseen = unseenByCrews(summary)
   if (unseen.length === 0) {
     return []
   }
-  const soonest = unseen.map((drawing) => drawing.startsOn).sort()[0]
+  const soonest = unseen.map((crew) => crew.startsOn).sort()[0]
   const working = soonest <= today
   return [
     {
       key: 'drawingUpdates',
-      title: `${focusLabels.drawingUpdates} ${unseenCrewCount(summary)} 組`,
-      note: unseenDrawingText(unseen),
-      opens: { to: drawingUpdatesPath(id, unseen) },
+      title: `${unseenCrewsLabel([summary])} ${unseenCrewCount(summary)} 組`,
+      note: unseenChangesText(summary),
+      opens: { to: unseenChangesPath(id, summary) },
       like: 'drawingUpdates',
       dueOn: working ? today : soonest,
       timing: working ? '施工中' : `${formatDay(soonest)}進場`,

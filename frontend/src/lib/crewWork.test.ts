@@ -19,6 +19,21 @@ describe('cancelledQuoteItems', () => {
     expect(cancelledQuoteItems(items)).toEqual(new Map([['quote:1', 2]]))
   })
 
+  it('marks only the room a change order takes out', () => {
+    const rooms = [
+      workItem({ key: 'quote:1', name: '乳膠漆', space: '客廳', quantityMilli: 14000 }),
+      workItem({ key: 'quote:2', name: '乳膠漆', space: '主臥', quantityMilli: 12000 }),
+      workItem({ key: 'change:1', name: '乳膠漆', space: '主臥', quantityMilli: -12000, changeOrderNumber: 1 }),
+    ]
+    expect(cancelledQuoteItems(rooms)).toEqual(new Map([['quote:2', 1]]))
+    expect(cancelledQuoteItems([...rooms, workItem({ key: 'change:2', name: '乳膠漆', quantityMilli: -14000, changeOrderNumber: 2 })])).toEqual(
+      new Map([
+        ['quote:2', 2],
+        ['quote:1', 2],
+      ]),
+    )
+  })
+
   it('needs the same unit to match', () => {
     expect(cancelledQuoteItems([items[0], { ...items[2], unit: '式' }]).size).toBe(0)
   })

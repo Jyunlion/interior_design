@@ -114,6 +114,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   delayRisks: homeSamples.delayRisk,
   crewReadiness: homeSamples.crewReadiness,
   unseenDrawings: homeSamples.drawingUpdates,
+  unseenCrewChanges: { unseenCrewChanges: [{ assignmentId: 3, trade: '木作', startsOn: today, sections: ['standards'] }] },
   crewChangeDrafts: homeSamples.crewChangeDrafts,
   changeDrafts: homeSamples.changeDrafts,
   outdatedCreditQuotes: homeSamples.quoteCredit,

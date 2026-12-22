@@ -187,35 +187,39 @@ func TestElectricianSeesTheLatestOutletsAndWhatChanged(t *testing.T) {
 		t.Fatalf("no list yet, but the electrician sees %+v", view.Outlets)
 	}
 	token := tc.sentOutlets(caseID, outletSpec("主臥", "雙插", 2, 60, "床頭"))
-	first := crew.shareView(electrician).Crew.Outlets
-	if first == nil || len(first.Lines) != 1 || first.ConfirmedAt != nil || first.Previous != nil {
-		t.Fatalf("first look = %+v", first)
+	listed := crew.shareView(electrician).Crew
+	first := listed.Outlets
+	if first == nil || len(first.Lines) != 1 || first.ConfirmedAt != nil || listed.ContentUpdate == nil || len(listed.ContentUpdate.Outlets.Before) != 0 || len(listed.ContentUpdate.Outlets.After) != 1 {
+		t.Fatalf("list made after the first look = %+v, changes = %+v", first, listed.ContentUpdate)
 	}
-	if view := crew.shareView(carpenter).Crew; view.Outlets != nil {
-		t.Fatalf("the carpenter sees %+v", view.Outlets)
+	if view := crew.shareView(carpenter).Crew; view.Outlets != nil || view.ContentUpdate != nil {
+		t.Fatalf("the carpenter sees %+v, %+v", view.Outlets, view.ContentUpdate)
 	}
+	seen := func(token, fingerprint string, wantStatus int) {
+		t.Helper()
+		crew.do(http.MethodPost, "/api/share/"+token+"/changes-seen", crewChangesSeenRequest{Seen: fingerprint}, wantStatus, nil)
+	}
+	seen(electrician, listed.ContentUpdate.Seen, http.StatusOK)
 	tc.confirmOutlets(token, store.OutletsReply{Notes: []store.ListNoteInput{{ID: first.Lines[0].ID, Note: "再高一點"}}}, http.StatusOK)
-	confirmed := crew.shareView(electrician).Crew.Outlets
-	if confirmed.ConfirmedAt == nil || confirmed.Previous != nil || !confirmed.Lines[0].Checking {
-		t.Fatalf("after the client confirmed = %+v", confirmed)
+	confirmed := crew.shareView(electrician).Crew
+	if confirmed.Outlets.ConfirmedAt == nil || confirmed.ContentUpdate != nil || !confirmed.Outlets.Lines[0].Checking {
+		t.Fatalf("after the client confirmed = %+v, changes = %+v", confirmed.Outlets, confirmed.ContentUpdate)
 	}
 
 	tc.editOutlet(first.Lines[0].ID, outletSpec("主臥", "雙插", 2, 75, "床頭"))
-	changed := crew.shareView(electrician).Crew.Outlets
-	if changed.ConfirmedAt != nil || len(changed.Previous) != 1 || *changed.Previous[0].HeightCm != 60 || *changed.Lines[0].HeightCm != 75 || changed.Lines[0].Checking {
-		t.Fatalf("after a change = %+v", changed)
+	changed := crew.shareView(electrician).Crew
+	change := changed.ContentUpdate.Outlets
+	if changed.Outlets.ConfirmedAt != nil || len(change.Before) != 1 || *change.Before[0].HeightCm != 60 || *change.After[0].HeightCm != 75 || *changed.Outlets.Lines[0].HeightCm != 75 || changed.Outlets.Lines[0].Checking {
+		t.Fatalf("after a change = %+v, changes = %+v", changed.Outlets, change)
 	}
-	seen := func(token, fingerprint string, wantStatus int) {
-		crew.do(http.MethodPost, "/api/share/"+token+"/outlets-seen", crewOutletsSeenRequest{Seen: fingerprint}, wantStatus, nil)
-	}
-	seen(electrician, first.Seen, http.StatusConflict)
-	seen(carpenter, changed.Seen, http.StatusNotFound)
-	seen(electrician, changed.Seen, http.StatusOK)
-	if again := crew.shareView(electrician).Crew.Outlets; again.Previous != nil {
+	seen(electrician, listed.ContentUpdate.Seen, http.StatusConflict)
+	seen(carpenter, changed.ContentUpdate.Seen, http.StatusConflict)
+	seen(electrician, changed.ContentUpdate.Seen, http.StatusOK)
+	if again := crew.shareView(electrician).Crew.ContentUpdate; again != nil {
 		t.Fatalf("the change was already seen, but still shown: %+v", again)
 	}
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/outlets/%d", first.Lines[0].ID), nil, http.StatusOK, nil)
-	if emptied := crew.shareView(electrician).Crew.Outlets; emptied == nil || len(emptied.Lines) != 0 || len(emptied.Previous) != 1 {
+	if emptied := crew.shareView(electrician).Crew; emptied.Outlets == nil || len(emptied.Outlets.Lines) != 0 || len(emptied.ContentUpdate.Outlets.Before) != 1 || len(emptied.ContentUpdate.Outlets.After) != 0 {
 		t.Fatalf("after everything was removed = %+v", emptied)
 	}
 }
@@ -227,8 +231,8 @@ func TestDesignerPreviewDoesNotCountAsTheElectricianLooking(t *testing.T) {
 	outlet := tc.addOutlets(caseID, outletSpec("主臥", "雙插", 2, 60, "床頭")).Outlets[0]
 	tc.shareView(electrician)
 	tc.editOutlet(outlet.ID, outletSpec("主臥", "雙插", 2, 75, "床頭"))
-	if first := tc.anonymous().shareView(electrician).Crew.Outlets; first.Previous != nil {
-		t.Fatalf("the electrician never saw the old height: %+v", first.Previous)
+	if first := tc.anonymous().shareView(electrician).Crew; first.ContentUpdate != nil {
+		t.Fatalf("the electrician never saw the old height: %+v", first.ContentUpdate)
 	}
 }
 
@@ -321,4 +325,59 @@ func TestOutletsAreExportedAndDeletedWithTheCase(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", caseID), nil, http.StatusOK, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusNoContent, nil)
 	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/outlets", caseID), nil, http.StatusNotFound, nil)
+}
+
+func outletItem(kind string, quantity, counted int64) map[string]any {
+	line := item("水電", kind, "處", quantity*1000, 900)
+	line["outletKind"], line["outletCount"] = kind, counted
+	return line
+}
+
+func (tc *testClient) quoteWithOutlets(caseID, quantity, counted int64) store.Quote {
+	tc.t.Helper()
+	return tc.editQuote(tc.newQuote(caseID).ID, 0, map[string]any{"items": []map[string]any{outletItem("雙插", quantity, counted)}})
+}
+
+func TestQuoteLinesRememberTheOutletCountTheyCameFrom(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newOutletsCase(t)
+	quote := tc.quoteWithOutlets(caseID, 13, 12)
+	if line := quote.Items[0]; line.OutletKind != "雙插" || line.OutletCount != 12 || line.Amount != 11700 || quote.Total != 11700 {
+		t.Fatalf("draft line = %+v, total %d", line, quote.Total)
+	}
+	var listed []store.Quote
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/quotes", caseID), nil, http.StatusOK, &listed)
+	if listed[0].Items[0].OutletCount != 12 {
+		t.Fatalf("listed line = %+v", listed[0].Items[0])
+	}
+	for _, line := range []map[string]any{outletItem(strings.Repeat("插", 21), 1, 1), outletItem("雙插", 1, -1), outletItem("雙插", 1, 99*150+1)} {
+		tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", quote.ID), map[string]any{"items": []map[string]any{line}}, http.StatusBadRequest, nil)
+	}
+
+	sent := tc.quoteAction(quote.ID, "send", http.StatusOK)
+	sigDataURL, _ := signaturePNG(t)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+sent.ShareToken+"/confirm", map[string]string{"name": "王太太", "signature": sigDataURL}, http.StatusOK, nil)
+	tc.addOutlets(caseID, outletSpec("主臥", "雙插", 20, 60, "床頭"))
+	tc.do(http.MethodPut, fmt.Sprintf("/api/quotes/%d", quote.ID), map[string]any{"items": []map[string]any{outletItem("雙插", 20, 20)}}, http.StatusConflict, nil)
+	if revision := tc.newQuote(caseID); revision.Items[0].OutletKind != "雙插" || revision.Items[0].OutletCount != 12 || revision.Items[0].QuantityMilli != 13000 {
+		t.Fatalf("revision = %+v", revision.Items)
+	}
+}
+
+func TestOutletCountsStayWithTheirOwnCase(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newOutletsCase(t)
+	quote := tc.quoteWithOutlets(caseID, 12, 12)
+	var copied store.Quote
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/quotes", tc.newCase("李宅")), createQuoteRequest{CopyFromQuoteID: quote.ID}, http.StatusCreated, &copied)
+	if line := copied.Items[0]; line.OutletKind != "" || line.OutletCount != 0 || line.QuantityMilli != 12000 || line.UnitPrice != 900 {
+		t.Fatalf("copied line = %+v", line)
+	}
+	var bundle store.QuoteBundle
+	tc.do(http.MethodPost, "/api/quote-bundles", map[string]any{"name": "插座", "items": []map[string]any{outletItem("雙插", 1, 1)}}, http.StatusCreated, &bundle)
+	var order store.ChangeOrder
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), map[string]any{"title": "加插座", "items": []map[string]any{outletItem("雙插", 2, 2)}}, http.StatusCreated, &order)
+	if bundle.Items[0].OutletKind != "" || order.Items[0].OutletKind != "" || order.Items[0].OutletCount != 0 {
+		t.Fatalf("bundle = %+v, change order = %+v", bundle.Items, order.Items)
+	}
 }

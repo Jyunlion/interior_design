@@ -15,7 +15,9 @@ type CrewDates struct {
 const (
 	crewDateChangeColumns = `a.known_starts_on, a.known_ends_on, a.known_confirmed, a.dates_changed_at, a.dates_seen_at`
 
-	confirmCurrentDates = `known_starts_on = starts_on, known_ends_on = ends_on, known_confirmed = TRUE, dates_changed_at = NULL, confirmed_standards = work_standards, dates_seen_at = ?`
+	confirmCurrentDates = `known_starts_on = starts_on, known_ends_on = ends_on, known_confirmed = TRUE, dates_changed_at = NULL, dates_seen_at = ?`
+
+	crewReplaced = `a.crew_name <> '' AND a.crew_name <> ? AND (a.starts_on <> ? OR a.ends_on <> ?)`
 
 	unseenCrewVisit = `a.dates_seen_at IS NULL AND a.done_at IS NULL AND a.ends_on >= ? AND a.case_id IN (SELECT id FROM cases WHERE archived_at IS NULL) AND ` + crewContactMatch
 )
@@ -61,8 +63,8 @@ func moveCrewDates(ctx context.Context, tx *Tx, id int64, to CrewDates, now stri
 
 func forgetDatesOfReplacedCrew(ctx context.Context, tx *Tx, id int64, crewName string, to CrewDates) error {
 	_, err := tx.ExecContext(ctx,
-		`UPDATE crew_assignments SET known_starts_on = '', known_ends_on = '', known_confirmed = FALSE, confirmed_standards = '', dates_seen_at = NULL
-		 WHERE id = ? AND crew_name <> '' AND crew_name <> ? AND (starts_on <> ? OR ends_on <> ?)`, id, crewName, to.StartsOn, to.EndsOn)
+		`UPDATE crew_assignments a SET known_starts_on = '', known_ends_on = '', known_confirmed = FALSE, dates_seen_at = NULL
+		 WHERE a.id = ? AND `+crewReplaced, id, crewName, to.StartsOn, to.EndsOn)
 	if err != nil {
 		return fmt.Errorf("forget dates of replaced crew: %w", err)
 	}

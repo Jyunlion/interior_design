@@ -70,6 +70,10 @@ func Open(ctx context.Context, databaseURL string, photos blob.Store) (*Store, e
 		_ = sqlDB.Close()
 		return nil, err
 	}
+	if err := fillCrewContentViews(ctx, db); err != nil {
+		_ = sqlDB.Close()
+		return nil, err
+	}
 	return &Store{db: db, now: time.Now, photos: photos}, nil
 }
 

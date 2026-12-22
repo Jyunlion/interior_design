@@ -3,8 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -302,34 +300,8 @@ type CrewOutlet struct {
 }
 
 type CrewOutlets struct {
-	Lines       []CrewOutlet     `json:"lines"`
-	ConfirmedAt *time.Time       `json:"confirmedAt"`
-	Previous    []CrewOutletLine `json:"previous"`
-	Seen        string           `json:"seen"`
-}
-
-const recordFirstOutletView = `INSERT INTO crew_outlet_views (crew_assignment_id, case_id, lines, seen_at)
-	SELECT a.id, a.case_id, (SELECT json_agg(json_build_object('id', o.id, 'space', o.space, 'kind', o.kind, 'quantity', o.quantity, 'heightCm', o.height_cm, 'purpose', o.purpose, 'note', o.note) ORDER BY o.id)
-		FROM case_outlets o WHERE o.case_id = a.case_id)::text, ?
-	FROM opened JOIN crew_assignments a ON a.id = opened.target_id WHERE opened.kind = '` + string(ShareCrew) + `' AND ` + outletsUnseenByCrew + ` ON CONFLICT (crew_assignment_id) DO NOTHING`
-
-const outletsUnseenByCrew = `a.trade LIKE '%` + electricalTrade + `%' AND EXISTS (SELECT 1 FROM case_outlets o WHERE o.case_id = a.case_id)
-	AND NOT EXISTS (SELECT 1 FROM crew_outlet_views v WHERE v.crew_assignment_id = a.id)`
-
-func crewOutletLines(outlets []Outlet) []CrewOutletLine {
-	lines := make([]CrewOutletLine, len(outlets))
-	for i, outlet := range outlets {
-		lines[i] = CrewOutletLine{ID: outlet.ID, OutletSpec: outlet.OutletSpec}
-	}
-	return lines
-}
-
-func crewOutletsHash(lines []CrewOutletLine) string {
-	var content strings.Builder
-	for _, line := range lines {
-		content.WriteString("\n" + OutletLine{ID: line.ID, OutletSpec: line.OutletSpec}.agreedContent())
-	}
-	return contentHash(content.String())
+	Lines       []CrewOutlet `json:"lines"`
+	ConfirmedAt *time.Time   `json:"confirmedAt"`
 }
 
 func (s *Store) CrewOutlets(ctx context.Context, assignment CrewAssignment) (*CrewOutlets, error) {
@@ -340,65 +312,16 @@ func (s *Store) CrewOutlets(ctx context.Context, assignment CrewAssignment) (*Cr
 	if err != nil {
 		return nil, err
 	}
-	seen, err := s.crewOutletView(ctx, assignment.ID)
-	if err != nil || len(state.items)+len(seen) == 0 {
-		return nil, err
+	emptied := assignment.crewUpdate != nil && assignment.crewUpdate.Outlets != nil
+	if len(state.items) == 0 && !emptied {
+		return nil, nil
 	}
-	current := crewOutletLines(state.items)
-	shown := &CrewOutlets{Lines: make([]CrewOutlet, len(current)), Seen: crewOutletsHash(current)}
-	for i, line := range current {
-		shown.Lines[i] = CrewOutlet{CrewOutletLine: line, Checking: state.items[i].NeedsReview}
+	shown := &CrewOutlets{Lines: make([]CrewOutlet, len(state.items))}
+	for i, outlet := range state.items {
+		shown.Lines[i] = CrewOutlet{CrewOutletLine: CrewOutletLine{ID: outlet.ID, OutletSpec: outlet.OutletSpec}, Checking: outlet.NeedsReview}
 	}
 	if state.confirmed != nil && !state.awaiting() {
 		shown.ConfirmedAt = &state.confirmed.ConfirmedAt
 	}
-	if seen != nil && assignment.DoneAt == nil && crewOutletsHash(seen) != shown.Seen {
-		shown.Previous = seen
-	}
 	return shown, nil
-}
-
-func (s *Store) crewOutletView(ctx context.Context, assignmentID int64) ([]CrewOutletLine, error) {
-	var raw string
-	err := s.db.QueryRowContext(ctx, `SELECT lines FROM crew_outlet_views WHERE crew_assignment_id = ?`, assignmentID).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read crew outlet view: %w", err)
-	}
-	lines := []CrewOutletLine{}
-	if err := json.Unmarshal([]byte(raw), &lines); err != nil {
-		return nil, fmt.Errorf("decode crew outlet view: %w", err)
-	}
-	return lines, nil
-}
-
-func (s *Store) MarkCrewOutletsSeen(ctx context.Context, assignment CrewAssignment, seen string) error {
-	if !domain.SameTrade(assignment.Trade, electricalTrade) {
-		return ErrNotFound
-	}
-	return s.inTx(ctx, func(tx *Tx) error {
-		var caseID int64
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, assignment.CaseID).Scan(&caseID); err != nil {
-			return notFoundIfNoRows(err)
-		}
-		outlets, err := outletList.queryItems(ctx, tx, `case_id = ?`, caseID)
-		if err != nil {
-			return err
-		}
-		current := crewOutletLines(outlets)
-		if seen != crewOutletsHash(current) {
-			return fmt.Errorf("%w: outlets changed since the crew opened them", ErrContentChanged)
-		}
-		lines, err := json.Marshal(current)
-		if err != nil {
-			return fmt.Errorf("encode crew outlet view: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO crew_outlet_views (crew_assignment_id, case_id, lines, seen_at) VALUES (?, ?, ?, ?)
-			ON CONFLICT (crew_assignment_id) DO UPDATE SET lines = excluded.lines, seen_at = excluded.seen_at`, assignment.ID, caseID, string(lines), s.timestamp()); err != nil {
-			return fmt.Errorf("record crew outlet view: %w", err)
-		}
-		return nil
-	})
 }

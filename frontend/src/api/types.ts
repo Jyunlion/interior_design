@@ -8,6 +8,9 @@ export type LineItem = {
   note: string
   unitCost?: number
   selectionId?: number
+  space?: string
+  outletKind?: string
+  outletCount?: number
 }
 
 export type LineItemView = LineItem & { amount: number }
@@ -117,6 +120,7 @@ export type CaseSummary = {
   delayRisks?: DelayRisk[]
   crewReadiness?: CrewReadiness[]
   unseenDrawings?: UnseenDrawing[]
+  unseenCrewChanges?: UnseenCrewChange[]
   crewChangeDrafts?: number[]
   changeDrafts?: number[]
   outdatedCreditQuotes?: number[]
@@ -240,6 +244,7 @@ export type SignedDesignFee = { agreementId: number; version: number; total: num
 
 export type QuoteDiffItem = {
   trade: string
+  space?: string
   name: string
   unit: string
   quantityMilli: number
@@ -683,6 +688,14 @@ export type UnseenDrawing = {
   startsOn: string
 }
 
+export type UnseenCrewChange = { assignmentId: number; trade: string; crewName?: string; startsOn: string; sections: ('standards' | 'note' | 'outlets')[] }
+
+export type BeforeAfter<T> = { before: T; after: T }
+
+export type CrewContentChange = { standards?: BeforeAfter<string[]>; note?: BeforeAfter<string>; outlets?: BeforeAfter<CrewOutletLine[]> }
+
+export type ShareCrewContentUpdate = CrewContentChange & { seen: string }
+
 export type ShareDrawingUpdate = DrawingVersionRef & { title: string; changes: DrawingChange[]; previous: DrawingVersionRef | null }
 
 export type ShareDrawingView = { documentId: number; at: string; by: string }
@@ -913,6 +926,7 @@ export type ShareCrew = {
   rework?: CrewRework | null
   photoItems?: ShareCrewPhotoItem[]
   standards?: ShareCrewStandard[]
+  contentUpdate?: ShareCrewContentUpdate
   coverHolds?: CoverHold[]
 }
 
@@ -973,6 +987,7 @@ export type CrewWork = {
 export type CrewWorkItem = {
   key: string
   name: string
+  space?: string
   brandModel: string
   unit: string
   quantityMilli: number
@@ -1017,6 +1032,7 @@ export type CrewUnfinishedResolveInput = {
 export type CrewUnfinishedItem = {
   key: string
   name: string
+  space?: string
   changeOrderNumber: number
 }
 
@@ -1248,6 +1264,8 @@ export type CrewAssignment = CrewAssignmentInput & {
   reschedule: CrewRescheduleRequest | null
   dateChange?: CrewDates
   datesSeenAt?: string | null
+  contentChange?: CrewContentChange
+  contentSeenAt?: string
   claimedPay: number
   payAck?: CrewPayAck | null
   laborDays?: CrewLaborDay[]
@@ -1279,6 +1297,7 @@ export type NextTradeNotice = {
 
 export type CaseCrewAssignment = ScheduledCrew & {
   nextTrade: NextTradeNotice | null
+  drawingUpdates?: CrewDrawingStatus[]
 }
 
 export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'repair_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed'
@@ -1776,7 +1795,7 @@ export type OpenOverpayments = { total: number; items: OpenOverpayment[] }
 
 export type YearEndRefund = { refundId: number; caseId: number; caseName: string; refundedOn: string; method: ClientRefundMethod; amount: number }
 
-export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement'
+export type SearchKind = 'case' | 'site_log' | 'change_order' | 'todo' | 'meeting' | 'client_request' | 'punch' | 'repair' | 'crew' | 'quote_item' | 'selection' | 'expense' | 'deposit' | 'crew_request' | 'crew_issue' | 'appointment' | 'measurement' | 'proposal' | 'material' | 'design_agreement' | 'need' | 'outlet'
 
 export type SearchHit = {
   id: number
@@ -3376,7 +3395,7 @@ export type ConfirmOutletsInput = {
   added: OutletAdditionInput[]
 }
 
-export type CrewOutletsSeenInput = { seen: string }
+export type CrewChangesSeenInput = { seen: string }
 
 export type OutletLine = OutletInput & { id: number; clientNote: string; addedByClient: boolean }
 
@@ -3400,6 +3419,4 @@ export type CrewOutletLine = OutletInput & { id: number; checking?: boolean }
 export type ShareCrewOutlets = {
   lines: CrewOutletLine[]
   confirmedAt: string | null
-  previous: CrewOutletLine[] | null
-  seen: string
 }

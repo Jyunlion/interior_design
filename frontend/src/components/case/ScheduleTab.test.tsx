@@ -375,6 +375,66 @@ describe('ScheduleTab', () => {
     expect(screen.queryByText(/已讀/)).toBeNull()
   })
 
+  describe('content the crew has not seen', () => {
+    const seen = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿強', crewPhone: '', startsOn: '2099-12-28', endsOn: '2099-12-28', note: '', standards: ['管線走牆'], confirmedAt: '2026-12-01T02:00:00Z', confirmedBy: '阿強', datesSeenAt: '2026-12-01T02:00:00Z', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay: null }
+    const contentChange = { standards: { before: ['管線走牆', '先放樣'], after: ['管線走牆'] }, note: { before: '', after: '先做主臥' } }
+    const drawingUpdates = [{ groupId: 1, documentId: 9, title: '配電圖', version: 2, updatedAt: '2026-12-22T02:00:00Z', contentType: 'application/pdf', assignmentId: 4, trade: '水電', crewName: '阿強', startsOn: '2099-12-28', state: 'waiting', changes: [{ version: 2, updatedAt: '2026-12-22T02:00:00Z', note: '插座右移' }] }]
+    const drawingGap = { assignmentId: 4, trade: '水電', crewName: '阿強', startsOn: '2099-12-28', late: false, gaps: [{ kind: 'drawing_update', id: 9, names: ['配電圖 第 2 版'] }] }
+
+    function showSchedule(first: object, afterSaving: object = first, readiness: object[] = []) {
+      let rows = first
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (init?.method === 'PUT') {
+            rows = afterSaving
+            return Promise.resolve(jsonResponse({ ...afterSaving, shareToken: 'tok' }))
+          }
+          if (init?.method === 'POST') {
+            return Promise.resolve(jsonResponse({ token: 'tok', work: { items: [] }, drawings: [] }))
+          }
+          return Promise.resolve(jsonResponse(url.endsWith('/schedule') ? [rows] : url.endsWith('/crew-readiness') ? readiness : []))
+        }),
+      )
+      render(
+        <MemoryRouter>
+          <ScheduleTab caseData={caseData} />
+        </MemoryRouter>,
+      )
+    }
+
+    const lineText = () => decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+
+    it('offers one LINE text naming what changed right after saving, and keeps saying it is unseen', async () => {
+      showSchedule(seen, { ...seen, contentChange })
+      fireEvent.click(await screen.findByRole('button', { name: '編輯' }))
+      fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+      expect(await screen.findByText('施工要求、設計師交代改了，告訴師傅')).toBeInTheDocument()
+      expect(lineText()).toContain('・施工要求：拿掉「先放樣」')
+      expect(lineText()).toContain('・設計師交代：「先做主臥」')
+      expect(await screen.findByText('改了施工要求、設計師交代，師傅還沒看過')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /改了什麼/ })).toBeNull()
+    })
+
+    it('puts dates, drawings and content in one line and one text, not next to the drawing gap', async () => {
+      showSchedule({ ...seen, confirmedAt: null, confirmedBy: '', datesSeenAt: null, dateChange: { startsOn: '2099-12-22', endsOn: '2099-12-22' }, contentChange, drawingUpdates }, undefined, [drawingGap])
+      expect(await screen.findByText('日期改成 12/28，也改了施工要求、設計師交代、圖面，師傅還沒看過')).toBeInTheDocument()
+      expect(screen.queryByText(/配電圖 第 2 版/)).toBeNull()
+      expect(screen.queryByText(/還沒看過新日期/)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'LINE 告訴阿強改了什麼' }))
+      expect(await screen.findByText('日期、施工要求、設計師交代、圖面改了，告訴師傅')).toBeInTheDocument()
+      expect(lineText()).toContain('・圖面：配電圖 第 2 版（插座右移）')
+      expect(lineText()).toContain('・進場日期改了：原本 12/22')
+    })
+
+    it('says when the crew saw it once they opened the link', async () => {
+      showSchedule({ ...seen, contentSeenAt: '2026-12-10T06:05:00Z' })
+      expect(await screen.findByText('師傅 12/10 14:05 看過修改的內容')).toBeInTheDocument()
+      expect(screen.queryByText(/師傅還沒看過/)).toBeNull()
+    })
+  })
+
   it('offers to notify the next trade on a row the crew reported done', async () => {
     const base = { caseId: 7, caseName: '王宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null }
     const plumbing = {

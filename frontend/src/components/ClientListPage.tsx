@@ -1,11 +1,12 @@
-import { type ReactNode, useEffect, useEffectEvent, useState } from 'react'
-import { useParams } from 'react-router'
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router'
 import { api, errorMessage } from '../api/client.ts'
 import type { Case, CaseClientTodo, LinkOpen, ListConfirmation } from '../api/types.ts'
 import { groupBySpace, type SharedListState } from '../lib/clientList.ts'
 import type { MessageCase } from '../lib/clientMessages.ts'
 import { waitedTooLong } from '../lib/clientReminders.ts'
 import { useLinkOpens } from '../lib/linkOpens.ts'
+import { revealPanel } from '../lib/reveal.ts'
 import { shareUrl } from '../lib/share.ts'
 import ActionBar from './ActionBar.tsx'
 import { ClientListConfirmations, ClientListStatus } from './ClientListStatus.tsx'
@@ -40,6 +41,9 @@ type Props<S, I, L> = {
   foldsComposer?: boolean
   row: (item: I, list: S, controls: RowControls, run: RunChange<S>) => ReactNode
   version: (lines: L[]) => ReactNode
+  onListed?: (list: S) => void
+  notice?: ReactNode
+  extraAction?: ReactNode
 }
 
 function ClientListPage<L extends { id: number }, I extends Item, S extends SharedListState & { confirmations: ListConfirmation<L>[] }>(props: Props<S, I, L>) {
@@ -48,12 +52,21 @@ function ClientListPage<L extends { id: number }, I extends Item, S extends Shar
   const [list, setList] = useState<S | null>(null)
   const [caseData, setCaseData] = useState<Case | null>(null)
   const [waiting, setWaiting] = useState<CaseClientTodo | null>(null)
-  const [openId, setOpenId] = useState(0)
+  const [openId, setOpenId] = useState(Number(useSearchParams()[0].get('item')) || 0)
+  const linkedItem = useRef(openId)
   const [sharing, setSharing] = useState(false)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const findOpen = useLinkOpens(caseId)
   const awaiting = list?.awaiting ?? false
+
+  const listed = useEffectEvent((found: S) => props.onListed?.(found))
+
+  useEffect(() => {
+    if (list) {
+      listed(list)
+    }
+  }, [list])
 
   const startsAdding = useEffectEvent((found: S) => props.itemsOf(found).length === 0 || (found.awaiting && !props.foldsComposer))
 
@@ -88,6 +101,13 @@ function ClientListPage<L extends { id: number }, I extends Item, S extends Shar
       active = false
     }
   }, [caseId, kind, awaiting])
+
+  useEffect(() => {
+    if (list && linkedItem.current) {
+      revealPanel(document.getElementById(`item-${linkedItem.current}`))
+      linkedItem.current = 0
+    }
+  }, [list])
 
   async function run(change: () => Promise<S>): Promise<boolean> {
     try {
@@ -157,6 +177,7 @@ function ClientListPage<L extends { id: number }, I extends Item, S extends Shar
           <button type="button" className={`button ${list.awaiting ? 'button--primary' : 'button--secondary'}`} onClick={() => void share()}>
             {list.awaiting ? (list.sentAt ? '再傳一次給業主' : '傳給業主確認') : '開啟業主連結'}
           </button>
+          {props.extraAction}
         </ActionBar>
       )}
     </main>
@@ -191,6 +212,7 @@ function ListBody<L extends { id: number }, I extends Item, S extends SharedList
       ) : (
         <ClientListStatus list={list} summary={props.summary(items)} changes={list.awaiting && latest ? props.changesSince(latest.lines, items) : []} opened={props.opened} />
       )}
+      {props.notice}
       {toReview > 0 && (
         <div className="notice notice--warning notice--action">
           <span>業主補充或寫了備註，{toReview} 項還沒看過</span>

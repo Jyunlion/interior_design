@@ -48,6 +48,8 @@ describe('searchHitPath', () => {
     expect(searchHitPath('crew_request', hit)).toBe('/cases/3?tab=logs')
     expect(searchHitPath('appointment', hit)).toBe('/cases/3?tab=schedule')
     expect(searchHitPath('measurement', hit)).toBe('/cases/3/measurements')
+    expect(searchHitPath('need', hit)).toBe('/cases/3/needs?item=7')
+    expect(searchHitPath('outlet', hit)).toBe('/cases/3/outlets?item=7')
   })
 })
 
@@ -64,6 +66,7 @@ describe('searchHitStatus', () => {
     expect(searchHitStatus('selection', { ...hit, status: 'declined' })).toBe('業主沒選')
     expect(searchHitStatus('design_agreement', { ...hit, status: 'sent' })).toBe('等業主簽名')
     expect(searchHitStatus('site_log', hit)).toBe('')
+    expect(searchHitStatus('need', { ...hit, status: 'skipped' })).toBe('這次不做')
     expect(searchHitStatus('crew_request', { ...hit, status: 'handled' })).toBe('已處理')
     expect(searchHitStatus('appointment', { ...hit, status: 'ok' })).toBe('業主可以到')
     expect(searchHitStatus('appointment', { ...hit, status: '' })).toBe('')

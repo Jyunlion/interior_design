@@ -33,6 +33,11 @@ describe('CrewWork', () => {
     expect(section).not.toHaveTextContent(/NT\$|\$/)
   })
 
+  it('shows the room beside the item', () => {
+    render(<CrewWork trade="油漆" work={{ hasConfirmedQuote: true, items: [workItem({ key: 'quote:1:0', name: '乳膠漆', space: '主臥' }), workItem({ key: 'quote:1:1', name: '補批土' })] }} />)
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['主臥乳膠漆1 式', '補批土1 式'])
+  })
+
   it('marks quote items a change order fully deducts as not needed', () => {
     const items = [
       workItem({ key: 'quote:1:0', name: '陽台洗衣機排水', unit: '處' }),

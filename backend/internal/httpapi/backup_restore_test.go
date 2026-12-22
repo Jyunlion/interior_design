@@ -254,7 +254,11 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.seedConfirmedNeeds(caseID)
 	tc.seedConfirmedOutlets(caseID)
 	client.shareView(tc.assignmentLink(electrician))
+	tc.addOutlets(caseID, outletSpec("陽台", "雙插", 1, 110, "洗衣機"))
+	client.shareView(tc.assignmentLink(electrician))
+	client.shareView(waterproofToken)
 	tc.creditedDraft("折抵備份", creditPercent(50), 200000)
+	tc.quoteWithOutlets(tc.newCase("插座報價"), 12, 9)
 	proposal := tc.sentProposal(caseID, proposalInput(proposalOption("木質", tc.uploadPhoto(caseID).ID)))
 	tc.proposalAction(proposal.ID, "reminded", http.StatusOK)
 	client.do(http.MethodPost, "/api/share/"+proposal.ShareToken+"/proposal-reply", store.ProposalReplyInput{Name: "王太太", OptionID: proposal.Options[0].ID, Comment: "喜歡深一點",
@@ -304,7 +308,9 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+settlementToken+"/confirm", map[string]string{"name": "王小明"}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+settlementToken+"/transfer", transferInput(180000, tc.clock.In(domain.Taipei).Format(time.DateOnly), ""), http.StatusCreated, nil)
 
-	areaSource := tc.confirmedQuoteVersion(tc.caseWithArea("舊案 30 坪", 30), item("木作", "平釘天花板", "坪", 30000, 3800))
+	ceiling := item("木作", "平釘天花板", "坪", 30000, 3800)
+	ceiling["space"] = "主臥"
+	areaSource := tc.confirmedQuoteVersion(tc.caseWithArea("舊案 30 坪", 30), ceiling)
 	if copied := tc.copiedQuote(tc.caseWithArea("新案 20 坪", 20), areaSource.ID); copied.AreaCheck == nil {
 		tc.t.Fatal("seed needs a quote with an area check")
 	}
@@ -377,8 +383,8 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 		!anyRowContains(t, tables["crew_assignments"], "photo_missing_reason", "已經貼磚") || !anyRowHas(t, tables["studio_photo_lists"], "lists") {
 		t.Fatal("seed data must include concealed work photo lists with a photo, a waived item, a reason and an item kept after its schedule was deleted")
 	}
-	if !anyRowHas(t, tables["studio_work_standards"], "lists") || !anyRowContains(t, tables["crew_assignments"], "work_standards", `["防水做兩底三度"]`) || !anyRowContains(t, tables["crew_assignments"], "confirmed_standards", `["防水做兩底三度"]`) {
-		t.Fatal("seed data must include studio work standards and a crew schedule whose standards the crew confirmed")
+	if !anyRowHas(t, tables["studio_work_standards"], "lists") || !anyRowContains(t, tables["crew_assignments"], "work_standards", `["防水做兩底三度"]`) || !anyRowContains(t, tables["crew_content_views"], "known", `{"note": "", "outlets": [], "standards": ["防水做兩底三度"]}`) {
+		t.Fatal("seed data must include studio work standards and a crew schedule whose standards the crew saw")
 	}
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
 		t.Fatal("seed data must include a crew request reply sent on LINE")
@@ -455,6 +461,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowHas(t, tables["share_links"], "sent_at") || !anyRowHas(t, tables["change_orders"], "parked_at") {
 		t.Fatal("seed data must include a link recorded as sent and a draft the designer set aside")
 	}
+	if !anyRowContains(t, tables["line_items"], "space", "主臥") {
+		t.Fatal("seed data must include a quote line that belongs to a room")
+	}
 	if !anyRowHas(t, tables["line_items"], "selection_id") || !anyRowHas(t, tables["selection_take_backs"], "change_order_id") {
 		t.Fatal("seed data must include a change order line made from a selection and one the client took back")
 	}
@@ -464,8 +473,11 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowContains(t, tables["client_needs"], "skip_reason", "預算先留給廚房") || !anyRowIsTrue(t, tables["client_needs"], "added_by_client") || !anyRowContains(t, tables["client_need_confirmations"], "confirmed_by", "王太太") {
 		t.Fatal("seed data must include a needs list the client added to and confirmed, with one need left out")
 	}
-	if !anyRowIsTrue(t, tables["case_outlets"], "added_by_client") || !anyRowHas(t, tables["case_outlets"], "height_cm") || !anyRowHas(t, tables["crew_outlet_views"], "seen_at") {
-		t.Fatal("seed data must include outlets with a height, one the client asked for, and the list the electrician opened")
+	if !anyRowIsTrue(t, tables["case_outlets"], "added_by_client") || !anyRowHas(t, tables["case_outlets"], "height_cm") || !anyRowHas(t, tables["crew_content_views"], "changes_seen_at") {
+		t.Fatal("seed data must include outlets with a height, one the client asked for, and a list the electrician reopened after a change")
+	}
+	if !anyRowContains(t, tables["line_items"], "outlet_kind", "雙插") {
+		t.Fatal("seed data must include a quote line counted from the outlet list")
 	}
 	if !anyRowHas(t, tables["case_estimates"], "sent_at") || !anyRowContains(t, tables["estimate_defaults"], "trade", "水電") {
 		t.Fatal("seed data must include a sent estimate and a remembered default")

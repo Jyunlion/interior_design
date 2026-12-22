@@ -45,6 +45,8 @@ type CrewAssignment struct {
 	Reschedule     *CrewRescheduleRequest `json:"reschedule"`
 	DateChange     *CrewDates             `json:"dateChange,omitempty"`
 	DatesSeenAt    *time.Time             `json:"datesSeenAt"`
+	ContentChange  *CrewContentChange     `json:"contentChange,omitempty"`
+	ContentSeenAt  *time.Time             `json:"contentSeenAt,omitempty"`
 	ClaimedPay     int64                  `json:"claimedPay"`
 	PayAck         *CrewPayAck            `json:"payAck"`
 	LaborDays      []CrewLaborDay         `json:"laborDays"`
@@ -64,7 +66,7 @@ type CrewAssignment struct {
 	rework          crewReworkScan
 	photosWaiting   []photosWaiting
 
-	confirmedStandards []string
+	crewUpdate *CrewContentUpdate
 }
 
 type CrewHandoff struct {
@@ -84,7 +86,7 @@ var crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a
 	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
 	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status <> 'returned'),
 	c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, ` + crewStopNoticeOffColumn + `, a.handoff_note, a.handoff_hidden_at,
-	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, a.work_standards, a.confirmed_standards, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn
+	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, a.work_standards, ` + crewContentColumn + `, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn
 
 const maxScheduleRangeDays = 62
 
@@ -148,13 +150,14 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var payAckedPerDay bool
 	var calendar crewCalendarScan
 	var handoffHiddenAt, doneConfirmedAt sql.NullString
-	var openPunchTrades, photoItems, photosWaiting, standards, confirmedStandards string
+	var openPunchTrades, photoItems, photosWaiting, standards string
+	var content sql.NullString
 	var dates crewDateChangeScan
 	targets := []any{&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
 		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay,
 		&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &a.WorkHours, &calendar.noticeOff, &a.handoffNote, &handoffHiddenAt,
-		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &standards, &confirmedStandards}
+		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &standards, &content}
 	targets = append(targets, dates.targets()...)
 	err := row.Scan(append(targets, &openPunchTrades, &photoItems, &photosWaiting)...)
 	a.OffDays = calendar.offDays(a.StartsOn, a.EndsOn, a.SundayWork)
@@ -174,7 +177,10 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 		a.photosWaiting, err = decodePhotosWaiting(photosWaiting)
 	}
 	if err == nil {
-		err = a.setStandards(standards, confirmedStandards)
+		err = a.setStandards(standards)
+	}
+	if err == nil {
+		err = a.setContentChanges(content)
 	}
 	a.ConfirmedAt = parseTime(confirmedAt)
 	a.DoneAt = parseTime(doneAt)
@@ -342,6 +348,9 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
 		dates := CrewDates{StartsOn: input.StartsOn, EndsOn: input.EndsOn}
+		if err := forgetContentOfReplacedCrew(ctx, tx, id, input.CrewName, dates); err != nil {
+			return err
+		}
 		if err := forgetDatesOfReplacedCrew(ctx, tx, id, input.CrewName, dates); err != nil {
 			return err
 		}

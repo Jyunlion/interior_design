@@ -36,7 +36,7 @@ var tableLabels = map[string]string{
 	"case_outlets":               "開關插座表",
 	"case_outlet_lists":          "開關插座表確認狀態",
 	"case_outlet_confirmations":  "開關插座表確認紀錄",
-	"crew_outlet_views":          "師傅看過的開關插座表",
+	"crew_content_views":         "師傅看過的施工內容",
 	"payment_milestones":         "付款節點",
 	"milestone_payments":         "收款紀錄",
 	"deleted_milestone_payments": "已刪除的收款",

@@ -6,7 +6,7 @@ import { tradeHeading } from './items.ts'
 import { monthDay } from './moneyLineState.ts'
 import { formatDayRange } from './schedule.ts'
 
-function shortRange({ startsOn, endsOn }: CrewDates): string {
+export function shortRange({ startsOn, endsOn }: CrewDates): string {
   return startsOn === endsOn ? monthDay(startsOn) : `${monthDay(startsOn)}～${monthDay(endsOn)}`
 }
 
@@ -19,12 +19,15 @@ export function crewDateChangeText(known: CrewDates, current: CrewDates, confirm
   return sameDates(known, current) ? `日期改回您確認過的 ${shortRange(current)}${request}` : `日期改了：原本 ${shortRange(known)}，改成 ${shortRange(current)}${request}`
 }
 
+export function datesMovedText(current: CrewDates, before: CrewDates): string {
+  const dates = formatDayRange(current.startsOn, current.endsOn)
+  return sameDates(before, current) ? `進場日期改回原本的 ${dates}` : `進場日期改了：原本 ${formatDayRange(before.startsOn, before.endsOn)}，改成 ${dates}`
+}
+
 export function crewDateChangeMessage(assignment: CrewAssignment, before: CrewDates, link: string): string {
-  const dates = formatDayRange(assignment.startsOn, assignment.endsOn)
-  const change = sameDates(before, assignment) ? `進場日期改回原本的 ${dates}` : `進場日期改了：原本 ${formatDayRange(before.startsOn, before.endsOn)}，改成 ${dates}`
   const holdLine = coverHoldLine(assignment.coverHolds)
   return [
-    `${crewGreeting(assignment.crewName, '師傅您好')}，「${assignment.caseName}」${tradeHeading(assignment.trade)}${change}。`,
+    `${crewGreeting(assignment.crewName, '師傅您好')}，「${assignment.caseName}」${tradeHeading(assignment.trade)}${datesMovedText(assignment, before)}。`,
     `麻煩按連結重新確認：${link}`,
     ...(holdLine ? [holdLine] : []),
     '有問題再跟我說，謝謝！',

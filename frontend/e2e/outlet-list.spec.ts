@@ -100,9 +100,14 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await expect(clientPage.getByRole('heading', { name: '開關插座表（第 2 版）' })).toBeVisible()
   })
 
-  await test.step('the electrician is told what changed since the last look, once', async () => {
+  await test.step('the designer tells the electrician from the list page, who then sees what changed since the last look, once', async () => {
+    await page.reload()
+    await expect(page.getByText('水電工程 阿明：改了開關插座，師傅還沒看過')).toBeVisible()
+    await page.getByRole('button', { name: '告訴水電改了' }).click()
+    const text = decodeURIComponent((await page.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')) ?? '')
+    expect(text).toContain('高度 110 cm 改成 95 cm')
     await crewPage.reload()
-    const update = crewPage.getByRole('region', { name: '開關插座改了' })
+    const update = crewPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })
     await expect(update).toContainText('高度 110 cm 改成 95 cm')
     await expect(update).toContainText('新增「廚房：USB 插座（中島充電） ×1」')
     await expect(crewPage.getByText('要接電動床')).toHaveCount(0)
@@ -111,6 +116,9 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await crewPage.reload()
     await expect(crewPage.getByRole('heading', { name: '開關插座', exact: true })).toBeVisible()
     await expect(update).toHaveCount(0)
+    await page.reload()
+    await expect(kitchen).toBeVisible()
+    await expect(page.getByText(/師傅還沒看過/)).toHaveCount(0)
   })
 
   await test.step('another trade does not see it, and the progress link lists the confirmed version', async () => {

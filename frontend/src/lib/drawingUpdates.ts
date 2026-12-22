@@ -2,7 +2,8 @@ import type { Case, CaseSummary, CrewDrawingStatus, CrewDrawingView, DrawingChan
 import { taipeiDate } from './documents.ts'
 import { formatShortDate } from './format.ts'
 import { crewGreeting } from './greeting.ts'
-import { formatDay } from './schedule.ts'
+import { contentSectionNames } from './crewSections.ts'
+import { formatDay, scheduleAnchor } from './schedule.ts'
 
 export const revisionKinds = ['尺寸', '位置', '材質', '取消']
 
@@ -22,20 +23,48 @@ export function isDrawingAnchor(anchor: string): boolean {
   return anchor.startsWith(anchorPrefix)
 }
 
-export function drawingUpdatesPath(caseId: number, unseen: Pick<UnseenDrawing, 'groupId'>[]): string {
+export function unseenChangesPath(caseId: number, { unseenDrawings = [], unseenCrewChanges = [] }: UnseenSummary): string {
+  return unseenCrewChanges.length > 0 ? `/cases/${caseId}?tab=schedule#${scheduleAnchor(unseenCrewChanges[0].assignmentId)}` : drawingUpdatesPath(caseId, unseenDrawings)
+}
+
+function drawingUpdatesPath(caseId: number, unseen: Pick<UnseenDrawing, 'groupId'>[]): string {
   const path = `/cases/${caseId}?tab=documents`
   return unseen.length > 0 ? `${path}#${drawingAnchor(unseen[0].groupId)}` : path
 }
 
-export function unseenCrewCount(summary: Pick<CaseSummary, 'unseenDrawings'>): number {
-  return new Set((summary.unseenDrawings ?? []).map((drawing) => drawing.assignmentId)).size
+type UnseenSummary = Pick<CaseSummary, 'unseenDrawings' | 'unseenCrewChanges'>
+
+export function unseenByCrews(summary: UnseenSummary): { assignmentId: number; startsOn: string }[] {
+  return [...(summary.unseenDrawings ?? []), ...(summary.unseenCrewChanges ?? [])]
+}
+
+export function unseenCrewCount(summary: UnseenSummary): number {
+  return new Set(unseenByCrews(summary).map(({ assignmentId }) => assignmentId)).size
+}
+
+export function unseenCrewsLabel(summaries: UnseenSummary[]): string {
+  const drawings = summaries.some((summary) => summary.unseenDrawings?.length)
+  const content = summaries.some((summary) => summary.unseenCrewChanges?.length)
+  if (!content) {
+    return '圖面更新，師傅還沒看過'
+  }
+  return drawings ? '圖面或施工內容改了，師傅還沒看過' : '施工內容改了，師傅還沒看過'
 }
 
 export function crewLabel({ trade, crewName }: { trade: string; crewName?: string }): string {
   return [trade, crewName].filter(Boolean).join(' ')
 }
 
-export function unseenDrawingText(unseen: UnseenDrawing[]): string {
+export function unseenChangesText({ unseenDrawings = [], unseenCrewChanges = [] }: UnseenSummary): string {
+  const [first] = unseenCrewChanges
+  if (!first) {
+    return unseenDrawingText(unseenDrawings)
+  }
+  const more = unseenCrewChanges.length + unseenDrawings.length - 1
+  return `${crewLabel(first)}：改了${first.sections.map((section) => contentSectionNames[section]).join('、')}${more > 0 ? `，另有 ${more} 筆` : ''}`
+}
+
+function unseenDrawingText(unseen: UnseenDrawing[]): string {
   const [first] = unseen
   const more = unseen.length > 1 ? `，另有 ${unseen.length - 1} 筆` : ''
   return `${crewLabel(first)}：${first.title} 第 ${first.version} 版${more}`

@@ -1480,22 +1480,26 @@ CREATE TABLE IF NOT EXISTS case_outlet_confirmations (
     confirmed_user_agent TEXT NOT NULL DEFAULT '',
     UNIQUE (case_id, version)
 );
-CREATE TABLE IF NOT EXISTS crew_outlet_views (
-    crew_assignment_id BIGINT PRIMARY KEY REFERENCES crew_assignments(id) ON DELETE CASCADE,
-    case_id BIGINT NOT NULL REFERENCES cases(id),
-    lines TEXT NOT NULL,
-    seen_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS crew_outlet_views_case ON crew_outlet_views (case_id);
 CREATE TABLE IF NOT EXISTS studio_work_standards (
     id         BIGINT PRIMARY KEY CHECK (id = 1),
     lists      TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS work_standards TEXT NOT NULL DEFAULT '[]';
-ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS confirmed_standards TEXT NOT NULL DEFAULT '';
-UPDATE crew_assignments SET confirmed_standards = '[]' WHERE confirmed_at IS NOT NULL AND confirmed_standards = '';
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_by_set TEXT;
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_on TEXT NOT NULL DEFAULT '';
 ALTER TABLE material_selections ADD COLUMN IF NOT EXISTS decide_seen_from TEXT NOT NULL DEFAULT '';
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS last_shown_change_order_number BIGINT NOT NULL DEFAULT 0;
+DROP TABLE IF EXISTS crew_outlet_views;
+ALTER TABLE crew_assignments DROP COLUMN IF EXISTS confirmed_standards;
+CREATE TABLE IF NOT EXISTS crew_content_views (
+    crew_assignment_id BIGINT PRIMARY KEY REFERENCES crew_assignments(id) ON DELETE CASCADE,
+    case_id BIGINT NOT NULL REFERENCES cases(id),
+    known TEXT NOT NULL,
+    shown TEXT NOT NULL,
+    changes_seen_at TEXT
+);
+CREATE INDEX IF NOT EXISTS crew_content_views_case ON crew_content_views (case_id);
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS space TEXT NOT NULL DEFAULT '';
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS outlet_kind TEXT NOT NULL DEFAULT '';
+ALTER TABLE line_items ADD COLUMN IF NOT EXISTS outlet_count BIGINT NOT NULL DEFAULT 0;

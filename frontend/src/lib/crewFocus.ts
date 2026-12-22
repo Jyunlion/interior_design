@@ -13,6 +13,7 @@ export type CrewBlock =
   | 'confirm'
   | 'reschedule'
   | 'drawingUpdates'
+  | 'contentUpdate'
   | 'pay'
   | 'go'
   | 'labor'
@@ -129,6 +130,7 @@ const focusBlocks: Record<CrewFocus, CrewBlock[]> = {
 const usualOrder: CrewBlock[] = [
   'done',
   'drawingUpdates',
+  'contentUpdate',
   'photos',
   'handoffs',
   'rules',
@@ -160,15 +162,15 @@ const usualOrder: CrewBlock[] = [
 
 const nothingToSign: CrewFocus[] = ['go', 'wait']
 
-type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null; outletsChanged?: boolean }
+type LayoutOptions = { started: boolean; tomorrow: boolean; payPending: boolean; nameKnown: boolean; claim?: CrewBlock | null; contentChanged?: boolean }
 
-function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim, outletsChanged }: LayoutOptions): CrewBlock[] {
+function mainBlocks(focus: CrewFocus, { started, tomorrow, payPending, claim, contentChanged }: LayoutOptions): CrewBlock[] {
   const claims: CrewBlock[] = claim && !focusBlocks[focus].includes(claim) ? [claim] : []
   const working: CrewBlock[] = focus === 'drawing' && started ? ['finish', 'issueEntry', 'issues'] : []
   const planning: CrewBlock[] = focus === 'go' && !tomorrow ? ['calendar'] : []
   const money: CrewBlock[] = payPending && focus !== 'pay' ? ['pay'] : []
-  const outlets: CrewBlock[] = outletsChanged ? ['outlets'] : []
-  return [...focusBlocks[focus], ...outlets, ...claims, ...working, ...planning, ...money]
+  const changes: CrewBlock[] = contentChanged ? ['contentUpdate'] : []
+  return [...focusBlocks[focus], ...changes, ...claims, ...working, ...planning, ...money]
 }
 
 export function crewLayout(focus: CrewFocus, options: LayoutOptions): CrewBlock[] {

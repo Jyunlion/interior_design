@@ -1,0 +1,17 @@
+.items-table-view {
+  margin-top: 0;
+}
+
+.items-table .items-table__print-space {
+  display: none;
+}
+
+@media print {
+  html:not(.share-large) .items-table .items-table__print-space {
+    display: table-cell;
+  }
+
+  html:not(.share-large) .items-table__space {
+    display: none;
+  }
+}

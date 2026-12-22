@@ -88,6 +88,25 @@ describe('reminders', () => {
   })
 })
 
+describe('crew content changes share the reminder', () => {
+  const change = { assignmentId: 5, trade: '水電', crewName: '阿明', startsOn: '2026-12-24', sections: ['standards' as const, 'outlets' as const] }
+
+  it('opens the schedule row and names what changed', () => {
+    const lin = caseWith(7, '林宅', { unseenCrewChanges: [change] })
+    const [task, ...others] = todayTasks([lin], [], '2026-12-22')
+    expect(others).toEqual([])
+    expect(task).toMatchObject({ key: 'drawingUpdates', label: '施工內容改了，師傅還沒看過 1 組', detail: '林宅・水電 阿明：改了施工要求、開關插座', to: '/cases/7?tab=schedule#schedule-5' })
+    expect(caseCardPath(lin)).toBe('/cases/7?tab=schedule')
+    expect(caseSummaryAlerts(lin)[0]).toMatchObject({ key: 'drawingUpdates', opens: { to: '/cases/7?tab=schedule#schedule-5' } })
+  })
+
+  it('counts a crew once when a drawing changed too', () => {
+    const [task, ...others] = todayTasks([caseWith(7, '林宅', { unseenCrewChanges: [change], unseenDrawings: [unseen()] })], [], '2026-12-22')
+    expect(others).toEqual([])
+    expect(task).toMatchObject({ label: '圖面或施工內容改了，師傅還沒看過 1 組', detail: '林宅・水電 阿明：改了施工要求、開關插座，另有 1 筆' })
+  })
+})
+
 describe('previousApprovalText', () => {
   it('says which version was signed, by whom and when', () => {
     expect(previousApprovalText({ version: 1, confirmedAt: '2026-12-01T17:00:00Z', confirmedBy: '王先生' })).toBe('上次確認的是第 1 版（王先生，2026/12/2）')

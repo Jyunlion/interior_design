@@ -33,6 +33,8 @@ const (
 	SearchAppointment   SearchKind = "appointment"
 	SearchMeasurement   SearchKind = "measurement"
 	SearchMaterial      SearchKind = "material"
+	SearchNeed          SearchKind = "need"
+	SearchOutlet        SearchKind = "outlet"
 
 	SearchDesignAgreement SearchKind = "design_agreement"
 )
@@ -213,6 +215,16 @@ var searchSources = []searchSource{
 	{
 		kind: SearchMeasurement, from: `case_measurements m JOIN cases c ON c.id = m.case_id`, id: `m.id`, title: `m.name`, cased: true,
 		body: `m.note`, sortAt: `''`, order: `case_id DESC, id`,
+	},
+	{
+		kind: SearchNeed, from: `client_needs n JOIN cases c ON c.id = n.case_id`, id: `n.id`, title: `n.text`, cased: true,
+		body: `concat_ws(E'\n', n.space, NULLIF(n.client_note, ''), NULLIF(n.skip_reason, ''))`, sortAt: `n.created_at`, status: `n.status`,
+	},
+	{
+		kind: SearchOutlet, from: `case_outlets o JOIN cases c ON c.id = o.case_id`, id: `o.id`, cased: true,
+		title:  `o.space || ' ' || o.kind || ' ×' || o.quantity`,
+		body:   `concat_ws(E'\n', NULLIF(o.purpose, ''), NULLIF(o.note, ''), NULLIF(o.client_note, ''))`,
+		sortAt: `o.created_at`,
 	},
 	{
 		kind: SearchCrew, from: `crew_contacts k`, id: `k.id`, title: `k.name`,

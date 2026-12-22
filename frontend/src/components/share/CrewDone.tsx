@@ -3,6 +3,7 @@ import { api, errorMessage, sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ShareCrew, ShareCrewPhotoItem, ShareView } from '../../api/types.ts'
 import { crewChecklist } from '../../lib/crewWork.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { placedName } from '../../lib/itemSpaces.ts'
 import { doneWarning } from '../../lib/crewDoneWarning.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -150,7 +151,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
                 <label className="checkbox">
                   <input type="checkbox" checked={!unfinished.has(item.key)} onChange={(event) => toggle(item.key, event.target.checked)} />
                   <span>
-                    {item.name}
+                    {placedName(item)}
                     {item.changeOrderNumber > 0 && <span className="muted">（變更單 #{item.changeOrderNumber}）</span>}
                   </span>
                 </label>

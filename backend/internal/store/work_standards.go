@@ -130,24 +130,17 @@ func encodedStandards(lines []string) *string {
 	return &encoded
 }
 
-func (a *CrewAssignment) setStandards(current, confirmed string) error {
-	if err := json.Unmarshal([]byte(current), &a.Standards); err != nil {
+func (a *CrewAssignment) setStandards(raw string) error {
+	if err := json.Unmarshal([]byte(raw), &a.Standards); err != nil {
 		return fmt.Errorf("decode crew work standards: %w", err)
-	}
-	if confirmed == "" {
-		return nil
-	}
-	if err := json.Unmarshal([]byte(confirmed), &a.confirmedStandards); err != nil {
-		return fmt.Errorf("decode confirmed crew work standards: %w", err)
 	}
 	return nil
 }
 
 func (a *CrewAssignment) CrewStandards() []CrewStandard {
-	standards := make([]CrewStandard, 0, len(a.Standards))
-	for _, text := range a.Standards {
-		added := a.confirmedStandards != nil && !slices.Contains(a.confirmedStandards, text)
-		standards = append(standards, CrewStandard{Text: text, New: added})
+	standards := make([]CrewStandard, len(a.Standards))
+	for i, text := range a.Standards {
+		standards[i] = CrewStandard{Text: text, New: a.crewUpdate != nil && a.crewUpdate.Standards != nil && !slices.Contains(a.crewUpdate.Standards.Before, text)}
 	}
 	return standards
 }

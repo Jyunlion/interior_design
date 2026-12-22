@@ -1,6 +1,8 @@
 import type { SearchHit, SearchKind } from '../api/types.ts'
+import { listPath } from './clientList.ts'
 import { crewIssueStatusLabels, crewIssuesPath } from './crewIssues.ts'
 import { materialPath } from './materials.ts'
+import { needStatuses } from './needs.ts'
 import { quotePath } from './quoteLinks.ts'
 
 export const searchKindLabels: Record<SearchKind, string> = {
@@ -24,6 +26,8 @@ export const searchKindLabels: Record<SearchKind, string> = {
   appointment: '業主到場行程',
   measurement: '丈量尺寸',
   material: '材料庫',
+  need: '需求清單',
+  outlet: '開關插座表',
 }
 
 const quoteStatusLabels: Record<string, string> = {
@@ -68,6 +72,9 @@ export function searchHitStatus(kind: SearchKind, hit: SearchHit): string {
   }
   if (kind === 'design_agreement') {
     return agreementStatusLabels[hit.status] ?? hit.status
+  }
+  if (kind === 'need') {
+    return needStatuses.find(({ key }) => key === hit.status)?.label ?? hit.status
   }
   if (kind === 'selection') {
     return selectionStatusLabels[hit.status] ?? hit.status
@@ -126,6 +133,10 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
       return `/cases/${hit.caseId}?tab=schedule`
     case 'measurement':
       return `/cases/${hit.caseId}/measurements`
+    case 'need':
+      return `${listPath('needs', hit.caseId)}?item=${hit.id}`
+    case 'outlet':
+      return `${listPath('outlets', hit.caseId)}?item=${hit.id}`
     case 'material':
       return materialPath(hit.id)
   }

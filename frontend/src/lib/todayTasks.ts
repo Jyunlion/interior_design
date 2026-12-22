@@ -20,7 +20,7 @@ import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath }
 import { dueDecisionText } from './selectionDecisions.ts'
 import { dueSelectionTiming, dueSelectionTitle, selectionOrdersPath } from './selectionOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
-import { drawingUpdatesPath, unseenCrewCount, unseenDrawingText } from './drawingUpdates.ts'
+import { unseenChangesPath, unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 
 export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder'
 
@@ -182,7 +182,7 @@ function changeOrderPath(orderIds: number[] | undefined, fallback: string): stri
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   crewIssuesWaiting: (c) => crewIssuesPath(c.id),
   crewIssues: (c) => crewIssuesPath(c.id),
-  drawingUpdates: (c) => drawingUpdatesPath(c.id, c.summary.unseenDrawings ?? []),
+  drawingUpdates: (c) => unseenChangesPath(c.id, c.summary),
   crewChangeDrafts: (c) => changeOrderPath(c.summary.crewChangeDrafts, crewIssuesPath(c.id)),
   crewResults: (c) => changeOrderPath(c.summary.crewResultsToTell, crewIssuesPath(c.id)),
   unsentShares: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
@@ -242,7 +242,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
 export const focusLabels: Record<TodayFocus, string> = {
   crewIssuesWaiting: '師傅停下來等你回覆',
   crewIssues: '師傅回報現場問題',
-  drawingUpdates: '圖面更新，師傅還沒看過',
+  drawingUpdates: '圖面或施工內容改了，師傅還沒看過',
   crewChangeDrafts: '草稿還沒傳給業主，師傅停工中',
   crewResults: '業主已回覆，還沒告訴師傅',
   unsentShares: '連結做好了，還沒傳給業主',
@@ -308,6 +308,8 @@ function joinCounts(parts: [number | undefined, string, string][]): string {
 export function focusReason(c: Case, focus: TodayFocus, today = todayInTaipei()): string {
   const { summary } = c
   switch (focus) {
+    case 'drawingUpdates':
+      return `${unseenCrewsLabel([summary])} ${unseenCrewCount(summary)} ${focusUnits.drawingUpdates}`
     case 'delayRisk':
       return delayRiskSummary(summary.delayRisks ?? [])
     case 'crewReadiness':
@@ -457,9 +459,9 @@ export function todayTasks(
   }
   const unseen = countsBy(cases, unseenCrewCount)
   if (unseen.length > 0) {
-    const task = caseTask('drawingUpdates', unseen, `${focusLabels.drawingUpdates} ${total(unseen)} ${focusUnits.drawingUpdates}`)
+    const task = caseTask('drawingUpdates', unseen, `${unseenCrewsLabel(unseen.map((entry) => entry.c.summary))} ${total(unseen)} ${focusUnits.drawingUpdates}`)
     const [{ c }] = unseen
-    tasks.push(unseen.length === 1 ? { ...task, detail: `${c.name}・${unseenDrawingText(c.summary.unseenDrawings ?? [])}` } : task)
+    tasks.push(unseen.length === 1 ? { ...task, detail: `${c.name}・${unseenChangesText(c.summary)}` } : task)
   }
   const delayed = countsBy(cases, delayRiskCount)
   if (delayed.length === 1) {

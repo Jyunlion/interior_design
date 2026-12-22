@@ -22,6 +22,11 @@ function diff(overrides: Partial<QuoteVersionDiff>): QuoteVersionDiff {
 }
 
 describe('quoteDiffSummary', () => {
+  it('names the room of a line that only moved', () => {
+    const line = item('乳膠漆', 12000, 1200)
+    expect(quoteDiffSummary(diff({ totalDelta: 0, changed: [{ before: { ...line, space: '客廳' }, after: { ...line, space: '主臥' } }] }))).toContain('主要調整：乳膠漆空間 客廳→主臥')
+  })
+
   it('says the total change and the main adjustments ordered by amount', () => {
     expect(
       quoteDiffSummary(

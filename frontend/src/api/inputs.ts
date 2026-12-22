@@ -227,11 +227,11 @@ const confirmNeedsFields = only<ConfirmNeedsInput>({ name: true, seen: true, not
 export const confirmNeedsInput = (input: ConfirmNeedsInput) =>
   confirmNeedsFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(needAdditionInput) })
 
-import type { ConfirmOutletsInput, CrewOutletsSeenInput, OutletAdditionInput, OutletInput, OutletsInput } from './types.ts'
+import type { ConfirmOutletsInput, CrewChangesSeenInput, OutletAdditionInput, OutletInput, OutletsInput } from './types.ts'
 export const outletInput = only<OutletInput>({ space: true, kind: true, quantity: true, heightCm: true, purpose: true, note: true })
 const outletsFields = only<OutletsInput>({ outlets: true })
 export const outletsInput = (input: OutletsInput) => outletsFields({ outlets: input.outlets.map(outletInput) })
-export const crewOutletsSeenInput = only<CrewOutletsSeenInput>({ seen: true })
+export const crewChangesSeenInput = only<CrewChangesSeenInput>({ seen: true })
 const outletAdditionInput = only<OutletAdditionInput>({ space: true, purpose: true })
 const confirmOutletsFields = only<ConfirmOutletsInput>({ name: true, seen: true, notes: true, added: true })
 export const confirmOutletsInput = (input: ConfirmOutletsInput) =>

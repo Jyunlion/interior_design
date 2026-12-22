@@ -1,0 +1,26 @@
+.outlet-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.outlet-changes p,
+.outlet-changes ul {
+  margin: 0;
+}
+
+.outlet-changes ul {
+  padding-left: 1.2em;
+}
+
+.outlet-plan__numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.outlet-plan__amount {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
