@@ -70,7 +70,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await expect(form.getByLabel('金額（NT$）')).toHaveValue('36000')
     await expect(form.getByLabel('付給誰')).toHaveValue(crewName)
     await form.getByRole('checkbox', { name: '已付款（已經匯給師傅）' }).check()
-    await expect(form.getByText('會記成「水電」已付款支出，單據照片一起帶過去。')).toBeVisible()
+    await expect(form.getByText('會記成「水電」已付款支出。')).toBeVisible()
     await form.getByRole('button', { name: '確定記成支出' }).click()
     await expect(claim.getByText('傳 LINE 告訴師傅')).toBeVisible()
     await expect(claim.getByText('已付款')).toBeVisible()

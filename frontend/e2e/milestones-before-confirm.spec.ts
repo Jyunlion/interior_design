@@ -11,8 +11,8 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
 
   await test.step('designer sets a 3-period split before the client signs', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
-    await expect(page.getByText(/報價還沒確認：報價還沒確認/)).toBeVisible()
-    await expect(page.getByText(/金額依報價 NT\$ 80,000 計算/)).toBeVisible()
+    await expect(page.getByText(/報價還沒確認：金額改了/)).toBeVisible()
+    await expect(page.getByText(/依報價 NT\$ 80,000 計算/)).toBeVisible()
     await page.getByRole('button', { name: '3 期 30/40/30' }).click()
     await page.getByRole('button', { name: '儲存節點' }).click()
     await expect(page.getByRole('listitem').filter({ hasText: '簽約' }).filter({ hasText: 'NT$ 24,000' })).toBeVisible()
