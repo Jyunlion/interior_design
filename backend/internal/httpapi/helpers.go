@@ -184,6 +184,7 @@ var messages = map[string]string{
 	"too many photos on a crew issue":                         "一次最多附 5 張照片",
 	"too many crew issue photos":                              "照片傳太多了，請直接 LINE 設計師",
 	"too many open crew issues":                               "還沒處理的回報太多了，請直接 LINE 設計師",
+	"too many crew issues on this link":                       "這個連結的回報次數已達上限，請直接 LINE 設計師",
 	"crew issue is already handled":                           "設計師已經處理這則回報，請重新整理",
 	"crew issue was withdrawn":                                "師傅已撤回這則回報",
 	"crew issue reply is required":                            "請寫給師傅的回覆",
