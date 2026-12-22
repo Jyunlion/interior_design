@@ -80,6 +80,10 @@
   padding: 14px 16px;
 }
 
+.design-step-form > p {
+  margin: 0;
+}
+
 .design-step-form__more {
   display: flex;
   justify-content: space-between;
