@@ -6,7 +6,7 @@ import { clientTodoAlerts, crewRequestAlerts, dueTodoAlerts, mergeCaseAlerts } f
 import { alertTiming, sortCaseAlerts, splitCaseAlerts, type CaseAlert } from './caseAlerts.ts'
 import { caseSummaryAlerts, homeTaskAlerts } from './caseSummaryAlerts.ts'
 import { todayInTaipei } from './format.ts'
-import { homeTasks } from './homeTasks.ts'
+import { homeTasks, notOnCasePage } from './homeTasks.ts'
 import { addDays } from './schedule.ts'
 import { focusCounts, todayTaskOrder, todayTasks, type TaskGroup, type TodayFocus } from './todayTasks.ts'
 
@@ -91,7 +91,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   confirmedQuoteTotal: notAReminder, approvedChangeTotal: notAReminder, contractTotal: notAReminder, contractTax: notAReminder, taxRate: notAReminder, changeOrderPercent: notAReminder,
   paidTotal: notAReminder, signedDocumentsCount: notAReminder, expenseTotal: notAReminder, designFeeTotal: notAReminder, designPaidTotal: notAReminder, depositsOutstanding: notAReminder,
   refundedTotal: notAReminder, changeOpened: notAReminder, changeWaitingDays: notAReminder, overdueClientTodos: notAReminder, clientRemindsExpired: notAReminder,
-  openQuoteQuestions: notAReminder, openAgreementQuestions: notAReminder, paymentOverdueCount: notAReminder, drawingRemindsDue: notAReminder, drawingRemindsBlocking: notAReminder,
+  openQuoteQuestions: notAReminder, openAgreementQuestions: notAReminder, paymentOverdueCount: notAReminder, drawingRemindsDue: notAReminder, drawingRemindsBlocking: notAReminder, drawingsWaiting: notAReminder, unsentEdits: notAReminder, unsentSharesBlocking: notAReminder,
   selectionRemindsDue: notAReminder, outletRemindsDue: notAReminder, selectionDecisions: notAReminder, unpaidLaborAmount: notAReminder, unpaidLaborScheduleId: notAReminder, crewInsuranceContactIds: notAReminder, materialOrdersBlocking: notAReminder,
   payablesDueAmount: notAReminder, payablesDueOn: notAReminder, nextCrewRequest: notAReminder,
   pendingChangeTotal: { pendingChangeTotal: 3000, clientTodos: 1 },
@@ -194,6 +194,11 @@ describe('the case page lists everything home counts', () => {
     }
   })
 
+  it('leaves only the kinds without a row on the case page out of the count on the case card', () => {
+    const withoutRow = Object.entries(homeTaskAlerts).filter(([, source]) => typeof source !== 'function').map(([group]) => group)
+    expect([...notOnCasePage].sort()).toEqual(withoutRow.sort())
+  })
+
   it.each(Object.entries(flagSamples).filter(([, sample]) => sample !== notAReminder))('home and the case page both show %s', (field, sample) => {
     const c = caseWith(sample as Sample)
     const loadedForAllCases = ['overdueTodos', 'overpaymentDue', 'payablesDue'].includes(field)
@@ -215,7 +220,7 @@ describe('the case page lists everything home counts', () => {
 describe('what can be billed now', () => {
   it('counts retention in the same row and never folds it', () => {
     const [row] = caseSummaryAlerts(sampleCase('billing'), today)
-    expect(row).toMatchObject({ title: '可以請款 3 期', note: '含保留款 1 筆', money: true, opens: { tab: 'payments' } })
+    expect(row).toMatchObject({ title: '可以請款 3 期', note: '含保留款 1 筆', money: true, opens: { to: '/cases/7?tab=payments#billing-due' } })
     expect(titles(caseSummaryAlerts(caseWith({ retentionDue: 1 }), today))).toEqual(['保留款可以請款了 1 筆'])
   })
 })

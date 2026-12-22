@@ -250,7 +250,7 @@ func TestUnconfirmedOutletsHoldUpTheElectrician(t *testing.T) {
 		for _, crew := range tc.crewReadiness(caseID) {
 			for _, gap := range crew.Gaps {
 				if gap.Kind == store.GapOutlets {
-					found = append(found, fmt.Sprintf("%s sent=%v", crew.Trade, gap.Sent))
+					found = append(found, fmt.Sprintf("%s sent=%v edited=%v", crew.Trade, gap.Sent, gap.Edited))
 				}
 			}
 		}
@@ -260,11 +260,11 @@ func TestUnconfirmedOutletsHoldUpTheElectrician(t *testing.T) {
 		t.Fatalf("no list, but gaps = %v", got)
 	}
 	tc.addOutlets(caseID, outletSpec("主臥", "雙插", 2, 60, "床頭"))
-	if got := outletGaps(); !slices.Equal(got, []string{"水電 sent=false"}) {
+	if got := outletGaps(); !slices.Equal(got, []string{"水電 sent=false edited=false"}) {
 		t.Fatalf("unsent gaps = %v", got)
 	}
 	token := tc.sentOutlets(caseID, outletSpec("客廳", "電視", 1, 110, ""))
-	if got := outletGaps(); !slices.Equal(got, []string{"水電 sent=true"}) {
+	if got := outletGaps(); !slices.Equal(got, []string{"水電 sent=true edited=false"}) {
 		t.Fatalf("sent gaps = %v", got)
 	}
 	tc.confirmOutlets(token, store.OutletsReply{}, http.StatusOK)
@@ -272,8 +272,8 @@ func TestUnconfirmedOutletsHoldUpTheElectrician(t *testing.T) {
 		t.Fatalf("confirmed, but gaps = %v", got)
 	}
 	tc.addOutlets(caseID, outletSpec("客廳", "網路", 1, 30, ""))
-	if summary := tc.listedCases()[caseID]; summary.UnsentShares != 0 || !slices.Equal(outletGaps(), []string{"水電 sent=false"}) {
-		t.Fatalf("a changed list should be listed once, under readiness: unsent %d, gaps %v", summary.UnsentShares, outletGaps())
+	if summary := tc.listedCases()[caseID]; summary.UnsentShares != 0 || summary.UnsentEdits != 0 || summary.UnsentSharesBlocking != 1 || !slices.Equal(outletGaps(), []string{"水電 sent=false edited=true"}) {
+		t.Fatalf("a changed list should be listed once, under readiness: unsent %d, blocking %d, gaps %v", summary.UnsentShares, summary.UnsentSharesBlocking, outletGaps())
 	}
 }
 

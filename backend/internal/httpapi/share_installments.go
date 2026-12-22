@@ -17,7 +17,8 @@ type shareInstallments struct {
 	ThisTime int64            `json:"thisTime"`
 	After    int64            `json:"after"`
 
-	DesignCredit int64 `json:"designCredit,omitempty"`
+	DesignCredit  int64 `json:"designCredit,omitempty"`
+	SignedChanges int64 `json:"signedChanges,omitempty"`
 }
 
 type shareOtherDue struct {
@@ -97,7 +98,8 @@ func (a *api) quoteInstallments(c store.Case, quote store.Quote, payments []stor
 	if quote.Status != store.QuoteConfirmed {
 		return &shareInstallments{Planned: true, Lines: plannedLines(money.Construction.Lines)}
 	}
-	return &shareInstallments{Lines: withoutLineTokens(money.Construction.Lines), Paid: money.Construction.Paid, After: constructionStillDue(money)}
+	return &shareInstallments{Lines: withoutLineTokens(money.Construction.Lines), Paid: money.Construction.Paid, After: constructionStillDue(money),
+		SignedChanges: reads.totals.AddedTotal + reads.totals.DeductedTotal}
 }
 
 func (a *api) attachPayment(ctx context.Context, view *shareView, c store.Case, paymentID int64) error {

@@ -90,7 +90,7 @@ describe('CaseListPage reminders', () => {
     stubApi([makeCase(2, '陳宅', 0)], {})
     renderPage()
     await screen.findByText('陳宅')
-    expect(screen.queryByText(/該提醒業主/)).toBeNull()
+    expect(screen.queryByText(/^該提醒業主/)).toBeNull()
     expect(screen.queryByRole('button', { name: /LINE 提醒業主/ })).toBeNull()
   })
 
@@ -151,7 +151,7 @@ describe('CaseListPage today tasks', () => {
     renderPage()
     const today = await screen.findByRole('region', { name: '今天要做的事' })
     expect(await within(today).findByRole('link', { name: /該付 阿明 NT\$ 20,000（/ })).toHaveAttribute('href', '/money#payables')
-    expect(within(today).getByRole('link', { name: /可以請款 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
+    expect(within(today).getByRole('link', { name: /可以請款 1 期/ })).toHaveAttribute('href', '/cases/1?tab=payments#billing-due')
     const backup = await screen.findByRole('link', { name: '下載備份' })
     expect(today.compareDocumentPosition(backup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
@@ -160,7 +160,7 @@ describe('CaseListPage today tasks', () => {
     expect(within(today).getByRole('link', { name: /^師傅請款待核對 1 筆\s?張宅/ })).toHaveAttribute('href', '/cases/3?tab=expenses#crew-claims')
     const cards = within(screen.getByRole('region', { name: '案件清單' })).getAllByRole('link')
     expect(cards[0]).toHaveTextContent('先處理 2 項')
-    expect(cards[1]).toHaveTextContent('其他 1 項')
+    expect(cards[1]).toHaveTextContent('其他 1 種提醒')
   })
 
   it('reminds about overpayments owed, including archived cases', async () => {
@@ -181,7 +181,7 @@ describe('CaseListPage today tasks', () => {
     const today = await screen.findByRole('region', { name: '今天要做的事' })
     const cards = within(screen.getByRole('region', { name: '案件清單' })).getAllByRole('link')
     const badges = (card: HTMLElement) => [...card.querySelectorAll('.badge')].map((badge) => badge.textContent)
-    expect(cards.map(badges)).toEqual([['先處理 1 項', '等業主 12 件', '其他 1 項'], ['其他 2 項'], ['等業主 3 件']])
+    expect(cards.map(badges)).toEqual([['先處理 1 項', '等業主 12 件', '其他 1 種提醒'], ['其他 2 種提醒'], ['等業主 3 件']])
     expect(cards[0]).toHaveTextContent('施工中')
     expect(cards[1]).toHaveTextContent('報價中')
     expect(within(today).getByRole('link', { name: /^該提醒業主 4 件\s?陳宅/ })).toBeInTheDocument()
@@ -190,7 +190,7 @@ describe('CaseListPage today tasks', () => {
   it('still marks an archived case that owes the client a refund', async () => {
     stubApi([{ ...withSummary(5, '陳宅', { overpaymentDue: 4000 }), archivedAt: '2026-12-10T00:00:00Z' }], {})
     renderPage('/?archived=true')
-    expect(await screen.findByRole('link', { name: /^陳宅.*其他 1 項$/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^陳宅.*其他 1 種提醒$/ })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '今天要做的事' })).toBeNull()
   })
 
@@ -219,9 +219,9 @@ describe('CaseListPage today tasks', () => {
     ], {})
     renderPage()
     const today = await screen.findByRole('region', { name: '今天要做的事' })
-    expect(within(today).queryByText(/該提醒業主/)).toBeNull()
-    fireEvent.click(within(today).getByRole('button', { name: '還有 1 案：圖面等業主確認 2 份' }))
-    expect(within(today).getAllByRole('link', { name: /^圖面等業主確認 1 份/ }).map((link) => link.getAttribute('href'))).toEqual(['/cases/1?tab=documents', '/cases/2?tab=documents'])
+    expect(within(today).queryByText(/^該提醒業主/)).toBeNull()
+    fireEvent.click(within(today).getByRole('button', { name: '還有 1 案：圖面該提醒業主確認 2 份' }))
+    expect(within(today).getAllByRole('link', { name: /^圖面該提醒業主確認 1 份/ }).map((link) => link.getAttribute('href'))).toEqual(['/cases/1?tab=documents', '/cases/2?tab=documents'])
     fireEvent.click(within(today).getByRole('button', { name: /^其他提醒 2 件/ }))
     expect(within(today).getByRole('link', { name: /點工還沒記工資 1 位/ })).toHaveAttribute('href', '/cases/1?tab=schedule#schedule-9')
     expect(within(today).getByRole('link', { name: /驗收滿 7 天還沒留回饋 1 案/ })).toHaveAttribute('href', '/cases/3?tab=punch#case-feedback')

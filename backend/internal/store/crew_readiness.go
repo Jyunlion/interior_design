@@ -43,6 +43,8 @@ type ReadinessGap struct {
 	Names []string         `json:"names,omitempty"`
 	DueOn string           `json:"dueOn,omitempty"`
 	Sent  bool             `json:"sent,omitempty"`
+
+	Edited bool `json:"edited,omitempty"`
 }
 
 type CrewReadiness struct {
@@ -82,7 +84,8 @@ type upcomingSelection struct {
 }
 
 type upcomingOutlets struct {
-	Sent bool `json:"sent"`
+	Sent   bool `json:"sent"`
+	Edited bool `json:"edited"`
 }
 
 type upcomingDrawing struct {
@@ -123,8 +126,9 @@ var upcomingWorkColumn = `
 				SELECT 1 FROM material_selections newer WHERE newer.case_id = s.case_id AND newer.location = s.location AND newer.item = s.item
 					AND (newer.status = ? OR (newer.status = ? AND (newer.confirmed_at, newer.id) > (s.rejected_at, s.id))))))),
 		'selectionsSent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL),
-		'outlets', (SELECT json_build_object('sent', NOT ol.unsent AND EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL))
-			FROM case_outlet_lists ol WHERE ol.case_id = cases.id AND (ol.awaiting OR ol.unsent)),
+		'outlets', (SELECT json_build_object('sent', NOT ol.unsent AND link.sent, 'edited', ol.unsent AND link.sent)
+			FROM case_outlet_lists ol CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = cases.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL) AS sent) link
+			WHERE ol.case_id = cases.id AND (ol.awaiting OR ol.unsent)),
 		'drawings', (SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'version', d.version, 'trades', d.trades,
 				'sent', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = d.id AND l.revoked_at IS NULL AND l.sent_at IS NOT NULL)) ORDER BY da.requested_at, d.id)
 			FROM case_documents d JOIN document_approvals da ON da.document_id = d.id
@@ -242,7 +246,7 @@ func outletGaps(crew upcomingWorkCrew, waiting *upcomingOutlets) []ReadinessGap 
 	if waiting == nil || !domain.SameTrade(crew.Trade, electricalTrade) {
 		return nil
 	}
-	return []ReadinessGap{{Kind: GapOutlets, Sent: waiting.Sent}}
+	return []ReadinessGap{{Kind: GapOutlets, Sent: waiting.Sent, Edited: waiting.Edited}}
 }
 
 func materialGaps(crew upcomingWorkCrew, orders []MaterialOrder, today string) []ReadinessGap {
@@ -315,13 +319,16 @@ func issueGaps(crew upcomingWorkCrew, issues []upcomingIssue) []ReadinessGap {
 }
 
 func (summary *CaseSummary) leaveOutFollowUpsIn(readiness []CrewReadiness) {
+	unsent := summary.UnsentShares
 	summary.UnsentShares -= countBlockingDrawings(readiness, summary.UnsentDrawingIDs)
 	if summary.SelectionsUnsent && len(gapNames(readiness, GapSelections)) > 0 {
 		summary.UnsentShares--
 	}
 	if summary.OutletsUnsent && hasGap(readiness, GapOutlets) {
 		summary.UnsentShares--
+		summary.UnsentEdits -= boolToInt(summary.OutletsEdited)
 	}
+	summary.UnsentSharesBlocking = unsent - summary.UnsentShares
 	summary.SelectionsToRedo = max(summary.SelectionsToRedo-len(gapNames(readiness, GapSelectionOptions)), 0)
 }
 

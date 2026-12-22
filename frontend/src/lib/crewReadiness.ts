@@ -136,6 +136,9 @@ export function readinessGapText(gap: ReadinessGap, startsOn: string, today: str
     case 'drawing':
       return gap.sent ? `業主還沒簽圖面：${nameList(names)}` : `圖面還沒傳給業主簽：${nameList(names)}`
     case 'outlets':
+      if (gap.edited) {
+        return '開關插座表有修改還沒傳給業主確認'
+      }
       return gap.sent ? '業主還沒確認開關插座表' : '開關插座表還沒傳給業主確認'
     case 'rework':
       return `前面的${gap.trade}補做還沒完成`

@@ -1,24 +1,9 @@
-import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome } from './designer.ts'
 import { accessibilityChecker } from './accessibility.ts'
-import { apiCall, designAgreementInput, failedApiCalls, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, designAgreementInput, drawnSignature, failedApiCalls, seedConfirmedQuote, seedSentQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test.use({ viewport: { width: 360, height: 640 } })
-
-function drawnSignature(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 300
-    canvas.height = 120
-    const pen = canvas.getContext('2d')
-    pen?.moveTo(10, 100)
-    pen?.lineTo(150, 10)
-    pen?.lineTo(290, 100)
-    pen?.stroke()
-    return canvas.toDataURL('image/png')
-  })
-}
 
 test('the case page lists what home counts, with what can be billed and repeated to-dos in one row each', async ({ page }) => {
   const failures = failedApiCalls(page)
@@ -44,7 +29,7 @@ test('the case page lists what home counts, with what can be billed and repeated
   expect(top).toBeLessThan(640)
   await accessibilityChecker(page).check('案件頁完整提醒')
 
-  await alerts.getByRole('button', { name: /^可以請款 2 期/ }).click()
+  await alerts.getByRole('link', { name: /^可以請款 2 期/ }).click()
   await expect(page.getByText(/^可以請款：設計費（設計簽約）（業主簽設計委託單/)).toBeInViewport()
   await expect(page.getByText(/^可以請款：工程款（簽約）（業主確認報價/)).toBeVisible()
 

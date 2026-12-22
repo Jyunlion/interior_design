@@ -67,7 +67,7 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
         </p>
       )}
       {quote.terms && <QuoteTerms terms={quote.terms} />}
-      {installments && <InstallmentSchedule plan={installments} />}
+      {installments && <InstallmentSchedule plan={installments} quoteTotal={quote.total} />}
       {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
       {quote.status === 'sent' && !quote.expired && !quote.designCreditOutdated && !readOnly && (
         <ConfirmForm

@@ -218,3 +218,46 @@ func TestElectricianIsHeldWhileTheDesignerEditsASentList(t *testing.T) {
 		t.Fatalf("after sending the electrician sees %+v, changes %+v", sent.Outlets, sent.ContentUpdate)
 	}
 }
+
+func TestAnEditDoesNotStopWaitingForTheVersionTheClientStillSees(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newOutletsCase(t)
+	tc.sentOutlets(caseID, outletSpec("主臥", "雙插", 2, 60, "床頭"))
+	tc.sentNeeds(caseID, needInput("客廳", "大收納櫃", store.NeedMust))
+	if summary := tc.listedCases()[caseID]; summary.ClientTodos != 2 || summary.UnsentShares != 0 || summary.UnsentEdits != 0 {
+		t.Fatalf("before editing = %+v", summary)
+	}
+
+	*tc.clock = tc.clock.AddDate(0, 0, 4)
+	tc.editOutlet(tc.outlets(caseID).Outlets[0].ID, outletSpec("主臥", "雙插", 3, 60, "床頭"))
+	summary := tc.listedCases()[caseID]
+	if summary.ClientTodos != 2 || summary.UnsentShares != 1 || summary.UnsentEdits != 1 {
+		t.Fatalf("after editing one of two: waiting %d, unsent %d, edits %d", summary.ClientTodos, summary.UnsentShares, summary.UnsentEdits)
+	}
+	if summary.OutletRemindsDue != 0 || summary.ClientRemindsDue != 1 {
+		t.Fatalf("reminding about a version that is about to change: outlets %d, all %d", summary.OutletRemindsDue, summary.ClientRemindsDue)
+	}
+	if client := tc.progressTodoKinds(caseID); len(client) != summary.ClientTodos {
+		t.Fatalf("the client has %v, the designer counts %d", client, summary.ClientTodos)
+	}
+	for _, todo := range tc.designerTodos(caseID) {
+		if todo.Unsent || todo.WaitingDays != 4 || todo.Edited != (todo.Kind == todoOutlets) {
+			t.Fatalf("designer todo = %+v", todo)
+		}
+	}
+}
+
+func TestAnEditAfterConfirmingIsUnsentButNotWaitingOnTheClient(t *testing.T) {
+	t.Parallel()
+	tc, caseID := newNeedsCase(t)
+	token := tc.sentNeeds(caseID, needInput("客廳", "大收納櫃", store.NeedMust))
+	tc.confirmNeeds(token, store.NeedsReply{}, http.StatusOK)
+	tc.addNeeds(caseID, needInput("陽台", "曬衣桿", store.NeedMust))
+	summary := tc.listedCases()[caseID]
+	if summary.ClientTodos != 0 || summary.UnsentShares != 1 || summary.UnsentEdits != 1 {
+		t.Fatalf("summary = %+v", summary)
+	}
+	if todos := tc.designerTodos(caseID); len(todos) != 1 || !todos[0].Unsent || !todos[0].Edited || todos[0].Since != nil {
+		t.Fatalf("designer todos = %+v", todos)
+	}
+}
