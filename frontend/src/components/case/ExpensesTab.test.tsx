@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -326,7 +326,7 @@ describe('ExpensesTab', () => {
       </MemoryRouter>,
     )
     const table = await screen.findByRole('region', { name: '各工種預估成本對照' })
-    expect(scrollIntoView).toHaveBeenCalled()
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled())
     expect(scrollIntoView.mock.contexts[0]).toBe(table)
     expect(screen.queryByRole('region', { name: '各工種預算' })).toBeNull()
     const rows = within(table).getAllByRole('row')

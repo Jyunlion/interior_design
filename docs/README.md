@@ -14,6 +14,6 @@
 | [docs/plans/](plans/README.md) | 你、AI | 實作計畫與各功能的細部規則、決策紀錄，索引可用需求編號查 |
 | [docs/user-feedback.md](user-feedback.md) | 你、AI | 模擬使用者測試：角色與歷次測試的採納、不採納理由 |
 | `docs/research-updates.md` | 你、AI | 每週研究的產品建議（每週一排程有實質新資訊時才用 PR 建立或更新，所以檔案可能還不存在） |
-| [.agents/skills/](../.agents/skills/) | AI | 工作流程技能，用 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 的 `scripts/bootstrap.sh` 同步 |
+| [.agents/skills/](../.agents/skills/) | AI | 工作流程技能，說「更新 AI 工作流程」從 [ai-workflow](https://github.com/Jyunlion/ai-workflow) 同步（`wf-update`） |
 
 repo 外的研究文件：[設計師流程研究](https://claude.ai/artifact/4ZfgYZWpAUc7pWCD5u1cq5)、[競品系統比較](https://claude.ai/artifact/CMBqPfjDUtpqxb53Z75Rmw)。

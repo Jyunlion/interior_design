@@ -11,6 +11,8 @@ Autopilot follows every Autonomous rule in `AGENTS.md` (never ask; follow your r
 
 ## Start
 
+Only 「開始自主開發」 starts a run. If the owner just mentions 「自主開發」 or 「autopilot」, answer them, and tell them that phrase if they seem to want a run.
+
 1. Read `AGENTS.md`, `docs/README.md` and every doc it lists, and skim the code. Build and run the app if it can run locally.
 2. If nothing in the repo or the start message says what the product is for, ask that one question and nothing else. Otherwise never ask.
 3. `git fetch`; make sure `develop` exists and contains the latest `main` (see Git in `AGENTS.md`).
@@ -59,7 +61,7 @@ Work in batches. Never wait for instructions between batches.
 5. **Each agent** runs the normal loop in Autonomous mode — `wf-docs` (A) → `wf-plan` (with `wf-design` for UI and `wf-architecture` for structure, schema or API changes) → implement → `wf-verify` (checks related to the change only) → `wf-review` → `wf-docs` (B) → `wf-explain` (short) → `wf-ship` up to opening the PR — and then ends. Agents never poll CI and never merge.
 6. **Close the batch** once every agent has ended: check the CI of all its PRs in one pass (e.g. `gh pr list --base develop --json number,title,statusCheckRollup`, or the REST API, see `wf-ship` step 6). Merge each green PR oldest first, with `wf-ship`'s merge and cleanup steps. If a PR falls behind or conflicts after an earlier merge, merge `develop` into it and push; it and any PR whose CI is still running wait for the next batch's close. A failed PR becomes a fix item (fix it at once if trivial). If `develop` is broken, fixing or reverting it comes before anything else.
 7. **User testing** — run a `wf-usertest` round every 3–4 batches and before every release, not every batch. Run it as its own agent alongside the next batch. Rotate personas, and let the User re-check shipped findings.
-8. **Bookkeeping** — the coordinating session edits `docs/autopilot.md` and `docs/user-feedback.md` itself, without an agent; item branches never touch them. At each batch close, update them, condensing when needed (items done, PR links, major decisions, new ideas; mark the user-feedback findings each PR resolves), commit directly to `develop` (docs-only: no CI, no deploy) and push; if the push is rejected, pull and retry. Then post one zh-TW line on what was merged and what is next.
+8. **Bookkeeping** — the coordinating session edits `docs/autopilot.md` and `docs/user-feedback.md` itself, without an agent; item branches never touch them. When a batch starts, mark its items 進行中, with the branch name in the PR column until the PR exists. At each batch close, update both files, condensing when needed (items done, PR links, major decisions, new ideas; mark the user-feedback findings each PR resolves). Both times, commit directly to `develop` (docs-only: no CI, no deploy) and push; if the push is rejected, pull and retry. After each close, post one zh-TW line on what was merged and what is next.
 
 Owner messages during a run are input, not stops: a new request or direction becomes a top item or changes priorities.
 
@@ -74,9 +76,8 @@ Owner messages during a run are input, not stops: a new request or direction bec
 - **Ending the run** — set 狀態 to 已結束 and push `docs/autopilot.md`; delete the auto-resume scheduled task (keep weekly research); if you cannot delete it, tell the owner its name. Report in zh-TW and stop.
 - **Immediate stop** — 「立刻停止」「馬上停」: commit work in progress on each branch (`wip:`), push without merging, then end the run as above with a 3-line report.
 - **Stopping on your own** — only when completely blocked (the project cannot build or run and you cannot fix it) or no remaining idea is worth building. Do the graceful stop without a release and say why.
-- If your tool stops the run (usage or context limits), `docs/autopilot.md` must be enough to resume.
 
 ## Rules
 
 - Never merge into `main`; going live is always the owner's merge of a `wf-release` PR.
-- `docs/autopilot.md` is the only memory that survives a restart: keep it current after every merge.
+- `docs/autopilot.md` is the only memory that survives a restart or a usage or context limit: keep it current at every batch start and close, and complete enough to resume from.
