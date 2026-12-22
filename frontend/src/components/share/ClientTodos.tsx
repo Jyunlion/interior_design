@@ -1,5 +1,6 @@
 import { sharePhotoUrl, thumbUrl } from '../../api/client.ts'
 import type { ClientDoneTask, ClientTodo, ClientTodoKind } from '../../api/types.ts'
+import { clientTodoActions } from '../../lib/clientTodoActions.ts'
 import { clientItemsAnchor, quantityText } from '../../lib/clientItems.ts'
 import { clientFeedbackAnchor } from '../../lib/clientFeedback.ts'
 import { changeAmountText } from '../../lib/clientMessages.ts'
@@ -10,25 +11,6 @@ import { formatDay } from '../../lib/schedule.ts'
 import Money from '../Money.tsx'
 import ClientTaskItem from './ClientTaskItem.tsx'
 import type { UpdateProps } from './updateProps.ts'
-
-const actions: Record<ClientTodoKind, string> = {
-  quote: '確認報價',
-  change_order: '簽核變更單',
-  payment: '工程款請款',
-  design_fee: '設計費請款',
-  advance: '代墊款請款',
-  selections: '確認選材',
-  meeting: '確認會議紀錄',
-  acceptance: '完工驗收簽名',
-  settlement: '確認結算單',
-  drawing: '簽名確認圖面',
-  task: '設計師請您',
-  client_item: '自備品送到工地',
-  feedback: '留下完工回饋',
-  handover: '交屋點交簽收',
-  proposal: '看設計提案、選方案',
-  design_agreement: '簽設計委託單',
-}
 
 const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, feedback: clientFeedbackAnchor }
 
@@ -94,7 +76,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
   return (
     <>
       <span className="group__main">
-        <span className="group__title">{actions[todo.kind]}</span>
+        <span className="group__title">{clientTodoActions[todo.kind]}</span>
         <span>{detail(todo)}</span>
         {todo.transferReported && <span className="muted">{transferPendingText(todo.reportedAmount)}</span>}
         {todo.dismissedReport && <span className="text-warning">{dismissedReportBrief(todo.dismissedReport)}{todo.token && '，可打開重新回報'}</span>}

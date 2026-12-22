@@ -118,6 +118,7 @@ export type CaseSummary = {
   selectionsToRedo?: number
   selectionsToPrice?: number
   unsentShares?: number
+  designStepsDue?: DueDesignStep[]
 }
 
 export type DelayRisk = {
@@ -756,6 +757,7 @@ export type ShareView = {
     acceptedBy?: string
     proposals?: ShareAgreedProposal[]
     designAgreement?: ShareSignedDesignAgreement
+    designSteps?: ShareDesignStep[]
   }
   handover?: Handover
   acceptance?: {
@@ -2962,3 +2964,38 @@ export type MaterialInput = {
 export type Material = MaterialInput & { id: number; createdAt: string; updatedAt: string }
 
 export type SavedMaterial = { material: Material; created: boolean }
+
+export type DesignStepKind = '' | 'measure' | 'layout' | 'proposal' | 'revision' | 'drawings' | 'quote'
+
+export type DesignStepProof = 'measured' | 'proposal_sent' | 'revision_chosen' | 'quote_confirmed'
+
+export type DesignStep = {
+  id: number
+  caseId: number
+  kind: DesignStepKind
+  name: string
+  dueOn: string
+  changedFrom?: string
+  doneAt: string | null
+  proof?: DesignStepProof
+  createdAt: string
+}
+
+export type DesignSchedule = {
+  steps: DesignStep[]
+  startOn: string
+  started: boolean
+  progressToken: string
+}
+
+export type DueDesignStep = Pick<DesignStep, 'name' | 'dueOn'>
+
+export type ShareDesignStep = { name: string; dueOn: string; changedFrom?: string; done: boolean }
+
+export type DesignStepsStartInput = { startOn: string }
+
+export type DesignStepInput = { name: string; dueOn: string; kind: DesignStepKind; done: boolean }
+
+export type DesignStepUpdateInput = { name: string; dueOn: string; shiftLater: boolean }
+
+export type DesignStepsDoneInput = { stepIds: number[]; done: boolean }

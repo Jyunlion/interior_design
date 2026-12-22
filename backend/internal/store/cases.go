@@ -121,6 +121,8 @@ type CaseSummary struct {
 	SelectionsToPrice int     `json:"selectionsToPrice,omitempty"`
 	UnsentShares      int     `json:"unsentShares,omitempty"`
 
+	DesignStepsDue []DueDesignStep `json:"designStepsDue,omitempty"`
+
 	DelayRisks    []DelayRisk     `json:"delayRisks,omitempty"`
 	CrewReadiness []CrewReadiness `json:"crewReadiness,omitempty"`
 
@@ -405,7 +407,7 @@ var caseSummaryColumns = `
 		AND NOT EXISTS (SELECT 1 FROM client_feedback f WHERE f.case_id = cases.id) THEN 1 ELSE 0 END,
 	CASE WHEN invoice_buyer_type <> '' AND EXISTS (SELECT 1 FROM studio_profile sp WHERE sp.issues_invoices)
 		THEN (SELECT COUNT(*) FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id
-			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn
+			WHERE m.case_id = cases.id AND TRIM(p.receipt_no) = '' AND NOT p.invoice_not_needed) ELSE 0 END,` + crewInsuranceDueColumn + `,` + delayRiskColumn + `,` + crewDoneToConfirmColumn + `,` + refundedTotalColumn + `,` + pendingFollowUpsColumn + `,` + upcomingWorkColumn + `,` + designStepsDueColumn
 
 type CaseEnricher func(context.Context, []CaseWithSummary) error
 
@@ -485,6 +487,7 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		crewInsuranceDueBy(now), crewInsuranceDueBy(now), today}
 	summaryArgs = append(summaryArgs, delayRiskArgs(now)...)
 	summaryArgs = append(summaryArgs, upcomingWorkArgs(today, crewReadinessUntil(scope, today))...)
+	summaryArgs = append(summaryArgs, s.designStepsDueArgs()...)
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+caseColumns+`,`+caseSummaryColumns+` FROM cases WHERE `+where, append(summaryArgs, args...)...)
 	if err != nil {
@@ -494,14 +497,14 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 	result := []CaseWithSummary{}
 	for rows.Next() {
 		var summary CaseSummary
-		var quoteSentAt, changeSentAt, quoteValidUntil, insuranceContacts, openCrew, followUps, upcoming sql.NullString
+		var quoteSentAt, changeSentAt, quoteValidUntil, insuranceContacts, openCrew, followUps, upcoming, designSteps sql.NullString
 		c, err := scanCase(rows, &summary.ConfirmedQuoteTotal, &summary.ApprovedChangeTotal, &summary.PendingChangeTotal,
 			&summary.PaidTotal, &summary.OverduePaymentsCount, &summary.SignedDocumentsCount, &summary.OpenPunchItems, &quoteSentAt, &changeSentAt,
 			&summary.PendingSelections, &summary.ExpenseTotal, &summary.OverdueTodos, &summary.OpenRepairs,
 			&summary.QuoteOpened, &summary.ChangeOpened, &summary.ChangeReplyOverdue,
 			&summary.DesignFeeTotal, &summary.DesignPaidTotal, &summary.OpenClientRequests, &summary.OpenQuoteQuestions, &summary.OpenAgreementQuestions, &summary.DepositsOutstanding, &summary.OverdueDeposits, &summary.OpenCrewRequests, &summary.OpenCrewIssues, &summary.WaitingCrewIssues,
 			&summary.AppointmentRequests, &summary.DepositsMissingRefundDate, &summary.PendingCrewClaims, &quoteValidUntil, &summary.OverdueCrewReports, &summary.ContractTax, &summary.TaxRate,
-			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &followUps, &upcoming)
+			&summary.FeedbackDue, &summary.InvoiceReady, &insuranceContacts, &openCrew, &summary.CrewDoneToConfirm, &summary.RefundedTotal, &followUps, &upcoming, &designSteps)
 		if err != nil {
 			return nil, fmt.Errorf("scan case: %w", err)
 		}
@@ -514,6 +517,9 @@ func (s *Store) scanCasesWithSummary(ctx context.Context, now time.Time, scope c
 		summary.WarrantyCheckinDue = c.warrantyCheckinDue()
 		summary.DelayRisks = delayRisks(c, parseOpenCrewEntries(openCrew), today)
 		if err := summary.addPendingFollowUps(followUps); err != nil {
+			return nil, err
+		}
+		if summary.DesignStepsDue, err = parseDueDesignSteps(designSteps); err != nil {
 			return nil, err
 		}
 		work, err := parseUpcomingWork(upcoming)

@@ -1,0 +1,114 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Case, DesignSchedule, DesignStep } from '../../api/types.ts'
+import DesignScheduleTab from './DesignScheduleTab.tsx'
+
+const caseData = { id: 3, name: '林宅', clientName: '王太太' } as Case
+
+function step(id: number, name: string, dueOn: string, extra: Partial<DesignStep> = {}): DesignStep {
+  return { id, caseId: 3, kind: '', name, dueOn, doneAt: null, createdAt: '2026-12-01T00:00:00Z', ...extra }
+}
+
+const planned: DesignSchedule = {
+  steps: [step(1, '丈量', '2026-12-09', { kind: 'measure', proof: 'measured' }), step(2, '平面配置', '2026-12-14'), step(3, '提案與風格', '2026-12-19', { kind: 'proposal', proof: 'proposal_sent' })],
+  startOn: '2026-12-09',
+  started: false,
+  progressToken: '',
+}
+
+function stubApi(first: DesignSchedule, afterWrite: DesignSchedule = first) {
+  const requests: { method: string; url: string; body: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      requests.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      const body = url.endsWith('/progress-link') ? { token: 'tok123' } : method === 'GET' ? first : afterWrite
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    }),
+  )
+  return requests
+}
+
+const writes = (requests: ReturnType<typeof stubApi>) => requests.filter((request) => request.method !== 'GET')
+
+describe('DesignScheduleTab', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T04:00:00Z') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('fills the default steps from the suggested start date with one tap', async () => {
+    const requests = stubApi({ ...planned, steps: [] }, planned)
+    const onChanged = vi.fn()
+    render(<DesignScheduleTab caseData={caseData} onChanged={onChanged} />)
+    expect(await screen.findByLabelText('開始日期（丈量日）')).toHaveValue('2026-12-09')
+    fireEvent.click(screen.getByRole('button', { name: '排好設計時程' }))
+    expect(await screen.findByText('平面配置')).toBeInTheDocument()
+    expect(writes(requests)).toEqual([{ method: 'POST', url: '/api/cases/3/design-steps/defaults', body: { startOn: '2026-12-09' } }])
+    expect(onChanged).toHaveBeenCalledOnce()
+  })
+
+  it('suggests proven steps and marks them only after the designer confirms', async () => {
+    const requests = stubApi(planned)
+    render(<DesignScheduleTab caseData={caseData} />)
+    const suggestion = await screen.findByRole('region', { name: '可能已完成的步驟' })
+    expect(within(suggestion).getByText('（已有丈量尺寸）')).toBeInTheDocument()
+    expect(within(suggestion).getByText('（提案已傳給業主）')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: '丈量已完成' })).not.toBeChecked()
+    expect(writes(requests)).toEqual([])
+    fireEvent.click(within(suggestion).getByRole('button', { name: '2 步都標為完成' }))
+    await vi.waitFor(() => expect(writes(requests)).toEqual([{ method: 'POST', url: '/api/cases/3/design-steps/done', body: { stepIds: [1, 3], done: true } }]))
+  })
+
+  it('offers to shift the later steps only when the date changes', async () => {
+    const requests = stubApi(planned)
+    render(<DesignScheduleTab caseData={caseData} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^丈量.*修改$/ }))
+    expect(screen.getByRole('button', { name: '儲存' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-08' } })
+    expect(screen.getByRole('button', { name: '儲存，後面 2 步一起提前' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-11' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存，後面 2 步一起順延' }))
+    await vi.waitFor(() => expect(writes(requests)).toEqual([{ method: 'PUT', url: '/api/design-steps/1', body: { name: '丈量', dueOn: '2026-12-11', shiftLater: true } }]))
+    fireEvent.click(await screen.findByRole('button', { name: /^平面配置.*修改$/ }))
+    fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-12-16' } })
+    fireEvent.click(screen.getByRole('button', { name: '只改這一步' }))
+    await vi.waitFor(() => expect(writes(requests).at(-1)?.body).toEqual({ name: '平面配置', dueOn: '2026-12-16', shiftLater: false }))
+  })
+
+  it('restores a deleted step with its kind and state', async () => {
+    const done = step(1, '丈量', '2026-12-09', { kind: 'measure', doneAt: '2026-12-09T02:00:00Z' })
+    const requests = stubApi({ ...planned, steps: [done, planned.steps[1]] }, { ...planned, steps: [planned.steps[1]] })
+    render(<DesignScheduleTab caseData={caseData} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^丈量.*修改$/ }))
+    fireEvent.click(screen.getByRole('button', { name: '刪除這一步' }))
+    expect(await screen.findByText('已刪除「丈量」')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '復原' }))
+    await vi.waitFor(() => expect(writes(requests).at(-1)).toEqual({ method: 'POST', url: '/api/cases/3/design-steps', body: { name: '丈量', dueOn: '2026-12-09', kind: 'measure', done: true } }))
+  })
+
+  it('creates the progress link and shares the timeline text, then records it as sent', async () => {
+    const requests = stubApi(planned)
+    render(<DesignScheduleTab caseData={caseData} />)
+    fireEvent.click(await screen.findByRole('button', { name: '傳設計時程給業主' }))
+    const link = await screen.findByRole('link', { name: '傳到 LINE' })
+    const text = decodeURIComponent(link.getAttribute('href') ?? '')
+    expect(text).toContain('▶ 丈量：預計 12/9（三）')
+    expect(text).toContain('/s/tok123')
+    link.addEventListener('click', (event) => event.preventDefault())
+    fireEvent.click(link)
+    await vi.waitFor(() => expect(requests.at(-1)).toMatchObject({ method: 'POST', url: '/api/share-links/tok123/sent' }))
+  })
+
+  it('says the client no longer sees the steps once construction started', async () => {
+    stubApi({ ...planned, started: true })
+    render(<DesignScheduleTab caseData={caseData} />)
+    expect(await screen.findByText(/已經開工/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '傳設計時程給業主' })).not.toBeInTheDocument()
+  })
+})

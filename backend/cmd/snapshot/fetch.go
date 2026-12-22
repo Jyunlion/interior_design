@@ -20,7 +20,7 @@ import (
 
 var caseTabs = []string{
 	"quotes", "quote-sources", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos",
-	"client-todos", "client-requests", "crew-requests", "crew-issues", "crew-claims", "crew-last-pay", "appointments", "selections",
+	"client-todos", "client-requests", "crew-requests", "crew-issues", "crew-claims", "crew-last-pay", "appointments", "design-steps", "selections",
 	"punch-items", "settlement", "link-opens", "finish-changes", "documents", "measurements", "meetings", "repairs",
 	"warranty-items", "peer-link", "line-days", "export",
 }

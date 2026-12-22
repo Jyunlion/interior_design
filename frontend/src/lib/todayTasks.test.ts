@@ -378,3 +378,20 @@ describe('todayTasks quiet leads', () => {
     expect(todayTasks(cases, [], '2026-12-22', [], [], stale.slice(1)).some((task) => task.key === 'leads')).toBe(false)
   })
 })
+
+describe('todayTasks design steps', () => {
+  const layout = { name: '平面配置', dueOn: '2026-12-21' }
+
+  it('names the step when only one is due and links to the schedule', () => {
+    expect(todayTasks([makeCase(7, '林宅', { designStepsDue: [layout] })], [], '2026-12-22')).toEqual([
+      { key: 'designSteps', label: '設計步驟到期：平面配置', detail: '12/21（一）・林宅', to: '/cases/7?tab=design-steps' },
+    ])
+  })
+
+  it('keeps one row for several steps and does not repeat the case as a quiet lead', () => {
+    const cases = [makeCase(7, '林宅', { designStepsDue: [layout, { name: '提案', dueOn: '2026-12-23' }] }), makeCase(8, '陳宅', { designStepsDue: [layout] })]
+    expect(todayTasks(cases, [], '2026-12-22', [], [], [{ kind: 'case', id: 7, name: '林宅' }])).toEqual([
+      { key: 'designSteps', label: '設計步驟到期 3 步', detail: '林宅、陳宅', focus: 'designSteps' },
+    ])
+  })
+})

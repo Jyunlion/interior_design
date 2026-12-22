@@ -88,6 +88,7 @@ const (
 	canarySelectionElse leakCanary = "selection of another trade, waiting selection or selection signer"
 	canaryPriceDelta    leakCanary = "selection price difference"
 	canaryPickComment   leakCanary = "client comment on a selection"
+	canaryDesignStep    leakCanary = "design step after construction started"
 	canaryCrewAPhotos   leakCanary = "crew A concealed photo list"
 	canaryCrewBPhotos   leakCanary = "crew B concealed photo list"
 	canaryPhotosReason  leakCanary = "crew C reason for missing photos"
@@ -99,7 +100,7 @@ var commonDeniedKeys = []string{
 	"lastRemindedAt", "remindCount", "lineSentAt",
 	"notes", "clientPhone", "crewPhone",
 	"deposits", "depositsOutstanding", "signatures", "signature", "statementToken",
-	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken",
+	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "designStepsDue",
 }
 
 var clientLinkKinds = []store.ShareKind{
@@ -234,7 +235,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryProposal:    "PROPOSALCANARY", canaryProposalNote: "PROPOSALNOTECANARY",
 			canaryAgreement: "AGREEMENTCANARY", canaryManualFee: "MANUALFEECANARY",
 			canarySelection: "SELECTIONSPECCANARY", canarySelectionElse: "SELECTIONELSECANARY",
-			canaryPriceDelta: "4682193", canaryPickComment: "PICKCOMMENTCANARY",
+			canaryPriceDelta: "4682193", canaryPickComment: "PICKCOMMENTCANARY", canaryDesignStep: "DESIGNSTEPCANARY",
 			canaryCrewAPhotos: "CREWAPHOTOLISTCANARY", canaryCrewBPhotos: "CREWBPHOTOLISTCANARY", canaryPhotosReason: "PHOTOSREASONCANARY",
 		},
 		links:  map[store.ShareKind]string{},
@@ -308,6 +309,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	var appointment store.Appointment
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "10:00", Title: "水電驗收", Place: "現場"}, http.StatusCreated, &appointment)
 	seed.appointmentID = appointment.ID
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-steps", caseID), store.DesignStepInput{Name: value(canaryDesignStep), DueOn: "2026-12-10"}, http.StatusCreated, nil)
 
 	drawing := tc.uploadDocument(caseID, map[string]string{"title": "平面圖", "category": "drawing"}, "application/pdf", "%PDF-1.4 plan", http.StatusCreated)
 	internal := tc.uploadDocument(caseID, map[string]string{"title": value(canaryInternalDoc), "category": "contract", "note": value(canaryInternalNote), "clientVisible": "false"}, "application/pdf", "%PDF-1.4 internal", http.StatusCreated)

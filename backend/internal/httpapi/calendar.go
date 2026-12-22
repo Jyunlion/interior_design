@@ -186,6 +186,9 @@ func calendarEvents(entries store.CalendarFeedEntries, from, to time.Time) []ica
 			StartsOn: parseDay(todo.DueOn),
 		})
 	}
+	for _, step := range entries.DesignSteps {
+		window.add(designStepEvent(step))
+	}
 	for _, appointment := range entries.Appointments {
 		window.add(appointmentEvent(appointment))
 	}

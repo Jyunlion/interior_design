@@ -258,6 +258,7 @@ func seedEveryBackupTable(tc *testClient) {
 
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
+	tc.seedChangedDesignStep(caseID, progress.Token)
 	client.do(http.MethodPost, "/api/share/"+progress.Token+"/requests", map[string]any{"location": "客浴", "description": "想加暖風機", "name": "王太太"}, http.StatusCreated, nil)
 	var clientTodo store.Todo
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/todos", caseID), store.TodoInput{Title: "請挑選浴室磁磚花色", ForClient: true}, http.StatusCreated, &clientTodo)
@@ -438,6 +439,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	if !anyRowHas(t, tables["design_agreements"], "confirmed_at") || !anyRowHas(t, tables["payment_milestones"], "design_agreement_id") {
 		t.Fatal("seed data must include a signed design agreement with its billing milestones")
 	}
+	if !anyRowHas(t, tables["design_steps"], "done_at") || !anyRowHas(t, tables["design_steps"], "first_due_on") {
+		t.Fatal("seed data must include a finished design step and one whose date changed")
+	}
 	if !anyRowContains(t, tables["design_agreements"], "credit_mode", string(domain.DesignCreditPercent)) || !anyRowIsTrue(t, tables["quotes"], "design_credit_applied") {
 		t.Fatal("seed data must include a quote that deducts the agreed design credit")
 	}
@@ -558,4 +562,14 @@ func (tc *testClient) seedAnsweredSelections(caseID int64) {
 	var order store.ChangeOrder
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selection-change-order", caseID), store.SelectionChangeOrderInput{SelectionIDs: []int64{upgrade.ID}}, http.StatusOK, &order)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/park", order.ID), nil, http.StatusOK, nil)
+}
+
+func (tc *testClient) seedChangedDesignStep(caseID int64, progressToken string) {
+	tc.t.Helper()
+	steps := tc.startDesignSteps(caseID, "2026-12-01").Steps
+	tc.markDesignSteps(caseID, true, steps[0])
+	tc.do(http.MethodPost, "/api/share-links/"+progressToken+"/sent", nil, http.StatusNoContent, nil)
+	if changed := tc.changeDesignStep(steps[1], "2026-12-09", true); changed.Steps[1].ChangedFrom == "" {
+		tc.t.Fatal("seed needs a design step whose date changed after the client could see it")
+	}
 }

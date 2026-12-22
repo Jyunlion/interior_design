@@ -37,6 +37,7 @@ type CaseRecords struct {
 	Proposals      []Proposal         `json:"proposals"`
 
 	DesignAgreements []DesignAgreement `json:"designAgreements"`
+	DesignSteps      []DesignStep      `json:"designSteps"`
 
 	CrewPhotoItems []CaseCrewPhotoItem `json:"crewPhotoItems"`
 }
@@ -76,6 +77,7 @@ type caseRecordSets struct {
 	proposals      byCase[Proposal]
 
 	designAgreements byCase[DesignAgreement]
+	designSteps      byCase[DesignStep]
 	crewPhotoItems   byCase[CaseCrewPhotoItem]
 }
 
@@ -151,6 +153,7 @@ func (s *Store) loadCaseRecordSets(ctx context.Context, scope caseScope, cases m
 		func() (err error) { sets.materialOrders, err = s.listMaterialOrders(ctx, scope); return err },
 		func() (err error) { sets.proposals, err = s.listProposals(ctx, scope); return err },
 		func() (err error) { sets.designAgreements, err = s.listDesignAgreements(ctx, scope); return err },
+		func() (err error) { sets.designSteps, err = s.listDesignSteps(ctx, scope); return err },
 		func() (err error) { sets.crewPhotoItems, err = s.listCrewPhotoItems(ctx, scope); return err },
 	}
 	for _, load := range loaders {
@@ -197,6 +200,7 @@ func (sets caseRecordSets) of(caseID int64) CaseRecords {
 		Proposals:      sets.proposals.of(caseID),
 
 		DesignAgreements: sets.designAgreements.of(caseID),
+		DesignSteps:      sets.designSteps.of(caseID),
 		CrewPhotoItems:   sets.crewPhotoItems.of(caseID),
 	}
 }

@@ -50,6 +50,13 @@ const kindLabels: Record<ShareView['kind'], string> = {
   design_agreement: '設計委託單',
 }
 
+function kindLabel(view: ShareView): string {
+  if (view.kind === 'payment' && view.payment?.status === 'paid') {
+    return '收款收據'
+  }
+  return view.progress?.designSteps ? '設計進度與付款紀錄' : kindLabels[view.kind]
+}
+
 function printWithFoldsOpen() {
   document.querySelectorAll('details').forEach((details) => {
     details.open = true
@@ -152,7 +159,7 @@ function SharedDocument({ token }: { token: string }) {
           <ShareTopBar logo={view.logo} studioName={view.studio?.name} />
           <p className="doc-header__kind">
             {view.studio?.name && `${view.studio.name}・`}
-            {view.kind === 'payment' && view.payment?.status === 'paid' ? '收款收據' : kindLabels[view.kind]}
+            {kindLabel(view)}
           </p>
           <h1>{view.case.name}</h1>
           {view.case.address && !view.case.name.includes(view.case.address) && <p className="muted doc-header__address">{view.case.address}</p>}
