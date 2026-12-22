@@ -368,8 +368,8 @@ export const api = {
     request<Quote>('POST', `/cases/${caseId}/quotes`, copy ? createQuoteInput(copy) : undefined),
   listQuoteSources: (caseId: number) => request<QuoteSource[]>('GET', `/cases/${caseId}/quote-sources`),
   getQuote: (id: number) => request<Quote>('GET', `/quotes/${id}`),
-  updateQuote: (id: number, items: LineItem[], terms: string, discount: number, taxRate: number) =>
-    request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate }),
+  updateQuote: (id: number, items: LineItem[], terms: string, discount: number, taxRate: number, applyDesignCredit: boolean) =>
+    request<Quote>('PUT', `/quotes/${id}`, { items, terms, discount, taxRate, applyDesignCredit }),
   sendQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/send`),
   withdrawQuote: (id: number) => request<Quote>('POST', `/quotes/${id}/withdraw`),
   setQuoteValidUntil: (id: number, validUntil: string) =>

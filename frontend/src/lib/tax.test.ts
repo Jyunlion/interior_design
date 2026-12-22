@@ -11,6 +11,6 @@ describe('businessTax', () => {
   })
 
   it('taxes the subtotal after the discount', () => {
-    expect(quoteAmounts(110000, 10000, 5)).toEqual({ subtotal: 110000, discount: 10000, tax: 5000, total: 105000 })
+    expect(quoteAmounts(110000, 10000, 5)).toEqual({ subtotal: 110000, discount: 10000, designCredit: 0, tax: 5000, total: 105000 })
   })
 })

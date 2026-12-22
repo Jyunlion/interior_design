@@ -88,3 +88,13 @@ describe('quoteDiffSummary', () => {
     expect(quoteDiffSummary(diff({}))).toBe('')
   })
 })
+
+describe('design credit in the version diff', () => {
+  it('is named apart from the discount', () => {
+    const summary = quoteDiffSummary({
+      previousVersion: 1, added: [], removed: [], changed: [], discountBefore: 0, discountAfter: 0, designCreditBefore: 0, designCreditAfter: 50000,
+      totalBefore: 500000, totalAfter: 450000, totalDelta: -50000,
+    })
+    expect(summary).toBe('這版比上一版少 NT$ 50,000，設計費折抵 NT$ 0→NT$ 50,000')
+  })
+})

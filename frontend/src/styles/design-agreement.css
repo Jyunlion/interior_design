@@ -22,6 +22,26 @@
   font-weight: 700;
 }
 
+.agreement-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.agreement-credit strong {
+  font-size: 1.25rem;
+}
+
+.agreement-credit__terms {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.25em;
+}
+
 .agreement-lines {
   display: flex;
   flex-direction: column;

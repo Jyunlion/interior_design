@@ -6,7 +6,7 @@ import DesignAgreementView from './DesignAgreementView.tsx'
 
 const agreement: ShareDesignAgreement = {
   id: 1, caseId: 1, version: 1, status: 'sent', feeMode: 'area', areaMilli: 28500, unitPrice: 3500, lumpSum: 0, taxRate: 0,
-  deliverables: [{ name: '3D 透視圖', count: 3, unit: '張' }], includedRevisions: 2, extraRevisionFee: 3000, expectedDays: 30, terms: '工程另外報價', validUntil: '', expired: false,
+  deliverables: [{ name: '3D 透視圖', count: 3, unit: '張' }], includedRevisions: 2, extraRevisionFee: 3000, expectedDays: 30, terms: '工程另外報價', validUntil: '', expired: false, creditMode: 'none', creditPercent: 0, creditAmount: 0, credit: 0,
   installments: [{ name: '設計簽約', percent: 100, amount: 99750 }],
   fee: 99750, tax: 0, total: 99750, billedBefore: 0, createdAt: '2026-12-20T01:00:00Z', updatedAt: '2026-12-20T01:00:00Z', sentAt: '2026-12-20T01:00:00Z',
   confirmedAt: null, confirmedBy: '', superseded: false, latestVersion: 1, latestSigned: false,
@@ -92,5 +92,15 @@ describe('DesignAgreementView', () => {
   it('says which version replaced a signed one', () => {
     renderView({ status: 'confirmed', confirmedAt: '2026-12-21T01:00:00Z', confirmedBy: '林小姐', superseded: true, latestVersion: 2, latestSigned: true })
     expect(screen.getByText('這是舊版，設計委託已改用第 2 版。')).toBeInTheDocument()
+  })
+
+  it('explains the credit in plain words only when there is one', () => {
+    renderView()
+    expect(screen.queryByText(/折抵/)).toBeNull()
+    renderView({ creditMode: 'percent', creditPercent: 50, credit: 50000, fee: 100000, tax: 5000, taxRate: 5, total: 105000 })
+    const section = screen.getByRole('region', { name: '之後簽工程約，設計費可折抵' })
+    expect(section).toHaveTextContent('NT$ 50,000設計費（未稅）的 50%')
+    expect(section).toHaveTextContent('整個案子只折抵一次')
+    expect(section).toHaveTextContent('設計費 NT$ 105,000 仍照下面各期付清。')
   })
 })

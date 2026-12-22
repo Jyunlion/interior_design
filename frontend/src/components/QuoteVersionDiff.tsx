@@ -1,6 +1,6 @@
 import type { QuoteDiffItem, QuoteVersionDiff as Diff } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
-import { taxToggled, totalDeltaText } from '../lib/quoteDiff.ts'
+import { designCreditChanged, taxToggled, totalDeltaText } from '../lib/quoteDiff.ts'
 
 function itemLabel(item: QuoteDiffItem): string {
   return item.trade ? `${item.trade}・${item.name}` : item.name
@@ -48,7 +48,7 @@ function DiffList({ title, items }: { title: string; items: QuoteDiffItem[] }) {
 
 function QuoteVersionDiff({ diff }: { diff: Diff }) {
   const nothingChanged =
-    diff.added.length === 0 && diff.removed.length === 0 && diff.changed.length === 0 && diff.discountBefore === diff.discountAfter && !taxToggled(diff)
+    diff.added.length === 0 && diff.removed.length === 0 && diff.changed.length === 0 && diff.discountBefore === diff.discountAfter && !designCreditChanged(diff) && !taxToggled(diff)
   return (
     <details className="quote-diff">
       <summary className="quote-diff__summary">
@@ -79,6 +79,11 @@ function QuoteVersionDiff({ diff }: { diff: Diff }) {
         {diff.discountBefore !== diff.discountAfter && (
           <p>
             優惠折讓 {formatMoney(diff.discountBefore)} → {formatMoney(diff.discountAfter)}
+          </p>
+        )}
+        {designCreditChanged(diff) && (
+          <p>
+            設計費折抵 {formatMoney(diff.designCreditBefore ?? 0)} → {formatMoney(diff.designCreditAfter ?? 0)}
           </p>
         )}
         {(diff.taxBefore ?? 0) !== (diff.taxAfter ?? 0) && (

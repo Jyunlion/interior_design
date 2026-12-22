@@ -25,6 +25,7 @@ type QuoteViewProps = UpdateProps & {
 }
 
 function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, installments, startOn, designFee, questions }: QuoteViewProps) {
+  const credited = quote.designCreditApplied ?? false
   return (
     <section className="stack">
       <p className="row">
@@ -40,13 +41,30 @@ function QuoteView({ token, quote, onUpdated, signatureSrc, readOnly = false, in
           {quote.expired && '，報價已過期，請聯絡設計師更新'}
         </p>
       )}
+      {quote.status === 'sent' && quote.designCreditOutdated && (
+        <p className="notice notice--warning">設計委託單已換新版，折抵金額和這份報價不同，請等設計師更新報價後再簽。</p>
+      )}
       {quote.versionDiff && <QuoteVersionDiff diff={quote.versionDiff} />}
-      <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} tax={quote.tax} />
-      {designFee && <p className="notice">設計費已另外簽設計委託單（<Money amount={designFee.total} />），不包含在這份報價裡。</p>}
+      <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
+      {designFee && (
+        <p className="notice">
+          設計費已另外簽設計委託單（<Money amount={designFee.total} />），不包含在這份報價裡。
+          {credited && (designFee.unpaid ?? 0) > 0 && (
+            <>
+              還沒付的設計費 <Money amount={designFee.unpaid ?? 0} /> 仍照委託單各期付款。
+            </>
+          )}
+        </p>
+      )}
+      {designFee && !credited && quote.status === 'sent' && (designFee.credit ?? 0) > 0 && (
+        <p className="notice notice--warning">
+          委託單約定可折抵設計費 <Money amount={designFee.credit ?? 0} />，這份報價還沒折抵，簽名前請先和設計師確認。
+        </p>
+      )}
       {quote.terms && <QuoteTerms terms={quote.terms} />}
       {installments && <InstallmentSchedule plan={installments} />}
       {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} beforeSigning onUpdated={onUpdated} />}
-      {quote.status === 'sent' && !quote.expired && !readOnly && (
+      {quote.status === 'sent' && !quote.expired && !quote.designCreditOutdated && !readOnly && (
         <ConfirmForm
           label="我確認這份報價"
           hint="確認後報價會鎖定，之後若有追加減會另開變更單請您同意。"

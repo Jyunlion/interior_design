@@ -172,7 +172,7 @@ export const proposalReplyInput = (input: ProposalReplyInput) => proposalReplyFi
 import type { DesignAgreementInput, DesignDeliverable, DesignInstallmentInput } from './types.ts'
 const designDeliverable = only<DesignDeliverable>({ name: true, count: true, unit: true })
 const designInstallmentInput = only<DesignInstallmentInput>({ name: true, percent: true })
-const designAgreementFields = only<DesignAgreementInput>({ feeMode: true, areaMilli: true, unitPrice: true, lumpSum: true, taxRate: true, deliverables: true, includedRevisions: true, extraRevisionFee: true, expectedDays: true, terms: true, validUntil: true, installments: true })
+const designAgreementFields = only<DesignAgreementInput>({ feeMode: true, areaMilli: true, unitPrice: true, lumpSum: true, taxRate: true, deliverables: true, includedRevisions: true, extraRevisionFee: true, expectedDays: true, terms: true, validUntil: true, creditMode: true, creditPercent: true, creditAmount: true, installments: true })
 export const designAgreementInput = (input: DesignAgreementInput) =>
   designAgreementFields({ ...input, deliverables: input.deliverables.map(designDeliverable), installments: input.installments.map(designInstallmentInput) })
 import type { MaterialInput } from './types.ts'

@@ -48,6 +48,11 @@ func writeStoreError(w http.ResponseWriter, err error) {
 
 var messages = map[string]string{
 	"unknown design fee mode":                                 "設計費要選「每坪單價」或「總價」",
+	"unknown design fee deduction mode":                       "折抵要選「不折抵」「比例」或「金額」",
+	"design fee deduction is out of range":                    "折抵比例要在 0 到 100% 之間，金額也不能超出範圍",
+	"design fee deduction must be positive":                   "請填折抵的比例或金額，或改成「不折抵」",
+	"design fee deduction cannot exceed the fee":              "折抵不能超過未稅設計費",
+	"the agreed design fee deduction has changed":             "設計委託單的折抵約定已改變，和這份報價的金額不同，要由設計師更新報價後重新傳",
 	"design fee is out of range":                              "坪數或金額超出範圍，請檢查有沒有多打 0",
 	"design agreement count is out of range":                  "數量、次數與天數請填 0 到 999",
 	"design agreement line is too long":                       "名稱最多 40 字，單位最多 10 字",
