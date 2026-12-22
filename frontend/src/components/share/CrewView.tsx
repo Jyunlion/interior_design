@@ -123,7 +123,7 @@ function CrewNextStep({ token, crew, onUpdated, claimOffered, onFinished, onOffe
     <section className="stack crew-next" aria-label="現在要做的事">
       <RescheduleNotice crew={crew} />
       {working && finish}
-      <CrewIssueEntry key="issue" token={token} crew={crew} onUpdated={onUpdated} />
+      <CrewIssueEntry key="issue" token={token} onUpdated={onUpdated} />
       <CrewReschedule key="reschedule" token={token} crew={crew} onUpdated={onUpdated} />
       {!working && finish}
     </section>

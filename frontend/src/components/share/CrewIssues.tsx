@@ -168,7 +168,7 @@ function IssueForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () =>
   )
 }
 
-export function CrewIssueEntry({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
+export function CrewIssueEntry({ token, onUpdated }: UpdateProps) {
   const [reporting, setReporting] = useState(false)
   const [sent, setSent] = useState(false)
   if (reporting) {
@@ -212,7 +212,7 @@ function CrewIssues({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew 
           ))}
         </ul>
       )}
-      {done && <CrewIssueEntry token={token} crew={crew} onUpdated={onUpdated} />}
+      {done && <CrewIssueEntry token={token} onUpdated={onUpdated} />}
     </ShareFold>
   )
 }

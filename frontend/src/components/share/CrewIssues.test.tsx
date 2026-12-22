@@ -53,7 +53,7 @@ function renderIssues(issues: ShareCrewIssue[], onUpdated = vi.fn()) {
   const withIssues = { ...crew, issues }
   render(
     <CrewSignerProvider token="abc" crew={withIssues}>
-      {!withIssues.doneAt && <CrewIssueEntry token="abc" crew={withIssues} onUpdated={onUpdated} />}
+      {!withIssues.doneAt && <CrewIssueEntry token="abc" onUpdated={onUpdated} />}
       <CrewIssues token="abc" crew={withIssues} onUpdated={onUpdated} />
     </CrewSignerProvider>,
   )
