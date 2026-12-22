@@ -157,6 +157,12 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-requests", store.CrewRequestInput{Name: "阿明", Item: "需要先清場"}, http.StatusCreated, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/handle", requestView.Crew.Requests[0].ID), store.CrewRequestHandleInput{Reply: "明天早上送到"}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-requests/%d/line-sent", requestView.Crew.Requests[0].ID), nil, http.StatusOK, nil)
+	issuePhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-issue-photos")
+	var issueView shareView
+	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-issues", store.CrewIssueInput{Name: "阿明", Description: "浴室牆內漏水", Waiting: true, PhotoIDs: []int64{issuePhoto}}, http.StatusCreated, &issueView)
+	for _, action := range []string{"todo", "change-order", "line-sent"} {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/crew-issues/%d/%s", issueView.Crew.Issues[0].ID, action), nil, http.StatusOK, nil)
+	}
 	claimPhoto := uploadedPhotoID(client, "/api/share/"+crewToken+"/crew-claim-photos")
 	var claimView shareView
 	client.do(http.MethodPost, "/api/share/"+crewToken+"/crew-claims", store.CrewClaimInput{Name: "阿明", Amount: 36000, Description: "配管第一期", PhotoIDs: []int64{claimPhoto}}, http.StatusCreated, &claimView)
@@ -336,6 +342,9 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	}
 	if !anyRowHas(t, tables["crew_assignments"], "pay_acked_at") || !anyRowHas(t, tables["crew_assignments"], "pay_acked_amount") {
 		t.Fatal("seed data must include a crew pay acknowledgment")
+	}
+	if !anyRowIsTrue(t, tables["crew_issues"], "waiting") || !anyRowHas(t, tables["crew_issues"], "todo_id") || !anyRowHas(t, tables["crew_issues"], "change_order_id") || !anyRowHas(t, tables["photos"], "crew_issue_id") {
+		t.Fatal("seed data must include a crew site issue with a photo turned into a todo and a change order")
 	}
 	if !anyRowHas(t, tables["crew_requests"], "line_sent_at") {
 		t.Fatal("seed data must include a crew request reply sent on LINE")

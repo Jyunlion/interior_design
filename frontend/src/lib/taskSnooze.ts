@@ -6,6 +6,8 @@ export type SnoozeOption = { label: string; until: string; date: string }
 
 export type SnoozedTask = { task: TodayTask; until: string }
 
+const neverSnoozedKeys: readonly string[] = ['crewIssuesWaiting']
+
 const tomorrowOnlyKeys: readonly string[] = ['delayRisk', 'payables']
 
 export function snoozeFingerprint(task: TodayTask): string {
@@ -19,6 +21,9 @@ export function nextMonday(today: string): string {
 }
 
 export function snoozeOptions(task: TodayTask, today: string): SnoozeOption[] {
+  if (neverSnoozedKeys.includes(task.key)) {
+    return []
+  }
   const tomorrowUntil = addDays(today, 1)
   const tomorrow = { label: '明天', until: tomorrowUntil, date: formatSnoozeDate(tomorrowUntil) }
   const mondayUntil = nextMonday(today)

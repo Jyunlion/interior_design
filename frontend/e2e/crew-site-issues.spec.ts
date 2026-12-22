@@ -1,0 +1,158 @@
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
+import { logIn, skipStudioGateIfShown } from './designer.ts'
+import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+
+const photo = {
+  name: 'leak.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
+}
+
+async function seedPlumber(page: Page, caseName: string, crewName: string) {
+  const caseId = await seedConfirmedQuote(page, caseName, [{ trade: '水電', name: '浴室配管', unit: '式', quantity: 1, unitPrice: 20000 }])
+  const assignment = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, {
+    trade: '水電', crewName, crewPhone: '', startsOn: taipeiDaysFromToday(0), endsOn: taipeiDaysFromToday(2), note: '',
+  })
+  const crewLink = await apiCall<{ token: string }>(page, 'POST', `/schedule/${assignment.id}/link`)
+  const progressLink = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
+  return { caseId, crewPath: `/s/${crewLink.token}`, progressToken: progressLink.token }
+}
+
+test('a hidden leak reported on site becomes a change order the client signs before the crew goes on', async ({ page, browser }) => {
+  const suffix = uniqueSuffix()
+  const caseName = `E2E 漏水宅 ${suffix}`
+  const crewName = `阿明${suffix}`
+  const leak = `浴室牆內水管漏水 ${suffix}`
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const { caseId, crewPath, progressToken } = await seedPlumber(page, caseName, crewName)
+  const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
+  const issues = crewPage.getByRole('region', { name: '現場問題', exact: true })
+
+  await test.step('crew reports the leak with a photo and stops to wait', async () => {
+    await crewPage.goto(crewPath)
+    await issues.getByText('現場問題', { exact: true }).click()
+    await issues.getByRole('button', { name: '回報現場問題' }).click()
+    const form = crewPage.getByRole('form', { name: '回報現場問題' })
+    await form.getByLabel('發生什麼事').fill(leak)
+    await form.locator('input[type="file"]').setInputFiles(photo)
+    await expect(form.getByRole('img', { name: '現場問題照片' })).toHaveCount(1)
+    await form.getByRole('checkbox', { name: '先停下來等你回覆' }).check()
+    await form.getByRole('button', { name: '送給設計師' }).click()
+    await expect(form).toHaveCount(0)
+    await expect(issues.getByText('等設計師回覆')).toBeVisible()
+    await expect(issues.getByText('1 件等回覆')).toBeVisible()
+    await expect(issues.getByRole('img', { name: '現場問題照片' })).toHaveCount(1)
+  })
+
+  await test.step('the client sees nothing of the raw report', async () => {
+    const progress = await page.request.get(`/api/share/${progressToken}`)
+    expect(progress.ok()).toBe(true)
+    expect(await progress.text()).not.toContain(leak)
+  })
+
+  const reports = page.getByRole('region', { name: '師傅回報的現場問題' })
+
+  const signPath = await test.step('designer finds it on the home page and sends a change order', async () => {
+    await page.goto('/')
+    await expect(page.locator('.case-card').filter({ hasText: caseName }).getByText('師傅停下來等你回覆 1 件')).toBeVisible()
+    await expect(page.getByText(`${crewName} 回報 水電現場問題`)).toBeVisible()
+    await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
+    await expect(reports.getByText('停下來等你', { exact: true })).toBeVisible()
+    await reports.getByRole('button', { name: '轉成變更單草稿' }).dblclick()
+    await expect(reports.getByText('傳 LINE 告訴師傅')).toBeVisible()
+    await expect(reports.getByText('變更單 #1：草稿還沒送出')).toBeVisible()
+    await reports.getByRole('link', { name: '看變更單' }).click()
+    await expect(page.getByLabel('原因說明')).toHaveValue(new RegExp(leak))
+    await page.getByRole('button', { name: '新增空白項目' }).click()
+    await page.getByLabel('項目名稱').fill('更換牆內水管')
+    await page.getByLabel('單價（元）').fill('6000')
+    await page.getByRole('button', { name: '送給業主簽認' }).click()
+    const shareCard = page.getByRole('region', { name: '業主連結' })
+    await skipStudioGateIfShown(page, shareCard)
+    const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
+    return new URL(href ?? '', page.url()).pathname
+  })
+
+  await test.step('crew is told to hold until the client decides', async () => {
+    await crewPage.reload()
+    await expect(issues.getByText('跟業主確認中')).toBeVisible()
+    await expect(issues.getByText('業主同意前先不要做這一項。')).toBeVisible()
+    await expect(issues.getByRole('button', { name: '撤回' })).toHaveCount(0)
+    await expect(issues.getByText('6,000')).toHaveCount(0)
+  })
+
+  await test.step('client sees the photo in the change order and signs, then the crew may go on', async () => {
+    const { client, clientPage, clientFailures } = await openClient(browser)
+    await clientPage.goto(signPath)
+    await expect(clientPage.getByText(leak).first()).toBeVisible()
+    await expect(clientPage.locator(`img[src*="/photos/"]`)).toHaveCount(1)
+    await clientPage.getByLabel('您的姓名').fill('林美華')
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我同意這份變更' }).click()
+    await expect(clientPage.getByText(/林美華 已於 .+同意/)).toBeVisible()
+    expect(clientFailures).toEqual([])
+    await client.close()
+    await crewPage.reload()
+    await expect(issues.getByText('業主同意變更', { exact: true })).toBeVisible()
+  })
+
+  await crew.close()
+  expect(designerFailures).toEqual([])
+  expect(crewFailures).toEqual([])
+})
+
+test('the crew withdraws a mistaken report, and a reply reaches the next one', async ({ page, browser }) => {
+  const suffix = uniqueSuffix()
+  const caseName = `E2E 尺寸宅 ${suffix}`
+  const mistake = `看錯圖 ${suffix}`
+  const mismatch = `門洞比圖小 3 公分 ${suffix}`
+  const designerFailures = failedApiCalls(page)
+  await logIn(page)
+  const { caseId, crewPath } = await seedPlumber(page, caseName, `阿德${suffix}`)
+  const { client: crew, clientPage: crewPage, clientFailures: crewFailures } = await openClient(browser)
+  const issues = crewPage.getByRole('region', { name: '現場問題', exact: true })
+
+  async function report(description: string, button: string) {
+    await issues.getByRole('button', { name: button }).click()
+    await issues.getByLabel('發生什麼事').fill(description)
+    await issues.getByRole('button', { name: '送給設計師' }).click()
+    await expect(issues.getByRole('listitem').filter({ hasText: description })).toBeVisible()
+  }
+
+  await test.step('crew sends two reports and withdraws the first', async () => {
+    await crewPage.goto(crewPath)
+    await issues.getByText('現場問題', { exact: true }).click()
+    await report(mistake, '回報現場問題')
+    await report(mismatch, '再回報一個問題')
+    const wrong = issues.getByRole('listitem').filter({ hasText: mistake })
+    await wrong.getByRole('button', { name: '撤回' }).click()
+    await wrong.getByRole('button', { name: '確定撤回' }).click()
+    await expect(wrong).toHaveCount(0)
+  })
+
+  await test.step('designer replies and adds a todo', async () => {
+    await page.goto(`/cases/${caseId}?tab=schedule`)
+    const reports = page.getByRole('region', { name: '師傅回報的現場問題' })
+    await expect(reports.getByText('（1 件待處理）')).toBeVisible()
+    const item = reports.getByRole('listitem').filter({ hasText: mismatch })
+    await item.getByRole('button', { name: '回覆師傅' }).click()
+    await item.getByLabel('回覆師傅').fill('照現場尺寸做')
+    await item.getByRole('button', { name: '存回覆' }).click()
+    await expect(item.getByText('傳 LINE 告訴師傅')).toBeVisible()
+    await item.getByRole('button', { name: '完成' }).click()
+    await item.getByRole('button', { name: '轉成待辦' }).click()
+    await expect(item.getByText('已加入待辦')).toBeVisible()
+    await expect(page.locator('#case-todos')).toContainText(mismatch)
+  })
+
+  await test.step('crew reads the reply', async () => {
+    await crewPage.reload()
+    await expect(issues.getByText('設計師回覆：照現場尺寸做')).toBeVisible()
+  })
+
+  await crew.close()
+  expect(designerFailures).toEqual([])
+  expect(crewFailures).toEqual([])
+})

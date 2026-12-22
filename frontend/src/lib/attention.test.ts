@@ -61,6 +61,8 @@ describe('caseCardPath', () => {
     ['a pending transfer report', { pendingTransferReports: 1 }, 'payments'],
     ['a transfer reported on an overdue payment', { overduePaymentsCount: 1, overdueTransferReported: 1 }, 'payments'],
     ['an appointment reschedule request', { appointmentRequests: 1 }, 'schedule'],
+    ['a crew waiting on a site issue, ahead of an overdue payment', { openCrewIssues: 1, waitingCrewIssues: 1, paymentOverdueDays: 13 }, 'schedule'],
+    ['an open site issue', { openCrewIssues: 1 }, 'schedule'],
     ['an open crew request', { openCrewRequests: 2 }, 'logs'],
     ['an open client request', { openClientRequests: 1 }, 'changes'],
     ['an open repair', { openRepairs: 1 }, 'punch'],

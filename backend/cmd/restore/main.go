@@ -60,6 +60,7 @@ var tableLabels = map[string]string{
 	"case_deposits":              "押金",
 	"crew_leftover_reports":      "師傅補做回報",
 	"crew_requests":              "師傅叫料與準備事項",
+	"crew_issues":                "師傅回報現場問題",
 	"crew_claims":                "師傅請款",
 	"client_supplied_items":      "業主自備品",
 	"material_orders":            "材料下訂",

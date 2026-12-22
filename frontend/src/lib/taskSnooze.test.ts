@@ -33,6 +33,11 @@ describe('snoozeOptions', () => {
     ])
   })
 
+  it('never offers to snooze a crew that stopped to wait', () => {
+    expect(snoozeOptions({ ...delay, key: 'crewIssuesWaiting' }, '2026-12-19')).toEqual([])
+    expect(snoozeOptions({ ...delay, key: 'crewIssues' }, '2026-12-19')).toHaveLength(2)
+  })
+
   it('offers only tomorrow for delay risk and payables', () => {
     expect(snoozeOptions(delay, '2026-12-19')).toEqual([{ label: '明天', until: '2026-12-20', date: '12/20' }])
     expect(snoozeOptions(payables, '2026-12-19')).toEqual([{ label: '明天', until: '2026-12-20', date: '12/20' }])

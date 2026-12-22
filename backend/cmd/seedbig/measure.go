@@ -235,7 +235,7 @@ func benchPaths(t benchTargets) []string {
 		casePath,
 	}
 	for _, tab := range []string{"quotes", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos", "client-todos",
-		"client-requests", "crew-requests", "crew-claims", "appointments", "selections", "punch-items", "settlement", "link-opens", "export"} {
+		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "punch-items", "settlement", "link-opens", "export"} {
 		paths = append(paths, casePath+"/"+tab)
 	}
 	paths = append(paths, fmt.Sprintf("/api/quotes/%d", t.quoteID))

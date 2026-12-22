@@ -1,0 +1,111 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ShareCrew, ShareCrewIssue, ShareView } from '../../api/types.ts'
+import CrewIssues from './CrewIssues.tsx'
+import CrewSignerProvider from './CrewSignerProvider.tsx'
+
+const crew: ShareCrew = {
+  trade: '水電',
+  crewName: '阿明',
+  startsOn: '2026-12-14',
+  endsOn: '2026-12-16',
+  note: '',
+  siteRules: '',
+  confirmedAt: null,
+  confirmedBy: '',
+  doneAt: null,
+  doneBy: '',
+  doneNote: '',
+  unfinished: [],
+  photoIds: [],
+  drawings: [],
+  reschedule: null,
+  neighbors: [],
+  work: { hasConfirmedQuote: false, items: [] },
+}
+
+const waiting: ShareCrewIssue = {
+  id: 1,
+  description: '浴室牆內漏水',
+  waiting: true,
+  reporter: '阿明',
+  progress: 'waiting',
+  reply: '',
+  createdAt: '2026-12-14T02:00:00Z',
+  photoIds: [8],
+}
+
+const view: ShareView = { kind: 'crew', case: { name: '林宅', address: '', clientName: '' }, crew }
+
+function stubFetch() {
+  const calls: { url: string; body?: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      return Promise.resolve(new Response(JSON.stringify(view), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    }),
+  )
+  return calls
+}
+
+function renderIssues(issues: ShareCrewIssue[], onUpdated = vi.fn()) {
+  const withIssues = { ...crew, issues }
+  render(
+    <CrewSignerProvider token="abc" crew={withIssues}>
+      <CrewIssues token="abc" crew={withIssues} onUpdated={onUpdated} />
+    </CrewSignerProvider>,
+  )
+  return onUpdated
+}
+
+describe('CrewIssues', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sends what happened with the waiting choice', async () => {
+    const calls = stubFetch()
+    const onUpdated = renderIssues([])
+    fireEvent.click(screen.getByRole('button', { name: '回報現場問題' }))
+    fireEvent.change(screen.getByLabelText('發生什麼事'), { target: { value: ' 水管位置跟圖不同 ' } })
+    fireEvent.click(screen.getByLabelText('先停下來等你回覆'))
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(view))
+    expect(calls).toEqual([{ url: '/api/share/abc/crew-issues', body: { name: '阿明', description: '水管位置跟圖不同', waiting: true, photoIds: [] } }])
+    expect(screen.getByRole('button', { name: '回報現場問題' })).toBeInTheDocument()
+  })
+
+  it('asks for what happened before sending', () => {
+    const calls = stubFetch()
+    renderIssues([])
+    fireEvent.click(screen.getByRole('button', { name: '回報現場問題' }))
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    expect(screen.getByText('請寫發生什麼事')).toBeInTheDocument()
+    expect(screen.getByLabelText('發生什麼事')).toHaveAttribute('aria-invalid', 'true')
+    expect(calls).toEqual([])
+  })
+
+  it('withdraws an unhandled report after asking', async () => {
+    const calls = stubFetch()
+    const onUpdated = renderIssues([waiting])
+    expect(screen.getByText('等設計師回覆')).toBeInTheDocument()
+    expect(screen.getByText('阿明 回報・停下來等回覆')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '撤回' }))
+    expect(calls).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    expect(calls[0].url).toBe('/api/share/abc/crew-issues/1/withdraw')
+  })
+
+  it('shows the reply and lets the crew add another report but not withdraw', () => {
+    renderIssues([{ ...waiting, progress: 'replied', reply: '往左移 10 公分' }])
+    expect(screen.getByText('設計師回覆：往左移 10 公分')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '撤回' })).toBeNull()
+    expect(screen.getByRole('button', { name: '再回報一個問題' })).toBeInTheDocument()
+  })
+
+  it('tells the crew to hold while the client decides', () => {
+    renderIssues([{ ...waiting, progress: 'client_pending' }])
+    expect(screen.getByText('跟業主確認中')).toBeInTheDocument()
+    expect(screen.getByText('業主同意前先不要做這一項。')).toBeInTheDocument()
+  })
+})

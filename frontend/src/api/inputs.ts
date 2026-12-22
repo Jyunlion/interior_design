@@ -172,3 +172,6 @@ export const designAgreementInput = (input: DesignAgreementInput) =>
   designAgreementFields({ ...input, deliverables: input.deliverables.map(designDeliverable), installments: input.installments.map(designInstallmentInput) })
 import type { MaterialInput } from './types.ts'
 export const materialInput = only<MaterialInput>({ trade: true, name: true, spec: true, vendor: true, vendorContact: true, price: true, unit: true, note: true, photoIds: true })
+import type { CrewIssueInput, CrewIssueReplyInput } from './types.ts'
+export const crewIssueInput = only<CrewIssueInput>({ name: true, description: true, waiting: true, photoIds: true })
+export const crewIssueReplyInput = only<CrewIssueReplyInput>({ reply: true })

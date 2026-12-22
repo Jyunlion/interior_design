@@ -8,10 +8,11 @@ import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNotices
 import { warrantyCheckinAnchor } from './warranty.ts'
 import { daysBetween } from './todos.ts'
 import { delayRiskAnchor, delayRiskCount, delayRiskSummary } from './delayRisk.ts'
+import { crewIssuesPath, otherOpenCrewIssues, waitingCrewIssues } from './crewIssues.ts'
 import { materialOrderAlertCount, materialOrdersAnchor, materialOrdersPagePath } from './materialOrders.ts'
 import { clientRefundsPath } from './settlement.ts'
 
-export type TodayFocus = 'delayRisk' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewIssues' | 'delayRisk' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'crewInsurance' | 'crewDone'
 
 export type TodayTask = {
   key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
@@ -24,10 +25,12 @@ export type TodayTask = {
 type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'stopNotice' | 'resume' | TodayFocus
 
 export const todayTaskOrder: readonly TaskGroup[] = [
+  'crewIssuesWaiting',
   'delayRisk',
   'payables',
   'billing',
   'overpayments',
+  'crewIssues',
   'remind',
   'drawings',
   'clientItems',
@@ -123,6 +126,8 @@ function clientReplyTab(summary: CaseSummary): string {
 }
 
 const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
+  crewIssuesWaiting: (c) => crewIssuesPath(c.id),
+  crewIssues: (c) => crewIssuesPath(c.id),
   delayRisk: (c) => `/cases/${c.id}?tab=schedule#${delayRiskAnchor}`,
   warrantyCheckin: (c) => `/cases/${c.id}#${warrantyCheckinAnchor}`,
   remind: (c) => `/cases/${c.id}#${waitingClientAnchor}`,
@@ -138,6 +143,8 @@ const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
 }
 
 export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> = {
+  crewIssuesWaiting: waitingCrewIssues,
+  crewIssues: otherOpenCrewIssues,
   delayRisk: delayRiskCount,
   warrantyCheckin: warrantyCheckinDueCount,
   remind: remindCount,
@@ -153,6 +160,8 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary) => number> =
 }
 
 export const focusLabels: Record<TodayFocus, string> = {
+  crewIssuesWaiting: '師傅停下來等你回覆',
+  crewIssues: '師傅回報現場問題',
   delayRisk: '可能延誤',
   warrantyCheckin: '保固快到期',
   remind: '該提醒業主',
@@ -249,6 +258,12 @@ export function todayTasks(cases: Case[], due: Payable[], today = todayInTaipei(
   }
   tasks.push(...stopNoticeTasks(notices, today))
   tasks.push(...resumeTasks(notices))
+  for (const key of ['crewIssuesWaiting', 'crewIssues'] as const) {
+    const reported = countsBy(cases, focusCounts[key])
+    if (reported.length > 0) {
+      tasks.push(caseTask(key, reported, `${focusLabels[key]} ${total(reported)} 件`))
+    }
+  }
   const delayed = countsBy(cases, delayRiskCount)
   if (delayed.length === 1) {
     const [{ c }] = delayed

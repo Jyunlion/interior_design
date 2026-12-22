@@ -176,6 +176,11 @@ var seedStatements = []string{
 	        CASE WHEN a.done_at IS NULL THEN NULL ELSE a.done_at END
 	 FROM crew_assignments a`,
 
+	`INSERT INTO crew_issues (case_id, crew_assignment_id, description, waiting, reporter, status, reply, created_at, handled_at)
+	 SELECT a.case_id, a.id, '牆內有舊水管，跟圖面位置不同', a.id % 2 = 0, a.crew_name,
+	        CASE WHEN a.done_at IS NULL THEN 'open' ELSE 'handled' END, CASE WHEN a.done_at IS NULL THEN '' ELSE '往左移 10 公分' END, a.created_at, a.done_at
+	 FROM crew_assignments a WHERE a.id % 3 = 0`,
+
 	`INSERT INTO case_appointments (case_id, starts_on, starts_at, title, place, note, created_at)
 	 SELECT c.id, to_char(:day::date + ((c.id + i * 5) % 40)::int - 10, 'YYYY-MM-DD'), '14:00', '現場會議 ' || i, c.address, '', :now
 	 FROM cases c CROSS JOIN generate_series(1, 3) i`,

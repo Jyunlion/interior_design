@@ -24,6 +24,8 @@ var frontendInputTypes = map[string]any{
 	"PunchFixInput":              store.PunchFixInput{},
 	"CrewRequestInput":           store.CrewRequestInput{},
 	"CrewRequestHandleInput":     store.CrewRequestHandleInput{},
+	"CrewIssueInput":             store.CrewIssueInput{},
+	"CrewIssueReplyInput":        store.CrewIssueReplyInput{},
 	"CrewClaimInput":             store.CrewClaimInput{},
 	"CrewClaimRecordInput":       store.CrewClaimRecordInput{},
 	"CrewClaimReturnInput":       store.CrewClaimReturnInput{},
