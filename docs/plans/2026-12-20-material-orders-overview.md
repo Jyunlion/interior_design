@@ -17,9 +17,6 @@
 - 「已到貨」一鍵送出，原地改成「今天到貨」徽章與「復原（改回未到）」，不移動位置，避免誤觸找不到；重新整理後才消失。
 - 390／360 寬：動作鈕各占一半（`.material-order__actions`），案名連結高 44px。
 
-## 文件整理
-- 無。
-
 ## 假設
 - 只列未封存案件、尚未到貨（`arrived_on = ''`）的下訂；警示沿用 `domain.MaterialOrderWarnings`，進場日沿用案件頁的同工種最早未完工排程。
 - 排序：逾期 → 晚於進場（未逾期）→ 有預計日 → 未定；同組依預計到貨日、下訂日、id。逾期和晚到同時成立時算逾期。
@@ -34,16 +31,6 @@
 - store：`OpenMaterialOrders(ctx)` 一次 JOIN `cases` 查詢（帶案名、地址），Go 端 `sortOpenMaterialOrders` 排序；抽出 `scanMaterialOrder` 與既有查詢共用。
 - API：`GET /api/material-orders` → `{orders: OpenMaterialOrder[]}`（`MaterialOrder` 欄位＋`caseName`、`caseAddress`），設計師專用；查詢數固定（測試保證不隨案件數成長）。
 - 前端：`pages/MaterialOrdersPage.tsx`、`lib/materialOrders.ts` 新增 `materialOrderUrgency`、`materialOrderVendors`、`vendorBatchMessage`、`materialOrderCasePath`、`materialOrdersPagePath`；`todayTasks.ts` 多案改 `to: '/materials'`；`UpcomingCrews` 加連結。不新增輸入型別、不改 schema。
-
-## 步驟
-1. [x] store 查詢與排序測試 — `backend/internal/store/material_orders_overview.go`
-2. [x] httpapi 路由、內容／排序／封存／未登入測試、查詢數測試 — `backend/internal/httpapi/material_orders_overview_test.go`
-3. [x] 前端頁面、首頁入口與測試
-4. [x] 文件：README 功能、`docs/design.md`
-
-## 驗證方式
-- `go test ./internal/store/ -run TestSortOpenMaterialOrders`、`go test ./internal/httpapi/ -run 'TestOpenMaterialOrders|TestMaterialOrders|TestCrewLink'`
-- `npx vitest run src/pages/MaterialOrdersPage.test.tsx src/lib/materialOrders.test.ts src/lib/todayTasks.test.ts src/components/UpcomingCrews.test.tsx`、lint、typecheck、`npm run build && npm run size`、golangci-lint
 
 ## 風險
 - `todayTasks.ts`、`index.css` 常被平行分支修改，可能有合併衝突。

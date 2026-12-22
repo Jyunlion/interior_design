@@ -16,8 +16,3 @@
 ## 假設（重大決策）
 - 由後端計算而非前端，避免分享連結多送上一版完整項目；洩漏掃描的報價連結改為第二版（含有成本的項目）並要求出現 `versionDiff`。
 - 撤回改成草稿的那版仍和上一個已送出／已確認版本比較。
-
-## 驗證方式
-- `domain/quote_diff_test.go`：新增、移除、數量與單價調整、單位改變走名稱配對、精確配對優先、相同內容。
-- `httpapi/quote_version_diff_test.go`：第一版沒有比較；第二版設計師與業主連結都有，業主連結不含 `unitCost` 與成本數字；撤回後仍比較第一版。
-- 洩漏掃描種子加第二版報價。前端 `QuoteVersionDiff.test.tsx`、`QuotePage.test.tsx`。

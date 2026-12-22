@@ -17,6 +17,3 @@
 
 ## 技術設計
 - `lib/schedule.ts` 新增 `scheduledCrewsOnDay(assignments, day)` 與 `doneOnDay(assignment, day)`；`crewsOnDay` 不變（施工日誌沿用）。
-
-## 驗證方式
-- `schedule.test.ts`、`SchedulePage.test.tsx`、`UpcomingCrews.test.tsx`；wf-verify 全套。

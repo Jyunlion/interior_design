@@ -11,8 +11,3 @@
 ## 結論與做法
 - 轉單後直接進入 `ChangeOrderPage`（`/change-orders/{id}`），既有草稿也會呼叫 `useChangeOrderBillingPreview`（帶 `changeOrderId`），原本就會顯示；只補測試，不改程式。
 - `CaseTodos` 加選填 `onChanged`，每次成功變更後呼叫；`CaseDetailPage` 傳入 `reload`（同 `CaseCrewRequests`），重新取得案件後 `WaitingOnClient` 依 `caseData` 重新載入。
-
-## 驗證方式
-- `ChangeOrderPage.test.tsx`：轉單草稿（沒有項目）不查預覽，填單價後顯示期別且帶 `changeOrderId=9`。
-- `CaseDetailPage.test.tsx`：按「給業主」後「等業主處理」出現「設計師交辦」且案件重新載入（拿掉 `onChanged` 時測試失敗）。
-- wf-verify 前端全套。

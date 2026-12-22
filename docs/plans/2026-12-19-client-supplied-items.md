@@ -16,9 +16,6 @@
 - 工種欄有排程時出現「帶入 水電 進場前 2 天（12/20（日））」一鍵帶入，不自動覆蓋設計師填的日期。
 - 業主端每項一張卡：品名 ×數量、狀態徽章、「規格提醒：…」、期限（3 天內黃字、過期紅字）；按鈕「已買」「已送到工地」全寬、高度 ≥ 44px。
 
-## 文件整理
-- `docs/architecture.md` 資料表數改為 52。
-
 ## 假設（重大決策）
 - **另開資料表 `client_supplied_items`，不沿用「給業主」待辦**：欄位明顯不同（數量、規格提醒、配合工種、三段狀態 未買／已買／已送到），而且「已買」不等於完成，硬塞進待辦會讓待辦語意變複雜。
 - 業主只能改成「已買」或「已送到工地」；已送到後業主不能再改（409），要改回只能由設計師編輯（設計師可覆寫任何狀態，記錄 `status_by`）。業主回報不必填姓名，只記「業主」與時間。
@@ -33,11 +30,6 @@
 - API（進度連結，走 `limitShareWrite`）：`POST /api/share/{token}/client-items/{id}/status`（`ClientItemStatusInput{status}`），回傳更新後的分享畫面；他案項目 404、`pending` 400、已送到 409。
 - 進度連結 `progress.clientItems`：只有 `id, name, quantity, specNote, neededBy, trade, status, dueSoon, overdue`，沒有任何金額。`todos` 新增 `kind: "client_item"`（`title` 品名、`count` 數量、`dueOn` 需送達日）。
 - 案件摘要 `clientItemsDue`（由 `buildClientTodos` 結果計算，進度連結歸零）。案件列表多一個批次查詢；單案查詢預算：等業主處理 22→23、進度連結 49→50。
-
-## 驗證方式
-- `client_supplied_items_test.go`：建立驗證、列表排序、工種最早進場日、案件卡與等業主處理計數、進度連結欄位白名單、業主回報與狀態限制、設計師覆寫與刪除。
-- 洩漏掃描加自備品規格提醒標記（只出現在進度連結）；備份還原測試加業主回報過的自備品。
-- 前端：`clientItems.test.ts`、`CaseClientItems.test.tsx`、`ClientSuppliedItems.test.tsx`、`ClientTodos.test.tsx`、`todayTasks.test.ts`、`CaseDetailPage.test.tsx`。
 
 ## 風險
 - 與平行分支同時改 `schema.sql`、`inputs.ts`、`index.css` 與查詢預算數字，合併時可能衝突，只追加在檔尾。

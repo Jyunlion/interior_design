@@ -21,6 +21,3 @@
 ## 設計
 - API：`CaseSummary.quoteExpiresInDays`（0–3，否則省略）；`Studio.quoteValidDays`。延長沿用 `PUT /api/quotes/{id}/valid-until`。
 - 前端：`attention.ts` 新標示與直達報價分頁；`WaitingOnClient` 顯示到期文字與延長按鈕；`StudioPage` 新欄位。
-
-## 驗證方式
-- `quote_expiry_reminder_test.go`（設定驗證與預設、新報價條款／期限跟設定、舊報價不變、案件摘要 0–3 天、過期與已確認不算）；前端 `attention`、`quoteValidity`、`WaitingOnClient`、`StudioPage` 測試；wf-verify 全套。

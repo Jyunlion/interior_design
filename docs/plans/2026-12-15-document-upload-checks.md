@@ -16,8 +16,3 @@
 
 - 所有照片上傳（設計師、業主、師傅、收據／轉帳截圖、需求調查、缺失修繕、代墊請款）都經過 `savePhoto` 或 `SaveClientIntakePhoto`，已有檔頭與 15 MB 檢查；還原備份不寫入檔案。
 - LINE 對話匯入是 JSON 文字，上限 10 MB。修正：文字含 NUL 字元時 PostgreSQL 拒絕寫入，原本回 500，現在回 400「文字編碼讀不懂」；超過 10 MB 原本只回「資料格式錯誤」，現在說明上限。前端選檔時先擋 10 MB 以上，並看 BOM 用 UTF-16 解碼（UTF-8 有無 BOM 都可以）。
-
-## 測試
-
-- `httpapi/upload_content_test.go`：偽裝的 PDF／圖片被拒且訊息正確、四種格式可上傳；照片、縮圖、分享照片、需求調查照片、文件回應的檔名與標頭；LINE 匯入 NUL 與超過 10 MB 回 400。
-- `frontend/src/lib/lineChatFile.test.ts`、`LineChatPage.test.tsx`：UTF-8／UTF-16 解碼、10 MB 上限。

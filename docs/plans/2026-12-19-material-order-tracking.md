@@ -18,9 +18,6 @@
 - 表單：品項（必填，可從「從已確認選材帶入」下拉選，帶入「項目 規格」並把位置放進數量／備註）、廠商、數量／備註、工種（`datalist` 快選案件排程的工種）、下訂日（預設今天）、預計到貨日；刪除要再按一次「確定刪除『品項』」。
 - 首頁：「今天要做的事」新列「材料到貨要追 N 項」，排在「業主自備品快到期」後；案件卡旗標「材料逾期未到 N 項」「材料到貨晚於進場 N 項」（需注意），點案件卡到選材分頁；工地分頁與「選材」小圓點。
 
-## 文件整理
-- 無（`README.md` 功能、`docs/design.md` 首頁排序與本功能相關段落已和程式碼一致）。
-
 ## 假設
 - 「進場日」= 同工種、尚未完工（`done_at IS NULL`）的排程中最早的 `starts_on`；工種以文字完全相同比對，沒填工種就不比對。
 - 預計到貨日晚於進場日才算「到貨晚於進場」（同一天到不警示）；預計到貨日早於今天（台北日期）且未到貨才算「逾期未到」。兩者可同時成立，案件區塊兩個都顯示；首頁與案件卡每筆只算一次，逾期優先。
@@ -43,18 +40,6 @@
   | DELETE | `/api/material-orders/{id}` | 204 |
 - 前端：`CaseMaterialOrders.tsx`、`lib/materialOrders.ts`（標籤、警示文字、LINE 文字），`todayTasks.ts` 新 focus `materialOrders`，`attention.ts` 旗標與案件卡去處，`inputs.ts` 加 `materialOrderInput`（`frontend_contract_test.go` 對照）。
 - 考慮過：把警示算在 SQL 裡（少一次查詢，但規則分散在 SQL 與前端）；選材加 `selection_id` 外鍵（只是帶入文字，不需要關聯）。
-
-## 步驟
-1. [x] domain 警示規則與測試 — `backend/internal/domain/material_order.go`
-2. [x] schema、store CRUD、摘要計數、案件刪除、單案匯出、還原表名 — `backend/internal/store/material_orders.go`、`schema.sql`、`cases.go`、`case_records.go`、`case_lifecycle.go`、`cmd/restore/main.go`
-3. [x] httpapi 路由與測試、備份還原種子、進度連結歸零、契約測試 — `backend/internal/httpapi/material_orders.go`
-4. [x] 前端 API、元件與首頁／案件卡提醒與測試 — `frontend/src/...`
-5. [x] e2e：新增下訂、首頁提醒、標記到貨 — `frontend/e2e/material-orders.spec.ts`
-6. [x] 文件：README 功能、`docs/design.md`、`docs/architecture.md`
-
-## 驗證方式
-- 測試：domain 表格測試；store 輸入正規化；httpapi 流程（CRUD、409、警示、摘要計數、不出現在進度連結）、備份還原；前端 `materialOrders.test.ts`、`CaseMaterialOrders.test.tsx`、`todayTasks.test.ts`、`attention.test.ts`；e2e 一支。
-- 指令：`go test ./internal/domain/ ./internal/store/ ./internal/httpapi/ -run ...`、`npx vitest run <檔案>`、lint、typecheck、`npm run build && npm run size`。
 
 ## 實作差異
 - 業主進度連結歸零摘要；另一位設計師的唯讀分享（`peer`）沿用單案匯出，看得到材料下訂（與支出、廠商一致），已加進分享外洩掃描。

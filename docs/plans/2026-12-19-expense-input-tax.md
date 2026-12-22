@@ -17,9 +17,6 @@
 - 空狀態：該期沒有進項發票時顯示「這一期沒有填了進項發票號碼的支出。」，估計應納仍顯示（等於銷項稅額）。
 - 保留「僅供申報參考」提示，並加註進項以支出日期歸期。
 
-## 文件整理
-- 無（`docs/plans/2026-12-19-tax-period-report.md` 與程式碼相符）。
-
 ## 假設與決策
 - **一個欄位就好**：有號碼即視為可扣抵進項；不另加「可扣抵」勾選。不可扣抵的（例如沒寫統編的發票）就不填號碼，說明文字寫清楚。少一個勾選比較符合現場快速輸入。
 - **進項以支出日期（`spent_on`）歸期**，不用付款日。月報的支出是現金基礎（依付款日），但進項稅額依發票日期申報、與是否已付款無關；支出日期就是拿到發票那天，最接近發票日期。所以「還沒付」但已拿到發票的支出也會算進來。畫面與 CSV 標題寫「支出日」。
@@ -34,16 +31,6 @@
 - `store.TaxPeriodReport` 加 `Inputs []TaxPeriodInput`（`expenseId, caseId, caseName, spentOn, payee, invoiceNo, advance, amount, net, tax`）、`InputTotals TaxPeriodTotals`、`EstimatedTax int64`（銷項稅額 − 進項稅額）。查詢 `TRIM(invoice_no) <> '' AND spent_on` 介於期別起訖，依 `spent_on, id` 排序。
 - CSV：銷項合計後空一列，接「進項」標題列、欄位「支出日、案件、付款對象、發票號碼、含稅金額、未稅金額、稅額」、明細、合計，再空一列寫「估計應納」或「估計留抵」與金額。文字欄位經 `spreadsheetSafe`。
 - 前端：`types.ts`（`ExpenseInput.invoiceNo`、`TaxPeriodReport` 新欄位）、`inputs.ts` 欄位清單、`receiptNo.ts` 匯出 `useIssuesInvoices`、`ExpensesTab.tsx` 表單與明細、`deposits.ts` 預設值、`TaxPeriodPage.tsx` 進項區塊與估計應納。
-
-## 步驟
-1. [x] schema、store 欄位與正規化、測試 — `schema.sql`、`expenses.go`、`httpapi/expense_invoice_test.go`
-2. [x] 期別報表進項、估計應納、CSV 與測試 — `store/tax_period.go`、`httpapi/tax_period.go`、`httpapi/tax_period_test.go`
-3. [x] 前端表單、明細、期別頁與測試 — `frontend/src/...`
-4. [x] 文件：README 功能、計畫索引
-
-## 驗證方式
-- 測試：`httpapi` 支出發票號碼正規化與過長 400；期別報表只列有號碼、依支出日歸期（含未付、代墊）、合計與估計應納／留抵、CSV 進項段；`ExpensesTab.test.tsx`（開關開啟才出現欄位、送出正規化號碼）；`TaxPeriodPage.test.tsx`（進項表格、估計留抵）。
-- 指令：wf-verify 相關測試、lint、typecheck、build、size。
 
 ## 風險
 - 支出日期和發票日期不同時（先付訂金後拿發票），歸期可能和實際申報不同；畫面已註明以實際發票為準。

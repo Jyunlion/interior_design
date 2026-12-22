@@ -15,10 +15,6 @@
 - 包含：設計師登入、案件、項目庫、報價（版本化）、變更單（追加減）、請款節點、施工日誌與照片、分享連結（業主確認報價、簽認變更單、查看請款與進度）。
 - 不包含：LINE 官方帳號與機器人、PDF 匯出（改用分享頁 + 瀏覽器列印）、驗收缺失、保固、工班排程、多使用者。
 
-## 文件整理
-
-- AGENTS.md、README 已由 PR 1 補完，本計畫沿用其中的 Project rules，無需再改。
-
 ## 假設
 
 - 只有一個設計師帳號，密碼由環境變數 `DESIGNER_PASSWORD` 設定。
@@ -94,21 +90,6 @@
 - `internal/store`：SQLite 連線、內嵌 migration、各資料表的存取函式。
 - `internal/domain`：金額計算、狀態轉換規則（純函式，好測）。
 - `internal/httpapi`：路由、驗證中介層、handler。
-
-## 步驟
-
-1. [x] 後端：store 與 migration、domain 計算、登入 — `backend/internal/store`、`backend/internal/domain`、`backend/internal/httpapi/auth.go`
-2. [x] 後端：案件、項目庫、報價 API 與測試
-3. [x] 後端：變更單、請款、施工日誌、照片、分享連結 API 與測試
-4. [x] 前端：API client、路由、登入、案件列表與詳情
-5. [x] 前端：報價編輯與項目庫、變更單、請款、日誌畫面
-6. [x] 前端：業主分享頁
-7. [x] README 與 AGENTS.md Commands 補上環境變數
-
-## 驗證方式
-
-- 測試：domain 單元測試（金額、比例、狀態轉換）；httpapi 以 `httptest` + 暫存 SQLite 跑完整流程（建立案件 → 報價 → 送出 → 業主確認 → 變更單 → 請款 → 日誌）；前端 vitest 測主要元件。
-- 指令：AGENTS.md Commands 表的 test、lint、typecheck、build。
 
 ## 風險
 

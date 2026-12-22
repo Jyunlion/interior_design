@@ -14,8 +14,3 @@
 
 - 後端：`store.unpaidDueOn` 共用 #280 的算法，`Payable.setDueOn` 與對帳單都用它；`CrewStatementEntry` 新增 `dueOn`。
 - 前端：`CrewStatementView` 改讀 `dueOn`；`todayTasks` 加 `today` 參數（預設台北今天），單筆時用 `dueOn` 算天數。
-
-## 測試
-
-- `TestCrewStatementShowsDueDateForUnpaidClaimExpenses`：沒填、有填、已付、自己記的四種。
-- `SharePage.test.tsx`、`todayTasks.test.ts`、`CaseListPage.test.tsx`。

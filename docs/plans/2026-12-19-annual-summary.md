@@ -17,9 +17,6 @@
 - 月份表在 390／360 寬下四欄（月份、收款、已付支出、現金毛利），數字靠右；負的現金毛利用 `text-danger`。今年尚未到的月份不列。
 - 狀態：載入中不顯示表格；錯誤 `ErrorText`；整年沒有收款或支出時，各案表顯示空狀態文字，月份表照列 0。
 
-## 文件整理
-- 無（月報計畫與程式碼相符）。
-
 ## 假設與決策
 - **規則與月報完全相同**：月份用台北時區；收款依收款日；支出只算已付、依付款日；年度合計 = 12 份月報的收款、支出、淨收、代墊款收回、幫業主代墊、付款方式小計相加（有測試比對）。月報的「支出」包含幫業主代墊、「收款」包含代墊款收回，年度表一樣，另以附註列出兩者，現金毛利 = 收款 − 已付支出，與月報「本月淨收」相同。
 - **預設年度**：台北今天所在年度；1 月時預設去年（年初對帳通常是對去年，且 1 月資料很少），不用先查資料再決定。
@@ -32,16 +29,6 @@
 - 回應 `{ year, from, to, asOf, studio, months: [{ month, received, spent, net, advanceIn, advanceOut }], received, spent, net, advanceIn, advanceOut, receivedByMethod, cases: [{ caseId, caseName, contractTotal, received, spent, net }] }`。
 - API（設計師登入）：`GET /api/reports/annual?year=YYYY`、`GET /api/reports/annual.csv?year=YYYY`（`annual-YYYY.csv`；月份表＋合計、代墊附註、付款方式小計、各案表＋合計；文字欄位經 `spreadsheetSafe`）。
 - 前端：月報版頭抽成 `components/ReportStudioHeader.tsx` 兩頁共用；`pages/AnnualSummaryPage.tsx`、`lib/annualSummary.ts`（預設年度、年度選單）、路由、收支頁入口、`api/client.ts`／`types.ts`。沒有新的寫入型別，`inputs.ts` 不變。不新增資料表。
-
-## 步驟
-1. [x] store 與測試（與 12 份月報相等、查詢數預算）
-2. [x] handler、CSV、路由與測試
-3. [x] 前端工具、頁面、入口與測試
-4. [x] 文件：README 功能、計畫索引
-
-## 驗證方式
-- 測試：`httpapi/annual_summary_test.go`（月份分界含台北跨日、只算已付、合計等於 12 份月報、各案合約含稅、CSV、400／401、查詢數）、`lib/annualSummary.test.ts`、`AnnualSummaryPage.test.tsx`、`ReceivablesPage.test.tsx` 入口。
-- 指令：wf-verify 相關測試、lint、typecheck、build、size。
 
 ## 風險
 - 案件很多年時整年收款與支出一次讀進記憶體；單一設計師一年筆數在數千以內，可接受。

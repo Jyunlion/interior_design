@@ -16,9 +16,6 @@
 ## 設計方向
 - 不適用（無介面變更）。
 
-## 文件整理
-- `docs/deploy.md` 的 `STATIC_DIR` 說明補上 404 與分享頁預載。
-
 ## 假設（重大決策）
 - 分享頁來源固定為 `src/pages/SharePage.tsx`（Go 常數 `sharePageSource`，測試確認檔案存在）；manifest 缺少或壞掉時照舊回原本的 `index.html`，不影響開啟。
 - 量測發現只加 modulepreload 幾乎沒變快：React 的 Suspense 在顯示載入畫面後會延後約 300 ms 才換成內容。因此前端在 `/s/` 先等分享頁模組再 render，並讓 `lazyPage` 對已載入模組同步回傳。

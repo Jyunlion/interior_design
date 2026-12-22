@@ -30,8 +30,3 @@
 
 - 後端：`store.BackupStatus` 同一個查詢多算 `EXISTS(confirmed quote) OR EXISTS(milestone_payments)`，只用在 `latest == nil` 的分支。
 - 前端：`useFirstDay(cases, showHomeWidgets)` 回傳 `undefined`（載入中，空首頁先不顯示任何空白說明）、`null`（不顯示）或 `{ studio }`；`CaseListPage` 依此顯示引導卡、空白說明與工作室提醒卡。
-
-## 測試
-
-- 後端 `httpapi/backup_test.go`：單一草稿案件不提醒、確認報價後提醒；只有未付期別不提醒、記收款後提醒。
-- 前端 `pages/CaseListFirstDay.test.tsx`、`lib/firstDay.test.ts`、`App.test.tsx`。

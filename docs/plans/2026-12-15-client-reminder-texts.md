@@ -2,7 +2,6 @@
 
 - 日期：2026-12-15
 - 狀態：完成
-- PR：
 
 ## 目標
 報價快到期或已過期、需求調查傳出去好幾天還沒填時，設計師不必自己想措辭，一鍵開 LINE 帶好禮貌的提醒文字與連結，並記下上次提醒日。
@@ -13,9 +12,6 @@
 
 ## 設計方向
 沿用逾期請款提醒（`button--line` 小按鈕、按下即開 LINE 分享並記錄）與 `muted` 小字「上次提醒 M/D」。
-
-## 文件整理
-無
 
 ## 假設
 - 快到期的訊息：「（稱呼）您好，之前傳給您的報價有效到 12/31（四），如果有任何想調整的地方歡迎跟我說，確認沒問題的話可以點連結簽名：」＋連結。
@@ -28,15 +24,6 @@
 - `POST /api/quotes/{id}/reminded`（只限已送出）、`POST /api/client-intakes/{id}/reminded`（只限未填）。
 - `Quote.lastRemindedAt`、`ClientIntake.lastRemindedAt`；業主連結看到的報價清掉（分享外流掃描已禁止 `lastRemindedAt`）。等業主處理的報價列帶 `lastRemindedAt`。
 - 前端訊息在 `lib/clientReminders.ts`。
-
-## 步驟
-1. [x] schema、store、handler、外流清除
-2. [x] 前端訊息、按鈕與上次提醒
-3. [x] 前後端測試、README
-
-## 驗證方式
-- 測試：`quote_reminder_test.go`、外流掃描加入已提醒報價、`clientReminders.test.ts`、`QuoteValidity`／`WaitingOnClient`／`ClientIntakesPage` 元件測試
-- 指令：wf-verify 全套
 
 ## 風險
 - 提醒紀錄是「按了按鈕」不是「真的傳出」，與逾期請款提醒相同。

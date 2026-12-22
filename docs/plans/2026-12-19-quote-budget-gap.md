@@ -2,7 +2,7 @@
 
 - 日期：2026-12-19
 - 狀態：完成
-- PR：<交付後補上連結>
+
 - 需求：#324
 
 ## 目標
@@ -19,9 +19,6 @@
 - 只有設計師看得到：分享連結、匯出 Excel、同業連結都不帶預算。
 - 案件編輯：「坪數」下方「業主預算（選填）」，與需求調查同一套寬鬆解析（「120萬」「1,200,000」），下方預覽「NT$1,200,000（120 萬）」。
 
-## 文件整理
-- 無（README 功能與 `docs/design.md` 對照程式後都正確）。
-
 ## 假設
 - 需求調查只有單一預算數字，沒有區間；直接帶入。
 - 「目前報價」= 項目小計 − 折讓 + 營業稅（與操作列總計同一算法）；工種比例的分母是小計 >0 的工種小計合計（折讓前、未稅；只有減項的工種不列，比例才不會超過 100%）。
@@ -33,16 +30,6 @@
 - API：`CaseInput` 加 `budget`（0–1,000,000,000，負數或超過回 400）；前端 `caseInput` 欄位清單同步。`GET /api/cases/{id}` 的 `caseDetail` 在預算 >0 且有報價時加 `budgetQuote: {quoteId, version, status, total, taxRate}`（只多一個查詢）。
 - 防外洩：分享頁用 `shareCase` 不含預算；同業連結（`buildPeerView`）把 `Budget` 歸零；leak sweep 加 `budget` 到 denied keys 並在種子案件填預算。
 - 前端：`lib/budgetGap.ts`（`budgetGap`、`topTrades`）純函式；`components/QuoteBudget.tsx` 呈現；`QuotePage`、`CaseDetailPage`、`CaseFormPage`、`caseDraftFromIntake` 接上。
-
-## 步驟
-1. [x] 後端欄位、驗證、`budgetQuote`、同業連結歸零與測試 — `backend/internal/store/{schema.sql,cases.go,quote_budget.go}`、`httpapi/{client_todos.go,peer_share.go}`
-2. [x] 前端型別、欄位清單、計算與測試 — `frontend/src/api/*`、`lib/budgetGap.ts`
-3. [x] 報價頁與案件頁元件與測試 — `components/QuoteBudget.tsx`、`pages/QuotePage.tsx`、`pages/CaseDetailPage.tsx`
-4. [x] 案件表單與需求調查帶入 — `pages/CaseFormPage.tsx`、`lib/clientIntakes.ts`
-
-## 驗證方式
-- 測試：`budgetGap` 單元測試（含稅、折讓、減項、門檻）；`QuoteBudget` 三種狀態與無預算；store 存取與驗證；case detail `budgetQuote`；leak sweep。
-- 指令：相關 `go test -run`、`npx vitest run`、lint、typecheck、build＋size。
 
 ## 風險
 - `CaseInput` 多欄位：舊前端快取版本送出時不帶 `budget` 會把預算存成 0；只影響部署瞬間。
@@ -58,7 +45,6 @@
 - API：`budgetQuote` 加 `pendingChangeCount`（狀態 `sent` 的變更單張數），在原本那個查詢裡用子查詢取得，查詢數不變；leak sweep 的 denied keys 加 `pendingChangeCount`。
 - 前端：`lib/budgetGap.ts` 加 `afterSignGap`、`afterSignText`、`pendingChangesText`；`QuoteBudget` 加 `note`；新元件 `components/CaseBudget.tsx`。
 - 假設：「待簽」只算已送出給業主的變更單（與 `pendingChangeTotal` 一致），草稿不算；變更單頁的「簽了之後」只加這張，不含其他待簽單。
-- 測試：store/API `pendingChangeCount`（含草稿不算）、`budgetGap` 新函式、案件頁合約狀態、變更單頁有／無預算。
 
 ## 後續：404 頁與預算卡排版（需求 #334）
 

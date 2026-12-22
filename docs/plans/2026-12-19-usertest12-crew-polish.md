@@ -29,21 +29,9 @@
 - 後端：`store/crew_labor.go` `ReportCrewLaborDay` 改用 `inTx`，新增 `confirmEntryByLabor`。API、schema 不變。
 - 前端：`lib/signerName.ts` 新增 `SharedSignerFieldContext`、`useSharedSignerFieldState`、`missingNameError`、`crewSignerInputId`，`useSignerField` 在師傅連結內回傳共用狀態；`CrewSignerProvider` 提供共用狀態；新增 `CrewSignerBar.tsx`；`SignerNameField` 在共用狀態下不顯示；完工、改期、叫料、請款、補完回報改用 `useSignerField`；`lib/crewClaims.ts` 新增 `crewClaimable`，`crewClaimsSummary` 加可請金額；`index.css` 結尾加 `.crew-signer`。
 
-## 步驟
-1. [x] 出工回報同交易確認進場與測試 — `backend/internal/store/crew_labor.go`、`httpapi/crew_labor_test.go`
-2. [x] 頂端署名與表單共用 — `signerName.ts`、`CrewSignerBar*`、`CrewSignerProvider.tsx`、各師傅表單與測試
-3. [x] 請款收合標題可請金額 — `lib/crewClaims*`、`CrewClaims*`
-4. [x] E2E `crew-day-labor.spec.ts` 斷言回報後已確認進場、標題可請金額；`crew-claim.spec.ts` 改看頂端署名
-5. [x] 文件：本計畫、`crew-labor-followup` 計畫姓名規則、`docs/design.md`、README
-
-## 驗證方式
-- 測試：`go test ./internal/httpapi -run 'TestCrewLabor|TestCrewReportsLabor|TestDesignerCorrects|TestShareLeak|Reschedule'`；vitest `src/components/share/`、`SharePage`、`crewClaims`；Playwright `crew-day-labor`、`crew-claim` `--repeat-each 3`。
-- 指令：lint、typecheck、`npm run build && npm run size`、`golangci-lint run ./...`。
-
 ## 風險
 - 師傅在進場日前預先回報出工不可能（後端已擋早於進場日），因此不會提早誤確認。
 
 ## 後續：進場確認上移（自主開發 #355）
 
 - 單一工地師傅連結的「可以進場，確認」移到進場資訊卡（與署名列）正下方，不再排在「工錢我同意」與缺失清單之後；已確認後同位置顯示確認紀錄，若「工錢我同意」還沒按，加一則「還差一步：請按下面的「工錢我同意」」提示並連到該區（`#crew-pay-ack`）。`crewPayAckPending` 放在 `lib/crewPay.ts`。
-- 測試：`CrewViewFinish.test.tsx`（確認鈕在工錢同意之前、確認後出現提示）。

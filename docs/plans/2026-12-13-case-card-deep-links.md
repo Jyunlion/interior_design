@@ -29,6 +29,3 @@
 ## 決策
 - 優先順序：先紅色（金額逾期、變更單逾期），再「有人在等設計師回」的事（匯款確認、改時間、師傅、業主調整、報修），再押金與可請款，最後一般待辦。
 - 「先回覆收到」也記錄 LINE 傳送，處理後重設，避免已處理的回覆被誤標成已傳。
-
-## 驗證方式
-- `attention.test.ts`（每個旗標一例＋優先順序逐一拿掉）、`CaseCrewRequests.test.tsx`、`crewRequests.test.ts`、`crew_requests_test.go`、`backup_restore_test.go`、`share_leak_sweep_test.go`；wf-verify 全套。

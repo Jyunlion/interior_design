@@ -15,11 +15,6 @@
 - `backend/cmd/seedbig/seed.go`：收款日改存 `YYYY-MM-DDT00:00:00Z`（與 `formatTime` 相同）；第 1～3 版報價依序都是已確認（各自有確認時間與確認人），未封存案件另加一版等待確認的第 4 版，讓 `-measure` 的「{sent quote}」仍有連結可量。
 - 不改 UI 文案：修正資料後兩處數字相同，「已付」只有一種意思。
 
-## 測試
-
-- `backend/cmd/seedbig/seed_test.go`（需 `TEST_DATABASE_URL`）：灌 8 案後，每案 `PaymentTotals.PaidTotal` 等於 `ClientCaseSummary.PaidTotal` 且不為 0、有收款的每期狀態都是已付；每案不會有比最新已確認版本更舊、卻不是已確認的報價。修改前兩個測試都失敗。
-- 用修正後的資料啟動伺服器、直接打進度分享 API：案件摘要、款項卡、分期都是同一個已付金額；`seedbig -measure` 每個端點都回 200。
-
 ## 已知差距
 
 - seedbig 的 6 期請款只平分報價總額、沒有把已核准的追加減分攤進去，所以已封存、各期都收齊的案件仍顯示「尚未付」約 NT$ 120,000（追加金額）。正式程式由變更單自動調整分期，不受影響；留待之後需要時再改 seed。

@@ -29,13 +29,6 @@
 - API（業主）：`GET /api/share/{token}`（`kind: client_intake`，不快取）、`PUT /api/share/{token}/intake`、`POST /api/share/{token}/intake-photos`、`GET /api/share/{token}/intake-photos/{id}`。
 - 刪除案件時 `case_id` 以 `ON DELETE SET NULL` 清掉，需求調查仍保持已建案（鎖定）。
 
-## 步驟
-1. [x] store／API 與測試 — `store/client_intakes.go`、`httpapi/client_intakes.go`、外洩掃描、備份還原種子
-2. [x] 前端設計師頁、首頁提醒、案件表單帶入、業主表單與測試
-
-## 驗證方式
-- `client_intakes_test.go`（流程、鎖定、停用、驗證、照片上限）、`share_leak_sweep_test.go`、`backup_restore_test.go`；前端 lib、元件、頁面測試；wf-verify 全套。
-
 ## 風險
 - 首頁多一次 `GET /api/client-intakes`（最多 200 筆）。
 
@@ -43,4 +36,3 @@
 - 業主（未登入）打開連結記 `last_opened_at`／`open_count`，同一份 10 分鐘內只算一次（沿用 `LinkVisitWindow`）；設計師預覽不算。列表未填但看過的顯示「已看過、未填」與最後看過時間；首頁提醒只列 7 天內看過、還沒填的。
 - 建立案件時把保留的現況照片複製一份新檔（`blob.Store`）到案件 `photos`，掛在當天新建的第一篇施工日誌「新客需求調查附的現況照片（N 張）」；沒照片就不建日誌。複製而不搬移，需求調查原照片照舊可看；建案失敗會刪掉複製檔。
 - 已填／修改過的需求調查（未停用）進首頁「最近的回覆」（`intake_submitted`），連到 `/intakes?open={id}` 並展開該筆。
-

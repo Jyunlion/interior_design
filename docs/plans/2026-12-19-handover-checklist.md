@@ -17,9 +17,6 @@
 - 狀態：空清單提示「交屋時要交給業主的東西列在這裡」；有品項未傳連結時顯示「點交連結給業主」；已傳顯示 `ShareActions`；等超過 3 天顯示 `ClientWaitReminder`；簽收後顯示「王小姐 已於 … 簽收」與簽名圖、鎖定說明。
 - 業主點交頁：每項整列可點的勾選框（沿用 `.checkbox`：整列 ≥48px，方塊 24px），上方「已收到 3／5 項」；全部勾完才出現 `ConfirmForm`（姓名＋`SignaturePad`，必簽）；簽收後全部只讀並顯示簽名。
 
-## 文件整理
-- `docs/architecture.md` 資料表數改為 56，列出 `handover_items`。
-
 ## 假設（重大決策）
 - **用獨立的點交連結（`handover`），不放進進度連結**：報價、變更單、驗收、結算單、圖面這些要簽名的都是獨立連結，簽名圖片（`/api/share/{token}/signature`）、業主是否開過連結（`link_opens`）、「等業主處理」的 token 都以連結種類為單位；照做最一致。進度連結的「待您處理」會列出「交屋點交簽收」並連到點交連結。
 - **不必先驗收才能列清單或簽收**：實務上常先交鑰匙再收尾，硬擋反而要繞路；卡片放在驗收分頁、文案寫「驗收後交屋時」。
@@ -36,32 +33,17 @@
 - 等業主處理：`todoHandover`（`kind: "handover"`，title「交屋點交簽收」，`count` = 未勾項數），有連結、有品項、未簽收才有；資料併進既有 `batchCaseShareTokens` 那一句 SQL（多一個 LATERAL 與兩個子查詢），案件列表、案件頁與進度連結的查詢數不變。`todoShareKinds` 對應 `handover` 以顯示「業主看過」。
 - 替代方案：放進進度連結（像完工回饋）——要另做簽名圖片路徑與開啟紀錄，且進度連結已很長，不採用。
 
-## 步驟
-1. [x] schema、store（品項 CRUD、勾收到、簽收、提醒、匯出、刪案）— `backend/internal/store/handover.go`
-2. [x] httpapi 路由、分享畫面、簽名、待辦 — `backend/internal/httpapi/handover.go`、`share.go`、`share_todos.go`
-3. [x] 測試：`handover_test.go`、洩漏掃描、備份還原種子
-4. [x] 前端：型別、API、`CaseHandover`、`HandoverView`、待辦文案與提醒
-5. [x] 文件：README 功能、architecture
-
-## 驗證方式
-- 測試：`handover_test.go`（建立、常用品項、驗證、改內容清勾、他案連結碰不到、未勾完不能簽、必簽名、簽收後鎖定、待辦出現與消失、提醒次數、刪案）；`share_leak_sweep_test.go` 加 `handover` 連結與點交備註標記；`backup_restore_test.go` 加一筆已簽收的點交；`share_payments_query_count_test.go` 原預算不變。
-- 前端：`CaseHandover.test.tsx`、`HandoverView.test.tsx`、`lib/handover.test.ts`。
-- 指令：`go test ./internal/httpapi -run 'Handover|ShareLeak|Backup|QueryBudget|ClientTodos'`、`npx vitest run <相關檔>`、lint、typecheck、build、size。
-
 ## 風險
 - 與平行分支同時改 `schema.sql`、`inputs.ts`、`index.css`，只追加在檔尾。
 - `batchCaseShareTokens` 那句 SQL 變長，但仍是一次查詢。
 
 ## 後續（需求 #329）
 - 業主簽收交屋補進首頁「最近的回覆」：`store/activity.go` 新增 `handover_signed`（讀 `cases.handover_signed_*`），沿用 `case_accepted` 的做法，連到案件「驗收」分頁（`?tab=punch`），並帶業主姓名。
-- 測試：`handover_test.go` 簽收後確認 `/api/activity` 第一筆；`RecentActivity.test.tsx`。
 
 ## 後續（需求 #333）
 - 業主點交連結一打開就能勾：原本勾選框要等伺服器回應才打勾，雲端冷啟動時一秒內看起來「沒反應」，且請求進行中其他項被停用。`HandoverView` 改為先在畫面打勾（樂觀更新），請求依序排隊送出，失敗時還原並顯示錯誤；請求未完成前不顯示簽名表單，避免簽收早於勾選存檔。
 - 簽收後在進度連結（`progress.handoverSignedAt`，進度連結頁首階段卡下方）與案件頁（`Case.handoverSignedAt`，案件頁首階段行下方）顯示「已簽收交屋（日期）」；資料來自既有 `cases` 欄位，併入 `caseColumns`，不增加查詢，進度連結查詢預算不變。
-- 測試：`HandoverView.test.tsx`（立即打勾、請求中可再勾、失敗還原）、`handover_test.go`（案件與進度連結的簽收時間）、`SharePageClientPolish.test.tsx`、`CaseDetailPage.test.tsx`。
 
 ## 後續（需求 #353，使用者測試第 14 輪）
 - 點交連結勾選框原為 24px：可見方框改 32px，整列 label 寬度 100%、高度至少 48px 都可點。
 - 簽收後原本是死路：點交連結的 `shareView` 新增 `progressToken`（僅點交連結、該案件有啟用中的進度連結才有，沒有就省略），簽收後顯示「查看保固卡與保養須知」按鈕連到進度連結；未簽收或沒有進度連結時不顯示。
-- 測試：`HandoverView.test.tsx`（簽收後下一步連結、未簽收／無進度連結不顯示）、`handover_test.go`（`progressToken` 空值與對應進度連結）。

@@ -15,7 +15,3 @@
 ## 假設（重大決策）
 - 通訊錄每工種只列最新一筆，不列歷史或平均（要看全部去各案排程）。
 - 「還沒講好工錢」只看該筆排程有沒有填議定工錢，不管同工種過去有沒有談過。
-
-## 驗證方式
-- `crew_contact_last_pay_test.go`：每工種最新、跳過沒填工錢、別名與電話比對、查詢數不隨工種增加、明天提醒帶 `agreedPay`。
-- `CrewsPage.test.tsx`、`crewPay.test.ts`、`TomorrowReminders.test.tsx`（只標沒工錢的列、LINE 文字不含「工錢」）。

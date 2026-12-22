@@ -14,9 +14,6 @@ CI `backend` job 的 `go test ./...` 約 4 分鐘，是最慢的必要檢查，�
 ## 設計方向
 - 不適用（沒有介面）。
 
-## 文件整理
-- `docs/architecture.md` 測試慣例補一句平行規則。
-
 ## 假設
 - CI 的 `ubuntu-latest` 有 4 vCPU，`go test` 預設 `-parallel` = GOMAXPROCS。
 
@@ -33,12 +30,6 @@ CI `backend` job 的 `go test ./...` 約 4 分鐘，是最慢的必要檢查，�
 - 試過連線加 `synchronous_commit=off`，在 fsync 開啟的叢集上沒有可量到的差別，不採用。
 - 試過 `-parallel 8／16`，資料庫競爭反而更慢（43／59 秒），維持預設。
 - `ci.yml` 不動：`setup-go` 已預設快取模組與建置快取；`go vet ./...` 是 AGENTS.md 指定的型別檢查指令，且其編譯結果會被後續 `go test` 重用，移除省不到 50 秒，保留。
-
-## 步驟
-1. [x] 量測每個測試耗時與資料庫建立方式
-2. [x] `internal/httpapi/*_test.go` 頂層測試加 `t.Parallel()`
-3. [x] `.golangci.yml` 啟用 `paralleltest`（只限 `internal/httpapi/`）
-4. [x] `docs/architecture.md` 補規則
 
 ## 驗證方式
 - `go test -json ./...` 改前改後都是 642 個 pass、0 fail。

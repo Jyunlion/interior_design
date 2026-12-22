@@ -32,9 +32,6 @@
    意外險到期：未提供
 ```
 
-## 文件整理
-- 無（README 師傅通訊錄、我的行程段落與程式碼相符）。
-
 ## 假設（重大決策）
 - **不收身分證字號與生日**：名冊只列姓名、工種、電話、施工日期與意外險到期日。身分證與生日是個資法上的敏感識別資料，外流風險高，管委會若要求由師傅本人另外提供；系統不設欄位、不在名冊產生。
 - **到期日記在師傅通訊錄，不記在每筆排程**：保險跟人走。排程對到師傅的規則沿用現有通訊錄比對（姓名、別名或電話數字相同）；同一排程對到多位聯絡人時取到期日最晚的一位。沒在通訊錄的師傅只會看到「還沒記意外險到期日」的提示。
@@ -49,17 +46,6 @@
 - httpapi：`PUT /api/crew-contacts/{id}/insurance`（設計師）；`POST /api/share/{token}/insurance`（我的行程連結，`limitShareWrite`、`no-store`，回傳整個行程頁資料）。`GET /api/cases/{id}/schedule` 與 `GET /api/schedule` 每筆加 `insurance{contactId, expiresOn, note, phone}`（只在設計師 API 附上，分享頁共用的 `ListCaseSchedule` 不帶）。
 - 前端：`inputs.ts` 加 `crewInsuranceInputFields`；`lib/crewInsurance.ts`（警示判斷、狀態、名冊文字）；`CrewInsuranceCard`（師傅頁）、`CrewInsuranceForm`（我的行程）、`CrewRosterCopy`（案件排程）；`ScheduleTab`、`SchedulePage` 列上警示；`todayTasks` 新焦點 `crewInsurance`。
 
-## 步驟
-1. [x] store：欄位、讀寫、排程對應、摘要子查詢與測試
-2. [x] httpapi：路由、分享寫入、外洩掃描、備份種子、合約測試
-3. [x] 前端：師傅頁、我的行程、排程警示、名冊複製、首頁列與測試
-4. [x] 文件：README、本計畫
-
-## 驗證方式
-- Go：`httpapi/crew_insurance_test.go`（設計師編輯、師傅寫入只改自己、撤銷連結 404、驗證錯誤、排程附上保險、首頁摘要 14 天規則）、`share_leak_sweep_test.go`、`backup_restore_test.go`、`frontend_contract_test.go`。
-- 前端：`crewInsurance.test.ts`、`todayTasks.test.ts`、`CrewScheduleView.test.tsx`、`ScheduleTab.test.tsx`。
-- 指令：相關 go test／vitest、golangci-lint、`npm run lint`、`npm run typecheck`、`npm run build && npm run size`。
-
 ## 風險
 - 師傅名稱在排程與通訊錄寫法不同又沒有電話時對不到，只會顯示「還沒記」的提示。
 - 師傅填錯日期設計師不會即時知道；師傅頁會標示「師傅自己填的」供核對。
@@ -67,11 +53,9 @@
 ## 後續（需求 #329）
 - 師傅從「我的行程」連結自填意外險，補進首頁「最近的回覆」：`store/activity.go` 新增 `crew_insurance`（`insurance_updated_by = 'crew'`），連到師傅頁 `/crews/:id`；設計師自己改的不算。
 - 首頁「師傅意外險快到期 N 位」改依師傅去重：案件摘要多回 `crewInsuranceContactIds`（`CrewInsuranceDue` 為其長度，每案仍各自列出），`todayTasks.ts` 把各案的師傅 ID 聯集後計數。仍是原本那一個子查詢，查詢次數預算不變。
-- 測試：`crew_insurance_test.go`（活動項、同一師傅排在兩案的 ID）、`todayTasks.test.ts`、`RecentActivity.test.tsx`。
 
 ## 後續（需求 #335）
 - 名冊文字開頭改為：`施工人員名冊`、`案名`、`案場`、`施工期間`、`製表日期`。施工期間優先用案件的開工／完工日；沒設就取未完工排程中最早開始到最晚結束；兩者都沒有時省略該行。製表日期為複製當天（`YYYY/M/D`）。
 - 沒有意外險到期日的師傅，名冊改寫 `意外險：未提供`（原本是 `意外險到期：未提供`）；有到期日的格式不變。
 - 畫面：「複製施工人員名冊」上方新增警示條（沿用過期的 `notice--warning`）：`N 位未提供意外險：師傅名單`，依師傅去重。
 - 重大決策：「未提供」＝通訊錄沒記到期日；已過期但有記的仍走原本的過期警示，不算未提供。
-- 測試：`crewInsurance.test.ts`（開頭欄位、案件日期優先、未提供名單）、`ScheduleTab.test.tsx`、e2e `handover-calendar-insurance.spec.ts`。

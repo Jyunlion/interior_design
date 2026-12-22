@@ -2,7 +2,6 @@
 
 - 日期：2026-12-15
 - 狀態：完成
-- PR：見 `develop` 合併紀錄
 
 ## 目標
 
@@ -29,16 +28,6 @@
 - `POST /api/crew-contacts/{id}/claims/record`，`CrewClaimBatchRecordInput{claimIds, paid, paidOn}`（最多 50 筆、不可重複），`store.RecordCrewContactClaims` 在一個交易裡依編號排序鎖住每筆、檢查屬於此師傅、逐筆 `recordCrewClaimExpense`（與單筆共用）。回傳記好的 `CrewClaim[]`。
 - `CrewStatementClaim.resubmitted`。
 - 前端 `CrewClaimsBatchRecord.tsx`、`crewClaimsBatchReply`、`statementClaimStatus`；`inputs.ts` 加 `crewClaimBatchRecordInput`。
-
-## 步驟
-
-1. [x] 後端 store／API 與測試 — `crew_claims_batch.go`、`crew_claims.go`、`crew_statement.go`、`crew_claims_batch_test.go`
-2. [x] 前端：通訊錄全部記成支出、對帳單已重送 — `CrewClaimsBatchRecord.tsx`、`CrewContactPage.tsx`、`CrewStatementView.tsx`
-
-## 驗證方式
-
-- 測試：後端（不存在的師傅、空清單、重複、他人請款、已記帳、付款日在未來、未知欄位、未登入、整批失敗不改資料、已付與未付記帳內容、對帳單已重送）；前端（訊息文字、已重送標示、通訊錄批次流程與 1 筆時不顯示）。
-- 指令：`wf-verify` 全部檢查。
 
 ## 風險
 

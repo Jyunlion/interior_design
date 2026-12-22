@@ -2,7 +2,6 @@
 
 - 日期：2026-12-15
 - 狀態：完成
-- PR：見 `develop` 合併紀錄
 
 ## 目標
 
@@ -28,16 +27,6 @@
 - `crew_claims.resubmitted_from`（自我參照，唯一索引）。`CrewClaimInput.resubmittedFrom`（可為 null），建立時在同一交易鎖住原請款，檢查同連結、狀態退回、還沒重送；單據可用沒綁請款的或原請款的照片。
 - `CrewClaim` 加 `resubmittedFrom`、`resubmitted`；分享 `shareCrew.claims` 加 `resubmitted`、`resubmission`（不給原請款編號）；`CrewContactClaim` 加 `crewAssignmentId`、`crewName`、`claimant`、`resubmitted`，讓通訊錄的記帳表單能預填付款對象並取得進場連結傳 LINE。
 - 退回的 LINE 回覆改成請師傅在連結按「修改後重送」。
-
-## 步驟
-
-1. [x] 後端 schema、store、API 與測試 — `crew_claims.go`、`crew_claim_resubmit_test.go`、備份還原種子
-2. [x] 前端：師傅端重送、案件頁標示、通訊錄核對 — `CrewClaims.tsx`、`CaseCrewClaims.tsx`、`CrewContactPage.tsx`
-
-## 驗證方式
-
-- 測試：後端重送（他人連結、待核對、不存在、重複重送、他筆照片、照片移動、待核對上限、通訊錄欄位）、備份還原；前端元件與通訊錄頁面測試。
-- 指令：`wf-verify` 全部檢查。
 
 ## 風險
 

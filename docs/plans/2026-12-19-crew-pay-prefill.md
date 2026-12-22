@@ -15,9 +15,6 @@
 - 「記工資」包工備註：「包工 議定 NT$ 65,000，已扣師傅請款 NT$ 20,000」（沒請過款不寫後半句），與 #307 點工備註同一句型；0 以下不帶，表單可改。
 - 就地填工錢表單最上方一列兩個 chip「包工」「點工（每工）」（沿用排程表單的 `chip-link`），欄位標題跟著換成「議定工錢（工種）」或「每工單價（工種）」，上限分別為 `maxClaimAmount`、`maxDayRate`。切換時沿用排程表單規則：自動帶入的金額依新算法重帶，手打的保留。存好後的確認卡與 LINE 訊息沿用 #303（「點工每工 NT$ X」）。
 
-## 文件整理
-- 無需修正。
-
 ## 假設（重大決策，已照建議處理）
 - **包工記工資只扣師傅已請**：支出沒有連到排程（同 #307），用付款對象比對不可靠，師傅請款記成支出後也已包含在 `claimedPay` 內。
 - **預設算法**：同師傅同工種上次是點工就預設點工並帶入單價，否則（含工種不同、沒有紀錄、沒填師傅名）預設包工，維持原本行為。
@@ -26,16 +23,6 @@
 ## 技術設計
 - 後端：`store.CrewAgreedPayInput.DayRate`、`setCrewDayRate`；`crew_pay_quick_edit_test.go`。
 - 前端：`types.ts`／`inputs.ts` 的 `CrewAgreedPayInput` 加 `dayRate`；`api.setCrewAgreedPay(id, agreedPay, dayRate?)`；`lib/expensePrefill.ts` `crewPayExpense`（`ScheduleTab` 的 `expenseLink` 改用）；`lib/crewLabor.ts` `parseDayRate`；`lib/crewPay.ts` `lastPayPerDay`；`CrewPayQuickEdit` 加切換；`TomorrowReminders`、`UpcomingCrews` 存後同步 `dayRate`。
-
-## 步驟
-1. [x] 後端 `dayRate` 與測試
-2. [x] 記工資包工帶金額與測試
-3. [x] 就地填工錢切換與測試
-4. [x] 文件 — README、本計畫
-
-## 驗證方式
-- 測試：`crew_pay_quick_edit_test.go`、`frontend_contract_test.go`；`expensePrefill.test.ts`、`crewLabor.test.ts`、`crewPay.test.ts`、`TomorrowReminders.test.tsx`、`ScheduleTab.test.tsx`、`UpcomingCrews.test.tsx`。
-- 指令：相關 go test／vitest、lint、typecheck、build＋size。
 
 ## 風險
 - 包工分期付款時「記工資」帶的是剩餘全額，設計師需改成這期金額；金額欄可改，備註寫明議定與已扣。

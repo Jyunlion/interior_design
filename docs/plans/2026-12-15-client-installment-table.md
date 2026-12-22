@@ -21,6 +21,3 @@
 ## 設計
 - API：`GET /api/share/{token}` 的報價與請款種類多 `installments`：`{ planned, lines[], current?, paid, thisTime, after }`，`lines` 與款項總覽的 `shareMoneyLine` 同格式。沒有工程款分期時不給。
 - 前端：`InstallmentSchedule`（報價頁條款下方；請款頁最下方，本期底色加左邊線與「本期」徽章）。
-
-## 驗證方式
-- `share_installments_test.go`（未確認只列預計、確認後有狀態、沒分期不給、請款連結本期與已付／這次／之後、設計費、無成本）；分享外洩掃描要求報價與請款連結含 `installments`；前端 `InstallmentSchedule`、`PaymentView`、`ClientIntakeView` 測試；wf-verify 全套。

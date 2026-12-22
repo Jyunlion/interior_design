@@ -19,10 +19,6 @@
 - 報價草稿有未儲存修改時，按鈕下方提示「Excel 只會有已儲存的內容，先按儲存再下載。」（下載的是伺服器上的版本）。
 - 變更單只在已送出後顯示（草稿編輯畫面沒有「已儲存」狀態可依據）。
 
-## 文件整理
-
-- 無（相關文件內容正確）。
-
 ## 假設
 
 - 項次每個工種段落從 1 重新編號；工種分段順序與 `ItemsTable` 一樣依項目出現順序，空白工種歸「其他」。
@@ -38,18 +34,6 @@
 - 依賴：`github.com/xuri/excelize/v2` v2.11.1（BSD-3-Clause，Go 最常用、持續維護的 xlsx 程式庫）；可設數字格式、合併儲存格、A4 直式「寬度符合一頁」與每頁重複表頭列。考慮過前端 SheetJS（加大 bundle、授權變更）與 CSV（無法排版）。
 - `httpapi/quote_xlsx.go`：讀報價（`ForClient()` 去成本）、案件、工作室、付款分期，組成 `Document`；變更單用 `WithoutCosts`，條款區改標「變更原因」。
 - 版面：工作室名稱、電話／統編／地址、標題、案件與單據欄位（左右兩欄）、表頭「項次、工種、品名、規格、單位、數量、單價、複價、備註」、工種段落與小計、小計／優惠折讓／營業稅／合計（含稅）、備註與條款、付款方式、業主簽名與日期。
-
-## 步驟
-
-1. [x] `quotexlsx` 套件與單元測試 — `backend/internal/quotexlsx/`
-2. [x] 匯出端點與 DB 測試 — `backend/internal/httpapi/quote_xlsx.go`、`designer.go`
-3. [x] 前端下載按鈕與測試 — `frontend/src/api/client.ts`、`QuotePage.tsx`、`ChangeOrderPage.tsx`
-4. [x] depguard 與文件 — `backend/.golangci.yml`、`docs/architecture.md`、`README.md`
-
-## 驗證方式
-
-- 測試：`quotexlsx_test.go` 用固定資料產生活頁簿再讀回（欄位、段落、小計、合計、列印設定、千分位格式）；`quote_xlsx_test.go` 經 API 下載，合計等於報價金額、檔名標頭、未登入 401、不存在 404，解壓整個檔案確認沒有成本數字；前端測試按鈕連結與未儲存提示。
-- 指令：`go test ./internal/quotexlsx/ ./internal/httpapi/ -run XLSX`、`golangci-lint run ./...`、`npx vitest run`（兩個頁面）、`npm run build && npm run size`。
 
 ## 風險
 

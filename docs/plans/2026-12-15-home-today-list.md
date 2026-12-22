@@ -21,6 +21,3 @@
 ## 技術設計
 - 後端：`domain.BillingTriggerQuoteConfirmed`、`CaseMoments`；`milestoneTriggerQuery` 對符合條件的第一期回傳 `quote_confirmed` 並帶最早確認時間；行事曆說明「業主已確認報價」。`Activity.clientName`（一次查詢補上案件業主名）。項目庫起始範本保護在前。
 - 前端：`lib/todayTasks.ts`、`components/TodayTasks.tsx`；`CaseListPage` 以 `focus` 取代 `remindOnly`；移除 `DuePayablesReminder`；`lib/activityActor.ts`；`siteOrder` 保護在前；`budgetByTrade` 依 `siteStage` 排序；`quote_confirmed` 的顯示文字。
-
-## 驗證方式
-- `TestFirstMilestoneBecomesReadyOnceTheQuoteIsConfirmed`、`TestClientActivityCarriesTheCaseClientName`、更新的觸發、現金流、分期表、項目庫測試；`todayTasks.test.ts`、`activityActor.test.ts`、`CaseListPage.test.tsx`、`expenses.test.ts`、`items.test.ts`；wf-verify 全套。

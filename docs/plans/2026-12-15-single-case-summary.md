@@ -19,10 +19,6 @@
 
 不適用（無介面變更）。
 
-## 文件整理
-
-無。
-
 ## 技術設計
 
 - `listReceivables`、`listPendingRetention`、`listRetentionDue` 接受 `caseScope`（`everyCase` 或 `oneCase(id)`），條件加在 `c.id`。收支頁、行事曆訂閱、現金流量照舊用 `everyCase`。
@@ -32,12 +28,6 @@
 ## 回應不變的驗證
 
 改前、改後兩版伺服器各接一份由同一個 seedbig（200 案）資料庫複製出的資料庫，依同樣順序抓每一案的案件頁、請款分頁、業主待辦、單案匯出、變更單、報價，所有未撤銷分享連結（進度、報價、變更單、請款、師傅），案件列表（含封存）、收支頁、現金流量，共 6105 個回應：狀態碼全部 200，除了單案匯出的 `exportedAt`，全部逐位元相同。
-
-## 測試
-
-- `TestSingleCaseSummaryReadsOnlyThatCaseAndMatchesTheList`：兩個都有逾期款的案件，案件頁與進度連結不再跑沒限定案件的應收／保留款查詢，案件頁摘要與列表摘要完全相同；封存列表不查應收與保留款。改前失敗。
-- `TestProgressLinkReadsQuotesAndSelectionsOnce`：有選材連結的案件，進度連結的報價、報價項目、選材各查一次，且已確認報價與選材待辦都還在。改前各 2 次，總查詢 53 → 48。
-- `TestCasePaymentPagesLoadTheCaseOnceAndStayUnderQueryBudgets`：進度連結預算 51 → 48。
 
 ## 結果（seedbig 200 案，50 案未封存，本機 Postgres）
 

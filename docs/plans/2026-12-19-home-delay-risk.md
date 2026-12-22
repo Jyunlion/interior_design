@@ -30,16 +30,6 @@
 - 前端：`lib/delayRisk.ts`（文字與師傅訊息）、`lib/todayTasks.ts` 新焦點 `delayRisk`、`CaseListPage` 篩選空白文案、`components/case/CaseDelayRisks.tsx` 放在 `ScheduleTab` 最上方並處理 `#delay-risk` 捲動。
 - API：不新增路由；`GET /api/cases`、`GET /api/cases/{id}` 的 `summary.delayRisks`（`omitempty`）。
 
-## 步驟
-1. [x] store：原因計算與單元測試
-2. [x] httpapi：摘要整合測試（含封存、已回報、進度連結不外洩）
-3. [x] 前端：首頁列、排程分頁區塊與測試
-4. [x] 文件：README、design.md、本計畫
-
-## 驗證方式
-- 測試：`store/delay_risk_test.go`、`httpapi/case_delay_risk_test.go`、既有查詢次數測試（`TestCaseListQueryCountDoesNotGrowWithCases`、`TestHomePageQueryCountDoesNotGrowWithCases`）不改仍通過；`lib/delayRisk.test.ts`、`lib/todayTasks.test.ts`、`CaseDelayRisks.test.tsx`。
-- 指令：相關 go test／vitest、golangci-lint、`npm run lint`、`npm run typecheck`、`npm run build && npm run size`。
-
 ## 風險
 - 師傅做完但沒按回報（例如口頭說），會一直列到結束後 14 天；設計師可改排程結束日或請師傅補回報。
 - 沒用師傅連結的排程，過了結束日就視為完成，不會提醒。
@@ -50,7 +40,6 @@
 - 變更：案件頁「工期調整過 N 次」展開後，最新一筆有新日期的調整下方多「傳延期說明給業主」（提前則為「傳提前完工說明給業主」）；剛儲存完工日調整回到案件頁時，同一個按鈕以提示區塊直接顯示（`CaseFormPage` 導向時帶 `state.finishChangeSaved`，重新整理後就不再顯示）。按下才產生業主進度連結並備好 LINE 文字，沿用 `ShareActions`、`clientGreeting`。
 - 文字（`lib/finishNotice.ts`）：「X 您好，「案名」預計完工從 A 改到 B（多 N 個工作天），原因：…。」＋「接下來：M/D（週） 工種、…」（未完成且未結束的排程，依開始日取前 3 筆，沒有就省略）＋「進度隨時看：」＋連結。提前改「提前到 B（少 N 個工作天）」。
 - 重大決策（已照建議處理）：工作天用該案可施工日（不施工星期、國定假日、社區不施工日）算 A、B 之間的差，差 0 天時不寫括號；完工日被清空（未定）的調整不提供說明；不記錄「已傳送」時間（沒有現成的低成本提醒欄位，只產生文字）；不改後端，原因沿用調整紀錄、業主進度連結本來就看得到。
-- 測試：`lib/finishNotice.test.ts`、`components/case/CaseFinishChanges.test.tsx`、`pages/CaseFormPage.test.tsx`。
 
 ## 後續：延誤區塊捲動、就地調整完工日與首頁排序（#366，第 15 輪使用者測試）
 
@@ -63,4 +52,3 @@
   5. 該付款：查過規則，後端 `ListDuePayables` 與帳務頁 `duePayables` 都是「到期日 ≤ 今天」，今天到期本來就會列，既有 `TestDuePayablesUseTaipeiDateAndClearWhenPaid` 已涵蓋，不是程式錯誤；補前端測試鎖住「今天到期」顯示。沒列的最可能原因是那筆支出沒填預計付款日（資金預估用支出日排在今天，但沒有付款期限就不算「該付款」）。
   6. 移除首頁「該提醒業主（N）」膠囊，保留首頁列（多案時是篩選按鈕）與案件卡標記＋LINE 提醒；任何列被選為篩選時才出現「名稱 ✕」膠囊清除。
 - 重大決策（已照建議處理）：移除膠囊而非首頁列（列已能篩選、和其他提醒一致，案件卡上的動作最直接）；可以請款排在該付款之後、其他提醒之前（錢的事已到期，屬已發生）；沒填預計付款日的未付支出仍不列「該付款」（避免所有未付材料款都變成待辦）；建議完工日只看未回報完工的排程。
-- 測試：`lib/reveal.test.ts`、`lib/delayRisk.test.ts`（`suggestedFinishOn`）、`lib/todayTasks.test.ts`（排序、今天到期、標題）、`components/case/CaseDelayRisks.test.tsx`（就地調整、送出欄位、存後保留說明、捲動）、`pages/CaseListPage.test.tsx`（沒有膠囊、首頁列篩選）、`e2e/delay-partial-finish.spec.ts`（區塊在畫面內、就地改完工日後出現傳延期說明）。
